@@ -238,6 +238,13 @@ public abstract class AbstractWiffExperiment
     /// optional profile-zero padding and SDK-side centroiding. Returns null on failure.</summary>
     public abstract AbstractWiffSpectrum? GetSpectrum(int cycle1Based, bool addZeros, bool centroid);
 
+    /// <summary>
+    /// <see cref="AbstractWiffSpectrum.HasPrecursorInfo"/> for every cycle (element N-1 for cycle
+    /// N), answered without reading any spectrum's peak data. Null when the SDK cannot answer it
+    /// that cheaply, in which case a caller that needs it reads each cycle's spectrum instead.
+    /// </summary>
+    public virtual bool[]? GetCyclesHavePrecursorInfo() => null;
+
     /// <summary>BPC (times, intensities) for this experiment, or empty if the SDK doesn't
     /// expose one (cpp <c>WiffFile2</c> always returns empty for wiff2).</summary>
     public abstract (double[] Times, double[] Intensities) GetBpc();

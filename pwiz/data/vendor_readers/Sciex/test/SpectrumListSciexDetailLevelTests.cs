@@ -60,6 +60,45 @@ public class SpectrumListSciexDetailLevelTests
         AssertInstantMatchesFull(plain2, centroided2, Math.Min(plain2.Count, COMPARED_SPECTRA));
     }
 
+    /// <summary>
+    /// Under <c>acceptZeroLengthSpectra</c> - Skyline's default - the index keeps a wiff2 MS2 cycle
+    /// only if it has precursor info, and asks each experiment for every cycle's answer in one SDK
+    /// request rather than reading every MS2 spectrum. That answer has to be given, not left to
+    /// the per-cycle fallback, and has to agree with the spectra cycle for cycle.
+    /// </summary>
+    [TestMethod]
+    public void Sciex_Wiff2CyclePrecursorInfo_MatchesSpectra()
+    {
+        foreach (string fixture in new[]
+                 {
+                     "7600ZenoTOFMSMS_EAD_TestData.wiff2",
+                     "swath.api.wiff2",
+                     "ACO-CE-DKTGKN_2-332-Positive-2026-10-21-10-20-43.wiff2",
+                 })
+        {
+            using var wiff2 = AbstractWiffFile.Open(RequireFixture(fixture));
+            int productExperiments = 0;
+            for (int e = 0; e < wiff2.ExperimentCount; e++)
+            {
+                var exp = wiff2.GetExperiment(e);
+                if (exp.ExperimentType != WiffExperimentType.Product)
+                    continue;
+                productExperiments++;
+                string where = $"{fixture} experiment {e + 1}";
+
+                bool[]? cyclesHavePrecursorInfo = exp.GetCyclesHavePrecursorInfo();
+                Assert.IsNotNull(cyclesHavePrecursorInfo, where + ": no answer without reading the spectra");
+                Assert.AreEqual(exp.CycleCount, cyclesHavePrecursorInfo.Length, where + ": cycle count");
+                for (int cycle = 1; cycle <= cyclesHavePrecursorInfo.Length; cycle++)
+                {
+                    bool fromSpectrum = exp.GetSpectrum(cycle, addZeros: false, centroid: false)?.HasPrecursorInfo == true;
+                    Assert.AreEqual(fromSpectrum, cyclesHavePrecursorInfo[cycle - 1], $"{where} cycle {cycle}");
+                }
+            }
+            Assert.AreNotEqual(0, productExperiments, fixture + " has no MS2 experiment to check");
+        }
+    }
+
     private static void AssertInstantMatchesFull(SpectrumList_Sciex plain, SpectrumList_PeakPicker centroided, int count)
     {
         for (int i = 0; i < count; i++)

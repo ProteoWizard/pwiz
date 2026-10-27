@@ -112,6 +112,14 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                 if (times.Length == 0) (times, intensities) = exp.GetTic();
             }
 
+            // Product (MS2) cycles need precursor info on the acceptZeroLengthSpectra branch below.
+            // Asked of the whole experiment at once where the SDK can answer without reading peak
+            // data: on wiff2 the per-cycle read is a full spectra request, which made this branch
+            // read nearly every MS2 spectrum of a DIA or HRMRM file just to build the index.
+            bool[]? cyclesHavePrecursorInfo = _acceptZeroLengthSpectra && expType == WiffExperimentType.Product
+                ? exp.GetCyclesHavePrecursorInfo()
+                : null;
+
             int n = Math.Min(times.Length, intensities.Length);
             for (int i = 0; i < n; i++)
             {
@@ -124,7 +132,7 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                     // still pays for on this branch.
                     if (isWiff2 && intensities[i] <= 0) continue;
                     if (expType == WiffExperimentType.Product
-                        && exp.GetSpectrum(i + 1, addZeros: false, centroid: false)?.HasPrecursorInfo != true)
+                        && !CycleHasPrecursorInfo(exp, i + 1, cyclesHavePrecursorInfo))
                         continue;
                 }
                 // cpp SpectrumList_ABI.cpp:314 drops a cycle unless BOTH the per-cycle BPC
@@ -186,6 +194,19 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                 });
             }
         }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="cycle1Based"/> carries precursor info: from
+    /// <paramref name="cyclesHavePrecursorInfo"/> when the experiment answered for every cycle,
+    /// otherwise by reading the cycle's spectrum.
+    /// </summary>
+    private static bool CycleHasPrecursorInfo(AbstractWiffExperiment exp, int cycle1Based,
+        bool[]? cyclesHavePrecursorInfo)
+    {
+        if (cyclesHavePrecursorInfo is not null && cycle1Based <= cyclesHavePrecursorInfo.Length)
+            return cyclesHavePrecursorInfo[cycle1Based - 1];
+        return exp.GetSpectrum(cycle1Based, addZeros: false, centroid: false)?.HasPrecursorInfo == true;
     }
 
     /// <inheritdoc/>

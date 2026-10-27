@@ -608,6 +608,48 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
         return new Wiff2Spectrum(this, _exp, scanTime, addZeros, centroid, ZtScan);
     }
 
+    /// <summary>
+    /// One <c>GetSpectraInfo</c> request over the whole experiment, which streams each spectrum's
+    /// scan time and precursor without its X/Y arrays, in place of the full spectra read per
+    /// cycle that <see cref="GetSpectrum"/> would cost.
+    /// </summary>
+    /// <remarks>
+    /// The request spans the first to the last cycle's retention time, and the answer is trusted
+    /// only when the stream holds exactly one spectrum per cycle; any other count falls back to
+    /// reading the spectra rather than risk giving a cycle its neighbour's precursor. The stream
+    /// cannot be matched to cycles by time: <c>ISpectrumInfo.ScanStartTime</c> is not the cycle
+    /// retention time (0 for the first cycle of 7600ZenoTOFMSMS_EAD_TestData.wiff2, whose
+    /// retention time is 1.7e-5 minutes).
+    /// </remarks>
+    public override bool[]? GetCyclesHavePrecursorInfo()
+    {
+        EnsureCyclesLoaded();
+        if (_cyclesCache is not { RetentionTimes: { Length: > 0 } retentionTimes })
+            return null;
+        try
+        {
+            var req = _api.RequestFactory.CreateSpectraInfoReadRequest();
+            req.SampleId = _sample.Id;
+            req.ExperimentId = _exp.Id;
+            req.Range.Start = retentionTimes[0];
+            req.Range.End = retentionTimes[^1];
+            var result = new bool[retentionTimes.Length];
+            int count = 0;
+            var reader = _api.GetSpectraInfo(req);
+            while (reader.MoveNext())
+            {
+                if (count >= result.Length)
+                    return null;
+                result[count++] = Wiff2Spectrum.HasPrecursorInfoFor(reader.GetCurrent().Precursor);
+            }
+            return count == result.Length ? result : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public override (double[] Times, double[] Intensities) GetBpc()
     {
         // wiff2 SDK doesn't expose BPC (cpp WiffFile2.ipp:700-710 returns empty).
@@ -776,9 +818,17 @@ internal sealed class Wiff2Spectrum : AbstractWiffSpectrum
     }
     public override double[] YValues => DataSpectrum?.YValues ?? Array.Empty<double>();
 
-    public override bool HasPrecursorInfo => Isolation is { } iso && iso.IsolationWindowTarget != 0;
+    public override bool HasPrecursorInfo => HasPrecursorInfoFor(Precursor);
     public override double PrecursorMz => Isolation?.IsolationWindowTarget ?? 0;
     public override int PrecursorCharge => Precursor?.PrecursorChargeState ?? 0;
+
+    /// <summary>
+    /// Whether an SDK precursor counts as precursor info: it names an isolation target. Shared
+    /// with <see cref="Wiff2Experiment.GetCyclesHavePrecursorInfo"/>, whose answer has to match
+    /// the spectrum's.
+    /// </summary>
+    internal static bool HasPrecursorInfoFor(IPrecursor? precursor) =>
+        precursor?.IsolationWindow is { } iso && iso.IsolationWindowTarget != 0;
 
     // cpp WiffFile2.ipp:732 — `Spectrum2Impl::getHasIsolationInfo()` is
     // `experiment->experimentType == Product`, i.e. only a product ion scan ("TOFMSMS", or
