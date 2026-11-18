@@ -1681,11 +1681,10 @@ public static class SkylineTools
     }
 
     /// <summary>
-    /// How long one Skyline call may block before the MCP gives up on it. Skyline's pipe server is single-instance
-    /// and serves one request at a time, so a verb riding a long operation (a big document load sitting behind its
-    /// LongWaitDlg) would otherwise pin the connection and lock out every later call -- including the very call that
-    /// would cancel the dialog. On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone,
-    /// abandons the waiting call (the work itself keeps running) and is immediately free to serve the next one.
+    /// How long one Skyline call may block before the MCP gives up on it, so a verb riding a long operation (a big
+    /// document load sitting behind its LongWaitDlg) cannot leave the model waiting with nothing to tell its user.
+    /// On timeout we drop the connection; Skyline peeks the pipe, sees the client is gone and abandons the waiting
+    /// call (the work itself keeps running).
     /// </summary>
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(30);
 

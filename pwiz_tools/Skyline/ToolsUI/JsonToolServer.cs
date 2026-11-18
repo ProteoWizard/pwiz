@@ -126,7 +126,10 @@ namespace pwiz.Skyline.ToolsUI
         private readonly Thread _serverThread;
         private readonly Dictionary<string, MethodInfo> _methods;
         private volatile bool _stopping;
-        private ToolLog _currentLog;
+
+        // The diagnostic log of the request being served on this thread, or null when that request did not ask for
+        // one. Thread-local for the same reason as the cancellation below: each connection is served on its own thread.
+        private static readonly ThreadLocal<ToolLog> _currentLog = new ThreadLocal<ToolLog>();
 
         // ===== Client-disconnect cancellation =====
 
@@ -260,55 +263,77 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
+        /// <summary>
+        /// Accepts connections and hands each to its own thread, then goes straight back to waiting, so a client
+        /// parked in a long verb never keeps another client out. The pipe allows any number of instances, as the
+        /// legacy <see cref="RemoteService"/> does.
+        /// </summary>
         private void ServerLoop()
         {
             while (!_stopping)
             {
+                NamedPipeServerStream pipe = null;
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(
+                    pipe = new NamedPipeServerStream(
                         _pipeName,
                         PipeDirection.InOut,
-                        1,
+                        NamedPipeServerStream.MaxAllowedServerInstances,
                         PipeTransmissionMode.Message);
                     pipe.WaitForConnection();
                     if (_stopping)
-                        break;
-
-                    // Handle requests on this connection until client disconnects
-                    while (pipe.IsConnected && !_stopping)
                     {
-                        try
-                        {
-                            var requestBytes = ReadAllBytes(pipe);
-                            if (requestBytes.Length == 0)
-                                break;
-
-                            var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
-                            pipe.Write(responseBytes, 0, responseBytes.Length);
-                            pipe.Flush();
-                            pipe.WaitForPipeDrain();
-                        }
-                        catch (IOException)
-                        {
-                            break; // Client disconnected
-                        }
+                        pipe.Dispose();
+                        break;
                     }
+
+                    var connectionPipe = pipe;
+                    new Thread(() => ServeConnection(connectionPipe))
+                    {
+                        Name = @"JsonToolServerConnection-" + _pipeName,
+                        IsBackground = true
+                    }.Start();
                 }
                 catch (Exception)
                 {
+                    pipe?.Dispose();
                     if (!_stopping)
                         Thread.Sleep(100); // Brief pause before retrying
                 }
             }
         }
 
+        // Handles requests on one connection until the client disconnects or the server stops.
+        private void ServeConnection(NamedPipeServerStream pipe)
+        {
+            using (pipe)
+            {
+                while (pipe.IsConnected && !_stopping)
+                {
+                    try
+                    {
+                        var requestBytes = ReadAllBytes(pipe);
+                        if (requestBytes.Length == 0)
+                            break;
+
+                        var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
+                        var responseBytes = Encoding.UTF8.GetBytes(responseJson);
+                        pipe.Write(responseBytes, 0, responseBytes.Length);
+                        pipe.Flush();
+                        pipe.WaitForPipeDrain();
+                    }
+                    catch (Exception)
+                    {
+                        break; // Client disconnected, or the pipe broke: either way this connection is done
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Serves one request with a fresh cancellation, watching the pipe for the whole call so a client that gives
-        /// up and disconnects abandons it. Without this the server thread stays parked in a long verb (a document
-        /// load riding its LongWaitDlg) and -- being the single instance's only thread -- nothing else can get in,
-        /// not even the request that would cancel the dialog.
+        /// up and disconnects abandons it. Without this the connection's thread stays parked in a long verb (a
+        /// document load riding its LongWaitDlg) long after anyone wants the answer.
         /// </summary>
         private string HandleRequestWatchingForDisconnect(NamedPipeServerStream pipe, byte[] requestBytes)
         {
@@ -392,7 +417,7 @@ namespace pwiz.Skyline.ToolsUI
                 id = request.Id;
                 JToken[] args = request.Params ?? Array.Empty<JToken>();
 
-                _currentLog = request.Log ? new ToolLog() : null;
+                _currentLog.Value = request.Log ? new ToolLog() : null;
 
                 try
                 {
@@ -401,7 +426,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 finally
                 {
-                    _currentLog = null;
+                    _currentLog.Value = null;
                 }
             }
             catch (JsonReaderException ex)
@@ -424,7 +449,7 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         protected void Log(string message)
         {
-            _currentLog?.Write(message);
+            _currentLog.Value?.Write(message);
         }
 
         private object Dispatch(string method, JToken[] args)
@@ -2090,7 +2115,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 Result = result,
                 Id = id,
-                Log = _currentLog?.HasContent == true ? _currentLog.ToString() : null,
+                Log = GetCurrentLogText(),
             };
             return JsonConvert.SerializeObject(response, _snakeCaseSettings);
         }
@@ -2101,9 +2126,15 @@ namespace pwiz.Skyline.ToolsUI
             {
                 Error = new JsonRpcError { Code = code, Message = ex.Message },
                 Id = id,
-                Log = _currentLog?.HasContent == true ? _currentLog.ToString() : null,
+                Log = GetCurrentLogText(),
             };
             return JsonConvert.SerializeObject(response);
+        }
+
+        private static string GetCurrentLogText()
+        {
+            var log = _currentLog.Value;
+            return log?.HasContent == true ? log.ToString() : null;
         }
 
         private static int GetErrorCode(Exception ex)

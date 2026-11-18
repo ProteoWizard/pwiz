@@ -78,7 +78,7 @@ namespace SkylineTool
         /// <summary>
         /// Gives up on a call that is still waiting for Skyline's response. A caller that will not wait forever (the
         /// MCP bounds every call) sets this, then disposes the connection: Skyline sees the disconnect and abandons
-        /// the call, freeing its single-instance pipe server for the next one.
+        /// the call.
         ///
         /// <para>The wait is an asynchronous read for exactly this reason. A caller blocked in a SYNCHRONOUS read
         /// cannot drop the connection at all -- Windows keeps the pipe handle open until the pending read returns, so
