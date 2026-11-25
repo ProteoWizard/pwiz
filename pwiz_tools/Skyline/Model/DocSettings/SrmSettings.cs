@@ -556,6 +556,21 @@ namespace pwiz.Skyline.Model.DocSettings
             return settingsSavable;
         }
 
+        /// <summary>
+        /// Returns these settings, chosen to replace all of a document's settings, keeping what binds the document to
+        /// its Panorama folder: the folder, the document's identity there, and audit logging. Without them the
+        /// document would silently stop recording, or start a new record under another identity.
+        /// </summary>
+        public SrmSettings KeepAuditLogPanoramaBinding(SrmSettings documentSettings)
+        {
+            var documentDataSettings = documentSettings.DataSettings;
+            if (documentDataSettings.AuditLogPanoramaUri == null)
+                return this;
+            return ChangeDataSettings(DataSettings.ChangeAuditLogging(true)
+                .ChangeDocumentGuid(documentDataSettings.DocumentGuid)
+                .ChangeAuditLogPanoramaUri(documentDataSettings.AuditLogPanoramaUri));
+        }
+
         public SrmSettings ChangeDocumentLibraryPath(string newPath)
         {
             var peptideLibraries = PeptideSettings.Libraries;

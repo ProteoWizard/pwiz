@@ -2380,6 +2380,7 @@ namespace pwiz.Skyline
                         }
                     }
                 }
+                settingsNew = settingsNew.KeepAuditLogPanoramaBinding(_skyline.DocumentUI.Settings);
                 if (_skyline.ChangeSettings(settingsNew, true))
                 {
                     settingsNew.UpdateLists(_skyline.DocumentFilePath);
@@ -2390,7 +2391,7 @@ namespace pwiz.Skyline
 
         public void ResetDefaultSettings()
         {
-            var defaultSettings = SrmSettingsList.GetDefault();
+            var defaultSettings = SrmSettingsList.GetDefault().KeepAuditLogPanoramaBinding(DocumentUI.Settings);
             if (!Equals(defaultSettings, DocumentUI.Settings))
                 ChangeSettings(defaultSettings, false, SkylineResources.SkylineWindow_ResetDefaultSettings_Reset_default_settings);
         }
@@ -2406,6 +2407,10 @@ namespace pwiz.Skyline
         {
             var doc = Document;
             if (!doc.Settings.DataSettings.AuditLogging)
+                return;
+
+            // Panorama already holds the entries of a bound document, so its log must continue from them
+            if (AuditLogPanoramaRecorder.IsBound(doc))
                 return;
 
             // Only reset when the document has no content

@@ -35,6 +35,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestFunctional
@@ -80,6 +81,7 @@ namespace pwiz.SkylineTestFunctional
             VerifyUnreachableServerIsReported(docPath);
             VerifyOlderCopyIsReported(olderCopyPath);
             VerifyChangedDocumentIsReported(docPath);
+            VerifyResetSettingsKeepRecording();
             VerifyRecordingStops();
         }
 
@@ -129,6 +131,20 @@ namespace pwiz.SkylineTestFunctional
             return home.ToJson();
         }
 
+        private void VerifyResetSettingsKeepRecording()
+        {
+            var boundSettings = SkylineWindow.Document.Settings.DataSettings;
+            int entryCount = SkylineWindow.Document.AuditLog.AuditLogEntries.Count;
+            RunUI(SkylineWindow.ResetDefaultSettings);
+            WaitForDocumentLoaded();
+            var dataSettings = SkylineWindow.Document.Settings.DataSettings;
+            Assert.AreEqual(boundSettings.AuditLogPanoramaUri, dataSettings.AuditLogPanoramaUri);
+            Assert.AreEqual(boundSettings.DocumentGuid, dataSettings.DocumentGuid);
+            Assert.IsTrue(dataSettings.AuditLogging);
+            // The log continues from what the folder holds
+            Assert.IsTrue(SkylineWindow.Document.AuditLog.AuditLogEntries.Count > entryCount);
+        }
+
         private void VerifyRecordingStops()
         {
             // Opening documents may have replaced the Audit Log window
@@ -153,6 +169,8 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
                 filter => filter.ChangeExcludeNTermAAs(3)), true));
+            // The stored defaults for new documents never bind them to the folder
+            Assert.IsNull(Settings.Default.SrmSettingsList[0].DataSettings.AuditLogPanoramaUri);
             SaveAndWaitForRecord(docPath, 2);
 
             // Saving again without changes is recognized as the save the server already holds

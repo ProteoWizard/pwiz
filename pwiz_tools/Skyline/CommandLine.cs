@@ -3653,7 +3653,7 @@ namespace pwiz.Skyline
                 return false;
             }
 
-            ModifyDocumentWithLogging(doc => doc.ChangeSettings(settings),
+            ModifyDocumentWithLogging(doc => doc.ChangeSettings(settings.KeepAuditLogPanoramaBinding(doc.Settings)),
                 AuditLogEntry.SettingsLogFunction);
             _out.WriteLine(SkylineResources.CommandLine_ApplySettings_Settings___0___applied_to_document_, settingsName);
             return true;
