@@ -503,8 +503,19 @@ namespace pwiz.Skyline
                         e.Message), e));
                     return;
                 }
+                var signatureStatus = AuditLogSignatureStatus.FromRecordedState(recorded, status == AuditLogRecordStatus.verified);
+                RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid, recorded,
+                    status == AuditLogRecordStatus.verified ? document.AuditLog.AuditLogEntries : null));
                 switch (status)
                 {
+                    case AuditLogRecordStatus.verified:
+                    case AuditLogRecordStatus.newer_than_recorded:
+                        if (signatureStatus != null && signatureStatus.ChangedSinceSigned)
+                        {
+                            var signedMessage = string.Format(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_, signatureStatus.SignaturesText);
+                            RunUIActionAsync(() => MessageDlg.Show(this, signedMessage));
+                        }
+                        break;
                     case AuditLogRecordStatus.older_or_changed:
                         message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_;
                         break;
@@ -1418,13 +1429,90 @@ namespace pwiz.Skyline
             {
                 try
                 {
-                    recorder.RecordSave(document, fileName, request);
+                    var recorded = recorder.RecordSave(document, fileName, request);
+                    RunUIActionAsync(() => SetRecordedAuditLogState(document.Settings.DataSettings.DocumentGuid,
+                        recorded, document.AuditLog.AuditLogEntries));
                 }
                 catch (Exception e)
                 {
                     RunUIActionAsync(() => ShowRecordSaveFailure(e));
                 }
             }, @"Record audit log on Panorama");
+        }
+
+        // The latest state recorded on Panorama for the document with _recordedAuditLogGuid, and the audit log the
+        // document had when it was exactly that state (null when it was not), so that any later change shows
+        private RecordedAuditLogState _recordedAuditLogState;
+        private string _recordedAuditLogGuid;
+        private AuditLogEntry _recordedAuditLogEntries;
+
+        /// <summary>
+        /// Raised on the UI thread when Skyline learns of a newer recorded state or signatures on Panorama.
+        /// </summary>
+        public event EventHandler AuditLogSignatureStatusChanged;
+
+        /// <summary>
+        /// The electronic signatures on the latest signed state of the document recorded on Panorama, as Skyline last
+        /// learned them when the document was opened or saved, or null when none are known.
+        /// </summary>
+        public AuditLogSignatureStatus AuditLogSignatureStatus
+        {
+            get
+            {
+                var document = DocumentUI;
+                if (!AuditLogPanoramaRecorder.IsBound(document) || !Equals(document.Settings.DataSettings.DocumentGuid, _recordedAuditLogGuid))
+                    return null;
+                return AuditLogSignatureStatus.FromRecordedState(_recordedAuditLogState,
+                    ReferenceEquals(document.AuditLog.AuditLogEntries, _recordedAuditLogEntries));
+            }
+        }
+
+        /// <param name="documentGuid">The document the state was recorded for</param>
+        /// <param name="recorded">The latest state recorded, or null when none is</param>
+        /// <param name="recordedEntries">The audit log of the document when it is exactly the recorded state, or null</param>
+        private void SetRecordedAuditLogState(string documentGuid, RecordedAuditLogState recorded, AuditLogEntry recordedEntries)
+        {
+            // A slower answer about an earlier save
+            if (Equals(documentGuid, _recordedAuditLogGuid) && recorded != null && recorded.AnchorId < _recordedAuditLogState?.AnchorId)
+                return;
+            _recordedAuditLogGuid = documentGuid;
+            _recordedAuditLogState = recorded;
+            _recordedAuditLogEntries = recordedEntries;
+            AuditLogSignatureStatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Reads the signatures recorded on Panorama again, in the background, to show ones made since the document
+        /// was opened or saved.
+        /// </summary>
+        public void RefreshAuditLogSignatureStatus()
+        {
+            var document = DocumentUI;
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+            var recorder = AuditLogRecorderFactory();
+            ActionUtil.RunAsync(() =>
+            {
+                RecordedAuditLogState recorded;
+                try
+                {
+                    recorded = recorder.GetRecordedState(document);
+                }
+                catch (Exception e)
+                {
+                    if (ExceptionUtil.IsProgrammingDefect(e))
+                        throw;
+                    return; // Opening and saving report an unreachable server; the status shown stays as it was
+                }
+                RunUIActionAsync(() =>
+                {
+                    var documentGuid = document.Settings.DataSettings.DocumentGuid;
+                    // The document is still the recorded state only if nothing new was recorded since
+                    bool sameState = recorded != null && Equals(documentGuid, _recordedAuditLogGuid) &&
+                                     recorded.AnchorId == _recordedAuditLogState?.AnchorId;
+                    SetRecordedAuditLogState(documentGuid, recorded, sameState ? _recordedAuditLogEntries : null);
+                });
+            }, @"Read audit log signatures on Panorama");
         }
 
         private void ShowRecordSaveFailure(Exception e)

@@ -251,6 +251,24 @@
   <data name="SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_" xml:space="preserve">
     <value>This document does not match the state recorded on Panorama on {0} by {1}. It was changed after it was last saved by Skyline.</value>
   </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_" xml:space="preserve">
+    <value>This document has changed since it was signed on Panorama: {0}</value>
+  </data>
+  <data name="AuditLogSignatureStatus_ToString_Changed_since_signed___0_" xml:space="preserve">
+    <value>Changed since signed: {0}</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Approved" xml:space="preserve">
+    <value>Approved</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Authored" xml:space="preserve">
+    <value>Authored</value>
+  </data>
+  <data name="RecordedSignature_MeaningText_Reviewed" xml:space="preserve">
+    <value>Reviewed</value>
+  </data>
+  <data name="RecordedSignature_ToString__0__by__1__on__2_" xml:space="preserve">
+    <value>{0} by {1} on {2}</value>
+  </data>
   <data name="SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_" xml:space="preserve">
     <value>This document's audit log could not be checked against the state recorded on Panorama.</value>
   </data>

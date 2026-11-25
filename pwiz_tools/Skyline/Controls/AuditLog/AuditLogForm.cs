@@ -47,6 +47,7 @@ namespace pwiz.Skyline.Controls.AuditLog
         //private readonly ToolStripButton _clearLogButton;
         private readonly CheckBox _enableAuditLogging;
         private readonly ToolStripButton _recordOnPanoramaButton;
+        private readonly ToolStripLabel _signatureStatusLabel;
 
         public AuditLogForm(SkylineViewContext viewContext, string defaultViewName)
             : base(viewContext, AuditLogStrings.AuditLogForm_AuditLogForm_Audit_Log)
@@ -79,9 +80,16 @@ namespace pwiz.Skyline.Controls.AuditLog
             };
             UpdateRecordOnPanoramaButton();
 
+            _signatureStatusLabel = new ToolStripLabel
+            {
+                Alignment = ToolStripItemAlignment.Right
+            };
+            UpdateSignatureStatus();
+
             //NavBar.BindingNavigator.Items.Add(_clearLogButton);
             NavBar.BindingNavigator.Items.Add(checkBoxHost);
             NavBar.BindingNavigator.Items.Add(_recordOnPanoramaButton);
+            NavBar.BindingNavigator.Items.Add(_signatureStatusLabel);
 
             if (!string.IsNullOrEmpty(Settings.Default.AuditLogView))
             {
@@ -251,6 +259,23 @@ namespace pwiz.Skyline.Controls.AuditLog
             _recordOnPanoramaButton.ToolTipText = folderUri?.ToString();
         }
 
+        /// <summary>
+        /// The signatures on the latest signed state recorded on Panorama, and whether the document changed since.
+        /// </summary>
+        public string SignatureStatusText => _signatureStatusLabel.Text;
+
+        private void UpdateSignatureStatus()
+        {
+            var status = _skylineWindow.AuditLogSignatureStatus;
+            _signatureStatusLabel.Text = status?.ToString() ?? string.Empty;
+            _signatureStatusLabel.ForeColor = status != null && status.ChangedSinceSigned ? Color.Red : SystemColors.ControlText;
+        }
+
+        private void _skylineWindow_AuditLogSignatureStatusChanged(object sender, EventArgs e)
+        {
+            UpdateSignatureStatus();
+        }
+
         private void _clearLogButton_Click(object sender, EventArgs e)
         {
             _skylineWindow.ClearAuditLog();
@@ -261,6 +286,8 @@ namespace pwiz.Skyline.Controls.AuditLog
             base.OnHandleCreated(e);
 
             _skylineWindow.DocumentUIChangedEvent += _skylineWindow_DocumentUIChangedEvent;
+            _skylineWindow.AuditLogSignatureStatusChanged += _skylineWindow_AuditLogSignatureStatusChanged;
+            _skylineWindow.RefreshAuditLogSignatureStatus();
             BindingListSource.ListChanged += BindingListSource_ListChanged;
             //_clearLogButton.Click += _clearLogButton_Click;
             _enableAuditLogging.Click += enableAuditLogging_Click;
@@ -272,6 +299,7 @@ namespace pwiz.Skyline.Controls.AuditLog
         {
             _enableAuditLogging.Checked = ((SkylineWindow) sender).DocumentUI.Settings.DataSettings.AuditLogging;
             UpdateRecordOnPanoramaButton();
+            UpdateSignatureStatus();
         }
 
         void DataGridView_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
@@ -296,6 +324,7 @@ namespace pwiz.Skyline.Controls.AuditLog
             //_clearLogButton.Click -= _clearLogButton_Click;
             BindingListSource.ListChanged -= BindingListSource_ListChanged;
             _skylineWindow.DocumentUIChangedEvent -= _skylineWindow_DocumentUIChangedEvent;
+            _skylineWindow.AuditLogSignatureStatusChanged -= _skylineWindow_AuditLogSignatureStatusChanged;
 
             base.OnHandleDestroyed(e);
         }

@@ -504,7 +504,16 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("AuditLogRow_Reason_Changed_audit_log_reason", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Changed since signed: {0}.
+        /// </summary>
+        public static string AuditLogSignatureStatus_ToString_Changed_since_signed___0_ {
+            get {
+                return ResourceManager.GetString("AuditLogSignatureStatus_ToString_Changed_since_signed___0_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Canceled import.
         /// </summary>
@@ -1435,6 +1444,42 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Approved.
+        /// </summary>
+        public static string RecordedSignature_MeaningText_Approved {
+            get {
+                return ResourceManager.GetString("RecordedSignature_MeaningText_Approved", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Authored.
+        /// </summary>
+        public static string RecordedSignature_MeaningText_Authored {
+            get {
+                return ResourceManager.GetString("RecordedSignature_MeaningText_Authored", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Reviewed.
+        /// </summary>
+        public static string RecordedSignature_MeaningText_Reviewed {
+            get {
+                return ResourceManager.GetString("RecordedSignature_MeaningText_Reviewed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} by {1} on {2}.
+        /// </summary>
+        public static string RecordedSignature_ToString__0__by__1__on__2_ {
+            get {
+                return ResourceManager.GetString("RecordedSignature_ToString__0__by__1__on__2_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Refined targets.
         /// </summary>
         public static string refined_targets {
@@ -1878,6 +1923,16 @@ namespace pwiz.Skyline.Model.AuditLog {
             get {
                 return ResourceManager.GetString("SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_record" +
                         "ed_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This document has changed since it was signed on Panorama: {0}.
+        /// </summary>
+        public static string SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed" +
+                        "_on_Panorama___0_", resourceCulture);
             }
         }
 

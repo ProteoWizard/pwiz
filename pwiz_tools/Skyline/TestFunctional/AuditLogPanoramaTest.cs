@@ -25,6 +25,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
@@ -51,8 +52,10 @@ namespace pwiz.SkylineTestFunctional
         private const string PART11_FOLDER = "Regulated";
         private const string OTHER_FOLDER = "Unregulated";
         private const string NOT_PART11_MESSAGE = "This folder is not set up for 21 CFR Part 11 audit logs";
+        private const string SIGNER_NAME = "Test Signer";
         private FakeAuditLogServer _server;
         private AuditLogForm _auditLogForm;
+        private int _recordedStateUpdates;
 
         [TestMethod]
         public void TestAuditLogPanorama()
@@ -72,11 +75,13 @@ namespace pwiz.SkylineTestFunctional
                         RequestHelperFactory = () => _server
                     }
                 });
+            RunUI(() => SkylineWindow.AuditLogSignatureStatusChanged += (sender, args) => Interlocked.Increment(ref _recordedStateUpdates));
             OpenDocument("Rat_plasma.sky");
             var docPath = SkylineWindow.DocumentFilePath;
 
             VerifyRecordingStartsInAuditLogWindow();
             VerifySavesAreRecorded(docPath, out var olderCopyPath);
+            VerifySignaturesAreShown(docPath);
             VerifyLatestDocumentMatchesRecord(docPath);
             VerifyUnreachableServerIsReported(docPath);
             VerifyOlderCopyIsReported(olderCopyPath);
@@ -174,16 +179,65 @@ namespace pwiz.SkylineTestFunctional
             SaveAndWaitForRecord(docPath, 2);
 
             // Saving again without changes is recognized as the save the server already holds
-            RunUI(() => SkylineWindow.SaveDocument());
-            WaitForCondition(() => _server.RequestCount == 3);
+            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument());
+            Assert.AreEqual(3, _server.RequestCount);
             Assert.AreEqual(2, _server.AnchorCount);
+        }
+
+        private void VerifySignaturesAreShown(string docPath)
+        {
+            // A signature made on Panorama shows once Skyline reads the signatures again
+            _server.SignLatest("Approved");
+            RunAndWaitForRecordedState(SkylineWindow.RefreshAuditLogSignatureStatus);
+            RunUI(() =>
+            {
+                var status = SkylineWindow.AuditLogSignatureStatus;
+                Assert.IsFalse(status.ChangedSinceSigned);
+                Assert.AreEqual("Approved", status.Signatures.Single().Meaning);
+                Assert.AreEqual(status.ToString(), _auditLogForm.SignatureStatusText);
+                AssertEx.Contains(_auditLogForm.SignatureStatusText, SIGNER_NAME);
+            });
+
+            // Any change leaves the signed state, before it is even saved
+            RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
+                filter => filter.ChangeMaxPeptideLength(filter.MaxPeptideLength + 1)), true));
+            RunUI(() =>
+            {
+                var status = SkylineWindow.AuditLogSignatureStatus;
+                Assert.IsTrue(status.ChangedSinceSigned);
+                Assert.AreEqual(status.ToString(), _auditLogForm.SignatureStatusText);
+            });
+            SaveAndWaitForRecord(docPath, 3);
+            RunUI(() => Assert.IsTrue(SkylineWindow.AuditLogSignatureStatus.ChangedSinceSigned));
+
+            // Opening a document changed since it was signed says so
+            OpenDocumentNoWait(Path.GetFileName(docPath));
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_has_changed_since_it_was_signed_on_Panorama___0_);
+
+            // Signing the latest state makes the open document the signed state
+            _server.SignLatest("Reviewed");
+            RunAndWaitForRecordedState(SkylineWindow.RefreshAuditLogSignatureStatus);
+            RunUI(() =>
+            {
+                var status = SkylineWindow.AuditLogSignatureStatus;
+                Assert.IsFalse(status.ChangedSinceSigned);
+                Assert.AreEqual("Reviewed", status.Signatures.Single().Meaning);
+            });
+        }
+
+        /// <summary>
+        /// Runs an action that sends to or reads from the folder, and waits until Skyline has taken in the answer.
+        /// </summary>
+        private void RunAndWaitForRecordedState(Action action)
+        {
+            int updates = Volatile.Read(ref _recordedStateUpdates);
+            RunUI(action);
+            WaitForCondition(() => Volatile.Read(ref _recordedStateUpdates) > updates);
         }
 
         private void SaveAndWaitForRecord(string docPath, int expectedAnchors)
         {
-            int requestCount = _server.RequestCount;
-            RunUI(() => SkylineWindow.SaveDocument());
-            WaitForCondition(() => _server.RequestCount > requestCount);
+            RunAndWaitForRecordedState(() => SkylineWindow.SaveDocument());
             Assert.AreEqual(expectedAnchors, _server.AnchorCount);
 
             // The server holds every saved entry, chained from the start of the log
@@ -269,6 +323,7 @@ namespace pwiz.SkylineTestFunctional
             private readonly object _lock = new object();
             private readonly HashSet<string> _entryHashes = new HashSet<string>();
             private readonly List<JObject> _anchors = new List<JObject>();
+            private readonly List<JObject> _signatures = new List<JObject>();
             private int _requestCount;
 
             public bool Unreachable { get; set; }
@@ -320,8 +375,30 @@ namespace pwiz.SkylineTestFunctional
                         _anchors.Add(latest);
                     }
                     _requestCount++;
-                    var response = new JObject(latest) { ["success"] = true, ["alreadyAnchored"] = alreadyRecorded };
-                    return response;
+                    return new JObject(latest)
+                    {
+                        ["success"] = true,
+                        ["alreadyAnchored"] = alreadyRecorded,
+                        ["signatures"] = new JArray(_signatures)
+                    };
+                }
+            }
+
+            /// <summary>
+            /// Signs the latest recorded state, as a user re-authenticated on Panorama does.
+            /// </summary>
+            public void SignLatest(string meaning)
+            {
+                lock (_lock)
+                {
+                    _signatures.Add(new JObject
+                    {
+                        ["anchorId"] = _anchors.Last()["anchorId"],
+                        ["meaning"] = meaning,
+                        ["signerDisplayName"] = SIGNER_NAME,
+                        ["signer"] = "signer@example.com",
+                        ["signedTime"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+                    });
                 }
             }
 
@@ -337,7 +414,7 @@ namespace pwiz.SkylineTestFunctional
                     {
                         ["success"] = true,
                         ["anchor"] = _anchors.LastOrDefault() ?? (JToken)JValue.CreateNull(),
-                        ["signatures"] = new JArray()
+                        ["signatures"] = new JArray(_signatures)
                     };
                 }
             }

@@ -220,5 +220,65 @@ namespace pwiz.Skyline.Model.AuditLog
         public string SignerDisplayName { get; private set; }
         public string Signer { get; private set; }
         public DateTime SignedTimeUtc { get; private set; }
+
+        public override string ToString()
+        {
+            return string.Format(AuditLogStrings.RecordedSignature_ToString__0__by__1__on__2_,
+                MeaningText, SignerDisplayName ?? Signer, SignedTimeUtc.ToLocalTime());
+        }
+
+        private string MeaningText
+        {
+            get
+            {
+                switch (Meaning)
+                {
+                    case @"Authored":
+                        return AuditLogStrings.RecordedSignature_MeaningText_Authored;
+                    case @"Reviewed":
+                        return AuditLogStrings.RecordedSignature_MeaningText_Reviewed;
+                    case @"Approved":
+                        return AuditLogStrings.RecordedSignature_MeaningText_Approved;
+                    default:
+                        return Meaning;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The electronic signatures on the latest signed state of a document recorded on Panorama, and whether the
+    /// document has changed since that state.
+    /// </summary>
+    public class AuditLogSignatureStatus
+    {
+        /// <summary>
+        /// Returns null when no recorded state of the document is signed.
+        /// </summary>
+        /// <param name="recorded">The latest state the folder recorded, with the signatures on all its states</param>
+        /// <param name="documentIsRecordedState">True when the document is exactly the latest recorded state</param>
+        public static AuditLogSignatureStatus FromRecordedState(RecordedAuditLogState recorded, bool documentIsRecordedState)
+        {
+            if (recorded == null || recorded.Signatures.Count == 0)
+                return null;
+            int signedAnchorId = recorded.Signatures.Max(signature => signature.AnchorId);
+            return new AuditLogSignatureStatus
+            {
+                Signatures = recorded.Signatures.Where(signature => signature.AnchorId == signedAnchorId).ToList(),
+                ChangedSinceSigned = !documentIsRecordedState || signedAnchorId != recorded.AnchorId
+            };
+        }
+
+        public IList<RecordedSignature> Signatures { get; private set; }
+        public bool ChangedSinceSigned { get; private set; }
+
+        public string SignaturesText => string.Join(@"; ", Signatures);
+
+        public override string ToString()
+        {
+            return ChangedSinceSigned
+                ? string.Format(AuditLogStrings.AuditLogSignatureStatus_ToString_Changed_since_signed___0_, SignaturesText)
+                : SignaturesText;
+        }
     }
 }
