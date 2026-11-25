@@ -20,8 +20,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using pwiz.PanoramaClient;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Model.AuditLog
@@ -40,7 +43,9 @@ namespace pwiz.Skyline.Model.AuditLog
         /// <summary>The recorded state is not in this document's audit log: an older copy, or a changed log.</summary>
         older_or_changed,
         /// <summary>The audit log matches, but the document file was changed outside Skyline.</summary>
-        document_changed
+        document_changed,
+        /// <summary>The document matches, but its results file (.skyd) differs from the one recorded.</summary>
+        results_changed
     }
 
     /// <summary>
@@ -83,11 +88,29 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// Sends a save to the folder the document is bound to. Throws when it cannot be recorded.
+        /// Sends a save to the folder the document is bound to, with the hash of its results file. Call it after the
+        /// save has finished writing the results file, off the UI thread, since that file can be large. Throws when
+        /// the save cannot be recorded.
         /// </summary>
-        public RecordedAuditLogState RecordSave(SrmDocument document, AuditLogAnchorRequest request)
+        public RecordedAuditLogState RecordSave(SrmDocument document, string documentPath, AuditLogAnchorRequest request)
         {
+            request.SkydHash = HashResultsFile(documentPath);
             return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri).Record(request);
+        }
+
+        /// <summary>
+        /// Returns the SHA-256 hash of the document's results file (.skyd), or null when it has none. Shares the file
+        /// fully, so hashing never stops Skyline from replacing it.
+        /// </summary>
+        public static string HashResultsFile(string documentPath)
+        {
+            var resultsPath = ChromatogramCache.FinalPathForName(documentPath, null);
+            if (!File.Exists(resultsPath))
+                return null;
+            using var stream = new FileStream(resultsPath, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, 0x10000, FileOptions.SequentialScan);
+            using var sha256 = SHA256.Create();
+            return Convert.ToBase64String(sha256.ComputeHash(stream));
         }
 
         /// <summary>
@@ -109,9 +132,10 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
-        /// Compares an opened document with the latest state its folder recorded.
+        /// Compares an opened document with the latest state its folder recorded. When the document matches, its
+        /// results file is hashed too, so call it off the UI thread.
         /// </summary>
-        public static AuditLogRecordStatus CheckDocument(SrmDocument document, RecordedAuditLogState recorded)
+        public static AuditLogRecordStatus CheckDocument(SrmDocument document, string documentPath, RecordedAuditLogState recorded)
         {
             if (recorded == null)
                 return AuditLogRecordStatus.not_recorded;
@@ -125,6 +149,8 @@ namespace pwiz.Skyline.Model.AuditLog
             // An entry without a hash was added on open because the document did not match its saved audit log
             if (entries.Any(entry => entry.Hash == null) || !Equals(document.DocumentHash, recorded.DocumentHash))
                 return AuditLogRecordStatus.document_changed;
+            if (recorded.SkydHash != null && !Equals(HashResultsFile(documentPath), recorded.SkydHash))
+                return AuditLogRecordStatus.results_changed;
             return AuditLogRecordStatus.verified;
         }
 

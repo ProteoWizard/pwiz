@@ -192,17 +192,25 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(savedHashes.Count, _server.EntryCount);
             Assert.AreEqual(savedHashes.First(), _server.Latest.Value<string>("headEntryHash"));
             Assert.AreEqual(savedLog.DocumentHash.HashString, _server.Latest.Value<string>("documentHash"));
+            var skydHash = _server.Latest.Value<string>("skydHash");
+            Assert.IsNotNull(skydHash);
+            Assert.AreEqual(AuditLogPanoramaRecorder.HashResultsFile(docPath), skydHash);
         }
 
         private void VerifyLatestDocumentMatchesRecord(string docPath)
         {
             // Entry hashes are read from the saved audit log, as when Skyline checks a document it opens
             OpenDocument(docPath);
+            // A copy whose results file was changed outside Skyline, checked without opening it
+            var changedResultsPath = CopyDocument(docPath, "Rat_plasma_changed_results.sky");
+            var changedSkydPath = ChromatogramCache.FinalPathForName(changedResultsPath, null);
+            File.WriteAllBytes(changedSkydPath, File.ReadAllBytes(changedSkydPath).Append((byte) 0).ToArray());
             RunUI(() =>
             {
                 var document = SkylineWindow.DocumentUI;
                 var recorded = SkylineWindow.AuditLogRecorderFactory().GetRecordedState(document);
-                Assert.AreEqual(AuditLogRecordStatus.verified, AuditLogPanoramaRecorder.CheckDocument(document, recorded));
+                Assert.AreEqual(AuditLogRecordStatus.verified, AuditLogPanoramaRecorder.CheckDocument(document, docPath, recorded));
+                Assert.AreEqual(AuditLogRecordStatus.results_changed, AuditLogPanoramaRecorder.CheckDocument(document, changedResultsPath, recorded));
             });
         }
 

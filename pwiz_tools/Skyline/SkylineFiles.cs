@@ -459,7 +459,7 @@ namespace pwiz.Skyline
                 Settings.Default.UIMode = mode.ToString();
             }
 
-            CheckRecordedAuditLog(document);
+            CheckRecordedAuditLog(document, path);
             return true;
         }
 
@@ -467,7 +467,7 @@ namespace pwiz.Skyline
         /// Compares a document bound to a Panorama folder with the latest state the folder recorded, in the background
         /// so opening never waits on the network, and warns when the document is older than or differs from it.
         /// </summary>
-        private void CheckRecordedAuditLog(SrmDocument document)
+        private void CheckRecordedAuditLog(SrmDocument document, string documentPath)
         {
             if (!AuditLogPanoramaRecorder.IsBound(document))
                 return;
@@ -491,13 +491,28 @@ namespace pwiz.Skyline
                 }
 
                 string message = null;
-                switch (AuditLogPanoramaRecorder.CheckDocument(document, recorded))
+                AuditLogRecordStatus status;
+                try
+                {
+                    status = AuditLogPanoramaRecorder.CheckDocument(document, documentPath, recorded);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    RunUIActionAsync(() => MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                        AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
+                        e.Message), e));
+                    return;
+                }
+                switch (status)
                 {
                     case AuditLogRecordStatus.older_or_changed:
                         message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_;
                         break;
                     case AuditLogRecordStatus.document_changed:
                         message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_;
+                        break;
+                    case AuditLogRecordStatus.results_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_The_results_file_of_this_document_does_not_match_the_one_recorded_on_Panorama_on__0__by__1___It_was_changed_after_the_document_was_last_saved_by_Skyline_;
                         break;
                 }
                 if (message != null)
@@ -1333,8 +1348,6 @@ namespace pwiz.Skyline
             // Make sure settings lists contain correct values for this document.
             document.Settings.UpdateLists(DocumentFilePath);
 
-            RecordSaveOnPanorama(document, fileName);
-
             try
             {
                 SaveLayout(GetViewFile(fileName));
@@ -1360,6 +1373,9 @@ namespace pwiz.Skyline
                 if (ExceptionUtil.IsProgrammingDefect(x))
                     Program.ReportException(x);
             }
+
+            // After optimizing, so the results file is recorded as this save left it
+            RecordSaveOnPanorama(document, fileName);
 
             // CONSIDER: it might be possible to remove the DocumentSaved event by moving DocumentFilePath into SrmSettings.
             //           DocumentSaved lets subscribers know about a new DocumentFilePath. Example: FilesTree uses this event 
@@ -1402,7 +1418,7 @@ namespace pwiz.Skyline
             {
                 try
                 {
-                    recorder.RecordSave(document, request);
+                    recorder.RecordSave(document, fileName, request);
                 }
                 catch (Exception e)
                 {
