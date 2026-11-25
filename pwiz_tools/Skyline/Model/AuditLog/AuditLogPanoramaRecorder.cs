@@ -64,6 +64,8 @@ namespace pwiz.Skyline.Model.AuditLog
         /// </summary>
         public Func<PanoramaServer, string, AuditLogPanoramaClient> ClientFactory { get; set; }
 
+        public IList<PanoramaServer> Servers => _servers;
+
         public static bool IsBound(SrmDocument document)
         {
             return document.Settings.DataSettings.AuditLogPanoramaUri != null;
@@ -95,6 +97,15 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri)
                 .GetRecordedState(document.Settings.DataSettings.DocumentGuid);
+        }
+
+        /// <summary>
+        /// Throws unless the folder can record the document's audit log: the server refuses folders not set up
+        /// for 21 CFR Part 11.
+        /// </summary>
+        public void CheckFolder(Uri folderUri, string documentGuid)
+        {
+            GetClient(folderUri).GetRecordedState(documentGuid);
         }
 
         /// <summary>

@@ -347,7 +347,17 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("AuditLogForm_AuditLogForm_Undo_Redo", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to This document&apos;s audit log is recorded on Panorama. Stop recording it on Panorama before turning off audit logging..
+        /// </summary>
+        public static string AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama" +
+                        "__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to This will clear the audit log and delete it permanently once the document gets saved. Do you want to proceed?.
         /// </summary>
@@ -382,6 +392,54 @@ namespace pwiz.Skyline.Model.AuditLog {
         public static string AuditLogForm_MakeAuditLogForm_Undo_Redo {
             get {
                 return ResourceManager.GetString("AuditLogForm_MakeAuditLogForm_Undo_Redo", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audit log cannot be recorded in the Panorama folder {0}..
+        /// </summary>
+        public static string AuditLogForm_RecordOnPanorama_The_audit_log_cannot_be_recorded_in_the_Panorama_folder__0__ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_RecordOnPanorama_The_audit_log_cannot_be_recorded_in_the_Panorama_fo" +
+                        "lder__0__", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There are no Panorama servers in your settings..
+        /// </summary>
+        public static string AuditLogForm_RecordOnPanorama_There_are_no_Panorama_servers_in_your_settings_ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_RecordOnPanorama_There_are_no_Panorama_servers_in_your_settings_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saves of this document will no longer be recorded in the Panorama folder {0}. The folder keeps what it has already recorded. Do you want to stop recording?.
+        /// </summary>
+        public static string AuditLogForm_StopRecordingOnPanorama_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_StopRecordingOnPanorama_Saves_of_this_document_will_no_longer_be_rec" +
+                        "orded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded_" +
+                        "_Do_you_want_to_stop_recording_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Record on Panorama....
+        /// </summary>
+        public static string AuditLogForm_UpdateRecordOnPanoramaButton_Record_on_Panorama___ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_UpdateRecordOnPanoramaButton_Record_on_Panorama___", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Stop Recording on Panorama....
+        /// </summary>
+        public static string AuditLogForm_UpdateRecordOnPanoramaButton_Stop_Recording_on_Panorama___ {
+            get {
+                return ResourceManager.GetString("AuditLogForm_UpdateRecordOnPanoramaButton_Stop_Recording_on_Panorama___", resourceCulture);
             }
         }
         

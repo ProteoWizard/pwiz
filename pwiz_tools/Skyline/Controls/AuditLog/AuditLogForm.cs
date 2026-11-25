@@ -19,10 +19,13 @@
 
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using pwiz.Common.DataBinding;
+using pwiz.Common.SystemUtil;
+using pwiz.PanoramaClient;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model.AuditLog;
@@ -31,6 +34,7 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Collections;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.AuditLog
 {
@@ -42,6 +46,7 @@ namespace pwiz.Skyline.Controls.AuditLog
         private readonly SkylineWindow _skylineWindow;
         //private readonly ToolStripButton _clearLogButton;
         private readonly CheckBox _enableAuditLogging;
+        private readonly ToolStripButton _recordOnPanoramaButton;
 
         public AuditLogForm(SkylineViewContext viewContext, string defaultViewName)
             : base(viewContext, AuditLogStrings.AuditLogForm_AuditLogForm_Audit_Log)
@@ -67,8 +72,16 @@ namespace pwiz.Skyline.Controls.AuditLog
                 Alignment = ToolStripItemAlignment.Right
             };
 
+            _recordOnPanoramaButton = new ToolStripButton
+            {
+                Alignment = ToolStripItemAlignment.Right,
+                DisplayStyle = ToolStripItemDisplayStyle.Text
+            };
+            UpdateRecordOnPanoramaButton();
+
             //NavBar.BindingNavigator.Items.Add(_clearLogButton);
             NavBar.BindingNavigator.Items.Add(checkBoxHost);
+            NavBar.BindingNavigator.Items.Add(_recordOnPanoramaButton);
 
             if (!string.IsNullOrEmpty(Settings.Default.AuditLogView))
             {
@@ -84,6 +97,11 @@ namespace pwiz.Skyline.Controls.AuditLog
 
         public void EnableAuditLogging(bool enable)
         {
+            if (!enable && AuditLogPanoramaRecorder.IsBound(_skylineWindow.DocumentUI))
+            {
+                MessageDlg.Show(this, AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_);
+                return;
+            }
             if (!enable && !_skylineWindow.DocumentUI.AuditLog.AuditLogEntries.IsRoot)
             {
                 using (var dlg = new AlertDlg(
@@ -118,6 +136,121 @@ namespace pwiz.Skyline.Controls.AuditLog
             EnableAuditLogging(!((CheckBox)sender).Checked);
         }
 
+        /// <summary>
+        /// Creates the folder picker over the saved Panorama servers. Tests replace it to show folders without a server.
+        /// </summary>
+        public Func<IList<PanoramaServer>, PanoramaDirectoryPicker> FolderPickerFactory { get; set; } =
+            servers => new PanoramaDirectoryPicker(servers.ToList(), null);
+
+        /// <summary>
+        /// Binds the document to a Panorama folder the user picks, so that every save is recorded there
+        /// (21 CFR Part 11). Turns on audit logging if it is off.
+        /// </summary>
+        public void RecordOnPanorama()
+        {
+            var recorder = _skylineWindow.AuditLogRecorderFactory();
+            if (recorder.Servers.Count == 0)
+            {
+                MessageDlg.Show(this, TextUtil.LineSeparate(
+                    AuditLogStrings.AuditLogForm_RecordOnPanorama_There_are_no_Panorama_servers_in_your_settings_,
+                    SkylineResources.SkylineWindow_PublishToSavedUri_Go_to_Tools___Options___Panorama_tab_to_add_the_server_to_your_settings_));
+                return;
+            }
+
+            Uri folderUri;
+            using (var picker = FolderPickerFactory(recorder.Servers))
+            {
+                try
+                {
+                    using var longWaitDlg = new LongWaitDlg();
+                    longWaitDlg.PerformWork(this, 800, (IProgressMonitor progressMonitor) => picker.LoadServerData(progressMonitor));
+                    if (longWaitDlg.IsCanceled)
+                        return;
+                }
+                catch (Exception e)
+                {
+                    ExceptionUtil.DisplayOrReportException(this, e);
+                    return;
+                }
+                if (picker.ShowDialog(this) == DialogResult.Cancel)
+                    return;
+                var server = picker.FolderBrowser.GetActiveServer();
+                if (server == null || string.IsNullOrEmpty(picker.SelectedPath))
+                    return;
+                folderUri = new Uri(server.URI, picker.SelectedPath.Trim('/'));
+            }
+
+            // A document that starts audit logging gets a new identity, as when the check box turns it on
+            var dataSettings = _skylineWindow.DocumentUI.Settings.DataSettings;
+            var documentGuid = dataSettings.AuditLogging ? dataSettings.DocumentGuid : Guid.NewGuid().ToString();
+            try
+            {
+                using var longWaitDlg = new LongWaitDlg();
+                longWaitDlg.PerformWork(this, 800, () => recorder.CheckFolder(folderUri, documentGuid));
+                if (longWaitDlg.IsCanceled)
+                    return;
+            }
+            catch (Exception e)
+            {
+                if (ExceptionUtil.IsProgrammingDefect(e))
+                    throw;
+                MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                    string.Format(AuditLogStrings.AuditLogForm_RecordOnPanorama_The_audit_log_cannot_be_recorded_in_the_Panorama_folder__0__, folderUri),
+                    e.Message), e);
+                return;
+            }
+
+            ChangeAuditLogPanoramaUri(folderUri, documentGuid);
+        }
+
+        /// <summary>
+        /// Unbinds the document from its Panorama folder after the user confirms. The folder keeps what it recorded,
+        /// and the audit log records the change.
+        /// </summary>
+        public void StopRecordingOnPanorama()
+        {
+            var folderUri = _skylineWindow.DocumentUI.Settings.DataSettings.AuditLogPanoramaUri;
+            if (folderUri == null)
+                return;
+            if (MultiButtonMsgDlg.Show(this,
+                    string.Format(AuditLogStrings.AuditLogForm_StopRecordingOnPanorama_Saves_of_this_document_will_no_longer_be_recorded_in_the_Panorama_folder__0___The_folder_keeps_what_it_has_already_recorded__Do_you_want_to_stop_recording_, folderUri),
+                    MessageBoxButtons.YesNo) != DialogResult.Yes)
+            {
+                return;
+            }
+            ChangeAuditLogPanoramaUri(null, null);
+        }
+
+        private void ChangeAuditLogPanoramaUri(Uri folderUri, string documentGuid)
+        {
+            _skylineWindow.ModifyDocument(string.Empty,
+                doc =>
+                {
+                    var dataSettings = doc.Settings.DataSettings;
+                    if (folderUri != null && !dataSettings.AuditLogging)
+                        dataSettings = dataSettings.ChangeAuditLogging(true).ChangeDocumentGuid(documentGuid);
+                    return doc.ChangeSettings(doc.Settings.ChangeDataSettings(dataSettings.ChangeAuditLogPanoramaUri(folderUri)));
+                },
+                AuditLogEntry.SettingsLogFunction);
+        }
+
+        private void recordOnPanoramaButton_Click(object sender, EventArgs e)
+        {
+            if (AuditLogPanoramaRecorder.IsBound(_skylineWindow.DocumentUI))
+                StopRecordingOnPanorama();
+            else
+                RecordOnPanorama();
+        }
+
+        private void UpdateRecordOnPanoramaButton()
+        {
+            var folderUri = _skylineWindow.DocumentUI.Settings.DataSettings.AuditLogPanoramaUri;
+            _recordOnPanoramaButton.Text = folderUri == null
+                ? AuditLogStrings.AuditLogForm_UpdateRecordOnPanoramaButton_Record_on_Panorama___
+                : AuditLogStrings.AuditLogForm_UpdateRecordOnPanoramaButton_Stop_Recording_on_Panorama___;
+            _recordOnPanoramaButton.ToolTipText = folderUri?.ToString();
+        }
+
         private void _clearLogButton_Click(object sender, EventArgs e)
         {
             _skylineWindow.ClearAuditLog();
@@ -131,12 +264,14 @@ namespace pwiz.Skyline.Controls.AuditLog
             BindingListSource.ListChanged += BindingListSource_ListChanged;
             //_clearLogButton.Click += _clearLogButton_Click;
             _enableAuditLogging.Click += enableAuditLogging_Click;
+            _recordOnPanoramaButton.Click += recordOnPanoramaButton_Click;
             DataGridView.RowPrePaint += DataGridView_RowPrePaint;
         }
 
         private void _skylineWindow_DocumentUIChangedEvent(object sender, Model.DocumentChangedEventArgs e)
         {
             _enableAuditLogging.Checked = ((SkylineWindow) sender).DocumentUI.Settings.DataSettings.AuditLogging;
+            UpdateRecordOnPanoramaButton();
         }
 
         void DataGridView_RowPrePaint(object sender, DataGridViewRowPrePaintEventArgs e)
@@ -157,6 +292,7 @@ namespace pwiz.Skyline.Controls.AuditLog
         {
             DataGridView.RowPrePaint -= DataGridView_RowPrePaint;
             _enableAuditLogging.CheckedChanged -= enableAuditLogging_Click;
+            _recordOnPanoramaButton.Click -= recordOnPanoramaButton_Click;
             //_clearLogButton.Click -= _clearLogButton_Click;
             BindingListSource.ListChanged -= BindingListSource_ListChanged;
             _skylineWindow.DocumentUIChangedEvent -= _skylineWindow_DocumentUIChangedEvent;

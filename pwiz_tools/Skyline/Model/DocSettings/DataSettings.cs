@@ -177,7 +177,12 @@ namespace pwiz.Skyline.Model.DocSettings
 
         public DataSettings ChangeDocumentGuid()
         {
-            return ChangeProp(ImClone(this), im => im.DocumentGuid = Guid.NewGuid().ToString());
+            return ChangeDocumentGuid(Guid.NewGuid().ToString());
+        }
+
+        public DataSettings ChangeDocumentGuid(string documentGuid)
+        {
+            return ChangeProp(ImClone(this), im => im.DocumentGuid = documentGuid);
         }
 
         public DataSettings ChangeListDefs(IEnumerable<ListData> lists)

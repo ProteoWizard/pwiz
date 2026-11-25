@@ -539,7 +539,8 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             // If the name is already set, and there are no measured results or document library
             // then this instance will do.
-            if (Equals(Name, saveName) && MeasuredResults == null && !PeptideSettings.Libraries.HasDocumentLibrary && Equals(DocumentRetentionTimes.EMPTY, DocumentRetentionTimes))
+            if (Equals(Name, saveName) && MeasuredResults == null && !PeptideSettings.Libraries.HasDocumentLibrary && Equals(DocumentRetentionTimes.EMPTY, DocumentRetentionTimes)
+                && DataSettings.AuditLogPanoramaUri == null)
                 return this;
 
             // Change the name, and remove results information which is document specific
@@ -547,6 +548,8 @@ namespace pwiz.Skyline.Model.DocSettings
             settingsSavable = settingsSavable.ChangePeptideLibraries(lib => lib.ChangeDocumentLibrary(false));
             var dataSettings = settingsSavable.DataSettings;
             dataSettings = dataSettings.ChangeListDefs(dataSettings.Lists.Select(list => list.DeleteAllRows()));
+            // Only the document bound to a Panorama folder may record there, never documents made from saved settings
+            dataSettings = dataSettings.ChangeAuditLogPanoramaUri(null);
             settingsSavable = settingsSavable.ChangeDataSettings(dataSettings);
             settingsSavable = settingsSavable.ChangeDocumentRetentionTimes(DocumentRetentionTimes.EMPTY);
             settingsSavable.MeasuredResults = null;

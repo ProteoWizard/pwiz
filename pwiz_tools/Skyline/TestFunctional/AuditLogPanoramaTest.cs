@@ -30,6 +30,7 @@ using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -45,8 +46,12 @@ namespace pwiz.SkylineTestFunctional
     [TestClass]
     public class AuditLogPanoramaTest : AbstractFunctionalTestEx
     {
-        private const string FOLDER_URI = "https://part11.example.com/home/Regulated";
+        private const string SERVER_URI = "https://part11.example.com/";
+        private const string PART11_FOLDER = "Regulated";
+        private const string OTHER_FOLDER = "Unregulated";
+        private const string NOT_PART11_MESSAGE = "This folder is not set up for 21 CFR Part 11 audit logs";
         private FakeAuditLogServer _server;
+        private AuditLogForm _auditLogForm;
 
         [TestMethod]
         public void TestAuditLogPanorama()
@@ -59,7 +64,7 @@ namespace pwiz.SkylineTestFunctional
         {
             _server = new FakeAuditLogServer();
             RunUI(() => SkylineWindow.AuditLogRecorderFactory = () =>
-                new AuditLogPanoramaRecorder(new[] { new PanoramaServer(new Uri("https://part11.example.com/"), "user", "password") })
+                new AuditLogPanoramaRecorder(new[] { new PanoramaServer(new Uri(SERVER_URI), "user", "password") })
                 {
                     ClientFactory = (server, folderPath) => new AuditLogPanoramaClient(server, folderPath)
                     {
@@ -69,19 +74,80 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument("Rat_plasma.sky");
             var docPath = SkylineWindow.DocumentFilePath;
 
+            VerifyRecordingStartsInAuditLogWindow();
             VerifySavesAreRecorded(docPath, out var olderCopyPath);
             VerifyLatestDocumentMatchesRecord(docPath);
             VerifyUnreachableServerIsReported(docPath);
             VerifyOlderCopyIsReported(olderCopyPath);
             VerifyChangedDocumentIsReported(docPath);
+            VerifyRecordingStops();
+        }
+
+        private void VerifyRecordingStartsInAuditLogWindow()
+        {
+            RunUI(SkylineWindow.ShowAuditLog);
+            _auditLogForm = WaitForOpenForm<AuditLogForm>();
+            RunUI(() => _auditLogForm.FolderPickerFactory = servers => new PanoramaDirectoryPicker(servers.Single(), FolderJson()));
+
+            // The server refuses a folder that is not set up for 21 CFR Part 11
+            PickFolder(OTHER_FOLDER);
+            var messageDlg = WaitForOpenForm<MessageDlg>();
+            AssertEx.Contains(messageDlg.Message, NOT_PART11_MESSAGE);
+            OkDialog(messageDlg, messageDlg.OkDialog);
+            Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
+
+            var docBeforeBinding = SkylineWindow.Document;
+            PickFolder(PART11_FOLDER);
+            WaitForDocumentChange(docBeforeBinding);
+            var dataSettings = SkylineWindow.Document.Settings.DataSettings;
+            Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogPanoramaUri);
+            Assert.IsTrue(dataSettings.AuditLogging);
+            // Turning audit logging off would end the record, so it must wait until recording stops
+            var stopFirstDlg = ShowDialog<MessageDlg>(() => _auditLogForm.EnableAuditLogging(false));
+            AssertEx.AreEqual(AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_,
+                stopFirstDlg.Message);
+            OkDialog(stopFirstDlg, stopFirstDlg.OkDialog);
+            Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+        }
+
+        private void PickFolder(string folderName)
+        {
+            var picker = ShowDialog<PanoramaDirectoryPicker>(_auditLogForm.RecordOnPanorama);
+            RunUI(() =>
+            {
+                Assert.IsTrue(picker.FolderBrowser.SelectNode(folderName));
+                picker.OkDialog();
+            });
+            WaitForClosedForm(picker);
+        }
+
+        private static JToken FolderJson()
+        {
+            var home = new BaseTestPanoramaClient.PanoramaFolder(@"home");
+            home.AddChild(new BaseTestPanoramaClient.PanoramaFolder(PART11_FOLDER));
+            home.AddChild(new BaseTestPanoramaClient.PanoramaFolder(OTHER_FOLDER));
+            return home.ToJson();
+        }
+
+        private void VerifyRecordingStops()
+        {
+            // Opening documents may have replaced the Audit Log window
+            RunUI(SkylineWindow.ShowAuditLog);
+            var auditLogForm = WaitForOpenForm<AuditLogForm>();
+            int entryCount = SkylineWindow.Document.AuditLog.AuditLogEntries.Count;
+            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(auditLogForm.StopRecordingOnPanorama);
+            OkDialog(confirmDlg, confirmDlg.BtnYesClick);
+            Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
+
+            // Stopping is itself an audit log entry, and later saves are not sent
+            Assert.AreEqual(entryCount + 1, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            int requestCount = _server.RequestCount;
+            RunUI(() => SkylineWindow.SaveDocument());
+            Assert.AreEqual(requestCount, _server.RequestCount);
         }
 
         private void VerifySavesAreRecorded(string docPath, out string olderCopyPath)
         {
-            RunUI(() => SkylineWindow.ModifyDocument(string.Empty,
-                doc => doc.ChangeSettings(doc.Settings.ChangeDataSettings(
-                    doc.Settings.DataSettings.ChangeAuditLogPanoramaUri(new Uri(FOLDER_URI)))),
-                AuditLogEntry.SettingsLogFunction));
             SaveAndWaitForRecord(docPath, 1);
             olderCopyPath = CopyDocument(docPath, "Rat_plasma_older.sky");
 
@@ -237,6 +303,8 @@ namespace pwiz.SkylineTestFunctional
             {
                 if (Unreachable)
                     throw new PanoramaServerException(messageOnError);
+                if (!uri.AbsolutePath.StartsWith(@"/home/" + PART11_FOLDER + @"/"))
+                    throw new PanoramaServerException(NOT_PART11_MESSAGE);
                 lock (_lock)
                 {
                     return new JObject
