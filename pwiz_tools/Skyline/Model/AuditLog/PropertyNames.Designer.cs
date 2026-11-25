@@ -680,7 +680,16 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("DataSettings_AuditLogging", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Audit log Panorama folder.
+        /// </summary>
+        public static string DataSettings_AuditLogPanoramaUri {
+            get {
+                return ResourceManager.GetString("DataSettings_AuditLogPanoramaUri", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Group Comparisons.
         /// </summary>

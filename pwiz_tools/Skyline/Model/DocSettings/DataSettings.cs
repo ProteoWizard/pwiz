@@ -83,6 +83,14 @@ namespace pwiz.Skyline.Model.DocSettings
         [Track]
         public Uri PanoramaPublishUri { get; private set; }
 
+        /// <summary>
+        /// Panorama folder that records this document's audit log for 21 CFR Part 11: each save sends the hashes of
+        /// the audit log entries there, and opening the document checks it against what the folder recorded.
+        /// Null when the document is not bound to a folder.
+        /// </summary>
+        [Track]
+        public Uri AuditLogPanoramaUri { get; private set; }
+
         [TrackChildren]
         public ImmutableList<MetadataRuleSet> MetadataRuleSets
         {
@@ -153,6 +161,13 @@ namespace pwiz.Skyline.Model.DocSettings
             if (!newUri.IsWellFormedOriginalString()) // https://msdn.microsoft.com/en-us/library/system.uri.iswellformedoriginalstring
                 throw new ArgumentException(string.Format(DocSettingsResources.DataSettings_ChangePanoramaPublishUri_The_URI__0__is_not_well_formed_, newUri));
             return ChangeProp(ImClone(this), im => im.PanoramaPublishUri = newUri);
+        }
+
+        public DataSettings ChangeAuditLogPanoramaUri(Uri newUri)
+        {
+            if (newUri != null && !newUri.IsWellFormedOriginalString())
+                throw new ArgumentException(string.Format(DocSettingsResources.DataSettings_ChangePanoramaPublishUri_The_URI__0__is_not_well_formed_, newUri));
+            return ChangeProp(ImClone(this), im => im.AuditLogPanoramaUri = newUri);
         }
 
         public DataSettings ChangeAuditLogging(bool enabled)
@@ -235,6 +250,9 @@ namespace pwiz.Skyline.Model.DocSettings
             string uri = reader.GetAttribute(Attr.panorama_publish_uri);
             if (!string.IsNullOrEmpty(uri))
                 PanoramaPublishUri = new Uri(uri);
+            string auditLogUri = reader.GetAttribute(Attr.audit_log_panorama_uri);
+            if (!string.IsNullOrEmpty(auditLogUri))
+                AuditLogPanoramaUri = new Uri(auditLogUri);
             string docGuid = reader.GetAttribute(Attr.document_guid);
             if (!string.IsNullOrEmpty(docGuid))
                 DocumentGuid = docGuid;
@@ -263,7 +281,8 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             panorama_publish_uri,
             document_guid,
-            audit_logging
+            audit_logging,
+            audit_log_panorama_uri
         }
 
         public void WriteXml(XmlWriter writer)
@@ -274,6 +293,8 @@ namespace pwiz.Skyline.Model.DocSettings
             if(!string.IsNullOrEmpty(DocumentGuid))
                 writer.WriteAttributeString(Attr.document_guid, DocumentGuid);
             writer.WriteAttribute(Attr.audit_logging, _auditLogging);
+            if (AuditLogPanoramaUri != null)
+                writer.WriteAttributeIfString(Attr.audit_log_panorama_uri, AuditLogPanoramaUri.ToString());
             var elements = AnnotationDefs.Cast<IXmlSerializable>()
                 .Concat(GroupComparisonDefs)
                 .Concat(Lists)
@@ -313,6 +334,7 @@ namespace pwiz.Skyline.Model.DocSettings
                    && Equals(other._groupComparisonDefs, _groupComparisonDefs)
                    && Equals(ViewSpecList, other.ViewSpecList)
                    && Equals(PanoramaPublishUri, other.PanoramaPublishUri)
+                   && Equals(AuditLogPanoramaUri, other.AuditLogPanoramaUri)
                    && Equals(AuditLogging, other.AuditLogging)
                    && Equals(DocumentGuid, other.DocumentGuid)
                    && Equals(Lists, other.Lists)
@@ -336,6 +358,7 @@ namespace pwiz.Skyline.Model.DocSettings
                 result = result * 397 ^ _groupComparisonDefs.GetHashCode();
                 result = result * 397 ^ ViewSpecList.GetHashCode();
                 result = result * 397 ^ (PanoramaPublishUri == null ? 0 : PanoramaPublishUri.GetHashCode());
+                result = result * 397 ^ (AuditLogPanoramaUri == null ? 0 : AuditLogPanoramaUri.GetHashCode());
                 result = result * 397 ^ AuditLogging.GetHashCode();
                 result = result * 397 ^ (DocumentGuid == null ? 0 : DocumentGuid.GetHashCode());
                 result = result * 397 ^ Lists.GetHashCode();

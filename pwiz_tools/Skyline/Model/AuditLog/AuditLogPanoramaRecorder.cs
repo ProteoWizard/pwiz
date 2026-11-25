@@ -1,0 +1,98 @@
+/*
+ * Original author: Nick Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using pwiz.PanoramaClient;
+using pwiz.Skyline.Util.Extensions;
+
+namespace pwiz.Skyline.Model.AuditLog
+{
+    /// <summary>
+    /// Records saves of documents bound to a Panorama folder (<see cref="DocSettings.DataSettings.AuditLogPanoramaUri"/>).
+    /// Keeps no state of its own: each save sends the whole audit log chain written to disk, and the folder records
+    /// whatever it does not already hold, so a save made while the server could not be reached is caught up by the
+    /// next one.
+    /// </summary>
+    public class AuditLogPanoramaRecorder
+    {
+        private readonly IList<PanoramaServer> _servers;
+
+        public AuditLogPanoramaRecorder(IEnumerable<PanoramaServer> servers)
+        {
+            _servers = servers.ToList();
+            ClientFactory = (server, folderPath) => new AuditLogPanoramaClient(server, folderPath);
+        }
+
+        /// <summary>
+        /// Creates the client for a server and folder. Tests replace it to answer without a server.
+        /// </summary>
+        public Func<PanoramaServer, string, AuditLogPanoramaClient> ClientFactory { get; set; }
+
+        public static bool IsBound(SrmDocument document)
+        {
+            return document.Settings.DataSettings.AuditLogPanoramaUri != null;
+        }
+
+        /// <summary>
+        /// Reads the save that just wrote <paramref name="documentPath"/> into a request for the bound folder. Call it
+        /// right after the save, before another save can rewrite the audit log file.
+        /// </summary>
+        public static AuditLogAnchorRequest CreateSaveRequest(SrmDocument document, string documentPath)
+        {
+            if (!AuditLogList.ReadFromFile(SrmDocument.GetAuditLogPath(documentPath), out var savedAuditLog))
+                throw new InvalidOperationException(@"The saved audit log could not be read");
+            return AuditLogAnchorRequest.FromSavedAuditLog(document.Settings.DataSettings.DocumentGuid, savedAuditLog);
+        }
+
+        /// <summary>
+        /// Sends a save to the folder the document is bound to. Throws when it cannot be recorded.
+        /// </summary>
+        public RecordedAuditLogState RecordSave(SrmDocument document, AuditLogAnchorRequest request)
+        {
+            return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri).Record(request);
+        }
+
+        /// <summary>
+        /// Returns the latest state the bound folder recorded for the document, or null when it has recorded none.
+        /// </summary>
+        public RecordedAuditLogState GetRecordedState(SrmDocument document)
+        {
+            return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri)
+                .GetRecordedState(document.Settings.DataSettings.DocumentGuid);
+        }
+
+        /// <summary>
+        /// Returns a client for the folder, using the saved Panorama server with the folder's host and port.
+        /// </summary>
+        public AuditLogPanoramaClient GetClient(Uri folderUri)
+        {
+            var server = _servers.FirstOrDefault(s => Equals(s.URI.Authority, folderUri.Authority));
+            if (server == null)
+            {
+                throw new PanoramaServerException(TextUtil.LineSeparate(
+                    string.Format(SkylineResources.SkylineWindow_PublishToSavedUri_The_server__0__is_not_in_your_list_of_Panorama_servers_, folderUri.Host),
+                    SkylineResources.SkylineWindow_PublishToSavedUri_Go_to_Tools___Options___Panorama_tab_to_add_the_server_to_your_settings_));
+            }
+            return ClientFactory(server, PanoramaServer.GetFolderPath(server, folderUri));
+        }
+    }
+}

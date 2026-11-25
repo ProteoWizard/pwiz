@@ -1287,6 +1287,8 @@ namespace pwiz.Skyline
             // Make sure settings lists contain correct values for this document.
             document.Settings.UpdateLists(DocumentFilePath);
 
+            RecordSaveOnPanorama(document, fileName);
+
             try
             {
                 SaveLayout(GetViewFile(fileName));
@@ -1322,6 +1324,50 @@ namespace pwiz.Skyline
             DocumentSavedEvent?.Invoke(this, new DocumentSavedEventArgs(DocumentFilePath, isSaveAs));
 
             return true;
+        }
+
+        /// <summary>
+        /// Sends a save of a document bound to a Panorama folder in the background, so saving never waits on the
+        /// network. A save that cannot be recorded is not lost: the next save sends everything the folder lacks.
+        /// </summary>
+        private void RecordSaveOnPanorama(SrmDocument document, string fileName)
+        {
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+
+            var recorder = new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+            AuditLogAnchorRequest request;
+            try
+            {
+                request = AuditLogPanoramaRecorder.CreateSaveRequest(document, fileName);
+            }
+            catch (Exception e)
+            {
+                ShowRecordSaveFailure(e);
+                return;
+            }
+            ActionUtil.RunAsync(() =>
+            {
+                try
+                {
+                    recorder.RecordSave(document, request);
+                }
+                catch (Exception e)
+                {
+                    RunUIActionAsync(() => ShowRecordSaveFailure(e));
+                }
+            }, @"Record audit log on Panorama");
+        }
+
+        private void ShowRecordSaveFailure(Exception e)
+        {
+            if (ExceptionUtil.IsProgrammingDefect(e))
+            {
+                Program.ReportException(e);
+                return;
+            }
+            MessageDlg.ShowWithException(this, TextUtil.LineSeparate(e.Message,
+                AuditLogStrings.SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_), e);
         }
 
         private void OptimizeCache(string fileName, ILongWaitBroker progress)

@@ -418,7 +418,26 @@ namespace pwiz.Skyline.Model.AuditLog {
                         "ices_should_be_decreasing", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audit log recorded on Panorama could not be read..
+        /// </summary>
+        public static string AuditLogPanoramaClient_GetRecordedState_The_audit_log_recorded_on_Panorama_could_not_be_read_ {
+            get {
+                return ResourceManager.GetString("AuditLogPanoramaClient_GetRecordedState_The_audit_log_recorded_on_Panorama_could_" +
+                        "not_be_read_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audit log could not be recorded on Panorama..
+        /// </summary>
+        public static string AuditLogPanoramaClient_Record_The_audit_log_could_not_be_recorded_on_Panorama_ {
+            get {
+                return ResourceManager.GetString("AuditLogPanoramaClient_Record_The_audit_log_could_not_be_recorded_on_Panorama_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Changed audit log reason.
         /// </summary>
@@ -553,7 +572,25 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("cleared_document_grid_single", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Panorama had already recorded this save..
+        /// </summary>
+        public static string CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_ {
+            get {
+                return ResourceManager.GetString("CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The audit log was recorded on Panorama: {0}.
+        /// </summary>
+        public static string CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__ {
+            get {
+                return ResourceManager.GetString("CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0} : contains {1}.
         /// </summary>
@@ -1762,7 +1799,17 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("SkylineWindow_EditNote__0__targets", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Skyline will send it again the next time this document is saved..
+        /// </summary>
+        public static string SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_" +
+                        "document_is_saved_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0} peptides.
         /// </summary>

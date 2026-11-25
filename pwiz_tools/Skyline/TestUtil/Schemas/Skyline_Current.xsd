@@ -785,6 +785,7 @@
     <xs:attribute name="document_guid" type="xs:string" use="optional"/>
     <xs:attribute name="audit_logging" type="xs:boolean" use="optional"/>
     <xs:attribute name="panorama_publish_uri" type="xs:string" use="optional"/>
+    <xs:attribute name="audit_log_panorama_uri" type="xs:string" use="optional"/>
   </xs:complexType>
   <xs:complexType name="annotation_def_type">
     <xs:sequence>

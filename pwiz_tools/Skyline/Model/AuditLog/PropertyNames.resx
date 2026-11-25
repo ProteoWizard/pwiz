@@ -1472,6 +1472,9 @@
   <data name="DataSettings_AuditLogging" xml:space="preserve">
     <value>Audit logging</value>
   </data>
+  <data name="DataSettings_AuditLogPanoramaUri" xml:space="preserve">
+    <value>Audit log Panorama folder</value>
+  </data>
   <data name="ListData_Rows" xml:space="preserve">
     <value>Rows</value>
   </data>

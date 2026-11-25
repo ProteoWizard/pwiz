@@ -4722,6 +4722,35 @@ namespace pwiz.Skyline
                     FileEx.SafeDelete(cachePath, true);
                 }
             }
+
+            RecordSaveOnPanorama(doc, outFile, outText);
+        }
+
+        /// <summary>
+        /// Sends a save of a document bound to a Panorama folder. A save that cannot be recorded is not lost: the next
+        /// save sends everything the folder lacks, so this reports the failure and goes on.
+        /// </summary>
+        private static void RecordSaveOnPanorama(SrmDocument doc, string outFile, TextWriter outText)
+        {
+            if (!AuditLogPanoramaRecorder.IsBound(doc))
+                return;
+
+            try
+            {
+                var recorder = new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+                var state = recorder.RecordSave(doc, AuditLogPanoramaRecorder.CreateSaveRequest(doc, outFile));
+                outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__,
+                    doc.Settings.DataSettings.AuditLogPanoramaUri);
+                if (state.AlreadyRecorded)
+                    outText.WriteLine(AuditLogStrings.CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_);
+            }
+            catch (Exception e)
+            {
+                if (ExceptionUtil.IsProgrammingDefect(e))
+                    throw;
+                outText.WriteLine(e.Message);
+                outText.WriteLine(AuditLogStrings.SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_);
+            }
         }
 
         private void SaveDocumentLibraryAs(string outFile)

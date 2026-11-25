@@ -236,6 +236,15 @@
   <data name="None" xml:space="preserve">
     <value>None</value>
   </data>
+  <data name="CommandLine_RecordSaveOnPanorama_Panorama_had_already_recorded_this_save_" xml:space="preserve">
+    <value>Panorama had already recorded this save.</value>
+  </data>
+  <data name="CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__" xml:space="preserve">
+    <value>The audit log was recorded on Panorama: {0}</value>
+  </data>
+  <data name="SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_" xml:space="preserve">
+    <value>Skyline will send it again the next time this document is saved.</value>
+  </data>
   <data name="SkylineWindow_SetStandardType__0__peptides" xml:space="preserve">
     <value>{0} peptides</value>
   </data>
@@ -658,6 +667,12 @@
     <value>The following audit log entries were modified:
 
 </value>
+  </data>
+  <data name="AuditLogPanoramaClient_GetRecordedState_The_audit_log_recorded_on_Panorama_could_not_be_read_" xml:space="preserve">
+    <value>The audit log recorded on Panorama could not be read.</value>
+  </data>
+  <data name="AuditLogPanoramaClient_Record_The_audit_log_could_not_be_recorded_on_Panorama_" xml:space="preserve">
+    <value>The audit log could not be recorded on Panorama.</value>
   </data>
   <data name="AuditLogList_ReadFromFile_An_exception_occured_while_reading_the_audit_log" xml:space="preserve">
     <value>An exception occured while reading the audit log.
