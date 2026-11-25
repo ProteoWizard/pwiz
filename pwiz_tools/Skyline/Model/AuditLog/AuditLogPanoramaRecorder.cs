@@ -27,6 +27,23 @@ using pwiz.Skyline.Util.Extensions;
 namespace pwiz.Skyline.Model.AuditLog
 {
     /// <summary>
+    /// How an opened document compares with the latest state its Panorama folder recorded.
+    /// </summary>
+    public enum AuditLogRecordStatus
+    {
+        /// <summary>The document is the state the folder recorded last.</summary>
+        verified,
+        /// <summary>The document continues the recorded state with entries the folder has not received yet.</summary>
+        newer_than_recorded,
+        /// <summary>The folder has recorded nothing for this document yet.</summary>
+        not_recorded,
+        /// <summary>The recorded state is not in this document's audit log: an older copy, or a changed log.</summary>
+        older_or_changed,
+        /// <summary>The audit log matches, but the document file was changed outside Skyline.</summary>
+        document_changed
+    }
+
+    /// <summary>
     /// Records saves of documents bound to a Panorama folder (<see cref="DocSettings.DataSettings.AuditLogPanoramaUri"/>).
     /// Keeps no state of its own: each save sends the whole audit log chain written to disk, and the folder records
     /// whatever it does not already hold, so a save made while the server could not be reached is caught up by the
@@ -78,6 +95,26 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             return GetClient(document.Settings.DataSettings.AuditLogPanoramaUri)
                 .GetRecordedState(document.Settings.DataSettings.DocumentGuid);
+        }
+
+        /// <summary>
+        /// Compares an opened document with the latest state its folder recorded.
+        /// </summary>
+        public static AuditLogRecordStatus CheckDocument(SrmDocument document, RecordedAuditLogState recorded)
+        {
+            if (recorded == null)
+                return AuditLogRecordStatus.not_recorded;
+
+            var entries = document.AuditLog.AuditLogEntries.Enumerate().ToList(); // Newest first
+            var savedHashes = entries.Where(entry => entry.Hash != null).Select(entry => entry.Hash.HashString).ToList();
+            if (!savedHashes.Contains(recorded.HeadEntryHash))
+                return AuditLogRecordStatus.older_or_changed;
+            if (!Equals(savedHashes.FirstOrDefault(), recorded.HeadEntryHash))
+                return AuditLogRecordStatus.newer_than_recorded;
+            // An entry without a hash was added on open because the document did not match its saved audit log
+            if (entries.Any(entry => entry.Hash == null) || !Equals(document.DocumentHash, recorded.DocumentHash))
+                return AuditLogRecordStatus.document_changed;
+            return AuditLogRecordStatus.verified;
         }
 
         /// <summary>

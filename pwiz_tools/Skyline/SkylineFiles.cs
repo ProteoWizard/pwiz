@@ -458,8 +458,54 @@ namespace pwiz.Skyline
                 // ReSharper restore PossibleNullReferenceException
                 Settings.Default.UIMode = mode.ToString();
             }
-            
+
+            CheckRecordedAuditLog(document);
             return true;
+        }
+
+        /// <summary>
+        /// Compares a document bound to a Panorama folder with the latest state the folder recorded, in the background
+        /// so opening never waits on the network, and warns when the document is older than or differs from it.
+        /// </summary>
+        private void CheckRecordedAuditLog(SrmDocument document)
+        {
+            if (!AuditLogPanoramaRecorder.IsBound(document))
+                return;
+
+            var recorder = AuditLogRecorderFactory();
+            ActionUtil.RunAsync(() =>
+            {
+                RecordedAuditLogState recorded;
+                try
+                {
+                    recorded = recorder.GetRecordedState(document);
+                }
+                catch (Exception e)
+                {
+                    if (ExceptionUtil.IsProgrammingDefect(e))
+                        throw;
+                    RunUIActionAsync(() => MessageDlg.ShowWithException(this, TextUtil.LineSeparate(
+                        AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_,
+                        e.Message), e));
+                    return;
+                }
+
+                string message = null;
+                switch (AuditLogPanoramaRecorder.CheckDocument(document, recorded))
+                {
+                    case AuditLogRecordStatus.older_or_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_;
+                        break;
+                    case AuditLogRecordStatus.document_changed:
+                        message = AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_;
+                        break;
+                }
+                if (message != null)
+                {
+                    message = string.Format(message, recorded.ServerTimeUtc.ToLocalTime(), recorded.ServerUserDisplayName ?? recorded.ServerUser);
+                    RunUIActionAsync(() => MessageDlg.Show(this, message));
+                }
+            }, @"Check audit log on Panorama");
         }
 
         private SrmDocument ConnectDocument(IWin32Window parent, SrmDocument document, string path)
@@ -1327,6 +1373,12 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
+        /// Creates the recorder for documents bound to a Panorama folder. Tests replace it to answer without a server.
+        /// </summary>
+        public Func<AuditLogPanoramaRecorder> AuditLogRecorderFactory { get; set; } =
+            () => new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+
+        /// <summary>
         /// Sends a save of a document bound to a Panorama folder in the background, so saving never waits on the
         /// network. A save that cannot be recorded is not lost: the next save sends everything the folder lacks.
         /// </summary>
@@ -1335,7 +1387,7 @@ namespace pwiz.Skyline
             if (!AuditLogPanoramaRecorder.IsBound(document))
                 return;
 
-            var recorder = new AuditLogPanoramaRecorder(Settings.Default.ServerList);
+            var recorder = AuditLogRecorderFactory();
             AuditLogAnchorRequest request;
             try
             {

@@ -242,6 +242,15 @@
   <data name="CommandLine_RecordSaveOnPanorama_The_audit_log_was_recorded_on_Panorama__0__" xml:space="preserve">
     <value>The audit log was recorded on Panorama: {0}</value>
   </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_" xml:space="preserve">
+    <value>This document does not contain the latest state of its audit log recorded on Panorama on {0} by {1}. It may be an older copy, or its audit log may have been changed.</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_" xml:space="preserve">
+    <value>This document does not match the state recorded on Panorama on {0} by {1}. It was changed after it was last saved by Skyline.</value>
+  </data>
+  <data name="SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_" xml:space="preserve">
+    <value>This document's audit log could not be checked against the state recorded on Panorama.</value>
+  </data>
   <data name="SkylineWindow_RecordSaveOnPanorama_Skyline_will_send_it_again_the_next_time_this_document_is_saved_" xml:space="preserve">
     <value>Skyline will send it again the next time this document is saved.</value>
   </data>

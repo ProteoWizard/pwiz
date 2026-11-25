@@ -1790,7 +1790,38 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("SkylineWindow_ChangeQuantitative_0_transitions", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to This document does not contain the latest state of its audit log recorded on Panorama on {0} by {1}. It may be an older copy, or its audit log may have been changed..
+        /// </summary>
+        public static string SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_sta" +
+                        "te_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy_" +
+                        "_or_its_audit_log_may_have_been_changed_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This document does not match the state recorded on Panorama on {0} by {1}. It was changed after it was last saved by Skyline..
+        /// </summary>
+        public static string SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_record" +
+                        "ed_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This document&apos;s audit log could not be checked against the state recorded on Panorama..
+        /// </summary>
+        public static string SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_ {
+            get {
+                return ResourceManager.GetString("SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checke" +
+                        "d_against_the_state_recorded_on_Panorama_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0} targets.
         /// </summary>

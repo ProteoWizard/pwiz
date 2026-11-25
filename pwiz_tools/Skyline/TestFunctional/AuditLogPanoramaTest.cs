@@ -1,0 +1,279 @@
+/*
+ * Original author: Nick Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
+using pwiz.Common.SystemUtil;
+using pwiz.PanoramaClient;
+using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Results;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestFunctional
+{
+    /// <summary>
+    /// Saves of a document bound to a Panorama folder are recorded there, and opening the document compares it with
+    /// what the folder recorded (21 CFR Part 11). The folder is played by <see cref="FakeAuditLogServer"/>.
+    /// </summary>
+    [TestClass]
+    public class AuditLogPanoramaTest : AbstractFunctionalTestEx
+    {
+        private const string FOLDER_URI = "https://part11.example.com/home/Regulated";
+        private FakeAuditLogServer _server;
+
+        [TestMethod]
+        public void TestAuditLogPanorama()
+        {
+            TestFilesZip = "TestFunctional/AuditLogSavingTest.zip";
+            RunFunctionalTest();
+        }
+
+        protected override void DoTest()
+        {
+            _server = new FakeAuditLogServer();
+            RunUI(() => SkylineWindow.AuditLogRecorderFactory = () =>
+                new AuditLogPanoramaRecorder(new[] { new PanoramaServer(new Uri("https://part11.example.com/"), "user", "password") })
+                {
+                    ClientFactory = (server, folderPath) => new AuditLogPanoramaClient(server, folderPath)
+                    {
+                        RequestHelperFactory = () => _server
+                    }
+                });
+            OpenDocument("Rat_plasma.sky");
+            var docPath = SkylineWindow.DocumentFilePath;
+
+            VerifySavesAreRecorded(docPath, out var olderCopyPath);
+            VerifyLatestDocumentMatchesRecord(docPath);
+            VerifyUnreachableServerIsReported(docPath);
+            VerifyOlderCopyIsReported(olderCopyPath);
+            VerifyChangedDocumentIsReported(docPath);
+        }
+
+        private void VerifySavesAreRecorded(string docPath, out string olderCopyPath)
+        {
+            RunUI(() => SkylineWindow.ModifyDocument(string.Empty,
+                doc => doc.ChangeSettings(doc.Settings.ChangeDataSettings(
+                    doc.Settings.DataSettings.ChangeAuditLogPanoramaUri(new Uri(FOLDER_URI)))),
+                AuditLogEntry.SettingsLogFunction));
+            SaveAndWaitForRecord(docPath, 1);
+            olderCopyPath = CopyDocument(docPath, "Rat_plasma_older.sky");
+
+            RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
+                filter => filter.ChangeExcludeNTermAAs(3)), true));
+            SaveAndWaitForRecord(docPath, 2);
+
+            // Saving again without changes is recognized as the save the server already holds
+            RunUI(() => SkylineWindow.SaveDocument());
+            WaitForCondition(() => _server.RequestCount == 3);
+            Assert.AreEqual(2, _server.AnchorCount);
+        }
+
+        private void SaveAndWaitForRecord(string docPath, int expectedAnchors)
+        {
+            int requestCount = _server.RequestCount;
+            RunUI(() => SkylineWindow.SaveDocument());
+            WaitForCondition(() => _server.RequestCount > requestCount);
+            Assert.AreEqual(expectedAnchors, _server.AnchorCount);
+
+            // The server holds every saved entry, chained from the start of the log
+            Assert.IsTrue(AuditLogList.ReadFromFile(SrmDocument.GetAuditLogPath(docPath), out var savedLog));
+            var savedHashes = savedLog.AuditLogEntries.Enumerate().Select(entry => entry.Hash.HashString).ToList();
+            AssertEx.AreEqual(savedHashes.Count, _server.EntryCount);
+            Assert.AreEqual(savedHashes.First(), _server.Latest.Value<string>("headEntryHash"));
+            Assert.AreEqual(savedLog.DocumentHash.HashString, _server.Latest.Value<string>("documentHash"));
+        }
+
+        private void VerifyLatestDocumentMatchesRecord(string docPath)
+        {
+            // Entry hashes are read from the saved audit log, as when Skyline checks a document it opens
+            OpenDocument(docPath);
+            RunUI(() =>
+            {
+                var document = SkylineWindow.DocumentUI;
+                var recorded = SkylineWindow.AuditLogRecorderFactory().GetRecordedState(document);
+                Assert.AreEqual(AuditLogRecordStatus.verified, AuditLogPanoramaRecorder.CheckDocument(document, recorded));
+            });
+        }
+
+        private void VerifyUnreachableServerIsReported(string docPath)
+        {
+            _server.Unreachable = true;
+            // The check reports while the document is still loading, so wait for the message, not the document
+            OpenDocumentNoWait(Path.GetFileName(docPath));
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_s_audit_log_could_not_be_checked_against_the_state_recorded_on_Panorama_);
+            _server.Unreachable = false;
+        }
+
+        private void VerifyOlderCopyIsReported(string olderCopyPath)
+        {
+            OpenDocumentNoWait(Path.GetFileName(olderCopyPath));
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_contain_the_latest_state_of_its_audit_log_recorded_on_Panorama_on__0__by__1___It_may_be_an_older_copy__or_its_audit_log_may_have_been_changed_);
+        }
+
+        private void VerifyChangedDocumentIsReported(string docPath)
+        {
+            // Change the document outside Skyline, keeping its audit log
+            var text = File.ReadAllText(docPath);
+            var match = Regex.Match(text, "<peptide_filter .*start=\"3\"");
+            Assert.IsTrue(match.Success);
+            File.WriteAllText(docPath, text.Remove(match.Index + match.Length - 2, 1).Insert(match.Index + match.Length - 2, "4"));
+
+            OpenDocumentNoWait(Path.GetFileName(docPath));
+            var alert = WaitForOpenForm<AlertDlg>();
+            OkDialog(alert, alert.ClickNo); // Do not describe the change
+            VerifyMessage(AuditLogStrings.SkylineWindow_CheckRecordedAuditLog_This_document_does_not_match_the_state_recorded_on_Panorama_on__0__by__1___It_was_changed_after_it_was_last_saved_by_Skyline_);
+        }
+
+        private static void VerifyMessage(string expectedFormat)
+        {
+            var messageDlg = WaitForOpenForm<MessageDlg>();
+            var formatIndex = expectedFormat.IndexOf(@"{0}", StringComparison.Ordinal);
+            AssertEx.Contains(messageDlg.Message, formatIndex < 0 ? expectedFormat : expectedFormat.Substring(0, formatIndex));
+            OkDialog(messageDlg, messageDlg.OkDialog);
+            WaitForDocumentLoaded();
+        }
+
+        private string CopyDocument(string docPath, string copyName)
+        {
+            var copyPath = TestFilesDir.GetTestPath(copyName);
+            File.Copy(docPath, copyPath);
+            File.Copy(SrmDocument.GetAuditLogPath(docPath), SrmDocument.GetAuditLogPath(copyPath));
+            File.Copy(ChromatogramCache.FinalPathForName(docPath, null), ChromatogramCache.FinalPathForName(copyPath, null));
+            return copyPath;
+        }
+
+        /// <summary>
+        /// Answers the two targetedms audit log actions the way the server does, from memory.
+        /// </summary>
+        private class FakeAuditLogServer : IRequestHelper
+        {
+            private readonly object _lock = new object();
+            private readonly HashSet<string> _entryHashes = new HashSet<string>();
+            private readonly List<JObject> _anchors = new List<JObject>();
+            private int _requestCount;
+
+            public bool Unreachable { get; set; }
+
+            public int RequestCount
+            {
+                get { lock (_lock) { return _requestCount; } }
+            }
+
+            public int AnchorCount
+            {
+                get { lock (_lock) { return _anchors.Count; } }
+            }
+
+            public int EntryCount
+            {
+                get { lock (_lock) { return _entryHashes.Count; } }
+            }
+
+            public JObject Latest
+            {
+                get { lock (_lock) { return _anchors.LastOrDefault(); } }
+            }
+
+            public JObject Post(Uri uri, string postData, string messageOnError)
+            {
+                lock (_lock)
+                {
+                    var request = JObject.Parse(postData);
+                    var entries = ((JArray)request["entries"]).Select(entry => entry.Value<string>("entryHash")).ToList();
+                    bool hasNewEntries = entries.Any(hash => !_entryHashes.Contains(hash));
+                    entries.ForEach(hash => _entryHashes.Add(hash));
+                    var latest = _anchors.LastOrDefault();
+                    bool alreadyRecorded = !hasNewEntries && latest != null &&
+                                           Equals(latest.Value<string>("headEntryHash"), entries.Last()) &&
+                                           Equals(latest.Value<string>("documentHash"), request.Value<string>("documentHash"));
+                    if (!alreadyRecorded)
+                    {
+                        latest = new JObject
+                        {
+                            ["anchorId"] = _anchors.Count + 1,
+                            ["headEntryHash"] = entries.Last(),
+                            ["documentHash"] = request.Value<string>("documentHash"),
+                            ["skydHash"] = request.Value<string>("skydHash"),
+                            ["serverUser"] = "user@example.com",
+                            ["serverUserDisplayName"] = "Test User",
+                            ["serverTime"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+                        };
+                        _anchors.Add(latest);
+                    }
+                    _requestCount++;
+                    var response = new JObject(latest) { ["success"] = true, ["alreadyAnchored"] = alreadyRecorded };
+                    return response;
+                }
+            }
+
+            public JObject Get(Uri uri, string messageOnError = null)
+            {
+                if (Unreachable)
+                    throw new PanoramaServerException(messageOnError);
+                lock (_lock)
+                {
+                    return new JObject
+                    {
+                        ["success"] = true,
+                        ["anchor"] = _anchors.LastOrDefault() ?? (JToken)JValue.CreateNull(),
+                        ["signatures"] = new JArray()
+                    };
+                }
+            }
+
+            public void SetProgressMonitor(IProgressMonitor progressMonitor, IProgressStatus progressStatus)
+            {
+            }
+
+            public void Dispose()
+            {
+            }
+
+            public JObject Post(Uri uri, NameValueCollection postData, string messageOnError = null)
+            {
+                throw new NotSupportedException();
+            }
+
+            public void DoRequest(Uri uri, string method, IDictionary<string, string> headers = null, string messageOnError = null)
+            {
+                throw new NotSupportedException();
+            }
+
+            public void RequestJsonResponse()
+            {
+            }
+
+            public void AsyncUploadFile(Uri address, string method, string fileName, IDictionary<string, string> headers = null)
+            {
+                throw new NotSupportedException();
+            }
+        }
+    }
+}
