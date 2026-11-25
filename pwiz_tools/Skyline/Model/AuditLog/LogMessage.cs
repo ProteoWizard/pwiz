@@ -203,7 +203,11 @@ namespace pwiz.Skyline.Model.AuditLog
         files_tree_optimization_library_update,
         files_tree_ion_mobility_library_update,
         files_tree_spectral_library_update,
-        reordered_elements
+        reordered_elements,
+        // The entries that bind a document to a Panorama folder and unbind it (21 CFR Part 11). They are sent to the
+        // folder marked as such, so a gap in recording shows on Panorama.
+        started_recording_on_panorama,
+        stopped_recording_on_panorama
     } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
 
     /// <summary>

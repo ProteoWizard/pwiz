@@ -2018,7 +2018,25 @@ namespace pwiz.Skyline.Model.AuditLog {
                 return ResourceManager.GetString("start_log_existing_doc", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Started recording on Panorama in {0}.
+        /// </summary>
+        public static string started_recording_on_panorama {
+            get {
+                return ResourceManager.GetString("started_recording_on_panorama", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Stopped recording on Panorama in {0}.
+        /// </summary>
+        public static string stopped_recording_on_panorama {
+            get {
+                return ResourceManager.GetString("stopped_recording_on_panorama", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to  -- .
         /// </summary>

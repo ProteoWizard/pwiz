@@ -87,7 +87,7 @@ namespace pwiz.SkylineTestFunctional
             VerifyOlderCopyIsReported(olderCopyPath);
             VerifyChangedDocumentIsReported(docPath);
             VerifyResetSettingsKeepRecording();
-            VerifyRecordingStops();
+            VerifyRecordingStopsAndResumes(SkylineWindow.DocumentFilePath);
         }
 
         private void VerifyRecordingStartsInAuditLogWindow()
@@ -109,12 +109,18 @@ namespace pwiz.SkylineTestFunctional
             var dataSettings = SkylineWindow.Document.Settings.DataSettings;
             Assert.AreEqual(new Uri(SERVER_URI + "home/" + PART11_FOLDER), dataSettings.AuditLogPanoramaUri);
             Assert.IsTrue(dataSettings.AuditLogging);
+            AssertNewestEntryType(MessageType.started_recording_on_panorama);
             // Turning audit logging off would end the record, so it must wait until recording stops
             var stopFirstDlg = ShowDialog<MessageDlg>(() => _auditLogForm.EnableAuditLogging(false));
             AssertEx.AreEqual(AuditLogStrings.AuditLogForm_EnableAuditLogging_This_document_s_audit_log_is_recorded_on_Panorama__Stop_recording_it_on_Panorama_before_turning_off_audit_logging_,
                 stopFirstDlg.Message);
             OkDialog(stopFirstDlg, stopFirstDlg.OkDialog);
             Assert.IsTrue(SkylineWindow.Document.Settings.DataSettings.AuditLogging);
+        }
+
+        private static void AssertNewestEntryType(MessageType expected)
+        {
+            Assert.AreEqual(expected, SkylineWindow.Document.AuditLog.AuditLogEntries.UndoRedo.Type);
         }
 
         private void PickFolder(string folderName)
@@ -150,26 +156,40 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(SkylineWindow.Document.AuditLog.AuditLogEntries.Count > entryCount);
         }
 
-        private void VerifyRecordingStops()
+        private void VerifyRecordingStopsAndResumes(string docPath)
         {
             // Opening documents may have replaced the Audit Log window
             RunUI(SkylineWindow.ShowAuditLog);
-            var auditLogForm = WaitForOpenForm<AuditLogForm>();
+            _auditLogForm = WaitForOpenForm<AuditLogForm>();
+            RunUI(() => _auditLogForm.FolderPickerFactory = servers => new PanoramaDirectoryPicker(servers.Single(), FolderJson()));
             int entryCount = SkylineWindow.Document.AuditLog.AuditLogEntries.Count;
-            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(auditLogForm.StopRecordingOnPanorama);
+            var confirmDlg = ShowDialog<MultiButtonMsgDlg>(_auditLogForm.StopRecordingOnPanorama);
             OkDialog(confirmDlg, confirmDlg.BtnYesClick);
             Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
 
             // Stopping is itself an audit log entry, and later saves are not sent
             Assert.AreEqual(entryCount + 1, SkylineWindow.Document.AuditLog.AuditLogEntries.Count);
+            AssertNewestEntryType(MessageType.stopped_recording_on_panorama);
             int requestCount = _server.RequestCount;
             RunUI(() => SkylineWindow.SaveDocument());
             Assert.AreEqual(requestCount, _server.RequestCount);
+
+            // Recording again continues the same record, and the folder learns where the gap is
+            var documentGuid = SkylineWindow.Document.Settings.DataSettings.DocumentGuid;
+            var docBeforeBinding = SkylineWindow.Document;
+            PickFolder(PART11_FOLDER);
+            WaitForDocumentChange(docBeforeBinding);
+            Assert.AreEqual(documentGuid, SkylineWindow.Document.Settings.DataSettings.DocumentGuid);
+            AssertNewestEntryType(MessageType.started_recording_on_panorama);
+            int anchorCount = _server.AnchorCount;
+            SaveAndWaitForRecord(docPath, anchorCount + 1);
+            CollectionAssert.AreEqual(new[] { "started", "stopped", "started" }, _server.RecordingChanges.ToArray());
         }
 
         private void VerifySavesAreRecorded(string docPath, out string olderCopyPath)
         {
             SaveAndWaitForRecord(docPath, 1);
+            CollectionAssert.AreEqual(new[] { "started" }, _server.RecordingChanges.ToArray());
             olderCopyPath = CopyDocument(docPath, "Rat_plasma_older.sky");
 
             RunUI(() => SkylineWindow.ChangeSettings(SkylineWindow.DocumentUI.Settings.ChangePeptideFilter(
@@ -324,6 +344,7 @@ namespace pwiz.SkylineTestFunctional
             private readonly HashSet<string> _entryHashes = new HashSet<string>();
             private readonly List<JObject> _anchors = new List<JObject>();
             private readonly List<JObject> _signatures = new List<JObject>();
+            private readonly List<string> _recordingChanges = new List<string>();
             private int _requestCount;
 
             public bool Unreachable { get; set; }
@@ -348,13 +369,25 @@ namespace pwiz.SkylineTestFunctional
                 get { lock (_lock) { return _anchors.LastOrDefault(); } }
             }
 
+            /// <summary>
+            /// The recording changes Skyline marked on the entries recorded so far, in the order they were recorded.
+            /// </summary>
+            public IList<string> RecordingChanges
+            {
+                get { lock (_lock) { return _recordingChanges.ToList(); } }
+            }
+
             public JObject Post(Uri uri, string postData, string messageOnError)
             {
                 lock (_lock)
                 {
                     var request = JObject.Parse(postData);
-                    var entries = ((JArray)request["entries"]).Select(entry => entry.Value<string>("entryHash")).ToList();
+                    var requestEntries = ((JArray)request["entries"]).ToList();
+                    var entries = requestEntries.Select(entry => entry.Value<string>("entryHash")).ToList();
                     bool hasNewEntries = entries.Any(hash => !_entryHashes.Contains(hash));
+                    _recordingChanges.AddRange(requestEntries
+                        .Where(entry => !_entryHashes.Contains(entry.Value<string>("entryHash")))
+                        .Select(entry => entry.Value<string>("recording")).Where(change => change != null));
                     entries.ForEach(hash => _entryHashes.Add(hash));
                     var latest = _anchors.LastOrDefault();
                     bool alreadyRecorded = !hasNewEntries && latest != null &&

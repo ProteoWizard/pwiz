@@ -795,4 +795,10 @@ For reference, the audit log is located here: "{0}"</value>
   <data name="reordered_elements" xml:space="preserve">
     <value>Ordering of elements in document changed</value>
   </data>
+  <data name="started_recording_on_panorama" xml:space="preserve">
+    <value>Started recording on Panorama in {0}</value>
+  </data>
+  <data name="stopped_recording_on_panorama" xml:space="preserve">
+    <value>Stopped recording on Panorama in {0}</value>
+  </data>
 </root>

@@ -94,7 +94,7 @@ namespace pwiz.Skyline.Model.AuditLog
             {
                 if (entry.Hash == null)
                     throw new InvalidOperationException(@"Audit log entry has no hash; the document must be saved first");
-                entries.Add(new AuditLogAnchorEntry(entry.Hash.HashString, parentHash));
+                entries.Add(new AuditLogAnchorEntry(entry.Hash.HashString, parentHash, GetRecordingChange(entry)));
                 parentHash = entry.Hash.HashString;
             }
             return new AuditLogAnchorRequest
@@ -109,6 +109,24 @@ namespace pwiz.Skyline.Model.AuditLog
                 ClientTimeUtc = DateTime.UtcNow,
                 ClientTimeZoneOffset = TimeZoneInfo.Local.GetUtcOffset(DateTime.Now)
             };
+        }
+
+        /// <summary>
+        /// Returns "started" or "stopped" for an entry that bound the document to a Panorama folder or unbound it,
+        /// otherwise null. The folder shows a recorded state that includes a stop, since the document's saves were
+        /// not recorded until the next start.
+        /// </summary>
+        private static string GetRecordingChange(AuditLogEntry entry)
+        {
+            switch (entry.UndoRedo?.Type)
+            {
+                case MessageType.started_recording_on_panorama:
+                    return @"started";
+                case MessageType.stopped_recording_on_panorama:
+                    return @"stopped";
+                default:
+                    return null;
+            }
         }
 
         public string DocumentGuid { get; set; }
@@ -130,7 +148,8 @@ namespace pwiz.Skyline.Model.AuditLog
                 [@"entries"] = new JArray(Entries.Select(entry => new JObject
                 {
                     [@"entryHash"] = entry.EntryHash,
-                    [@"parentEntryHash"] = entry.ParentEntryHash
+                    [@"parentEntryHash"] = entry.ParentEntryHash,
+                    [@"recording"] = entry.RecordingChange
                 })),
                 [@"rootHash"] = RootHash,
                 [@"documentHash"] = DocumentHash,
@@ -147,14 +166,20 @@ namespace pwiz.Skyline.Model.AuditLog
 
     public class AuditLogAnchorEntry
     {
-        public AuditLogAnchorEntry(string entryHash, string parentEntryHash)
+        public AuditLogAnchorEntry(string entryHash, string parentEntryHash, string recordingChange)
         {
             EntryHash = entryHash;
             ParentEntryHash = parentEntryHash;
+            RecordingChange = recordingChange;
         }
 
         public string EntryHash { get; }
         public string ParentEntryHash { get; }
+
+        /// <summary>
+        /// "started" or "stopped" for an entry that bound or unbound the Panorama folder, otherwise null.
+        /// </summary>
+        public string RecordingChange { get; }
     }
 
     /// <summary>
