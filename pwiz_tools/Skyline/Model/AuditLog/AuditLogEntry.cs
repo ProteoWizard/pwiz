@@ -125,12 +125,12 @@ namespace pwiz.Skyline.Model.AuditLog
 
         public DocumentFormat? FormatVersion { get; private set; }
 
-        private static byte[] CalculateRootHash(IEnumerable<Hash> hashes)
+        private static byte[] CalculateRootHash(IEnumerable<Hash> hashes, DocumentFormat documentFormat)
         {
             // Calculate root hash
-            using (var sha1 = SHA1.Create())
+            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(AuditLogHashAlgorithm.UsesSha256(documentFormat)))
             {
-                var blockHash = new BlockHash(sha1);
+                var blockHash = new BlockHash(hashAlgorithm);
                 hashes.ForEach(h => blockHash.ProcessBytes(Encoding.UTF8.GetBytes(h.HashString)));
                 blockHash.FinalizeHashBytes();
                 return blockHash.HashBytes;
@@ -205,16 +205,18 @@ namespace pwiz.Skyline.Model.AuditLog
             var hashes = new List<Hash>();
             Hash parentHash = null;
             AuditLogEntry parentEntry = AuditLogEntry.ROOT;
+            bool parentSha256 = false;
             foreach (var auditLogEntry in AuditLogEntries.Enumerate().Reverse())
             {
-                Hash hash = auditLogEntry.GetAuditLogHash(documentFormat, parentHash);
+                parentSha256 = UsesSha256(auditLogEntry, parentSha256, documentFormat);
+                Hash hash = auditLogEntry.GetAuditLogHash(documentFormat, parentHash, parentSha256);
                 parentEntry = auditLogEntry.ChangeParent(parentEntry).ChangeHash(hash);
                 hashes.Add(hash);
                 parentHash = hash;
             }
 
             hashes.Reverse();
-            Hash rootHash = CalculateRootHash(hashes);
+            Hash rootHash = CalculateRootHash(hashes, documentFormat);
             return ChangeProp(ImClone(this), im =>
             {
                 im.FormatVersion = documentFormat;
@@ -222,6 +224,19 @@ namespace pwiz.Skyline.Model.AuditLog
                 im.RootHash = rootHash;
                 im.AuditLogEntries = parentEntry;
             });
+        }
+
+        /// <summary>
+        /// An entry already saved keeps the algorithm it was hashed with, because its hash may be recorded on Panorama.
+        /// New entries use the format's algorithm. A format older than SHA-256 rehashes everything with SHA-1, so the
+        /// Skyline versions that read it can verify it. Once an entry uses SHA-256 every later one does, so an entry
+        /// cannot be replaced by a weaker SHA-1 one.
+        /// </summary>
+        private static bool UsesSha256(AuditLogEntry entry, bool parentSha256, DocumentFormat documentFormat)
+        {
+            if (!AuditLogHashAlgorithm.UsesSha256(documentFormat))
+                return false;
+            return parentSha256 || entry.Hash == null || AuditLogHashAlgorithm.IsSha256(entry.Hash);
         }
 
         public void Validate()
@@ -389,7 +404,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
                 hashes.Add(entry.Hash);
             }
-            Hash expectedRootHash = CalculateRootHash(hashes);
+            Hash expectedRootHash = CalculateRootHash(hashes, FormatVersion.Value);
             if (entriesWithIncorrectHash.Count > 0 || !HashesEqual(RootHash, expectedRootHash))
             {
                 throw new AuditLogException(
@@ -1527,12 +1542,12 @@ namespace pwiz.Skyline.Model.AuditLog
             return ChangeProp(ImClone(this), im => im._enExtraInfo = ComputeEnExtraInfo());
         }
 
-        public byte[] GetAuditLogHash(DocumentFormat docFormat, Hash parentHash)
+        public byte[] GetAuditLogHash(DocumentFormat docFormat, Hash parentHash, bool sha256)
         {
             if (User == null || UndoRedo == null || Summary == null || _allInfoNoUndoRedo == null)
                 return null;
 
-            using (var sha1 = SHA1.Create())
+            using (var hashAlgorithm = AuditLogHashAlgorithm.Create(sha256))
             {
                 var enc = Encoding.UTF8;
                 var encodedBytes = new List<byte[]>(7+_allInfoNoUndoRedo.Count());
@@ -1555,7 +1570,7 @@ namespace pwiz.Skyline.Model.AuditLog
                 }
 
                 // Avoid heap thrash performance issue by carefully allocating hash buffer size
-                var blockHash = new BlockHash(sha1, encodedBytes.Sum(b => b.Length)); 
+                var blockHash = new BlockHash(hashAlgorithm, encodedBytes.Sum(b => b.Length));
                 encodedBytes.ForEach(b => blockHash.ProcessBytes(b));
 
                 return blockHash.FinalizeHashBytes();

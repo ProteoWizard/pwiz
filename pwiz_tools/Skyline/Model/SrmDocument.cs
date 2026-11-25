@@ -2224,16 +2224,22 @@ namespace pwiz.Skyline.Model
             AuditLog = AuditLog ?? new AuditLogList();
         }
 
-        public SrmDocument ReadAuditLog(string documentPath, string expectedSkylineDocumentHash, Func<AuditLogEntry> getDefaultEntry)
+        /// <param name="documentPath">The document file that was read</param>
+        /// <param name="documentFileHashes">Hashes of the document file as read, one of which the audit log recorded</param>
+        /// <param name="getDefaultEntry">Describes a change made outside Skyline, when the file does not match its audit log</param>
+        public SrmDocument ReadAuditLog(string documentPath, FileHashes documentFileHashes, Func<AuditLogEntry> getDefaultEntry)
         {
             var auditLog = new AuditLogList();
             var auditLogPath = GetAuditLogPath(documentPath);
             bool needNewGuid = false;
+            // Without an audit log, the hash the next save would write
+            var expectedSkylineDocumentHash = documentFileHashes.ForFormat(DocumentFormat.CURRENT);
             if (File.Exists(auditLogPath))
             {
                 if (AuditLogList.ReadFromFile(auditLogPath, out var auditLogList))
                 {
                     auditLog = auditLogList;
+                    expectedSkylineDocumentHash = documentFileHashes.Matching(auditLogList.DocumentHash);
 
                     if (expectedSkylineDocumentHash != auditLogList.DocumentHash.HashString)
                     {
@@ -2322,7 +2328,7 @@ namespace pwiz.Skyline.Model
             writer.WriteEndElement();
             writer.WriteEndDocument();
             writer.Flush();
-            return ((HashingStream) writer.BaseStream)?.Done();
+            return ((HashingStream) writer.BaseStream)?.Done().ForFormat(skylineVersion.SrmDocumentVersion);
         }
 
         public XmlSchema GetSchema()

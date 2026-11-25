@@ -38,7 +38,8 @@ namespace pwiz.SkylineTestFunctional
         {
             OpenDocument("Rat_plasma.sky");
 
-            var blockHash = new BlockHash(SHA1.Create());
+            // Documents in the current format are hashed with SHA-256
+            var blockHash = new BlockHash(SHA256.Create());
             var fileHashBytes = blockHash.HashFile(TestFilesDir.GetTestPath("Rat_plasma.sky"));
             var fileHashB64 = BlockHash.SafeToBase64(fileHashBytes);
 
@@ -48,14 +49,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => auditLogForm.EnableAuditLogging(true));
 
             // Test that initial hash is correct
-            var expectedHash = BlockHash.SafeToBase64(new byte[]
-            {
-                0xFE, 0x0F, 0x0C, 0x54,
-                0xA0, 0x77, 0xE5, 0x8F,
-                0x77, 0xDC, 0x8B, 0xEE,
-                0x44, 0xB6, 0x65, 0x6D,
-                0x98, 0x31, 0xAA, 0x35
-            });
+            const string expectedHash = "4nC/J9zy5DxkL7MJDXPm/5aukuA7cyKK/aHojuvSsVU=";
             var actualHash = GetDocumentHash();
             Assert.AreEqual(expectedHash, actualHash);
             Assert.AreEqual(expectedHash, fileHashB64);
@@ -203,10 +197,8 @@ namespace pwiz.SkylineTestFunctional
 
         private static string Hash(byte[] bytes)
         {
-            using (var sha1 = SHA1.Create())
-            {
-                return BlockHash.SafeToBase64(sha1.ComputeHash(bytes));
-            }
+            using var sha256 = SHA256.Create();
+            return BlockHash.SafeToBase64(sha256.ComputeHash(bytes));
         }
 
         private bool RecordNewestEntry()

@@ -157,6 +157,45 @@ namespace pwiz.SkylineTest
         "</audit_log_root>";
 
         [TestMethod]
+        public void TestAuditLogHashUpgrade()
+        {
+            var time = DateTime.Parse("2026-11-01 00:00:00Z", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUniversalTime();
+            AuditLogEntry headEntry = AuditLogEntry.ROOT;
+            for (int i = 0; i < 3; i++)
+            {
+                headEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(i), SrmDocument.DOCUMENT_TYPE.proteomic, @"old" + i)
+                    .ChangeParent(headEntry);
+            }
+            var olderFormat = new AuditLogList(headEntry).RecalculateHashValues(DocumentFormat.VERSION_26_11, null);
+            var olderHashes = olderFormat.AuditLogEntries.Enumerate().Select(entry => entry.Hash).ToList();
+            Assert.IsTrue(olderHashes.All(hash => !AuditLogHashAlgorithm.IsSha256(hash)));
+            Assert.IsFalse(AuditLogHashAlgorithm.IsSha256(olderFormat.RootHash));
+
+            // Saved in the current format, saved entries keep their SHA-1 hashes (Panorama may hold them) and a new
+            // entry gets SHA-256
+            var newEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(3), SrmDocument.DOCUMENT_TYPE.proteomic, @"new")
+                .ChangeParent(olderFormat.AuditLogEntries);
+            var upgraded = new AuditLogList(newEntry).RecalculateHashValues(DocumentFormat.CURRENT, null);
+            var upgradedEntries = upgraded.AuditLogEntries.Enumerate().ToList();
+            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgradedEntries[0].Hash));
+            CollectionAssert.AreEqual(olderHashes, upgradedEntries.Skip(1).Select(entry => entry.Hash).ToList());
+            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(upgraded.RootHash));
+            upgraded.VerifyHashValues();
+
+            // An entry after a SHA-256 entry is always SHA-256, even if its stored hash claims SHA-1
+            var newerEntry = AuditLogEntry.CreateTestOnlyEntry(time.AddMinutes(4), SrmDocument.DOCUMENT_TYPE.proteomic, @"newer")
+                .ChangeParent(upgraded.AuditLogEntries);
+            var weakHash = newerEntry.GetAuditLogHash(DocumentFormat.CURRENT, upgradedEntries[0].Hash, false);
+            var rehashed = new AuditLogList(newerEntry.ChangeHash(weakHash)).RecalculateHashValues(DocumentFormat.CURRENT, null);
+            Assert.IsTrue(AuditLogHashAlgorithm.IsSha256(rehashed.AuditLogEntries.Hash));
+
+            // Saved in an older format, everything is SHA-1 again so older Skyline can verify it
+            var downgraded = upgraded.RecalculateHashValues(DocumentFormat.VERSION_26_11, null);
+            Assert.IsTrue(downgraded.AuditLogEntries.Enumerate().All(entry => !AuditLogHashAlgorithm.IsSha256(entry.Hash)));
+            downgraded.VerifyHashValues();
+        }
+
+        [TestMethod]
         public void TestAuditLogRef()
         {
             const string TEST_PREFIX = "test";
