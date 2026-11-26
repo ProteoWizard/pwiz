@@ -26,7 +26,6 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.PInvoke;
 using TestRunnerLib.PInvoke;
 using Timer = System.Windows.Forms.Timer;
 

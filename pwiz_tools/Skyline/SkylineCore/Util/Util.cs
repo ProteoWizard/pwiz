@@ -25,7 +25,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
@@ -62,13 +61,13 @@ namespace pwiz.Skyline.Util
     }
 
     /// <summary>
-    /// Exposes properties necessary for using <see cref="EditListDlg{T,TItem}"/>
+    /// Exposes properties necessary for using <c>EditListDlg</c>
     /// to edit a list.
     /// </summary>
     public interface IListEditorSupport
     {
         /// <summary>
-        /// The title to display on <see cref="EditListDlg{T,TItem}"/>
+        /// The title to display on <c>EditListDlg</c>
         /// </summary>
         string Title { get; }
 
@@ -92,7 +91,7 @@ namespace pwiz.Skyline.Util
     }
 
     /// <summary>
-    /// Implement this interfact to support the <see cref="ShareListDlg{T,TItem}"/>.
+    /// Implement this interfact to support the <c>ShareListDlg</c>.
     /// </summary>
     /// <typeparam name="TItem">Type of items in the list to be edited</typeparam>
     public interface IListSerializer<TItem>
@@ -1866,7 +1865,7 @@ namespace pwiz.Skyline.Util
         /// <summary>
         /// Returns true if the exception is not something which could happen while trying to read
         /// from disk.
-        /// Exception such as these should be displayed to the user with <see cref="Alerts.ReportErrorDlg"/>
+        /// Exception such as these should be displayed to the user with <c>Alerts.ReportErrorDlg</c>
         /// so that they can report them as bugs.
         /// </summary>
         public static bool IsProgrammingDefect(Exception exception)

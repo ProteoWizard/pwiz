@@ -102,7 +102,7 @@ namespace pwiz.Skyline.Model
         /// <summary>
         /// Creates an IDocumentModifier from a ModifiedDocument which has already been created.
         /// This should typically only be used if it is known that the document in the document container
-        /// cannot be changed, usually because <see cref="SkylineWindow.GetDocumentChangeLock"/> is
+        /// cannot be changed, usually because <c>SkylineWindow.GetDocumentChangeLock</c> is
         /// locked in the current thread.
         /// </summary>
         public static IDocumentModifier FromResult(SrmDocument originalDocument, ModifiedDocument modifiedDocument)

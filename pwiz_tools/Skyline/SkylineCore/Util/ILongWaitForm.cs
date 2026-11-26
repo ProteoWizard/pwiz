@@ -21,13 +21,13 @@
 namespace pwiz.Skyline.Util
 {
     /// <summary>
-    /// A form that, like a <see cref="pwiz.Skyline.Controls.LongWaitDlg"/>, may be showing the
+    /// A form that, like a <c>LongWaitDlg</c>, may be showing the
     /// progress of a long-running operation that it (not the connector) drives. The connector's
     /// no-progress watchdog treats such a form the same way it treats a LongWaitDlg: while
     /// <see cref="IsBusy"/> is true, an actively-pumping message loop with no other sign of
     /// completion is taken as work advancing rather than a hang, so the watchdog does NOT trip.
     ///
-    /// A <see cref="pwiz.Skyline.Controls.LongWaitDlg"/> exists only while working, so its
+    /// A <c>LongWaitDlg</c> exists only while working, so its
     /// <see cref="IsBusy"/> is always true. A multi-step form such as the Import Peptide Search
     /// wizard is busy only while it is running a background operation in its own progress display.
     /// </summary>

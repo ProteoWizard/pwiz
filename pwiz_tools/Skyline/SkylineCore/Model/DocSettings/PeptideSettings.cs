@@ -1560,8 +1560,9 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             var modifications = new List<TypedModifications>
                                     {DeclareExplicitMods(doc, listStaticMods, _modifications[0])};
+            var heavyMods = listHeavyMods.ToArray();
             foreach (TypedModifications typedMods in GetHeavyModifications())
-                modifications.Add(DeclareExplicitMods(doc, listHeavyMods, typedMods));
+                modifications.Add(DeclareExplicitMods(doc, heavyMods, typedMods));
 
             // If nothing changed, return this
             if (ArrayUtil.ReferencesEqual(modifications, _modifications))

@@ -24,7 +24,7 @@ namespace pwiz.Skyline.Model.Find
     /// <summary>
     /// Interface for a custom finder.
     /// Custom finders are displayed in a CheckedListBox in the 
-    /// <see cref="pwiz.Skyline.EditUI.FindNodeDlg" />.
+    /// <c>FindNodeDlg</c>.
     /// </summary>
     public interface IFinder
     {
@@ -41,7 +41,7 @@ namespace pwiz.Skyline.Model.Find
         /// <summary>
         /// Returns a FindMatch if the location in the document satisfies
         /// this IFinder's criteria.
-        /// This method gets called when the <see cref="pwiz.Skyline.Controls.FindResultsForm" />
+        /// This method gets called when the <c>FindResultsForm</c>
         /// needs to update its display when the document changes.
         /// Returning null from this method will cause the FindResult to be displayed
         /// in a strikethrough font.

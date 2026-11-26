@@ -12,7 +12,8 @@ using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClientUI.Properties;
 
-
+// Kept in the namespace it had before the WinForms half of PanoramaClient was split out
+// ReSharper disable once CheckNamespace
 namespace pwiz.PanoramaClient
 {
     public partial class PanoramaFilePicker : CommonFormEx

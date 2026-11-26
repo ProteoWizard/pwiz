@@ -774,7 +774,7 @@ namespace pwiz.Skyline
         /// <summary>
         /// Reports each row the peak-boundary importer skipped (unrecognized peptide, file name, or
         /// peptide/file/charge-state combination) as a console warning. The GUI surfaces these through a
-        /// dialog (see <see cref="FileUI.PeakBoundaryImporterUI"/>); the command line has no dialog, so
+        /// dialog (see <c>PeakBoundaryImporterUI</c>); the command line has no dialog, so
         /// without this an --import-peak-boundaries file that matches nothing imports silently and still
         /// reports success, leaving the user no way to tell "applied" from "matched nothing".
         /// </summary>

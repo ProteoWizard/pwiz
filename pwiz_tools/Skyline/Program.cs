@@ -908,7 +908,7 @@ namespace pwiz.Skyline
         {
             public SrmDocument.DOCUMENT_TYPE? ModeUI
             {
-                get { return ActiveDocument != null ? MainWindow.ModeUI : (SrmDocument.DOCUMENT_TYPE?) null; } // Document contents help determine UI mode
+                get { return ActiveDocument != null ? MainWindow.ModeUI : null; } // Document contents help determine UI mode
             }
 
             ISkylineDocumentWindow IProgramUI.MainWindow

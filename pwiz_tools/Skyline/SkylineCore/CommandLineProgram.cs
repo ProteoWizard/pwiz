@@ -49,7 +49,7 @@ namespace pwiz.Skyline
                     typeof(ParquetRowGroupWriter).Assembly.Location, ProgramContext.Name);
             }
             using var commandLine = new CommandLine(new CommandStatusWriter(textWriter));
-            return commandLine.Run(args, false);
+            return commandLine.Run(args);
         }
 
         /// <summary>

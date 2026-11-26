@@ -24,10 +24,7 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
-using pwiz.Common.SystemUtil;
 using pwiz.PanoramaClient;
-using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.Serialization;
 using TextUtil = pwiz.Skyline.Util.Extensions.TextUtil;
 
 namespace pwiz.Skyline.Util

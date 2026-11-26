@@ -18,7 +18,6 @@
  */
 
 using System.Collections.Generic;
-using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.MetadataExtraction;
 using pwiz.Skyline.Util;

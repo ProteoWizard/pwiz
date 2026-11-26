@@ -54,7 +54,6 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
-using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
@@ -163,7 +162,7 @@ namespace pwiz.Skyline.Model
     }
 
     /// <summary>
-    /// EventArgs supplied with the <see cref="SkylineWindow.DocumentUIChangedEvent"/>.
+    /// EventArgs supplied with the <c>SkylineWindow.DocumentUIChangedEvent</c>.
     /// The previous document is supplied to allow localized modifications based
     /// on a diff between the two documents.
     /// </summary>
@@ -191,7 +190,7 @@ namespace pwiz.Skyline.Model
     }
 
     /// <summary>
-    /// EventArgs supplied with the <see cref="SkylineWindow.DocumentSavedEvent"/>.
+    /// EventArgs supplied with the <c>SkylineWindow.DocumentSavedEvent</c>.
     /// The document path refers to the saved location. A boolean is supplied to
     /// allow changing behavior if this document was saved for the first time.
     /// </summary>

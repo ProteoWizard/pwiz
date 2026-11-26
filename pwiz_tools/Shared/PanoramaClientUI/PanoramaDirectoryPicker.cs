@@ -24,6 +24,8 @@ using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.SystemUtil;
 
+// Kept in the namespace it had before the WinForms half of PanoramaClient was split out
+// ReSharper disable once CheckNamespace
 namespace pwiz.PanoramaClient
 {
     public partial class PanoramaDirectoryPicker : CommonFormEx

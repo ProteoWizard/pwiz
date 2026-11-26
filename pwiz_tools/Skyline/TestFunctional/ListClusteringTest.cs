@@ -25,7 +25,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataAnalysis.Clustering;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.DataBinding.Controls.Editor;
-using pwiz.Skyline;
 using pwiz.Skyline.Controls.Clustering;
 using pwiz.Skyline.Controls.Lists;
 using pwiz.Skyline.Model;
