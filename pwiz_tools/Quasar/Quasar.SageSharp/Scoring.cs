@@ -306,8 +306,8 @@ namespace pwiz.Quasar.SageSharp
             else
             {
                 float summedIntensity = summedB + summedY;
-                // Rust's f32 ln_1p; computed in double and rounded to f32.
-                float logged = (float)Math.Log(1.0 + summedIntensity);
+                // Rust's f32 ln_1p, as an accurate f64 ln(1 + x) rounded to f32.
+                float logged = (float)LogOnePlus(summedIntensity);
                 score = logged + LnFact(matchedB) + LnFact(matchedY);
             }
 
@@ -322,6 +322,16 @@ namespace pwiz.Quasar.SageSharp
         {
             int bound = Math.Min(precursorCharge, maxFragmentCharge.HasValue ? maxFragmentCharge.Value + 1 : precursorCharge);
             return Math.Max(bound, 2);
+        }
+
+        /// <summary>
+        /// ln(1 + x) accurate to a few ulps also for tiny x, where Math.Log(1.0 + x) loses the
+        /// digits of x that 1.0 + x cannot hold (Kahan's log1p).
+        /// </summary>
+        private static double LogOnePlus(double x)
+        {
+            double u = 1.0 + x;
+            return u == 1.0 ? x : Math.Log(u) * x / (u - 1.0);
         }
 
         private static void CheckMs2(ProcessedSpectrum query)

@@ -127,8 +127,18 @@ namespace pwiz.Quasar.SageSharp
             return all;
         }
 
-        /// <summary>The database in chunks of <paramref name="chunkSize"/> proteins.</summary>
+        /// <summary>
+        /// The database in chunks of <paramref name="chunkSize"/> proteins, which must be at least 1
+        /// (Sage's slice chunks panic on 0; a chunk size of 0 would never advance).
+        /// </summary>
         public IEnumerable<Fasta> IterChunks(int chunkSize)
+        {
+            if (chunkSize < 1)
+                throw new ArgumentOutOfRangeException(nameof(chunkSize));
+            return Chunks(chunkSize);
+        }
+
+        private IEnumerable<Fasta> Chunks(int chunkSize)
         {
             for (int start = 0; start < Targets.Count; start += chunkSize)
             {

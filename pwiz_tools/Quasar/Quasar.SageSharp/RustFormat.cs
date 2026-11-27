@@ -39,11 +39,11 @@ namespace pwiz.Quasar.SageSharp
             return ExpandExponent(value.ToString(@"R", CultureInfo.InvariantCulture));
         }
 
-        /// <summary>A float as Rust's <c>{:+}</c> writes an f32: with a sign, also for zero.</summary>
+        /// <summary>A float as Rust's <c>{:+}</c> writes an f32: with a sign, also for zero, but none for NaN.</summary>
         public static string SignedFloat(float value)
         {
             var text = Float(value);
-            return text.StartsWith('-') ? text : @"+" + text;
+            return text.StartsWith('-') || float.IsNaN(value) ? text : @"+" + text;
         }
 
         /// <summary>A double as Rust's <c>{}</c> writes an f64.</summary>
