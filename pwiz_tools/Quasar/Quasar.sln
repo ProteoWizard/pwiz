@@ -23,6 +23,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "pwiz", "pwiz", "{186CC3EF-8
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Util", "..\..\pwiz\utility\Util.csproj", "{B7B6AE43-EE2A-42C1-B535-E877C8CF4CCC}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quasar.SageSharp", "Quasar.SageSharp\Quasar.SageSharp.csproj", "{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,6 +131,18 @@ Global
 		{B7B6AE43-EE2A-42C1-B535-E877C8CF4CCC}.Release|x64.Build.0 = Release|Any CPU
 		{B7B6AE43-EE2A-42C1-B535-E877C8CF4CCC}.Release|x86.ActiveCfg = Release|Any CPU
 		{B7B6AE43-EE2A-42C1-B535-E877C8CF4CCC}.Release|x86.Build.0 = Release|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|x64.ActiveCfg = Debug|x64
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|x64.Build.0 = Debug|x64
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Debug|x86.Build.0 = Debug|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|x64.ActiveCfg = Release|x64
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|x64.Build.0 = Release|x64
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|x86.ActiveCfg = Release|Any CPU
+		{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

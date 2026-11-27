@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Quasar\Quasar.csproj" />
     <ProjectReference Include="..\Quasar.Features\Quasar.Features.csproj" />
     <ProjectReference Include="..\Quasar.IO\Quasar.IO.csproj" />
+    <ProjectReference Include="..\Quasar.SageSharp\Quasar.SageSharp.csproj" />
   </ItemGroup>
 
   <ItemGroup>
