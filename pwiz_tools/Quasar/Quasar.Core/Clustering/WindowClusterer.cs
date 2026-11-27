@@ -198,7 +198,7 @@ namespace pwiz.Quasar.Core.Clustering
         /// The apex between scans: the vertex of the parabola through the CWT response at the peak's
         /// scan <paramref name="i"/> and its two neighbors, kept within half a scan of it.
         /// </summary>
-        private static double SubScanApex(double[] rt, double[] cwt, int i)
+        internal static double SubScanApex(double[] rt, double[] cwt, int i)
         {
             if (i <= 0 || i >= cwt.Length - 1)
                 return rt[i];
@@ -479,7 +479,7 @@ namespace pwiz.Quasar.Core.Clustering
         }
 
         /// <summary>One template's local fit of one trace.</summary>
-        private sealed class LocalFit
+        internal sealed class LocalFit
         {
             public LocalFit(double amplitude, double deltaChiSquare, bool isMember)
             {
@@ -497,7 +497,7 @@ namespace pwiz.Quasar.Core.Clustering
         /// The templates of a window with each one's segment and the templates overlapping it, so
         /// every trace's local fits are the same small problems.
         /// </summary>
-        private sealed class WindowLayout
+        internal sealed class WindowLayout
         {
             private readonly WindowClusterer _clusterer;
             private readonly double[] _rt;
