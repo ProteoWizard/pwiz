@@ -72,12 +72,13 @@ namespace pwiz.Quasar.Core.Elution
         /// <summary>
         /// Whether the trace is a member of template <paramref name="k"/>: the template explains it
         /// (its likelihood-ratio statistic exceeds <paramref name="threshold"/>) on at least
-        /// <see cref="TemplateFit.MIN_SUPPORT_POINTS"/> points.
+        /// <paramref name="minSupportPoints"/> points.
         /// </summary>
-        public bool IsMember(int k, double threshold = TemplateFit.DEFAULT_MEMBERSHIP_THRESHOLD)
+        public bool IsMember(int k, double threshold = TemplateFit.DEFAULT_MEMBERSHIP_THRESHOLD,
+            int minSupportPoints = TemplateFit.MIN_SUPPORT_POINTS)
         {
             return Amplitudes[k] > 0.0 && DeltaChiSquare[k] > threshold &&
-                   SupportPoints[k] >= TemplateFit.MIN_SUPPORT_POINTS;
+                   SupportPoints[k] >= minSupportPoints;
         }
     }
 }

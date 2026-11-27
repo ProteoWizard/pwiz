@@ -81,17 +81,45 @@ namespace pwiz.Quasar.Core.Elution
             if (n <= 0)
                 throw new ArgumentException($@"Empty segment {start}..{end}");
 
-            var x = new double[n];
+            var templateColumns = new double[templates.Count][];
+            var supportPoints = new int[templates.Count];
+            for (int k = 0; k < templates.Count; k++)
+            {
+                templateColumns[k] = Sample(templates[k], rt, start, end);
+                var (left, right) = templates[k].HeightCrossings(SUPPORT_FRACTION);
+                supportPoints[k] = CountWithin(rt, start, end, left, right);
+            }
+
+            return FitSampled(rt, y, start, end, templateColumns, supportPoints, noise, explained, testedCount);
+        }
+
+        /// <summary>
+        /// As <see cref="Fit(double[],double[],int,int,IReadOnlyList{EmgShape},NoiseModel,double[],int)"/>,
+        /// with the templates already sampled: <paramref name="templateColumns"/>[k][i] is template
+        /// k's unit-area density at scan <paramref name="start"/> + i, and
+        /// <paramref name="supportPoints"/>[k] the number of the segment's scans where it is
+        /// significant. A caller that fits many traces to the same fixed templates samples each once,
+        /// which saves the exponential and error-function evaluations that dominate a small fit.
+        /// </summary>
+        public static TemplateFitResult FitSampled(double[] rt, double[] y, int start, int end,
+            double[][] templateColumns, int[] supportPoints, NoiseModel noise, double[] explained, int testedCount)
+        {
+            int n = end - start + 1;
+            if (start < 0 || end >= Math.Min(rt.Length, y.Length) || n <= 0)
+                throw new ArgumentException($@"Empty segment {start}..{end}");
+
             var obs = new double[n];
             var offset = new double[n];
             for (int i = 0; i < n; i++)
             {
-                x[i] = rt[start + i];
                 obs[i] = y[start + i];
                 offset[i] = explained?[start + i] ?? 0.0;
             }
 
-            var columns = BuildColumns(x, templates);
+            int templateCount = templateColumns.Length;
+            var columns = new double[templateCount + 2][];
+            Array.Copy(templateColumns, columns, templateCount);
+            AddBaselineColumns(rt, start, n, columns, templateCount);
             var weights = obs.Select((v, i) => 1.0 / noise.Variance(v + offset[i])).ToArray();
             double[] coefficients = NonNegativeLeastSquares.Solve(columns, obs, weights);
             var fitted = Evaluate(columns, coefficients);
@@ -100,7 +128,6 @@ namespace pwiz.Quasar.Core.Elution
             fitted = Evaluate(columns, coefficients);
             double chiSquare = NonNegativeLeastSquares.WeightedSumOfSquares(columns, obs, weights, coefficients);
 
-            int templateCount = templates.Count;
             var deltaChiSquare = new double[templateCount];
             for (int k = 0; k < Math.Min(testedCount, templateCount); k++)
             {
@@ -113,9 +140,30 @@ namespace pwiz.Quasar.Core.Elution
             }
 
             var amplitudes = coefficients.Take(templateCount).ToArray();
-            var supportPoints = templates.Select(t => SupportPointCount(t, x)).ToArray();
             return new TemplateFitResult(start, amplitudes, coefficients[templateCount],
                 coefficients[templateCount + 1], fitted, chiSquare, deltaChiSquare, supportPoints);
+        }
+
+        /// <summary>The unit-area density of <paramref name="template"/> at scans <paramref name="start"/> to <paramref name="end"/>.</summary>
+        public static double[] Sample(EmgShape template, double[] rt, int start, int end)
+        {
+            var values = new double[end - start + 1];
+            for (int i = 0; i < values.Length; i++)
+                values[i] = template.Density(rt[start + i]);
+            return values;
+        }
+
+        /// <summary>The number of scans <paramref name="start"/> to <paramref name="end"/> whose time is in [<paramref name="left"/>, <paramref name="right"/>].</summary>
+        public static int CountWithin(double[] rt, int start, int end, double left, double right)
+        {
+            int count = 0;
+            for (int i = start; i <= end; i++)
+            {
+                if (rt[i] >= left && rt[i] <= right)
+                    count++;
+            }
+
+            return count;
         }
 
         /// <summary>
@@ -129,32 +177,24 @@ namespace pwiz.Quasar.Core.Elution
         }
 
         /// <summary>
-        /// The design matrix by columns: one unit-area template per column, then the two baseline
-        /// columns, which ramp from 1 to 0 and from 0 to 1 across the segment.
+        /// The two baseline columns after the templates' in the design matrix, which ramp from 1 to 0
+        /// and from 0 to 1 across the segment of <paramref name="n"/> scans from <paramref name="start"/>.
         /// </summary>
-        private static double[][] BuildColumns(double[] x, IReadOnlyList<EmgShape> templates)
+        private static void AddBaselineColumns(double[] rt, int start, int n, double[][] columns, int templateCount)
         {
-            int n = x.Length;
-            var columns = new double[templates.Count + 2][];
-            for (int k = 0; k < templates.Count; k++)
-            {
-                var template = templates[k];
-                columns[k] = x.Select(template.Density).ToArray();
-            }
-
-            double span = x[n - 1] - x[0];
+            double x0 = rt[start];
+            double span = rt[start + n - 1] - x0;
             var rampDown = new double[n];
             var rampUp = new double[n];
             for (int i = 0; i < n; i++)
             {
-                double u = span > 0.0 ? (x[i] - x[0]) / span : 0.0;
+                double u = span > 0.0 ? (rt[start + i] - x0) / span : 0.0;
                 rampDown[i] = 1.0 - u;
                 rampUp[i] = u;
             }
 
-            columns[templates.Count] = rampDown;
-            columns[templates.Count + 1] = rampUp;
-            return columns;
+            columns[templateCount] = rampDown;
+            columns[templateCount + 1] = rampUp;
         }
 
         private static double[] Evaluate(double[][] columns, double[] coefficients)

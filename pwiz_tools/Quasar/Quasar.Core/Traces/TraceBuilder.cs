@@ -31,6 +31,18 @@ namespace pwiz.Quasar.Core.Traces
     {
         public double PpmTolerance { get; set; } = 10.0;
 
+        /// <summary>
+        /// When positive, centroids are linked within this m/z (Th) instead of
+        /// <see cref="PpmTolerance"/>: the scan-to-scan m/z precision on unit-resolution data.
+        /// </summary>
+        public double MzTolerance { get; set; }
+
+        /// <summary>
+        /// When set (unit resolution), a centroid trace holding an elution peak becomes an anchor:
+        /// there are no isotope envelopes to anchor templates.
+        /// </summary>
+        public ElutionPeakSettings ElutionPeaks { get; set; }
+
         /// <summary>A centroid trace may skip this many scans in a row and continue.</summary>
         public int GapTolerance { get; set; } = 1;
 
@@ -128,7 +140,8 @@ namespace pwiz.Quasar.Core.Traces
                     double mz = scan.Mzs[p];
                     double ions = scan.Intensities[p] * scan.IonsPerIntensity;
                     allIntensities.Add(ions);
-                    var match = NearestOpen(open, openMzs, mz, settings.PpmTolerance, extended);
+                    double tolerance = settings.MzTolerance > 0.0 ? settings.MzTolerance : mz * settings.PpmTolerance * 1e-6;
+                    var match = NearestOpen(open, openMzs, mz, tolerance, extended);
                     if (match != null)
                     {
                         match.Add(s, mz, ions);
@@ -158,22 +171,34 @@ namespace pwiz.Quasar.Core.Traces
 
             finished.AddRange(open);
             double floor = Quantile(allIntensities, settings.IntensityFloorQuantile);
+            var elution = settings.ElutionPeaks;
+            double peakFloor = elution != null ? Quantile(allIntensities, elution.FloorQuantile) : 0.0;
             foreach (var trace in finished)
             {
                 if (trace.ScanCount < settings.MinScans || trace.MaxIons < floor)
                     continue;
-                traces.Add(trace.ToTrace(traces.Count, scans.Count));
+                var built = trace.ToTrace(traces.Count, scans.Count, false);
+                if (elution != null && ElutionPeaks.HasSignalPeak(Span(built), elution, peakFloor))
+                    built = trace.ToTrace(built.Id, scans.Count, true);
+                traces.Add(built);
             }
         }
 
+        /// <summary>A trace's values from its first to its last scan.</summary>
+        private static double[] Span(Trace trace)
+        {
+            var span = new double[trace.Last - trace.First + 1];
+            trace.CopyTo(trace.First, span, span.Length);
+            return span;
+        }
+
         /// <summary>
-        /// The open trace nearest <paramref name="mz"/> within the tolerance that has not taken a
-        /// peak from this scan yet, or null.
+        /// The open trace nearest <paramref name="mz"/> within <paramref name="tolerance"/> (m/z) that
+        /// has not taken a peak from this scan yet, or null.
         /// </summary>
-        private static OpenTrace NearestOpen(List<OpenTrace> open, double[] openMzs, double mz, double ppm,
+        private static OpenTrace NearestOpen(List<OpenTrace> open, double[] openMzs, double mz, double tolerance,
             HashSet<OpenTrace> extended)
         {
-            double tolerance = mz * ppm * 1e-6;
             int i = Array.BinarySearch(openMzs, mz);
             if (i < 0)
                 i = ~i;
@@ -225,13 +250,13 @@ namespace pwiz.Quasar.Core.Traces
             }
 
             /// <summary>The trace, at its intensity-weighted mean m/z.</summary>
-            public Trace ToTrace(int id, int scanCount)
+            public Trace ToTrace(int id, int scanCount, bool isAnchor)
             {
                 int first = _scans.Min();
                 var span = new double[_scans.Max() - first + 1];
                 for (int i = 0; i < _scans.Count; i++)
                     span[_scans[i] - first] += _ions[i];
-                return new Trace(id, false, _weight > 0.0 ? _weightedMz / _weight : LastMz, 0, scanCount, first, span);
+                return new Trace(id, isAnchor, _weight > 0.0 ? _weightedMz / _weight : LastMz, 0, scanCount, first, span);
             }
         }
     }

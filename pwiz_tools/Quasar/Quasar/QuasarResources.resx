@@ -145,6 +145,7 @@
 Usage:
   Quasar -i &lt;run.raw|run.mzML&gt; [-o &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]] [--threads &lt;n&gt;]
          [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
+         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;]
   Quasar --version   Show the version.
   Quasar --help      Show this help.
 
@@ -152,9 +153,15 @@ Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine s
 the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML.
 With --osprey-blib, the precursors Osprey found in this run at 1% are known templates and only
 the signal they leave unexplained is clustered (--features unassigned); --features all clusters
-all of it.</value>
+all of it.
+Unit-resolution data (an ion-trap MS2 analyzer, or --resolution unit) has no isotope envelopes:
+centroids are linked within --mz-tolerance (default 0.2 Th), templates are anchored on elution
+peaks, and no precursor candidates are written.</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>
+  </data>
+  <data name="Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_" xml:space="preserve">
+    <value>Unit resolution (MS2 analyzer {0}): centroids linked within {1} m/z, anchors are elution peaks (width {2:F1} scans), clusters need {3} members; no precursor tiers.</value>
   </data>
 </root>

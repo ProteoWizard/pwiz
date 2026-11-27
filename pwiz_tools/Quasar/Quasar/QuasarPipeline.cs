@@ -33,13 +33,25 @@ using pwiz.Quasar.Core.Output;
 using pwiz.Quasar.Core.Traces;
 using pwiz.Quasar.Features;
 using pwiz.Quasar.Features.Data;
+using pwiz.Quasar.Features.Hardklor;
 using pwiz.Quasar.IO;
 
 namespace pwiz.Quasar
 {
+    /// <summary>How the MS2 spectra resolve isotopes: decided from the analyzer (auto), or given.</summary>
+    public enum InstrumentResolution
+    {
+        auto,
+        hram,
+        unit
+    }
+
     /// <summary>What one run of the pipeline reads, writes and processes.</summary>
     public sealed class PipelineSettings
     {
+        /// <summary>The unit-resolution linking tolerance: the scan-to-scan m/z precision measured on Stellar HeLa (spec).</summary>
+        public const double DEFAULT_UNIT_MZ_TOLERANCE = 0.2;
+
         public string InputPath { get; set; }
         public string OutputPath { get; set; }
 
@@ -67,6 +79,22 @@ namespace pwiz.Quasar
         /// unassigned</c>). Null clusters all of it (<c>--features all</c>).
         /// </summary>
         public string OspreyBlibPath { get; set; }
+
+        /// <summary>
+        /// Unit resolution links centroids within <see cref="UnitMzTolerance"/> and anchors templates
+        /// on elution peaks instead of isotope envelopes; auto chooses it when Hardklor cannot search
+        /// the MS2 analyzer (an ion trap).
+        /// </summary>
+        public InstrumentResolution Resolution { get; set; } = InstrumentResolution.auto;
+
+        /// <summary>The m/z (Th) within which unit-resolution centroids are linked across scans.</summary>
+        public double UnitMzTolerance { get; set; } = DEFAULT_UNIT_MZ_TOLERANCE;
+
+        /// <summary>
+        /// Hardklor's correlation threshold for an isotope envelope (an MS2 anchor). Null keeps
+        /// Hardklor's default, Skyline's idotp 0.9 as a cosine (0.98769).
+        /// </summary>
+        public double? HardklorCorrelation { get; set; }
     }
 
     /// <summary>
@@ -90,6 +118,12 @@ namespace pwiz.Quasar
 
         /// <summary>Isolation targets closer than this (m/z) are the same window.</summary>
         private const double SCHEME_TOLERANCE = 0.01;
+
+        /// <summary>On unit-resolution data, the peak width is measured on this many of each sampled window's most intense traces.</summary>
+        private const int UNIT_WIDTH_TRACES = 1000;
+
+        /// <summary>Kronik's 2 of 3: a unit-resolution peak 1.6 scans wide may be seen in only 2 scans.</summary>
+        private const int UNIT_MIN_TRACE_SCANS = 2;
 
         private readonly PipelineSettings _settings;
         private readonly TextWriter _log;
@@ -121,17 +155,41 @@ namespace pwiz.Quasar
                 run.Ms1.Count, run.Windows.Sum(w => w.Scans.Count), run.Windows.Count, read.Elapsed.TotalSeconds);
 
             var windows = run.Windows.ToList();
-            var finder = new AnalyzerEnvelopeFinder(new PwizEnvelopeModel());
+            var search = _settings.HardklorCorrelation.HasValue
+                ? HardklorSettings.Default with { Correlation = _settings.HardklorCorrelation.Value }
+                : HardklorSettings.Default;
+            var finder = new AnalyzerEnvelopeFinder(new PwizEnvelopeModel(), search);
             var traceSettings = new TraceBuilderSettings();
+            var analyzer = run.Windows.SelectMany(w => w.Scans).Select(s => s.Header.Analyzer)
+                .FirstOrDefault(a => a != MassAnalyzer.unknown);
+            if (analyzer == MassAnalyzer.unknown)
+                analyzer = MassAnalyzer.orbitrap;
+            bool unit = _settings.Resolution == InstrumentResolution.unit ||
+                        (_settings.Resolution == InstrumentResolution.auto && !finder.CanSearch(analyzer));
+            if (unit)
+            {
+                traceSettings.MzTolerance = _settings.UnitMzTolerance;
+                traceSettings.MinScans = UNIT_MIN_TRACE_SCANS;
+            }
 
-            var (prior, cycle, fwhm) = MeasureRunShape(run, finder, traceSettings);
+            var (prior, cycle, fwhm) = MeasureRunShape(run, finder, traceSettings, unit);
             Log(QuasarResources.Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window,
                 fwhm * 60.0, prior.Sigma, prior.Tau, cycle * 60.0);
             var clusterSettings = new WindowClusterSettings(prior, new NoiseModel(1.0, 1.0), cycle);
+            if (unit)
+            {
+                traceSettings.ElutionPeaks = new ElutionPeakSettings(fwhm / cycle);
+                clusterSettings.MinMembers = WindowClusterSettings.DEFAULT_MIN_MEMBERS_UNIT_RESOLUTION;
+                clusterSettings.MinSupportPoints = WindowClusterSettings.DEFAULT_MIN_SUPPORT_POINTS_UNIT_RESOLUTION;
+                clusterSettings.MinMemberPoints = WindowClusterSettings.DEFAULT_MIN_MEMBER_POINTS_UNIT_RESOLUTION;
+                Log(QuasarResources.Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_,
+                    analyzer, traceSettings.MzTolerance, traceSettings.ElutionPeaks.WidthScans, clusterSettings.MinMembers);
+            }
             string stem = Path.GetFileNameWithoutExtension(_settings.InputPath);
             var known = ReadKnownPrecursors(stem);
 
-            var ms1 = _settings.TracesOnly ? new List<WindowScan>() : BuildMs1Scans(run);
+            // Unit-resolution MS1 has no isotope envelopes for the precursor tiers.
+            var ms1 = _settings.TracesOnly || unit ? new List<WindowScan>() : BuildMs1Scans(run);
             var ms1Rt = ms1.Select(s => s.RetentionTime).ToArray();
             var precursorSpectra = new ConcurrentBag<(int Window, int Template, int Order, PseudoSpectrum Spectrum)>();
             int clustersWithCandidate = 0, tier1Count = 0, tier2Count = 0;
@@ -175,7 +233,7 @@ namespace pwiz.Quasar
                     var result = clusterer.Run(rt, traces, knownShapes);
                     Log(QuasarResources.Pipeline_Window__0__time__Hardklor__1_F1__s__traces__2_F1__s__clustering___3_,
                         window.Index, hardklorSeconds, traceSeconds, result.Profile);
-                    var ms1Traces = Ms1Traces(ms1, low, high, traceSettings);
+                    var ms1Traces = unit ? null : Ms1Traces(ms1, low, high, traceSettings);
                     int kept = 0;
                     var rows = new List<ClusterMemberRow>();
                     foreach (var cluster in result.Clusters.Where(c => c.IsAccepted))
@@ -187,6 +245,8 @@ namespace pwiz.Quasar
                             spectrum.NativeId, m.Trace.Id, m.Trace.Mz, m.Trace.Charge, m.Trace.IsAnchor, m.Amplitude,
                             m.SharedFraction, m.DeltaChiSquare, cluster.Template.Shape.Mode, bounds.Start, bounds.End)));
                         kept++;
+                        if (unit)
+                            continue;
 
                         // Sage reads only a spectrum's first precursor, so each candidate gets its own
                         // copy of the cluster (spec, Phase 1).
@@ -235,10 +295,12 @@ namespace pwiz.Quasar
 
         /// <summary>
         /// Spec 2a: the run's typical peak, from the anchor traces of a few windows spread over the
-        /// run: the median FWHM of the anchors' apex peaks, and the median scan spacing.
+        /// run: the median FWHM of the anchors' apex peaks, and the median scan spacing. Unit
+        /// resolution has no anchors yet (they need the width), so there the most intense traces of
+        /// each sampled window measure it.
         /// </summary>
         private (EmgShapePrior Prior, double Cycle, double Fwhm) MeasureRunShape(RunData run, AnalyzerEnvelopeFinder finder,
-            TraceBuilderSettings traceSettings)
+            TraceBuilderSettings traceSettings, bool unit)
         {
             var sample = Enumerable.Range(0, _settings.PriorWindowCount)
                 .Select(i => run.Windows[(int)((i + 0.5) * run.Windows.Count / _settings.PriorWindowCount)])
@@ -253,7 +315,11 @@ namespace pwiz.Quasar
                     var rt = scans.Select(s => s.RetentionTime).ToArray();
                     for (int i = 1; i < rt.Length; i++)
                         cycles.Add(rt[i] - rt[i - 1]);
-                    foreach (var trace in TraceBuilder.Build(scans, traceSettings).Where(t => t.IsAnchor))
+                    var built = TraceBuilder.Build(scans, traceSettings);
+                    var measured = unit
+                        ? built.OrderByDescending(MaxValue).Take(UNIT_WIDTH_TRACES)
+                        : built.Where(t => t.IsAnchor);
+                    foreach (var trace in measured)
                     {
                         double width = HalfHeightWidth(rt, trace.Dense());
                         if (!double.IsNaN(width))
@@ -466,6 +532,14 @@ namespace pwiz.Quasar
             double left = rt[l - 1] + (half - values[l - 1]) / (values[l] - values[l - 1]) * (rt[l] - rt[l - 1]);
             double right = rt[r] + (values[r] - half) / (values[r] - values[r + 1]) * (rt[r + 1] - rt[r]);
             return right - left;
+        }
+
+        private static double MaxValue(Core.Clustering.Trace trace)
+        {
+            double max = 0.0;
+            for (int scan = trace.First; scan <= trace.Last; scan++)
+                max = Math.Max(max, trace[scan]);
+            return max;
         }
 
         private static double Median(List<double> values)

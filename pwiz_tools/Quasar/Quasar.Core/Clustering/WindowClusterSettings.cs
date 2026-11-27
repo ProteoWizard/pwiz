@@ -30,6 +30,18 @@ namespace pwiz.Quasar.Core.Clustering
     public sealed class WindowClusterSettings
     {
         public const int DEFAULT_MIN_MEMBERS = 6;
+
+        /// <summary>Unit-resolution bins mix more ions, so a cluster needs more members (spec, Unit resolution data).</summary>
+        public const int DEFAULT_MIN_MEMBERS_UNIT_RESOLUTION = 8;
+
+        /// <summary>
+        /// Stellar HeLa windows are sampled about 1.6 scans per peak width, so a template is
+        /// significant on 3 or 4 scans; requiring 4 left Stellar window 60 with no anchor components.
+        /// </summary>
+        public const int DEFAULT_MIN_SUPPORT_POINTS_UNIT_RESOLUTION = 3;
+
+        /// <summary>Kronik's 2 of 3: on 3 or 4 scans of support, a member may have missed one.</summary>
+        public const int DEFAULT_MIN_MEMBER_POINTS_UNIT_RESOLUTION = 2;
         public const int DEFAULT_MIN_ANCHORS = 1;
 
         /// <summary>
@@ -87,5 +99,29 @@ namespace pwiz.Quasar.Core.Clustering
         public int SegmentPadding { get; set; } = DEFAULT_SEGMENT_PADDING;
         public int MaxGroupingRounds { get; set; } = DEFAULT_MAX_GROUPING_ROUNDS;
         public int MinMemberPoints { get; set; } = DEFAULT_MIN_MEMBER_POINTS;
+
+        /// <summary>
+        /// The least number of scans where a member's template is significant. Stellar windows are
+        /// sampled about 1.6 scans per peak width, so a template there spans only 3 or 4 scans.
+        /// </summary>
+        public int MinSupportPoints { get; set; } = TemplateFit.MIN_SUPPORT_POINTS;
+
+        /// <summary>
+        /// Whether a group's template is refitted to its members' traces (a pooled EMG fit, most of
+        /// the grouping's time) or keeps the run's typical shape, placed at the members'
+        /// amplitude-weighted apex. On Astral HeLa window 81 the fixed shape made grouping about 100
+        /// times faster and cost 6% of the peptides (336 against 359).
+        /// </summary>
+        public bool RefitTemplates { get; set; } = true;
+
+
+
+        /// <summary>
+        /// The least Pearson correlation, over a template's segment, between a trace and the
+        /// template for the trace to be fitted to it at all. Most candidates are never selected,
+        /// and this rejects them before their fits; negative infinity fits every candidate. On Astral
+        /// HeLa window 81, 0 cut the final fit by about a quarter for 2 of 359 peptides.
+        /// </summary>
+        public double PrescreenCorrelation { get; set; } = double.NegativeInfinity;
     }
 }

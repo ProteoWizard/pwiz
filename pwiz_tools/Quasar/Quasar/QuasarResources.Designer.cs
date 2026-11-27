@@ -187,6 +187,15 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Unit resolution (MS2 analyzer {0}): centroids linked within {1} m/z, anchors are elution peaks (width {2:F1} scans), clusters need {3} members; no precursor tiers..
+        /// </summary>
+        public static string Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_ {
+            get {
+                return ResourceManager.GetString("Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Quasar: spectrum-centric search of the MS2 signal a peptide-centric search leaves unexplained.
         ///
         ///Usage:

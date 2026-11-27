@@ -89,7 +89,7 @@ namespace pwiz.Quasar.Core.Clustering
                     continue;
 
                 var fit = TemplateFit.Fit(ms1Rt, trace.Dense(), start, end, new[] { shape }, settings.Noise);
-                if (fit.IsMember(0, settings.MembershipThreshold))
+                if (fit.IsMember(0, settings.MembershipThreshold, settings.MinSupportPoints))
                     explained.Add(trace.Mz);
             }
 

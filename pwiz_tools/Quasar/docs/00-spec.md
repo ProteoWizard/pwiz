@@ -101,7 +101,7 @@ When Osprey has searched the run, start from its peak width (see Running with Os
 
 Every point gets a variance, so the fits in Stages 2 and 3 can weight their points and decide membership by how well a model explains the data, instead of by fixed correlation thresholds.
 
-On HRAM data, intensities are converted to ion counts with Glimpse's ion conversion (intensity × injection time / 1000, divided by the analyzer's α). A point's variance is its expected count (counting noise) plus a baseline term measured per window from the trace values outside peaks. The model is checked on the data: after weighting, the residuals of good fits should have about unit variance, and if they do not, the variance is scaled per run. Where the ion conversion is not available, as on unit-resolution data, the variance comes from the intensity-histogram noise model (see Unit resolution data).
+On HRAM data, intensities are converted to ion counts with Glimpse's ion conversion (intensity × injection time / 1000, divided by the analyzer's α). A point's variance is its expected count (counting noise) plus a baseline term measured per window from the trace values outside peaks. The model is checked on the data: after weighting, the residuals of good fits should have about unit variance, and if they do not, the variance is scaled per run. Where the ion conversion is not available, as on unit-resolution data, the variance comes from a measured noise level (see Unit resolution data).
 
 The test this supports degrades the way it should. A weak fragment with few ions needs a cleaner match to join a cluster than a strong one does, but it is not rejected just because a Pearson correlation over five noisy points came out at 0.7. The low-abundance range is where the unassigned peptides are likely to be, so this matters more here than in a peptide-centric search.
 
@@ -252,7 +252,7 @@ This works because Sage scores each spectrum independently; the steps that need 
 
 ### 5c. Features passed to Percolator
 
-1. **Sage's own:** hyperscore, delta to the next and best score, matched peaks, longest b and y runs, matched intensity fraction, fragment and precursor ppm error, isotope error, Poisson score, charge, peptide length, missed cleavages.
+1. **Sage's own:** hyperscore, delta to the next and best score, matched peaks, longest b and y runs, matched intensity fraction, fragment and precursor mass error, isotope error, Poisson score, charge, peptide length, missed cleavages. Mass errors and tolerances are in ppm on HRAM data and in m/z (Th) on unit-resolution data, where the error does not scale with m/z; fragments are compared as m/z at their charge, not as neutral masses (Sage's Da tolerance compares neutral masses, which halves the window in m/z for a 2+ fragment).
 2. **Cluster:** members, anchors, shared fraction, the fraction of the cluster's total area the PSM explains, the precursor tier (MS1, unfragmented in MS2, or none), how well the cluster's template explains the precursor's profile (its Stage 3b likelihood-ratio statistic; 0 for tier 3).
 3. **Prediction (CarafeSharp):** predicted fragment intensities against the observed areas (spectral angle), and predicted RT against the cluster apex. The RT is mapped onto the run with the run's Osprey calibration (`<stem>.calibration.json`), so no separate fit is needed when Osprey has searched the run.
 4. **Digest class:** tryptic, semi at the N-terminus, semi at the C-terminus, non-specific. With the modification state, these are features of the PSM, not separate FDR groups (Stage 6b).
@@ -357,27 +357,30 @@ The add-on peptides were chosen on the same runs Osprey then searches, but their
 
 ## Unit resolution data (Stellar)
 
-Unit-resolution MS1 and MS2 have no resolved isotope envelopes, so Hardklor and Kronik give no anchors. The plan replaces isotope evidence with persistence above a measured noise level, then checks on link density and complementary b/y pairs and, where the samples also exist as HRAM runs, transfers what was found there instead.
+Unit-resolution MS1 and MS2 have no resolved isotope envelopes, so Hardklor and Kronik give no anchors. The plan replaces isotope evidence with elution evidence, a trace that rises and falls above its own background, then checks on link density and complementary b/y pairs and, where the samples also exist as HRAM runs, transfers what was found there instead.
 
 ### What changes by stage
 
 | Stage | HRAM | Unit resolution |
 | --- | --- | --- |
-| 1 Traces | Hardklor anchors plus centroid traces, linked at 10 ppm | Centrix centroids (Centrix also demultiplexes staggered windows); noise separated from signal per window; persistent signal peaks become anchors; centroids linked within 0.5 Th after Osprey's MS2 calibration; no `run.hk` needed |
-| 2 Templates | As written | Same; wider bins mix more ions, so more templates overlap each trace, and the dictionary allows K = 4 per segment. Variances come from the intensity-histogram noise model |
-| 2d Seeds | Most intense anchor | Persistent above-noise peaks, in intensity order (below) |
+| 1 Traces | Hardklor anchors plus centroid traces, linked at 10 ppm | Signal peaks from Centrix for profile spectra, or elution peaks above their trace's own background for vendor centroids (below); signal peaks become anchors; centroids linked within the run's measured scan-to-scan m/z tolerance (below; about 0.2 Th on Stellar HeLa) after Osprey's MS2 calibration; no `run.hk` needed |
+| 2 Templates | As written | Same; wider bins mix more ions, so more templates overlap each trace, and the dictionary allows K = 4 per segment. Variances come from the noise level: Centrix's estimate for profile spectra; for vendor centroids, open (below) |
+| 2d Seeds | Most intense anchor | Signal peaks, in intensity order (below) |
 | 3f Precursor | MS1 Kronik features | Mass estimated from complementary pairs when they agree; else wide-window search |
 | 4 mzML | Deconvoluted, monoisotopic 1+ m/z | Observed bin m/z; no deconvolution |
-| 5 SageSharp | Hyperscore, ppm tolerances | Fragment tolerance 0.5 Th; XCorr at unit bins (Osprey's `SpectralScorer`) added as a feature |
+| 5 SageSharp | Hyperscore, ppm tolerances | Candidates matched within 0.5 Th; ranked and scored by XCorr on Comet's unit bins, 1.0005079 Th wide with offset 0.4 (Osprey's `BinConfig` and `SpectralScorer`), with Osprey's other spectrum scores as features |
 | 6 FDR and blib | As written | Same; a resolution flag goes into `LibMetadata` |
 
 ### Anchors without isotopes
 
-1. **Centroid with Centrix.** Stellar profile spectra are centroided by Centrix, which separates fragments closer than 1 Th that the vendor centroider merges (fragment m/z error 0.17 against 0.39 m/z SD in its HeLa comparison), and demultiplexes staggered windows in the same pass.
-2. **Noise and signal.** Within each window series, in m/z segments (20 Th, as Centrix refines its noise) and RT segments, histogram the log centroid intensities. The most frequent intensity, the mode, is the noise level. The noise width comes from the part of the histogram below the mode, mirrored. Centroids above the mode plus 3 widths are signal candidates. The rest stay available as cluster members but cannot seed. The same noise level and width give each point its variance for the window fit (Stage 2b).
-3. **Persistence.** A signal candidate becomes an anchor when a centroid within 0.5 Th, also above the noise threshold, appears in at least 2 of 3 consecutive spectra of the same window series. This is Kronik's linking rule with a short window. Anchors are linked into traces and play the part Hardklor features play on HRAM data.
-4. **Clusters.** Stages 2 and 3 run as on HRAM data. Anchors build templates in intensity order, and any centroid trace the window fit assigns to a template joins its cluster, sub-threshold traces included.
-5. **Acceptance.** At least 8 members (6 for HRAM). Two checks score whether a cluster is a peptide, and both go to Percolator as features. One is link density, the number of members that share the seed's elution profile. The other is complementary pairs: a b ion and its complementary y ion, both 1+, sum to the precursor's neutral mass plus 2 × 1.00728, so in a one-peptide cluster the pairwise sums pile up at one value. Compared with shuffled clusters, the pile-up gives a score, and its position gives a precursor mass for tier 3 (Stage 3f).
+1. **Signal peaks, by how the run was acquired.**
+   - **Profile spectra: Centrix.** Centrix centroids only the signals above its noise estimate, so its centroids are the signal peaks the templates are built from, with no separate noise step. It also separates fragments closer than 1 Th that the vendor centroider merges (fragment m/z error 0.17 against 0.39 m/z SD in its HeLa comparison) and demultiplexes staggered windows in the same pass.
+   - **Vendor centroids: the elution peak.** A run acquired as the instrument's centroids, as the three test runs are (every spectrum of `Ste-2024-12-02_HeLa_4mz_sDIA_400-900_21` is a centroid spectrum), holds background and signal alike. A centroid is signal when its trace changes over time and forms a peak. All centroids are linked into traces (step 2), and a local maximum of a trace is a signal peak when both neighboring scans are present at no less than 0.2 of the apex (a peak shape, not a one-scan spike) and the apex is at least 3 times the median of the trace's own flanks, 1.5 to 3 peak widths away (a peak, not a bump on smooth background). The centroids within one peak width of a signal peak can seed; the rest stay available as cluster members. The noise level for the window fit's variances (Stage 2b) is open; the flanks' median is the natural candidate.
+
+     *Measured on Stellar HeLa run 21* (10 of 125 windows, 941 centroids per scan, FWHM 1.9 scans): 22.6 signal peaks per scan per window, about 4 centroids each, so about 90 centroids per scan can seed. Co-elution cannot confirm them one by one at that density: a peak has about 11 others within 0.25 scan of its apex by chance. Against a null that keeps each peak's shape and moves only its time (the same window's peaks 100 scans later, or another window's), real peaks do have more co-eluting partners (at least 20 within 0.25 scan: 50% against 23%), at most about 6 peaks (25 centroids) per scan beyond chance; whole-profile co-elution is the template fit's job (Stage 3), not apex counting. Two selectors were tried first and do worse. The intensity histogram, with its mode taken as background, finds each spectrum's histogram a single broad hump 0.4-0.5 decades wide below the mode, so mode plus 3 widths keeps about 12 centroids per spectrum and none in busy ones, and lower cuts (0.5, 1, 1.5 widths: 176, 78, 40 centroids) keep peaks that persist into the next scan less often (21-26% beyond chance) than the 30 most intense do (43%). The 30 most intense persist well but are too few.
+2. **Linking and anchors.** Centroids are linked across consecutive scans of the same window series within the linking tolerance, and the signal peaks found on those traces are the anchors; they play the part Hardklor features play on HRAM data. The tolerance is the scan-to-scan m/z precision, not the absolute accuracy: it is measured per run from the differences between each of the most intense centroids of a scan and its nearest neighbor in the next scan of the same window, as 2.5 times the core spread. On Stellar HeLa run 21 the core spread is 0.07-0.09 Th (0.073 Th for the most intense fifth, about 0.24 Th for the weakest), and 0.2 Th keeps 87% of the real links at a 6% chance rate, against 9% at 0.5 Th. Against all of a spectrum's centroids (about 940, mostly background) the chance rate at 0.2 Th is 55%, so signal is chosen before linking.
+3. **Clusters.** Stages 2 and 3 run as on HRAM data. A template needs a chromatographic peak, its anchor; its members do not. Anchors build templates in intensity order, and any centroid trace the window fit assigns to a template joins its cluster, weaker traces with no peak of their own included.
+4. **Acceptance.** At least 8 members (6 for HRAM). Two checks score whether a cluster is a peptide, and both go to Percolator as features. One is link density, the number of members that share the seed's elution profile. The other is complementary pairs: a b ion and its complementary y ion, both 1+, sum to the precursor's neutral mass plus 2 × 1.00728, so in a one-peptide cluster the pairwise sums pile up at one value. Compared with shuffled clusters, the pile-up gives a score, and its position gives a precursor mass for tier 3 (Stage 3f).
 
 ### Transfer from HRAM runs
 
@@ -453,7 +456,7 @@ Phase 1 puts the clustering in front of a real search engine as early as possibl
 3. **Phase 3: Features beyond Sage.** CarafeSharp prediction features and PTM site localization.
 4. **Phase 4: Across runs.** Cross-run reconciliation with fixed fragment sets, the second FDR pass and the HPC task split.
 5. **Phase 5: Into Osprey.** The add-on library, the merge step, the origin feature, Osprey's combined search, and the validation table.
-6. **Phase 6: Unit resolution.** Centrix input, the intensity-histogram noise model, persistent anchors, complementary-pair scoring and XCorr in SageSharp. The HRAM-to-Stellar transfer can run as soon as Phase 5 gives an add-on library.
+6. **Phase 6: Unit resolution.** Signal peaks from Centrix for profile spectra and elution peaks above their trace's own background for vendor centroids, anchors from them, complementary-pair scoring and XCorr in SageSharp. The HRAM-to-Stellar transfer can run as soon as Phase 5 gives an add-on library.
 
 ### Risks
 
@@ -472,7 +475,7 @@ Phase 1 puts the clustering in front of a real search engine as early as possibl
 
 - Quasar lives in `pwiz_tools`; SageSharp is part of Quasar.
 - One FDR: peptide class, modifications and precursor tier are classifier features, with paired target-decoy competition.
-- On HRAM data only Hardklor anchors start clusters; on unit-resolution data, persistent above-noise peaks do.
+- On HRAM data only Hardklor anchors start clusters; on unit-resolution data, signal peaks (Centrix centroids, or elution peaks above their trace's background) do.
 - Clusters are found template first (2026-11-26): anchors define shared EMG templates, every trace is fitted to them, and membership is a likelihood test under a counting-noise model. A template is the shared shape; a cluster is a template and its members. Osprey's precursors enter `--features unassigned` as known templates, not as a mask.
 - Staggered and overlapping windows are demultiplexed first.
 - Reconciliation uses one fixed fragment set per precursor in every run.

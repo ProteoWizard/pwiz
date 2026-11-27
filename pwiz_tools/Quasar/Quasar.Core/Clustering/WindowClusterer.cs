@@ -183,12 +183,32 @@ namespace pwiz.Quasar.Core.Clustering
                     var (start, end) = Segment(provisional, rt);
                     var fit = TemplateFit.Fit(rt, values[t], start, end, new[] { provisional }, _settings.Noise,
                         data.ExplainedOf(t));
-                    if (fit.IsMember(0, _settings.MembershipThreshold))
-                        components.Add(new AnchorComponent(t, rt[peak.ApexIndex], fit.Amplitudes[0]));
+                    if (fit.IsMember(0, _settings.MembershipThreshold, _settings.MinSupportPoints))
+                    {
+                        components.Add(new AnchorComponent(t, rt[peak.ApexIndex], SubScanApex(rt, cwt, peak.ApexIndex),
+                            fit.Amplitudes[0]));
+                    }
                 }
             }
 
             return components;
+        }
+
+        /// <summary>
+        /// The apex between scans: the vertex of the parabola through the CWT response at the peak's
+        /// scan <paramref name="i"/> and its two neighbors, kept within half a scan of it.
+        /// </summary>
+        private static double SubScanApex(double[] rt, double[] cwt, int i)
+        {
+            if (i <= 0 || i >= cwt.Length - 1)
+                return rt[i];
+            double curvature = cwt[i - 1] - 2.0 * cwt[i] + cwt[i + 1];
+            if (curvature >= 0.0)
+                return rt[i];
+            double offset = Math.Max(-0.5, Math.Min(0.5, 0.5 * (cwt[i - 1] - cwt[i + 1]) / curvature));
+            return offset >= 0.0
+                ? rt[i] + offset * (rt[i + 1] - rt[i])
+                : rt[i] + offset * (rt[i] - rt[i - 1]);
         }
 
         /// <summary>Greedy most-intense-first grouping of anchor components into templates (spec 2d).</summary>
@@ -218,7 +238,9 @@ namespace pwiz.Quasar.Core.Clustering
                         break;
                     if (members.Count < 2)
                         break;
-                    var refit = Refit(rt, data, components, members, shape);
+                    var refit = _settings.RefitTemplates
+                        ? Refit(rt, data, components, members, shape)
+                        : AtPooledApex(components, members);
                     if (refit != null)
                         shape = refit;
                     if (!ReleaseUnexplained(rt, data, components, used, members, shape) && !added)
@@ -287,11 +309,28 @@ namespace pwiz.Quasar.Core.Clustering
                 memberExplained)?.Shape;
         }
 
+        /// <summary>
+        /// The run's typical shape at the members' amplitude-weighted apex: the template when
+        /// templates are not refitted (<see cref="WindowClusterSettings.RefitTemplates"/>).
+        /// </summary>
+        private EmgShape AtPooledApex(List<AnchorComponent> components, List<int> members)
+        {
+            double weight = 0.0;
+            double sum = 0.0;
+            foreach (int c in members)
+            {
+                weight += components[c].Amplitude;
+                sum += components[c].Amplitude * components[c].RefinedApex;
+            }
+
+            return _typicalShape.WithModeAt(sum / weight);
+        }
+
         private bool Explains(double[] rt, FitData data, int traceIndex, int start, int end, EmgShape shape)
         {
             return TemplateFit.Fit(rt, data.Values[traceIndex], start, end, new[] { shape }, _settings.Noise,
                     data.ExplainedOf(traceIndex))
-                .IsMember(0, _settings.MembershipThreshold);
+                .IsMember(0, _settings.MembershipThreshold, _settings.MinSupportPoints);
         }
 
         /// <summary>
@@ -317,9 +356,8 @@ namespace pwiz.Quasar.Core.Clustering
                     if (fit.Amplitude <= 0.0)
                         continue;
                     var (start, end) = layout.Segments[k];
-                    var shape = layout.Templates[k].Shape;
                     for (int i = start; i <= end; i++)
-                        model[i] += fit.Amplitude * shape.Density(rt[i]);
+                        model[i] += fit.Amplitude * layout.Density(k, i);
                 }
 
                 residuals[t] = values.Select((v, i) => v - model[i]).ToArray();
@@ -420,15 +458,21 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>A peak on one anchor trace (spec 2c).</summary>
         private sealed class AnchorComponent
         {
-            public AnchorComponent(int traceIndex, double apexTime, double amplitude)
+            public AnchorComponent(int traceIndex, double apexTime, double refinedApex, double amplitude)
             {
                 TraceIndex = traceIndex;
                 ApexTime = apexTime;
+                RefinedApex = refinedApex;
                 Amplitude = amplitude;
             }
 
             public int TraceIndex { get; }
+
+            /// <summary>The time of the peak's scan.</summary>
             public double ApexTime { get; }
+
+            /// <summary>The apex between scans, from the CWT response around the peak's scan.</summary>
+            public double RefinedApex { get; }
 
             /// <summary>The area a template of typical shape gives the peak; orders the seeding.</summary>
             public double Amplitude { get; }
@@ -461,6 +505,9 @@ namespace pwiz.Quasar.Core.Clustering
             private readonly int[] _starts;
             private readonly int _maxLength;
             private readonly (int Start, int End)[] _supports;
+            private readonly (double Left, double Right)[] _supportTimes;
+            private readonly int[] _sampleStarts;
+            private readonly double[][] _samples;
 
             public WindowLayout(WindowClusterer clusterer, double[] rt, IReadOnlyList<ElutionTemplate> templates)
             {
@@ -468,19 +515,42 @@ namespace pwiz.Quasar.Core.Clustering
                 _rt = rt;
                 Templates = templates;
                 Segments = templates.Select(t => clusterer.Segment(t.Shape, rt)).ToArray();
-                _supports = templates.Select(t =>
-                {
-                    var (left, right) = t.Shape.HeightCrossings(TemplateFit.SUPPORT_FRACTION);
-                    return (WindowClusterer.LowerBound(rt, left), WindowClusterer.LowerBound(rt, right) - 1);
-                }).ToArray();
+                _supportTimes = templates.Select(t => t.Shape.HeightCrossings(TemplateFit.SUPPORT_FRACTION)).ToArray();
+                _supports = _supportTimes.Select(s =>
+                    (WindowClusterer.LowerBound(rt, s.Left), WindowClusterer.LowerBound(rt, s.Right) - 1)).ToArray();
                 _byStart = Enumerable.Range(0, templates.Count).OrderBy(k => Segments[k].Start).ToArray();
                 _starts = _byStart.Select(k => Segments[k].Start).ToArray();
                 _maxLength = Segments.Length == 0 ? 0 : Segments.Max(s => s.End - s.Start);
+
+                // The shapes are fixed from here on, so each template is sampled once, over every scan
+                // a fit can ask it for: its own segment and the segments of the templates overlapping
+                // it. Evaluating the EMG (an exponential and an error function per point) in every
+                // trace's every fit was most of the cost of the final fit.
+                _sampleStarts = new int[templates.Count];
+                _samples = new double[templates.Count][];
+                for (int k = 0; k < templates.Count; k++)
+                {
+                    var (from, to) = Segments[k];
+                    foreach (int j in Overlapping(Segments[k].Start, Segments[k].End))
+                    {
+                        from = Math.Min(from, Segments[j].Start);
+                        to = Math.Max(to, Segments[j].End);
+                    }
+
+                    _sampleStarts[k] = from;
+                    _samples[k] = TemplateFit.Sample(templates[k].Shape, rt, from, to);
+                }
             }
 
             public IReadOnlyList<ElutionTemplate> Templates { get; }
 
             public (int Start, int End)[] Segments { get; }
+
+            /// <summary>Template <paramref name="k"/>'s unit-area density at <paramref name="scan"/>, a scan of its segment.</summary>
+            public double Density(int k, int scan)
+            {
+                return _samples[k][scan - _sampleStarts[k]];
+            }
 
             /// <summary>
             /// The local fits of the trace, by forward selection: the templates where it has signal
@@ -503,6 +573,8 @@ namespace pwiz.Quasar.Core.Clustering
                 var ranked = new List<(int Template, double DeltaChiSquare)>();
                 foreach (int k in TemplatesWithSignal(values))
                 {
+                    if (Correlation(values, k) < settings.PrescreenCorrelation)
+                        continue;
                     var alone = FitWith(values, k, Array.Empty<int>());
                     ranked.Add((k, alone.Amplitudes[0] > 0.0 ? alone.DeltaChiSquare[0] : 0.0));
                 }
@@ -510,7 +582,7 @@ namespace pwiz.Quasar.Core.Clustering
                 var selected = new List<int>();
                 foreach (var (k, _) in ranked.OrderByDescending(r => r.DeltaChiSquare))
                 {
-                    if (FitWith(values, k, selected).IsMember(0, threshold))
+                    if (FitWith(values, k, selected).IsMember(0, threshold, settings.MinSupportPoints))
                         selected.Add(k);
                 }
 
@@ -519,7 +591,7 @@ namespace pwiz.Quasar.Core.Clustering
                 foreach (int k in selected)
                 {
                     var fit = FitWith(values, k, selected);
-                    fits.Add((k, new LocalFit(fit.Amplitudes[0], fit.DeltaChiSquare[0], fit.IsMember(0, threshold))));
+                    fits.Add((k, new LocalFit(fit.Amplitudes[0], fit.DeltaChiSquare[0], fit.IsMember(0, threshold, settings.MinSupportPoints))));
                 }
                 return fits;
             }
@@ -528,22 +600,66 @@ namespace pwiz.Quasar.Core.Clustering
             private TemplateFitResult FitWith(double[] values, int k, IReadOnlyList<int> others)
             {
                 var (start, end) = Segments[k];
-                return TemplateFit.Fit(_rt, values, start, end, OthersOverlapping(k, others),
+                var fitted = WithOverlapping(k, others);
+                var columns = new double[fitted.Count][];
+                var supportPoints = new int[fitted.Count];
+                for (int c = 0; c < fitted.Count; c++)
+                {
+                    int j = fitted[c];
+                    columns[c] = new double[end - start + 1];
+                    Array.Copy(_samples[j], start - _sampleStarts[j], columns[c], 0, columns[c].Length);
+                    supportPoints[c] = TemplateFit.CountWithin(_rt, start, end, _supportTimes[j].Left, _supportTimes[j].Right);
+                }
+
+                return TemplateFit.FitSampled(_rt, values, start, end, columns, supportPoints,
                     _clusterer._settings.Noise, null, 1);
             }
 
-            /// <summary>Template <paramref name="k"/>'s shape first, then those of <paramref name="others"/> whose segment overlaps its own.</summary>
-            private EmgShape[] OthersOverlapping(int k, IReadOnlyList<int> others)
+            /// <summary>
+            /// The Pearson correlation of the trace with template <paramref name="k"/> over the
+            /// template's segment, or 0 when either is flat there.
+            /// </summary>
+            private double Correlation(double[] values, int k)
+            {
+                if (double.IsNegativeInfinity(_clusterer._settings.PrescreenCorrelation))
+                    return 0.0;
+                var (start, end) = Segments[k];
+                int n = end - start + 1;
+                double sumX = 0.0;
+                double sumY = 0.0;
+                double sumXx = 0.0;
+                double sumYy = 0.0;
+                double sumXy = 0.0;
+                for (int i = start; i <= end; i++)
+                {
+                    double x = values[i];
+                    double y = Density(k, i);
+                    sumX += x;
+                    sumY += y;
+                    sumXx += x * x;
+                    sumYy += y * y;
+                    sumXy += x * y;
+                }
+
+                double varX = sumXx - sumX * sumX / n;
+                double varY = sumYy - sumY * sumY / n;
+                if (varX <= 0.0 || varY <= 0.0)
+                    return 0.0;
+                return (sumXy - sumX * sumY / n) / Math.Sqrt(varX * varY);
+            }
+
+            /// <summary>Template <paramref name="k"/> first, then those of <paramref name="others"/> whose segment overlaps its own.</summary>
+            private List<int> WithOverlapping(int k, IReadOnlyList<int> others)
             {
                 var (start, end) = Segments[k];
-                var shapes = new List<EmgShape> { Templates[k].Shape };
+                var fitted = new List<int> { k };
                 foreach (int j in others)
                 {
                     if (j != k && Segments[j].End >= start && Segments[j].Start <= end)
-                        shapes.Add(Templates[j].Shape);
+                        fitted.Add(j);
                 }
 
-                return shapes.ToArray();
+                return fitted;
             }
 
             /// <summary>

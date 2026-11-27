@@ -48,6 +48,9 @@ namespace pwiz.Quasar
         internal const string ARG_TRACES_ONLY = @"--traces-only";
         internal const string ARG_FEATURES = @"--features";
         internal const string ARG_OSPREY_BLIB = @"--osprey-blib";
+        internal const string ARG_RESOLUTION = @"--resolution";
+        internal const string ARG_MZ_TOLERANCE = @"--mz-tolerance";
+        internal const string ARG_HARDKLOR_CORRELATION = @"--hardklor-correlation";
         internal const string FEATURES_ALL = @"all";
         internal const string FEATURES_UNASSIGNED = @"unassigned";
 
@@ -98,6 +101,17 @@ namespace pwiz.Quasar
                     features = value;
                 else if (arg == ARG_OSPREY_BLIB && value != null)
                     ospreyBlib = value;
+                else if (arg == ARG_RESOLUTION && Enum.TryParse(value, false, out InstrumentResolution resolution) &&
+                         Enum.IsDefined(resolution))
+                    settings.Resolution = resolution;
+                else if (arg == ARG_MZ_TOLERANCE &&
+                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double mzTolerance) &&
+                         mzTolerance > 0.0)
+                    settings.UnitMzTolerance = mzTolerance;
+                else if (arg == ARG_HARDKLOR_CORRELATION &&
+                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double correlation) &&
+                         correlation > 0.0 && correlation <= 1.0)
+                    settings.HardklorCorrelation = correlation;
                 else if (arg == ARG_TRACES_ONLY)
                 {
                     settings.TracesOnly = true;
