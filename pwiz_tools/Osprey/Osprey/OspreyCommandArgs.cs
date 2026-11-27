@@ -186,6 +186,21 @@ namespace pwiz.Osprey
                 DescriptionArgs = () => new object[] { SpectraCache.EXT, ARG_WORK_DIR.ArgumentText, TextUtil.EXT_TSV,
                     ARG_TASK.ArgumentText, ARG_OUTPUT_DIR.ArgumentText, LibrarySource.EXT_BLIB }
             };
+        public static readonly OspreyArgument ARG_SPECTRA_CACHE = new OspreyArgument(OspreyArgNames.SPECTRA_CACHE,
+            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF },
+            // A statement body: an assignment expression of type bool binds to the Func overload,
+            // and its value (false for off) would end the parse (see ParseArgs).
+            (c, p) => { c._config.SpectraCache = p.Value.ToLowerInvariant() == OspreyArgNames.VALUE_ON; })
+            {
+                Scope = OspreyPropertyScope.search, DefaultValue = Default(() => OspreyArgNames.VALUE_ON),
+                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
+            };
+        public static readonly OspreyArgument ARG_KEEP_SCORES_PARQUET = new OspreyArgument(OspreyArgNames.KEEP_SCORES_PARQUET,
+            (c, p) => c._config.KeepScoresParquet = true)
+            {
+                DescriptionArgs = () => new object[] { ParquetScoreCache.EXT_FEATURES,
+                    ParquetScoreCache.EXT_FEATURES_RECONCILED, ParquetScoreCache.EXT_SCORES }
+            };
         public static readonly OspreyArgument ARG_EXPORT_LIBRARY = new OspreyArgument(@"export-library",
             () => GetPathToFile(LibrarySource.EXT_BLIB), (c, p) => c._config.ExportLibraryBlib = p.Value)
             {
@@ -197,7 +212,7 @@ namespace pwiz.Osprey
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_GENERAL_IO =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_General_IO, true,
                 ARG_INPUT, ARG_INPUT_LIST, ARG_LIBRARY, ARG_OUTPUT, ARG_WORK_DIR, ARG_OUTPUT_DIR, ARG_CACHE_DIR,
-                ARG_EXPORT_LIBRARY);
+                ARG_SPECTRA_CACHE, ARG_KEEP_SCORES_PARQUET, ARG_EXPORT_LIBRARY);
 
         // --- Library Build ----------------------------------------------------------------
         // The one command from a protein FASTA to a .blib: --fasta predicts the library with
@@ -373,7 +388,7 @@ namespace pwiz.Osprey
             new[] { @"ppm", @"mz" }, (c, p) => c._fragmentUnit = p.Value.ToLowerInvariant())
             { Scope = OspreyPropertyScope.search, DescriptionArgs = () => new object[] { ARG_FRAGMENT_TOLERANCE.ArgumentText, ARG_RESOLUTION.ArgumentText, @"unit" } };
         public static readonly OspreyArgument ARG_NO_PREFILTER = new OspreyArgument(@"no-prefilter",
-            (c, p) => c._config.PrefilterEnabled = false) { Scope = OspreyPropertyScope.search };
+            (c, p) => { c._config.PrefilterEnabled = false; }) { Scope = OspreyPropertyScope.search };
         public static readonly OspreyArgument ARG_DEMUX = new OspreyArgument(OspreyArgNames.DEMUX,
             new[] { @"off", @"auto" }, (c, p) => c._config.DemuxMode =
                 p.Value.ToLowerInvariant() == @"auto" ? DemuxMode.auto : DemuxMode.off)
@@ -448,9 +463,9 @@ namespace pwiz.Osprey
             }) { Scope = OspreyPropertyScope.search, DefaultValue = Default(() => new OspreyConfig().SharedPeptides), DescriptionArgs = () => new object[] { @"all" } };
 
         // How a detection is boosted by its protein's other detections: best (the protein-best training
-        // column, issue #4580, with the transfer second pass) by default for HRAM data, compact (the
-        // protein-compact second pass) at unit resolution (ResolutionDefaults), so like --feature-set it
-        // declares no single default. compact is to go once Stellar data is measured on a larger cohort;
+        // column, issue #4580, with the transfer second pass) by default at both resolutions
+        // (ResolutionDefaults), though a configuration that never learns its resolution keeps the
+        // legacy off, so it declares no single default; compact (now the same as off) is to go;
         // the developer switch that shapes the column stays an environment variable
         // (OSPREY_PROTEIN_BEST_SHUFFLE). A block body, so the handler is an Action: a value-returning
         // lambda would bind to the Func overload, whose false ends the parse.
@@ -469,8 +484,8 @@ namespace pwiz.Osprey
                 }
             };
 
-        // The PIN features the FDR classifier trains on. Absent, the resolution chooses (default
-        // for HRAM, core at unit resolution), so there is no single default value to declare.
+        // The PIN features the FDR classifier trains on. Absent, default at both resolutions
+        // (PinFeatureMask.FeatureSetFor); unit resolution drops the features it cannot use.
         // OSPREY_FEATURE_MASK, a research switch, overrides it.
         public static readonly OspreyArgument ARG_FEATURE_SET = new OspreyArgument(OspreyArgNames.FEATURE_SET,
             Enum.GetNames(typeof(OspreyFeatureSet)),
@@ -649,6 +664,10 @@ namespace pwiz.Osprey
             (c, p) => c._config.IsTimeStamped = true) { DescriptionArgs = () => new object[] { @"[yyyy/MM/dd HH:mm:ss]" } };
         public static readonly OspreyArgument ARG_MEMSTAMP = new OspreyArgument(@"memstamp",
             (c, p) => c._config.IsMemStamped = true);
+        // --diskstamp writes lines of its own rather than a column (the shared CommandStatusWriter
+        // stamps are Skyline's format too); perfviz reads them as the disk series.
+        public static readonly OspreyArgument ARG_DISKSTAMP = new OspreyArgument(@"diskstamp",
+            (c, p) => c._config.IsDiskStamped = true) { DescriptionArgs = () => new object[] { LogTag.DISK.Name, DiskStamper.SAMPLE_INTERVAL_MS / 60000 } };
         public static readonly OspreyArgument ARG_LOG_FILE = new OspreyArgument(@"log-file",
             () => GetPathToFile(string.Empty), (c, p) => c._config.LogFilePath = p.Value);
         public static readonly OspreyArgument ARG_PERF_STATS = new OspreyArgument(@"perf-stats",
@@ -658,7 +677,7 @@ namespace pwiz.Osprey
 
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_LOGGING =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_Logging, true,
-                ARG_TIMESTAMP, ARG_MEMSTAMP, ARG_LOG_FILE, ARG_PERF_STATS, ARG_VERBOSE);
+                ARG_TIMESTAMP, ARG_MEMSTAMP, ARG_DISKSTAMP, ARG_LOG_FILE, ARG_PERF_STATS, ARG_VERBOSE);
 
         // --- Diagnostics & Info -----------------------------------------------------------
         // -h/--help and -v/--version are terminal: their handlers render help / print the
@@ -795,7 +814,11 @@ namespace pwiz.Osprey
         private static OspreyConfig ParseArgs(string[] args, FdrClassifier? fdrModel, out LibraryBuildSettings librarySettings)
         {
             var parser = new OspreyCommandArgs();
-            CreateParser().Parse(parser, args);
+            // Parse stops at a handler that returns false. No Osprey handler means to, so a false
+            // here is a handler returning a bool by accident, and every argument after it would be
+            // silently ignored (--no-prefilter dropped all that followed it this way).
+            if (!CreateParser().Parse(parser, args))
+                throw new InvalidOperationException(@"An argument handler stopped the parse: " + CommandLineText.Format(@"Osprey", args));
             var config = parser.ToConfig(fdrModel);
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
             librarySettings = parser.InterpretLibraryBuild(config);

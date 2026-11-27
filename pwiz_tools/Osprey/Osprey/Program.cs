@@ -742,6 +742,14 @@ namespace pwiz.Osprey
                     LogError(pass2Err);
                     return EXIT_CODE_FAILURE_TO_START;
                 }
+                // Abort for the same reason: the transfer's verifier re-scores each run's moved rows
+                // from their saved features, so without them it would fail at SecondPassFDR.
+                string verifyErr = VerifyWorkerError(config);
+                if (verifyErr != null)
+                {
+                    LogError(verifyErr);
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
                 // Not an error: OSPREY_FEATURE_MASK=none is the same request on any data, but say what it did not get.
                 if (featureSelection.LeavesUnavailableFeaturesUnmasked())
                 {
@@ -802,6 +810,9 @@ namespace pwiz.Osprey
                 // Machine twin of the banner: the liveness anchor a route assertion needs before
                 // it can trust an absence.
                 LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_STARTUP, @"threads={0}", config.NThreads));
+                // --diskstamp: the start line, then a timer line every few minutes until the try block
+                // ends and disposal writes the end line (before RunCommand closes a --log-file writer).
+                using var diskStamper = StartDiskStamper(config);
                 LogInfo(string.Empty);
 
                 // --task ModelDiagnostics is a RENDER over completed analysis state, not a run.
@@ -1458,6 +1469,25 @@ namespace pwiz.Osprey
         }
 
         /// <summary>
+        /// Why OSPREY_PASS2_VERIFY_WORKER cannot run, or null when it can or is off. Under the
+        /// q-value transfer it re-scores each run's moved rows from their second-pass features
+        /// (<c>Pass2FdrSidecar.VerifyTransferFile</c>), which are saved only with
+        /// <c>--keep-scores-parquet</c>; a run that goes on to SecondPassFDR without them would
+        /// fail there, after every other stage.
+        /// </summary>
+        internal static string VerifyWorkerError(OspreyConfig config)
+        {
+            if (!OspreyEnvironment.Pass2VerifyWorker || config.Pass2ProteinCompact ||
+                !ScoringTaskShared.RunsStage7Join(config) || PerFileScoringTask.WritesFeaturesCheckpoint(config))
+            {
+                return null;
+            }
+            return string.Format(
+                OspreyResources.Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__,
+                @"OSPREY_PASS2_VERIFY_WORKER", OspreyCommandArgs.ARG_KEEP_SCORES_PARQUET.ArgumentText);
+        }
+
+        /// <summary>
         /// The training-export settings are refused rather than ignored when they cannot apply:
         /// given without <c>--training-export</c> (or <c>--task TrainingExport</c>) they would
         /// change nothing, and a q threshold outside (0, 1] selects nothing or everything.
@@ -1614,6 +1644,39 @@ namespace pwiz.Osprey
             config.OutputDir = FullPathOrEmpty(config.OutputDir);
             config.CacheDir = FullPathOrEmpty(config.CacheDir);
             config.OutputBlib = FullPathOrEmpty(config.OutputBlib);
+        }
+
+        /// <summary>
+        /// The <c>--diskstamp</c> stamper for this run, or null when it was not asked for. It writes to
+        /// <see cref="_out"/> itself, not <see cref="CommandOutput.Out"/>: the timer thread must not
+        /// land in whatever per-file block is open on another thread. <see cref="_out"/> is the
+        /// writer the pipeline's lines end up in too, and a <see cref="CommandStatusWriter"/>
+        /// synchronizes its sink, so the timer's lines and the pipeline's serialize on one lock.
+        /// </summary>
+        private static DiskStamper StartDiskStamper(OspreyConfig config)
+        {
+            if (!config.IsDiskStamped)
+                return null;
+            return DiskStamper.Start(GetDiskStampDirectory(config, ArtifactPaths.ResolveOutputDir),
+                OspreyLog.FromDelegate(line => _out.WriteLine(line)));
+        }
+
+        /// <summary>
+        /// The directory whose volume <c>--diskstamp</c> measures: where the run writes its per-file
+        /// artifacts (the scores parquets and sidecars), as <paramref name="resolveOutputDir"/>
+        /// (<see cref="ArtifactPaths.ResolveOutputDir"/>) resolves it for the first input -
+        /// <c>--output-dir</c> when given, else that input's own folder. With no inputs (a library
+        /// phase), <c>--output-dir</c>, else the folder of <c>-o</c>, else the current directory
+        /// (empty). One volume only: a run that spreads its artifacts over several is measured on
+        /// the first.
+        /// </summary>
+        internal static string GetDiskStampDirectory(OspreyConfig config, Func<string, string> resolveOutputDir)
+        {
+            if (config.InputFiles.Count > 0)
+                return resolveOutputDir(config.InputFiles[0]);
+            if (!string.IsNullOrEmpty(config.OutputDir))
+                return config.OutputDir;
+            return string.IsNullOrEmpty(config.OutputBlib) ? string.Empty : Path.GetDirectoryName(config.OutputBlib);
         }
 
         private static string FullPathOrEmpty(string path)

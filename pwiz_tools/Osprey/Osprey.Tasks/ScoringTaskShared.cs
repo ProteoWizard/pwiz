@@ -25,6 +25,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
@@ -66,6 +67,22 @@ namespace pwiz.Osprey.Tasks
         // subsequent main-search phase free to run in parallel across files.
         internal static readonly SemaphoreSlim s_mzmlReadGate = new SemaphoreSlim(1, 1);
 
+        // One library identity per loaded library, shared by every reader of a stub layout file.
+        private static readonly ConditionalWeakTable<List<LibraryEntry>, LibraryIdentity> STUB_IDENTITIES =
+            new ConditionalWeakTable<List<LibraryEntry>, LibraryIdentity>();
+
+        /// <summary>
+        /// The library identity a reader of a stub layout scores parquet takes each row's peptide,
+        /// charge and decoy flag from, under per-run first-pass models,
+        /// where a run's scores parquet and its reconciled parquet are both stubs with no peptide
+        /// column; null otherwise, so every other run reads its files as it always has. Built once
+        /// per loaded library.
+        /// </summary>
+        internal static LibraryIdentity StubIdentityFor(PipelineContext ctx)
+        {
+            return STUB_IDENTITIES.GetValue(ctx.Get<FullLibrary>().Value, library => new LibraryIdentity(library));
+        }
+
         /// <summary>
         /// The metadata of the FDR classifier's features - the unmasked PIN features, in the order
         /// <see cref="ParquetScoreCache.LoadPinFeaturesFromParquet"/> lays out each vector -
@@ -105,6 +122,44 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// With <c>--spectra-cache off</c>, starts a reader that reads those of a per-file stage's
+        /// <paramref name="inputs"/> that have no spectra cache ahead of its <paramref name="lanes"/>;
+        /// otherwise, or when every input has one, a no-op. Pair with <see cref="EndPrefetch"/> in a
+        /// finally, and release each file with <see cref="ReleasePrefetched"/> when its lane is done
+        /// with it. Writing the cache from the read-ahead spectra was measured and not kept: at 82
+        /// SEA-AD Astral files on a spinning disk the writes slowed the reads beside them, and scoring
+        /// took 9,526 s against 9,739 s for the read-back path below and 8,175 s writing nothing.
+        /// </summary>
+        internal static void StartPrefetch(IEnumerable<string> inputs, int lanes, PipelineContext ctx)
+        {
+            // A multiplexed run is read demultiplexed into its own cache by the stage's own read
+            // (DemuxCache), so under --demux the reader would only read it a second time.
+            if (ctx.Config.SpectraCache || ctx.Config.DemuxMode != DemuxMode.off)
+                return;
+            // A cache that exists is read where it is needed, as before, and one found stale there is
+            // rebuilt there.
+            var uncached = inputs.Where(inputFile => !File.Exists(SpectraCache.GetCachePath(inputFile)) &&
+                                                     !File.Exists(SpectraCache.GetDemuxCachePath(inputFile))).ToList();
+            if (uncached.Count == 0)
+                return;
+            ctx.RunPlan.Prefetcher = new SpectraPrefetcher(uncached, lanes, DemuxCache.CreateParams(ctx.Config), ctx);
+        }
+
+        /// <summary>Stops the reader <see cref="StartPrefetch"/> started, if any.</summary>
+        internal static void EndPrefetch(PipelineContext ctx)
+        {
+            var prefetcher = ctx.RunPlan.Prefetcher;
+            ctx.RunPlan.Prefetcher = null;
+            prefetcher?.Dispose();
+        }
+
+        /// <summary>Gives back whatever memory the reader still holds for <paramref name="inputFile"/>.</summary>
+        internal static void ReleasePrefetched(string inputFile, PipelineContext ctx)
+        {
+            ctx.RunPlan.Prefetcher?.Release(inputFile);
+        }
+
+        /// <summary>
         /// Ensure a valid <c>.spectra.bin</c> cache exists for the input and return a
         /// streaming <see cref="SpectraWindowIndex"/> over it (per-window MS2 offsets, plus
         /// MS1 and the run's isolation windows) WITHOUT materializing the full MS2
@@ -116,13 +171,16 @@ namespace pwiz.Osprey.Tasks
         /// full resident load survives only in Stage-6 rescore
         /// (<see cref="LoadSpectraForRescore"/>, a separate follow-up).
         ///
+        /// With <c>--spectra-cache off</c> a miss writes nothing and scores from the spectra read: those
+        /// the stage's <see cref="SpectraPrefetcher"/> read ahead, or this method's own read.
+        ///
         /// Shared here rather than owned by <see cref="PerFileScoringTask"/> because
         /// <see cref="SpectraCacheTask"/> (<c>--task SpectraCache</c>) builds exactly the
         /// same caches. Two copies would let the staging path and the scoring path drift,
         /// which is precisely what a raw-vs-mzML parity check must be able to rule out.
         /// </summary>
         internal static SpectraWindowIndex EnsureSpectraCache(string inputFile, bool serializeMzmlRead,
-            out int unsortedCount, PipelineContext ctx, int concurrentReads = 1)
+            out int unsortedCount, PipelineContext ctx, int concurrentReads = 1, bool alwaysWriteCache = false)
         {
             unsortedCount = 0;
             // With --demux auto, a valid demultiplexed cache is all the search needs, so a run
@@ -132,6 +190,11 @@ namespace pwiz.Osprey.Tasks
             var demuxHit = DemuxCache.TryOpen(inputFile, ctx);
             if (demuxHit != null)
                 return demuxHit;
+
+            // --spectra-cache off: the spectra the stage's reader read ahead, when it read this file.
+            var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, true, out unsortedCount);
+            if (prefetched != null)
+                return prefetched;
 
             // Shared GetCachePath so the write and the rescore read (PerFileRescoreTask)
             // derive an identical filename + directory (ArtifactPaths redirects the dir).
@@ -220,6 +283,11 @@ namespace pwiz.Osprey.Tasks
                     Path.GetFileName(inputFile), OspreyArgNames.Text(OspreyArgNames.DEMUX)));
             }
 
+            // --spectra-cache off: score from the spectra just read, writing no cache - except for
+            // --task SpectraCache, whose only output the cache is.
+            if (!ctx.Config.SpectraCache && !alwaysWriteCache && scheme == null)
+                return SpectraWindowIndex.FromSpectra(mzmlResult.Ms2Spectra, mzmlResult.Ms1Spectra);
+
             try
             {
                 SpectraCache.SaveSpectraCache(cachePath, mzmlResult.Ms2Spectra, mzmlResult.Ms1Spectra, inputFile,
@@ -295,7 +363,34 @@ namespace pwiz.Osprey.Tasks
             if (demuxIndex != null)
                 return demuxIndex;
 
+            // --spectra-cache off: read the source again in full rather than a cache that was never
+            // written.
+            var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, loadMs1, out _);
+            if (prefetched != null)
+                return prefetched;
             string cachePath = SpectraCache.GetCachePath(inputFile);
+            if (!ctx.Config.SpectraCache)
+            {
+                // A cache that exists is read here as in scoring; one scoring found stale it did not
+                // rewrite, so that one is passed over for the source too.
+                SpectraWindowIndex cached = null;
+                if (File.Exists(cachePath))
+                {
+                    try
+                    {
+                        cached = SpectraWindowIndex.BuildFromCache(cachePath, inputFile, loadMs1, out _);
+                    }
+                    catch (Exception)
+                    {
+                        cached = null;
+                    }
+                }
+                if (cached != null)
+                    return cached;
+                var spectra = SpectrumFileReader.LoadAllSpectra(inputFile);
+                return SpectraWindowIndex.FromSpectra(spectra.Ms2Spectra, spectra.Ms1Spectra, loadMs1);
+            }
+
             SpectraWindowIndex index;
             var reason = SpectraCacheRejection.None;
             try
@@ -393,31 +488,9 @@ namespace pwiz.Osprey.Tasks
             }
 
             if (calParams.Ms2Calibration != null && calParams.Ms2Calibration.Calibrated)
-            {
-                ms2Cal = new MzCalibrationResult
-                {
-                    Mean = calParams.Ms2Calibration.Mean,
-                    Median = calParams.Ms2Calibration.Median,
-                    SD = calParams.Ms2Calibration.SD,
-                    Count = calParams.Ms2Calibration.Count,
-                    Unit = calParams.Ms2Calibration.Unit,
-                    AdjustedTolerance = calParams.Ms2Calibration.AdjustedTolerance,
-                    Calibrated = true
-                };
-            }
+                ms2Cal = calParams.Ms2Calibration.ToResult();
             if (calParams.Ms1Calibration != null && calParams.Ms1Calibration.Calibrated)
-            {
-                ms1Cal = new MzCalibrationResult
-                {
-                    Mean = calParams.Ms1Calibration.Mean,
-                    Median = calParams.Ms1Calibration.Median,
-                    SD = calParams.Ms1Calibration.SD,
-                    Count = calParams.Ms1Calibration.Count,
-                    Unit = calParams.Ms1Calibration.Unit,
-                    AdjustedTolerance = calParams.Ms1Calibration.AdjustedTolerance,
-                    Calibrated = true
-                };
-            }
+                ms1Cal = calParams.Ms1Calibration.ToResult();
             // The MAD is what Rust's run_search uses for rt_tolerance
             // derivation; emit it from here (not from the refined cal's
             // abs_residuals) so the C# rescore matches Rust's window

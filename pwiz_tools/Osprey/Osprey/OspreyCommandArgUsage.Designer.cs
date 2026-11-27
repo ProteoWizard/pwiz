@@ -79,6 +79,24 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file (default: on). With {1}, nothing is written and each data file is read again where its spectra are needed: slower, and needing more memory, since each file&apos;s spectra are held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files&apos; size. A cache that already exists is read either way. See also {2}..
+        /// </summary>
+        public static string _spectra_cache {
+            get {
+                return ResourceManager.GetString("_spectra_cache", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Write spectra caches.
+        /// </summary>
+        public static string _spectra_cache_property {
+            get {
+                return ResourceManager.GetString("_spectra_cache_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Write the messages in the named language (en, ja, zh-Hans) instead of the operating system's. Number [rest of string was truncated]";.
         /// </summary>
         public static string _culture {
@@ -149,6 +167,15 @@ namespace pwiz.Osprey {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Write a {0} line with the change in used space, since the run started, on the volume holding the run&apos;s per-file outputs (the output directory, else the first input file&apos;s folder), and the volume&apos;s free space: at the start, every {1} seconds, at each task boundary and at the end, for monitoring disk use during long runs.
+        /// </summary>
+        public static string _diskstamp {
+            get {
+                return ResourceManager.GetString("_diskstamp", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to With {0}: add an entrapment peptide to every target (or to this fraction of the targets, {1} to 1 [rest of string was truncated]";.
         /// </summary>
@@ -389,6 +416,15 @@ namespace pwiz.Osprey {
         public static string _library {
             get {
                 return ResourceManager.GetString("_library", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Also write each run&apos;s features, every feature column, to {0} in the first pass and {1} in the second, beside the {2} that holds only the run&apos;s scores, so a later run can train the run&apos;s model again without scoring the run again.
+        /// </summary>
+        public static string _keep_scores_parquet {
+            get {
+                return ResourceManager.GetString("_keep_scores_parquet", resourceCulture);
             }
         }
         

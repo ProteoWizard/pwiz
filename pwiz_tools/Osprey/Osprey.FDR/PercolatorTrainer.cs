@@ -50,6 +50,9 @@ namespace pwiz.Osprey.FDR
         // iteration keeps the previous set rather than collapsing.
         private static readonly int MIN_POSITIVE = 50;
 
+        // Iterations in a row without improvement that stop an SVM fold.
+        private const int SVM_PATIENCE = 2;
+
         /// <summary>Fewest rows a parallel tree-scoring slice gets; fewer rows are scored serially.</summary>
         private const int MIN_ROWS_PER_SCORE_SLICE = 20000;
 
@@ -565,7 +568,10 @@ namespace pwiz.Osprey.FDR
             var round1Config = trainConfig.CloneForTrainOnly();
             round1Config.ReportTrainEntryFolds = true;
             round1Config.Diagnostics = null;
+            var swRound1 = Stopwatch.StartNew();
             var round1 = RunPercolator(round1Entries, round1Config);
+            double round1Seconds = swRound1.Elapsed.TotalSeconds;
+            trainConfig.TrainingProgress?.BeginStep(TrainingStep.round_1_scoring);
 
             // Score every candidate with the round-1 models, out of fold where it trained.
             int m = candidates.Count;
@@ -580,6 +586,8 @@ namespace pwiz.Osprey.FDR
             var round1Scores = new double[m];
             PercolatorScorer.ScoreRowsWithModel(m, k => candidates[k].Features, round1,
                 nFeatures, round1Scores, 0, trainConfig.NThreads, heldOutFold);
+            log.LogInfo(LogTag.TIMING, @"{0} two-round training: round 1 {1:F1}s on {2} rows, round-1 scoring of {3} candidates {4:F1}s",
+                passLabel, round1Seconds, round1Subset.Length, m, swRound1.Elapsed.TotalSeconds - round1Seconds);
 
             // Round 2's subset: the best-scoring peptide groups, kept whole.
             var labels = new bool[m];
@@ -664,6 +672,7 @@ namespace pwiz.Osprey.FDR
                 appendRound2Column(round1, heldOutFoldByBaseId, round2Entries);
                 round2Config.FeatureInfos = ProteinBestFeature.WithColumnInfo(round2Config.FeatureInfos);
             }
+            trainConfig.TrainingProgress?.BeginStep(TrainingStep.round_2);
             return RunPercolator(round2Entries, round2Config, round2InitialScores);
         }
 
@@ -975,7 +984,8 @@ namespace pwiz.Osprey.FDR
             int threadsPerFold = Math.Max(1, config.NThreads / Math.Max(1, config.NFolds));
 
             var swTrain = Stopwatch.StartNew();
-            var trainProgress = new TrainProgressReporter(config.NFolds, config.MaxIterations, trainFdr);
+            var trainProgress = new TrainProgressReporter(config.NFolds, config.MaxIterations, trainFdr,
+                config.TrainingProgress);
             OspreyParallel.For(0, config.NFolds, config.NFolds, fold =>
             {
                 var swFold = Stopwatch.StartNew();
@@ -1003,6 +1013,7 @@ namespace pwiz.Osprey.FDR
                     foldBestC[fold] = foldC;
                 }
                 foldIterations[fold] = iters;
+                trainProgress.ReportFoldDone(fold);
                 swFold.Stop();
                 foldElapsed[fold] = swFold.Elapsed.TotalSeconds;
             });
@@ -1078,15 +1089,34 @@ namespace pwiz.Osprey.FDR
             private readonly int _nFolds;
             private readonly int _maxIterations;
             private readonly double _trainFdr;
+            private readonly TrainingProgress _percent;
             private readonly object _lock = new object();
             private readonly Dictionary<int, List<FoldReport>> _rounds =
                 new Dictionary<int, List<FoldReport>>();
 
-            public TrainProgressReporter(int nFolds, int maxIterations, double trainFdr)
+            public TrainProgressReporter(int nFolds, int maxIterations, double trainFdr, TrainingProgress percent)
             {
                 _nFolds = nFolds;
                 _maxIterations = maxIterations;
                 _trainFdr = trainFdr;
+                _percent = percent;
+            }
+
+            /// <summary>
+            /// A fold's convergence after an iteration, for the training's percent when one is
+            /// reported (<see cref="PercolatorConfig.TrainingProgress"/>): <paramref name="iterationsDone"/>
+            /// iterations run, the last <paramref name="noImprove"/> of them without improvement,
+            /// and the fold stops at <paramref name="patience"/> of those.
+            /// </summary>
+            public void ReportConvergence(int foldIndex, int iterationsDone, int noImprove, int patience)
+            {
+                _percent?.ReportFoldIteration(foldIndex, _nFolds, iterationsDone, noImprove, patience, _maxIterations);
+            }
+
+            /// <summary>A fold has returned, however its loop ended: its share of the training is done.</summary>
+            public void ReportFoldDone(int foldIndex)
+            {
+                _percent?.ReportFoldDone(foldIndex, _nFolds);
             }
 
             public void ReportIteration(int foldIndex, int iteration, int nPassing, int nTargets)
@@ -1294,8 +1324,9 @@ namespace pwiz.Osprey.FDR
                 {
                     consecutiveNoImprove++;
                 }
+                progress.ReportConvergence(foldIndex, iteration + 1, consecutiveNoImprove, SVM_PATIENCE);
 
-                if (consecutiveNoImprove >= 2)
+                if (consecutiveNoImprove >= SVM_PATIENCE)
                     break;
             }
 
@@ -1497,8 +1528,9 @@ namespace pwiz.Osprey.FDR
                 {
                     consecutiveNoImprove++;
                 }
+                progress.ReportConvergence(foldIndex, iteration + 1, consecutiveNoImprove, OspreyEnvironment.GbtPatience);
 
-                if (consecutiveNoImprove >= 2)
+                if (consecutiveNoImprove >= OspreyEnvironment.GbtPatience)
                     break;
             }
 
@@ -1599,22 +1631,37 @@ namespace pwiz.Osprey.FDR
             out int bestIdx, out int bestPassing)
         {
             int n = features.Rows;
-            int p = features.Cols;
-            bestIdx = 0;
-            bestPassing = 0;
-
-            for (int feat = 0; feat < p; feat++)
+            var passing = new int[features.Cols];
+            for (int feat = 0; feat < passing.Length; feat++)
             {
                 var scores = new double[n];
                 for (int i = 0; i < n; i++)
                     scores[i] = features[i, feat];
-                int nPass = PercolatorQValues.CountPassing(scores, labels, entryIds, fdrThreshold);
-                if (nPass > bestPassing)
+                passing[feat] = PercolatorQValues.CountPassing(scores, labels, entryIds, fdrThreshold);
+            }
+            bestIdx = BestSingleFeature(passing, out bestPassing);
+        }
+
+        /// <summary>
+        /// The best single feature of <paramref name="passing"/>, each feature's count of targets
+        /// passing with its own value as the score: the feature with the most, higher-is-better
+        /// only, the lowest index on a tie, and feature 0 when none passes any. The rule that picks
+        /// the initial direction the folds train from, and the one the per-run first-pass model's
+        /// safeguard compares its model against (<see cref="PerFileFirstPassModel"/>).
+        /// </summary>
+        internal static int BestSingleFeature(int[] passing, out int bestPassing)
+        {
+            int bestIdx = 0;
+            bestPassing = 0;
+            for (int feat = 0; feat < passing.Length; feat++)
+            {
+                if (passing[feat] > bestPassing)
                 {
-                    bestPassing = nPass;
+                    bestPassing = passing[feat];
                     bestIdx = feat;
                 }
             }
+            return bestIdx;
         }
 
         // ============================================================
