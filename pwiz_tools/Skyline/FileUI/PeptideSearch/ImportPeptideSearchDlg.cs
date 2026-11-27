@@ -1,6 +1,7 @@
 /*
  * Original author: Tahmina Jahan <tabaker .at. u.washington.edu>,
  *                  UWPR, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
  *
  * Copyright 2012 University of Washington - Seattle, WA
  * 
@@ -108,6 +109,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private bool _suppressPresetWarning;
         private MsDataFileUri[] _originalDdaSearchDataSources;
 
+        /// <summary>
+        /// The settings of the Osprey search whose library this wizard imports, for the import's
+        /// audit log entry (<see cref="FormSettings"/>); null on every other route.
+        /// </summary>
+        public OspreySearchSettings OspreySearchSettings { get; set; }
+
         public ImportPeptideSearchDlg(SkylineWindow skylineWindow, LibraryManager libraryManager, bool isRunPeptideSearch, Workflow? workflowType, bool useExistingLibrary = false)
         {
             SkylineWindow = skylineWindow;
@@ -146,29 +153,31 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             buildLibraryPanel.Controls.Add(BuildPepSearchLibControl);
 
             ImportFastaControl = new ImportFastaControl(this, SkylineWindow.SequenceTree);
-            AddPageControl(ImportFastaControl, importFastaPage, 2, 60);
+            WizardPages.AddPageControl(ImportFastaControl, importFastaPage, 2, 60);
 
             MatchModificationsControl = new MatchModificationsControl(this, ImportPeptideSearch);
-            AddPageControl(MatchModificationsControl, matchModificationsPage, 2, 60);
+            WizardPages.AddPageControl(MatchModificationsControl, matchModificationsPage, 2, 60);
 
             TransitionSettingsControl = new TransitionSettingsControl(this);
-            AddPageControl(TransitionSettingsControl, transitionSettingsUiPage, 18, 60);
+            WizardPages.AddPageControl(TransitionSettingsControl, transitionSettingsUiPage, 18, 60);
 
             MakeFullScanSettingsControl(workflowType);
 
             ImportResultsDDAControl = new ImportResultsControl(ImportPeptideSearch, DocumentFilePath);
-            AddPageControl(ImportResultsDDAControl, getChromatogramsPage, 2, 60);
+            WizardPages.AddPageControl(ImportResultsDDAControl, getChromatogramsPage, 2, 60);
             ImportResultsControl = ImportResultsDDAControl;
 
             ConverterSettingsControl = new ConverterSettingsControl(this, ImportPeptideSearch, () => FullScanSettingsControl);
-            AddPageControl(ConverterSettingsControl, converterSettingsPage, 18, 50);
+            WizardPages.AddPageControl(ConverterSettingsControl, converterSettingsPage, 18, 50);
 
             var isFeatureDetection = workflowType is Workflow.feature_detection;
 
             if (!useExistingLibrary)
             {
                 SearchSettingsControl = new SearchSettingsControl(this, ImportPeptideSearch);
-                AddPageControl(SearchSettingsControl, ddaSearchSettingsPage, 18, isFeatureDetection ? this.buildSpectralLibraryTitlePanel.Bottom : 50);
+                // The title panel is already scaled, so pass its bottom back in 96-DPI pixels
+                WizardPages.AddPageControl(SearchSettingsControl, ddaSearchSettingsPage, 18,
+                    isFeatureDetection ? DpiUtil.ScaleToLogical(this, buildSpectralLibraryTitlePanel.Bottom) : 50);
             }
 
             if (isFeatureDetection)
@@ -179,7 +188,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 SearchControl = new DDASearchControl(ImportPeptideSearch);
             }
-            AddPageControl(SearchControl, ddaSearchPage, isFeatureDetection ? 3 : 18, 50);
+            WizardPages.AddPageControl(SearchControl, ddaSearchPage, isFeatureDetection ? 3 : 18, 50);
             if (isFeatureDetection)
             {
                 SearchControl.SetProgressBarDisplayStyle(ProgressBarDisplayText.CustomText);
@@ -240,19 +249,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             var isFeatureDetection = workflowType is Workflow.feature_detection;
             FullScanSettingsControl = new FullScanSettingsControl(this,
                 isFeatureDetection ? ImportPeptideSearch.eFeatureDetectionPhase.fullscan_settings : ImportPeptideSearch.eFeatureDetectionPhase.none);
-            AddPageControl(FullScanSettingsControl, ms1FullScanSettingsPage, isFeatureDetection ? 0 : 18, isFeatureDetection ? 43 : 50);
+            WizardPages.AddPageControl(FullScanSettingsControl, ms1FullScanSettingsPage, isFeatureDetection ? 0 : 18, isFeatureDetection ? 43 : 50);
 
             FullScanSettingsControl.FullScanEnabledChanged += OnFullScanEnabledChanged; // Adjusts ion settings when full scan settings change
-        }
-
-        private static void AddPageControl<TControl>(TControl pageControl, TabPage tabPage, int border, int header)
-            where TControl : UserControl
-        {
-            pageControl.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            pageControl.Location = new Point(border, header);
-            pageControl.Width = tabPage.Width - border * 2;
-            pageControl.Height = tabPage.Height - header - border;
-            tabPage.Controls.Add(pageControl);
         }
 
         #region Settings Preset
@@ -646,6 +645,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     ImportFastaControl.AssociateProteinsSettings,
                     ddaSearchSettings,
                     ConverterSettingsControl.ConverterSettings,
+                    OspreySearchSettings,
                     ImportPeptideSearch.SettingsHardklor,
                     ModeUI);
             }
@@ -668,6 +668,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 AssociateProteinsSettings associateProteinsSettings,
                 SearchSettingsControl.DdaSearchSettings ddaSearchSettings,
                 ConverterSettingsControl.DdaConverterSettings ddaConverterSettings,
+                OspreySearchSettings ospreySearchSettings,
                 ImportPeptideSearch.HardklorSettings hardklorSearchSettings,
                 SrmDocument.DOCUMENT_TYPE docType)
             {
@@ -679,6 +680,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 AssociateProteinsSettings = associateProteinsSettings;
                 DdaSearchSettings = ddaSearchSettings;
                 DdaConverterSettings = ddaConverterSettings;
+                OspreySearchSettings = ospreySearchSettings;
                 HardklorSearchSettings = hardklorSearchSettings;
                 _docType = docType;
             }
@@ -715,6 +717,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [TrackChildren]
             public ConverterSettingsControl.DdaConverterSettings DdaConverterSettings { get; private set; }
 
+            // Osprey search settings (the Osprey Search wizard's import)
+            [TrackChildren]
+            public OspreySearchSettings OspreySearchSettings { get; private set; }
+
             // Hardklor settings
             [TrackChildren]
             public ImportPeptideSearch.HardklorSettings HardklorSearchSettings { get; private set; }
@@ -732,6 +738,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     doc.Settings.TransitionSettings.FullScan,
                     ImportFastaControl.ImportFastaSettings.GetDefault(doc.Settings.PeptideSettings),
                     AssociateProteinsSettings.DEFAULT,
+                    null,
                     null,
                     null,
                     null,
@@ -1054,6 +1061,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     // Decoy options enabled only for DIA
                     ImportFastaControl.RequirePrecursorTransition = WorkflowType != Workflow.dia;
                     ImportFastaControl.DecoyGenerationEnabled = WorkflowType == Workflow.dia && !HasPeakBoundaries;
+                    ImportFastaControl.UpdateQValueFilterControls();
                 }
                     break;
 

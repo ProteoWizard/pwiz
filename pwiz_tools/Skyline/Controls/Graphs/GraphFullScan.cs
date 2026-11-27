@@ -168,13 +168,9 @@ namespace pwiz.Skyline.Controls.Graphs
                 new MsDataFileScanHelper(SetSpectra, HandleLoadScanException,
                     false); // We need zero intensity points for proper display
 
-            GraphPane.Title.IsVisible = false;
             GraphPane.Legend.IsVisible = false;
-            // Scan filename / RT renders as the master-pane title, centred across the
-            // whole window. CreateGraph fills in the actual text per scan; ZedGraph
-            // reserves the title strip during DoLayout once the text is non-empty.
-            graphControl.MasterPane.Title.IsVisible = true;
-            graphControl.MasterPane.Title.Text = string.Empty;
+            // CreateGraph fills in the actual scan title per scan
+            SetScanTitle(string.Empty);
             // Make sure to use italics for "m/z"
             AbstractMSGraphItem.SetAxisText(GraphPane.XAxis, GraphsResources.AbstractMSGraphItem_CustomizeXAxis_MZ);
 
@@ -520,8 +516,8 @@ namespace pwiz.Skyline.Controls.Graphs
             if (rectDrifted)
             {
                 var paneRect = _mobilogramPane.Rect;
-                float chartX = paneRect.X + _mobilogramPane.Margin.Left + _mobilogramPane.YAxis.MinSpace;
-                float chartRight = paneRect.Right - _mobilogramPane.Margin.Right;
+                float chartX = GetMobilogramChartX(paneRect);
+                float chartRight = paneRect.Right - _mobilogramPane.Margin.Right * _mobilogramPane.CalcScaleFactor();
                 float chartW = Math.Max(1, chartRight - chartX);
                 _mobilogramPane.Chart.Rect = new RectangleF(chartX, heat.Y, chartW, heat.Height);
             }
@@ -707,12 +703,24 @@ namespace pwiz.Skyline.Controls.Graphs
                 var heat = _heatMapPane.CalcChartRect(g);
                 if (stick.Width <= 0 || heat.Width <= 0)
                     return;
-                stickReserve = stick.X - _stickSpectrumPane.Rect.X - _stickSpectrumPane.Margin.Left;
-                heatReserve = heat.X - _heatMapPane.Rect.X - _heatMapPane.Margin.Left;
+                // Chart rects are in pixels, but Margin and MinSpace are in points that
+                // ZedGraph multiplies by the scale factor (not 1 on a high-DPI display).
+                stickReserve = GetYAxisReserve(_stickSpectrumPane, stick);
+                heatReserve = GetYAxisReserve(_heatMapPane, heat);
             }
             float reserve = Math.Max(stickReserve, heatReserve);
             _stickSpectrumPane.YAxis.MinSpace = reserve;
             _heatMapPane.YAxis.MinSpace = reserve;
+        }
+
+        /// <summary>
+        /// Y-axis space left of the chart rect, in the unscaled points that
+        /// <see cref="Axis.MinSpace"/> is expressed in.
+        /// </summary>
+        private static float GetYAxisReserve(GraphPane pane, RectangleF chartRect)
+        {
+            float scaleFactor = pane.CalcScaleFactor();
+            return (chartRect.X - pane.Rect.X) / scaleFactor - pane.Margin.Left;
         }
 
         private void AlignMobilogramChartToHeatmap()
@@ -742,11 +750,21 @@ namespace pwiz.Skyline.Controls.Graphs
             // Offset chartX by Y-axis space so labels have room to render on the left.
             // Extend chart all the way to the pane's right edge so the mobilogram chart
             // butts up against the heatmap pane's Y-axis area — minimizes visible gap.
-            float chartX = paneRect.X + _mobilogramPane.Margin.Left + _mobilogramPane.YAxis.MinSpace;
-            float chartRight = paneRect.Right - _mobilogramPane.Margin.Right;
+            float chartX = GetMobilogramChartX(paneRect);
+            float chartRight = paneRect.Right - _mobilogramPane.Margin.Right * _mobilogramPane.CalcScaleFactor();
             float chartW = Math.Max(1, chartRight - chartX);
             _mobilogramPane.Chart.Rect = new RectangleF(chartX, heat.Y, chartW, heat.Height);
             // Setting Rect flips IsRectAuto to false automatically
+        }
+
+        /// <summary>
+        /// Left edge of the mobilogram chart rect: the pane's left margin plus its Y-axis
+        /// space, both scaled from points to pixels the way ZedGraph's own layout does.
+        /// </summary>
+        private float GetMobilogramChartX(RectangleF paneRect)
+        {
+            float scaleFactor = _mobilogramPane.CalcScaleFactor();
+            return paneRect.X + (_mobilogramPane.Margin.Left + _mobilogramPane.YAxis.MinSpace) * scaleFactor;
         }
 
         private MSGraphPane CreateMobilogramPane(HeatMapGraphPane heatMap)
@@ -954,8 +972,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void HandleLoadScanExceptionUI(Exception ex)
         {
-            graphControl.MasterPane.Title.Text = GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable;
-            graphControl.MasterPane.Title.IsVisible = true;
+            SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Spectrum_unavailable);
             MessageDlg.ShowException(this, ex);
         }
 
@@ -968,6 +985,38 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             get { return _heatMapPane; }
         }
+
+        /// <summary>
+        /// Shows the scan title (file name and retention time, or a status message). With a single
+        /// pane it is the pane's own title, as it always was; in the multi-pane ion mobility layouts
+        /// it is the master pane title, centered across all the panes. Call after the pane layout
+        /// is set up. The master pane title text is set either way, since <see cref="TitleText"/>
+        /// reports it.
+        /// </summary>
+        private void SetScanTitle(string text)
+        {
+            var masterPane = graphControl.MasterPane;
+            bool singlePane = masterPane.PaneList.Count <= 1;
+            bool hadMasterTitle = HasMasterTitle;
+            masterPane.Title.Text = text;
+            masterPane.Title.IsVisible = !singlePane;
+            GraphPane.Title.Text = text;
+            GraphPane.Title.IsVisible = singlePane;
+
+            // The master pane reserves room for its title only when it lays out its panes, and
+            // the panes paint over an unreserved title. Lay out again when that room changes, but
+            // not otherwise, since the ion mobility layouts adjust pane widths after the layout.
+            if (HasMasterTitle != hadMasterTitle)
+            {
+                using (var g = graphControl.CreateGraphics())
+                {
+                    masterPane.DoLayout(g);
+                }
+            }
+        }
+
+        private bool HasMasterTitle =>
+            graphControl.MasterPane.Title.IsVisible && !string.IsNullOrEmpty(graphControl.MasterPane.Title.Text);
 
         private Color GetTransitionColor(TransitionFullScanInfo t)
         {
@@ -1087,8 +1136,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     // Need to check again once on the UI thread
                     if (ReferenceEquals(fullScans, _msDataFileScanHelper.MsDataSpectra))
                     {
-                        graphControl.MasterPane.Title.Text = GraphsResources.GraphFullScan_LoadScan_Loading___;
-                        graphControl.MasterPane.Title.IsVisible = true;
+                        SetScanTitle(GraphsResources.GraphFullScan_LoadScan_Loading___);
                         graphControl.Refresh();
                     }
                 });
@@ -1147,15 +1195,12 @@ namespace pwiz.Skyline.Controls.Graphs
                 _heatMapPane.ShowHeatMap = showHeatmap;
                 double retentionTime = _msDataFileScanHelper.MsDataSpectra[0].RetentionTime ?? _msDataFileScanHelper.ScanProvider.Times[_msDataFileScanHelper.ScanIndex];
                 string titleText = string.Format(Resources.GraphFullScan_CreateGraph__0_____1_F2__min_, _msDataFileScanHelper.FileName, retentionTime);
-                // Show the scan title once at the top of the master pane (centered across
-                // the full window) so it doesn't anchor over only one pane in multi-pane modes.
-                graphControl.MasterPane.Title.Text = titleText;
-                graphControl.MasterPane.Title.IsVisible = true;
 
                 if (showStick && showHeatmap)
                 {
                     // S+H or S+H+M: stick on top, heatmap on bottom (+ optional mobilogram on right)
                     SetupDualPaneLayout(showMobilogram);
+                    SetScanTitle(titleText);
 
                     graphControl.IsEnableVPan = graphControl.IsEnableVZoom = true;
                     _heatMapPane.Legend.IsVisible = true;
@@ -1231,6 +1276,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 {
                     // H+M: heatmap + mobilogram side by side, no stick pane
                     SetupHeatmapMobilogramLayout();
+                    SetScanTitle(titleText);
 
                     graphControl.IsEnableVPan = graphControl.IsEnableVZoom = true;
                     _heatMapPane.Legend.IsVisible = true;
@@ -1265,6 +1311,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 {
                     // H only: single-pane heatmap
                     SetupSinglePaneLayout();
+                    SetScanTitle(titleText);
 
                     _heatMapPane.CurveList.Clear();
                     _heatMapPane.GraphObjList.Clear();
@@ -1282,14 +1329,13 @@ namespace pwiz.Skyline.Controls.Graphs
                     if (!_showIonSeriesAnnotations)
                         AddTransitionLabels(_heatMapPane, null);
 
-                    _heatMapPane.Title.IsVisible = false;
-
                     FireSelectedScanChanged(retentionTime);
                 }
                 else
                 {
                     // S only: heatmap pane used for stick rendering (ShowHeatMap=false)
                     SetupSinglePaneLayout();
+                    SetScanTitle(titleText);
 
                     GraphPane.CurveList.Clear();
                     GraphPane.GraphObjList.Clear();
@@ -1307,8 +1353,6 @@ namespace pwiz.Skyline.Controls.Graphs
                     AddExtractionBoxes(GraphPane);
                     if (!_showIonSeriesAnnotations)
                         AddTransitionLabels(GraphPane, massErrors);
-
-                    GraphPane.Title.IsVisible = false;
 
                     FireSelectedScanChanged(retentionTime);
                 }
@@ -1344,9 +1388,7 @@ namespace pwiz.Skyline.Controls.Graphs
                     AddTransitionLabels(GraphPane, massErrors);
 
                 double retentionTime = _msDataFileScanHelper.MsDataSpectra[0].RetentionTime ?? _msDataFileScanHelper.ScanProvider.Times[_msDataFileScanHelper.ScanIndex];
-                graphControl.MasterPane.Title.Text = string.Format(Resources.GraphFullScan_CreateGraph__0_____1_F2__min_, _msDataFileScanHelper.FileName, retentionTime);
-                graphControl.MasterPane.Title.IsVisible = true;
-                GraphPane.Title.IsVisible = false;
+                SetScanTitle(string.Format(Resources.GraphFullScan_CreateGraph__0_____1_F2__min_, _msDataFileScanHelper.FileName, retentionTime));
 
                 FireSelectedScanChanged(retentionTime);
             }
@@ -2232,8 +2274,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 _mobilogramPane.CurveList.Clear();
                 _mobilogramPane.GraphObjList.Clear();
             }
-            graphControl.MasterPane.Title.Text = _msDataFileScanHelper.FileName;
-            graphControl.MasterPane.Title.IsVisible = true;
+            SetScanTitle(_msDataFileScanHelper.FileName);
         }
 
         [Browsable(true)]

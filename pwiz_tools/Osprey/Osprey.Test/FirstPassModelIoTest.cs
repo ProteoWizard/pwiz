@@ -1,7 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -24,10 +24,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json.Linq;
+using pwiz.Common.Pipeline;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
+using pwiz.Osprey.FDR.Reconciliation;
+using pwiz.Osprey.IO;
 using pwiz.Osprey.ML;
 using pwiz.Osprey.Tasks;
 
@@ -43,6 +47,16 @@ namespace pwiz.Osprey.Test
     [TestClass]
     public class FirstPassModelIoTest
     {
+        /// <summary>
+        /// The pinned file below, opened by the validity stamp it was written with - the first
+        /// property, ahead of everything the pin covers.
+        /// </summary>
+        private static string PinnedLinearModelFile(ArtifactStamp stamp)
+        {
+            return "{\n  \"" + ArtifactStamp.JSON_PROPERTY + "\": " + Newtonsoft.Json.JsonConvert.ToString(stamp.ToString()) +
+                   ",\n" + PINNED_LINEAR_MODEL_FILE.Substring("{\n".Length);
+        }
+
         /// <summary>The file <see cref="AssertLinearFileBytesArePinned"/> expects, as the build
         /// before tree models were persisted wrote it: LF, two-space indent, round-trip doubles,
         /// a trailing newline, and no tree property.</summary>
@@ -72,8 +86,7 @@ namespace pwiz.Osprey.Test
             "    0.125,\n" +
             "    -3\n" +
             "  ],\n" +
-            "  \"ExperimentAgg\": \"max\",\n" +
-            "  \"StratumBaseIds\": null\n" +
+            "  \"ExperimentAgg\": \"max\"\n" +
             "}\n";
 
         private static PercolatorResults MakeSvmModel()
@@ -160,19 +173,18 @@ namespace pwiz.Osprey.Test
                 @"osprey_stratum_roundtrip_" + Guid.NewGuid().ToString(@"N") + @".json");
             try
             {
-                Assert.IsTrue(FirstPassModelIO.Save(path, model, @"mean-best-3"),
+                Assert.IsTrue(FirstPassModelIO.Save(path, model, TestStamps.Any),
                     @"SVM model should persist");
                 Assert.IsTrue(File.Exists(path), @"sidecar should exist after Save");
 
-                var sidecar = FirstPassModelIO.Load(path);
+                var sidecar = FirstPassModelIO.Load(path, PinFeatureMask.Hram);
                 Assert.IsNotNull(sidecar, @"reloaded sidecar should not be null");
                 var reloaded = sidecar.Model;
                 Assert.IsNotNull(reloaded, @"reloaded model should not be null");
 
-                // Pass-1 provenance survives the round trip. This is what lets a --task
-                // SecondPassFDR node - which never trained pass 1 - gate on the arm that
-                // actually produced the q-values instead of on its own environment.
-                Assert.AreEqual(@"mean-best-3", sidecar.ExperimentAgg, @"recorded pass-1 aggregation arm");
+                // The file still records the experiment-wide aggregation, as it did when
+                // OSPREY_EXPERIMENT_AGG could choose another, so its bytes are unchanged.
+                Assert.AreEqual(@"max", sidecar.ExperimentAgg, @"recorded pass-1 aggregation");
 
                 // The stratum is a SEPARATE artifact, written when protein FDR ends rather than
                 // when training does, so the model file carries none of it. Deliberately
@@ -181,7 +193,7 @@ namespace pwiz.Osprey.Test
                 // in a stable order regardless of how it was built.
                 Assert.IsNull(sidecar.StratumBaseIds, @"model sidecar should carry no stratum");
                 var stratum = new HashSet<uint> { 900, 3, 47, 1, 12345 };
-                Assert.IsTrue(FirstPassModelIO.SaveStratum(stratumPath, stratum),
+                Assert.IsTrue(FirstPassModelIO.SaveStratum(stratumPath, stratum, TestStamps.Any),
                     @"stratum should persist");
 
                 // A SecondPassFDR node cannot rebuild the stratum, so a lossy round trip would
@@ -195,12 +207,16 @@ namespace pwiz.Osprey.Test
                 CollectionAssert.AreEqual(new[] { 1u, 3u, 47u, 900u, 12345u },
                     ReadStratumInFileOrder(stratumPath), @"stratum written ascending");
 
-                // Nothing to persist is not a failure to persist - it is how every mode but
-                // protein-compact reaches this code, and an empty file would make a resume
-                // adopt an empty stratum as if it were a computed one.
-                Assert.IsFalse(FirstPassModelIO.SaveStratum(stratumPath, new HashSet<uint>()),
-                    @"empty stratum should not persist");
-                Assert.IsFalse(FirstPassModelIO.SaveStratum(stratumPath, null),
+                // An empty stratum is a computed result - no protein had 2 or more detected
+                // peptides - and must come back empty, not missing: PerFileRescoring refuses a
+                // missing stratum, and the run it refused still had precursors to report.
+                Assert.IsTrue(FirstPassModelIO.SaveStratum(stratumPath, new HashSet<uint>(), TestStamps.Any),
+                    @"empty stratum should persist");
+                var reloadedEmpty = FirstPassModelIO.LoadStratum(stratumPath);
+                Assert.IsNotNull(reloadedEmpty, @"empty stratum should load as empty, not missing");
+                Assert.AreEqual(0, reloadedEmpty.Count, @"empty stratum base ids");
+                // No stratum at all is nothing to persist.
+                Assert.IsFalse(FirstPassModelIO.SaveStratum(stratumPath, null, TestStamps.Any),
                     @"null stratum should not persist");
 
                 AssertLinearFileBytesArePinned();
@@ -266,10 +282,10 @@ namespace pwiz.Osprey.Test
                 @"osprey_model_linear_" + Guid.NewGuid().ToString(@"N") + @".json");
             try
             {
-                Assert.IsTrue(FirstPassModelIO.Save(path, model, @"max"), @"tree model should persist");
-                var sidecar = FirstPassModelIO.Load(path);
+                Assert.IsTrue(FirstPassModelIO.Save(path, model, TestStamps.Any), @"tree model should persist");
+                var sidecar = FirstPassModelIO.Load(path, PinFeatureMask.Hram);
                 Assert.IsNotNull(sidecar, @"reloaded tree sidecar should not be null");
-                Assert.AreEqual(@"max", sidecar.ExperimentAgg, @"recorded pass-1 aggregation arm");
+                Assert.AreEqual(@"max", sidecar.ExperimentAgg, @"recorded pass-1 aggregation");
                 var reloaded = sidecar.Model;
                 Assert.IsNotNull(reloaded.FoldGbtModels, @"a tree model must reload as trees");
                 Assert.AreEqual(model.FoldGbtModels.Count, reloaded.FoldGbtModels.Count, @"fold count");
@@ -306,7 +322,7 @@ namespace pwiz.Osprey.Test
                 }), @"tree node graph that would cycle");
 
                 // Save refuses what Load refuses, rather than stamping a file that every reader
-                // turns into null: the marker beside it would attest a model nobody can load.
+                // turns into null: the stamp inside it would attest a model nobody can load.
                 AssertSaveDeclines(new PercolatorResults
                 {
                     Standardizer = model.Standardizer,
@@ -323,9 +339,12 @@ namespace pwiz.Osprey.Test
                     FoldGbtModels = new List<GradientBoostedTrees> { model.FoldGbtModels[0], null }
                 }, @"a fold with no ensemble");
 
-                Assert.IsTrue(FirstPassModelIO.Save(linearPath, MakeSvmModel(), @"max"), @"SVM model should persist");
+                Assert.IsTrue(FirstPassModelIO.Save(linearPath, MakeSvmModel(), TestStamps.Any), @"SVM model should persist");
                 Assert.IsNull(JObject.Parse(File.ReadAllText(linearPath))[@"FoldGbtModels"],
                     @"a linear model's file must not gain a tree property");
+
+                AssertRunModelRoundTrip(model, path, linearPath);
+                AssertRunModelRoundTrip(MakeSvmModel(), path, linearPath);
             }
             finally
             {
@@ -333,6 +352,77 @@ namespace pwiz.Osprey.Test
                     File.Delete(path);
                 if (File.Exists(linearPath))
                     File.Delete(linearPath);
+            }
+        }
+
+        /// <summary>
+        /// A run's own model file (per-run first-pass models) round-trips the model, its
+        /// calibration map: the reloaded model scores bit-identically
+        /// and calibrates through the same map. An analysis-wide model file, which has no
+        /// calibration map, does not load as a run's model, nor does a map that could not be
+        /// applied. <paramref name="analysisPath"/> holds an analysis-wide model.
+        /// </summary>
+        private static void AssertRunModelRoundTrip(PercolatorResults model, string path, string analysisPath)
+        {
+            Assert.IsTrue(FirstPassModelIO.SaveRunModel(path, new RunFirstPassModel(model, 0.75, 2.5, null, -0.25),
+                TestStamps.Any));
+            var reloaded = FirstPassModelIO.LoadRunModel(path, PinFeatureMask.Hram);
+            Assert.IsNotNull(reloaded, @"a run's model should reload");
+            AssertBitEqual(0.75, reloaded.CalibrationThreshold, @"calibration threshold");
+            AssertBitEqual(2.5, reloaded.CalibrationDenominator, @"calibration denominator");
+            Assert.IsFalse(reloaded.ScoresProteinBest);
+            Assert.IsNull(JObject.Parse(File.ReadAllText(path))[@"ProteinBestFloor"],
+                @"a model without the protein-best column records no floor");
+            var before = FrozenModelScorer.TryCreate(model);
+            var after = FrozenModelScorer.TryCreate(reloaded.Model);
+            Assert.IsNotNull(before);
+            Assert.IsNotNull(after);
+            var rng = new Random(11);
+            for (int i = 0; i < 20; i++)
+            {
+                var row = new double[before.NumFeatures];
+                for (int j = 0; j < row.Length; j++)
+                    row[j] = 2.0 * rng.NextDouble() - 0.5;
+                double raw = before.Score(row);
+                AssertBitEqual(raw, after.Score(row), @"run model Score");
+                AssertBitEqual((raw - 0.75) / 2.5, reloaded.Calibrate(after.Score(row)), @"calibrated score");
+            }
+            Assert.IsNull(FirstPassModelIO.LoadRunModel(analysisPath, PinFeatureMask.Hram),
+                @"an analysis-wide model has no calibration map");
+            var written = JObject.Parse(File.ReadAllText(path));
+            AssertRunModelLoadsNull(Edited(written, json => json[@"CalibrationDenominator"] = 0.0), @"zero denominator");
+            AssertRunModelLoadsNull(Edited(written, json => json.Remove(@"CalibrationThreshold")), @"no threshold");
+            Assert.IsFalse(reloaded.UsesFallbackFeature);
+            Assert.IsNull(written[@"FallbackFeature"], @"a run its model scores records no fallback feature");
+
+            // A run the safeguard scored with one feature keeps that feature through the file.
+            const int fallbackFeature = 2;
+            Assert.IsTrue(FirstPassModelIO.SaveRunModel(path,
+                new RunFirstPassModel(model, 0.75, 2.5, null, -0.25, fallbackFeature), TestStamps.Any));
+            var fallback = FirstPassModelIO.LoadRunModel(path, PinFeatureMask.Hram);
+            Assert.IsNotNull(fallback, @"a run scored by its fallback feature should reload");
+            Assert.AreEqual(fallbackFeature, fallback.FallbackFeature);
+            Assert.IsTrue(fallback.UsesFallbackFeature);
+            var fallbackJson = JObject.Parse(File.ReadAllText(path));
+            AssertRunModelLoadsNull(Edited(fallbackJson, json => json[@"FallbackFeature"] = PinFeatureMask.Hram.FdrFeatureIndices.Length),
+                @"a fallback feature past the FDR features");
+            AssertRunModelLoadsNull(Edited(fallbackJson, json => json[@"FallbackFeatureName"] = @"not_a_feature"),
+                @"a fallback feature under another name");
+        }
+
+        private static void AssertRunModelLoadsNull(string json, string what)
+        {
+            string path = Path.Combine(Path.GetTempPath(),
+                @"osprey_run_model_bad_" + Guid.NewGuid().ToString(@"N") + @".json");
+            try
+            {
+                File.WriteAllText(path, json);
+                Assert.IsNull(FirstPassModelIO.LoadRunModel(path, PinFeatureMask.Hram), what + @" should load as null");
+            }
+            finally
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
             }
         }
 
@@ -350,10 +440,10 @@ namespace pwiz.Osprey.Test
                 {
                     Standardizer = FeatureStandardizer.FromMeansStds(new[] { 0.0, 1.0 }, new[] { 1.0, 1.0 }),
                 };
-                Assert.IsFalse(FirstPassModelIO.Save(path, noWeights, @"max"),
+                Assert.IsFalse(FirstPassModelIO.Save(path, noWeights, TestStamps.Any),
                     @"model without weights or trees should not persist");
                 Assert.IsFalse(File.Exists(path), @"no sidecar should be written when Save declines");
-                Assert.IsFalse(FirstPassModelIO.Save(path, null, @"max"), @"null model should not persist");
+                Assert.IsFalse(FirstPassModelIO.Save(path, null, TestStamps.Any), @"null model should not persist");
             }
             finally
             {
@@ -363,27 +453,22 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// What FirstPassFDR does with the model file beside each input. It writes every model
-        /// it TRAINS - a current model of the other classifier on disk does not excuse the
-        /// write, because Stage 6 and a distributed SecondPassFDR read whatever file is there -
-        /// and it enters the resume at the compaction gate only with a persisted model of the
-        /// classifier this run uses.
+        /// FirstPassFDR's fast resume enters at the compaction gate on the experiment sidecar of
+        /// this run, and on no model: each run trained its own in PerFileScoring, which the gate's
+        /// caller checks with the run's stub. The analysis-wide model and stratum files still load
+        /// paired by their stamps, for the protein-compact second pass.
         /// </summary>
         [TestMethod]
-        public void TestFirstPassFdrTaskPersistsAndAdoptsOnlyItsOwnModel()
+        public void TestFirstPassFdrTaskGateAndModelPairing()
         {
             string dir = Path.Combine(Path.GetTempPath(), @"osprey_model_task_" + Guid.NewGuid().ToString(@"N"));
             Directory.CreateDirectory(dir);
             try
             {
-                var parquetPaths = new Dictionary<string, string>
-                {
-                    { @"run1", Path.Combine(dir, @"run1.scores.parquet") },
-                    { @"run2", Path.Combine(dir, @"run2.scores.parquet") },
-                };
-                AssertEveryTrainedModelIsPersisted(parquetPaths);
-                AssertGateAdoptsOnlyThisRunsClassifier(dir, parquetPaths);
-                AssertLoadFromAnyPairsOneStem(Path.Combine(dir, @"pairing"));
+                AssertGateKeysOnTheExperimentSidecar(dir, AnalysisConfig(dir));
+                string pairingDir = Path.Combine(dir, @"pairing");
+                Directory.CreateDirectory(pairingDir);
+                AssertLoadForAnalysisPairsByStamp(AnalysisConfig(pairingDir));
             }
             finally
             {
@@ -392,97 +477,175 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// <see cref="FirstPassModelIO.LoadFromAny"/> returns the model and stratum of ONE stem:
-        /// the first stem that has both, else the first readable model with no stratum. The two
-        /// stems here hold different models, so a pairing across stems would show.
+        /// The analysis-wide products FirstPassFDR writes under one stamp - the Stage 6
+        /// consensus, the retained base_id summary and the first-pass experiment sidecar - load
+        /// only when each was written by FirstPassFDR of this build and the others present
+        /// beside it still carry the same stamp. A node cannot rebuild FirstPassFDR's key, so this consistency check is what
+        /// stands between a stale file shipped to it and a plan that looks current.
         /// </summary>
-        private static void AssertLoadFromAnyPairsOneStem(string dir)
+        [TestMethod]
+        public void TestFirstPassProductsLoadOnlyFromThisBuildAndOneRun()
         {
+            string dir = Path.Combine(Path.GetTempPath(), @"osprey_firstpass_stamps_" + Guid.NewGuid().ToString(@"N"));
             Directory.CreateDirectory(dir);
-            var parquetPaths = new Dictionary<string, string>
+            try
             {
-                { @"run1", Path.Combine(dir, @"run1.scores.parquet") },
-                { @"run2", Path.Combine(dir, @"run2.scores.parquet") },
-            };
-            Assert.IsNull(FirstPassModelIO.LoadFromAny(parquetPaths), @"no model file: nothing to load");
-            Assert.IsTrue(FirstPassModelIO.Save(FirstPassModelIO.PathFor(parquetPaths[@"run1"], @"run1"), MakeTreeModel(), @"max"));
-            Assert.IsTrue(FirstPassModelIO.Save(FirstPassModelIO.PathFor(parquetPaths[@"run2"], @"run2"), MakeSvmModel(), @"max"));
+                var config = AnalysisConfig(dir);
+                string consensusPath = Stage6ConsensusFile.PathFor(config);
+                string retainedPath = RetainedBaseIdSidecar.PathFor(config.OutputBlib, ScoringTaskShared.ArtifactSiblingPath(config));
+                var thisRun = OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"validity-key");
 
-            var modelOnly = FirstPassModelIO.LoadFromAny(parquetPaths);
+                // One FirstPassFDR run of this build: both load.
+                SaveFirstPassProducts(config, thisRun, thisRun);
+                Assert.IsNotNull(Stage6ConsensusFile.Load(config));
+                Assert.IsNotNull(ScoringTaskShared.ReadRetainedBaseIds(config, out string error), error);
+
+                // The summary left by another run beside this run's consensus: each refuses.
+                SaveFirstPassProducts(config, thisRun, OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"another-run"));
+                string mismatch = string.Format(
+                    OspreyTasksResources.ScoringTaskShared_FirstPassProductStampProblem_the_file_does_not_match__0___so_one_of_the_two_is_left_over_from_another__1__run,
+                    retainedPath, FirstPassFdrTask.TASK_NAME);
+                StringAssert.Contains(Assert.ThrowsException<InvalidDataException>(() => Stage6ConsensusFile.Load(config)).Message, mismatch);
+                Assert.IsNull(ScoringTaskShared.ReadRetainedBaseIds(config, out error));
+                StringAssert.Contains(error, string.Format(
+                    OspreyTasksResources.ScoringTaskShared_FirstPassProductStampProblem_the_file_does_not_match__0___so_one_of_the_two_is_left_over_from_another__1__run,
+                    consensusPath, FirstPassFdrTask.TASK_NAME));
+
+                // The first-pass experiment sidecar is written by the same run under the same
+                // stamp, so one left by another run beside this run's pair is refused too.
+                SaveFirstPassProducts(config, thisRun, thisRun);
+                string experimentPath = FdrExperimentSidecar.PathFor(config.OutputBlib,
+                    ScoringTaskShared.ArtifactSiblingPath(config), FdrScoresSidecar.Pass.FirstPass);
+                FdrExperimentSidecar.Write(experimentPath, new Dictionary<uint, FdrExperimentRecord>(),
+                    FdrScoresSidecar.Pass.FirstPass, OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"another-run"));
+                string experimentMismatch = string.Format(
+                    OspreyTasksResources.ScoringTaskShared_FirstPassProductStampProblem_the_file_does_not_match__0___so_one_of_the_two_is_left_over_from_another__1__run,
+                    experimentPath, FirstPassFdrTask.TASK_NAME);
+                StringAssert.Contains(Assert.ThrowsException<InvalidDataException>(() => Stage6ConsensusFile.Load(config)).Message, experimentMismatch);
+                Assert.IsNull(ScoringTaskShared.ReadRetainedBaseIds(config, out error));
+                StringAssert.Contains(error, experimentMismatch);
+                FdrExperimentSidecar.Write(experimentPath, new Dictionary<uint, FdrExperimentRecord>(),
+                    FdrScoresSidecar.Pass.FirstPass, thisRun);
+                Assert.IsNotNull(Stage6ConsensusFile.Load(config));
+
+                // A consensus with no stamp is refused for that, by its own reader. The summary
+                // beside it does not blame it: with no stamp to compare there is no mismatch.
+                File.WriteAllText(consensusPath,
+                    @"{""SchemaVersion"":1,""Consensus"":[],""PassingBaseIds"":[],""PassingBaseIdCharges"":[],""PassingSequences"":[],""PassingSequenceCharges"":[]}");
+                StringAssert.Contains(Assert.ThrowsException<InvalidDataException>(() => Stage6ConsensusFile.Load(config)).Message,
+                    OspreyTasksResources.ScoringTaskShared_FirstPassProductStampProblem_the_file_has_no_validity_stamp);
+                Assert.IsNotNull(ScoringTaskShared.ReadRetainedBaseIds(config, out error), error);
+                File.Delete(experimentPath);
+
+                // A matching pair from another build, or written by another task, is refused by
+                // its own stamp.
+                AssertPairRefused(config, new ArtifactStamp(FirstPassFdrTask.TASK_NAME, OspreyVersion.Current + @".1", @"validity-key"));
+                AssertPairRefused(config, OspreyVersion.Stamp(PerFileRescoreTask.TASK_NAME, @"validity-key"));
+
+                // A SecondPassFDR node is shipped the summary and not the consensus, so there is no
+                // pair to compare and this build's summary loads alone.
+                SaveFirstPassProducts(config, thisRun, thisRun);
+                File.Delete(consensusPath);
+                Assert.IsNotNull(ScoringTaskShared.ReadRetainedBaseIds(config, out error), error);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        private static void SaveFirstPassProducts(OspreyConfig config, ArtifactStamp consensusStamp, ArtifactStamp retainedStamp)
+        {
+            var consensus = new Stage6Consensus
+            {
+                Consensus = new List<PeptideConsensusRT>(),
+                PassingBaseIds = new HashSet<(uint, byte)> { (5, 2) },
+                PassingPrecursors = new HashSet<(string ModifiedSequence, byte Charge)> { (@"PEPTIDEK", 2) },
+            };
+            Stage6ConsensusFile.Save(Stage6ConsensusFile.PathFor(config), consensus, consensusStamp);
+            RetainedBaseIdSidecar.Write(RetainedBaseIdSidecar.PathFor(config.OutputBlib, ScoringTaskShared.ArtifactSiblingPath(config)),
+                new[] { 5u }, retainedStamp);
+        }
+
+        /// <summary>
+        /// Both products written with <paramref name="stamp"/>, which is not FirstPassFDR of this
+        /// build: the pair agrees, and each is still refused by the stamp itself.
+        /// </summary>
+        private static void AssertPairRefused(OspreyConfig config, ArtifactStamp stamp)
+        {
+            SaveFirstPassProducts(config, stamp, stamp);
+            string notThisBuild = string.Format(
+                OspreyTasksResources.ScoringTaskShared_FirstPassProductStampProblem_the_file_was_written_by__0__of_Osprey__1___not_by__2__of_this_build___3__,
+                stamp.Task, stamp.Version, FirstPassFdrTask.TASK_NAME, OspreyVersion.Current);
+            StringAssert.Contains(Assert.ThrowsException<InvalidDataException>(() => Stage6ConsensusFile.Load(config)).Message, notThisBuild);
+            Assert.IsNull(ScoringTaskShared.ReadRetainedBaseIds(config, out string error));
+            StringAssert.Contains(error, notThisBuild);
+        }
+
+        /// <summary>A two-run analysis in <paramref name="dir"/> writing <c>output.blib</c>.</summary>
+        private static OspreyConfig AnalysisConfig(string dir)
+        {
+            return new OspreyConfig
+            {
+                OutputBlib = Path.Combine(dir, @"output.blib"),
+                InputFiles = new List<string> { Path.Combine(dir, @"run1.mzML"), Path.Combine(dir, @"run2.mzML") },
+            };
+        }
+
+        /// <summary>
+        /// <see cref="FirstPassModelIO.LoadForAnalysis"/> pairs the stratum with the model only
+        /// when both carry the same stamp, and otherwise returns the model alone.
+        /// </summary>
+        private static void AssertLoadForAnalysisPairsByStamp(OspreyConfig config)
+        {
+            Assert.IsNull(FirstPassModelIO.LoadForAnalysis(config), @"no model file: nothing to load");
+            Assert.IsTrue(FirstPassModelIO.Save(FirstPassModelIO.PathFor(config), MakeSvmModel(), TestStamps.Any));
+
+            var modelOnly = FirstPassModelIO.LoadForAnalysis(config);
             Assert.IsNotNull(modelOnly);
             Assert.IsNotNull(modelOnly.Model);
-            Assert.IsTrue(modelOnly.Model.IsGradientBoostedTrees, @"no stratum anywhere: the first stem's model");
-            Assert.IsNull(modelOnly.StratumBaseIds);
+            Assert.IsNull(modelOnly.StratumBaseIds, @"no stratum file: the model alone");
 
             var stratum = new HashSet<uint> { 7, 11 };
-            Assert.IsTrue(FirstPassModelIO.SaveStratum(FirstPassModelIO.StratumPathFor(parquetPaths[@"run2"], @"run2"), stratum));
-            var paired = FirstPassModelIO.LoadFromAny(parquetPaths);
+            Assert.IsTrue(FirstPassModelIO.SaveStratum(FirstPassModelIO.StratumPathFor(config), stratum, TestStamps.Any));
+            var paired = FirstPassModelIO.LoadForAnalysis(config);
             Assert.IsNotNull(paired);
-            Assert.IsNotNull(paired.Model);
-            Assert.IsFalse(paired.Model.IsGradientBoostedTrees, @"the stratum's own stem supplies the model");
             Assert.IsTrue(stratum.SetEquals(paired.StratumBaseIds));
+
+            // A stratum written by another run (another key) is not this model's, so it is not
+            // paired with it.
+            Assert.IsTrue(FirstPassModelIO.SaveStratum(FirstPassModelIO.StratumPathFor(config), stratum,
+                OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"another-run")));
+            var unpaired = FirstPassModelIO.LoadForAnalysis(config);
+            Assert.IsNotNull(unpaired);
+            Assert.IsNull(unpaired.StratumBaseIds, @"a stratum stamped by another run must not be paired");
         }
 
-        private static void AssertEveryTrainedModelIsPersisted(Dictionary<string, string> parquetPaths)
-        {
-            const string key = @"validity-key";
-            var task = FirstPassTask();
-            string run1Path = FirstPassModelIO.PathFor(parquetPaths[@"run1"], @"run1");
-            string run2Path = FirstPassModelIO.PathFor(parquetPaths[@"run2"], @"run2");
-
-            // A first run persists the linear model it trained.
-            task.PublishFirstPassModel(MakeSvmModel(), null, null, parquetPaths, key, NewContext());
-            var onDisk = FirstPassModelIO.Load(run1Path);
-            Assert.IsNotNull(onDisk, @"the trained model should be persisted");
-            Assert.IsNotNull(onDisk.Model, @"the persisted file should carry the model");
-            Assert.IsFalse(onDisk.Model.IsGradientBoostedTrees, @"the persisted model should be the linear one");
-
-            // A re-run finds that model current but trains its own, as it does whenever no file
-            // is resumable. Its model must replace the file beside every input.
-            task.PublishFirstPassModel(MakeTreeModel(), onDisk, null, parquetPaths, key, NewContext());
-            foreach (var kvp in parquetPaths)
-            {
-                string path = FirstPassModelIO.PathFor(kvp.Value, kvp.Key);
-                Assert.IsTrue(FirstPassModelIO.Load(path)?.Model?.IsGradientBoostedTrees ?? false,
-                    @"a retrained model must replace the persisted one: " + kvp.Key);
-                Assert.IsTrue(PerFileResumeDriver.IsCurrent(path, FirstPassFdrTask.TASK_NAME, key),
-                    @"the replacement must be stamped current: " + kvp.Key);
-            }
-
-            // A model the run ADOPTED is the file already on disk, attested by its marker, so it
-            // is not written again.
-            var adopted = FirstPassModelIO.Load(run1Path);
-            Assert.IsNotNull(adopted);
-            File.Delete(run2Path);
-            task.PublishFirstPassModel(adopted.Model, adopted, adopted.Model, parquetPaths, key, NewContext());
-            Assert.IsFalse(File.Exists(run2Path), @"an adopted model is not written again");
-        }
-
-        private static void AssertGateAdoptsOnlyThisRunsClassifier(string dir, Dictionary<string, string> parquetPaths)
+        private static void AssertGateKeysOnTheExperimentSidecar(string dir, OspreyConfig config)
         {
             const string key = @"validity-key";
             var task = FirstPassTask();
             string experimentPath = Path.Combine(dir, @"output.1st-pass.fdr_experiment.bin");
-            File.WriteAllText(experimentPath, @"experiment");
-            PerFileResumeDriver.Stamp(experimentPath, FirstPassFdrTask.TASK_NAME, OspreyVersion.Current, key,
-                Array.Empty<string>(), message => Assert.Fail(message));
-            foreach (var kvp in parquetPaths)
-            {
-                Assert.IsTrue(FirstPassModelIO.Save(FirstPassModelIO.PathFor(kvp.Value, kvp.Key), MakeSvmModel(), @"max"));
-                Assert.IsTrue(FirstPassModelIO.SaveStratum(FirstPassModelIO.StratumPathFor(kvp.Value, kvp.Key),
-                    new HashSet<uint> { 1, 2, 3 }));
-            }
+            // An experiment sidecar left by a run under ANOTHER key is not this run's first pass.
+            FdrExperimentSidecar.Write(experimentPath, new Dictionary<uint, FdrExperimentRecord>(),
+                FdrScoresSidecar.Pass.FirstPass, OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"other-key"));
+            var refusals = task.CompactionGateRefusals(experimentPath, key, config, out _);
+            Assert.AreEqual(1, refusals.Count, @"an experiment sidecar stamped with another key must not enter at the gate");
 
-            var refusals = task.CompactionGateRefusals(experimentPath, key, parquetPaths,
-                new OspreyConfig(), out var sidecar);
+            FdrExperimentSidecar.Write(experimentPath, new Dictionary<uint, FdrExperimentRecord>(),
+                FdrScoresSidecar.Pass.FirstPass, OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, key));
+            // A model and stratum on disk are no part of the gate.
+            SaveModelAndStratum(config, OspreyVersion.Stamp(FirstPassFdrTask.TASK_NAME, @"other-key"));
+            refusals = task.CompactionGateRefusals(experimentPath, key, config, out var sidecar);
             Assert.AreEqual(0, refusals.Count, string.Join(@"; ", refusals));
-            Assert.IsNotNull(sidecar, @"the gate should hand back the sidecar it checked");
-            Assert.IsNotNull(sidecar.Model, @"the gate should hand back the model it checked");
+            Assert.IsNull(sidecar, @"no analysis-wide model enters at the gate");
+        }
 
-            refusals = task.CompactionGateRefusals(experimentPath, key, parquetPaths,
-                new OspreyConfig { FdrClassifier = FdrClassifier.Gbdt }, out _);
-            Assert.AreEqual(1, refusals.Count,
-                @"a gbdt run must not enter at the gate with a linear model: it would publish that model");
+        private static void SaveModelAndStratum(OspreyConfig config, ArtifactStamp stamp)
+        {
+            Assert.IsTrue(FirstPassModelIO.Save(FirstPassModelIO.PathFor(config), MakeSvmModel(), stamp));
+            Assert.IsTrue(FirstPassModelIO.SaveStratum(FirstPassModelIO.StratumPathFor(config),
+                new HashSet<uint> { 1, 2, 3 }, stamp));
         }
 
         private static FirstPassFdrTask FirstPassTask()
@@ -496,10 +659,100 @@ namespace pwiz.Osprey.Test
             return null;
         }
 
-        private static PipelineContext NewContext()
+        private static PipelineContext NewContext(OspreyConfig config)
         {
-            return new PipelineContext(new OspreyConfig(), OspreyTasks.Create().Pipeline, null,
+            return new PipelineContext(config, OspreyTasks.Create().Pipeline, null,
                 message => Assert.Fail(message), message => Assert.Fail(message));
+        }
+
+        /// <summary>
+        /// A masked PIN feature is ABSENT from the FDR classifier's matrix, not a column of zeros:
+        /// the vectors the FDR stage loads hold only <see cref="PinFeatureSelection.FdrFeatureNames"/>,
+        /// the trained model is exactly that wide, and its feature names - in memory and in the
+        /// saved model - line up with the vectors' positions. Zero columns cost the classifier as
+        /// much as real ones (97 columns trained where 21 carried information), and a model whose
+        /// names did not travel with it could be applied to vectors laid out another way. The test
+        /// process leaves OSPREY_FEATURE_MASK unset, so the default set is masked.
+        /// </summary>
+        [TestMethod]
+        public void TestMaskedFeaturesAbsentFromTrainingMatrix()
+        {
+            int[] fdrIndices = PinFeatureMask.Hram.FdrFeatureIndices;
+            string[] fdrNames = PinFeatureMask.Hram.FdrFeatureNames;
+            Assert.IsTrue(fdrIndices.Length > 0 && fdrIndices.Length < ParquetScoreCache.NUM_PIN_FEATURES,
+                @"the default mask must hide some features and leave some");
+            Assert.AreEqual(ParquetScoreCache.NUM_PIN_FEATURES - Enumerable.Range(0, ParquetScoreCache.NUM_PIN_FEATURES).Count(PinFeatureMask.Hram.IsMasked),
+                fdrIndices.Length, @"every masked feature must leave the vector");
+            CollectionAssert.AreEqual(PinFeatureMask.FeatureSetIndices(PinFeatureMask.Hram.FeatureSet), fdrIndices,
+                @"the vector holds the process's feature set");
+            for (int i = 0; i < fdrIndices.Length; i++)
+            {
+                Assert.AreEqual(ParquetScoreCache.PIN_FEATURE_NAMES[fdrIndices[i]], fdrNames[i], @"name of FDR feature " + i);
+                Assert.IsFalse(PinFeatureMask.Hram.IsMasked(fdrIndices[i]), fdrNames[i]);
+                Assert.IsTrue(i == 0 || fdrIndices[i] > fdrIndices[i - 1], @"FDR features must stay in PIN order");
+            }
+            CollectionAssert.AreEqual(fdrNames, ScoringTaskShared.FdrFeatureInfos(new OspreyConfig()).Select(info => info.Name).ToArray(),
+                @"the classifier's feature metadata must name the vector's positions");
+
+            string parquetPath = Path.Combine(Path.GetTempPath(),
+                @"osprey_fdrcols_" + Guid.NewGuid().ToString(@"N") + @".parquet");
+            string modelPath = Path.Combine(Path.GetTempPath(),
+                @"osprey_fdrcols_" + Guid.NewGuid().ToString(@"N") + @".json");
+            try
+            {
+                var entries = MakeAllFeatureEntries();
+                ParquetScoreCache.WriteScoresParquet(parquetPath, entries, null, null, @"f.mzML", false, PinFeatureMask.Hram);
+                var vectors = ParquetScoreCache.LoadPinFeaturesFromParquet(parquetPath, PinFeatureMask.Hram);
+                Assert.AreEqual(entries.Count, vectors.Count);
+                for (int row = 0; row < vectors.Count; row++)
+                {
+                    Assert.AreEqual(fdrIndices.Length, vectors[row].Length, @"FDR vector width, row " + row);
+                    for (int i = 0; i < fdrIndices.Length; i++)
+                        Assert.AreEqual(entries[row].Features[fdrIndices[i]], vectors[row][i], fdrNames[i] + @", row " + row);
+                }
+
+                var percEntries = new List<PercolatorEntry>();
+                for (int row = 0; row < entries.Count; row++)
+                {
+                    percEntries.Add(new PercolatorEntry
+                    {
+                        FileName = @"f",
+                        Peptide = entries[row].ModifiedSequence,
+                        Charge = entries[row].Charge,
+                        IsDecoy = entries[row].IsDecoy,
+                        EntryId = entries[row].EntryId,
+                        Features = vectors[row],
+                    });
+                }
+                var model = PercolatorTrainer.RunPercolator(percEntries, new PercolatorConfig
+                {
+                    MaxIterations = 3,
+                    TrainOnly = true,
+                    FeatureInfos = ScoringTaskShared.FdrFeatureInfos(new OspreyConfig()),
+                });
+                Assert.AreEqual(fdrIndices.Length, model.Standardizer.NumFeatures, @"training matrix width");
+                Assert.AreEqual(fdrIndices.Length, model.FoldWeights[0].Length, @"trained weight count");
+                CollectionAssert.AreEqual(fdrNames, model.FeatureNames, @"the model must name the features it trained on");
+
+                Assert.IsTrue(FirstPassModelIO.Save(modelPath, model, TestStamps.Any), @"model should persist");
+                var reloaded = FirstPassModelIO.Load(modelPath, PinFeatureMask.Hram);
+                Assert.IsNotNull(reloaded, @"a model trained on the FDR features should reload");
+                CollectionAssert.AreEqual(fdrNames, reloaded.Model.FeatureNames, @"the names must travel with the saved model");
+
+                // A model whose names are not this run's FDR features (another mask's, say) would
+                // weigh each column as some other feature, so it does not load.
+                model.FeatureNames = fdrNames.Reverse().ToArray();
+                Assert.IsTrue(FirstPassModelIO.Save(modelPath, model, TestStamps.Any));
+                Assert.IsNull(FirstPassModelIO.Load(modelPath, PinFeatureMask.Hram), @"a model laid out another way must not load");
+            }
+            finally
+            {
+                foreach (string path in new[] { parquetPath, modelPath })
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                }
+            }
         }
 
         [TestMethod]
@@ -508,7 +761,7 @@ namespace pwiz.Osprey.Test
             // Absent sidecar -> null (the caller then fails fast exactly as before persistence).
             string missing = Path.Combine(Path.GetTempPath(),
                 @"osprey_model_missing_" + Guid.NewGuid().ToString(@"N") + @".json");
-            Assert.IsNull(FirstPassModelIO.Load(missing), @"missing sidecar should load as null");
+            Assert.IsNull(FirstPassModelIO.Load(missing, PinFeatureMask.Hram), @"missing sidecar should load as null");
         }
 
         [TestMethod]
@@ -538,7 +791,7 @@ namespace pwiz.Osprey.Test
             // A sidecar written BEFORE the arm was recorded must still load - the field was added
             // without bumping SchemaVersion precisely so pre-existing sidecars stay readable, and
             // a SecondPassFDR node that could not read one would hard fail-fast instead of degrading.
-            // The arm then reports null, which the caller must treat as UNKNOWN, not as "max".
+            // The arm then reports null.
             AssertLoadsWithArm(
                 @"{ ""SchemaVersion"": 1, ""NumFeatures"": 2, ""Means"": [0.0, 1.0], ""Stds"": [1.0, 1.0], " +
                 @"""FoldWeights"": [[0.5, 0.5]], ""FoldBiases"": [0.0] }", null, @"pre-provenance sidecar");
@@ -547,21 +800,13 @@ namespace pwiz.Osprey.Test
                 @"""FoldWeights"": [[0.5, 0.5]], ""FoldBiases"": [0.0], ""ExperimentAgg"": ""mean-best-2"" }",
                 @"mean-best-2", @"sidecar with a recorded arm");
 
-            // Same argument for the stratum: it was added to the same schema version, so a
-            // sidecar written before it exists must load with a null stratum rather than fail.
-            // A SecondPassFDR node then keeps the protein-compact fail-fast, which is correct - an
-            // EMPTY stratum would instead constrain the pass-2 competition to nothing.
-            AssertLoadsWithStratum(
-                @"{ ""SchemaVersion"": 1, ""NumFeatures"": 2, ""Means"": [0.0, 1.0], ""Stds"": [1.0, 1.0], " +
-                @"""FoldWeights"": [[0.5, 0.5]], ""FoldBiases"": [0.0] }", null, @"pre-stratum sidecar");
-            AssertLoadsWithStratum(
-                @"{ ""SchemaVersion"": 1, ""NumFeatures"": 2, ""Means"": [0.0, 1.0], ""Stds"": [1.0, 1.0], " +
-                @"""FoldWeights"": [[0.5, 0.5]], ""FoldBiases"": [0.0], ""StratumBaseIds"": [] }",
-                null, @"sidecar with an empty stratum");
-            AssertLoadsWithStratum(
+            // The stratum comes only from its own file. A model file written before the split
+            // carried one inline; that copy is ignored, so it loads as a model with no stratum
+            // and a protein-compact consumer keeps its fail-fast.
+            AssertLoadsWithoutStratum(
                 @"{ ""SchemaVersion"": 1, ""NumFeatures"": 2, ""Means"": [0.0, 1.0], ""Stds"": [1.0, 1.0], " +
                 @"""FoldWeights"": [[0.5, 0.5]], ""FoldBiases"": [0.0], ""StratumBaseIds"": [4, 9] }",
-                new[] { 4u, 9u }, @"sidecar with a stratum");
+                @"model file with an inline stratum");
         }
 
         /// <summary>
@@ -582,8 +827,8 @@ namespace pwiz.Osprey.Test
                 @"osprey_model_pinned_" + Guid.NewGuid().ToString(@"N") + @".json");
             try
             {
-                Assert.IsTrue(FirstPassModelIO.Save(path, model, @"max"), @"pinned SVM model should persist");
-                Assert.AreEqual(PINNED_LINEAR_MODEL_FILE, File.ReadAllText(path));
+                Assert.IsTrue(FirstPassModelIO.Save(path, model, TestStamps.Any), @"pinned SVM model should persist");
+                Assert.AreEqual(PinnedLinearModelFile(TestStamps.Any), File.ReadAllText(path));
             }
             finally
             {
@@ -598,7 +843,7 @@ namespace pwiz.Osprey.Test
                 @"osprey_model_declined_" + Guid.NewGuid().ToString(@"N") + @".json");
             try
             {
-                Assert.IsFalse(FirstPassModelIO.Save(path, model, @"max"), what + @" should not persist");
+                Assert.IsFalse(FirstPassModelIO.Save(path, model, TestStamps.Any), what + @" should not persist");
                 Assert.IsFalse(File.Exists(path), what + @" should leave no file behind");
             }
             finally
@@ -615,7 +860,7 @@ namespace pwiz.Osprey.Test
             try
             {
                 File.WriteAllText(path, json);
-                Assert.IsNull(FirstPassModelIO.Load(path), what + @" should load as null");
+                Assert.IsNull(FirstPassModelIO.Load(path, PinFeatureMask.Hram), what + @" should load as null");
             }
             finally
             {
@@ -650,7 +895,7 @@ namespace pwiz.Osprey.Test
             try
             {
                 File.WriteAllText(path, json);
-                var sidecar = FirstPassModelIO.Load(path);
+                var sidecar = FirstPassModelIO.Load(path, PinFeatureMask.Hram);
                 Assert.IsNotNull(sidecar, what + @" should load");
                 Assert.AreEqual(expectedArm, sidecar.ExperimentAgg, what + @" arm");
             }
@@ -661,29 +906,57 @@ namespace pwiz.Osprey.Test
             }
         }
 
-        private static void AssertLoadsWithStratum(string json, uint[] expectedBaseIds, string what)
+        private static void AssertLoadsWithoutStratum(string json, string what)
         {
             string path = Path.Combine(Path.GetTempPath(),
                 @"osprey_model_stratum_" + Guid.NewGuid().ToString(@"N") + @".json");
             try
             {
                 File.WriteAllText(path, json);
-                var sidecar = FirstPassModelIO.Load(path);
+                var sidecar = FirstPassModelIO.Load(path, PinFeatureMask.Hram);
                 Assert.IsNotNull(sidecar, what + @" should load");
-                if (expectedBaseIds == null)
-                {
-                    Assert.IsNull(sidecar.StratumBaseIds, what + @" should carry no stratum");
-                    return;
-                }
-                Assert.IsNotNull(sidecar.StratumBaseIds, what + @" should carry a stratum");
-                Assert.IsTrue(new HashSet<uint>(expectedBaseIds).SetEquals(sidecar.StratumBaseIds),
-                    what + @" base ids");
+                Assert.IsNull(sidecar.StratumBaseIds, what + @" should carry no stratum");
             }
             finally
             {
                 if (File.Exists(path))
                     File.Delete(path);
             }
+        }
+
+        /// <summary>
+        /// Paired targets and decoys carrying every PIN feature, targets higher on each so the
+        /// classifier has something to separate. A masked feature gets a value no unmasked one
+        /// has, so one leaking into an FDR vector shows.
+        /// </summary>
+        private static List<FdrEntry> MakeAllFeatureEntries()
+        {
+            var rng = new Random(13);   // Fixed seed: a fixed population, not a sampled one
+            var entries = new List<FdrEntry>();
+            for (uint i = 0; i < 100; i++)
+            {
+                foreach (bool isDecoy in new[] { false, true })
+                {
+                    var features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+                    for (int f = 0; f < features.Length; f++)
+                    {
+                        features[f] = PinFeatureMask.Hram.IsMasked(f)
+                            ? 1e6 + f
+                            : rng.NextDouble() + (isDecoy ? 0.0 : 0.5);
+                    }
+                    entries.Add(new FdrEntry
+                    {
+                        EntryId = isDecoy ? (i + 1) | 0x80000000 : i + 1,
+                        IsDecoy = isDecoy,
+                        Charge = 2,
+                        ScanNumber = 10 + i,
+                        ModifiedSequence = (isDecoy ? @"DECOY" : @"PEPTIDE") + i,
+                        Features = features,
+                    });
+                }
+            }
+            // In the order the parquet stores its rows, so row i of the load is entries[i].
+            return entries.OrderBy(e => e.EntryId).ToList();
         }
 
         /// <summary>The StratumBaseIds array as it appears in the written JSON, so the test can

@@ -21,6 +21,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -34,6 +36,7 @@ namespace SkylineAiConnector
     /// - Gemini CLI: direct JSON edit of ~/.gemini/settings.json
     /// - VS Code (Copilot): direct JSON edit of %APPDATA%/Code/User/mcp.json
     /// - Cursor: direct JSON edit of ~/.cursor/mcp.json
+    /// - Codex: delegates to the `codex` CLI to edit ~/.codex/config.toml, which it reads directly
     /// </summary>
     public static class ChatAppRegistry
     {
@@ -41,7 +44,9 @@ namespace SkylineAiConnector
         private const string MCP_SERVERS_KEY = "mcpServers";
         private const string SERVERS_KEY = "servers"; // VS Code uses a different key
         private const string CLAUDE_PROCESS_NAME = "claude";
+        private const string CLAUDE_CLI_EXE = CLAUDE_PROCESS_NAME + ".exe";
         private const string WINDOWS_APPS_PATH_MARKER = @"\WindowsApps\";
+        private const string INSTALLER_PATH_MARKER = @"\" + CLAUDE_INSTALLER_FOLDER + @"\";
 
         private static readonly JsonSerializerOptions WRITE_OPTIONS = new JsonSerializerOptions
         {
@@ -51,62 +56,69 @@ namespace SkylineAiConnector
         // -- Claude Desktop --
 
         private const string CLAUDE_DESKTOP_CONFIG = "claude_desktop_config.json";
-        private const string CLAUDE_DESKTOP_SUBPATH = @"Claude\" + CLAUDE_DESKTOP_CONFIG;
+        private const string CLAUDE_DATA_FOLDER = "Claude";
         private const string CLAUDE_STORE_PACKAGE_PREFIX = "Claude_";
+        private const string CLAUDE_INSTALLER_FOLDER = "AnthropicClaude";
 
-        private static string ClaudeDesktopConfigPath
+        /// <summary>
+        /// The config files to keep the Skyline entry in, the one Claude Desktop most likely reads
+        /// first. A Windows Store install can virtualize its app data into its package folder, where
+        /// that copy shadows %APPDATA%\Claude, so every existing copy is written. Current Claude
+        /// Desktop builds do not create the file until a local MCP server is added; when there is
+        /// none, it goes in the data folder the installed app already uses.
+        /// </summary>
+        private static string[] ClaudeDesktopConfigPaths
         {
             get
             {
-                // Standard install: %APPDATA%\Claude\claude_desktop_config.json
-                string standardPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    CLAUDE_DESKTOP_SUBPATH);
-                if (File.Exists(standardPath))
-                    return standardPath;
-
-                // Windows Store install: %LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\
-                string packagesDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Packages");
-                if (Directory.Exists(packagesDir))
-                {
-                    foreach (string dir in Directory.GetDirectories(packagesDir, CLAUDE_STORE_PACKAGE_PREFIX + "*"))
-                    {
-                        string storePath = Path.Combine(dir, "LocalCache", "Roaming", CLAUDE_DESKTOP_SUBPATH);
-                        if (File.Exists(storePath))
-                            return storePath;
-                    }
-                }
-
-                // Neither found — return the standard path (IsClaudeDesktopInstalled will return false)
-                return standardPath;
+                var dataFolders = GetClaudeDesktopDataFolders();
+                var existingFiles = dataFolders.Select(folder => Path.Combine(folder, CLAUDE_DESKTOP_CONFIG))
+                    .Where(File.Exists).ToArray();
+                if (existingFiles.Length > 0)
+                    return existingFiles;
+                string dataFolder = dataFolders.FirstOrDefault(Directory.Exists) ?? dataFolders.Last();
+                return new[] { Path.Combine(dataFolder, CLAUDE_DESKTOP_CONFIG) };
             }
         }
 
+        /// <summary>
+        /// True if Claude Desktop is installed. Checks for the app's data folder, its Windows Store
+        /// package, or the folder of the standalone installer - not for the config file, which
+        /// current Claude Desktop builds no longer create on their own.
+        /// </summary>
         public static bool IsClaudeDesktopInstalled()
         {
-            return File.Exists(ClaudeDesktopConfigPath);
+            if (GetClaudeDesktopDataFolders().Any(Directory.Exists))
+                return true;
+            if (GetClaudeStorePackageDirectories().Length > 0)
+                return true;
+            return Directory.Exists(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                CLAUDE_INSTALLER_FOLDER));
         }
 
         public static bool IsRegisteredInClaudeDesktop()
         {
-            return IsRegisteredInJsonConfig(ClaudeDesktopConfigPath, MCP_SERVERS_KEY);
+            return IsRegisteredInJsonConfig(ClaudeDesktopConfigPaths[0], MCP_SERVERS_KEY);
         }
 
         public static void AddToClaudeDesktop()
         {
-            AddToJsonConfig(ClaudeDesktopConfigPath, MCP_SERVERS_KEY, BuildServerEntry());
+            foreach (string configPath in ClaudeDesktopConfigPaths)
+                AddToJsonConfig(configPath, MCP_SERVERS_KEY, BuildServerEntry());
         }
 
         public static void RemoveFromClaudeDesktop()
         {
-            RemoveFromJsonConfig(ClaudeDesktopConfigPath, MCP_SERVERS_KEY);
+            // Nothing to remove without a config file, and writing one here would create the
+            // data folder that makes Claude Desktop look installed.
+            foreach (string configPath in ClaudeDesktopConfigPaths.Where(File.Exists))
+                RemoveFromJsonConfig(configPath, MCP_SERVERS_KEY);
         }
 
         /// <summary>
-        /// True if any Claude Desktop processes (from the Windows Store app) are running.
-        /// Distinguished from Claude Code by the WindowsApps install path.
+        /// True if any Claude Desktop processes (Windows Store app or standalone installer) are
+        /// running. Distinguished from Claude Code by the install path.
         /// </summary>
         public static bool IsClaudeDesktopRunning()
         {
@@ -152,9 +164,14 @@ namespace SkylineAiConnector
             }
         }
 
+        /// <summary>
+        /// True if the claude CLI that registration runs is installed. ~/.claude.json alone is not
+        /// enough: the Code tab in Claude Desktop creates it too, using an embedded copy that is not
+        /// on PATH, and that tab already sees the servers registered with Claude Desktop.
+        /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath);
+            return File.Exists(ClaudeCodeConfigPath) && IsOnPath(CLAUDE_CLI_EXE);
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -169,7 +186,8 @@ namespace SkylineAiConnector
         public static void AddToClaudeCode()
         {
             string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
-            RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {exePath}");
+            // Quoted so a user profile path with a space stays one argument
+            RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- ""{exePath}""");
         }
 
         public static void RemoveFromClaudeCode()
@@ -319,6 +337,199 @@ namespace SkylineAiConnector
             RemoveFromJsonConfig(CursorConfigPath, MCP_SERVERS_KEY);
         }
 
+        // -- Codex --
+
+        private const string CODEX_SERVER_TABLE = "[mcp_servers." + MCP_SERVER_NAME + "]";
+
+        private static string CodexHome
+        {
+            get
+            {
+                string codexHome = Environment.GetEnvironmentVariable("CODEX_HOME");
+                if (!string.IsNullOrEmpty(codexHome))
+                    return codexHome;
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    ".codex");
+            }
+        }
+
+        public static bool IsCodexInstalled()
+        {
+            // Every Codex front end (CLI, desktop app, IDE extension) creates this folder on first run
+            return Directory.Exists(CodexHome);
+        }
+
+        /// <summary>
+        /// Read from config.toml rather than through `codex mcp list`, which loads auth and
+        /// cloud configuration and can refresh tokens over the network.
+        /// </summary>
+        public static bool IsRegisteredInCodex()
+        {
+            string configPath = Path.Combine(CodexHome, "config.toml");
+            try
+            {
+                if (!File.Exists(configPath))
+                    return false;
+                foreach (string line in File.ReadLines(configPath))
+                {
+                    if (line.Trim() == CODEX_SERVER_TABLE)
+                        return true;
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static void AddToCodex()
+        {
+            RunCodexCli("mcp", "add", MCP_SERVER_NAME, "--", McpServerDeployer.DeployedExePath);
+        }
+
+        public static void RemoveFromCodex()
+        {
+            RunCodexCli("mcp", "remove", MCP_SERVER_NAME);
+        }
+
+        /// <summary>
+        /// Find the codex CLI the user runs from a terminal first, falling back to the copy
+        /// bundled with the desktop app.
+        /// </summary>
+        private static string FindCodexExe()
+        {
+            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            {
+                if (string.IsNullOrWhiteSpace(pathEntry))
+                    continue;
+                string directory = pathEntry.Trim().Trim('"');
+                string exePath = Path.Combine(directory, "codex.exe");
+                if (File.Exists(exePath))
+                    return exePath;
+                // npm, whatever its prefix, puts a codex.cmd shim beside its node_modules. Launch the
+                // native binary directly to avoid cmd.exe argument quoting.
+                if (File.Exists(Path.Combine(directory, "codex.cmd")))
+                {
+                    string npmExe = FindNpmCodexExe(Path.Combine(directory, "node_modules", "@openai"));
+                    if (npmExe != null)
+                        return npmExe;
+                }
+            }
+
+            // The desktop app bundles a CLI in a versioned directory that is not on PATH.
+            string newestExe = null;
+            foreach (string directory in GetDirectoriesSafe(Path.Combine(
+                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         "OpenAI", "Codex", "bin"), "*"))
+            {
+                string exePath = Path.Combine(directory, "codex.exe");
+                if (File.Exists(exePath) && (newestExe == null || File.GetLastWriteTimeUtc(exePath) > File.GetLastWriteTimeUtc(newestExe)))
+                    newestExe = exePath;
+            }
+            return newestExe;
+        }
+
+        /// <summary>
+        /// The npm package ships a native codex.exe per platform under vendor\&lt;target triple&gt;,
+        /// either in @openai/codex itself or in a platform package such as @openai/codex-win32-x64.
+        /// </summary>
+        private static string FindNpmCodexExe(string openAiPackagesDir)
+        {
+            string targetTriple = RuntimeInformation.OSArchitecture == Architecture.Arm64
+                ? "aarch64-pc-windows-msvc"
+                : "x86_64-pc-windows-msvc";
+            foreach (string package in GetDirectoriesSafe(openAiPackagesDir, "codex*"))
+            {
+                try
+                {
+                    foreach (string exePath in Directory.EnumerateFiles(package, "codex.exe",
+                                 new EnumerationOptions { RecurseSubdirectories = true }))
+                    {
+                        if (exePath.IndexOf(targetTriple, StringComparison.OrdinalIgnoreCase) >= 0)
+                            return exePath;
+                    }
+                }
+                catch (IOException)
+                {
+                    // Dangling junction left by npm link, or similar
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Claude Desktop data folders, the one the app most likely reads first: each Windows Store
+        /// package's virtualized %LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\, then the
+        /// standard %APPDATA%\Claude\.
+        /// </summary>
+        private static List<string> GetClaudeDesktopDataFolders()
+        {
+            var dataFolders = GetClaudeStorePackageDirectories()
+                .Select(packageDir => Path.Combine(packageDir, "LocalCache", "Roaming", CLAUDE_DATA_FOLDER))
+                .ToList();
+            dataFolders.Add(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                CLAUDE_DATA_FOLDER));
+            return dataFolders;
+        }
+
+        private static string[] GetClaudeStorePackageDirectories()
+        {
+            return GetDirectoriesSafe(Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Packages"),
+                CLAUDE_STORE_PACKAGE_PREFIX + "*");
+        }
+
+        private static string[] GetDirectoriesSafe(string directory, string searchPattern)
+        {
+            try
+            {
+                return Directory.Exists(directory)
+                    ? Directory.GetDirectories(directory, searchPattern)
+                    : Array.Empty<string>();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return Array.Empty<string>();
+            }
+        }
+
+        private static void RunCodexCli(params string[] arguments)
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = FindCodexExe() ?? throw new InvalidOperationException("Codex CLI was not found."),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                // Registration is user-wide; do not pick up a project-specific Codex configuration.
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+            };
+            foreach (string argument in arguments)
+                startInfo.ArgumentList.Add(argument);
+            using var process = Process.Start(startInfo);
+            if (process == null)
+                throw new InvalidOperationException("Failed to start Codex CLI.");
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(10000))
+            {
+                process.Kill();
+                throw new InvalidOperationException("Codex CLI timed out.");
+            }
+            output.GetAwaiter().GetResult();
+            string errorText = error.GetAwaiter().GetResult();
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException("Codex CLI failed: " +
+                    (string.IsNullOrWhiteSpace(errorText) ? "exit code " + process.ExitCode : errorText.Trim()));
+            }
+        }
+
         // -- Shared JSON config helpers --
 
         /// <summary>
@@ -383,6 +594,22 @@ namespace SkylineAiConnector
         }
 
         // -- Helpers --
+
+        /// <summary>
+        /// True if a file of this name is in a PATH folder, the way Process.Start finds "claude"
+        /// for RunClaudeCli.
+        /// </summary>
+        private static bool IsOnPath(string fileName)
+        {
+            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            {
+                if (string.IsNullOrWhiteSpace(pathEntry))
+                    continue;
+                if (File.Exists(Path.Combine(pathEntry.Trim().Trim('"'), fileName)))
+                    return true;
+            }
+            return false;
+        }
 
         private static void RunClaudeCli(string arguments)
         {
@@ -492,8 +719,8 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Get all Claude Desktop processes (Windows Store app under WindowsApps).
-        /// Excludes Claude Code processes which run from a different path.
+        /// Get all Claude Desktop processes (Windows Store app under WindowsApps, or the standalone
+        /// installer under AnthropicClaude). Excludes Claude Code processes, which run from other paths.
         /// </summary>
         private static Process[] GetClaudeDesktopProcesses()
         {
@@ -503,7 +730,9 @@ namespace SkylineAiConnector
                 try
                 {
                     string path = process.MainModule?.FileName;
-                    if (path != null && path.IndexOf(WINDOWS_APPS_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (path != null &&
+                        (path.IndexOf(WINDOWS_APPS_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         path.IndexOf(INSTALLER_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0))
                     {
                         result.Add(process);
                         continue;
@@ -529,7 +758,8 @@ namespace SkylineAiConnector
                    (IsGeminiCliInstalled() && IsRegisteredInGeminiCli()) ||
                    (IsAntigravityInstalled() && IsRegisteredInAntigravity()) ||
                    (IsVSCodeInstalled() && IsRegisteredInVSCode()) ||
-                   (IsCursorInstalled() && IsRegisteredInCursor());
+                   (IsCursorInstalled() && IsRegisteredInCursor()) ||
+                   (IsCodexInstalled() && IsRegisteredInCodex());
         }
     }
 }

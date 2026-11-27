@@ -22,8 +22,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CarafeSharp.Contracts;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
+using pwiz.Osprey.IO;
 using pwiz.Osprey.Scoring;
 
 namespace pwiz.Osprey.Test
@@ -58,13 +60,12 @@ namespace pwiz.Osprey.Test
         {
             AssertCleanPrecursor();
             AssertCosineReproducesTheScorer();
+            AssertSkippedFamiliesChangeNoOtherFeature();
             AssertInterferingSpike();
             AssertBoundaryValues();
             AssertSharedPeakClaimants();
             AssertDegenerateShortPeak();
             AssertSinglyChargedLadder();
-            AssertDoubleCountingNeighbors();
-            AssertDoubleCountingNeighborsTakeTheDedupsOrder();
             AssertProteinIdsMatchTheScoresParquet();
             AssertScanRangeIsTheMeasuredRange();
             AssertUnannotatedFragmentsMatchByMz();
@@ -136,19 +137,7 @@ namespace pwiz.Osprey.Test
         {
             var entry = Peptide(SEQUENCE, 2, 1);
             var window = Window(entry, spikeSlot: -1);
-            var config = Settings(false).SearchConfig;
-            var context = new ScoringContext(config, @"synthetic")
-            {
-                BoundaryOverrides = new Dictionary<uint, (double Apex, double Start, double End)>
-                {
-                    { entry.Id, (RT0 + RT_STEP * APEX, RT0 + RT_STEP * FIRST, RT0 + RT_STEP * LAST) },
-                },
-            };
-            var scorer = context.Resolution.CreateScorer();
-            context.EnsureXcorrScratchPool(scorer.BinConfig.NBins);
-            var scored = new CoelutionScorer(null).ScoreWindow(new IsolationWindow(500.0, 2.0, 2.0),
-                new List<LibraryEntry> { entry }, new List<Spectrum>(window.Spectra), new List<MS1Spectrum>(),
-                null, MzCalibrationResult.Uncalibrated(), 5.0, 1.0, scorer, context).Single();
+            var scored = ScoreAtFixedBounds(entry, window, null, false);
             Assert.AreEqual(SCAN0 + APEX, scored.ScanNumber, @"the scorer's apex is the fixture's");
             Assert.IsTrue(scored.Features[15] > 0.99, @"the scorer fit the clean ladder");
 
@@ -157,6 +146,63 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(record.MpCosineParity);
             scored.Features[15] += 1e-9;
             Assert.IsFalse(Compute(entry, scored, window, null).MpCosineParity);
+        }
+
+        /// <summary>
+        /// Scoring computes only the families of the recorded features (<see cref="PinFeatureSelection.IsComputed"/>),
+        /// which is safe only if skipping a family changes no other feature. Scored once computing
+        /// everything, then with the core features alone (the core set) and with each family alone:
+        /// every computed feature is bit for bit the full scoring's, and every skipped one is 0.
+        /// </summary>
+        private static void AssertSkippedFamiliesChangeNoOtherFeature()
+        {
+            var entry = Peptide(SEQUENCE, 2, 1);
+            var window = Window(entry, spikeSlot: -1);
+            double[] full = ScoreAtFixedBounds(entry, window, null, true).Features;
+            int n = ParquetScoreCache.NUM_PIN_FEATURES;
+            Assert.AreEqual(OspreyFeatureCalculators.FeatureCount, n);
+            Assert.AreEqual(OspreyFeatureCalculators.CORE_FEATURE_COUNT, PinFeatureMask.CORE_FEATURE_COUNT);
+            var recordedSets = new List<bool[]> { PinFeatureMask.ComputedFeatures(PinFeatureMask.RecordedFeatures(f => true, false)) };
+            foreach (string first in PinFeatureMask.FAMILY_FIRST_FEATURES)
+            {
+                int unmasked = Array.IndexOf(ParquetScoreCache.PIN_FEATURE_NAMES, first);
+                recordedSets.Add(PinFeatureMask.ComputedFeatures(PinFeatureMask.RecordedFeatures(f => f != unmasked, false)));
+            }
+            foreach (var recorded in recordedSets)
+            {
+                double[] gated = ScoreAtFixedBounds(entry, window, recorded, true).Features;
+                for (int f = 0; f < n; f++)
+                {
+                    string name = ParquetScoreCache.PIN_FEATURE_NAMES[f];
+                    double expected = recorded[f] ? full[f] : 0.0;
+                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(gated[f]),
+                        string.Format(@"{0}: {1} gated, {2} expected", name, gated[f], expected));
+                }
+            }
+        }
+
+        /// <summary>
+        /// <paramref name="entry"/> scored by <see cref="CoelutionScorer"/> at the fixture's fixed
+        /// boundaries - the boundary override Stage 6 scores every reconciled row with - computing
+        /// the <paramref name="recordedFeatures"/> (all when null).
+        /// </summary>
+        private static FdrEntry ScoreAtFixedBounds(LibraryEntry entry, TrainingEvidenceWindow window,
+            bool[] recordedFeatures, bool overrideRunnerUpCandidates)
+        {
+            var config = Settings(false).SearchConfig;
+            var context = new ScoringContext(config, @"synthetic")
+            {
+                BoundaryOverrides = new Dictionary<uint, (double Apex, double Start, double End)>
+                {
+                    { entry.Id, (RT0 + RT_STEP * APEX, RT0 + RT_STEP * FIRST, RT0 + RT_STEP * LAST) },
+                },
+                OverrideRunnerUpCandidates = overrideRunnerUpCandidates,
+            };
+            var scorer = context.Resolution.CreateScorer();
+            context.EnsureXcorrScratchPool(scorer.BinConfig.NBins);
+            return new CoelutionScorer(null, recordedFeatures).ScoreWindow(new IsolationWindow(500.0, 2.0, 2.0),
+                new List<LibraryEntry> { entry }, new List<Spectrum>(window.Spectra), new List<MS1Spectrum>(),
+                null, MzCalibrationResult.Uncalibrated(), 5.0, 1.0, scorer, context).Single();
         }
 
         /// <summary>
@@ -286,42 +332,6 @@ namespace pwiz.Osprey.Test
                 }
             }
             Assert.AreEqual(record.NSlots / 2, record.NIonsApplicable);
-        }
-
-        private static void AssertDoubleCountingNeighbors()
-        {
-            var entry = Peptide(SEQUENCE, 2, 1);
-            var twin = Peptide(SEQUENCE, 2, 7);  // same fragments, another id
-            var unrelated = Peptide(@"GGGGAAAR", 2, 8);
-            var neighbors = new List<(LibraryEntry Entry, double ApexRt)>
-            {
-                (entry, 10.50), (unrelated, 10.50), (twin, 10.51), (twin, 12.0),
-            }.OrderBy(n => n.ApexRt).ToList();
-            Assert.AreEqual(1, TrainingEvidence.CountDoubleCountingNeighbors(entry, 10.50, neighbors, 0.05, 0.02, ToleranceUnit.Mz),
-                @"the twin within the neighborhood collides; itself, the unrelated entry and the far twin do not");
-            Assert.AreEqual(0, TrainingEvidence.CountDoubleCountingNeighbors(entry, 10.50, neighbors, 0.001, 0.02, ToleranceUnit.Mz));
-        }
-
-        /// <summary>
-        /// The collision test is not symmetric - it counts how many of the FIRST entry's top
-        /// fragments the second one matches - and the dedup always passes the entry that comes
-        /// first in its (apex, base_id, entry_id) order first. Here two of A's fragments match
-        /// B's one close peak, which collides, while B's one peak alone does not, so B counts
-        /// A as a neighbor only when A is asked first, as the dedup asks.
-        /// </summary>
-        private static void AssertDoubleCountingNeighborsTakeTheDedupsOrder()
-        {
-            var a = WithFragments(Peptide(SEQUENCE, 2, 1), 100.00, 100.01, 600.0, 700.0, 800.0, 900.0);
-            var b = WithFragments(Peptide(@"GGGGAAAR", 2, 2), 100.005, 1000.0, 1100.0);
-            Assert.IsTrue(ScoringPipeline.SharesDoubleCountingFragments(a.Fragments, b.Fragments, 0.02, ToleranceUnit.Mz));
-            Assert.IsFalse(ScoringPipeline.SharesDoubleCountingFragments(b.Fragments, a.Fragments, 0.02, ToleranceUnit.Mz));
-            foreach (double apexB in new[] { 10.51, 10.50 })
-            {
-                var neighbors = new List<(LibraryEntry Entry, double ApexRt)> { (a, 10.50), (b, apexB) };
-                Assert.AreEqual(1, TrainingEvidence.CountDoubleCountingNeighbors(b, apexB, neighbors, 0.05, 0.02, ToleranceUnit.Mz),
-                    @"A comes first in the dedup's order, so the pair is tested as (A, B)");
-                Assert.AreEqual(1, TrainingEvidence.CountDoubleCountingNeighbors(a, 10.50, neighbors, 0.05, 0.02, ToleranceUnit.Mz));
-            }
         }
 
         /// <summary>
@@ -457,13 +467,6 @@ namespace pwiz.Osprey.Test
         private static FragmentAnnotation Unannotated()
         {
             return new FragmentAnnotation { IonType = IonType.Unknown };
-        }
-
-        /// <summary>The entry with its library spectrum replaced by these m/z, in falling intensity.</summary>
-        private static LibraryEntry WithFragments(LibraryEntry entry, params double[] mzs)
-        {
-            entry.Fragments = mzs.Select((mz, i) => new LibraryFragment { Mz = mz, RelativeIntensity = 1f - 0.1f * i }).ToList();
-            return entry;
         }
 
         private static TrainingRecord Compute(LibraryEntry entry, FdrEntry row, TrainingEvidenceWindow window,

@@ -5938,6 +5938,16 @@ namespace pwiz.Skyline.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        public static System.Drawing.Bitmap MacroMenuArrow {
+            get {
+                object obj = ResourceManager.GetObject("MacroMenuArrow", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         public static System.Drawing.Bitmap magnifier_zoom_in {
             get {
                 object obj = ResourceManager.GetObject("magnifier_zoom_in", resourceCulture);
@@ -6346,6 +6356,56 @@ namespace pwiz.Skyline.Properties {
         public static string MzMatchException_suggestion {
             get {
                 return ResourceManager.GetString("MzMatchException_suggestion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorAddNew {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorAddNew", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorFirst {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorFirst", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorLast {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorLast", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorNext {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorNext", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        public static System.Drawing.Bitmap NavigatorPrevious {
+            get {
+                object obj = ResourceManager.GetObject("NavigatorPrevious", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
             }
         }
         
@@ -11509,15 +11569,6 @@ namespace pwiz.Skyline.Properties {
         public static string UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_ {
             get {
                 return ResourceManager.GetString("UpgradeManager_updateCheck_Complete_Failed_attempting_to_check_for_an_upgrade_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Failed attempting to upgrade..
-        /// </summary>
-        public static string UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_ {
-            get {
-                return ResourceManager.GetString("UpgradeManager_updateCheck_Complete_Failed_attempting_to_upgrade_", resourceCulture);
             }
         }
         

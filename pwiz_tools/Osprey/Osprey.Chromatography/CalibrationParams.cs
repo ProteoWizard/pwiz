@@ -24,6 +24,8 @@
 using System;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
+using pwiz.Common.Pipeline;
 
 namespace pwiz.Osprey.Chromatography
 {
@@ -48,6 +50,14 @@ namespace pwiz.Osprey.Chromatography
     /// </summary>
     public class CalibrationParams
     {
+        /// <summary>
+        /// The writing task's <see cref="ArtifactStamp"/>, serialized FIRST so a resume check
+        /// reads it alone (<see cref="ArtifactStamp.TryReadJsonHead"/>). Set by
+        /// <see cref="CalibrationIO.SaveCalibration"/>.
+        /// </summary>
+        [JsonProperty(ArtifactStamp.JSON_PROPERTY, Order = -100, NullValueHandling = NullValueHandling.Ignore)]
+        public string OspreyValidity { get; set; }
+
         /// <summary>Metadata about the calibration process.</summary>
         [JsonProperty(@"metadata")]
         public CalibrationMetadata Metadata { get; set; }
@@ -67,6 +77,17 @@ namespace pwiz.Osprey.Chromatography
         /// <summary>Second-pass RT calibration (optional).</summary>
         [JsonProperty(@"second_pass_rt", NullValueHandling = NullValueHandling.Ignore)]
         public RTCalibrationJson SecondPassRt { get; set; }
+
+        /// <summary>
+        /// This calibration's view in the model diagnostics report, reduced from the calibration
+        /// matches while they are still live. Written on every calibrated run, with or without
+        /// <c>--model-diagnostics</c>, because nothing after this phase holds the matches it is
+        /// binned from, so a report asked for later reads it from here (doc 00, P16). Opaque to
+        /// this project: the report's row type lives in a project above it, which writes and
+        /// reads the member. Null when the run did not calibrate.
+        /// </summary>
+        [JsonProperty(@"model_diagnostics", NullValueHandling = NullValueHandling.Ignore)]
+        public JObject ModelDiagnostics { get; set; }
 
         /// <summary>Create default uncalibrated parameters.</summary>
         public static CalibrationParams Uncalibrated()
@@ -207,6 +228,13 @@ namespace pwiz.Osprey.Chromatography
         [JsonProperty(@"calibrated")]
         public bool Calibrated { get; set; }
 
+        /// <summary>
+        /// The m/z-dependent offset of a unit-resolution MS2 calibration (<see cref="Ms2OffsetCurve"/>);
+        /// absent when the calibration is the single mean, as every file before it was.
+        /// </summary>
+        [JsonProperty(@"offset_curve", NullValueHandling = NullValueHandling.Ignore)]
+        public MzOffsetCurveJson OffsetCurve { get; set; }
+
         /// <summary>Create uncalibrated parameters.</summary>
         public static MzCalibrationJson Uncalibrated()
         {
@@ -243,9 +271,48 @@ namespace pwiz.Osprey.Chromatography
                 AdjustedTolerance = r.AdjustedTolerance,
                 WindowHalfwidthMultiplier = 3.0,
                 Histogram = null,
-                Calibrated = true
+                Calibrated = true,
+                OffsetCurve = r.HasOffsetCurve
+                    ? new MzOffsetCurveJson { Mz = (double[])r.OffsetCurveMz.Clone(), Offset = (double[])r.OffsetCurve.Clone() }
+                    : null
             };
         }
+
+        /// <summary>The in-memory calibration these parameters describe; null when not calibrated.</summary>
+        public MzCalibrationResult ToResult()
+        {
+            if (!Calibrated)
+                return null;
+            bool curve = OffsetCurve?.Mz != null && OffsetCurve.Offset != null &&
+                         OffsetCurve.Mz.Length > 0 && OffsetCurve.Mz.Length == OffsetCurve.Offset.Length;
+            return new MzCalibrationResult
+            {
+                Mean = Mean,
+                Median = Median,
+                SD = SD,
+                Count = Count,
+                Unit = Unit,
+                AdjustedTolerance = AdjustedTolerance,
+                Calibrated = true,
+                OffsetCurveMz = curve ? (double[])OffsetCurve.Mz.Clone() : null,
+                OffsetCurve = curve ? (double[])OffsetCurve.Offset.Clone() : null
+            };
+        }
+    }
+
+    /// <summary>
+    /// The m/z-dependent offset of a unit-resolution MS2 calibration: the offset (observed -
+    /// theoretical, in Th) at each m/z, interpolated linearly between them.
+    /// </summary>
+    public class MzOffsetCurveJson
+    {
+        /// <summary>The m/z values the offset is given at, ascending.</summary>
+        [JsonProperty(@"mz")]
+        public double[] Mz { get; set; }
+
+        /// <summary>The offset at each of <see cref="Mz"/>.</summary>
+        [JsonProperty(@"offset")]
+        public double[] Offset { get; set; }
     }
 
     /// <summary>

@@ -145,15 +145,25 @@ namespace pwiz.Osprey.FDR {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Running {0} Percolator on {1:N0} precursor candidate peaks....
+        ///   Looks up a localized string similar to Computing the protein-best column from 1 file.
         /// </summary>
-        public static string PercolatorEngine_DispatchSvm_Running__0__Percolator_on__1__precursor_candidate_peaks___ {
+        public static string PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from_1_file {
             get {
-                return ResourceManager.GetString("PercolatorEngine_DispatchSvm_Running__0__Percolator_on__1__precursor_candidate_pe" +
-                        "aks___", resourceCulture);
+                return ResourceManager.GetString("PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from_1" +
+                        "_file", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Computing the protein-best column from {0:N0} files.
+        /// </summary>
+        public static string PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from__0__files {
+            get {
+                return ResourceManager.GetString("PercolatorEngine_AppendProteinBestToRows_Computing_the_protein_best_column_from__" +
+                        "0__files", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to First-pass.
         /// </summary>
@@ -164,32 +174,12 @@ namespace pwiz.Osprey.FDR {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} Percolator results: {1:N0} targets, {2:N0} decoys pass {3:P1} FDR.
-        /// </summary>
-        public static string PercolatorEngine_RunPercolatorFdr__0__Percolator_results___1__targets___2__decoys_pass__3__FDR {
-            get {
-                return ResourceManager.GetString("PercolatorEngine_RunPercolatorFdr__0__Percolator_results___1__targets___2__decoys" +
-                        "_pass__3__FDR", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Running {0} Percolator on {1:N0} precursor candidate peaks....
         /// </summary>
         public static string PercolatorEngine_RunPercolatorFdr_Running__0__Percolator_on__1__precursor_candidate_peaks___ {
             get {
                 return ResourceManager.GetString("PercolatorEngine_RunPercolatorFdr_Running__0__Percolator_on__1__precursor_candida" +
                         "te_peaks___", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0}: scoring all {1:N0} precursor candidate peaks with the saved first-pass model (no retraining), then target-decoy competition for q-values and PEP..
-        /// </summary>
-        public static string PercolatorEngine_RunPercolatorStreaming__0___scoring_all__1__precursor_candidate_peaks_with_the_saved_first_pass_model__no_ {
-            get {
-                return ResourceManager.GetString("PercolatorEngine_RunPercolatorStreaming__0___scoring_all__1__precursor_candidate_" +
-                        "peaks_with_the_saved_first_pass_model__no_", resourceCulture);
             }
         }
         
@@ -441,7 +431,17 @@ namespace pwiz.Osprey.FDR {
                         "of__1____2____of_training_targets_at__3__FDR_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Training the run&apos;s first-pass model on {0:N0} precursor candidate peaks.
+        /// </summary>
+        public static string PerFileFirstPassModel_TrainAndScore_Training_the_run_s_first_pass_model_on__0__precursor_candidate_peaks {
+            get {
+                return ResourceManager.GetString("PerFileFirstPassModel_TrainAndScore_Training_the_run_s_first_pass_model_on__0__pr" +
+                        "ecursor_candidate_peaks", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to First-pass protein FDR: {0:N0} target groups at {1:P1} FDR.
         /// </summary>

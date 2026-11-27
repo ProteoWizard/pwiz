@@ -23,7 +23,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 
@@ -106,11 +105,12 @@ namespace pwiz.Osprey.Scoring
             //   3. Always include all selected fragments, even all-zero XICs
             //      (dropping all-zero fragments biases decoys to higher R^2)
             int rangeLen = endScan - startScan + 1;
-            Span<double> mzs = stackalloc double[CAL_TOP_N_FRAGMENTS];
-            Span<double> lowers = stackalloc double[CAL_TOP_N_FRAGMENTS];
-            Span<double> uppers = stackalloc double[CAL_TOP_N_FRAGMENTS];
+            int xicFragments = config.Scoring.XicFragments;
+            Span<double> mzs = stackalloc double[xicFragments];
+            Span<double> lowers = stackalloc double[xicFragments];
+            Span<double> uppers = stackalloc double[xicFragments];
             var xics = CreateFragmentXics(candidate, windowRts, startScan, endScan,
-                config.FragmentTolerance, mzs, lowers, uppers);
+                config.FragmentTolerance, xicFragments, mzs, lowers, uppers);
 
             for (int t = 0; t < xics.Count; t++)
             {
@@ -131,7 +131,7 @@ namespace pwiz.Osprey.Scoring
         /// The per-candidate setup of a fragment XIC extraction, shared by
         /// <see cref="ExtractFragmentXics"/> and the scan-major
         /// <c>PeakDataExtractor.ExtractXicsScanMajor</c>: the candidate's top
-        /// <see cref="CAL_TOP_N_FRAGMENTS"/> fragments by relative intensity, each with a zeroed
+        /// <paramref name="xicFragments"/> fragments by relative intensity, each with a zeroed
         /// XIC over [<paramref name="startScan"/>, <paramref name="endScan"/>] on one shared RT
         /// array, and its m/z and tolerance window written to <paramref name="mzs"/>,
         /// <paramref name="lowers"/> and <paramref name="uppers"/> at the XIC's index. Empty for a
@@ -142,12 +142,13 @@ namespace pwiz.Osprey.Scoring
             double[] windowRts,
             int startScan, int endScan,
             FragmentToleranceConfig fragmentTolerance,
+            int xicFragments,
             Span<double> mzs, Span<double> lowers, Span<double> uppers)
         {
             if (candidate.Fragments == null || candidate.Fragments.Count == 0)
                 return new List<XicData>();
 
-            int[] topIndices = SelectTopFragmentIndices(candidate.Fragments, CAL_TOP_N_FRAGMENTS);
+            int[] topIndices = SelectTopFragmentIndices(candidate.Fragments, xicFragments);
 
             // Build shared RT array for this range
             int rangeLen = endScan - startScan + 1;
@@ -201,13 +202,8 @@ namespace pwiz.Osprey.Scoring
         /// index is returned in library order.
         /// </summary>
         /// <remarks>
-        /// The sort is a STABLE <c>OrderByDescending</c> (stable per the .NET
-        /// contract) so ties on RelativeIntensity preserve the library's fragment
-        /// order, matching Rust's stable <c>slice::sort_by</c>
-        /// (osprey-scoring/src/lib.rs:528). <c>List&lt;T&gt;.Sort</c> /
-        /// <c>Array.Sort</c> with a <c>Comparison&lt;T&gt;</c> is introsort and
-        /// unstable, which would pick different fragments on ties and cascade
-        /// through XIC extraction -> peak detection -> rankScore -> bestPeak.
+        /// The ranking, ties included, is <see cref="FragmentMath.TopIndicesByIntensity"/>, the
+        /// one the spectrum prefilter's top six use too.
         /// </remarks>
         public static int[] SelectTopFragmentIndices(
             IReadOnlyList<LibraryFragment> fragments, int maxFragments)
@@ -220,10 +216,7 @@ namespace pwiz.Osprey.Scoring
                     allIndices[i] = i;
                 return allIndices;
             }
-            return Enumerable.Range(0, nFrags)
-                .OrderByDescending(i => fragments[i].RelativeIntensity)
-                .Take(maxFragments)
-                .ToArray();
+            return FragmentMath.TopIndicesByIntensity(fragments, maxFragments);
         }
 
         /// <summary>
@@ -258,6 +251,40 @@ namespace pwiz.Osprey.Scoring
             if (mzs == null || mzs.Length == 0)
                 return -1;
             return ClosestPeakFrom(mzs, spectrum.MzLowerBound(lower), targetMz, upper);
+        }
+
+        /// <summary>
+        /// <see cref="FindClosestPeakInWindow(Spectrum, double, double, double)"/> for one target
+        /// m/z in two windows at once, the search window [<paramref name="lower"/>,
+        /// <paramref name="upper"/>] and a wider one [<paramref name="wideLower"/>,
+        /// <paramref name="wideUpper"/>], each returning what the single-window call would. When
+        /// the wide window starts at or below the narrow one, every peak before the wide lower
+        /// bound is below the narrow one too, so the narrow lower bound is found by stepping
+        /// forward from the wide one - the same index, for one bucket lookup instead of two.
+        /// </summary>
+        public static int FindClosestPeakInWindows(Spectrum spectrum, double targetMz,
+            double lower, double upper, double wideLower, double wideUpper, out int wideBest)
+        {
+            var mzs = spectrum.Mzs;
+            if (mzs == null || mzs.Length == 0)
+            {
+                wideBest = -1;
+                return -1;
+            }
+            int wideLo = spectrum.MzLowerBound(wideLower);
+            int lo;
+            if (wideLower <= lower)
+            {
+                lo = wideLo;
+                while (lo < mzs.Length && mzs[lo] < lower)
+                    lo++;
+            }
+            else
+            {
+                lo = spectrum.MzLowerBound(lower);
+            }
+            wideBest = ClosestPeakFrom(mzs, wideLo, targetMz, wideUpper);
+            return ClosestPeakFrom(mzs, lo, targetMz, upper);
         }
 
         private static int ClosestPeakFrom(double[] mzs, int lo, double targetMz, double upper)

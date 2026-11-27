@@ -29,6 +29,17 @@ namespace TestRunnerLib.PInvoke
         public const ulong WS_BORDER = 0x00800000L;
         public const ulong WS_VISIBLE = 0x10000000L;
 
+        public const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+        public const uint SPI_SETCLIENTAREAANIMATION = 0x1043;
+        public const uint SPIF_SENDCHANGE = 0x02;
+
+        public const uint RDW_UPDATENOW = 0x0100;
+        public const uint RDW_ALLCHILDREN = 0x0080;
+
+        public const uint QS_PAINT = 0x0020;
+        public const uint QS_POSTMESSAGE = 0x0008;
+        public const uint QS_SENDMESSAGE = 0x0040;
+
         public enum HandleType
         {
             total = -1,
@@ -39,6 +50,12 @@ namespace TestRunnerLib.PInvoke
         [DllImport("user32.dll")]
         public static extern bool EnumWindows(EnumWindowsProc enumProc, IntPtr lParam);
         public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        public static extern uint GetQueueStatus(uint flags);
+
+        [DllImport("user32.dll")]
+        public static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -58,6 +75,14 @@ namespace TestRunnerLib.PInvoke
 
         [DllImport("user32.dll")]
         public static extern bool SetKeyboardState(byte[] lpKeyState);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, ref bool pvParam, uint fWinIni);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
 
         [DllImport("user32.dll", SetLastError = true)]
         internal static extern IntPtr FindWindowEx(IntPtr hwndParent, IntPtr hwndChildAfter, string lpszClass, string lpszWindow);

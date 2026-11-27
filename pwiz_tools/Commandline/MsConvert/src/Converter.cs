@@ -1,5 +1,6 @@
 using System.Globalization;
 using Pwiz.Analysis;
+using Pwiz.Data.Common.Cv;
 using Pwiz.Data.Common.Params;
 using Pwiz.Data.MsData;
 using Pwiz.Data.MsData.Readers;
@@ -53,6 +54,25 @@ public sealed class Converter
 
     /// <summary>Processes every configured input file. Returns the count that succeeded.</summary>
     public int Run()
+    {
+        // A file written against a newer CV can make the readers download that CV version;
+        // say so on the log, since it is network traffic the user did not ask for directly.
+        var previousMode = CvLookup.OnlineUpdate;
+        if (_config.NoCvUpdate)
+            CvLookup.OnlineUpdate = CvOnlineUpdateMode.Disabled;
+        CvLookup.OnlineUpdateMessage += _log.WriteLine;
+        try
+        {
+            return RunInputs();
+        }
+        finally
+        {
+            CvLookup.OnlineUpdateMessage -= _log.WriteLine;
+            CvLookup.OnlineUpdate = previousMode;
+        }
+    }
+
+    private int RunInputs()
     {
         Directory.CreateDirectory(_config.OutputPath);
         WarnAboutUnimplementedOptions();
@@ -307,6 +327,7 @@ public sealed class Converter
         catch
         {
             // Best-effort cleanup; preserve original exception.
+            // ReSharper disable once EmptyGeneralCatchClause
             try { if (File.Exists(partial)) File.Delete(partial); } catch { }
             throw;
         }
@@ -435,10 +456,8 @@ public sealed class Converter
     {
         WriteFormat.Mzml => ".mzML",
         WriteFormat.MzXml => ".mzXML",
-        WriteFormat.Mz5 => ".mz5",
         WriteFormat.MzMLb => ".mzMLb",
         WriteFormat.Mgf => ".mgf",
-        WriteFormat.Text => ".txt",
         WriteFormat.Ms1 => ".ms1",
         WriteFormat.Bms1 => ".bms1",
         WriteFormat.Cms1 => ".cms1",
@@ -456,20 +475,21 @@ public sealed class Converter
     private void WarnAboutUnimplementedOptions()
     {
         // --mzTruncation / --intenTruncation / --mz*Delta / --mz*Linear apply to mzMLb output
-        // only — cpp's BinaryDataEncoder doesn't honor them for plain mzML (IO.cpp:1932-1958
-        // emits the cvParam but doesn't transform the data; sharp matches that). Warn the
-        // user when these flags are set but the output isn't mzMLb.
+        // only — cpp's IO.cpp applies them in its mzMLb branch, and every other writer neither
+        // transforms the data nor records a prediction cvParam. Warn the user when these flags
+        // are set but the output isn't mzMLb.
         bool hasLossy = _config.MzTruncation != 0 || _config.IntenTruncation != 0
                         || _config.MzDelta || _config.IntenDelta
                         || _config.MzLinear || _config.IntenLinear;
         if (hasLossy && _config.WriteConfig.Format != WriteFormat.MzMLb)
             _log.WriteLine("warning: --mz/intenTruncation/Delta/Linear take effect only with --mzMLb output; "
-                + "for plain mzML the cvParam is recorded but the array is not transformed (matches cpp).");
+                + "they are ignored for other output formats.");
         // --simAsSpectra and --srmAsSpectra are honored for Thermo (Reader_Thermo passes them
         // through to ChromatogramList_Thermo + SpectrumList_Thermo).
         // --combineIonMobilitySpectra is honored for Bruker; silently ignored for Thermo (no IMS).
-        // --ddaProcessing and --ignoreCalibrationScans are honored for Waters (Reader_Waters
-        // plumbs them into SpectrumList_Waters).
+        // --ddaProcessing is honored for Waters (Reader_Waters plumbs it into SpectrumList_Waters).
+        // --ignoreCalibrationScans is honored for the Waters lockmass function, UIMF calibration
+        // frames, and mzML/mzMLb/mz5 spectra labeled "calibration spectrum" (MS:1000928).
         // --runIndexSet is honored: each index in the set drives one read with
         // ReaderConfig.RunIndex = i, with outputs suffixed when the set has more than one index.
         if (_config.SingleThreaded > 0) _log.WriteLine("note: --singleThreaded is a no-op (msconvert-sharp is single-threaded today)");

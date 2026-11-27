@@ -24,17 +24,19 @@ a value both routes copy identically from pass 1. See issue #4559.
 
 Two artifacts since the v5 scope split (issue #4486), and this decodes both.
 
-Per-file run-scope (Osprey.IO\FdrScoresSidecar.cs), v7: 32-byte header, 36-byte records,
+Per-file run-scope (Osprey.IO\FdrScoresSidecar.cs), v9: 32-byte header, 36-byte records,
   entry_id u32 @0, score f64 @4, run_precursor_q @12, run_peptide_q @20, apex_rt @28.
   NO pep: it is experiment-scope and moved to the experiment sidecar (issue #4486).
   apex_rt arrived at v7 (issue #4522) so the model-diagnostics co-assignment panel stops
   re-reading a whole column out of every .scores.parquet to recover it.
-  Magic OSPRYFDR. One record per OBSERVATION, one file per input.
+  Magic OSPRYFDR. One record per OBSERVATION, one file per input. Since v9 a first-pass file
+  carries the run's feature sums (its share of the model diagnostics Model tab) between the
+  records and the stamp, their length at header [28..32]; compared byte for byte.
 
 Analysis-wide experiment-scope (Osprey.IO\FdrExperimentSidecar.cs), v1: 32-byte header,
   v2: 44-byte records, entry_id u32 @0, experiment_precursor_q f64 @4,
   experiment_peptide_q @12, experiment_protein_q @20, experiment_aggregate_score @28,
-  pep @36.
+  pep @36. v4: 52-byte records, adding peptide_pep @44.
   Magic OSPRYEXP. One record per DISTINCT entry_id, ONE file per pass per analysis, named
   after the output blib.
 
@@ -78,7 +80,8 @@ file pair equal on the strength of records it never read.
 $ospreyComparerType = ([System.Management.Automation.PSTypeName]'OspreyFdrSidecarComparer').Type
 if ($ospreyComparerType) {
     foreach ($required in @('CheckPass2ProteinQ', 'LoadExperimentMap', 'CompareFused',
-                            'CompareBytes')) {
+                            'CompareBytes', 'CompareExperimentBytes', 'CompareLoaded',
+                            'ValidateImage', 'ReadRunScope')) {
         if (-not $ospreyComparerType.GetMethod($required)) {
             throw ("An older OspreyFdrSidecarComparer is already loaded in this PowerShell " +
                    "session and has no $required method. A loaded .NET type cannot be " +
@@ -92,6 +95,7 @@ if (-not $ospreyComparerType) {
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 public class FdrSidecarField
 {
@@ -165,6 +169,9 @@ public class FdrSidecarDiff
     /// that claim failing, and silently dropping those rows would hide it behind a PASS.
     public long MissingExperiment;
     public string FirstMissingExperiment;
+    /// Run-scope compare only: the two files' feature-sums sections (v9, first pass) differ in
+    /// length or content. The model diagnostics report is built from them.
+    public bool FeatureSumsDiffer;
 }
 
 public class Pass2ProteinQLiveness
@@ -181,14 +188,14 @@ public static class OspreyFdrSidecarComparer
 {
     private const int HeaderLen = 32;
     private const int RecordLen = 36;
-    private const byte ExpectedVersion = 7;
+    private const byte ExpectedVersion = 9;
     private static readonly byte[] Magic = { 0x4F, 0x53, 0x50, 0x52, 0x59, 0x46, 0x44, 0x52 }; // OSPRYFDR
 
     // The analysis-wide experiment-scope sidecar (format v5, issue #4486): its own magic, its
     // own version, one record per DISTINCT entry_id.
     public const int ExperimentHeaderLen = 32;
-    public const int ExperimentRecordLen = 44;
-    private const byte ExpectedExperimentVersion = 2;
+    public const int ExperimentRecordLen = 52;
+    private const byte ExpectedExperimentVersion = 4;
     private static readonly byte[] ExperimentMagic =
         { 0x4F, 0x53, 0x50, 0x52, 0x59, 0x45, 0x58, 0x50 }; // OSPRYEXP
 
@@ -220,6 +227,7 @@ public static class OspreyFdrSidecarComparer
         new FdrSidecarField { Name = "experiment_protein_qvalue",   Offset = 20 },
         new FdrSidecarField { Name = "experiment_aggregate_score",  Offset = 28 },
         new FdrSidecarField { Name = "pep",                          Offset = 36 },
+        new FdrSidecarField { Name = "peptide_pep",                  Offset = 44 },
     };
 
     // Rust's FUSED per-file sidecar (write_fdr_scores_sidecar, pipeline.rs): the same nine
@@ -248,8 +256,7 @@ public static class OspreyFdrSidecarComparer
         //
         // So the two sides agree on the winner's row and disagree everywhere else BY DESIGN, and
         // C# cannot reproduce Rust's view: doing so needs the winning RUN, which is exactly what
-        // was removed and which mean-best-N cannot express at all (there the aggregate is a mean
-        // of N runs, so no single run originates it). Compared through the join below rather
+        // was removed. Compared through the join below rather
         // Compared only where Rust carries a value: see IgnoreExpectedOne at the compare loop.
         // Brendan signed this off explicitly - "I am expecting Rust PEP 1.0 values to be ignored
         // in this comparison based on our decisions" - rather than it being narrowed quietly.
@@ -337,14 +344,36 @@ public static class OspreyFdrSidecarComparer
     public static FdrSidecarDiff Compare(
         string pathExpected, string pathActual, double tolerance, int expectedPass)
     {
+        byte[] a = ReadIfValid(pathExpected, expectedPass, out long na, out string problemA);
+        byte[] b = ReadIfValid(pathActual, expectedPass, out long nb, out string problemB);
+        return CompareLoaded(a, na, problemA, b, nb, problemB, tolerance);
+    }
+
+    /// Validates a run-scope image built in memory - a run whose records live in its stub
+    /// scores parquet, re-encoded by OspreyStubReader (Regression\OspreyStubReader) - exactly as
+    /// a file is.
+    /// ReadIfValid for the PowerShell side: one run-scope file, validated.
+    public static byte[] ReadRunScope(string path, int expectedPass, out long count, out string problem)
+    {
+        return ReadIfValid(path, expectedPass, out count, out problem);
+    }
+
+    public static byte[] ValidateImage(byte[] data, int expectedPass, out long count, out string problem)
+    {
+        return ValidateData(data, expectedPass, out count, out problem);
+    }
+
+    /// Compare on two run-scope images already read and validated (ReadIfValid or
+    /// ValidateImage); a null side is unreadable, for the reason its problem names.
+    public static FdrSidecarDiff CompareLoaded(
+        byte[] a, long na, string problemA, byte[] b, long nb, string problemB, double tolerance)
+    {
         var result = new FdrSidecarDiff
         {
             FieldCounts = new long[Fields.Length],
             FirstExample = new string[Fields.Length],
         };
 
-        byte[] a = ReadIfValid(pathExpected, expectedPass, out long na, out string problemA);
-        byte[] b = ReadIfValid(pathActual, expectedPass, out long nb, out string problemB);
         result.ReadableExpected = a != null;
         result.ReadableActual = b != null;
         result.ProblemExpected = problemA;
@@ -405,7 +434,17 @@ public static class OspreyFdrSidecarComparer
         // can print a negative remainder.
         result.OnlyExpected = seenExpected.Count - matchedIds.Count;
         result.OnlyActual = offsetById.Count - matchedIds.Count;
+        result.FeatureSumsDiffer = !FeatureSums(a, na).SequenceEqual(FeatureSums(b, nb));
         return result;
+    }
+
+    /// The feature-sums section between the records and the stamp; empty when there is none.
+    private static byte[] FeatureSums(byte[] data, long count)
+    {
+        int length = (int)BitConverter.ToUInt32(data, 28);
+        var section = new byte[length];
+        Array.Copy(data, HeaderLen + count * RecordLen, section, 0, length);
+        return section;
     }
 
     /// Byte-equality for two artifacts that must be identical, with the first differing offset
@@ -435,6 +474,45 @@ public static class OspreyFdrSidecarComparer
             return result;
         }
         result.Readable = true;
+        return CompareByteArrays(result, a, b, maxCount);
+    }
+
+    /// CompareBytes for two experiment sidecars, over their header and records only. The
+    /// writer's validity stamp follows the records and is PROVENANCE, not content: its key
+    /// names the route (a straight-through and an HPC-chain leg may legitimately differ by a
+    /// per-leg term), so it is excluded the way BlibComparer excludes the blib's stamp - the
+    /// trailer is dropped and its length field at [24..28] is blanked.
+    public static FdrByteDiff CompareExperimentBytes(string pathExpected, string pathActual, long maxCount)
+    {
+        var result = new FdrByteDiff();
+        byte[] a, b;
+        try
+        {
+            a = ExperimentBody(File.ReadAllBytes(pathExpected));
+            b = ExperimentBody(File.ReadAllBytes(pathActual));
+        }
+        catch (Exception ex)
+        {
+            result.Problem = string.Format("could not be read: {0}", ex.Message);
+            return result;
+        }
+        result.Readable = true;
+        return CompareByteArrays(result, a, b, maxCount);
+    }
+
+    private static byte[] ExperimentBody(byte[] data)
+    {
+        if (data.Length < ExperimentHeaderLen)
+            return data;
+        long bodyLen = ExperimentHeaderLen + (long)BitConverter.ToUInt64(data, 16) * ExperimentRecordLen;
+        var body = new byte[Math.Min(bodyLen, data.LongLength)];
+        Array.Copy(data, body, body.LongLength);
+        Array.Clear(body, 24, 4);
+        return body;
+    }
+
+    private static FdrByteDiff CompareByteArrays(FdrByteDiff result, byte[] a, byte[] b, long maxCount)
+    {
         result.LengthExpected = a.LongLength;
         result.LengthActual = b.LongLength;
         if (a.LongLength == b.LongLength &&
@@ -680,7 +758,9 @@ public static class OspreyFdrSidecarComparer
             return null;
         }
         ulong headerCount = BitConverter.ToUInt64(data, 16);
-        long expectedLen = (long)ExperimentHeaderLen + (long)headerCount * ExperimentRecordLen;
+        // The writer's validity stamp follows the records; its length is the u32 at [24..28].
+        long expectedLen = (long)ExperimentHeaderLen + (long)headerCount * ExperimentRecordLen +
+                           BitConverter.ToUInt32(data, 24);
         if (data.LongLength != expectedLen)
         {
             problem = "experiment sidecar length " + data.LongLength + " != header count " +
@@ -791,6 +871,13 @@ public static class OspreyFdrSidecarComparer
             problem = string.Format("could not be read: {0}", ex.Message);
             return null;
         }
+        return ValidateData(data, expectedPass, out count, out problem);
+    }
+
+    private static byte[] ValidateData(byte[] data, int expectedPass, out long count, out string problem)
+    {
+        count = 0;
+        problem = null;
         if (data.Length < HeaderLen)
         {
             problem = string.Format(
@@ -824,7 +911,10 @@ public static class OspreyFdrSidecarComparer
         long expectedLen;
         try
         {
-            expectedLen = checked(HeaderLen + (long)n * RecordLen);
+            // The writer's feature sums (v9, first pass) and validity stamp follow the records;
+            // their lengths are the u32s at [28..32] and [24..28].
+            expectedLen = checked(HeaderLen + (long)n * RecordLen + BitConverter.ToUInt32(data, 28) +
+                                  BitConverter.ToUInt32(data, 24));
         }
         catch (OverflowException)
         {
@@ -846,10 +936,169 @@ public static class OspreyFdrSidecarComparer
 '@
 }
 
+function Initialize-OspreyStubReader {
+    <#
+    Point the per-run comparisons below at the OspreyStubReader build at -ToolDir, so they read
+    records a run keeps in its stub scores parquets.
+
+    Per-run first- and second-pass records live in <stem>.scores.parquet and
+    <stem>.scores-reconciled.parquet; no .fdr_scores.bin is written. The records are read through
+    Osprey.IO's own FdrScoresSidecar.ReadRecords, which prefers a stub exactly as every Osprey
+    reader does, rather than a parquet decoder of this harness's own that could drift from it.
+    Each run's records are re-encoded in the v9 run-scope layout so the comparer above validates
+    and compares them as it does a file. The stubs carry no feature sums, so that section is empty.
+
+    OspreyStubReader (Regression\OspreyStubReader, built with Osprey.sln) does the reading in a
+    process of its own. Osprey.IO is net10.0, and an assembly built for a newer runtime than the
+    one hosting PowerShell cannot be loaded into it: the TeamCity agent's pwsh runs on .NET 9,
+    where loading Osprey.IO here failed every leg with CS1705. Nothing of Osprey's is loaded into
+    this process. Call once per session, after the build.
+    #>
+    param([Parameter(Mandatory = $true)][string]$ToolDir)
+
+    $dll = Join-Path $ToolDir 'OspreyStubReader.dll'
+    if (-not (Test-Path $dll)) {
+        throw "$dll not found - build Osprey (net10.0) first; Osprey.sln builds OspreyStubReader."
+    }
+    $script:OspreyStubReaderDll = $dll
+}
+
+function Test-OspreyStubReader {
+    # Whether Initialize-OspreyStubReader has run, so stub scores parquets can be read.
+    return [bool](Get-Variable -Name OspreyStubReaderDll -Scope Script -ValueOnly -ErrorAction SilentlyContinue)
+}
+
+function Get-OspreyStubInfo {
+    <#
+    Path -> @{ HasScores; ProducedBy } for each parquet in -Path, in one OspreyStubReader call:
+    whether it carries a run's scores, and the task named in its validity stamp (null when it
+    has none). Needs Initialize-OspreyStubReader.
+    #>
+    param([AllowNull()][AllowEmptyCollection()][string[]]$Path)
+
+    $info = @{}
+    foreach ($r in (Invoke-OspreyStubReader -Command 'info' -Paths $Path)) {
+        $info[$r.Path] = @{ HasScores = [bool]$r.HasScores; ProducedBy = $r.ProducedBy }
+    }
+    return $info
+}
+
+function Invoke-OspreyStubReader {
+    <#
+    One OspreyStubReader call over -Paths, returning its result objects in path order. The paths
+    go in, and the answer comes back, as UTF-8 files in a temporary directory, so no path is
+    subject to a console code page; a 'read' result's v9 image is loaded into its Data property
+    before that directory is deleted.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][ValidateSet('info', 'read')][string]$Command,
+        [AllowNull()][AllowEmptyCollection()][string[]]$Paths,
+        [int]$Pass
+    )
+
+    if (-not (Test-OspreyStubReader)) {
+        throw 'OspreyStubReader is not initialized - call Initialize-OspreyStubReader first.'
+    }
+    if ($null -eq $Paths -or $Paths.Count -eq 0) { return @() }
+    $work = Join-Path ([System.IO.Path]::GetTempPath()) ('osprey-stubreader-' + [guid]::NewGuid().ToString('N'))
+    [void](New-Item -ItemType Directory -Path $work)
+    try {
+        $list = Join-Path $work 'paths.txt'
+        [System.IO.File]::WriteAllLines($list, $Paths, [System.Text.UTF8Encoding]::new($false))
+        $toolArgs = @($script:OspreyStubReaderDll, $Command, $list, $work)
+        if ($Command -eq 'read') { $toolArgs += [string]$Pass }
+        $output = & dotnet @toolArgs 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw ("OspreyStubReader $Command failed (exit $LASTEXITCODE): " + ($output -join [Environment]::NewLine))
+        }
+        $results = @(Get-Content -Raw -Path (Join-Path $work 'result.json') | ConvertFrom-Json)
+        if ($results.Count -ne $Paths.Count) {
+            throw "OspreyStubReader $Command answered $($results.Count) of $($Paths.Count) paths."
+        }
+        if ($Command -eq 'read') {
+            foreach ($r in $results) {
+                # Assigned in the branch, not as an if-expression's value, which would enumerate
+                # the image into an object[] of boxed bytes.
+                $data = $null
+                if ($r.Image) { $data = [System.IO.File]::ReadAllBytes($r.Image) }
+                $r | Add-Member -NotePropertyName Data -NotePropertyValue $data
+            }
+        }
+        return $results
+    }
+    finally {
+        Remove-Item -Recurse -Force -Path $work -ErrorAction SilentlyContinue
+    }
+}
+
+function Get-RunScopeStems {
+    <#
+    Stem -> sidecar path for every run in -Dir with -Pass run-scope records: a binary
+    .fdr_scores.bin, or a stub scores parquet that carries scores (the sidecar path is then the
+    one Osprey resolves to that stub, and need not exist).
+    #>
+    param([Parameter(Mandatory = $true)][string]$Dir, [int]$Pass)
+
+    $suffix = if ($Pass -eq 1) { '.1st-pass.fdr_scores.bin' } else { '.2nd-pass.fdr_scores.bin' }
+    $stubExt = if ($Pass -eq 1) { '.scores.parquet' } else { '.scores-reconciled.parquet' }
+    $stems = @{}
+    foreach ($f in Get-ChildItem -File -Path $Dir -Filter "*$suffix" -ErrorAction SilentlyContinue) {
+        $stems[$f.Name.Substring(0, $f.Name.Length - $suffix.Length)] = $f.FullName
+    }
+    if (Test-OspreyStubReader) {
+        $stubs = @(Get-ChildItem -File -Path $Dir -Filter "*$stubExt" -ErrorAction SilentlyContinue)
+        $info = Get-OspreyStubInfo -Path ($stubs | ForEach-Object { $_.FullName })
+        foreach ($f in $stubs) {
+            if (-not $info[$f.FullName].HasScores) { continue }
+            $stem = $f.Name.Substring(0, $f.Name.Length - $stubExt.Length)
+            $stems[$stem] = Join-Path $Dir "$stem$suffix"
+        }
+    }
+    return $stems
+}
+
+function Read-RunScopeImages {
+    <#
+    Path -> each run's run-scope records of -Pass for Compare-FdrSidecars: the binary sidecar at
+    the path when Osprey would read that file, else the records its stub scores parquet holds,
+    read by OspreyStubReader (Initialize-OspreyStubReader) in one call for every path. Each value
+    has Data, Count, Problem and Source.
+    #>
+    param([AllowEmptyCollection()][string[]]$Paths, [int]$Pass)
+
+    $stub = @{}
+    if ((Test-OspreyStubReader) -and $Paths.Count -gt 0) {
+        foreach ($r in (Invoke-OspreyStubReader -Command 'read' -Paths $Paths -Pass $Pass)) {
+            $stub[$r.Path] = $r
+        }
+    }
+    $images = @{}
+    foreach ($path in $Paths) {
+        $r = $stub[$path]
+        $source = if ($null -ne $r) { $r.Source } else { $path }
+        $count = [long]0
+        $problem = $null
+        if ($source -eq $path) {
+            $data = [OspreyFdrSidecarComparer]::ReadRunScope($path, $Pass, [ref]$count, [ref]$problem)
+        } else {
+            $problem = $r.Problem
+            $data = $null
+            if ($null -ne $r.Data) {
+                $data = [OspreyFdrSidecarComparer]::ValidateImage($r.Data, $Pass, [ref]$count, [ref]$problem)
+            }
+        }
+        $images[$path] = @{ Data = $data; Count = $count; Problem = $problem; Source = $source }
+    }
+    return $images
+}
+
 function Compare-FdrSidecars {
     <#
-    Compare every <stem>.<Pass>-pass.fdr_scores.bin between two run directories, all seven
-    scalar fields at Tolerance, matched by stem and then by entry_id. Returns Pass, Issues
+    Compare every run's <Pass> run-scope records between two run directories, all seven
+    scalar fields at Tolerance, matched by stem and then by entry_id. A run's records are its
+    <stem>.<Pass>-pass.fdr_scores.bin, or - what every current run writes - its stub scores
+    parquet (<stem>.scores.parquet for pass 1, <stem>.scores-reconciled.parquet for pass 2),
+    read through Osprey.IO once Initialize-OspreyStubReader has run. Returns Pass, Issues
     and Compared (the record count actually verified - the caller should assert it is
     non-zero, because comparing nothing is not the same as agreeing).
 
@@ -867,17 +1116,11 @@ function Compare-FdrSidecars {
 
     $issues = [System.Collections.Generic.List[string]]::new()
     $suffix = if ($Pass -eq 1) { '.1st-pass.fdr_scores.bin' } else { '.2nd-pass.fdr_scores.bin' }
-    $expected = @{}
-    foreach ($f in Get-ChildItem -File -Path $ExpectedDir -Filter "*$suffix" -ErrorAction SilentlyContinue) {
-        $expected[$f.Name.Substring(0, $f.Name.Length - $suffix.Length)] = $f.FullName
-    }
-    $actual = @{}
-    foreach ($f in Get-ChildItem -File -Path $ActualDir -Filter "*$suffix" -ErrorAction SilentlyContinue) {
-        $actual[$f.Name.Substring(0, $f.Name.Length - $suffix.Length)] = $f.FullName
-    }
+    $expected = Get-RunScopeStems -Dir $ExpectedDir -Pass $Pass
+    $actual = Get-RunScopeStems -Dir $ActualDir -Pass $Pass
 
     if ($expected.Count -eq 0) {
-        $issues.Add("no $suffix files in expected dir $ExpectedDir")
+        $issues.Add("no $suffix files or stub scores parquets in expected dir $ExpectedDir")
         return @{ Pass = $false; Issues = $issues; Compared = 0 }
     }
     foreach ($stem in $expected.Keys) {
@@ -891,8 +1134,12 @@ function Compare-FdrSidecars {
     foreach ($stem in ($expected.Keys | Sort-Object)) {
         if (-not $actual.ContainsKey($stem)) { continue }
 
-        $diff = [OspreyFdrSidecarComparer]::Compare(
-            $expected[$stem], $actual[$stem], $Tolerance, $Pass)
+        # One run's pair per reader call, so only two runs' records are held at a time.
+        $images = Read-RunScopeImages -Paths @($expected[$stem], $actual[$stem]) -Pass $Pass
+        $a = $images[$expected[$stem]]
+        $b = $images[$actual[$stem]]
+        $diff = [OspreyFdrSidecarComparer]::CompareLoaded(
+            $a.Data, $a.Count, $a.Problem, $b.Data, $b.Count, $b.Problem, $Tolerance)
         if (-not $diff.ReadableExpected -or -not $diff.ReadableActual) {
             # Name the reason. "Not readable" on a version bump reads as corruption and sends
             # the next person looking at the wrong thing.
@@ -924,6 +1171,9 @@ function Compare-FdrSidecars {
         }
         if ($diff.Compared -eq 0) {
             $issues.Add("$stem$suffix compared 0 records - agreeing on nothing is not agreement")
+        }
+        if ($diff.FeatureSumsDiffer) {
+            $issues.Add("$stem$suffix feature sums differ (the model diagnostics Model tab is built from them)")
         }
         $nCompared += $diff.Compared
 

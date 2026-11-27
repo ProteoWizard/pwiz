@@ -26,7 +26,7 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
     private readonly IPeakDetector? _algorithm;
     private readonly IntegerSet _msLevels;
     private readonly bool _preferVendor;
-    private readonly Func<int, bool, Spectrum>? _vendorCentroidPath;
+    private readonly Func<int, DetailLevel, Spectrum>? _vendorCentroidPath;
     private readonly string _mode;
     private readonly DataProcessing _dp;
 
@@ -102,6 +102,12 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
         return set;
     }
 
+    /// <summary>
+    /// Wraps <paramref name="inner"/>, peak-picking the spectra whose MS level is in
+    /// <paramref name="msLevelsToPeakPick"/> with <paramref name="algorithm"/>, or with the
+    /// vendor's centroiding when <paramref name="preferVendorPeakPicking"/> is set and the
+    /// inner list supports it.
+    /// </summary>
     public SpectrumList_PeakPicker(
         ISpectrumList inner,
         IPeakDetector? algorithm,
@@ -120,7 +126,7 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
             // Hand the reader the MS-level set so it can gate internally, as cpp does. The
             // gate cannot live at our call site below: we only learn a spectrum's MS level by
             // reading it, and by then a vendor centroid has already been applied.
-            _vendorCentroidPath = (i, b) => vendor.GetCentroidSpectrum(i, b, _msLevels);
+            _vendorCentroidPath = (i, level) => vendor.GetCentroidSpectrum(i, level, _msLevels);
             _mode = vendor.VendorCentroidName;
         }
         else
@@ -152,14 +158,39 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
     }
 
     /// <inheritdoc/>
-    public override Spectrum GetSpectrum(int index, bool getBinaryData = false)
+    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) =>
+        GetSpectrum(index, getBinaryData ? DetailLevel.FullData : DetailLevel.FullMetadata);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Overridden, as cpp's is, so the detail level reaches the vendor list. The base class turns
+    /// every level below <see cref="DetailLevel.FullData"/> into a full-metadata read, which for a
+    /// reader that centroids in its SDK (Sciex) meant fetching and centroiding the peaks to answer
+    /// a question about the ms level.
+    /// </remarks>
+    public override Spectrum GetSpectrum(int index, DetailLevel detailLevel)
     {
         var spec = _vendorCentroidPath is not null
-            ? _vendorCentroidPath(index, getBinaryData)
-            : Inner.GetSpectrum(index, getBinaryData);
+            ? _vendorCentroidPath(index, detailLevel)
+            : Inner.GetSpectrum(index, detailLevel);
 
         int msLevel = spec.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0);
         if (!_msLevels.Contains(msLevel)) return spec;
+
+        // A list that keeps its spectra hands out the stored instance, peaks included, and the
+        // spectrum is relabelled and picked in place below. Relabelling it without picking would
+        // leave its unpicked peaks under a centroid term for every later read, so it is picked
+        // now; its peaks are already in memory.
+        if (spec.RetainedByList && detailLevel < DetailLevel.FullMetadata)
+            detailLevel = DetailLevel.FullMetadata;
+
+        // A spectrum read below full metadata may not say yet whether it is profile or centroid
+        // (Agilent learns that from the read that also returns the peaks). cpp raises the level
+        // for good until the term appears (minDetailLevel_), which turned every metadata request
+        // into a full-metadata read for such a reader. Nothing below full metadata depends on the
+        // term - Skyline reads it at full metadata - so the spectrum is returned unrelabelled.
+        if (detailLevel < DetailLevel.FullMetadata && !spec.Params.HasCVParamChild(CVID.MS_spectrum_representation))
+            return spec;
 
         bool isCentroid = spec.Params.HasCVParam(CVID.MS_centroid_spectrum);
         if (isCentroid)
@@ -190,6 +221,16 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
         }
         spec.Params.Set(CVID.MS_centroid_spectrum);
         spec.DataProcessing = _dp;
+
+        // cpp returns here below full metadata too, but only after reading the inner spectrum at
+        // full data on its non-vendor path, so a metadata request cost a decode of every
+        // spectrum. Nothing is picked below full metadata, so no count is known: an inner count
+        // would be the profile one under a centroid term.
+        if (detailLevel < DetailLevel.FullMetadata)
+        {
+            spec.DefaultArrayLength = 0;
+            return spec;
+        }
 
         // In vendor-prefer mode, the vendor list may decline to centroid some spectra
         // (e.g. Thermo only has a centroid stream for FTMS analyzers). Those come back with
@@ -228,7 +269,9 @@ public sealed class SpectrumList_PeakPicker : SpectrumListWrapper
         for (int i = spec.BinaryDataArrays.Count - 1; i >= 0; i--)
         {
             var arr = spec.BinaryDataArrays[i];
+            // ReSharper disable PossibleUnintendedReferenceComparison
             if (arr == mzArr || arr == intArr) continue;
+            // ReSharper restore PossibleUnintendedReferenceComparison
             if (arr.Data.Count == originalLen) spec.BinaryDataArrays.RemoveAt(i);
         }
 

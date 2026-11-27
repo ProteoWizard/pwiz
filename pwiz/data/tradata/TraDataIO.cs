@@ -79,7 +79,7 @@ public static class TraDataIO
         w.WriteEndElement();
     }
 
-    private static void WriteCvList(XmlWriter w, IList<CV> cvs)
+    private static void WriteCvList(XmlWriter w, List<CV> cvs)
     {
         w.WriteStartElement("cvList", Ns);
         w.WriteAttributeString("count", cvs.Count.ToString(CultureInfo.InvariantCulture));
@@ -95,7 +95,7 @@ public static class TraDataIO
         w.WriteEndElement();
     }
 
-    private static void WriteContactList(XmlWriter w, IList<Contact> contacts)
+    private static void WriteContactList(XmlWriter w, List<Contact> contacts)
     {
         w.WriteStartElement("ContactList", Ns);
         w.WriteAttributeString("count", contacts.Count.ToString(CultureInfo.InvariantCulture));
@@ -440,13 +440,15 @@ public static class TraDataIO
         {
             if (r.NodeType == XmlNodeType.EndElement && r.Depth == d) break;
             if (r.NodeType != XmlNodeType.Element || r.LocalName != "cv") continue;
-            cvs.Add(new CV
+            var cv = new CV
             {
                 Id = r.GetAttribute("id") ?? string.Empty,
                 FullName = r.GetAttribute("fullName") ?? string.Empty,
                 Version = r.GetAttribute("version") ?? string.Empty,
                 Uri = r.GetAttribute("URI") ?? string.Empty,
-            });
+            };
+            cvs.Add(cv);
+            CvLookup.RegisterSource(cv);
             if (!r.IsEmptyElement) r.Skip();
         }
     }
