@@ -45,9 +45,7 @@ namespace pwiz.Quasar.IO
         /// </summary>
         public static List<KnownPrecursor> Read(string blibPath, string runName, double maxQ = DEFAULT_MAX_Q)
         {
-            var entries = new BlibLoader(FragmentToleranceConfig.Default()).Load(blibPath)
-                .Where(e => !e.IsDecoy)
-                .ToDictionary(e => e.Id);
+            var entries = TargetsByRefSpectraId(blibPath);
             var precursors = new List<KnownPrecursor>();
             string connection = new SQLiteConnectionStringBuilder { DataSource = blibPath, ReadOnly = true }.ToString();
             using (var conn = new SQLiteConnection(connection))
@@ -66,7 +64,7 @@ namespace pwiz.Quasar.IO
                     {
                         while (reader.Read())
                         {
-                            if (!entries.TryGetValue((uint)reader.GetInt64(0), out var entry))
+                            if (!entries.TryGetValue(reader.GetInt64(0), out var entry))
                                 continue;
                             precursors.Add(new KnownPrecursor(entry.ModifiedSequence, entry.PrecursorMz, entry.Charge,
                                 reader.GetDouble(1), reader.GetDouble(2), reader.GetDouble(3),
@@ -77,6 +75,30 @@ namespace pwiz.Quasar.IO
             }
 
             return precursors;
+        }
+
+        /// <summary>
+        /// The blib's target precursors by RefSpectra id, the id <c>RetentionTimes</c> refers to
+        /// (a loaded entry's <see cref="LibraryEntry.Id"/> is its place in the library, from 0).
+        /// A spectrum the <c>DecoyPairs</c> table calls a decoy is left out: the loader alone
+        /// does not mark library decoys.
+        /// </summary>
+        private static Dictionary<long, LibraryEntry> TargetsByRefSpectraId(string blibPath)
+        {
+            var loader = new BlibLoader(FragmentToleranceConfig.Default());
+            var loaded = loader.Load(blibPath);
+            var decoyPairs = BlibDecoyPairs.Read(blibPath);
+            var targets = new Dictionary<long, LibraryEntry>();
+            for (int i = 0; i < loaded.Count; i++)
+            {
+                long refSpectraId = loader.RefSpectraIds[i];
+                bool isDecoy = loaded[i].IsDecoy ||
+                               (decoyPairs != null && decoyPairs.TryGetValue(refSpectraId, out var pair) && pair.IsDecoy);
+                if (!isDecoy)
+                    targets.Add(refSpectraId, loaded[i]);
+            }
+
+            return targets;
         }
 
         /// <summary>The SpectrumSourceFiles id of the run named <paramref name="runName"/>, or null.</summary>

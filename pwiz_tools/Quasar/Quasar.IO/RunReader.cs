@@ -177,13 +177,17 @@ namespace pwiz.Quasar.IO
                 combineIonMobilitySpectra: false);
         }
 
-        /// <summary>The analyzer an instrument configuration names: Astral, Orbitrap or ion trap.</summary>
+        /// <summary>
+        /// The analyzer an instrument configuration names: Astral, Orbitrap or ion trap.
+        /// ProteoWizard names the Astral by its CV term, "asymmetric track lossless time-of-flight
+        /// analyzer" (MS:1003379), which does not contain "Astral".
+        /// </summary>
         public static MassAnalyzer AnalyzerOf(string analyzerName)
         {
             if (string.IsNullOrEmpty(analyzerName))
                 return MassAnalyzer.unknown;
             string name = analyzerName.ToLowerInvariant();
-            if (name.Contains(@"astral"))
+            if (name.Contains(@"astral") || name.Contains(@"asymmetric track lossless"))
                 return MassAnalyzer.astral;
             if (name.Contains(@"orbitrap"))
                 return MassAnalyzer.orbitrap;
