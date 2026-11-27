@@ -117,7 +117,37 @@ namespace pwiz.Osprey.Tasks {
                         "__3___2___3_SD__4___2___n__5__fragment_", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset curve (pass {0}): too few fragments lie near the {1:F3} {2} shift to fit a curve: the mean is kept.
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fragments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fr" +
+                        "agments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept", resourceCulture);
+            }
+        }
         
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset (pass {0}): shift {1:F3} {2}, beyond half the {3:F2} {2} tolerance, but too few fragments lie near it to fit a curve: the mean is kept, and does not see an offset this large.
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__beyond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__bey" +
+                        "ond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset curve (pass {0}): offset {1:F3} to {2:F3} {3}, SD={4:F4} {3}, 3*SD={5:F4} {3} (n={6:N0} fragments).
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_ {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__" +
+                        "to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0}: {1} anchors = {2} target + {3} entrapment | entrapment-frac {4:P2} | FDP lower {5:P2} combined {6:P2}.
         /// </summary>
@@ -490,60 +520,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: the {1} file for {0} is missing. Delete any partial outputs and run again so it is written again..
+        ///   Looks up a localized string similar to Could not reproduce the first-pass peaks of {0} of {1} precursors in {2}. Score this run again from the start..
         /// </summary>
-        public static string CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the__scores_parquet_file_for__0__is_missing__Delete_any_ {
+        public static string CwtCandidateRecompute_ForRows_Could_not_reproduce_the_first_pass_peaks_of__0__of__1__precursors_in__2___Score_this_run_again_from_the_start_ {
             get {
-                return ResourceManager.GetString("CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the__scores_parqu" +
-                        "et_file_for__0__is_missing__Delete_any_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: the CWT candidates in {0} could not be read: {1}. The {2} file is damaged. Delete it and run again so it is written again..
-        /// </summary>
-        public static string CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the_CWT_candidates_in__0__could_not_be_read___1___The__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the_CWT_candidate" +
-                        "s_in__0__could_not_be_read___1___The__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: CWT candidates are missing or damaged in {0:N0} of {1:N0} files: [{2}]. Delete the {3} files of those inputs and run again so they are written again..
-        /// </summary>
-        public static string CwtCandidateLoader_ThrowIfAnyInvalid_Reconciliation_planning_stopped__CWT_candidates_are_missing_or_damaged_in__0__of__1__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ThrowIfAnyInvalid_Reconciliation_planning_stopped__CWT_candida" +
-                        "tes_are_missing_or_damaged_in__0__of__1__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} ({1} file missing).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0____scores_parquet_file_missing_ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0____scores_parquet_file_missing_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} (a CWT candidate refers to row {1:N0}, but the {3} file has only {2:N0} rows).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0___a_CWT_candidate_refers_to_row__1___but_the__scores_parquet_file_has_only__2__rows_ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0___a_CWT_candidate_refers_to_row__1___bu" +
-                        "t_the__scores_parquet_file_has_only__2__rows_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} (unreadable: {1}).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0___unreadable___1__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0___unreadable___1__", resourceCulture);
+                return ResourceManager.GetString("CwtCandidateRecompute_ForRows_Could_not_reproduce_the_first_pass_peaks_of__0__of" +
+                        "__1__precursors_in__2___Score_this_run_again_from_the_start_", resourceCulture);
             }
         }
         
@@ -959,6 +941,16 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} of {1} runs have no first-pass scores from their own model ({2}). Run {3} with the same settings first..
+        /// </summary>
+        public static string FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_scores_from_their_own_model___2____Run__3__with_the_same_settings_first_ {
+            get {
+                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_score" +
+                        "s_from_their_own_model___2____Run__3__with_the_same_settings_first_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to up to date: {0}.
         /// </summary>
         public static string FirstPassFdrTask_RunFirstPassProjection___up_to_date___0_ {
@@ -1355,7 +1347,27 @@ namespace pwiz.Osprey.Tasks {
                         "t_precursor_candidates_cannot_be_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: fragment mass error of {1:N0} target precursors ({2:N0} peaks): mean {3:F2}, SD {4:F2}, robust SD {5:F2}, |mean| + 3 SD {6:F2} {7}; search tolerance {8:F2} {9}.
+        /// </summary>
+        public static string FragmentMassErrorWriter_WriteRun__0___fragment_mass_error_of__1_N0__target_precursors {
+            get {
+                return ResourceManager.GetString("FragmentMassErrorWriter_WriteRun__0___fragment_mass_error_of__1_N0__target_precur" +
+                        "sors", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: no fragment peak was found within {2:F2} {3} of the library fragments of {1:N0} target precursors, so no fragment mass error was measured; search tolerance {4:F2} {5}.
+        /// </summary>
+        public static string FragmentMassErrorWriter_WriteRun__0___no_fragment_peak_was_found_for__1_N0__target_precursors {
+            get {
+                return ResourceManager.GetString("FragmentMassErrorWriter_WriteRun__0___no_fragment_peak_was_found_for__1_N0__targe" +
+                        "t_precursors", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0:N0} of {1:N0} entrapment peptides sit on a target protein; the model diagnostics report splits the entrapment FDP by protein placement..
         /// </summary>
@@ -1877,6 +1889,16 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The protein-best column file {0} of {1} is missing or was not written by this analysis&apos;s first pass. Run {2} again..
+        /// </summary>
+        public static string Pass2FdrSidecar_LoadProteinBestForRun_The_protein_best_column_file__0__of__1__is_missing_or_was_not_written_by_this_analysis_s_first_pass__Run__2__again_ {
+            get {
+                return ResourceManager.GetString("Pass2FdrSidecar_LoadProteinBestForRun_The_protein_best_column_file__0__of__1__is" +
+                        "_missing_or_was_not_written_by_this_analysis_s_first_pass__Run__2__again_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Failed to reload the second-pass intermediate file for &apos;{0}&apos; ({1}); protein FDR will use its first-pass q-values..
         /// </summary>
         public static string Pass2FdrSidecar_OverlayPass2SidecarOntoFile_Failed_to_reload_the_second_pass_intermediate_file_for___0_____1____protein_FDR_will_use_ {
@@ -2284,6 +2306,16 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Second-pass FDR cannot run: the saved first-pass model was trained with {0}, but this run has {1}. Run {2} again with {1}..
+        /// </summary>
+        public static string PerFileRescoreTask_CreatePass2Worker_Second_pass_FDR_cannot_run__the_saved_first_pass_model_was_trained_with__0___but_this_run_has__1___Run__2__again_with__1__ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_CreatePass2Worker_Second_pass_FDR_cannot_run__the_saved_first_" +
+                        "pass_model_was_trained_with__0___but_this_run_has__1___Run__2__again_with__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The saved first-pass model carries no list of precursor candidates from proteins with 2 or more detections, which second-pass FDR needs. Run {0} again..
         /// </summary>
         public static string PerFileRescoreTask_CreatePass2Worker_The_saved_first_pass_model_carries_no_list_of_precursor_candidates_from_proteins_with_2_or_more_detections__ {
@@ -2351,12 +2383,34 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Protein-compact second-pass FDR needs one first-pass model for the analysis, but each run trains its own. Unset {0}..
+        /// </summary>
+        public static string PerFileRescoreTask_OwnModelsProteinCompactMessage_Protein_compact_second_pass_FDR_needs_one_first_pass_model_for_the_analysis__but_each_run_trains_its_own__Unset__0__ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_OwnModelsProteinCompactMessage_Protein_compact_second_pass_FD" +
+                        "R_needs_one_first_pass_model_for_the_analysis__but_each_run_trains_its_own__Unse" +
+                        "t__0__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Second-pass FDR: run &apos;{0}&apos; has no current re-scored results file ({1}), which {2} writes for every run. Its {3} file cannot be used instead, because it holds only first-pass peaks. Run {4} for it..
         /// </summary>
         public static string PerFileRescoreTask_ReconciledPathOrFail_Second_pass_FDR__run___0___has_no_current_re_scored_results_file___scores_reconciled_ {
             get {
                 return ResourceManager.GetString("PerFileRescoreTask_ReconciledPathOrFail_Second_pass_FDR__run___0___has_no_current" +
                         "_re_scored_results_file___scores_reconciled_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saving second-pass features needs each run&apos;s first-pass features, but {0} is missing. Run {1} with feature writing on ({2})..
+        /// </summary>
+        public static string PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing_on___2___ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_" +
+                        "each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing" +
+                        "_on___2___", resourceCulture);
             }
         }
         
@@ -2486,6 +2540,26 @@ namespace pwiz.Osprey.Tasks {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to {0:N0} fragment mass-error summaries were not measured, because the run&apos;s calibration or spectra cache is not in its output folder; any summary already there is kept: {1}.
+        /// </summary>
+        public static string PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spectra {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spect" +
+                        "ra", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The fragment mass-error summary for the model diagnostics report failed for {0}: {1}.
+        /// </summary>
+        public static string PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed_for__0____1_ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed" +
+                        "_for__0____1_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Failed to remove the incomplete re-scored results file {0} after a failed write: {1}.
         /// </summary>
@@ -2921,35 +2995,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Loaded MS1 calibration: mean={0:F4} {1}, SD={2:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_MS1_calibration__mean__0___1___SD__2_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_MS1_calibration__mean__0___1___SD__2" +
-                        "_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Loaded MS2 calibration: mean={0:F4} {1}, SD={2:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_MS2_calibration__mean__0___1___SD__2_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_MS2_calibration__mean__0___1___SD__2" +
-                        "_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Loaded RT calibration: {0} points, R2={1:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_RT_calibration___0__points__R2__1_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_RT_calibration___0__points__R2__1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Saved calibration to {0}.
         /// </summary>
         public static string PerFileScoringTask_ResolveCalibration_Saved_calibration_to__0_ {
@@ -3101,6 +3146,16 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("RescoreHydration_OverlayFirstPassSidecar_Failed_to_read_the_first_pass_intermedia" +
                         "te_file_for__0___expected_at__1___", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The run&apos;s first-pass model could not be read from {0}. Run {1} again..
+        /// </summary>
+        public static string RunModelScorer_Load_The_run_s_first_pass_model_could_not_be_read_from__0___Run__1__again_ {
+            get {
+                return ResourceManager.GetString("RunModelScorer_Load_The_run_s_first_pass_model_could_not_be_read_from__0___Run__" +
+                        "1__again_", resourceCulture);
             }
         }
         

@@ -24,13 +24,16 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR;
+using pwiz.Osprey.FDR.Reconciliation;
 using pwiz.Osprey.IO;
+using pwiz.Osprey.ML;
 
 namespace pwiz.Osprey.Tasks
 {
@@ -95,7 +98,7 @@ namespace pwiz.Osprey.Tasks
             // OSPREY_PASS2_QVALUE selects how this 2nd pass assigns reported q-values.
             // Log the active mode once so a run's provenance is in the log. An unrecognized
             // token never reaches here: Program aborts at startup.
-            if (OspreyEnvironment.Pass2TransferQ)
+            if (config.Pass2TransferQ)
             {
                 // The pass-1 model scores the moved peaks and each file maps score to run q with
                 // its own first-pass table; experiment q stays anchored on the best peak.
@@ -104,7 +107,7 @@ namespace pwiz.Osprey.Tasks
                     @"cross-run reconciliation get a new run-level q-value.",
                     OspreyEnvironment.PASS2_QVALUE_TRANSFER));
             }
-            ctx.LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_PASS2_QVALUE, OspreyEnvironment.Pass2QValue));
+            ctx.LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_PASS2_QVALUE, config.Pass2QValue));
 
             EnsureFrozenFirstPassPublished(ctx);
 
@@ -112,7 +115,7 @@ namespace pwiz.Osprey.Tasks
                 return;
 
             var pass2Writer = new Pass2SidecarWriter(config, taskName, taskValidityKey);
-            RequireWorkerAnswers(rescored.FileNames, pass2Writer);
+            RequireWorkerAnswers(rescored.FileNames, pass2Writer, config);
 
             // LogInfo, not LogVerbose: this is the heading for the longest stretch of work left
             // in Stage 7, and a --verbose-only heading is invisible on the runs that actually take
@@ -124,7 +127,7 @@ namespace pwiz.Osprey.Tasks
             // protein-compact or transfer and nothing else. Both read the same per-run answers;
             // they differ only in how a record becomes an experiment-scope value - re-competed
             // over the stratum, or carried from the first pass.
-            if (OspreyEnvironment.Pass2ProteinCompact)
+            if (config.Pass2ProteinCompact)
                 ComputePass2FrozenCompetition(ctx, rescored, perFileParquetPaths, config, pass2Writer);
             else
                 ComputePass2TransferFold(ctx, rescored, config, pass2Writer);
@@ -156,13 +159,14 @@ namespace pwiz.Osprey.Tasks
         /// a time partway through a fold that has already spent minutes per run. A key with no
         /// matching input file is in the list too: its answer has nowhere to be.</para>
         /// </summary>
-        private static void RequireWorkerAnswers(IReadOnlyList<string> fileNames, Pass2SidecarWriter writer)
+        private static void RequireWorkerAnswers(IReadOnlyList<string> fileNames, Pass2SidecarWriter writer,
+            OspreyConfig config)
         {
             var missing = new List<string>();
             foreach (string fileName in fileNames)
             {
                 string inputFile = writer.InputFor(fileName);
-                if (inputFile == null || !HasWorkerStamp(inputFile))
+                if (inputFile == null || !HasWorkerStamp(inputFile, config))
                     missing.Add(fileName);
             }
             if (missing.Count == 0)
@@ -198,17 +202,14 @@ namespace pwiz.Osprey.Tasks
             var reloaded = FirstPassModelIO.LoadForAnalysis(ctx.Config);
             if (reloaded == null)
                 return;
-            // ExperimentAgg is what the TRAINING process ran under (null on a sidecar
-            // written before the field existed). This node's own OSPREY_EXPERIMENT_AGG
-            // says nothing about it, so carry the recorded value rather than re-reading.
             ctx.Publish(new FirstPassPercolatorModel
-                { Results = reloaded.Model, ExperimentAgg = reloaded.ExperimentAgg });
+                { Results = reloaded.Model, Stamp = reloaded.Stamp });
             ctx.LogInfo(OspreyTasksResources.Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reusing_the_saved_first_pass_model_);
             ctx.LogVerbose(string.Format(
                 OspreyTasksResources.Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reloaded_the_saved_first_pass_model_for_second_pass_FDR__first_pass_experiment_,
                 reloaded.ExperimentAgg ?? @"not recorded"));
 
-            if (OspreyEnvironment.Pass2ProteinCompact && reloaded.StratumBaseIds != null &&
+            if (ctx.Config.Pass2ProteinCompact && reloaded.StratumBaseIds != null &&
                 !ctx.TryGet<ProteinCompactStratum>(out _))
             {
                 ctx.Publish(new ProteinCompactStratum(reloaded.StratumBaseIds));
@@ -480,7 +481,7 @@ namespace pwiz.Osprey.Tasks
         /// SecondPassFDR reads the run's gap-fill entry ids from it. A plan left by an earlier
         /// run, or a kill between the plan and the parquet, leaves a run that is not done.</para>
         /// </summary>
-        internal static bool HasWorkerStamp(string inputFile)
+        internal static bool HasWorkerStamp(string inputFile, OspreyConfig config)
         {
             var reconciled = ParquetScoreCache.ReadStamp(ParquetScoreCache.GetReconciledScoresPath(inputFile));
             if (reconciled == null ||
@@ -493,7 +494,7 @@ namespace pwiz.Osprey.Tasks
                 return false;
             if (!IsSameStamp(ArtifactStamp.TryReadJsonHead(ReconciliationFile.PathForInput(inputFile)), reconciled))
                 return false;
-            return !OspreyEnvironment.Pass2ProteinCompact ||
+            return !config.Pass2ProteinCompact ||
                    IsSameStamp(Pass2CompetitionDecoys.ReadStamp(Pass2CompetitionDecoys.PathFor(inputFile)), reconciled);
         }
 
@@ -1007,7 +1008,7 @@ namespace pwiz.Osprey.Tasks
                                     q = 1.0;
                                 byEntryId[entryId] = q;
                             },
-                            StubColumns.Core);
+                            StubColumns.Core, ScoringTaskShared.StubIdentityFor(ctx));
                     }
                     catch (Exception ex)
                     {
@@ -1115,7 +1116,7 @@ namespace pwiz.Osprey.Tasks
             HashSet<uint> stratum = null;
             bool haveInputs =
                 ctx.TryGet<FirstPassPercolatorModel>(out var frozen) && frozen?.Results != null;
-            if (haveInputs && OspreyEnvironment.Pass2ProteinCompact)
+            if (haveInputs && config.Pass2ProteinCompact)
             {
                 // An empty stratum is an input (no protein had 2 or more detected peptides);
                 // only a missing one is not. If nothing passes, the .blib write says so.
@@ -1126,7 +1127,7 @@ namespace pwiz.Osprey.Tasks
             }
             if (haveInputs && ComputePass2TransferCompeteFull(
                     ctx, rescored, perFileParquetPaths, config, frozen.Results,
-                    frozen.ExperimentAgg, writer, stratum))
+                    frozen.Stamp, writer, stratum))
             {
                 return;
             }
@@ -1175,7 +1176,7 @@ namespace pwiz.Osprey.Tasks
             IReadOnlyDictionary<string, string> perFileParquetPaths,
             OspreyConfig config,
             PercolatorResults frozenModel,
-            string pass1ExperimentAgg,
+            ArtifactStamp frozenModelStamp,
             Pass2SidecarWriter writer,
             HashSet<uint> stratumBaseIds)
         {
@@ -1185,7 +1186,7 @@ namespace pwiz.Osprey.Tasks
             // to keep its 1st-pass q, which left the decoys the stratum excluded counting against
             // no one (issue #4581). The full-population form this method also served was
             // transfer-compete, removed because its competition ran over a target-conditioned
-            // subset - see the OspreyEnvironment.Pass2QValue remarks and issue #4581.
+            // subset - see the OspreyEnvironment.Pass2QValueOverride remarks and issue #4581.
             if (stratumBaseIds == null)
             {
                 throw new ArgumentNullException(nameof(stratumBaseIds),
@@ -1202,7 +1203,7 @@ namespace pwiz.Osprey.Tasks
                 return false;
             }
             var sw = Stopwatch.StartNew();
-            int nFeatures = scorer.NumFeatures;
+            int nFeatures = scorer.InputFeatures;
 
             // 1. The one genuinely global set: every survivor entry_id. The best-of-runs floor is
             //    a per-entry_id minimum across files, so that set has to span the run - but it is
@@ -1338,57 +1339,6 @@ namespace pwiz.Osprey.Tasks
                 OspreyTasksResources.Pass2FdrSidecar_ComputePass2TransferCompeteFull_Scoring_up_to__0__re_scored_peaks_with_the_first_pass_model__one_file_at_a_time_,
                 survivorObservations));
 
-            // This competition reduces per base_id by MAX, and BOTH modes that reach it then
-            // overwrite the reported experiment q from that reduction. Neither is compatible with
-            // a mean(best-N) 1st pass, in two different ways:
-            //
-            //   protein-compact assembles the reported column from TWO competitions - the
-            //   stratum's, max-aggregated here, and the complement's, on the 1st-pass aggregate
-            //   (mean(best-N) under that arm). One column, two aggregations, and no way for a
-            //   consumer to tell which row used which.
-            //
-            //   transfer-compete rewrites EVERY survivor, so its column is at least internally
-            //   consistent - but it is consistently MAX, silently discarding the mean(best-N)
-            //   statistic the operator asked for and reporting a reproducibility-weighted run as
-            //   an ordinary one. Uniformly wrong is not better than mixed here, because the run
-            //   is indistinguishable from a max run in its own output.
-            //
-            // Refuse both rather than emit either: a number a user would reasonably trust and
-            // cannot audit is worse than an error. Making the streamed competition itself
-            // aggregate-aware is the real fix and is deliberately NOT folded in - it depends on
-            // the gap-fill run-count exclusion, which is its own design (issue #4511).
-            //
-            // Gated on the arm the FIRST PASS recorded, not on this process's environment: a
-            // --task SecondPassFDR node reloads the frozen model from disk and never
-            // trained pass 1, so its own OSPREY_EXPERIMENT_AGG is unrelated to the q-values it is
-            // about to rewrite. Reading the live process was wrong in both directions - unset on
-            // SecondPassFDR emitted a mixed column with no refusal, and a stale exported
-            // variable aborted a consistent run.
-            // A sidecar written before the arm was recorded reports null. Null means UNKNOWN, not
-            // "max", so fall back to this process's variable and SAY SO - an inferred answer the
-            // operator can see beats a silent one, and it is exactly the pre-provenance behavior
-            // for exactly the artifacts that predate provenance.
-            bool armRecorded = pass1ExperimentAgg != null;
-            string pass1Arm = armRecorded ? pass1ExperimentAgg : OspreyEnvironment.ExperimentAgg;
-            if (OspreyEnvironment.IsMeanBestArm(pass1Arm))
-            {
-                throw new InvalidOperationException(string.Format(
-                    @"OSPREY_PASS2_QVALUE={0} cannot be combined with a 1st pass run under " +
-                    @"OSPREY_EXPERIMENT_AGG={1}{2}. This mode recomputes the reported experiment q " +
-                    @"from a MAX-aggregated competition, which {3}. Use OSPREY_PASS2_QVALUE={4}, " +
-                    @"which carries the 1st-pass mean(best-N) q through unchanged, for a " +
-                    @"mean(best-N) arm.",
-                    OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT,
-                    pass1Arm,
-                    armRecorded
-                        ? @" (recorded in the 1st-pass model sidecar)"
-                        : @" (INFERRED from this process's environment - the 1st-pass model sidecar " +
-                          @"predates arm recording and does not say which arm trained it)",
-                    @"would rank on-stratum precursors on a max aggregate and off-stratum " +
-                    @"precursors on their 1st-pass mean(best-N) aggregate - one column, two statistics",
-                    OspreyEnvironment.PASS2_QVALUE_TRANSFER));
-            }
-
             // 3. Streamed full-population competition + run/experiment precursor q + PEP. One
             //    file's ENTRIES, features, scalars and run q are resident at a time; the
             //    cross-file state is bounded by the number of distinct precursors and distinct
@@ -1492,7 +1442,8 @@ namespace pwiz.Osprey.Tasks
                     // above puts the refusal.
                     ReadOneFilePass2Inputs(
                         sidecarByKey[fileKey], effectiveParquetPath, currentEntries,
-                        scorer, nFeatures, seeder, ctx.LogWarning,
+                        scorer, nFeatures, PinFeatureMask.For(ctx.Config), LoadProteinBestForRun(scorer, sidecarByKey[fileKey], fileKey, frozenModelStamp),
+                        seeder, ctx.LogWarning,
                         survivorIds, pass1Records,
                         out uint[] eids, out double[] scs, out var fileScores);
                     nScored += fileScores.Count;
@@ -1702,10 +1653,193 @@ namespace pwiz.Osprey.Tasks
         {
             RequireTransferExperimentSidecar(config);
             var pass1Experiment = LoadExperimentRecords(config, FdrScoresSidecar.Pass.FirstPass);
+            // Say whether this run verified, ALWAYS, in the line the competition fold writes: a
+            // silent flag is indistinguishable from one that stopped reaching the child process,
+            // and regression.ps1 and SubsetPipelineTest assert this line to prove the straight leg
+            // verified and the HPC chain did not.
+            bool verify = OspreyEnvironment.Pass2VerifyWorker;
+            if (verify)
+            {
+                ctx.LogInfo(string.Format(
+                    @"Second-pass worker verification ACTIVE (OSPREY_PASS2_VERIFY_WORKER): " +
+                    @"re-scoring and re-transferring {0} file(s) to assert the worker's answer. This " +
+                    @"re-reads each run's model, features and first-pass scores; it is a test " +
+                    @"instrument and is off by default.",
+                    rescored.FileCount));
+            }
+            ctx.LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_SECOND_PASS_FOLD, @"verify={0} runs={1}",
+                verify ? @"on" : @"off", rescored.FileCount));
+            if (verify)
+                VerifyTransferWorkerAnswers(ctx, rescored.FileNames, config, pass1Experiment);
             var floors = new ExperimentQFloors();
-            WalkSurvivors(rescored, floors, null);
+            // The precursors the blib reports, from the first-pass experiment q-values this
+            // fold carries forward: only they may set a reported peptide's floor.
+            var reported = new ExperimentOutputSet(config.FdrLevel, config.ExperimentFdr);
+            WalkSurvivors(rescored, floors, null, entries =>
+            {
+                foreach (var e in entries)
+                {
+                    if (!pass1Experiment.TryGetValue(e.EntryId, out var q1))
+                        continue;
+                    reported.Add(e.EntryId, e.IsDecoy, e.ModifiedSequence, e.Charge,
+                        q1.ExperimentPrecursorQvalue, q1.EffectiveExperimentQvalue(config.FdrLevel));
+                }
+            });
+            reported.Finish(out _, out var reportedBaseIds);
+            var reportedTargets = new HashSet<uint>();
+            foreach (var baseId in reportedBaseIds)
+                reportedTargets.Add(baseId.Item1);
             FoldAndPublishExperimentScope(ctx, writer, rescored.FileNames, floors,
-                rec => CarryPass1Experiment(rec.EntryId, pass1Experiment));
+                rec => CarryPass1Experiment(rec.EntryId, pass1Experiment), reportedTargets.Contains);
+        }
+
+        /// <summary>
+        /// OSPREY_PASS2_VERIFY_WORKER under the transfer: recompute each run's second-pass answer
+        /// from the files the rescore worker computed it from, and assert that the run's reconciled
+        /// stub carries it bit for bit. One run at a time: nothing is kept between runs.
+        /// </summary>
+        private static void VerifyTransferWorkerAnswers(PipelineContext ctx, IEnumerable<string> fileNames,
+            OspreyConfig config, IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment)
+        {
+            var inputByFileName = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string input in config.InputFiles)
+                inputByFileName[Path.GetFileNameWithoutExtension(input) ?? string.Empty] = input;
+            var features = PinFeatureMask.For(config);
+            foreach (string fileName in fileNames)
+            {
+                if (!inputByFileName.TryGetValue(fileName, out string inputFile))
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"Second-pass worker verification: '{0}' is not among this run's inputs.", fileName));
+                }
+                var verified = VerifyTransferFile(fileName, inputFile, features, pass1Experiment, ctx.LogWarning);
+                ctx.LogInfo(LogTag.COUNT, string.Format(
+                    @"Second-pass worker verified for {0}: {1} rows, {2} re-scored ({3} at their first-pass peak)",
+                    fileName, verified.Rows, verified.Rescored, verified.RescoredInPlace));
+            }
+        }
+
+        /// <summary>
+        /// Recompute one run's second-pass answer and assert its reconciled stub against it, as
+        /// <c>PerFileRescoreTask.WriteRunModelReconciled</c> computed it: a row the rescore
+        /// re-scored takes the run's own frozen model's calibrated score of its features in
+        /// <c>&lt;stem&gt;.features-reconciled.parquet</c>, every other row keeps its first-pass
+        /// score from the run's stub, and the run q-values are the transfer of those scores through
+        /// the run's first-pass table (<see cref="TransferOneFileByScore"/>).
+        ///
+        /// <para>Which rows were re-scored is read from the files, since the worker's in-memory mark
+        /// (a feature vector on the entry) is not written down. A gap-fill row has a score_index past
+        /// the stub's rows. A row the rescore did not touch is the stub's row copied verbatim, so
+        /// one whose peak differs from its stub row in any bit was re-scored at new boundaries. A
+        /// row whose peak matches its stub row's bit for bit is either unmoved or a rescore target
+        /// whose new peak is its first-pass peak - measured on the StellarLibDecoy and Astral
+        /// regression data, with the same features too - so it must carry one of the two scores
+        /// those give: its first-pass score, or the run model's score of its features. Every other
+        /// row has exactly one right answer.</para>
+        ///
+        /// <para>Throws <see cref="InvalidOperationException"/> naming the file, the first entry_id
+        /// that differs, and both values. Returns the rows verified, how many were re-scored, and
+        /// how many of those were re-scored at their first-pass peak.</para>
+        /// </summary>
+        internal static (int Rows, int Rescored, int RescoredInPlace) VerifyTransferFile(string fileName, string inputFile, PinFeatureSelection features,
+            IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment, Action<string> logWarning)
+        {
+            string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
+            string reconciledPath = ParquetScoreCache.GetReconciledScoresPath(inputFile);
+            string featuresPath = ParquetScoreCache.GetReconciledFeaturesPath(inputFile);
+
+            // The worker's answer: every survivor's second-pass score and run q-values.
+            var answers = new List<ParquetScoreCache.StubScoreRow>();
+            if (!ParquetScoreCache.ReadStubScoreRows(reconciledPath, null, answers.Add, out _))
+                throw VerifyInputMissing(fileName, reconciledPath);
+            var answeredRows = new HashSet<uint>();
+            foreach (var answer in answers)
+                answeredRows.Add(answer.ScoreIndex);
+            var firstPassRows = new Dictionary<uint, ParquetScoreCache.StubScoreRow>(answers.Count);
+            if (!ParquetScoreCache.ReadStubScoreRows(scoresPath, answeredRows.Contains,
+                    row => firstPassRows[row.ScoreIndex] = row, out int firstPassRowCount))
+            {
+                throw VerifyInputMissing(fileName, scoresPath);
+            }
+            if (!File.Exists(featuresPath))
+                throw VerifyInputMissing(fileName, featuresPath);
+            var featuresByScoreIndex = LoadReconciledFeaturesByScoreIndex(featuresPath, features);
+            var runScorer = RunModelScorer.Load(FirstPassModelIO.RunModelPathFor(inputFile), scoresPath, features);
+
+            var recomputed = new List<FdrEntry>(answers.Count);
+            int rescoredRows = 0, rescoredInPlace = 0;
+            foreach (var answer in answers)
+            {
+                double score;
+                var firstPass = default(ParquetScoreCache.StubScoreRow);
+                bool samePeak = answer.ScoreIndex < firstPassRowCount &&
+                                firstPassRows.TryGetValue(answer.ScoreIndex, out firstPass) &&
+                                answer.SamePeakAs(firstPass);
+                if (samePeak && SameBits(firstPass.Score, answer.Score))
+                {
+                    score = firstPass.Score;
+                }
+                else if (featuresByScoreIndex.TryGetValue(answer.ScoreIndex, out double[] rowFeatures))
+                {
+                    // Re-scored at new boundaries - or at its own: a rescore target whose new peak is
+                    // its first-pass peak bit for bit, which the files cannot tell from an unmoved
+                    // row, and whose score is then the run model's rather than the first pass's.
+                    score = runScorer.Score(answer.EntryId, rowFeatures);
+                    rescoredRows++;
+                    if (samePeak)
+                        rescoredInPlace++;
+                }
+                else
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"Second-pass worker verification failed for '{0}': entry_id {1} (score_index {2}) " +
+                        @"was re-scored, and {3} holds no features for it.",
+                        fileName, answer.EntryId, answer.ScoreIndex, featuresPath));
+                }
+                AssertVerifiedValue(fileName, reconciledPath, answer, @"score", score, answer.Score);
+                recomputed.Add(new FdrEntry { EntryId = answer.EntryId, ParquetIndex = answer.ScoreIndex, Score = score });
+            }
+
+            var tally = new TransferTally();
+            TransferOneFileByScore(fileName, FdrScoresSidecar.Pass1Path(inputFile), recomputed, e => e.Score,
+                pass1Experiment, logWarning, ref tally);
+            if (tally.FilesDone != 1)
+                throw VerifyInputMissing(fileName, FdrScoresSidecar.Pass1Path(inputFile));
+            for (int i = 0; i < answers.Count; i++)
+            {
+                AssertVerifiedValue(fileName, reconciledPath, answers[i], @"run precursor q-value",
+                    recomputed[i].RunPrecursorQvalue, answers[i].RunPrecursorQvalue);
+                AssertVerifiedValue(fileName, reconciledPath, answers[i], @"run peptide q-value",
+                    recomputed[i].RunPeptideQvalue, answers[i].RunPeptideQvalue);
+            }
+            return (answers.Count, rescoredRows, rescoredInPlace);
+        }
+
+        private static bool SameBits(double a, double b)
+        {
+            return BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b);
+        }
+
+        private static InvalidOperationException VerifyInputMissing(string fileName, string path)
+        {
+            // Exception text for internal diagnostics, not displayed to user
+            return new InvalidOperationException(string.Format(
+                @"Second-pass worker verification for '{0}' could not read {1}. OSPREY_PASS2_VERIFY_WORKER " +
+                @"needs every file the rescore worker computed its answer from.", fileName, path));
+        }
+
+        private static void AssertVerifiedValue(string fileName, string reconciledPath,
+            ParquetScoreCache.StubScoreRow answer, string what, double recomputed, double written)
+        {
+            if (SameBits(recomputed, written))
+                return;
+            // Exception text for internal diagnostics, not displayed to user
+            throw new InvalidOperationException(string.Format(CultureInfo.InvariantCulture,
+                @"Second-pass worker verification failed for '{0}': entry_id {1} (score_index {2}) has " +
+                @"{3} {4:R} in {5}, and the recompute gives {6:R}.",
+                fileName, answer.EntryId, answer.ScoreIndex, what, written, reconciledPath, recomputed));
         }
 
         /// <summary>
@@ -1763,8 +1897,9 @@ namespace pwiz.Osprey.Tasks
         /// <param name="rescored">The survivor source.</param>
         /// <param name="floors">Receives the peptide identities.</param>
         /// <param name="survivorEntryIds">Receives every survivor entry_id, or null.</param>
+        /// <param name="observe">Sees each run's survivors as they are walked, or null.</param>
         private static long WalkSurvivors(RescoredEntries rescored, ExperimentQFloors floors,
-            HashSet<uint> survivorEntryIds)
+            HashSet<uint> survivorEntryIds, Action<IReadOnlyList<FdrEntry>> observe = null)
         {
             long survivorObservations = 0;
             int fileCount = rescored.FileCount;
@@ -1784,6 +1919,7 @@ namespace pwiz.Osprey.Tasks
                             survivorEntryIds.Add(e.EntryId);
                     }
                     floors.ObserveIdentities(kvp.Value);
+                    observe?.Invoke(kvp.Value);
                 }
             }, string.Empty, ProgressReporter.IO_INTERVAL_SECONDS);
             return survivorObservations;
@@ -1809,10 +1945,14 @@ namespace pwiz.Osprey.Tasks
         /// take a fresh pass-2 experiment q - the stratum's from its own fold, the complement's
         /// from ComputeComplementExperimentQ (issue #4581) - and neither was clamped, so one rule
         /// floors both against the pass-2 run q.</para>
+        ///
+        /// <para><paramref name="reportedTarget"/>, when given, restricts which target entries set
+        /// a peptide's floor (<see cref="ExperimentQFloors.DerivePeptideFloors"/>).</para>
         /// </summary>
         private static int FoldAndPublishExperimentScope(
             PipelineContext ctx, Pass2SidecarWriter writer, IReadOnlyList<string> fileKeys,
-            ExperimentQFloors floors, Func<FdrScoreRecord, FdrExperimentRecord> finishRecord)
+            ExperimentQFloors floors, Func<FdrScoreRecord, FdrExperimentRecord> finishRecord,
+            Func<uint, bool> reportedTarget = null)
         {
             int nMapped = 0;
             var unpatched = new List<string>();
@@ -1854,7 +1994,7 @@ namespace pwiz.Osprey.Tasks
                     nMapped += staged.Count;
                 }
             }, string.Empty, ProgressReporter.IO_INTERVAL_SECONDS);
-            floors.DerivePeptideFloors();
+            floors.DerivePeptideFloors(reportedTarget);
             int raised = experiment.ApplyRunQFloors(entryId => floors.FloorsFor(entryId));
             ctx.LogInfo(string.Format(
                 OspreyTasksResources.Pass2FdrSidecar_ComputePass2TransferCompeteFull_Raised__0__of__1__experiment_level_precursor_candidate_q_values_to_their_best_run_level_,
@@ -2035,8 +2175,8 @@ namespace pwiz.Osprey.Tasks
 
         internal static void ReadOneFilePass2Inputs(
             string pass1SidecarPath, string effectiveParquetPath, List<FdrEntry> survivors,
-            FrozenModelScorer scorer, int nFeatures, Pass1ScalarSeeder seeder,
-            Action<string> logWarning,
+            FrozenModelScorer scorer, int nFeatures, PinFeatureSelection features, ProteinBestRunValues proteinBest,
+            Pass1ScalarSeeder seeder, Action<string> logWarning,
             HashSet<uint> survivorIds, List<FdrScoreRecord> pass1Records,
             out uint[] entryIds, out double[] scores, out Dictionary<uint, double> survivorScores)
         {
@@ -2053,7 +2193,7 @@ namespace pwiz.Osprey.Tasks
             Dictionary<uint, double[]> featByScoreIndex;
             try
             {
-                featByScoreIndex = LoadReconciledFeaturesByScoreIndex(effectiveParquetPath);
+                featByScoreIndex = LoadReconciledFeaturesByScoreIndex(effectiveParquetPath, features);
             }
             catch (Exception ex)
             {
@@ -2072,7 +2212,7 @@ namespace pwiz.Osprey.Tasks
                     featByScoreIndex.TryGetValue(e.ParquetIndex.Value, out double[] feats) &&
                     feats != null && feats.Length == nFeatures)
                 {
-                    double frozenScore = scorer.Score(feats);
+                    double frozenScore = scorer.Score(feats, e.EntryId, proteinBest);
                     survivorScores[e.EntryId] = frozenScore;
                     // This is the score the entry COMPETES on, so it is the one the 2nd-pass
                     // sidecar must carry. The seed above supplied the 1st-pass value, which is
@@ -2187,11 +2327,43 @@ namespace pwiz.Osprey.Tasks
             return new StreamingFdr.FileCompetition(runQ, bestTarget, bestDecoy);
         }
 
+        /// <summary>
+        /// One run's protein-best column (<c>--protein-boost best</c>), read from beside its
+        /// first-pass FDR scores file, for a frozen model that scores with it; null for a model
+        /// that does not, which is every run with the column off.
+        ///
+        /// <para>Absence is a stop: a model with the column cannot score a vector without it, and
+        /// a run scored at the floor everywhere would be a plausible, wrong second pass. With
+        /// <paramref name="expectedStamp"/> (the frozen model's), a column written by another
+        /// first pass is refused as well.</para>
+        /// </summary>
+        internal static ProteinBestRunValues LoadProteinBestForRun(FrozenModelScorer scorer,
+            string pass1SidecarPath, string fileName, ArtifactStamp expectedStamp)
+        {
+            if (!scorer.ScoresProteinBest)
+                return null;
+            string path = ProteinBestSidecar.PathBesidePass1(pass1SidecarPath);
+            var column = ProteinBestSidecar.Read(path);
+            bool current = column != null;
+            if (current && expectedStamp != null)
+            {
+                var stamp = ProteinBestSidecar.ReadStamp(path);
+                current = stamp != null && string.Equals(stamp.ToString(), expectedStamp.ToString(), StringComparison.Ordinal);
+            }
+            if (!current)
+            {
+                throw new InvalidDataException(string.Format(
+                    OspreyTasksResources.Pass2FdrSidecar_LoadProteinBestForRun_The_protein_best_column_file__0__of__1__is_missing_or_was_not_written_by_this_analysis_s_first_pass__Run__2__again_,
+                    path, fileName, OspreyArgNames.TaskText(FirstPassFdrTask.TASK_NAME)));
+            }
+            return new ProteinBestRunValues(column.EntryIds, column.Values, column.Floor);
+        }
+
         internal static Dictionary<uint, double[]> LoadReconciledFeaturesByScoreIndex(
-            string reconciledPath)
+            string reconciledPath, PinFeatureSelection features)
         {
             var stubs = ParquetScoreCache.LoadFdrStubsFromParquet(reconciledPath);
-            var featRows = ParquetScoreCache.LoadPinFeaturesFromParquet(reconciledPath);
+            var featRows = ParquetScoreCache.LoadPinFeaturesFromParquet(reconciledPath, features);
             int n = Math.Min(stubs.Count, featRows.Count);
             var map = new Dictionary<uint, double[]>(n);
             for (int i = 0; i < n; i++)
@@ -2253,7 +2425,7 @@ namespace pwiz.Osprey.Tasks
         /// (re-map run q through this file's tables) or GAP-FILL (no record: run q from the
         /// tables) - and gives each the precursor's pass-1 experiment values; see
         /// <see cref="AssignPerRunQ"/>. The sidecar Score is the averaged-model score, the SAME
-        /// scale <see cref="FrozenModelScorer.Score"/> produces, so each table is
+        /// scale <see cref="FrozenModelScorer.Score(double[])"/> produces, so each table is
         /// scale-consistent by construction.</para>
         ///
         /// <para>Scores through <see cref="FrozenModelScorer"/>, so it applies whichever
@@ -2264,12 +2436,34 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         internal static void TransferOneFile(
             string fileName, string pass1Path, List<FdrEntry> survivors,
-            FrozenModelScorer scorer,
+            FrozenModelScorer scorer, ProteinBestRunValues proteinBest,
             IReadOnlyDictionary<uint, FdrExperimentRecord> globalExperiment,
             Action<string> logWarning, ref TransferTally tally)
         {
-            int nFeatures = scorer.NumFeatures;
+            int nFeatures = scorer.InputFeatures;
+            TransferOneFileByScore(fileName, pass1Path, survivors,
+                // No reconciled features resolved (a stub/parquet mismatch the reload already
+                // warned about): the entry is skipped and keeps its q as-is.
+                entry => entry.Features == null || entry.Features.Length != nFeatures
+                    ? null
+                    : scorer.Score(entry.Features, entry.EntryId, proteinBest),
+                globalExperiment, logWarning, ref tally);
+        }
 
+        /// <summary>
+        /// <see cref="TransferOneFile"/>
+        /// with each survivor's second-pass score from <paramref name="scoreOf"/>, null for a
+        /// survivor that has none and keeps its q-values. Under per-run first-pass models a
+        /// survivor's score is the one its reconciled parquet carries: the first-pass score of a
+        /// row that did not move, which then matches its first-pass record bit for bit, and the
+        /// run's own frozen model's calibrated score of a row that did.
+        /// </summary>
+        internal static void TransferOneFileByScore(
+            string fileName, string pass1Path, List<FdrEntry> survivors,
+            Func<FdrEntry, double?> scoreOf,
+            IReadOnlyDictionary<uint, FdrExperimentRecord> globalExperiment,
+            Action<string> logWarning, ref TransferTally tally)
+        {
             // Build this file's per-run tables + record map from its own 1st-pass sidecar.
             var firstPassByEntryId = new Dictionary<uint, FdrScoreRecord>();
             var precScores = new List<double>();
@@ -2295,20 +2489,24 @@ namespace pwiz.Osprey.Tasks
             }
             BuildScoreToQTable(precScores, precQs, out double[] precScoresDesc, out double[] precQDesc);
             BuildScoreToQTable(pepScores, pepQs, out double[] pepScoresDesc, out double[] pepQDesc);
+            // OSPREY_DUMP_RUN_PEP (experiment): this run's own score-to-PEP curve from its first-pass
+            // competition, read at each survivor's final score - the per-replicate PEP of a peak.
+            PepEstimator runPep = OspreyEnvironment.RunPepDumpDir != null ? FitRunPep(firstPassByEntryId.Values) : null;
+            var runPepRows = runPep != null ? new List<string>(survivors.Count) : null;
 
             foreach (var entry in survivors)
             {
-                if (entry.Features == null || entry.Features.Length != nFeatures)
+                double? scored = scoreOf(entry);
+                if (!scored.HasValue)
                 {
-                    // No reconciled features resolved (a stub/parquet mismatch the reload
-                    // already warned about). Leave this ENTRY's q as-is rather than guess, and
-                    // go on to the next one - a `return` here would abandon the rest of the
+                    // No second-pass score resolved. Leave this ENTRY's q as-is rather than guess,
+                    // and go on to the next one - a `return` here would abandon the rest of the
                     // file's survivors at their Stage-6 q AND skip the FilesDone count below,
                     // which is a whole run silently dropped for one entry's missing features.
                     tally.Skipped++;
                     continue;
                 }
-                double newScore = scorer.Score(entry.Features);
+                double newScore = scored.Value;
 
                 FdrScoreRecord? rec1 = null;
                 if (firstPassByEntryId.TryGetValue(entry.EntryId, out FdrScoreRecord recFound))
@@ -2323,18 +2521,114 @@ namespace pwiz.Osprey.Tasks
                 FdrExperimentRecord? exp1 = null;
                 if (globalExperiment.TryGetValue(entry.EntryId, out var expFound))
                     exp1 = expFound;
-                switch (AssignPerRunQ(entry, newScore, rec1, exp1,
-                    precScoresDesc, precQDesc, pepScoresDesc, pepQDesc))
+                var perRunClass = AssignPerRunQ(entry, newScore, rec1, exp1,
+                    precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                runPepRows?.Add(RunPepRow(entry, perRunClass, runPep));
+                switch (perRunClass)
                 {
                     case PerRunClass.Unchanged: tally.Unchanged++; break;
                     case PerRunClass.Moved: tally.Moved++; break;
                     default: tally.GapFill++; break;
                 }
             }
+            if (runPepRows != null)
+            {
+                WriteRunPepRows(fileName, runPepRows);
+                WriteRunPepCurve(fileName, runPep, precScoresDesc);
+            }
             // Counted only HERE, where the whole-run loop counted it: the unreadable-sidecar
             // path above returns first, so a run whose sidecar could not be read was never one
             // this pass finished.
             tally.FilesDone++;
+        }
+
+        /// <summary>
+        /// The run's posterior error probability as a function of score: <see cref="PepEstimator"/>
+        /// fitted on the run's first-pass target-decoy competition (<see cref="CompeteRunPepWinners"/>).
+        /// </summary>
+        private static PepEstimator FitRunPep(IEnumerable<FdrScoreRecord> records)
+        {
+            var winners = CompeteRunPepWinners(records);
+            return PepEstimator.FitDefault(winners.Scores, winners.IsDecoyWinner);
+        }
+
+        /// <summary>
+        /// The run's target-decoy competition: one winner per base id, the higher-scoring of the
+        /// target and its paired decoy, the decoy on a tie as in first-pass competition
+        /// (<c>TargetDecoyCompetition.CompeteFromDicts</c>). In base-id order, because the KDE
+        /// sum the PEP fit runs is order-sensitive.
+        /// </summary>
+        internal static (double[] Scores, bool[] IsDecoyWinner) CompeteRunPepWinners(IEnumerable<FdrScoreRecord> records)
+        {
+            var best = new SortedDictionary<uint, (double Target, double Decoy)>();
+            foreach (var rec in records)
+            {
+                uint baseId = rec.EntryId & ~LibraryEntry.DECOY_ID_BIT;
+                bool isDecoy = (rec.EntryId & LibraryEntry.DECOY_ID_BIT) != 0;
+                var pair = best.TryGetValue(baseId, out var found) ? found : (double.NaN, double.NaN);
+                if (isDecoy)
+                    pair.Item2 = double.IsNaN(pair.Item2) ? rec.Score : Math.Max(pair.Item2, rec.Score);
+                else
+                    pair.Item1 = double.IsNaN(pair.Item1) ? rec.Score : Math.Max(pair.Item1, rec.Score);
+                best[baseId] = pair;
+            }
+            var scores = new List<double>(best.Count);
+            var isDecoyWinner = new List<bool>(best.Count);
+            foreach (var pair in best.Values)
+            {
+                bool decoyWins = double.IsNaN(pair.Target) || (!double.IsNaN(pair.Decoy) && pair.Decoy >= pair.Target);
+                scores.Add(decoyWins ? pair.Decoy : pair.Target);
+                isDecoyWinner.Add(decoyWins);
+            }
+            return (scores.ToArray(), isDecoyWinner.ToArray());
+        }
+
+        private static string RunPepRow(FdrEntry entry, PerRunClass perRunClass, PepEstimator runPep)
+        {
+            return string.Join(TextUtil.SEPARATOR_TSV, entry.ModifiedSequence, entry.Charge.ToString(CultureInfo.InvariantCulture),
+                entry.IsDecoy ? @"1" : @"0", perRunClass.ToString(),
+                entry.Score.ToString(@"R", CultureInfo.InvariantCulture),
+                entry.RunPrecursorQvalue.ToString(@"R", CultureInfo.InvariantCulture),
+                runPep.PosteriorError(entry.Score).ToString(@"R", CultureInfo.InvariantCulture));
+        }
+
+        private static void WriteRunPepRows(string fileName, List<string> rows)
+        {
+            Directory.CreateDirectory(OspreyEnvironment.RunPepDumpDir);
+            string path = Path.Combine(OspreyEnvironment.RunPepDumpDir,
+                Path.GetFileNameWithoutExtension(fileName) + @".run_pep.tsv");
+            using (var writer = new StreamWriter(path))
+            {
+                writer.WriteLine(string.Join(TextUtil.SEPARATOR_TSV,
+                    @"modified_sequence", @"charge", @"is_decoy", @"class", @"score", @"run_q", @"run_pep"));
+                foreach (string row in rows)
+                    writer.WriteLine(row);
+            }
+        }
+
+        /// <summary>
+        /// The run's whole score-to-PEP curve, on a grid of 2,000 scores across the run's first-pass score
+        /// range, so the PEP of every first-pass peak (not only the compaction survivors) can be read off it.
+        /// </summary>
+        private static void WriteRunPepCurve(string fileName, PepEstimator runPep, double[] scoresDesc)
+        {
+            if (scoresDesc.Length == 0)
+                return;
+            double max = scoresDesc[0];
+            double min = scoresDesc[scoresDesc.Length - 1];
+            const int points = 2000;
+            string path = Path.Combine(OspreyEnvironment.RunPepDumpDir,
+                Path.GetFileNameWithoutExtension(fileName) + @".run_pep_curve.tsv");
+            using (var writer = new StreamWriter(path))
+            {
+                writer.WriteLine(string.Join(TextUtil.SEPARATOR_TSV, @"score", @"run_pep"));
+                for (int i = 0; i < points; i++)
+                {
+                    double score = min + (max - min) * i / (points - 1);
+                    writer.WriteLine(string.Join(TextUtil.SEPARATOR_TSV, score.ToString(@"R", CultureInfo.InvariantCulture),
+                        runPep.PosteriorError(score).ToString(@"R", CultureInfo.InvariantCulture)));
+                }
+            }
         }
 
         /// <summary>How a survivor was classified against its 1st-pass sidecar record.</summary>

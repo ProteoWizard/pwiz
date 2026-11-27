@@ -36,7 +36,6 @@ using pwiz.Osprey.FDR;
 using pwiz.Osprey.FDR.ModelDiagnostics;
 using pwiz.Osprey.FDR.Reconciliation;
 using pwiz.Osprey.IO;
-using pwiz.Osprey.Scoring;
 using pwiz.Osprey.Tasks.ModelDiagnostics;
 
 namespace pwiz.Osprey.Tasks
@@ -82,7 +81,8 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// Exit after Stage 5 + the cross-run consensus, having written each input's first-pass
-        /// sidecar and the analysis-wide files. The ONLY setter of that flag.
+        /// sidecar and the analysis-wide files. Set here and by the FirstPass selector, which
+        /// stops at the same place.
         /// </summary>
         public override void ApplySelection(OspreyConfig config)
         {
@@ -212,6 +212,10 @@ namespace pwiz.Osprey.Tasks
             foreach (var input in ctx.Config.InputFiles)
             {
                 yield return ParquetScoreCache.GetScoresPath(input);
+                // The run's own model: its stamp, read with the stub's, is how the reduce knows the
+                // run's first pass is complete (PerFileScoringTask.OwnScoresCurrent), so a node not
+                // given it refuses every run.
+                yield return FirstPassModelIO.RunModelPathFor(input);
                 yield return CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input));
             }
         }
@@ -219,8 +223,8 @@ namespace pwiz.Osprey.Tasks
         public override IEnumerable<string> Outputs(PipelineContext ctx)
         {
             if (ctx.Config.InputFiles == null) yield break;
-            foreach (var input in ctx.Config.InputFiles)
-                yield return FdrScoresSidecar.Pass1Path(input);
+            // PerFileScoring writes each run's first-pass scores, and this task, a join, writes no
+            // per-run file (doc 00, P3).
 
             // The analysis-wide cross-run consensus every run's Stage 6 plan reads. Each run's
             // .reconciliation.json is PerFileRescoring's output now: that task plans the run
@@ -255,6 +259,15 @@ namespace pwiz.Osprey.Tasks
                 ctx.Config.OutputBlib, ScoringTaskShared.ArtifactSiblingPath(ctx.Config));
             if (!string.IsNullOrEmpty(retainedPath))
                 yield return retainedPath;
+
+            // The analysis-wide protein-compact stratum, which this task writes under
+            // OSPREY_PASS2_QVALUE=protein-compact (BuildAndPublishProteinCompactStratum).
+            if (ctx.Config.Pass2ProteinCompact)
+            {
+                string stratumPath = FirstPassModelIO.StratumPathFor(ctx.Config);
+                if (!string.IsNullOrEmpty(stratumPath))
+                    yield return stratumPath;
+            }
 
             // The pass-1 diagnostics product, when --model-diagnostics is on. Declaring it is
             // what puts the report inside the resume driver's forward scan instead of beside
@@ -364,7 +377,8 @@ namespace pwiz.Osprey.Tasks
                         ScoringTaskShared.FeedModelDiagnostics(accumulator, fileIdx, rows),
                     experimentRecords,
                     retainedBaseIds,
-                    ctx);
+                    ctx,
+                    StubIdentity(ctx));
             }
 
             // Reuses the accumulator's classification, which took minutes to compute over 6.2M
@@ -408,8 +422,12 @@ namespace pwiz.Osprey.Tasks
                     ? null
                     : FdrScoresSidecar.ReadFeatureSums(FdrScoresSidecar.Pass1Path(sidecarBase));
             });
+            // A model trained with the protein-best column reports it as its last feature.
+            var featureInfos = ScoringTaskShared.FdrFeatureInfos(config);
+            if (ProteinBestFeature.IsAppendedTo(saved.Model.FeatureNames))
+                featureInfos = ProteinBestFeature.WithColumnInfo(featureInfos);
             var contributions = PercolatorEngine.FirstPassContributionsFromShares(saved.Model, shares,
-                OspreyFeatureCalculators.BuildFeatureInfos(ParquetScoreCache.PIN_FEATURE_NAMES));
+                featureInfos);
             return ModelDiagnosticsData.ModelView.From(contributions);
         }
 
@@ -498,20 +516,6 @@ namespace pwiz.Osprey.Tasks
 
         public override string ValidityKey(PipelineContext ctx)
         {
-            // OSPREY_EXPERIMENT_AGG changes this task's OWN output (the experiment-wide precursor
-            // and peptide q maps), so it has to invalidate the cache. Without it, re-running an A/B
-            // arm in an output directory that already holds the other arm's results makes
-            // the outputs' embedded stamps read as current, the driver skips Run entirely - taking the
-            // unrecognized-value warning with it, since that lives inside Run - and the previous
-            // mode's q is silently reused and recorded as the new arm's measurement. The flag is
-            // read from a process-wide static rather than the config, which is why it is not
-            // already covered by SearchIdentity; promoting it to a real command argument would
-            // subsume this line.
-            // The aggregation suffix (empty unless engaged) is built by the ONE shared helper the
-            // downstream tasks also use, so the three keys cannot drift apart. The floor toggles
-            // are part of it: they feed the aggregate written into this task's own Pass1Path
-            // output, so a floor sweep in one directory would otherwise reuse the previous arm's
-            // q as the new arm's measurement.
             // The 2nd-pass mode belongs here even though pass 2 runs later: protein-compact is
             // the only mode that needs the >=2-peptide stratum, and this task is where the
             // stratum is computed and written into the 1st-pass model sidecar. A sidecar written
@@ -532,9 +536,15 @@ namespace pwiz.Osprey.Tasks
                 // written rather than stored beside them, so the record keeps its columns and its
                 // version. A term here would invalidate this task for a format that did not move,
                 // and invalidating FirstPassFDR costs a 5-hour Stage 5 re-run at 446 files.
-                + OspreyEnvironment.ExperimentAggValidityKeySuffix()
-                + OspreyEnvironment.Pass2QValueValidityKeySuffix()
+                + OspreyEnvironment.Pass2QValueValidityKeySuffix(ctx.Config)
+                // The Stage 6 consensus this task writes holds the reconciliation set.
+                + OspreyEnvironment.TransferReconciliationValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TrainSampleValidityKeySuffix()
+                + PinFeatureMask.For(ctx.Config).ValidityKeySuffix()
+                + OspreyEnvironment.FdrExperimentValidityKeySuffix()
+                // The run model's safeguard, which can score a run with one feature in its place.
+                // Ahead of the classifier term, so a tree key is the linear key with it appended.
+                + PercolatorEngine.RUN_MODEL_SAFEGUARD_KEY_TERM
                 // The classifier this task trains, and its tree settings. Empty for the linear
                 // SVM, so no percolator directory is invalidated.
                 + PercolatorEngine.GbdtValidityKeySuffix(ctx.Config);
@@ -557,29 +567,6 @@ namespace pwiz.Osprey.Tasks
             var perFileCalibrations = ctx.Get<PerFileCalibrations>().Value;
             var perFileParquetPaths = ctx.Get<PerFileParquetPaths>().Value;
             var fullLibrary = ctx.Get<FullLibrary>().Value;
-
-            // OSPREY_EXPERIMENT_AGG family, re-checked at the CONSUMING site against FirstPassFDR's
-            // real file count. Program.ValidateArgs runs the same helper at startup from the
-            // command line, which is where an operator wants the message.
-            //
-            // The two counts are NOT the same number and are not meant to be: startup counts the
-            // files named on the command line, while this counts the files that actually produced
-            // scored entries (PerFileScoringTask adds a file only on success). A run can therefore
-            // pass at startup and be refused here - which is the point of checking twice, not a
-            // drift to be eliminated.
-            //
-            // This MUST stay above every writer below. When a marker deletion stood there, an
-            // argument error destroyed the Stage-5 validity records of a run that had computed no
-            // FDR at all, so the operator fixed the variable and paid for a full recompute - hours at 82
-            // files. The damage concentrated exactly on the sweep workflow, because the arm is part
-            // of ValidityKey, so a warm re-run into a directory holding a different arm always
-            // takes this path. Nothing above this point writes or removes any output.
-            //
-            // Every check inside is gated on the aggregation being engaged, so a default run
-            // that merely inherited a stale sweep variable is untouched.
-            string aggError = OspreyEnvironment.ValidateExperimentAggSettings(perFileEntries.Count);
-            if (aggError != null)
-                throw new InvalidOperationException(aggError);
 
             // NOT a blanket wipe of every declared output's marker on entry. That was written
             // against a partially-written output, and there is no such state: every one of these
@@ -656,7 +643,7 @@ namespace pwiz.Osprey.Tasks
             Func<string, IReadOnlyList<double[]>> loadFileFeatures = fileName =>
             {
                 if (perFileParquetPaths.TryGetValue(fileName, out string scoresPath))
-                    return ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath);
+                    return ParquetScoreCache.LoadPinFeaturesFromParquet(scoresPath, PinFeatureMask.For(ctx.Config));
                 return Array.Empty<double[]>();
             };
 
@@ -837,7 +824,10 @@ namespace pwiz.Osprey.Tasks
 
             var perFileParquetPaths = ctx.Get<PerFileParquetPaths>().Value;
             _survivorLoader = new FirstPassSurvivorLoader(
-                perFileParquetPaths, ctx.Config, retainedBaseIds, ctx.Get<SequencePool>().Value);
+                perFileParquetPaths, ctx.Config, retainedBaseIds, ctx.Get<SequencePool>().Value)
+            {
+                Identity = StubIdentity(ctx)
+            };
             _firstPassBaseIds = retainedBaseIds;
 
             // No cross-run gap-fill or refined-calibration map is built here: the per-run hydrate
@@ -1188,8 +1178,7 @@ namespace pwiz.Osprey.Tasks
                 var fileNames = new List<string>(perFileEntries.Count);
                 foreach (var kvp in perFileEntries)
                     fileNames.Add(kvp.Key);
-                plan = planner.Plan(fileNames, LoadSurvivorsForPlanning, perFileCalibrations,
-                    perFileParquetPaths, config);
+                plan = planner.Plan(fileNames, LoadSurvivorsForPlanning, perFileCalibrations, config);
             }
             catch (InvalidDataException ex)
             {
@@ -1689,15 +1678,29 @@ namespace pwiz.Osprey.Tasks
             // taken over the sorted input file stems). Drop 82 more files into a directory and
             // every existing sidecar stops being current, which is exactly right.
             var resumableFiles = new HashSet<string>(StringComparer.Ordinal);
+            // Every run's scores come from its own model, written by PerFileScoring under that
+            // task's model key, which names no cohort. Nothing here can score a run without them,
+            // so every run must have them.
+            var scoringTask = new PerFileScoringTask();
             foreach (var kv in projections.PerFile)
             {
                 string resumeBase = ScoringTaskShared.ResolveSidecarBasePath(
                     kv.Key, perFileParquetPaths, config);
                 if (string.IsNullOrEmpty(resumeBase))
                     continue;
-                if (PerFileResumeDriver.IsCurrent(
-                        FdrScoresSidecar.Pass1Path(resumeBase), Name, sidecarValidityKey))
+                // In the run's stub scores parquet, with the run's own model.
+                if (scoringTask.OwnScoresCurrent(resumeBase, ctx))
                     resumableFiles.Add(kv.Key);
+            }
+            if (resumableFiles.Count < projections.PerFile.Count)
+            {
+                var missing = projections.PerFile.Select(kv => kv.Key).Where(f => !resumableFiles.Contains(f)).ToList();
+                ctx.LogError(string.Format(
+                    OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_scores_from_their_own_model___2____Run__3__with_the_same_settings_first_,
+                    missing.Count, projections.PerFile.Count, string.Join(@", ", missing.Take(5)),
+                    OspreyArgNames.TaskText(PerFileScoringTask.TASK_NAME)));
+                ctx.ExitCode = 1;
+                return null;
             }
             if (resumableFiles.Count > 0)
             {
@@ -1714,49 +1717,6 @@ namespace pwiz.Osprey.Tasks
                         ctx.LogInfo(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection___up_to_date___0_, kv.Key));
                 }
             }
-
-            // Training is the one phase whose product does not depend on how far the run got:
-            // the model is a function of the cohort, the library, the arm, the classifier and the
-            // seed, all of which the validity key covers. So a CURRENT .1st-pass.model.json is
-            // reusable however many files were scored - which is the whole point of writing it
-            // when training ends rather than at the end of the task. It saves 21 minutes of
-            // training-subset feature loading at 446 files. Only the counts-only first pass
-            // adopts it; the resident projection path always trains.
-            //
-            // The marker is what makes partial reuse safe. The all-sidecars-current gate below
-            // corroborates cohort identity through the sidecars themselves; here there is no such
-            // corroboration, so an unstamped model file - one written before this artifact was
-            // stamped - is not adopted.
-            //
-            // Requires at least one file to actually be resumable. The model file is not a
-            // declared Output, so deleting the declared ones - the standard way to force a clean
-            // re-score - leaves it behind, and adopting it then would score every file with the
-            // previous arm's discriminant while the log says only that a model was reused. With
-            // one sidecar adopted there is already an on-disk score that model produced, so
-            // reusing it is the consistent choice rather than a surprising one.
-            var reloadedModel = LoadCurrentModelSidecar(config, sidecarValidityKey);
-            PercolatorResults adoptedModel = resumableFiles.Count > 0
-                ? reloadedModel?.Model
-                : null;
-
-            // OSPREY_PASS2_QVALUE=transfer / transfer-compete / protein-compact: publish the
-            // trained (frozen) 1st-pass model so the SecondPassFDR 2nd pass can re-score the
-            // reconciled features with it instead of retraining (transfer-compete / protein-compact
-            // then recompute q/PEP by a fresh target-decoy competition). The projection first pass
-            // (this method) is the SAME lean path the default percolator mode takes, so the model
-            // must be captured HERE. Null (a pure
-            // no-op in the engine) on the default path, so scoring stays byte-identical. Streaming
-            // only, so no full-population pool is held resident (avoids the entrapment-library OOM).
-            //
-            // The model is also PERSISTED here, the moment training returns it, whenever it was
-            // trained rather than adopted (PublishFirstPassModel). It used to be written at the
-            // end of PlanStage6 instead, which on a 446-file cohort is 228 minutes after it was
-            // computed - so a run killed anywhere in the score passes, protein FDR or the survivor
-            // reload left its finished model nowhere on disk and had to retrain from scratch.
-            // Training is the first phase, so persisting its product when it ends is what makes
-            // every later phase resumable.
-            Action<PercolatorResults> captureModel = results => PublishFirstPassModel(
-                results, reloadedModel, adoptedModel, sidecarValidityKey, ctx);
 
             // FORWARD SCAN: with every file's sidecar current AND the analysis-wide experiment
             // sidecar current, everything from here to the compaction gate has already been done
@@ -1802,17 +1762,21 @@ namespace pwiz.Osprey.Tasks
                         ? OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Resuming__first_pass_intermediate_files_for_all__0__files_are_up_to_date__skipping_first_
                         : OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Resuming__first_pass_intermediate_files_for_all__0__files_are_up_to_date__skipping_first_pass_scoring_and_protein_FDR,
                     projections.PerFile.Count));
-                ctx.Publish(new FirstPassPercolatorModel
+                // Nothing to publish under per-run first-pass models, which keep no analysis-wide one.
+                if (resumeSidecar != null)
                 {
-                    Results = resumeSidecar.Model,
-                    ExperimentAgg = resumeSidecar.ExperimentAgg
-                });
+                    ctx.Publish(new FirstPassPercolatorModel
+                    {
+                        Results = resumeSidecar.Model,
+                        Stamp = resumeSidecar.Stamp
+                    });
+                }
                 // Gated on the MODE, matching the canEnterAtGate clause above. The stratum file
                 // is not a declared Output, so nothing invalidates or removes it when a later
                 // run uses a different pass-2 arm - and the compaction gate applies whatever it
                 // is handed, so an ungated adoption would silently widen the survivor set of an
                 // arm that never computes a stratum at all.
-                if (OspreyEnvironment.Pass2ProteinCompact && resumeSidecar.StratumBaseIds != null)
+                if (config.Pass2ProteinCompact && resumeSidecar?.StratumBaseIds != null)
                 {
                     _proteinCompactStratum = resumeSidecar.StratumBaseIds;
                     ctx.Publish(new ProteinCompactStratum(_proteinCompactStratum));
@@ -1884,7 +1848,7 @@ namespace pwiz.Osprey.Tasks
                     throw new IOException(string.Format(
                         OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Could_not_write_the_first_pass_intermediate_file_for___0____and_the_analysis_cannot_, fileName));
                 };
-            var featureInfos = OspreyFeatureCalculators.BuildFeatureInfos(ParquetScoreCache.PIN_FEATURE_NAMES);
+            var featureInfos = ScoringTaskShared.FdrFeatureInfos(config);
             var swFdr = Stopwatch.StartNew();
             bool aborted;
             // Stage B (issue #4355 struct-shrink S3): the lean 1st pass holds NO resident
@@ -1937,29 +1901,12 @@ namespace pwiz.Osprey.Tasks
                 string doneBase = ScoringTaskShared.ResolveSidecarBasePath(fileName, perFileParquetPaths, config);
                 return string.IsNullOrEmpty(doneBase) ? null : FdrScoresSidecar.ReadFeatureSums(FdrScoresSidecar.Pass1Path(doneBase));
             };
-            // The adopted model is reused rather than skipped: the scorer still publishes it
-            // through captureModel, so a second pass that needs the frozen first-pass model
-            // gets the SAME model the scores on disk were produced by. Synthesising a stub to
-            // satisfy the arithmetic would publish a meaningless model and corrupt pass 2
-            // silently. See adoptedModel above for when a model is adopted.
-            PercolatorResults pretrainedModel = adoptedModel;
-            if (pretrainedModel != null)
-            {
-                ctx.LogInfo(CountText.Format(resumableFiles.Count,
-                    OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_model_instead_of_training_again__1_of__1__files_,
-                    OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_model_instead_of_training_again___0__of__1__files_,
-                    projections.PerFile.Count));
-            }
-            else if (reloadedModel?.Model != null)
-            {
-                ctx.LogInfo(
-                    OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_Resuming__a_saved_first_pass_model_exists_but_no_file_has_saved_scores__so_the_model_is_);
-            }
             aborted = PercolatorEngine.RunFirstPassStreaming(
                 projections.PerFile.ConvertAll(kv => kv.Key), streamFileRows, loadFileFeatures,
                 config, featureInfos, ctx, sink, BuildPercolatorDiagnostics(ctx.Diagnostics),
-                @"First-pass", captureContributions, captureModel, tryStreamCompletedScores,
-                pretrainedModel, flushFileRunScope, ctx.RunPlan.FirstPassFdrLanes, tryLoadFeatureSums);
+                @"First-pass", captureContributions, null, tryStreamCompletedScores,
+                null, flushFileRunScope, ctx.RunPlan.FirstPassFdrLanes, tryLoadFeatureSums,
+                null, true);
             // How many files' 1st-pass sidecars are on disk after the score pass - written by it
             // or adopted from an earlier run. flushFileRunScope is the only writer of these files
             // on this path, so a shortfall here is a file the compaction gate will fail to read.
@@ -2041,7 +1988,7 @@ namespace pwiz.Osprey.Tasks
                 // Build + publish the protein-compact stratum on the PROJECTION (production)
                 // path too -- the compaction gate below (ComputeFirstPassBaseIds) reads it to
                 // admit present-protein peptides that did not pass 1st-pass FDR.
-                if (OspreyEnvironment.Pass2ProteinCompact)
+                if (config.Pass2ProteinCompact)
                 {
                     BuildAndPublishProteinCompactStratum(
                         proteinResult, fullLibrary, sidecarValidityKey, ctx);
@@ -2081,6 +2028,23 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// The protein-aware column's request (<see cref="OspreyConfig.ProteinBest"/>), or null when it is off. The
+        /// proteins come from the target library entries, so an entrapment peptide sits on whatever
+        /// accession the library gives it; a decoy finds its target's through their shared base_id.
+        /// The accessions are already free of the Carafe per-peptide suffix
+        /// (<see cref="CarafeProteinIdNormalizer"/>).
+        /// </summary>
+        internal static ProteinBestRequest BuildProteinBestRequest(OspreyConfig config, List<LibraryEntry> library,
+            Action<string, ProteinBestRunValues> persistRun)
+        {
+            if (!config.ProteinBest)
+                return null;
+            ulong? shuffleSeed = OspreyEnvironment.ProteinBestShuffle ? OspreyEnvironment.FdrSeed ?? 42UL : null;
+            return new ProteinBestRequest(ProteinBestMembership.FromLibrary(library, shuffleSeed),
+                OspreyEnvironment.PROTEIN_BEST_TOP_N, persistRun);
+        }
+
+        /// <summary>
         /// Why a resume whose per-file sidecars are all current may NOT enter at the compaction
         /// gate, one reason per condition that fails, or an empty list when it may. The model
         /// sidecar the conditions were checked against comes back through
@@ -2112,106 +2076,11 @@ namespace pwiz.Osprey.Tasks
             }
             else if (!PerFileResumeDriver.IsCurrent(experimentPath, Name, validityKey))
                 refusals.Add(string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_the_whole_experiment_first_pass_intermediate_file_is_not_up_to_date___0_, experimentPath));
-            modelSidecar = FirstPassModelIO.LoadForAnalysis(config);
-            if (modelSidecar == null)
-            {
-                refusals.Add(string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_no_readable_first_pass_model_file_was_found_at__0_,
-                    FirstPassModelIO.PathFor(config)));
-            }
-            else if (modelSidecar.Model == null)
-            {
-                refusals.Add(string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___1st_pass_model_json__holds_no_model,
-                    FirstPassModelIO.EXT_MODEL));
-            }
-            else if (modelSidecar.Stamp == null || !modelSidecar.Stamp.IsCurrent(Name, validityKey))
-            {
-                // A model left by an earlier run under another key - this run's own model write
-                // failed - must not be published as this run's first pass.
-                refusals.Add(string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___0___is_not_up_to_date,
-                    FirstPassModelIO.EXT_MODEL));
-            }
-            else
-            {
-                bool runUsesTrees = config.FdrClassifier == FdrClassifier.Gbdt;
-                if (modelSidecar.Model.IsGradientBoostedTrees != runUsesTrees)
-                {
-                    refusals.Add(string.Format(@".1st-pass.model.json holds {0} and this run uses {1}",
-                        PercolatorResults.ClassifierName(modelSidecar.Model.IsGradientBoostedTrees),
-                        PercolatorResults.ClassifierName(runUsesTrees)));
-                }
-                if (OspreyEnvironment.Pass2ProteinCompact && modelSidecar.StratumBaseIds == null)
-                {
-                    refusals.Add(string.Format(OspreyTasksResources.FirstPassFdrTask_RunFirstPassProjection_no_list_of_precursors_from_proteins_with_2_or_more_first_pass_peptides_was_found_at__0_,
-                        FirstPassModelIO.StratumPathFor(config)));
-                }
-            }
+            // Per-run first-pass models: this task trains nothing and writes no model, so the
+            // gate is the runs' own models and stubs (checked with each run's scores, by
+            // PerFileScoringTask.OwnScoresCurrent) and the experiment sidecar above.
+            modelSidecar = null;
             return refusals;
-        }
-
-        /// <summary>
-        /// The persisted 1st-pass model, but only when a marker attests it was written by this
-        /// build for THIS cohort and arm - otherwise null, and the caller trains as it always
-        /// did.
-        ///
-        /// <para>Marker-checked here, where <see cref="CompactionGateRefusals"/> checks the stamp
-        /// after loading. That gate is only reached once every per-file sidecar has already
-        /// matched this validity key, so the cohort is established by the time it runs. A model
-        /// reused on a PARTIAL resume has no such corroboration: nothing else in the directory
-        /// would contradict a model trained on a different cohort, and adopting one would
-        /// silently score the run with the wrong discriminant.</para>
-        /// </summary>
-        private FirstPassModelIO.Sidecar LoadCurrentModelSidecar(OspreyConfig config, string validityKey)
-        {
-            string path = FirstPassModelIO.PathFor(config);
-            if (path == null || !PerFileResumeDriver.IsCurrent(path, Name, validityKey))
-                return null;
-            var sidecar = FirstPassModelIO.Load(path);
-            return sidecar?.Model != null ? sidecar : null;
-        }
-
-        /// <summary>
-        /// The first pass's hand-off of the model its scorer settled on: publish it for a frozen
-        /// second pass, and persist it unless it is the model this run adopted off disk.
-        ///
-        /// <para>Persisted whenever it was TRAINED, whatever is on disk already. A current model
-        /// file does not mean the run used it: the scorer adopts one only when some file's scores
-        /// are resumable, and retrains otherwise. Stage 6 and a distributed SecondPassFDR read
-        /// the analysis's model file (<see cref="FirstPassModelIO.LoadForAnalysis"/>),
-        /// so skipping the write left them scoring with the stale model - of the other classifier,
-        /// after a switch of <c>OSPREY_FDR_MODEL</c> - while the first-pass scores came from the new
-        /// one. Only the adopted model is not written: it IS that file, already stamped, and
-        /// rewriting it would replace an artifact a marker attests with a copy the marker no
-        /// longer describes.</para>
-        /// </summary>
-        /// <param name="results">The model the scorer trained or adopted.</param>
-        /// <param name="reloadedModel">The current model sidecar found on disk, or null.</param>
-        /// <param name="adoptedModel">The model the scorer was handed instead of training, or null
-        ///   when it trains.</param>
-        /// <param name="validityKey">The key the written model is stamped with.</param>
-        /// <param name="ctx">The pipeline context the model is published on.</param>
-        internal void PublishFirstPassModel(PercolatorResults results,
-            FirstPassModelIO.Sidecar reloadedModel, PercolatorResults adoptedModel,
-            string validityKey, PipelineContext ctx)
-        {
-            bool adopted = adoptedModel != null && ReferenceEquals(results, adoptedModel);
-            if ((OspreyEnvironment.Pass2TransferQ || OspreyEnvironment.Pass2ProteinCompact) &&
-                !ctx.TryGet<FirstPassPercolatorModel>(out _))
-            {
-                // Stamp the arm the TRAINING process ran under; the 2nd pass may be another process.
-                ctx.Publish(new FirstPassPercolatorModel
-                {
-                    Results = results,
-                    // For an adopted model that is the arm recorded beside it, not this one's: the
-                    // recorded arm is what the pass-2 mean-best-N refusal is evaluated against, so
-                    // re-reading the environment would judge a reused model by the wrong arm. A
-                    // model trained here was trained under this process's arm.
-                    ExperimentAgg = adopted
-                        ? reloadedModel?.ExperimentAgg ?? OspreyEnvironment.ExperimentAgg
-                        : OspreyEnvironment.ExperimentAgg
-                });
-            }
-            if (!adopted)
-                PersistFirstPassModel(results, validityKey, ctx);
         }
 
         /// <summary>
@@ -2237,8 +2106,7 @@ namespace pwiz.Osprey.Tasks
             string modelJson;
             try
             {
-                modelJson = FirstPassModelIO.Serialize(results, OspreyEnvironment.ExperimentAgg,
-                    OspreyVersion.Stamp(Name, validityKey));
+                modelJson = FirstPassModelIO.Serialize(results, OspreyVersion.Stamp(Name, validityKey));
             }
             catch (Exception ex)
             {

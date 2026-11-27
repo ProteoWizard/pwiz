@@ -79,6 +79,11 @@ namespace pwiz.Osprey.Tasks
         public const string EXT_MODEL = @"." + FdrScoresSidecar.LABEL_FIRST_PASS + @".model.json";
         public const string EXT_STRATUM = @"." + FdrScoresSidecar.LABEL_FIRST_PASS + @".stratum.json";
 
+        /// <summary>The value every model file records for <see cref="ModelDto.ExperimentAgg"/>:
+        /// the default of the retired OSPREY_EXPERIMENT_AGG, each precursor's best run, which
+        /// is now the only experiment-wide aggregation.</summary>
+        private const string EXPERIMENT_AGG_MAX = @"max";
+
         /// <summary>Serializable slice of <see cref="PercolatorResults"/> the frozen scorer needs,
         /// plus the pass-1 provenance a SecondPassFDR node cannot otherwise know.</summary>
         private sealed class ModelDto
@@ -101,13 +106,22 @@ namespace pwiz.Osprey.Tasks
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public GbtModelData[] FoldGbtModels { get; set; }
 
-            /// <summary>Normalized OSPREY_EXPERIMENT_AGG of the process that TRAINED this model.
-            /// Deliberately added WITHOUT bumping <see cref="SchemaVersion"/>: it is an optional
-            /// additive property, so an older reader ignores it and this reader sees null on an
-            /// older file. Bumping the version would instead make every pre-existing sidecar
-            /// unreadable, which on a SecondPassFDR node is the hard fail-fast, not a graceful
-            /// degradation.</summary>
+            /// <summary>The experiment-wide aggregation of the process that TRAINED this model,
+            /// from when the retired OSPREY_EXPERIMENT_AGG could choose one. Always written as
+            /// <see cref="EXPERIMENT_AGG_MAX"/>, the only aggregation now, so the file is the
+            /// same bytes it was; read back only for the log. Deliberately added WITHOUT bumping
+            /// <see cref="SchemaVersion"/>: it is an optional additive property, so an older
+            /// reader ignores it and this reader sees null on an older file. Bumping the version
+            /// would instead make every pre-existing sidecar unreadable, which on a SecondPassFDR
+            /// node is the hard fail-fast, not a graceful degradation.</summary>
             public string ExperimentAgg { get; set; }
+
+            /// <summary>The name of each feature the model was trained on, in vector order
+            /// (<see cref="PercolatorResults.FeatureNames"/>), so the file says which columns its
+            /// weights belong to. Additive like <see cref="ExperimentAgg"/>, and omitted when
+            /// null.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public string[] FeatureNames { get; set; }
 
             /// <summary>The <see cref="TrainingSetAnalysis"/> of the trained folds, which a report
             /// written by a later process reads back because the fold training sets exist nowhere
@@ -117,6 +131,32 @@ namespace pwiz.Osprey.Tasks
             /// round-trip converter refuses; they are written as the string "NaN".</summary>
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public JToken TrainingAnalysis { get; set; }
+
+            /// <summary>A run's own model only (<see cref="SaveRunModel"/>): the raw score its
+            /// calibration maps to 0, and the distance it maps to 1. Omitted from the
+            /// analysis-wide model, which is not calibrated.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public double? CalibrationThreshold { get; set; }
+
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public double? CalibrationDenominator { get; set; }
+
+            /// <summary>A run's own model trained with the protein-best column: the value of an
+            /// entry the run had no row for. The values of the run's rows are a column of its stub
+            /// scores parquet.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public double? ProteinBestFloor { get; set; }
+
+            /// <summary>A run's own model only, when its safeguard scored the run with its best
+            /// single feature in place of the model (<see cref="RunFirstPassModel.FallbackFeature"/>):
+            /// that feature's index in the FDR feature vector. Omitted for a run its model scores.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public int? FallbackFeature { get; set; }
+
+            /// <summary>The name of <see cref="FallbackFeature"/>, which a load checks against the
+            /// model's feature names, so the index cannot name another column.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public string FallbackFeatureName { get; set; }
         }
 
         /// <summary>Serializable form of the protein-compact stratum: the base ids of every
@@ -172,6 +212,69 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// One run's own first-pass model file, <c>&lt;stem&gt;.1st-pass.model.json</c>, beside the
+        /// run's other first-pass artifacts: written by PerFileScoring, which trains each run's own
+        /// model, read by PerFileRescoring.
+        /// </summary>
+        public static string RunModelPathFor(string inputFile)
+        {
+            string pass1 = FdrScoresSidecar.Pass1Path(inputFile);
+            return pass1.Substring(0, pass1.Length - FdrScoresSidecar.EXT_FIRST_PASS.Length) + EXT_MODEL;
+        }
+
+        /// <summary>
+        /// Write one run's own model with its calibration map and protein-best floor. Returns false,
+        /// writing nothing, when <see cref="Serialize"/> declines the model.
+        /// </summary>
+        public static bool SaveRunModel(string path, RunFirstPassModel runModel, ArtifactStamp stamp)
+        {
+            if (runModel == null)
+                throw new ArgumentNullException(nameof(runModel));
+            var dto = BuildModelDto(runModel.Model, stamp);
+            if (dto == null)
+                return false;
+            dto.CalibrationThreshold = runModel.CalibrationThreshold;
+            dto.CalibrationDenominator = runModel.CalibrationDenominator;
+            if (runModel.ScoresProteinBest)
+                dto.ProteinBestFloor = runModel.ProteinBestFloor;
+            if (runModel.UsesFallbackFeature)
+            {
+                dto.FallbackFeature = runModel.FallbackFeature;
+                dto.FallbackFeatureName = FeatureNameAt(runModel.Model.FeatureNames, runModel.FallbackFeature);
+            }
+            WriteText(path, SerializeJson(dto));
+            return true;
+        }
+
+        /// <summary>
+        /// Load one run's own model, or null when the file is absent, unreadable, carries no
+        /// calibration map (an analysis-wide model), or was trained on other features. The
+        /// protein-best values of the run's rows are not in the file: they are a column of the
+        /// run's stub scores parquet.
+        /// </summary>
+        public static RunFirstPassModel LoadRunModel(string path, PinFeatureSelection features)
+        {
+            var dto = ReadModelDto(path, features, out var model);
+            if (dto?.CalibrationThreshold == null || !(dto.CalibrationDenominator > 0))
+                return null;
+            if (ProteinBestFeature.IsAppendedTo(model.FeatureNames) && !dto.ProteinBestFloor.HasValue)
+                return null;
+            int fallbackFeature = RunFirstPassModel.NO_FALLBACK;
+            if (dto.FallbackFeature.HasValue)
+            {
+                fallbackFeature = dto.FallbackFeature.Value;
+                // The index must name an FDR feature, and the same one the run was scored with.
+                if (fallbackFeature < 0 || fallbackFeature >= features.FdrFeatureIndices.Length ||
+                    !string.Equals(dto.FallbackFeatureName, FeatureNameAt(model.FeatureNames, fallbackFeature), StringComparison.Ordinal))
+                {
+                    return null;
+                }
+            }
+            return new RunFirstPassModel(model, dto.CalibrationThreshold.Value, dto.CalibrationDenominator.Value,
+                null, dto.ProteinBestFloor ?? 0.0, fallbackFeature);
+        }
+
+        /// <summary>
         /// Load the analysis's model, with its stratum when the stratum file pairs with it, or null
         /// when the model is absent or unreadable.
         ///
@@ -186,7 +289,7 @@ namespace pwiz.Osprey.Tasks
         public static Sidecar LoadForAnalysis(OspreyConfig config)
         {
             string modelPath = PathFor(config);
-            var sidecar = Load(modelPath);
+            var sidecar = Load(modelPath, PinFeatureMask.For(config));
             if (sidecar == null)
                 return null;
             sidecar.Stamp = ArtifactStamp.TryReadJsonHead(modelPath);
@@ -207,12 +310,10 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         /// <param name="path">Sidecar path to write.</param>
         /// <param name="model">The trained 1st-pass model.</param>
-        /// <param name="experimentAgg">Normalized OSPREY_EXPERIMENT_AGG of the training process;
-        ///   see <see cref="Serialize"/>.</param>
         /// <param name="stamp">The writing task's validity stamp, embedded as the first property.</param>
-        public static bool Save(string path, PercolatorResults model, string experimentAgg, ArtifactStamp stamp)
+        public static bool Save(string path, PercolatorResults model, ArtifactStamp stamp)
         {
-            string json = Serialize(model, experimentAgg, stamp);
+            string json = Serialize(model, stamp);
             if (json == null)
                 return false;
             WriteText(path, json);
@@ -227,12 +328,15 @@ namespace pwiz.Osprey.Tasks
         /// file that cannot be written.
         /// </summary>
         /// <param name="model">The trained 1st-pass model.</param>
-        /// <param name="experimentAgg">Normalized OSPREY_EXPERIMENT_AGG of the training process,
-        ///   stamped so a SecondPassFDR node reads the pass-1 arm instead of guessing it from its own
-        ///   environment. Comes from the caller (which holds the byproduct) rather than being
-        ///   re-read here, so this stays a pure serializer.</param>
         /// <param name="stamp">The writing task's validity stamp, embedded as the first property.</param>
-        public static string Serialize(PercolatorResults model, string experimentAgg, ArtifactStamp stamp)
+        public static string Serialize(PercolatorResults model, ArtifactStamp stamp)
+        {
+            var dto = BuildModelDto(model, stamp);
+            return dto == null ? null : SerializeJson(dto);
+        }
+
+        /// <summary>The serializable form of <paramref name="model"/>, or null when <see cref="Serialize"/> declines it.</summary>
+        private static ModelDto BuildModelDto(PercolatorResults model, ArtifactStamp stamp)
         {
             if (stamp == null)
                 throw new ArgumentNullException(nameof(stamp));
@@ -246,7 +350,8 @@ namespace pwiz.Osprey.Tasks
                 NumFeatures = model.Standardizer.NumFeatures,
                 Means = model.Standardizer.Means,
                 Stds = model.Standardizer.Stds,
-                ExperimentAgg = experimentAgg,
+                ExperimentAgg = EXPERIMENT_AGG_MAX,
+                FeatureNames = model.FeatureNames,
                 TrainingAnalysis = model.TrainingAnalysis == null ? null
                     : JToken.Parse(JsonConvert.SerializeObject(model.TrainingAnalysis,
                         new JsonSerializerSettings { FloatFormatHandling = FloatFormatHandling.String })),
@@ -277,7 +382,7 @@ namespace pwiz.Osprey.Tasks
                 dto.FoldWeights = model.FoldWeights.ToArray();
                 dto.FoldBiases = model.FoldBiases.ToArray();
             }
-            return SerializeJson(dto);
+            return dto;
         }
 
         /// <summary>
@@ -338,14 +443,36 @@ namespace pwiz.Osprey.Tasks
         /// (standardizer + per-fold weights/biases, or standardizer + per-fold tree ensembles);
         /// <see cref="FrozenModelScorer.TryCreate"/> needs nothing else.
         ///
-        /// <see cref="Sidecar.ExperimentAgg"/> is null when the sidecar predates that field, so
-        /// null there means "unknown", never "max" - a caller that gates on the arm must treat it
-        /// as unknown rather than assuming the default. <see cref="Sidecar.StratumBaseIds"/> is
+        /// <see cref="Sidecar.ExperimentAgg"/> is null when the sidecar predates that field.
+        /// <see cref="Sidecar.StratumBaseIds"/> is
         /// null under every mode but protein-compact, and likewise on an older sidecar.
+        ///
+        /// A model whose recorded feature names are not this run's FDR features
+        /// (<see cref="PinFeatureSelection.FdrFeatureNames"/>) is unusable too, and loads as null: the
+        /// frozen scorer would weigh each column of a vector as some other feature. The validity
+        /// key already keeps out a model trained under another mask; this checks the file itself.
         /// </summary>
         /// <param name="path">Sidecar path to read.</param>
-        public static Sidecar Load(string path)
+        /// <param name="features">The search's features, which a model must have been trained on.</param>
+        public static Sidecar Load(string path, PinFeatureSelection features)
         {
+            var dto = ReadModelDto(path, features, out var model);
+            if (dto == null)
+                return null;
+            return new Sidecar
+            {
+                Model = model,
+                ExperimentAgg = dto.ExperimentAgg,
+            };
+        }
+
+        /// <summary>
+        /// The model file at <paramref name="path"/> and the model it carries, or null (and a null
+        /// model) on the terms <see cref="Load"/> documents.
+        /// </summary>
+        private static ModelDto ReadModelDto(string path, PinFeatureSelection features, out PercolatorResults model)
+        {
+            model = null;
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return null;
 
@@ -358,26 +485,32 @@ namespace pwiz.Osprey.Tasks
                 var dto = JsonConvert.DeserializeObject<ModelDto>(File.ReadAllText(path), settings);
                 if (dto == null || dto.SchemaVersion != 1 ||
                     dto.Means == null || dto.Stds == null || dto.Means.Length != dto.Stds.Length ||
-                    dto.NumFeatures != dto.Means.Length)
+                    dto.NumFeatures != dto.Means.Length ||
+                    (dto.FeatureNames != null && dto.FeatureNames.Length != dto.NumFeatures))
                     return null;
 
-                var model = dto.FoldGbtModels != null && dto.FoldGbtModels.Length > 0
+                var loaded = dto.FoldGbtModels != null && dto.FoldGbtModels.Length > 0
                     ? LoadTreeModel(dto)
                     : LoadLinearModel(dto);
-                if (model == null)
+                if (loaded == null)
                     return null;
-                model.TrainingAnalysis = ReadTrainingAnalysis(dto.TrainingAnalysis);
-
-                return new Sidecar
-                {
-                    Model = model,
-                    ExperimentAgg = dto.ExperimentAgg,
-                };
+                loaded.FeatureNames = dto.FeatureNames;
+                loaded.TrainingAnalysis = ReadTrainingAnalysis(dto.TrainingAnalysis);
+                if (!HasFdrFeatureLayout(loaded, features))
+                    return null;
+                model = loaded;
+                return dto;
             }
             catch (Exception)
             {
                 return null;
             }
+        }
+
+        /// <summary>The name of feature <paramref name="index"/>, or null when the model records no names.</summary>
+        private static string FeatureNameAt(string[] featureNames, int index)
+        {
+            return featureNames != null && index < featureNames.Length ? featureNames[index] : null;
         }
 
         /// <summary>
@@ -466,6 +599,24 @@ namespace pwiz.Osprey.Tasks
         {
             return data != null && data.FeatureCount == numFeatures &&
                    data.Objective == GbtObjective.LogisticBinary;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="model"/> was trained on this run's FDR feature vectors: its
+        /// names, when it records them, are <see cref="PinFeatureSelection.FdrFeatureNames"/> in order.
+        /// A model without names (written before they were recorded) is judged by its stamp alone.
+        /// A model of <c>--protein-boost best</c> has those names and then its column
+        /// (<see cref="ProteinBestFeature.FEATURE_NAME"/>), which the second pass supplies from the
+        /// first pass's per-run column files.
+        /// </summary>
+        private static bool HasFdrFeatureLayout(PercolatorResults model, PinFeatureSelection features)
+        {
+            var names = model.FeatureNames;
+            if (names == null)
+                return true;
+            if (ProteinBestFeature.IsAppendedTo(names))
+                names = names[..^1];
+            return names.SequenceEqual(features.FdrFeatureNames, StringComparer.Ordinal);
         }
 
         /// <summary>
