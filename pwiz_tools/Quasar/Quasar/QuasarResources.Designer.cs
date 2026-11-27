@@ -70,6 +70,15 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Cannot measure the peak shape of {0}: its isolation windows need at least 2 MS2 scans at different times..
+        /// </summary>
+        public static string Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_ {
+            get {
+                return ResourceManager.GetString("Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Known templates: {0} Osprey precursors at 1% in this run, from {1}..
         /// </summary>
         public static string Pipeline_Known_templates___0__Osprey_precursors_at_1__in_this_run__from__1__ {
@@ -86,7 +95,25 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to No MS2 isolation windows to process in {0} (it has {1})..
+        /// </summary>
+        public static string Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___ {
+            get {
+                return ResourceManager.GetString("Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No peak to measure the peak width: the FWHM is taken as {0} times the time between scans..
+        /// </summary>
+        public static string Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_ {
+            get {
+                return ResourceManager.GetString("Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F0} s)..
         /// </summary>
@@ -169,6 +196,15 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Invalid value for {0}: {1}. Run Quasar --help to see the arguments it accepts..
+        /// </summary>
+        public static string Program_Invalid_value_for__0____1_ {
+            get {
+                return ResourceManager.GetString("Program_Invalid_value_for__0____1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Missing {0}. Run Quasar --help to see the arguments it accepts..
         /// </summary>
         public static string Program_Missing_argument__0_ {
@@ -176,7 +212,16 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Program_Missing_argument__0_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Missing the value of {0}. Run Quasar --help to see the arguments it accepts..
+        /// </summary>
+        public static string Program_Missing_the_value_of__0_ {
+            get {
+                return ResourceManager.GetString("Program_Missing_the_value_of__0_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Unknown argument: {0}. Run Quasar --help to see the arguments it accepts..
         /// </summary>
@@ -199,10 +244,12 @@ namespace pwiz.Quasar {
         ///   Looks up a localized string similar to Quasar: spectrum-centric search of the MS2 signal a peptide-centric search leaves unexplained.
         ///
         ///Usage:
-        ///  Quasar -i &lt;run.raw|run.mzML&gt; [-o &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]] [--threads &lt;n&gt;]
-        ///         [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
+        ///  Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
+        ///         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
+        ///         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
+        ///         [--save-traces &lt;dir&gt;] [--traces-only]
         ///  Quasar --version   Show the version.
-        ///  Quasar --help      Show this help.
+        ///  Quasar -h|--help   Show this help.
         ///
         ///Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine such as Sage, and
         ///the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML. [rest of string was truncated]&quot;;.

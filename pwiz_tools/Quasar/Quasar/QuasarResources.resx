@@ -100,11 +100,20 @@
   <data name="Pipeline__0__has_no_run__1__" xml:space="preserve">
     <value>{0} has no run {1}.</value>
   </data>
+  <data name="Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_" xml:space="preserve">
+    <value>Cannot measure the peak shape of {0}: its isolation windows need at least 2 MS2 scans at different times.</value>
+  </data>
   <data name="Pipeline_Known_templates___0__Osprey_precursors_at_1__in_this_run__from__1__" xml:space="preserve">
     <value>Known templates: {0} Osprey precursors at 1% in this run, from {1}.</value>
   </data>
   <data name="Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__" xml:space="preserve">
     <value>MS1: {0} scans for the precursor tiers ({1:F0} s).</value>
+  </data>
+  <data name="Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___" xml:space="preserve">
+    <value>No MS2 isolation windows to process in {0} (it has {1}).</value>
+  </data>
+  <data name="Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_" xml:space="preserve">
+    <value>No peak to measure the peak width: the FWHM is taken as {0} times the time between scans.</value>
   </data>
   <data name="Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_" xml:space="preserve">
     <value>Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F0} s).</value>
@@ -133,8 +142,14 @@
   <data name="Program_Error__0_" xml:space="preserve">
     <value>Error: {0}</value>
   </data>
+  <data name="Program_Invalid_value_for__0____1_" xml:space="preserve">
+    <value>Invalid value for {0}: {1}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
   <data name="Program_Missing_argument__0_" xml:space="preserve">
     <value>Missing {0}. Run Quasar --help to see the arguments it accepts.</value>
+  </data>
+  <data name="Program_Missing_the_value_of__0_" xml:space="preserve">
+    <value>Missing the value of {0}. Run Quasar --help to see the arguments it accepts.</value>
   </data>
   <data name="Program_Unknown_argument__0_" xml:space="preserve">
     <value>Unknown argument: {0}. Run Quasar --help to see the arguments it accepts.</value>
@@ -143,11 +158,12 @@
     <value>Quasar: spectrum-centric search of the MS2 signal a peptide-centric search leaves unexplained.
 
 Usage:
-  Quasar -i &lt;run.raw|run.mzML&gt; [-o &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]] [--threads &lt;n&gt;]
-         [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
-         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;]
+  Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
+         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
+         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
+         [--save-traces &lt;dir&gt;] [--traces-only]
   Quasar --version   Show the version.
-  Quasar --help      Show this help.
+  Quasar -h|--help   Show this help.
 
 Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine such as Sage, and
 the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML.
@@ -156,7 +172,10 @@ the signal they leave unexplained is clustered (--features unassigned); --featur
 all of it.
 Unit-resolution data (an ion-trap MS2 analyzer, or --resolution unit) has no isotope envelopes:
 centroids are linked within --mz-tolerance (default 0.2 Th), templates are anchored on elution
-peaks, and no precursor candidates are written.</value>
+peaks, and no precursor candidates are written.
+--hardklor-correlation is the correlation an MS2 isotope envelope needs (default 0.98769, Skyline's
+idotp 0.9). --save-traces writes each window's traces to &lt;dir&gt;; --traces-only stops after the
+traces and clusters nothing.</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>

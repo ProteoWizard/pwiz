@@ -57,6 +57,13 @@ namespace pwiz.Quasar
         /// <summary>The output extension when no output is named.</summary>
         internal const string EXT_OUTPUT = @".quasar.mzML";
 
+        /// <summary>The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/> is the only one without.</summary>
+        internal static readonly string[] VALUE_ARGUMENTS =
+        {
+            ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
+            ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION
+        };
+
         public static int Main(string[] args)
         {
             return Run(args, Console.Out, Console.Error);
@@ -77,72 +84,9 @@ namespace pwiz.Quasar
                 return EXIT_CODE_SUCCESS;
             }
 
-            var settings = new PipelineSettings { CommandLine = string.Join(@" ", args) };
-            string features = null;
-            string ospreyBlib = null;
-            for (int i = 0; i < args.Length; i++)
-            {
-                string arg = args[i];
-                string value = i + 1 < args.Length ? args[i + 1] : null;
-                if (arg == ARG_INPUT || arg == ARG_INPUT_SHORT)
-                    settings.InputPath = value;
-                else if (arg == ARG_OUTPUT || arg == ARG_OUTPUT_SHORT)
-                    settings.OutputPath = value;
-                else if (arg == ARG_WINDOWS && TryParseRange(value, out int first, out int last))
-                {
-                    settings.FirstWindow = first;
-                    settings.LastWindow = last;
-                }
-                else if (arg == ARG_THREADS && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int threads))
-                    settings.Threads = threads;
-                else if (arg == ARG_SAVE_TRACES && value != null)
-                    settings.SaveTracesDirectory = value;
-                else if (arg == ARG_FEATURES && (value == FEATURES_ALL || value == FEATURES_UNASSIGNED))
-                    features = value;
-                else if (arg == ARG_OSPREY_BLIB && value != null)
-                    ospreyBlib = value;
-                else if (arg == ARG_RESOLUTION && Enum.TryParse(value, false, out InstrumentResolution resolution) &&
-                         Enum.IsDefined(resolution))
-                    settings.Resolution = resolution;
-                else if (arg == ARG_MZ_TOLERANCE &&
-                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double mzTolerance) &&
-                         mzTolerance > 0.0)
-                    settings.UnitMzTolerance = mzTolerance;
-                else if (arg == ARG_HARDKLOR_CORRELATION &&
-                         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double correlation) &&
-                         correlation > 0.0 && correlation <= 1.0)
-                    settings.HardklorCorrelation = correlation;
-                else if (arg == ARG_TRACES_ONLY)
-                {
-                    settings.TracesOnly = true;
-                    continue;
-                }
-                else
-                {
-                    error.WriteLine(QuasarResources.Program_Unknown_argument__0_, arg);
-                    return EXIT_CODE_FAILURE_TO_START;
-                }
-
-                i++;
-            }
-
-            if (string.IsNullOrEmpty(settings.InputPath))
-            {
-                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_INPUT);
+            var settings = ParseSettings(args, error);
+            if (settings == null)
                 return EXIT_CODE_FAILURE_TO_START;
-            }
-
-            // Osprey's blib means --features unassigned unless --features all says otherwise.
-            bool unassigned = features == FEATURES_UNASSIGNED || (features == null && ospreyBlib != null);
-            if (unassigned && ospreyBlib == null)
-            {
-                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OSPREY_BLIB);
-                return EXIT_CODE_FAILURE_TO_START;
-            }
-            settings.OspreyBlibPath = unassigned ? ospreyBlib : null;
-
-            settings.OutputPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.InputPath)) ?? string.Empty,
-                Path.GetFileNameWithoutExtension(settings.InputPath) + EXT_OUTPUT);
             try
             {
                 new QuasarPipeline(settings, error).Run();
@@ -156,6 +100,114 @@ namespace pwiz.Quasar
             }
         }
 
+        /// <summary>
+        /// The pipeline settings <paramref name="args"/> give, with the output beside the input when
+        /// none is named; null when an argument is unknown, lacks its value or has a value it cannot
+        /// take, or a required one is missing, each reported on <paramref name="error"/>.
+        /// </summary>
+        internal static PipelineSettings ParseSettings(string[] args, TextWriter error)
+        {
+            var settings = new PipelineSettings { CommandLine = string.Join(@" ", args) };
+            string features = null;
+            string ospreyBlib = null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string arg = args[i];
+                if (arg == ARG_TRACES_ONLY)
+                {
+                    settings.TracesOnly = true;
+                    continue;
+                }
+
+                if (Array.IndexOf(VALUE_ARGUMENTS, arg) < 0)
+                {
+                    error.WriteLine(QuasarResources.Program_Unknown_argument__0_, arg);
+                    return null;
+                }
+
+                if (i + 1 == args.Length)
+                {
+                    error.WriteLine(QuasarResources.Program_Missing_the_value_of__0_, arg);
+                    return null;
+                }
+
+                string value = args[++i];
+                bool valid = true;
+                switch (arg)
+                {
+                    case ARG_INPUT:
+                    case ARG_INPUT_SHORT:
+                        settings.InputPath = value;
+                        break;
+                    case ARG_OUTPUT:
+                    case ARG_OUTPUT_SHORT:
+                        settings.OutputPath = value;
+                        break;
+                    case ARG_WINDOWS:
+                        valid = TryParseRange(value, out int first, out int last);
+                        settings.FirstWindow = first;
+                        settings.LastWindow = last;
+                        break;
+                    case ARG_THREADS:
+                        valid = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int threads) &&
+                                threads > 0;
+                        settings.Threads = threads;
+                        break;
+                    case ARG_SAVE_TRACES:
+                        settings.SaveTracesDirectory = value;
+                        break;
+                    case ARG_FEATURES:
+                        valid = value == FEATURES_ALL || value == FEATURES_UNASSIGNED;
+                        features = value;
+                        break;
+                    case ARG_OSPREY_BLIB:
+                        ospreyBlib = value;
+                        break;
+                    case ARG_RESOLUTION:
+                        // Only the names: Enum.TryParse also takes numbers, and "1" is not a resolution.
+                        valid = Enum.TryParse(value, false, out InstrumentResolution resolution) &&
+                                Enum.GetName(resolution) == value;
+                        settings.Resolution = resolution;
+                        break;
+                    case ARG_MZ_TOLERANCE:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double mzTolerance) &&
+                                mzTolerance > 0.0 && double.IsFinite(mzTolerance);
+                        settings.UnitMzTolerance = mzTolerance;
+                        break;
+                    case ARG_HARDKLOR_CORRELATION:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double correlation) &&
+                                correlation > 0.0 && correlation <= 1.0;
+                        settings.HardklorCorrelation = correlation;
+                        break;
+                }
+
+                if (!valid)
+                {
+                    error.WriteLine(QuasarResources.Program_Invalid_value_for__0____1_, arg, value);
+                    return null;
+                }
+            }
+
+            if (string.IsNullOrEmpty(settings.InputPath))
+            {
+                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_INPUT);
+                return null;
+            }
+
+            // Osprey's blib means --features unassigned unless --features all says otherwise.
+            bool unassigned = features == FEATURES_UNASSIGNED || (features == null && ospreyBlib != null);
+            if (unassigned && ospreyBlib == null)
+            {
+                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OSPREY_BLIB);
+                return null;
+            }
+            settings.OspreyBlibPath = unassigned ? ospreyBlib : null;
+
+            settings.OutputPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.InputPath)) ?? string.Empty,
+                Path.GetFileNameWithoutExtension(settings.InputPath) + EXT_OUTPUT);
+            return settings;
+        }
+
         /// <summary>The build version, YEAR.ORDINAL.BRANCH.DOY.</summary>
         internal static string Version
         {
@@ -166,17 +218,18 @@ namespace pwiz.Quasar
             }
         }
 
-        /// <summary>Parses "12" or "12-20" as an inclusive window index range.</summary>
+        /// <summary>Parses "12" or "12-20" as an inclusive window index range; the last may not precede the first.</summary>
         private static bool TryParseRange(string text, out int first, out int last)
         {
             first = last = 0;
             if (string.IsNullOrEmpty(text))
                 return false;
             var parts = text.Split('-');
-            if (parts.Length > 2 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out first))
+            if (parts.Length > 2 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out first))
                 return false;
             last = first;
-            return parts.Length == 1 || int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out last);
+            return parts.Length == 1 ||
+                   (int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out last) && last >= first);
         }
     }
 }

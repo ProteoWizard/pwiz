@@ -123,12 +123,17 @@ namespace pwiz.Quasar
         private const int UNIT_WIDTH_TRACES = 1000;
 
         /// <summary>Kronik's 2 of 3: a unit-resolution peak 1.6 scans wide may be seen in only 2 scans.</summary>
-        private const int UNIT_MIN_TRACE_SCANS = 2;
+        internal const int UNIT_MIN_TRACE_SCANS = 2;
+
+        /// <summary>The run's FWHM, in scans of a window, when no peak in the sampled windows could be measured.</summary>
+        internal const double FALLBACK_FWHM_SCANS = 4.0;
 
         private readonly PipelineSettings _settings;
         private readonly TextWriter _log;
         private readonly object _logLock = new object();
-        private int _scansWithoutInjectionTime;
+
+        /// <summary>The file indices of the spectra read without an injection time; a scan is built more than once when its window is sampled for the run's shape.</summary>
+        private readonly ConcurrentDictionary<int, bool> _scansWithoutInjectionTime = new ConcurrentDictionary<int, bool>();
 
         public QuasarPipeline(PipelineSettings settings, TextWriter log)
         {
@@ -153,6 +158,11 @@ namespace pwiz.Quasar
             run = WithSchemeIndices(run, scheme);
             Log(QuasarResources.Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_,
                 run.Ms1.Count, run.Windows.Sum(w => w.Scans.Count), run.Windows.Count, read.Elapsed.TotalSeconds);
+            if (run.Windows.Count == 0)
+            {
+                throw new InvalidDataException(string.Format(QuasarResources.Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___,
+                    _settings.InputPath, scheme.Count));
+            }
 
             var windows = run.Windows.ToList();
             var search = _settings.HardklorCorrelation.HasValue
@@ -272,8 +282,8 @@ namespace pwiz.Quasar
                         traces.Count(t => !t.IsAnchor), result.Templates.Count, kept, watch.Elapsed.TotalSeconds);
                 });
 
-            if (_scansWithoutInjectionTime > 0)
-                Log(QuasarResources.Pipeline_Scans_without_injection_time__0_, _scansWithoutInjectionTime);
+            if (!_scansWithoutInjectionTime.IsEmpty)
+                Log(QuasarResources.Pipeline_Scans_without_injection_time__0_, _scansWithoutInjectionTime.Count);
 
             sidecar?.Dispose();
             var ordered = spectra.OrderBy(s => s.Window).ThenBy(s => s.Template).Select(s => s.Spectrum).ToList();
@@ -297,12 +307,14 @@ namespace pwiz.Quasar
         /// Spec 2a: the run's typical peak, from the anchor traces of a few windows spread over the
         /// run: the median FWHM of the anchors' apex peaks, and the median scan spacing. Unit
         /// resolution has no anchors yet (they need the width), so there the most intense traces of
-        /// each sampled window measure it.
+        /// each sampled window measure it. With no peak to measure, the FWHM is
+        /// <see cref="FALLBACK_FWHM_SCANS"/> scans; with no scan spacing (fewer than two scans in
+        /// every sampled window) the run cannot be processed.
         /// </summary>
-        private (EmgShapePrior Prior, double Cycle, double Fwhm) MeasureRunShape(RunData run, AnalyzerEnvelopeFinder finder,
+        internal (EmgShapePrior Prior, double Cycle, double Fwhm) MeasureRunShape(RunData run, AnalyzerEnvelopeFinder finder,
             TraceBuilderSettings traceSettings, bool unit)
         {
-            var sample = Enumerable.Range(0, _settings.PriorWindowCount)
+            var sample = Enumerable.Range(0, run.Windows.Count > 0 ? _settings.PriorWindowCount : 0)
                 .Select(i => run.Windows[(int)((i + 0.5) * run.Windows.Count / _settings.PriorWindowCount)])
                 .Distinct()
                 .ToList();
@@ -328,7 +340,25 @@ namespace pwiz.Quasar
                 });
 
             double cycle = Median(cycles.ToList());
-            double fwhm = widths.Count > 0 ? Median(widths.ToList()) : 4.0 * cycle;
+            if (!(cycle > 0.0))
+            {
+                throw new InvalidDataException(string.Format(
+                    QuasarResources.Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_,
+                    _settings.InputPath));
+            }
+
+            double fwhm;
+            if (widths.Count > 0)
+            {
+                fwhm = Median(widths.ToList());
+            }
+            else
+            {
+                fwhm = FALLBACK_FWHM_SCANS * cycle;
+                Log(QuasarResources.Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_,
+                    FALLBACK_FWHM_SCANS);
+            }
+
             double sigma = fwhm / FWHM_PER_SIGMA;
             return (new EmgShapePrior(sigma, PRIOR_TAU_OVER_SIGMA * sigma), cycle, fwhm);
         }
@@ -376,7 +406,7 @@ namespace pwiz.Quasar
         }
 
         /// <summary>The MS1 centroid traces of the peaks that can belong to a precursor candidate for the isolation window [<paramref name="low"/>, <paramref name="high"/>].</summary>
-        private static List<Core.Clustering.Trace> Ms1Traces(IReadOnlyList<WindowScan> ms1, double low, double high,
+        internal static List<Core.Clustering.Trace> Ms1Traces(IReadOnlyList<WindowScan> ms1, double low, double high,
             TraceBuilderSettings traceSettings)
         {
             var (from, to) = PrecursorFinder.Ms1Range(low, high);
@@ -405,7 +435,7 @@ namespace pwiz.Quasar
                 IonCalibration.Alpha(run.InstrumentModel, analyzer));
             if (double.IsNaN(ionsPerIntensity))
             {
-                Interlocked.Increment(ref _scansWithoutInjectionTime);
+                _scansWithoutInjectionTime.TryAdd(header.Index, true);
                 ionsPerIntensity = 1.0;
             }
 
@@ -428,7 +458,7 @@ namespace pwiz.Quasar
         /// One accepted cluster as a pseudo-spectrum (spec Stages 3e and 4): its members' areas at
         /// their m/z, with boundaries from the median CWT of the members near the template's apex.
         /// </summary>
-        private static PseudoSpectrum ToPseudoSpectrum(string stem, WindowScans window, (double Start, double End) bounds,
+        internal static PseudoSpectrum ToPseudoSpectrum(string stem, WindowScans window, (double Start, double End) bounds,
             Cluster cluster, PrecursorCandidate candidate, ClusterMember precursorMember)
         {
             var shape = cluster.Template.Shape;
@@ -452,8 +482,7 @@ namespace pwiz.Quasar
             var precursors = new List<PrecursorCandidate>();
             if (candidate != null)
             {
-                id += string.Format(System.Globalization.CultureInfo.InvariantCulture, @" precursor={0:F4}/{1}",
-                    candidate.Mz, candidate.Charge);
+                id = CandidateId(id, candidate);
                 precursors.Add(candidate);
             }
 
@@ -463,11 +492,22 @@ namespace pwiz.Quasar
         }
 
         /// <summary>
+        /// The native id of the copy of the cluster <paramref name="clusterId"/> that carries
+        /// <paramref name="candidate"/>. The tier keeps it unique: an unfragmented precursor in MS2
+        /// (tier 2) is usually also an MS1 envelope (tier 1), at the same m/z and charge.
+        /// </summary>
+        internal static string CandidateId(string clusterId, PrecursorCandidate candidate)
+        {
+            return clusterId + string.Format(System.Globalization.CultureInfo.InvariantCulture, @" precursor={0:F4}/{1} tier={2}",
+                candidate.Mz, candidate.Charge, candidate.Tier);
+        }
+
+        /// <summary>
         /// The median CWT boundaries of the cluster's members (Osprey's consensus detector), keeping
         /// the consensus peak whose apex is within half a peak width of the template's apex; the
         /// template's own 5% height crossings when there is none.
         /// </summary>
-        private static (double Start, double End) Boundaries(double[] rt, Cluster cluster)
+        internal static (double Start, double End) Boundaries(double[] rt, Cluster cluster)
         {
             var shape = cluster.Template.Shape;
             var (left, right) = shape.HeightCrossings(TemplateFit.SUPPORT_FRACTION);
@@ -509,7 +549,7 @@ namespace pwiz.Quasar
         }
 
         /// <summary>Width at half height of the highest peak of a trace, interpolated; NaN when not measurable.</summary>
-        private static double HalfHeightWidth(double[] rt, double[] values)
+        internal static double HalfHeightWidth(double[] rt, double[] values)
         {
             if (values.Count(v => v > 0.0) < MIN_WIDTH_SCANS)
                 return double.NaN;
@@ -534,7 +574,8 @@ namespace pwiz.Quasar
             return right - left;
         }
 
-        private static double MaxValue(Core.Clustering.Trace trace)
+        /// <summary>The highest intensity of a trace.</summary>
+        internal static double MaxValue(Core.Clustering.Trace trace)
         {
             double max = 0.0;
             for (int scan = trace.First; scan <= trace.Last; scan++)
@@ -542,7 +583,8 @@ namespace pwiz.Quasar
             return max;
         }
 
-        private static double Median(List<double> values)
+        /// <summary>The median of <paramref name="values"/>, which it sorts; NaN for none.</summary>
+        internal static double Median(List<double> values)
         {
             if (values.Count == 0)
                 return double.NaN;
