@@ -6,6 +6,18 @@
     <AssemblyName>Quasar</AssemblyName>
   </PropertyGroup>
 
+  <!-- A runtime-specific publish (package.ps1) makes one self-contained Quasar.exe: Quasar,
+       SageSharp, Osprey's Percolator and the pwiz readers. Set here, not as global properties, so
+       the single-file analyzer runs on this project only and not on pwiz-sharp's libraries.
+       IncludeAllContentForSelfExtract unpacks the whole bundle, managed and native, on first run,
+       so the vendor readers find their native libraries beside their assemblies as they do in a
+       folder install. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Quasar.Test" />
   </ItemGroup>
@@ -13,6 +25,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Quasar.Core\Quasar.Core.csproj" />
     <ProjectReference Include="..\Quasar.IO\Quasar.IO.csproj" />
+    <!-- The search and its FDR: SageSharp, and Osprey's Percolator in place of Sage's LDA. -->
+    <ProjectReference Include="..\Quasar.SageSharp\Quasar.SageSharp.csproj" />
+    <ProjectReference Include="..\..\Osprey\Osprey.FDR\Osprey.FDR.csproj" />
   </ItemGroup>
 
   <ItemGroup>

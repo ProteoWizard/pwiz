@@ -222,7 +222,7 @@ Each accepted cluster becomes one centroided MS2 spectrum whose peaks are its me
 
 ## Stage 5: Search with SageSharp
 
-The search is a .NET port of Sage's core (**SageSharp**, a project inside Quasar, named like CarafeSharp and BullseyeSharp), checked against Rust Sage with unit tests on its scoring functions rather than a full parity harness. Sage's LDA is not ported: its PSM features go to Osprey's Percolator (SVM or GBDT) instead.
+The search is a .NET port of Sage's core (**SageSharp**, a project inside Quasar, named like CarafeSharp and BullseyeSharp), checked against Rust Sage with unit tests on its scoring functions rather than a full parity harness. Sage's LDA is not ported: SageSharp includes the FDR step, giving its PSM features to Osprey's Percolator (SVM or GBDT, Stage 6). Quasar is one tool: it reads the vendor raw file directly, writes its pseudo-spectra as mzML, and SageSharp searches them in the same process; reading that mzML back is for tests and the Rust Sage comparison only.
 
 ### 5a. What to port
 
