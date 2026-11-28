@@ -102,6 +102,23 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(distinct > settings.MembershipThreshold, distinct.ToString(CultureInfo.InvariantCulture));
             Assert.IsTrue(moved > settings.MembershipThreshold, moved.ToString(CultureInfo.InvariantCulture));
 
+            // With the window's exposures, the null moves each point of the second template's anchors
+            // with the exposure of the scan it was counted in: the statistic of the copy's anchors alone
+            // (P's template still weighs the shared apex) moved by the null is that of the copy and the
+            // exposures moved by hand, and not that of the moved copy against the exposures left in place.
+            var exposure = rt.Select((_, i) => 0.5 + 0.1 * (i % 7)).ToArray();
+            var movedExposure = exposure.Select((s, i) => i >= shift ? exposure[i - shift] : s).ToArray();
+            var movedValues = values.Select(v => v.Select((_, i) => i >= shift ? v[i - shift] : 0.0).ToArray()).ToList();
+            var movedCopy = templates[1].Shape.WithModeAt(templates[1].Shape.Mode + shift * CYCLE_MINUTES);
+            double byNull = new TemplateGrouper(new WindowClusterer(settings, exposure), settings).JoinStatistic(rt, values,
+                Array.Empty<int>(), templates[0].Shape, 50.0, anchorsCopy, templates[1].Shape, 10.0, shift);
+            double byHand = new TemplateGrouper(new WindowClusterer(settings, movedExposure), settings).JoinStatistic(rt,
+                movedValues, Array.Empty<int>(), templates[0].Shape, 50.0, anchorsCopy, movedCopy, 10.0, 0);
+            double inPlace = new TemplateGrouper(new WindowClusterer(settings, exposure), settings).JoinStatistic(rt,
+                movedValues, Array.Empty<int>(), templates[0].Shape, 50.0, anchorsCopy, movedCopy, 10.0, 0);
+            Assert.AreEqual(byHand, byNull, 1e-9 * Math.Abs(byHand));
+            Assert.AreNotEqual(inPlace, byNull);
+
             // The groups: P's two templates as one, numbered from 7, at their weighted apex with both sets of
             // anchors and the two as its parts; Q and R kept as they were.
             var groups = grouper.Group(rt, values, traceIndex, templates, 7);

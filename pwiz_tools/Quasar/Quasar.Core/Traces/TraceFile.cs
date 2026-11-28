@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using System.IO;
 using pwiz.Quasar.Core.Clustering;
@@ -25,19 +26,25 @@ using pwiz.Quasar.Core.Clustering;
 namespace pwiz.Quasar.Core.Traces
 {
     /// <summary>
-    /// One window's Stage 1 output in a compact binary file: the scan times and every trace,
-    /// stored sparsely (only its non-zero points). Lets clustering be rerun, timed and tuned
-    /// without reading the run again.
+    /// One window's Stage 1 output in a compact binary file: the scan times and exposures and every
+    /// trace (ion rates), stored sparsely (only its non-zero points). Lets clustering be rerun, timed
+    /// and tuned without reading the run again. Version 2 (2026-11-28) added the exposures, which the
+    /// noise model needs once traces are rates; version 1 files held ions per scan and are not read.
     /// </summary>
     public static class TraceFile
     {
         private const uint MAGIC = 0x51545246; // "QTRF"
-        private const int VERSION = 1;
+        private const int VERSION = 2;
 
-        /// <summary>Writes a window's scan times and traces.</summary>
+        /// <summary>
+        /// Writes a window's scan times, each scan's exposure (injection time, s; parallel to
+        /// <paramref name="rt"/>) and its traces.
+        /// </summary>
         public static void Write(string path, double target, double lowerOffset, double upperOffset, double[] rt,
-            IReadOnlyList<Trace> traces)
+            double[] exposure, IReadOnlyList<Trace> traces)
         {
+            if (exposure.Length != rt.Length)
+                throw new ArgumentException($@"{exposure.Length} exposures for {rt.Length} scans", nameof(exposure));
             using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write))
             using (var writer = new BinaryWriter(stream))
             {
@@ -49,6 +56,8 @@ namespace pwiz.Quasar.Core.Traces
                 writer.Write(rt.Length);
                 foreach (double t in rt)
                     writer.Write(t);
+                foreach (double s in exposure)
+                    writer.Write(s);
                 writer.Write(traces.Count);
                 foreach (var trace in traces)
                 {
@@ -76,7 +85,8 @@ namespace pwiz.Quasar.Core.Traces
         }
 
         /// <summary>Reads what <see cref="Write"/> wrote.</summary>
-        public static (double Target, double LowerOffset, double UpperOffset, double[] Rt, List<Trace> Traces) Read(string path)
+        public static (double Target, double LowerOffset, double UpperOffset, double[] Rt, double[] Exposure, List<Trace> Traces)
+            Read(string path)
         {
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read))
             using (var reader = new BinaryReader(stream))
@@ -89,6 +99,9 @@ namespace pwiz.Quasar.Core.Traces
                 var rt = new double[reader.ReadInt32()];
                 for (int i = 0; i < rt.Length; i++)
                     rt[i] = reader.ReadDouble();
+                var exposure = new double[rt.Length];
+                for (int i = 0; i < exposure.Length; i++)
+                    exposure[i] = reader.ReadDouble();
                 int traceCount = reader.ReadInt32();
                 var traces = new List<Trace>(traceCount);
                 for (int t = 0; t < traceCount; t++)
@@ -114,7 +127,7 @@ namespace pwiz.Quasar.Core.Traces
                     traces.Add(new Trace(id, isAnchor, mz, charge, rt.Length, first, span));
                 }
 
-                return (target, lower, upper, rt, traces);
+                return (target, lower, upper, rt, exposure, traces);
             }
         }
     }

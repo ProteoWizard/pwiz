@@ -85,7 +85,7 @@ Stage 1 turns one DIA run into a set of MS2 traces per isolation window, each ta
 1. **Anchor traces** come from MS2 Kronik features: one trace per feature, its points the feature's envelope intensities scan by scan. Each anchor carries a monoisotopic mass and charge, so its m/z in the pseudo-spectrum is the singly charged monoisotopic m/z. This is the deconvolution.
 2. **Centroid traces** come from every remaining MS2 centroid (singly charged fragments with no resolvable envelope, y1 and y2 ions, immonium ions). Peaks are linked across scans at a ppm tolerance (default 10 ppm, Kronik's), allowing one missed scan, as Kronik links envelopes. Isotope peaks already inside an anchor's envelope are removed so a fragment is not counted twice.
 3. Every trace is put on the window's full scan axis with zeros where it is absent, which is what `CwtPeakDetector` expects (equal-length XICs).
-4. Every point also carries its ion count, for the noise model (Stage 2b).
+4. Every point is an ion rate, ions per second (intensity / α), and each scan carries its exposure, its injection time in seconds, so the noise model (Stage 2b) knows the ions behind every point (rate x exposure). Every spectrum has its own injection time on every instrument; counting ions per scan, as Quasar did until 2026-11-28, stamped it on every profile (on Astral run 55 the MS2 injection time ranges 0.085 to 6.3 ms, a median within-window CV of 32%, and a bright eluting peptide shortens it for the whole window). A scan without an injection time keeps its intensities as they are, with exposure 1.
 
 **Size.** An Astral run has thousands of envelopes per scan. To keep this tractable, traces shorter than 3 scans or below a per-window intensity floor (a quantile of the window's centroid intensities, default the 20th) are dropped before Stage 2. The floor is a setting, because the low-abundance tail is where the unassigned peptides are likely to be.
 
@@ -103,7 +103,7 @@ When Osprey has searched the run, start from its peak width (see Running with Os
 
 Every point gets a variance, so the fits in Stages 2 and 3 can weight their points and decide membership by how well a model explains the data, instead of by fixed correlation thresholds.
 
-On HRAM data, intensities are converted to ion counts with Glimpse's ion conversion (intensity × injection time / 1000, divided by the analyzer's α). A point's variance is its expected count (counting noise) plus a baseline term measured per window from the trace values outside peaks. The model is checked on the data: after weighting, the residuals of good fits should have about unit variance, and if they do not, the variance is scaled per run. Where the ion conversion is not available, as on unit-resolution data, the variance comes from a measured noise level (see Unit resolution data).
+On HRAM data, intensities are converted with Glimpse's ion conversion (intensity × injection time / 1000, divided by the analyzer's α), split in two: intensity / α is the point's value, an ion rate, and the scan's injection time in seconds, its exposure s, turns the rate into the ions counted. A point's variance is the variance of that count, its expected count (counting noise) plus a baseline term, in rate units: (g x expected rate x s + b) / s^2, so a point from a short injection weighs less than the same rate counted for longer. The baseline term is to be measured per window from the trace values outside peaks. The model is checked on the data: after weighting, the residuals of good fits should have about unit variance, and if they do not, the variance is scaled per run. Where the ion conversion is not available, as on unit-resolution data, the variance comes from a measured noise level (see Unit resolution data).
 
 The test this supports degrades the way it should. A weak fragment with few ions needs a cleaner match to join a cluster than a strong one does, but it is not rejected just because a Pearson correlation over five noisy points came out at 0.7. The low-abundance range is where the unassigned peptides are likely to be, so this matters more here than in a peptide-centric search.
 
@@ -181,7 +181,7 @@ A cluster goes on to the pseudo-spectrum when it has at least 1 anchor member an
 
 **Boundaries.** Each accepted cluster's member traces go to `CwtPeakDetector.DetectConsensusPeaks` unchanged: scale from the members' median FWHM, Mexican hat convolution, pointwise median across members, zero-crossing ±2σ boundaries with the 5% valley guard. For a shared member, the trace passed is the member's data minus the other clusters' fitted parts, so a co-eluting peptide's share does not move the boundaries. Only the consensus peak whose apex is within 0.5 FWHM of the template's mode is kept. These are the boundaries written to the blib and used by Skyline.
 
-**Areas.** A member's area is its amplitude aₖ from the window fit, in intensity × minutes (the template has unit area on the minutes axis). For a member explained by one template only, the area is checked against the Consensus EMG integrator's robust amplitude: the median of y/g over the points where the template is at least 5% of its peak, which held to about 0% deviation with 2 of 6 transitions interfered in datum's tests. When the two disagree by more than a tolerance, the robust amplitude is used and the member is flagged, since that usually means interference that no template models. These areas are the pseudo-spectrum's intensities.
+**Intensities.** A member's amplitude aₖ from the window fit is in ion rate × minutes (the template has unit area on the minutes axis). The cluster reports each member as an ion rate: its signal at the template's apex in ions per second, aₖ times the template's height at its mode. Members of one cluster share its template, so their rates stand in the ratios of their amplitudes. No intensity is reported as ions: the ions a scan actually counts are rate × injection time, and they enter only the noise model. For a member explained by one template only, the area is checked against the Consensus EMG integrator's robust amplitude: the median of y/g over the points where the template is at least 5% of its peak, which held to about 0% deviation with 2 of 6 transitions interfered in datum's tests. When the two disagree by more than a tolerance, the robust amplitude is used and the member is flagged, since that usually means interference that no template models. These apex rates are the pseudo-spectrum's intensities.
 
 ### 3f. Precursor candidates
 
@@ -207,7 +207,7 @@ Each accepted cluster becomes one centroided MS2 spectrum whose peaks are its me
 
 - Anchor member: m/z = (mono\_mass + 1.007276) for its Hardklor mass, whatever its observed charge. Its area is the whole envelope's area, so isotopes are already folded in.
 - Centroid member: its observed m/z (intensity-weighted mean over the boundaries); charge unknown, written as observed.
-- Intensity: the member's area from Stage 3e, in intensity × minutes. An `--units ions` option uses Glimpse's ion conversion (intensity × injection time / 1000, divided by the analyzer's α) so areas compare across instruments.
+- Intensity: the member's apex rate from Stage 3e, in ions per second, so intensities compare across scans, runs and instruments whatever their injection times. This replaced the planned `--units ions` option on 2026-11-28; it was never built.
 
 **Spectrum metadata** (mzML, PSI-MS terms where they exist, userParams otherwise):
 
@@ -417,7 +417,7 @@ Every stage writes a file next to the input with a validity stamp, as Osprey's t
 | File | Written by | One row or record per | Key contents |
 | --- | --- | --- | --- |
 | `<stem>.hk` | Glimpse (or Quasar, the same code) | Isotope envelope | scan, rt, series, mono\_mass, charge, intensity, feature (Format 2, as now) |
-| `<stem>.traces.parquet` | Stage 1 | Trace point | window, trace id, kind (anchor or centroid), m/z, charge, scan, intensity, ion count |
+| `<stem>.traces.parquet` | Stage 1 | Trace point | window, trace id, kind (anchor or centroid), m/z, charge, scan, intensity, ion rate, scan exposure |
 | `<stem>.templates.parquet` | Stage 2 (and the 3c residual pass) | Template | window, template id, μ, σ, τ, scan range, anchor members, source (new, residual pass, or known from Osprey) |
 | `<stem>.clusters.parquet` | Stages 3 and 4 | Cluster member | cluster id, template id, trace id, anchor flag, amplitude, shared fraction, area, likelihood-ratio statistic, robust-area flag; cluster apex and median CWT bounds |
 | `<stem>.quasar.mzML` | Stage 4 | Cluster | The pseudo-spectrum (Stage 4 table) |

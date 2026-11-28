@@ -104,7 +104,7 @@ namespace pwiz.Quasar.Core.Clustering
                 if (signal.Count >= 2)
                 {
                     var (start, end) = clusterer.Segment(initial, rt);
-                    shape = PooledEmgFit.Fit(rt, signal, start, end, settings.Noise, settings.Prior, initial)?.Shape;
+                    shape = PooledEmgFit.Fit(rt, signal, start, end, clusterer.Noise, settings.Prior, initial)?.Shape;
                 }
 
                 shapes.Add(shape ?? initial);

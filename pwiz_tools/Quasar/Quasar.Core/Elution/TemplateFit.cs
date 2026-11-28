@@ -35,7 +35,9 @@ namespace pwiz.Quasar.Core.Elution
     /// <remarks>
     /// The variances come from the fit itself, not from the observed values, which would give low
     /// points too much weight: a first pass weights by the observed values, a second by the
-    /// first pass's fitted values.
+    /// first pass's fitted values. Each point's variance is the noise model's at its own scan
+    /// (<see cref="NoiseModel.Variance(double,int)"/>), so a model with the axis's exposures weights
+    /// ion rates by the ions each scan counted.
     /// </remarks>
     public static class TemplateFit
     {
@@ -120,10 +122,10 @@ namespace pwiz.Quasar.Core.Elution
             var columns = new double[templateCount + 2][];
             Array.Copy(templateColumns, columns, templateCount);
             AddBaselineColumns(rt, start, n, columns, templateCount);
-            var weights = obs.Select((v, i) => 1.0 / noise.Variance(v + offset[i])).ToArray();
+            var weights = obs.Select((v, i) => 1.0 / noise.Variance(v + offset[i], start + i)).ToArray();
             double[] coefficients = NonNegativeLeastSquares.Solve(columns, obs, weights);
             var fitted = Evaluate(columns, coefficients);
-            weights = fitted.Select((v, i) => 1.0 / noise.Variance(v + offset[i])).ToArray();
+            weights = fitted.Select((v, i) => 1.0 / noise.Variance(v + offset[i], start + i)).ToArray();
             coefficients = NonNegativeLeastSquares.Solve(columns, obs, weights);
             fitted = Evaluate(columns, coefficients);
             double chiSquare = NonNegativeLeastSquares.WeightedSumOfSquares(columns, obs, weights, coefficients);

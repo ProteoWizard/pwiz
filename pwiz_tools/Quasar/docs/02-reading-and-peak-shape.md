@@ -7,7 +7,7 @@
 
 Before any trace is built, Quasar reads the run's MS2 spectra window by window, decides whether
 the MS2 analyzer resolves isotopes (HRAM) or not (unit resolution), converts intensities to ion
-counts, and measures the run's typical peak: its width at half height and the time between two
+rates (ions per second) with each scan's exposure for its ion count, and measures the run's typical peak: its width at half height and the time between two
 scans of one window. That one measurement sets the scale of everything downstream: the Mexican hat
 scale that finds anchor peaks, the provisional template shape, the apex tolerance for grouping,
 and the prior that keeps weak template fits from collapsing.
@@ -76,21 +76,43 @@ the clustering settings:
 | A trace's points inside a template | 3 | 2 | `DEFAULT_MIN_MEMBER_POINTS_UNIT_RESOLUTION` |
 | Precursor tiers | 1 and 2 | none | `QuasarPipeline.Run` |
 
-## Step 3: Ion counts
+## Step 3: Ion rates and exposures
 
-Every intensity is converted to ions as Glimpse converts it (`IonCalibration`,
-`Quasar.Features/Data/IonCalibration.cs`):
+Glimpse converts an intensity to the ions a scan counted (Hsu et al., J. Proteome Res. 2025, 24,
+5742):
 
 ```text
 ions = intensity x injection time (ms) / 1000 / alpha
 ```
 
-alpha is the signal per ion of the scan's analyzer on the instrument model (Hsu et al.,
-J. Proteome Res. 2025, 24, 5742, Table 1): 1.53 for the Orbitrap Astral's Astral analyzer, 1.31
-on the Astral Zoom, about 10 to 15 for Orbitraps, 0.97 for the Stellar's ion trap. An unknown model
-uses alpha 1 (Skyline's uncalibrated ions). A scan without an injection time keeps its
-intensities (ions per intensity 1.0) and is counted in the log line "Scans without injection
-time"; no ion count is guessed. Traces, templates, fits and pseudo-spectrum areas are all in ions.
+alpha is the signal per ion of the scan's analyzer on the instrument model (Table 1 of the paper):
+1.53 for the Orbitrap Astral's Astral analyzer, 1.31 on the Astral Zoom, about 10 to 15 for
+Orbitraps, 0.97 for the Stellar's ion trap. An unknown model uses alpha 1 (Skyline's uncalibrated
+ions).
+
+Since 2026-11-28 Quasar splits that conversion in two (`IonCalibration.Conversion`,
+`Quasar.Features/Data/IonCalibration.cs`; carried by each `WindowScan` as `RatePerIntensity` and
+`Exposure`, `Quasar.Core/Traces/WindowScan.cs`):
+
+```text
+rate (ions/s) = intensity / alpha                  RatePerIntensity = 1 / alpha
+exposure s    = injection time (ms) / 1000         the scan's counting time
+ions counted  = rate x s
+```
+
+Every trace value is a rate, and the exposure goes with the scan to the noise model (Step 5).
+Every spectrum has its own injection time on every instrument, and counting per scan stamped it on
+every profile: on Astral run 55 the MS2 injection time ranges 0.085 to 6.3 ms with a median
+within-window CV of 32%, and a bright eluting peptide shortens it for the whole window, which
+flattened peak tops and made unrelated traces co-vary. Rates are comparable from scan to scan;
+the ion count only sets how much each point is trusted.
+
+A scan without an injection time keeps today's behavior exactly: rate per intensity 1 and exposure
+1, so its values are its intensities and its variance is the model without exposures. It is counted
+in the log line "Scans without injection time"; no ion count is guessed. Traces, templates and
+fits are in ion rates, and a cluster reports each member as its apex rate in ions per second
+([05](05-boundaries-areas-and-pseudo-spectra.md#areas)); ion counts appear only in the noise model. Hardklor still searches each scan's raw
+intensities ([03](03-hardklor-features-and-traces.md)); only the envelopes it finds are converted.
 
 ## Step 4: The run's peak shape
 
@@ -134,14 +156,23 @@ tau over sigma is a fixed 0.5, not measured. The prior's log spread of 0.4 is ab
 ## Step 5: The noise model
 
 **Status: Quasar.exe with fixed values; estimating it from data is Planned.** Each point's variance
-is its expected ion count plus a baseline term (`NoiseModel`, `Quasar.Core/Elution/NoiseModel.cs`):
+is the counting variance of the ions its scan counted plus a baseline term, in rate units
+(`NoiseModel`, `Quasar.Core/Elution/NoiseModel.cs`, 2026-11-28):
 
 ```text
-variance(expected) = intensityPerIon x max(0, expected) + baselineVariance
+variance(expected rate, scan j) = (g x max(0, expected) x s_j + b) / s_j^2
 ```
 
-Quasar.exe uses `new NoiseModel(1.0, 1.0)`: traces are already in ions, so the counting term is
-the expected count itself, and the baseline variance is 1 ion squared. The spec's per-window
+with s_j the scan's exposure (Step 3), g the intensity per ion and b the baseline variance in ions
+squared. The numerator is the variance of the count, rate x s_j; dividing by s_j^2 puts it in rate
+units, so a point from a short injection is trusted less than the same rate counted for longer.
+With s = 1 this is exactly the model before rates, `g x max(0, expected) + b`.
+
+Quasar.exe uses `new NoiseModel(1.0, 1.0)`: g = 1 intensity per ion, since the count is in ions,
+and b = 1 ion squared, both per run and shared by every window. The exposures belong to one scan
+axis: `NoiseModel.WithExposure` gives the model for an axis, `WindowClusterer` builds one per window
+from the window's scans (its `Noise`), and the precursor tier's MS1 tests get one built from the MS1
+scans' exposures ([04](04-clustering.md#how-exposures-reach-every-fit)). The spec's per-window
 baseline measured outside peaks and the per-run scaling to unit weighted residual variance
 ([2b](00-spec.md#2b-noise-model)) are not implemented; `NoiseModel.Scaled` exists for the latter.
 On unit-resolution data the counting model is used too, since Glimpse's table covers the Stellar
@@ -158,7 +189,9 @@ On unit-resolution data the counting model is used too, since Glimpse's table co
 | Stellar run 21 shape (r11) | FWHM 2.84 s at 1.84 s per window scan | TODO, 2026-11-27 |
 | Runs too small to measure | `MeasureRunShape` crashed on runs with one scan per window and with no MS2 window; fixed 2026-11-27 with the fallback and an explicit error | `PipelineEndToEndTest`, `PipelineHelpersTest` |
 | Analyzer naming | Astral read as `other` until 2026-11-27 | `FileIoRunReaderTest` |
-| Ion conversion | the alpha table and the no-injection-time rule | `FileIoIonCalibrationTest` |
+| Ion conversion | the alpha table, rate per intensity 1 / alpha with exposure injection time / 1000 (their product Glimpse's ions per intensity), and the no-injection-time rule (1, 1) | `FileIoIonCalibrationTest` |
+| Noise model with exposures (2026-11-28) | (g x rate x s + b) / s^2 per scan; exposure 1 is the model without exposures; scaling keeps the exposures | `CoreSolverTest.TestNoiseModel` |
+| Rates under random injection times (2026-11-28) | 400 runs of a 200,000-ion fragment, each scan's injection time random in 1 to 20 ms: the rate trace's fitted area x 60 is the fragment's ions within 2% and its weighted residuals have unit variance within 0.2; ignoring the exposures misjudges the variance over 100-fold; the same counts kept per scan scatter more than 5 times as much (36% against 3% in a prototype); without injection times fits are bit-identical to the model without exposures | `CoreIonRateTest` |
 
 ## Known limitations and open items
 

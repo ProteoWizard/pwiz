@@ -51,6 +51,10 @@ namespace pwiz.Quasar.Core.Clustering
         private readonly WindowClusterSettings _settings;
         private readonly EmgShape _typicalShape;
 
+        /// <summary>The window's noise model with its exposures moved <see cref="_shiftedBy"/> scans later, for the null.</summary>
+        private NoiseModel _shiftedNoise;
+        private int _shiftedBy;
+
         public TemplateGrouper(WindowClusterer clusterer, WindowClusterSettings settings)
         {
             _clusterer = clusterer;
@@ -162,7 +166,8 @@ namespace pwiz.Quasar.Core.Clustering
         /// at the pair's amplitude-weighted apex fits both templates' anchors than each template fits its own,
         /// over the union of the three profiles' segments, divided by the separate fits' chi-square per degree
         /// of freedom when that exceeds 1. The second template and its anchors are first moved
-        /// <paramref name="shiftScans"/> scans later, for the null.
+        /// <paramref name="shiftScans"/> scans later, for the null; each moved point keeps the
+        /// exposure of the scan it was measured in.
         /// </summary>
         internal double JoinStatistic(double[] rt, IReadOnlyList<double[]> values, int[] anchorsA, EmgShape shapeA,
             double weightA, int[] anchorsB, EmgShape shapeB, double weightB, int shiftScans)
@@ -186,18 +191,20 @@ namespace pwiz.Quasar.Core.Clustering
             double separate = 0.0;
             double together = 0.0;
             int freedom = 0;
+            var noise = _clusterer.Noise;
             foreach (int t in anchorsA)
             {
-                separate += ChiSquare(rt, values[t], start, end, shapeA);
-                together += ChiSquare(rt, values[t], start, end, shared);
+                separate += ChiSquare(rt, values[t], start, end, shapeA, noise);
+                together += ChiSquare(rt, values[t], start, end, shared, noise);
                 freedom += n - 3;
             }
 
+            var noiseB = ShiftedNoise(shiftScans);
             foreach (int t in anchorsB)
             {
                 var shifted = Shift(values[t], shiftScans);
-                separate += ChiSquare(rt, shifted, start, end, shapeB);
-                together += ChiSquare(rt, shifted, start, end, shared);
+                separate += ChiSquare(rt, shifted, start, end, shapeB, noiseB);
+                together += ChiSquare(rt, shifted, start, end, shared, noiseB);
                 freedom += n - 3;
             }
 
@@ -221,16 +228,39 @@ namespace pwiz.Quasar.Core.Clustering
             double strength = 0.0;
             foreach (int t in anchors)
             {
-                var fit = TemplateFit.Fit(rt, values[t], start, end, new[] { shape }, _settings.Noise, null, 0);
+                var fit = TemplateFit.Fit(rt, values[t], start, end, new[] { shape }, _clusterer.Noise, null, 0);
                 strength += Math.Max(0.0, fit.Amplitudes[0]);
             }
 
             return strength;
         }
 
-        private double ChiSquare(double[] rt, double[] values, int start, int end, EmgShape shape)
+        private static double ChiSquare(double[] rt, double[] values, int start, int end, EmgShape shape, NoiseModel noise)
         {
-            return TemplateFit.Fit(rt, values, start, end, new[] { shape }, _settings.Noise, null, 0).ChiSquare;
+            return TemplateFit.Fit(rt, values, start, end, new[] { shape }, noise, null, 0).ChiSquare;
+        }
+
+        /// <summary>
+        /// The window's noise model for traces moved <paramref name="scans"/> scans later
+        /// (<see cref="Shift"/>): the point now at scan i was counted at scan i - scans, so it keeps
+        /// that scan's exposure; a scan nothing moves into keeps its own.
+        /// </summary>
+        private NoiseModel ShiftedNoise(int scans)
+        {
+            var noise = _clusterer.Noise;
+            var exposure = noise.Exposure;
+            if (scans == 0 || exposure == null)
+                return noise;
+            if (_shiftedNoise == null || _shiftedBy != scans)
+            {
+                var shifted = new double[exposure.Count];
+                for (int i = 0; i < shifted.Length; i++)
+                    shifted[i] = i - scans >= 0 && i - scans < shifted.Length ? exposure[i - scans] : exposure[i];
+                _shiftedNoise = noise.WithExposure(shifted);
+                _shiftedBy = scans;
+            }
+
+            return _shiftedNoise;
         }
 
         /// <summary>The trace moved <paramref name="scans"/> scans later; zero where nothing moves in.</summary>

@@ -205,6 +205,19 @@ namespace pwiz.Quasar.Test
             for (int j = 0; j < 3; j++)
                 Assert.AreEqual(plain[j], scaled[j], 1e-12);
 
+            // Nor does it change which columns are told apart: two columns 1e-3 from collinear are
+            // resolved at weights of 1 and at weights of 1e-10 alike (ion-rate weights are smaller than
+            // count weights by the squared exposure), though the second's Gram pivot is then about
+            // 4e-16, under the dense solver's absolute threshold, unless the weights are normalized.
+            var near = new[] { new[] { 1.0, 2.0, 3.0, 4.0 }, new[] { 1.001, 1.999, 3.001, 3.999 } };
+            var mixture = near[0].Select((v, i) => 2.0 * v + 3.0 * near[1][i]).ToArray();
+            foreach (double weight in new[] { 1.0, 1e-10, 1e-14 })
+            {
+                var resolved = NonNegativeLeastSquares.Solve(near, mixture, Enumerable.Repeat(weight, 4).ToArray());
+                Assert.AreEqual(2.0, resolved[0], 1e-6, @"weight " + weight);
+                Assert.AreEqual(3.0, resolved[1], 1e-6, @"weight " + weight);
+            }
+
             // A column that is twice another: the data is fitted exactly through either.
             var single = new[] { 1.0, 2.0, 3.0, 2.0, 1.0 };
             var doubled = new[] { single, single.Select(v => 2.0 * v).ToArray() };
@@ -249,6 +262,30 @@ namespace pwiz.Quasar.Test
             foreach (double bad in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity })
                 Assert.ThrowsException<ArgumentOutOfRangeException>(() => new NoiseModel(1.0, bad));
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => noise.Scaled(0.0));
+
+            // With exposures (each scan's injection time, s), a point is an ion rate whose scan
+            // counted rate x s ions: var = (g * rate * s + b) / s^2 at that scan. A rate of 1000 ions/s
+            // over 4 ms is 4 ions, variance 2.5 * 4 + 4 = 14 ions^2, 14 / 0.004^2 in rate units. An
+            // exposure of 1 is the model without exposures, which ignores the scan.
+            var exposure = new[] { 1.0, 0.004, 0.25, 2.0 };
+            var exposed = noise.WithExposure(exposure);
+            Assert.IsNull(noise.Exposure);
+            CollectionAssert.AreEqual(exposure, exposed.Exposure.ToArray());
+            Assert.AreEqual(2.5, exposed.IntensityPerIon);
+            Assert.AreEqual(4.0, exposed.BaselineVariance);
+            Assert.AreEqual(noise.Variance(10.0), exposed.Variance(10.0, 0), 1e-12);
+            Assert.AreEqual(14.0 / (0.004 * 0.004), exposed.Variance(1000.0, 1), 1e-6);
+            Assert.AreEqual(4.0 / (0.25 * 0.25), exposed.Variance(-3.0, 2), 1e-12);
+            Assert.AreEqual((2.5 * 10.0 * 2.0 + 4.0) / 4.0, exposed.Variance(10.0, 3), 1e-12);
+            Assert.AreEqual(noise.Variance(10.0), noise.Variance(10.0, 3));
+
+            // Scaling keeps the exposures; null removes them; an exposure must be positive and finite.
+            var scaledExposed = exposed.Scaled(3.0);
+            CollectionAssert.AreEqual(exposure, scaledExposed.Exposure.ToArray());
+            Assert.AreEqual(3.0 * exposed.Variance(1000.0, 1), scaledExposed.Variance(1000.0, 1), 1e-9 * scaledExposed.Variance(1000.0, 1));
+            Assert.IsNull(exposed.WithExposure(null).Exposure);
+            foreach (double bad in new[] { 0.0, -1.0, double.NaN, double.PositiveInfinity })
+                Assert.ThrowsException<ArgumentOutOfRangeException>(() => noise.WithExposure(new[] { 1.0, bad }));
         }
 
         /// <summary>Rosenbrock's function as two residuals, minimum zero at (1, 1).</summary>

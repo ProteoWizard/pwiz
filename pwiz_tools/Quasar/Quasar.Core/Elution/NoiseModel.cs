@@ -19,18 +19,35 @@
  */
 
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace pwiz.Quasar.Core.Elution
 {
     /// <summary>
     /// The variance of one trace point, from counting statistics plus a baseline term. If a point's
     /// intensity is g times an ion count N with N Poisson, its variance is g^2 E[N] = g * E[intensity],
-    /// where g is the intensity per ion (from Glimpse's ion conversion on HRAM data). The baseline
-    /// variance covers what counting does not: electronic noise and unresolved chemical background.
+    /// where g is the intensity per ion (1 for values already in ions). The baseline variance covers
+    /// what counting does not: electronic noise and unresolved chemical background.
     /// </summary>
+    /// <remarks>
+    /// Quasar's traces are ion rates (ions per second), and each scan counts its ions over its own
+    /// injection time, its exposure s. A model with exposures (<see cref="WithExposure"/>) applies the
+    /// counting model to the scan's count, rate x s, and converts back to rate units:
+    /// var(rate) = (g * E[rate] * s + b) / s^2. With every exposure 1 this is the model without
+    /// exposures. The per-run part (g, b) is shared by every window; the exposures belong to one
+    /// scan axis, so each window (and the MS1 scans) gets its own model from <see cref="WithExposure"/>.
+    /// </remarks>
     public sealed class NoiseModel
     {
+        private readonly double[] _exposure;
+
         public NoiseModel(double intensityPerIon, double baselineVariance)
+            : this(intensityPerIon, baselineVariance, null)
+        {
+        }
+
+        private NoiseModel(double intensityPerIon, double baselineVariance, double[] exposure)
         {
             if (!(intensityPerIon >= 0.0) || double.IsInfinity(intensityPerIon))
                 throw new ArgumentOutOfRangeException(nameof(intensityPerIon));
@@ -38,18 +55,47 @@ namespace pwiz.Quasar.Core.Elution
                 throw new ArgumentOutOfRangeException(nameof(baselineVariance));
             IntensityPerIon = intensityPerIon;
             BaselineVariance = baselineVariance;
+            _exposure = exposure;
         }
 
-        /// <summary>Intensity units per detected ion.</summary>
+        /// <summary>Intensity units per detected ion: 1 for values in ions (or ion rates with exposures).</summary>
         public double IntensityPerIon { get; }
 
-        /// <summary>Variance of a point with no signal, in intensity units squared. Always positive.</summary>
+        /// <summary>Variance of a count with no signal, in intensity units squared (ions squared). Always positive.</summary>
         public double BaselineVariance { get; }
 
-        /// <summary>The variance of a point whose expected intensity is <paramref name="expected"/>.</summary>
+        /// <summary>Each scan's exposure (injection time, s) on the axis this model serves, or null when it has none.</summary>
+        public IReadOnlyList<double> Exposure => _exposure;
+
+        /// <summary>
+        /// This model for the scan axis whose scans have <paramref name="exposure"/>: each scan's
+        /// injection time in seconds (1 for a scan without one). Null gives the model without exposures.
+        /// </summary>
+        public NoiseModel WithExposure(double[] exposure)
+        {
+            if (exposure != null && !exposure.All(s => s > 0.0 && !double.IsInfinity(s)))
+                throw new ArgumentOutOfRangeException(nameof(exposure));
+            return new NoiseModel(IntensityPerIon, BaselineVariance, exposure);
+        }
+
+        /// <summary>The variance of a point whose expected value is <paramref name="expected"/>, with exposure 1.</summary>
         public double Variance(double expected)
         {
             return IntensityPerIon * Math.Max(0.0, expected) + BaselineVariance;
+        }
+
+        /// <summary>
+        /// The variance of the point at <paramref name="scan"/> whose expected value (a rate) is
+        /// <paramref name="expected"/>: (g * expected * s + b) / s^2 with s the scan's exposure, the
+        /// counting variance of the ions it counted in rate units. Without exposures, as
+        /// <see cref="Variance(double)"/>.
+        /// </summary>
+        public double Variance(double expected, int scan)
+        {
+            if (_exposure == null)
+                return Variance(expected);
+            double s = _exposure[scan];
+            return (IntensityPerIon * Math.Max(0.0, expected) * s + BaselineVariance) / (s * s);
         }
 
         /// <summary>
@@ -58,12 +104,12 @@ namespace pwiz.Quasar.Core.Elution
         /// </summary>
         public NoiseModel Scaled(double factor)
         {
-            return new NoiseModel(IntensityPerIon * factor, BaselineVariance * factor);
+            return new NoiseModel(IntensityPerIon * factor, BaselineVariance * factor, _exposure);
         }
 
         public override string ToString()
         {
-            return $@"Noise[perIon={IntensityPerIon}, baselineVar={BaselineVariance}]";
+            return $@"Noise[perIon={IntensityPerIon}, baselineVar={BaselineVariance}, exposures={_exposure?.Length ?? 0}]";
         }
     }
 }

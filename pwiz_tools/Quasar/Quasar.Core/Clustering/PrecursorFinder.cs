@@ -59,16 +59,17 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>
         /// The tier 1 candidates of <paramref name="cluster"/>, found with its template and the templates it
         /// was grouped from (<see cref="ElutionTemplate.Parts"/>), the same envelope once: the MS1
-        /// centroid traces (<paramref name="ms1Traces"/>, on the MS1 scan axis
+        /// centroid traces (<paramref name="ms1Traces"/>, ion rates on the MS1 scan axis
         /// <paramref name="ms1Rt"/>) that peak with a template and that it explains (the Stage 3b
-        /// test), grouped into isotope series by their spacing, which gives the charge. A series
+        /// test, weighted by <paramref name="ms1Noise"/>, the run's noise model with the MS1 scans'
+        /// own exposures), grouped into isotope series by their spacing, which gives the charge. A series
         /// whose envelope reaches into the isolation window [<paramref name="low"/>,
         /// <paramref name="high"/>] is a candidate at its lowest peak. Finding the envelopes
         /// first, with Hardklor and Kronik on the MS1 scans, found the envelope of only 91 of
         /// Osprey's 205 precursors in an Astral window, and a Kronik feature peaking within the
         /// apex tolerance for 9.
         /// </summary>
-        public static IReadOnlyList<PrecursorCandidate> FromMs1(Cluster cluster, double[] ms1Rt,
+        public static IReadOnlyList<PrecursorCandidate> FromMs1(Cluster cluster, double[] ms1Rt, NoiseModel ms1Noise,
             IReadOnlyList<Trace> ms1Traces, double low, double high, WindowClusterer clusterer,
             WindowClusterSettings settings)
         {
@@ -77,7 +78,7 @@ namespace pwiz.Quasar.Core.Clustering
             var candidates = new List<PrecursorCandidate>();
             foreach (var template in new[] { cluster.Template }.Concat(cluster.Template.Parts))
             {
-                foreach (var candidate in FromMs1(template.Shape, ms1Rt, ms1Traces, low, high, clusterer, settings))
+                foreach (var candidate in FromMs1(template.Shape, ms1Rt, ms1Noise, ms1Traces, low, high, clusterer, settings))
                 {
                     if (!candidates.Any(c => c.Charge == candidate.Charge &&
                                              Math.Abs(c.Mz - candidate.Mz) <= candidate.Mz * ISOTOPE_PPM * 1e-6))
@@ -91,8 +92,8 @@ namespace pwiz.Quasar.Core.Clustering
         }
 
         /// <summary>The tier 1 candidates that peak with <paramref name="shape"/> and that it explains.</summary>
-        private static List<PrecursorCandidate> FromMs1(EmgShape shape, double[] ms1Rt, IReadOnlyList<Trace> ms1Traces,
-            double low, double high, WindowClusterer clusterer, WindowClusterSettings settings)
+        private static List<PrecursorCandidate> FromMs1(EmgShape shape, double[] ms1Rt, NoiseModel ms1Noise,
+            IReadOnlyList<Trace> ms1Traces, double low, double high, WindowClusterer clusterer, WindowClusterSettings settings)
         {
             var (start, end) = clusterer.Segment(shape, ms1Rt);
             var explained = new List<double>();
@@ -110,7 +111,7 @@ namespace pwiz.Quasar.Core.Clustering
                 if (apex < 0 || Math.Abs(ms1Rt[apex] - shape.Mode) > settings.ApexTolerance)
                     continue;
 
-                var fit = TemplateFit.Fit(ms1Rt, trace.Dense(), start, end, new[] { shape }, settings.Noise);
+                var fit = TemplateFit.Fit(ms1Rt, trace.Dense(), start, end, new[] { shape }, ms1Noise);
                 if (fit.IsMember(0, settings.MembershipThreshold, settings.MinSupportPoints))
                     explained.Add(trace.Mz);
             }

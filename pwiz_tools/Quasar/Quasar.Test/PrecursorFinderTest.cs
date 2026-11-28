@@ -66,10 +66,20 @@ namespace pwiz.Quasar.Test
                     new[] { Centroid(ref id, 646.20, SHAPE, ms1Rt) }               // co-eluting, no isotope partner
                 }
                 .SelectMany(t => t).ToList();
-            var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Traces, LOW, HIGH, clusterer, settings);
+            var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, settings.Noise, ms1Traces, LOW, HIGH, clusterer, settings);
             CollectionAssert.AreEqual(new[] { (643.00, 2), (644.10, 3), (645.00, 2) },
                 tier1.Select(c => (Math.Round(c.Mz, 6), c.Charge)).ToArray());
             Assert.IsTrue(tier1.All(c => c.Tier == PrecursorFinder.TIER_MS1));
+
+            // The MS1 tests count the ions behind each rate with the MS1 scans' own exposures: at
+            // 0.1 ms the same rates are under an ion per scan, and no profile is told from noise;
+            // exposures of 1 s are the model without exposures.
+            var shortScans = settings.Noise.WithExposure(ms1Rt.Select(_ => 1e-4).ToArray());
+            Assert.AreEqual(0, PrecursorFinder.FromMs1(cluster, ms1Rt, shortScans, ms1Traces, LOW, HIGH, clusterer, settings).Count);
+            var secondScans = settings.Noise.WithExposure(ms1Rt.Select(_ => 1.0).ToArray());
+            CollectionAssert.AreEqual(tier1.Select(c => (c.Mz, c.Charge)).ToArray(),
+                PrecursorFinder.FromMs1(cluster, ms1Rt, secondScans, ms1Traces, LOW, HIGH, clusterer, settings)
+                    .Select(c => (c.Mz, c.Charge)).ToArray());
 
             // A group's template also tests the templates it was grouped from: one of them 10 s later
             // adds the envelope peaking then, after the group's own, and a copy of the group's shape adds
@@ -81,7 +91,7 @@ namespace pwiz.Quasar.Test
             };
             var group = new Cluster(new ElutionTemplate(0, SHAPE, new[] { 10, 13, 14 }, TemplateSource.anchors, parts),
                 cluster.Members, ClusterRejection.none);
-            var groupTier1 = PrecursorFinder.FromMs1(group, ms1Rt, ms1Traces, LOW, HIGH, clusterer, settings);
+            var groupTier1 = PrecursorFinder.FromMs1(group, ms1Rt, settings.Noise, ms1Traces, LOW, HIGH, clusterer, settings);
             CollectionAssert.AreEqual(new[] { (643.00, 2), (644.10, 3), (645.00, 2), (645.80, 2) },
                 groupTier1.Select(c => (Math.Round(c.Mz, 6), c.Charge)).ToArray());
             Assert.AreEqual(0, cluster.Template.Parts.Count);

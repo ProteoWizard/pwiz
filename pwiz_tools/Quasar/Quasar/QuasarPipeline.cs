@@ -212,9 +212,11 @@ namespace pwiz.Quasar
             string stem = Path.GetFileNameWithoutExtension(_settings.InputPath);
             var known = ReadKnownPrecursors(stem);
 
-            // Unit-resolution MS1 has no isotope envelopes for the precursor tiers.
+            // Unit-resolution MS1 has no isotope envelopes for the precursor tiers. The MS1 tests
+            // weight the MS1 traces by the MS1 scans' own exposures.
             var ms1 = _settings.TracesOnly || unit ? new List<WindowScan>() : BuildMs1Scans(run);
             var ms1Rt = ms1.Select(s => s.RetentionTime).ToArray();
+            var ms1Noise = clusterSettings.Noise.WithExposure(ms1.Select(s => s.Exposure).ToArray());
             var precursorSpectra = new ConcurrentBag<(int Window, int Template, int Order, PseudoSpectrum Spectrum)>();
             int clustersWithCandidate = 0, tier1Count = 0, tier2Count = 0;
 
@@ -240,7 +242,7 @@ namespace pwiz.Quasar
                         string name = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                             @"{0}.w{1:D3}.traces.bin", stem, window.Index);
                         TraceFile.Write(Path.Combine(_settings.SaveTracesDirectory, name), window.Target,
-                            window.LowerOffset, window.UpperOffset, rt, traces);
+                            window.LowerOffset, window.UpperOffset, rt, scans.Select(s => s.Exposure).ToArray(), traces);
                     }
 
                     if (_settings.TracesOnly)
@@ -251,7 +253,7 @@ namespace pwiz.Quasar
                     }
                     double low = window.Target - window.LowerOffset;
                     double high = window.Target + window.UpperOffset;
-                    var clusterer = new WindowClusterer(clusterSettings);
+                    var clusterer = new WindowClusterer(clusterSettings, scans.Select(s => s.Exposure).ToArray());
                     var knownShapes = KnownTemplates.Fit(rt, traces, known.Where(p => low <= p.Mz && p.Mz < high),
                         clusterer, clusterSettings);
                     var result = clusterer.Run(rt, traces, knownShapes);
@@ -266,7 +268,7 @@ namespace pwiz.Quasar
                         var spectrum = ToPseudoSpectrum(stem, window, bounds, cluster, null, null);
                         spectra.Add((window.Index, cluster.Template.Id, spectrum));
                         rows.AddRange(cluster.Members.Select(m => new ClusterMemberRow(window.Index, cluster.Template.Id,
-                            spectrum.NativeId, m.Trace.Id, m.Trace.Mz, m.Trace.Charge, m.Trace.IsAnchor, m.Amplitude,
+                            spectrum.NativeId, m.Trace.Id, m.Trace.Mz, m.Trace.Charge, m.Trace.IsAnchor, m.ApexRate(cluster.Template.Shape),
                             m.SharedFraction, m.DeltaChiSquare, cluster.Template.Shape.Mode, bounds.Start, bounds.End)));
                         kept++;
                         if (unit)
@@ -274,7 +276,8 @@ namespace pwiz.Quasar
 
                         // Sage reads only a spectrum's first precursor, so each candidate gets its own
                         // copy of the cluster (spec, Phase 1).
-                        var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Traces, low, high, clusterer, clusterSettings);
+                        var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Noise, ms1Traces, low, high, clusterer,
+                            clusterSettings);
                         var tier2 = PrecursorFinder.UnfragmentedInMs2(cluster, low, high);
                         int order = 0;
                         foreach (var candidate in tier1)
@@ -391,7 +394,7 @@ namespace pwiz.Quasar
             return new RunData(run.SourcePath, run.InstrumentModel, run.Ms1, windows);
         }
 
-        /// <summary>Hardklor on each scan of a window, and the ion conversion of its intensities.</summary>
+        /// <summary>Hardklor on each scan of a window, and the ion-rate conversion of its intensities.</summary>
         private List<WindowScan> BuildScans(RunData run, WindowScans window, AnalyzerEnvelopeFinder finder)
         {
             return window.Scans.Select(spectrum => ToWindowScan(run, spectrum, finder)).ToList();
@@ -410,7 +413,7 @@ namespace pwiz.Quasar
             return known;
         }
 
-        /// <summary>The MS1 scans in ions, for the precursor tiers; no envelopes are searched (see <see cref="PrecursorFinder.FromMs1"/>).</summary>
+        /// <summary>The MS1 scans with their ion-rate conversion, for the precursor tiers; no envelopes are searched (see <see cref="PrecursorFinder.FromMs1"/>).</summary>
         private List<WindowScan> BuildMs1Scans(RunData run)
         {
             var watch = Stopwatch.StartNew();
@@ -432,12 +435,16 @@ namespace pwiz.Quasar
                 var intensities = new double[count];
                 Array.Copy(s.Mzs, first, mzs, 0, count);
                 Array.Copy(s.Intensities, first, intensities, 0, count);
-                return new WindowScan(s.RetentionTime, s.IonsPerIntensity, mzs, intensities, Array.Empty<IsotopeEnvelope>());
+                return new WindowScan(s.RetentionTime, s.RatePerIntensity, s.Exposure, mzs, intensities,
+                    Array.Empty<IsotopeEnvelope>());
             }).ToList();
             return TraceBuilder.Build(scans, traceSettings);
         }
 
-        /// <summary>A scan in ions, with Hardklor's envelopes when <paramref name="finder"/> is given.</summary>
+        /// <summary>
+        /// A scan with its ion-rate conversion (<see cref="IonCalibration.Conversion"/>), with
+        /// Hardklor's envelopes, found on its raw intensities, when <paramref name="finder"/> is given.
+        /// </summary>
         private WindowScan ToWindowScan(RunData run, SpectrumData spectrum, AnalyzerEnvelopeFinder finder)
         {
             var header = spectrum.Header;
@@ -445,15 +452,12 @@ namespace pwiz.Quasar
             var envelopes = finder != null && finder.CanSearch(analyzer)
                 ? finder.Find(spectrum.Mz, spectrum.Intensity, analyzer)
                 : Array.Empty<IsotopeEnvelope>();
-            double ionsPerIntensity = IonCalibration.IonsPerIntensity(header.InjectionTimeMs,
+            var (ratePerIntensity, exposure) = IonCalibration.Conversion(header.InjectionTimeMs,
                 IonCalibration.Alpha(run.InstrumentModel, analyzer));
-            if (double.IsNaN(ionsPerIntensity))
-            {
+            if (!header.HasInjectionTime)
                 _scansWithoutInjectionTime.TryAdd(header.Index, true);
-                ionsPerIntensity = 1.0;
-            }
 
-            return new WindowScan(header.RetentionTime, ionsPerIntensity, spectrum.Mz, spectrum.Intensity, envelopes);
+            return new WindowScan(header.RetentionTime, ratePerIntensity, exposure, spectrum.Mz, spectrum.Intensity, envelopes);
         }
 
         /// <summary>The clusters sidecar beside <paramref name="outputPath"/>: X.quasar.mzML gives X.quasar.clusters.parquet.</summary>
@@ -469,8 +473,9 @@ namespace pwiz.Quasar
         }
 
         /// <summary>
-        /// One accepted cluster as a pseudo-spectrum (spec Stages 3e and 4): its members' areas at
-        /// their m/z, with boundaries from the median CWT of the members near the template's apex.
+        /// One accepted cluster as a pseudo-spectrum (spec Stages 3e and 4): its members' apex rates in
+        /// ions per second (<see cref="ClusterMember.ApexRate"/>) at their m/z, with boundaries from the median CWT
+        /// of the members near the template's apex.
         /// </summary>
         internal static PseudoSpectrum ToPseudoSpectrum(string stem, WindowScans window, (double Start, double End) bounds,
             Cluster cluster, PrecursorCandidate candidate, ClusterMember precursorMember)
@@ -502,7 +507,7 @@ namespace pwiz.Quasar
 
             return new PseudoSpectrum(id, shape.Mode, window.Target, window.LowerOffset, window.UpperOffset,
                 precursors, members.Select(m => m.Trace.Mz).ToArray(),
-                members.Select(m => m.Amplitude).ToArray(), userParams);
+                members.Select(m => m.ApexRate(shape)).ToArray(), userParams);
         }
 
         /// <summary>

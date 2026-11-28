@@ -28,14 +28,14 @@ using pwiz.Quasar.Features;
 namespace pwiz.Quasar.Test
 {
     /// <summary>
-    /// Stage 1 trace building: anchors from linked envelopes in ion counts, centroid traces linked
-    /// within the ppm tolerance across at most one missed scan, claimed isotope peaks left out of
-    /// the centroid traces, and short traces dropped.
+    /// Stage 1 trace building: anchors from linked envelopes in ion rates, whatever each scan's
+    /// exposure, centroid traces linked within the ppm tolerance across at most one missed scan,
+    /// claimed isotope peaks left out of the centroid traces, and short traces dropped.
     /// </summary>
     [TestClass]
     public class TraceBuilderTest
     {
-        private const double IONS_PER_INTENSITY = 0.004;
+        private const double RATE_PER_INTENSITY = 0.004;
 
         [TestMethod]
         public void TestTraceBuilding()
@@ -76,18 +76,20 @@ namespace pwiz.Quasar.Test
                         new[] { first, first + 1 }));
                 }
 
-                scans.Add(new WindowScan(20.0 + s * 0.0183, IONS_PER_INTENSITY, mzs,
+                // Every scan has its own injection time; the traces are rates and do not see it.
+                scans.Add(new WindowScan(20.0 + s * 0.0183, RATE_PER_INTENSITY, 0.001 * (1 + s % 4), mzs,
                     sorted.Select(p => p.Intensity).ToArray(), envelopes[s]));
             }
 
             var traces = TraceBuilder.Build(scans, new TraceBuilderSettings { IntensityFloorQuantile = 0.0 });
 
-            // One anchor: singly charged monoisotopic m/z, charge kept, intensities in ions.
+            // One anchor: singly charged monoisotopic m/z, charge kept, intensities in ion rates.
             var anchors = traces.Where(t => t.IsAnchor).ToList();
             Assert.AreEqual(1, anchors.Count);
             Assert.AreEqual(1000.0 + TraceBuilder.PROTON, anchors[0].Mz, 1e-9);
             Assert.AreEqual(2, anchors[0].Charge);
-            Assert.AreEqual(3500.0 * IONS_PER_INTENSITY, anchors[0][5], 1e-6);
+            Assert.AreEqual(3500.0 * RATE_PER_INTENSITY, anchors[0][5], 1e-6);
+            Assert.AreEqual(3500.0 * RATE_PER_INTENSITY, anchors[0][6], 1e-6);
             Assert.AreEqual(0.0, anchors[0][2]);
 
             // Centroid traces: 500.000, 500.010 and 300.000; not 700 (broken), not the envelope's peaks.

@@ -30,9 +30,11 @@ using pwiz.Quasar.Core.Traces;
 namespace pwiz.Quasar.Test
 {
     /// <summary>
-    /// The Stage 1 trace file: a window's header (isolation target, offsets, scan times) and its
-    /// anchor and centroid traces read back exactly, sparse spans, interior zeros and empty
-    /// traces included; a file that is not a trace file, is another version or is cut short fails.
+    /// The Stage 1 trace file: a window's header (isolation target, offsets, scan times and
+    /// exposures) and its anchor and centroid traces read back exactly, sparse spans, interior zeros
+    /// and empty traces included; a file that is not a trace file, is another version (version 1
+    /// held ions per scan and no exposures) or is cut short fails, and so does writing exposures
+    /// that do not match the scans.
     /// </summary>
     [TestClass]
     public class FileIoTraceFileTest
@@ -45,6 +47,7 @@ namespace pwiz.Quasar.Test
             using var dir = new FileIoTempDir();
             string path = dir.File(@"window.qtrf");
             var rt = Enumerable.Range(0, SCAN_COUNT).Select(i => 10.0 + 0.0517 * i).ToArray();
+            var exposure = Enumerable.Range(0, SCAN_COUNT).Select(i => 0.0011 * (1 + i % 5)).ToArray();
             var traces = new List<Trace>
             {
                 // An anchor with a sparse span and an interior zero, and a value far below 1.
@@ -59,13 +62,14 @@ namespace pwiz.Quasar.Test
                 new Trace(5, true, 812.4, 3, SCAN_COUNT, 2, new[] { 0.0, 4.0, 0.0 })
             };
 
-            TraceFile.Write(path, 650.5, 1.25, 1.75, rt, traces);
+            TraceFile.Write(path, 650.5, 1.25, 1.75, rt, exposure, traces);
             var read = TraceFile.Read(path);
 
             Assert.AreEqual(650.5, read.Target);
             Assert.AreEqual(1.25, read.LowerOffset);
             Assert.AreEqual(1.75, read.UpperOffset);
             CollectionAssert.AreEqual(rt, read.Rt);
+            CollectionAssert.AreEqual(exposure, read.Exposure);
             Assert.AreEqual(traces.Count, read.Traces.Count);
             for (int i = 0; i < traces.Count; i++)
                 AssertTraceEqual(traces[i], read.Traces[i]);
@@ -83,6 +87,8 @@ namespace pwiz.Quasar.Test
 
             AssertEmptyWindow(dir.File(@"empty.qtrf"));
             AssertBadFiles(dir, path);
+            Assert.ThrowsException<ArgumentException>(() => TraceFile.Write(dir.File(@"mismatch.qtrf"), 650.5, 1.25, 1.75,
+                rt, exposure.Skip(1).ToArray(), traces));
         }
 
         /// <summary>A trace on the scan axis that is zero before <paramref name="first"/> and after the values.</summary>
@@ -106,10 +112,11 @@ namespace pwiz.Quasar.Test
         /// <summary>A window with no scans and no traces reads back as one.</summary>
         private static void AssertEmptyWindow(string path)
         {
-            TraceFile.Write(path, 400.0, 0.5, 0.5, Array.Empty<double>(), new List<Trace>());
+            TraceFile.Write(path, 400.0, 0.5, 0.5, Array.Empty<double>(), Array.Empty<double>(), new List<Trace>());
             var read = TraceFile.Read(path);
             Assert.AreEqual(400.0, read.Target);
             Assert.AreEqual(0, read.Rt.Length);
+            Assert.AreEqual(0, read.Exposure.Length);
             Assert.AreEqual(0, read.Traces.Count);
         }
 
@@ -130,11 +137,14 @@ namespace pwiz.Quasar.Test
             StringAssert.Contains(ex.Message, notTraces);
 
             string otherVersion = dir.File(@"other-version.qtrf");
-            var wrongVersion = (byte[])good.Clone();
-            BitConverter.GetBytes(2).CopyTo(wrongVersion, 4);
-            File.WriteAllBytes(otherVersion, wrongVersion);
-            ex = Assert.ThrowsException<InvalidDataException>(() => TraceFile.Read(otherVersion));
-            StringAssert.Contains(ex.Message, otherVersion);
+            foreach (int version in new[] { 1, 3 })
+            {
+                var wrongVersion = (byte[])good.Clone();
+                BitConverter.GetBytes(version).CopyTo(wrongVersion, 4);
+                File.WriteAllBytes(otherVersion, wrongVersion);
+                ex = Assert.ThrowsException<InvalidDataException>(() => TraceFile.Read(otherVersion));
+                StringAssert.Contains(ex.Message, otherVersion);
+            }
 
             string truncated = dir.File(@"truncated.qtrf");
             foreach (int length in new[] { 0, 3, 20, good.Length / 2, good.Length - 1 })

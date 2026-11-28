@@ -127,7 +127,7 @@ namespace pwiz.Quasar.Test
                 .SelectMany(t => t).ToList();
             var cluster = new Cluster(new ElutionTemplate(0, shape, new[] { 1 }, TemplateSource.anchors),
                 Array.Empty<ClusterMember>(), ClusterRejection.none);
-            var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Traces, LOW, HIGH, clusterer, settings);
+            var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, settings.Noise, ms1Traces, LOW, HIGH, clusterer, settings);
             Assert.AreEqual(1, tier1.Count, string.Join(@"; ", tier1.Select(c => c.Mz + @"/" + c.Charge)));
             Assert.AreEqual(644.0, tier1[0].Mz, 1e-9);
             Assert.AreEqual(4, tier1[0].Charge);

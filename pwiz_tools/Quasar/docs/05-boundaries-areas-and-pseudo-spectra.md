@@ -31,7 +31,8 @@ consensus over its members ([Osprey 06](../../Osprey/docs/06-peak-detection.md#s
 1. Take the template's 5% height crossings (left, right) and its half-height width (FWHM), and the
    scans from `left - span` to `right + span` (span = right - left).
 2. If that range has at least 5 scans and the cluster at least 2 members, pass every member's trace
-   over it, unchanged, to `CwtPeakDetector.DetectConsensusPeaks(xics, 0.0)`: the scale from the
+   (ion rates, so no scan's injection time moves the apex or the boundaries) over it, unchanged, to
+   `CwtPeakDetector.DetectConsensusPeaks(xics, 0.0)`: the scale from the
    members' median FWHM (clamped to 2 to 20 scans), Mexican hat convolution, pointwise median across
    members, zero-crossing boundaries at plus and minus 2 sigma with the 5% valley guard.
 3. Keep the consensus peak whose apex is closest to the template's mode, if it is within 0.5 FWHM
@@ -48,11 +49,28 @@ trace.
 
 ## Areas
 
-A member's area is its amplitude `a_k` from the final window fit ([04](04-clustering.md#step-3-the-final-window-fit-and-membership-3a-3b)):
-the template has unit area on the minutes axis and traces are in ions, so the area is in
-ions x minutes. Background is modeled by the fit's baseline and shared signal is split by the
-fit, so these areas are background-subtracted and corrected for shared fragments. They are the
-pseudo-spectrum's intensities.
+A member's area comes from its amplitude `a_k` in the final window fit ([04](04-clustering.md#step-3-the-final-window-fit-and-membership-3a-3b)).
+Since 2026-11-28 traces are ion rates (ions per second, [02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures))
+and the template has unit area on the minutes axis, so `a_k` is in ions/s x minutes. Every intensity
+that leaves clustering is the member's **apex rate in ions per second**: `a_k` times the template's
+height at its mode (`ClusterMember.ApexRate`, `Quasar.Core/Clustering/Cluster.cs`), in both mzML
+files' peaks and the clusters parquet's `rate`. Members of one cluster share its template, so their
+rates stand in the ratios of their amplitudes. A rate does not depend on the injection times of the
+scans under the peak: automatic gain control holds each scan's total ions near a target, so a
+fragment's ions per scan fall when a bright co-eluting peptide shortens the injection, while its rate
+does not. Nothing is reported as ions: the ions a scan counts (rate x injection time) are few, and
+they enter only the noise model. Before 2026-11-28 an intensity was ions per scan x minutes, so it
+carried the injection times of the scans under the peak.
+
+Background is modeled by the fit's baseline and shared signal is split by the fit, so these areas
+are background-subtracted and corrected for shared fragments. A scan without an injection time
+keeps its intensities as rates ([02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures)),
+so on such a run an area is intensity x seconds. The search does not depend on the scale: SageSharp
+has no absolute intensity threshold, and its scores are unchanged by a factor common to a
+spectrum's peaks.
+
+No other area or boundary code converts units: the boundaries are found on the member traces'
+shapes, and the shared fraction is a ratio of amplitudes.
 
 **Not implemented**: the spec's robust-area check (the Consensus EMG integrator's median of y/g over
 the points where the template is at least 5% of its peak, replacing the fitted area and flagging the
@@ -73,7 +91,8 @@ Each accepted cluster gets precursor candidates from three tiers (`PrecursorFind
    `high + 1.0033548 / 2 + 0.01` (`Ms1Range`).
 2. Keep each MS1 trace whose highest point inside the template's segment is within `ApexTolerance`
    of the template's mode and which the template explains (the membership test of
-   [04](04-clustering.md#membership-templatefitresultismember) on the MS1 scan axis).
+   [04](04-clustering.md#membership-templatefitresultismember) on the MS1 scan axis, weighted by the
+   noise model with the MS1 scans' own exposures; MS1 traces are ion rates like MS2 traces).
 3. Group the kept m/z into isotope series: for charge 2 to 4, a peak with its next isotope
    (`+ 1.0033548 / z`, within 10 ppm) kept and its previous one not is a monoisotopic peak.
 4. It is a candidate when its monoisotopic peak or one of its next two isotopes lies in the
@@ -126,7 +145,7 @@ rank with support ([09](09-percolator.md#variants-best-tiered-chimeric)).
 | scan start time | the template's mode (the apex), minutes |
 | isolation window | the DIA window's target and lower and upper offsets |
 | selected ion | none in `<stem>.quasar.mzML`; in the precursors file, one: m/z, charge, userParam `quasar precursor tier` |
-| peaks | every member (minus a tier 2 precursor member): an anchor at its singly charged monoisotopic m/z (its area is the whole envelope's, isotopes folded in), a centroid trace at its ion-weighted mean m/z; intensity = area. m/z 64-bit, intensity 32-bit float |
+| peaks | every member (minus a tier 2 precursor member): an anchor at its singly charged monoisotopic m/z (its rate is the whole envelope's, isotopes folded in), a centroid trace at its rate-weighted mean m/z; intensity = the member's apex rate in ions per second. m/z 64-bit, intensity 32-bit float |
 | userParams | `start_rt`, `end_rt` (boundaries), `emg_mu`, `emg_sigma`, `emg_tau`, `n_members`, `n_anchors`, `n_shared` |
 | dataProcessing | deisotoping (MS:1000033), charge deconvolution (MS:1000034), Quasar (MS:1000799, custom unreleased software tool) with its version and command line |
 
@@ -149,7 +168,7 @@ row group per window, as each window finishes:
 | `window`, `cluster` | window index, template id |
 | `spectrum_id` | the pseudo-spectrum's `id` |
 | `trace_id`, `mz`, `charge`, `is_anchor` | the member trace |
-| `area` | the member's amplitude (ions x minutes) |
+| `rate` | the member's apex rate in ions per second (`ClusterMember.ApexRate`; before 2026-11-28 the column was `area`, the amplitude in ions per scan x minutes) |
 | `shared_fraction` | its share of the trace's member amplitudes |
 | `delta_chi_square` | its membership statistic |
 | `apex_rt`, `start_rt`, `end_rt` | the cluster's apex and boundaries |
@@ -171,6 +190,8 @@ settings hash of the validity stamp, the template id and EMG parameters per row 
 | Passing PSMs by support (harness, window 81, tiered) | 119 MS1-supported, 0 MS2-only, 115 unsupported targets pass; decoys 0 / 0 / 1 | `C:\temp\quasar-runs\sagesharp-percolator\r55-w81-candidates` |
 | Clusters parquet | 518 MB for run 55; round trip | `ClustersSidecarTest.TestClustersSidecarRoundTrip` |
 | Duplicate ids in the precursors file | found by the tests on 2026-11-27; ids now end with ` tier=N` | `FileIoPseudoSpectrumMzmlTest` |
+| Apex rates (2026-11-28) | a member's intensity is its amplitude times the template's height in every peak and sidecar row; on the synthetic Orbitrap and ion trap runs every fragment's apex rate is found within 10% | `PipelineHelpersTest`, `PipelineEndToEndTest` |
+| Ion rates on full run 55 (2026-11-28) | identifications, entrapment and cluster composition against the per-scan ions they replaced | [04](04-clustering.md#ion-rates-on-run-55-2026-11-28) |
 
 ## Known limitations and open items
 

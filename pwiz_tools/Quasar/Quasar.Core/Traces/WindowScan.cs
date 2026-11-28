@@ -24,17 +24,18 @@ using pwiz.Quasar.Features;
 namespace pwiz.Quasar.Core.Traces
 {
     /// <summary>
-    /// One MS2 scan of an isolation window, as Stage 1 needs it: its time, centroids, the
-    /// isotope envelopes Hardklor found in it, and the factor that turns its intensities into
-    /// ion counts.
+    /// One scan of an isolation window (or an MS1 scan, for the precursor tiers), as Stage 1 needs
+    /// it: its time, centroids, the isotope envelopes Hardklor found in it, the factor that turns
+    /// its intensities into ion rates, and its exposure, which turns a rate into the ions it counted.
     /// </summary>
     public sealed class WindowScan
     {
-        public WindowScan(double retentionTime, double ionsPerIntensity, double[] mzs, double[] intensities,
-            IReadOnlyList<IsotopeEnvelope> envelopes)
+        public WindowScan(double retentionTime, double ratePerIntensity, double exposure, double[] mzs,
+            double[] intensities, IReadOnlyList<IsotopeEnvelope> envelopes)
         {
             RetentionTime = retentionTime;
-            IonsPerIntensity = ionsPerIntensity;
+            RatePerIntensity = ratePerIntensity;
+            Exposure = exposure;
             Mzs = mzs;
             Intensities = intensities;
             Envelopes = envelopes;
@@ -44,10 +45,17 @@ namespace pwiz.Quasar.Core.Traces
         public double RetentionTime { get; }
 
         /// <summary>
-        /// Ions per unit of intensity: injection time (ms) / alpha, from Glimpse's ion conversion
-        /// (Hsu et al., J. Proteome Res. 2025, 24, 5742), or 1 when the injection time is unknown.
+        /// Ions per second per unit of intensity: 1 / alpha, from Glimpse's ion conversion (Hsu et
+        /// al., J. Proteome Res. 2025, 24, 5742), or 1 when the injection time is unknown
+        /// (<see cref="pwiz.Quasar.Features.Data.IonCalibration.Conversion"/>).
         /// </summary>
-        public double IonsPerIntensity { get; }
+        public double RatePerIntensity { get; }
+
+        /// <summary>
+        /// The scan's injection time in seconds, so a rate times it is the ions the scan counted;
+        /// 1 when the injection time is unknown.
+        /// </summary>
+        public double Exposure { get; }
 
         /// <summary>Centroid m/z values, ascending.</summary>
         public double[] Mzs { get; }

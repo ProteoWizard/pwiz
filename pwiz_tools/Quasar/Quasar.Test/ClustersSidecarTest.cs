@@ -93,7 +93,7 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(e.Mz, a.Mz);
             Assert.AreEqual(e.Charge, a.Charge);
             Assert.AreEqual(e.IsAnchor, a.IsAnchor);
-            Assert.AreEqual(e.Area, a.Area);
+            Assert.AreEqual(e.Rate, a.Rate);
             Assert.AreEqual(e.SharedFraction, a.SharedFraction);
             Assert.AreEqual(e.DeltaChiSquare, a.DeltaChiSquare);
             Assert.AreEqual(e.ApexRt, a.ApexRt);

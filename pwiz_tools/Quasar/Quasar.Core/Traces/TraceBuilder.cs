@@ -50,9 +50,11 @@ namespace pwiz.Quasar.Core.Traces
         public int MinScans { get; set; } = 3;
 
         /// <summary>
-        /// Centroid traces whose highest point is below this quantile of the window's centroid
-        /// intensities (in ions) are dropped. A setting, because the low-abundance tail is where the
-        /// unassigned peptides are likely to be.
+        /// Centroid traces whose highest point, in the ions its scan counted, is below this quantile
+        /// of the ions of the window's centroids are dropped. A setting, because the low-abundance
+        /// tail is where the unassigned peptides are likely to be. The floor counts ions, not ion
+        /// rates: it drops traces too weak to carry evidence, and one ion in a short injection is a
+        /// high rate but still one ion.
         /// </summary>
         public double IntensityFloorQuantile { get; set; } = 0.2;
 
@@ -61,7 +63,9 @@ namespace pwiz.Quasar.Core.Traces
 
     /// <summary>
     /// Stage 1 for one isolation window: turns its scans into <see cref="Trace"/>s on the
-    /// window's scan axis, in ion counts.
+    /// window's scan axis, in ion rates (ions per second, <see cref="WindowScan.RatePerIntensity"/>),
+    /// so a scan's injection time is not stamped on every profile; each scan's
+    /// <see cref="WindowScan.Exposure"/> carries what the noise model needs to count its ions.
     /// <list type="number">
     /// <item>Anchor traces: Hardklor envelopes linked across scans by Kronik, one trace per
     /// persistent feature, at the singly charged monoisotopic m/z. The envelope's intensity
@@ -106,7 +110,7 @@ namespace pwiz.Quasar.Core.Traces
                     if (feature < 0)
                         continue;
                     var envelope = scans[s].Envelopes[e];
-                    anchorIntensities[feature][s] += envelope.Intensity * scans[s].IonsPerIntensity;
+                    anchorIntensities[feature][s] += envelope.Intensity * scans[s].RatePerIntensity;
                     claimed[s].UnionWith(envelope.PeakIndices);
                 }
             }
@@ -126,7 +130,8 @@ namespace pwiz.Quasar.Core.Traces
         {
             var finished = new List<OpenTrace>();
             var open = new List<OpenTrace>();
-            var allIntensities = new List<double>();
+            var allRates = new List<double>();
+            var allIons = new List<double>();
             for (int s = 0; s < scans.Count; s++)
             {
                 var scan = scans[s];
@@ -138,19 +143,21 @@ namespace pwiz.Quasar.Core.Traces
                     if (claimed[s].Contains(p) || scan.Intensities[p] <= 0.0)
                         continue;
                     double mz = scan.Mzs[p];
-                    double ions = scan.Intensities[p] * scan.IonsPerIntensity;
-                    allIntensities.Add(ions);
+                    double rate = scan.Intensities[p] * scan.RatePerIntensity;
+                    double ions = rate * scan.Exposure;
+                    allRates.Add(rate);
+                    allIons.Add(ions);
                     double tolerance = settings.MzTolerance > 0.0 ? settings.MzTolerance : mz * settings.PpmTolerance * 1e-6;
                     var match = NearestOpen(open, openMzs, mz, tolerance, extended);
                     if (match != null)
                     {
-                        match.Add(s, mz, ions);
+                        match.Add(s, mz, rate, ions);
                         extended.Add(match);
                     }
                     else
                     {
                         var trace = new OpenTrace();
-                        trace.Add(s, mz, ions);
+                        trace.Add(s, mz, rate, ions);
                         started.Add(trace);
                     }
                 }
@@ -170,9 +177,9 @@ namespace pwiz.Quasar.Core.Traces
             }
 
             finished.AddRange(open);
-            double floor = Quantile(allIntensities, settings.IntensityFloorQuantile);
+            double floor = Quantile(allIons, settings.IntensityFloorQuantile);
             var elution = settings.ElutionPeaks;
-            double peakFloor = elution != null ? Quantile(allIntensities, elution.FloorQuantile) : 0.0;
+            double peakFloor = elution != null ? Quantile(allRates, elution.FloorQuantile) : 0.0;
             foreach (var trace in finished)
             {
                 if (trace.ScanCount < settings.MinScans || trace.MaxIons < floor)
@@ -227,35 +234,38 @@ namespace pwiz.Quasar.Core.Traces
             return sorted[Math.Max(0, Math.Min(sorted.Length - 1, index))];
         }
 
-        /// <summary>A centroid trace being linked: its points so far.</summary>
+        /// <summary>A centroid trace being linked: its points so far, as rates, and its most ions in one scan.</summary>
         private sealed class OpenTrace
         {
             private readonly List<int> _scans = new List<int>();
-            private readonly List<double> _ions = new List<double>();
+            private readonly List<double> _rates = new List<double>();
             private double _weightedMz;
             private double _weight;
 
             public int LastScan => _scans[_scans.Count - 1];
             public double LastMz { get; private set; }
             public int ScanCount => _scans.Count;
-            public double MaxIons => _ions.Max();
 
-            public void Add(int scan, double mz, double ions)
+            /// <summary>The most ions any one of its points counted.</summary>
+            public double MaxIons { get; private set; }
+
+            public void Add(int scan, double mz, double rate, double ions)
             {
                 _scans.Add(scan);
-                _ions.Add(ions);
+                _rates.Add(rate);
                 LastMz = mz;
-                _weightedMz += mz * ions;
-                _weight += ions;
+                _weightedMz += mz * rate;
+                _weight += rate;
+                MaxIons = Math.Max(MaxIons, ions);
             }
 
-            /// <summary>The trace, at its intensity-weighted mean m/z.</summary>
+            /// <summary>The trace, at its rate-weighted mean m/z.</summary>
             public Trace ToTrace(int id, int scanCount, bool isAnchor)
             {
                 int first = _scans.Min();
                 var span = new double[_scans.Max() - first + 1];
                 for (int i = 0; i < _scans.Count; i++)
-                    span[_scans[i] - first] += _ions[i];
+                    span[_scans[i] - first] += _rates[i];
                 return new Trace(id, isAnchor, _weight > 0.0 ? _weightedMz / _weight : LastMz, 0, scanCount, first, span);
             }
         }

@@ -27,7 +27,7 @@ namespace pwiz.Quasar.Core.Output
     public sealed class ClusterMemberRow
     {
         public ClusterMemberRow(int window, int cluster, string spectrumId, int traceId, double mz, int charge,
-            bool isAnchor, double area, double sharedFraction, double deltaChiSquare, double apexRt, double startRt,
+            bool isAnchor, double rate, double sharedFraction, double deltaChiSquare, double apexRt, double startRt,
             double endRt)
         {
             Window = window;
@@ -37,7 +37,7 @@ namespace pwiz.Quasar.Core.Output
             Mz = mz;
             Charge = charge;
             IsAnchor = isAnchor;
-            Area = area;
+            Rate = rate;
             SharedFraction = sharedFraction;
             DeltaChiSquare = deltaChiSquare;
             ApexRt = apexRt;
@@ -59,8 +59,8 @@ namespace pwiz.Quasar.Core.Output
         public int Charge { get; }
         public bool IsAnchor { get; }
 
-        /// <summary>The member's fitted amplitude, which is its area: templates have unit area.</summary>
-        public double Area { get; }
+        /// <summary>The member's signal at its cluster's template apex, in ions per second (<see cref="Clustering.ClusterMember.ApexRate"/>).</summary>
+        public double Rate { get; }
 
         public double SharedFraction { get; }
 

@@ -125,7 +125,7 @@
     <value>Peak shape for the run: FWHM {0:F2} s, sigma {1:F4} min, tau {2:F4} min; {3:F2} s between scans of a window.</value>
   </data>
   <data name="Pipeline_Scans_without_injection_time__0_" xml:space="preserve">
-    <value>{0} scans had no injection time; their intensities were used without conversion to ions.</value>
+    <value>{0} scans had no injection time; their intensities were used as they are, without conversion to ion rates.</value>
   </data>
   <data name="Pipeline_Window__0____1_F2__m_z___2__scans____3__anchor_and__4__centroid_traces___5__templates___6__clusters_kept___7_F1__s_" xml:space="preserve">
     <value>Window {0} ({1:F2} m/z, {2} scans): {3} anchor and {4} centroid traces, {5} templates, {6} clusters kept ({7:F1} s).</value>

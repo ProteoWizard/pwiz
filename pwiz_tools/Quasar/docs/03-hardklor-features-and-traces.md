@@ -17,6 +17,13 @@ Terminology: an **isotope envelope** is one charge state's isotope peaks in one 
 **Hardklor feature** is that envelope persisting across scans, made by Hardklor and Kronik
 together.
 
+Units (2026-11-28): trace values are **ion rates**, ions per second (intensity x `RatePerIntensity`,
+1 / alpha, [02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures)). Until then they were the
+ions each scan counted, which carried every scan's injection time into every profile. Hardklor and
+Kronik work on each scan's raw intensities, as before; only the trace values are converted. Each
+scan's exposure (injection time, s) stays with the window and reaches the fits through the noise
+model ([04](04-clustering.md#how-exposures-reach-every-fit)).
+
 ---
 
 ## Inputs and outputs
@@ -25,7 +32,7 @@ together.
 |---|---|---|
 | Reads | The window's scans (`RunData`, [02](02-reading-and-peak-shape.md)) | |
 | Holds | Per scan, Hardklor's envelopes (`WindowScan`); per window, the `Trace` list | `Quasar.Core/Traces/WindowScan.cs`, `Quasar.Core/Clustering/Trace.cs` |
-| Writes | With `--save-traces <dir>`, `<stem>.wNNN.traces.bin` per window (window target and offsets, scan times, traces); `--traces-only` stops here | `TraceFile` (`Quasar.Core/Traces/TraceFile.cs`) |
+| Writes | With `--save-traces <dir>`, `<stem>.wNNN.traces.bin` per window (window target and offsets, scan times, each scan's exposure, traces in ion rates; version 2 since 2026-11-28, version 1 files held ions per scan and no exposures and are refused); `--traces-only` stops here | `TraceFile` (`Quasar.Core/Traces/TraceFile.cs`) |
 
 A `Trace` stores only the span from its first to its last non-zero scan (`First` plus values),
 with its id, anchor flag, m/z and charge (0 for a centroid trace). Most traces cover a few of a
@@ -65,7 +72,8 @@ A kept feature uses up its envelopes; a rejected seed uses up only itself.
 ## Step 3: Anchor traces
 
 `TraceBuilder.AddAnchorTraces` (`Quasar.Core/Traces/TraceBuilder.cs`) makes one trace per Kronik
-feature: its value at each scan is the sum of its envelopes' intensities there, in ions; its m/z is
+feature: its value at each scan is the sum of its envelopes' intensities there, as an ion rate
+(times the scan's `RatePerIntensity`); its m/z is
 the feature's monoisotopic mass plus a proton (1.007276467), whatever its charge; its charge is
 kept. Every peak an envelope of a kept feature uses is **claimed**, so the centroid traces do not
 count it a second time.
@@ -80,9 +88,13 @@ otherwise it starts a new trace. A trace not extended for more than one scan in 
 
 - it was seen in at least 3 scans (`MinScans`; 2 on unit resolution), and
 - its highest point is at least the **intensity floor**: the 20th percentile (`IntensityFloorQuantile`
-  0.2) of all the window's unclaimed centroid intensities, in ions.
+  0.2) of all the window's unclaimed centroids, both in the ions their scans counted (rate x
+  exposure).
 
-Its m/z is the ion-weighted mean of its points. The floor and the minimum scan count apply to
+Its m/z is the rate-weighted mean of its points. The floor stays a count of ions while the values are
+rates (2026-11-28): it drops traces too weak to carry evidence through the counting-noise fits, and
+one ion in a 0.1 ms injection is a high rate but still one ion. With every exposure equal it keeps the
+same traces a floor on rates would. The floor and the minimum scan count apply to
 centroid traces only; anchors are filtered by Kronik's 3 scans. The floor is a setting because the
 low-abundance tail is where unassigned peptides are likely to be.
 
@@ -97,8 +109,13 @@ becomes an anchor when it **changes over time and forms a peak** (`ElutionPeaks.
    `MinNeighbors` 1, `NeighborFraction` 0.2), and
 3. an apex at least 3 times (`Prominence`) the median of the trace's own values 1.5 to 3 peak
    widths away on both sides, plus a floor at the 1st percentile of the window's centroid
-   intensities (`FloorQuantile` 0.01), so a trace with empty flanks still has to rise above the
-   weakest intensities.
+   rates (`FloorQuantile` 0.01), so a trace with empty flanks still has to rise above the
+   weakest values.
+
+All three are ratios or quantiles of the trace's own values, so they apply to rates unchanged. The
+Stellar's ion trap fills to an AGC target, so its injection time varies scan to scan too; in rates
+an elution peak is no longer flattened, or a flat trace bumped, by it (`UnitResolutionTraceTest`
+links and tests traces whose scans each have their own exposure).
 
 The peak width is the run's FWHM in scans of a window, from [02](02-reading-and-peak-shape.md#step-4-the-runs-peak-shape).
 Centroids are linked within 0.2 Th (`--mz-tolerance`), the run's scan-to-scan m/z precision rather

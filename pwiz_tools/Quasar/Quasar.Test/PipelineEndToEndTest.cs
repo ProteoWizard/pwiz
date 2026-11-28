@@ -351,7 +351,7 @@ namespace pwiz.Quasar.Test
                     @"y4", @"y5", @"y6", @"y7", @"b6", @"b7", @"y7++", @"y6++"),
                 new PipelineSyntheticRun.Peptide(@"YLYEIAR", 0, 10.40 + 5 * PipelineSyntheticRun.CYCLE_MINUTES, ylyeiar),
                 new PipelineSyntheticRun.Peptide(@"DLGEEHFK", 1, 10.45,
-                    @"y4", @"y5", @"y6", @"y7", @"b5", @"b6", @"y7++", @"y6++") { UnfragmentedArea = hram ? 50.0 : 0.0 },
+                    @"y4", @"y5", @"y6", @"y7", @"b5", @"b6", @"y7++", @"y6++") { UnfragmentedArea = hram ? 150000.0 : 0.0 },
                 new PipelineSyntheticRun.Peptide(@"QTALVELLK", 2, 10.70,
                     @"y4", @"y5", @"y6", @"y7", @"y8", @"b5", @"b6", @"b7", @"y8++", @"y7++")
             };
@@ -437,7 +437,7 @@ namespace pwiz.Quasar.Test
                 {
                     var row = members[i];
                     Assert.AreEqual(spectrum.Mzs[i], row.Mz, 1e-9);
-                    Assert.AreEqual(spectrum.Intensities[i], row.Area, 1e-4 * row.Area);
+                    Assert.AreEqual(spectrum.Intensities[i], row.Rate, 1e-4 * row.Rate);
                     Assert.IsTrue(row.IsAnchor);
                     Assert.AreEqual(1.0, row.SharedFraction);
                     Assert.IsTrue(row.DeltaChiSquare > 0.0);
@@ -527,13 +527,15 @@ namespace pwiz.Quasar.Test
                 @"synthetic-hram.w002.traces.bin" }, files);
             for (int window = 0; window < WINDOW_TARGETS.Length; window++)
             {
-                var (target, lower, upper, rt, traces) = TraceFile.Read(Path.Combine(tracesDirectory, files[window]));
+                var (target, lower, upper, rt, exposure, traces) = TraceFile.Read(Path.Combine(tracesDirectory, files[window]));
                 Assert.AreEqual(WINDOW_TARGETS[window], target);
                 Assert.AreEqual(PipelineSyntheticRun.WINDOW_OFFSET, lower);
                 Assert.AreEqual(PipelineSyntheticRun.WINDOW_OFFSET, upper);
                 Assert.AreEqual(CYCLES, rt.Length);
                 for (int cycle = 0; cycle < CYCLES; cycle++)
                     Assert.AreEqual(synthetic.Ms2Time(cycle, window), rt[cycle], 1e-9);
+                // Each scan's exposure is its injection time in seconds.
+                Assert.IsTrue(exposure.All(s => Math.Abs(s - PipelineSyntheticRun.MS2_INJECTION_MS / 1000.0) < 1e-9));
                 // One anchor per fragment (and unfragmented precursor), at its charge, and nothing
                 // from the background.
                 var expected = synthetic.Peptides.Where(p => p.Window == window).SelectMany(HramPeaks).ToList();
@@ -573,8 +575,8 @@ namespace pwiz.Quasar.Test
 
         /// <summary>
         /// The spectrum's peaks are the peptide's (<see cref="HramPeaks"/>), each at its m/z within
-        /// <paramref name="ppm"/> and its area in ions within 10%, and nothing else. A fragment seen
-        /// at two charges has two peaks at one m/z, told apart by their areas.
+        /// <paramref name="ppm"/> and its apex rate within 10%, and nothing else. A fragment seen
+        /// at two charges has two peaks at one m/z, told apart by their rates.
         /// </summary>
         private static void AssertHoldsExactly(PipelineSyntheticRun.Peptide peptide, MzmlSpectrum spectrum, double ppm)
         {
@@ -583,24 +585,35 @@ namespace pwiz.Quasar.Test
 
         /// <summary>
         /// The spectrum's peaks are the <paramref name="expected"/> ones, each at its m/z (within
-        /// <paramref name="toleranceOf"/> it) and its area in ions (within 10%), and nothing else.
+        /// <paramref name="toleranceOf"/> it), and nothing else. Their intensities are apex rates in ions per
+        /// second (<see cref="ApexRate"/>): each peak's ratio to its true apex rate is within 10% of the
+        /// spectrum's median ratio, and that median within 15% of 1. The absolute scale is looser because a
+        /// cluster's height is its template's, the run's shape, whose width is measured on peaks sampled about
+        /// 4 times across: the half-height width interpolated between samples reads about 10% wide, so every
+        /// apex rate of the run is about 10% low by the same factor, and their ratios are unaffected.
         /// </summary>
         private static void AssertHoldsExactly(string peptide, IReadOnlyList<ExpectedPeak> expected, MzmlSpectrum spectrum,
             Func<double, double> toleranceOf)
         {
             Assert.AreEqual(expected.Count, spectrum.Mzs.Length, peptide + @": " + spectrum);
             var unused = Enumerable.Range(0, spectrum.Mzs.Length).ToList();
+            var ratios = new List<(string Name, double Ratio)>();
             foreach (var expectedPeak in expected)
             {
+                double rate = ApexRate(expectedPeak.Area);
                 var peak = unused.Where(i => Math.Abs(spectrum.Mzs[i] - expectedPeak.Mz) < toleranceOf(expectedPeak.Mz))
-                    .OrderBy(i => Math.Abs(spectrum.Intensities[i] - expectedPeak.Area))
+                    .OrderBy(i => Math.Abs(spectrum.Intensities[i] - rate))
                     .Cast<int?>()
                     .FirstOrDefault();
                 Assert.IsNotNull(peak, peptide + @" " + expectedPeak.Name + @": " + spectrum);
-                Assert.AreEqual(expectedPeak.Area, spectrum.Intensities[peak.Value], 0.1 * expectedPeak.Area,
-                    peptide + @" " + expectedPeak.Name);
+                ratios.Add((expectedPeak.Name, spectrum.Intensities[peak.Value] / rate));
                 unused.Remove(peak.Value);
             }
+
+            double scale = QuasarPipeline.Median(ratios.Select(r => r.Ratio).ToList());
+            Assert.AreEqual(1.0, scale, 0.15, peptide + @" scale");
+            foreach (var (name, ratio) in ratios)
+                Assert.AreEqual(scale, ratio, 0.1 * scale, peptide + @" " + name);
         }
 
         private static double Ppm(double mz, double expected)
@@ -677,8 +690,15 @@ namespace pwiz.Quasar.Test
             return spectra;
         }
 
-        /// <summary>A peak a pseudo-spectrum should hold: what it is, its m/z and charge, and its area in ions x minutes.</summary>
+        /// <summary>A peak a pseudo-spectrum should hold: what it is, its m/z and charge, and its area (rate integrated over seconds).</summary>
         private sealed record ExpectedPeak(string Name, double Mz, int Charge, double Area);
+
+        /// <summary>The apex rate (ions per second) of a synthetic peak whose rate integrates to <paramref name="area"/> over seconds.</summary>
+        private static double ApexRate(double area)
+        {
+            var peak = PipelineSyntheticRun.PEAK;
+            return area / ClusterMember.SECONDS_PER_MINUTE * peak.Density(peak.Mode);
+        }
 
         /// <summary>What the tests check of a spectrum read back from mzML.</summary>
         private sealed class MzmlSpectrum

@@ -20,12 +20,16 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using pwiz.Quasar.Core.Elution;
 
 namespace pwiz.Quasar.Core.Clustering
 {
     /// <summary>One trace's membership in a cluster (spec Stage 3b).</summary>
     public sealed class ClusterMember
     {
+        /// <summary>Seconds per minute: scan times are in minutes, ion rates per second.</summary>
+        public const double SECONDS_PER_MINUTE = 60.0;
+
         public ClusterMember(Trace trace, double amplitude, double deltaChiSquare, double sharedFraction)
         {
             Trace = trace;
@@ -36,8 +40,23 @@ namespace pwiz.Quasar.Core.Clustering
 
         public Trace Trace { get; }
 
-        /// <summary>The trace's area under the cluster's template, from the window fit.</summary>
+        /// <summary>
+        /// The trace's area under the cluster's template, from the window fit: templates have unit
+        /// area on the minutes axis, so for a trace in ion rates this is ions per second x minutes.
+        /// </summary>
         public double Amplitude { get; }
+
+        /// <summary>
+        /// The member's signal at the apex of <paramref name="template"/>, its cluster's template, in ions
+        /// per second: <see cref="Amplitude"/> (ions per second x minutes) times the unit-area template's
+        /// density at its mode (per minute). The intensity every output reports (the pseudo-spectrum's
+        /// peaks, the clusters sidecar). Members of one cluster share its template, so their apex rates
+        /// stand in the same ratios as their amplitudes.
+        /// </summary>
+        public double ApexRate(EmgShape template)
+        {
+            return Amplitude * template.Density(template.Mode);
+        }
 
         /// <summary>The membership statistic: how much the fit worsens without this template.</summary>
         public double DeltaChiSquare { get; }

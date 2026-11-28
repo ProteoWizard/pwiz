@@ -27,10 +27,13 @@ using System.Linq;
 namespace pwiz.Quasar.Features.Data
 {
     /// <summary>
-    /// Ion counts from intensities, as Glimpse converts them: ions = intensity x injection time
-    /// (ms) / 1000 / alpha, where alpha is the signal per ion of the scan's analyzer on the
-    /// instrument model (Hsu et al., J. Proteome Res. 2025, 24, 5742, Table 1). Alpha is about 1
-    /// for the Astral and ion trap analyzers and about 10 for Orbitraps.
+    /// Ion rates and counts from intensities, after Glimpse's conversion (ions = intensity x
+    /// injection time (ms) / 1000 / alpha, where alpha is the signal per ion of the scan's analyzer
+    /// on the instrument model; Hsu et al., J. Proteome Res. 2025, 24, 5742, Table 1). Alpha is
+    /// about 1 for the Astral and ion trap analyzers and about 10 for Orbitraps. Quasar splits the
+    /// conversion in two: intensity / alpha is a rate in ions per second, comparable from scan to
+    /// scan, and the injection time in seconds (the scan's exposure) turns that rate into the ions
+    /// the scan counted, for the noise model.
     /// </summary>
     public static class IonCalibration
     {
@@ -65,16 +68,18 @@ namespace pwiz.Quasar.Features.Data
         }
 
         /// <summary>
-        /// Ions per unit of intensity for a scan: injection time / 1000 / alpha. NaN when the scan
-        /// has no injection time (no ion count is ever guessed); alpha NaN is read as 1, which
-        /// gives Skyline's uncalibrated ions (intensity x injection time / 1000).
+        /// How a scan's intensities become ion rates: each intensity times RatePerIntensity
+        /// (1 / alpha) is a rate in ions per second, and the rate times Exposure (the injection time
+        /// in seconds) is the scan's ion count. Alpha NaN is read as 1, which gives Skyline's
+        /// uncalibrated ions (intensity x injection time / 1000). A scan with no injection time
+        /// gets (1, 1): its intensities are kept as they are and no ion count is guessed.
         /// </summary>
-        public static double IonsPerIntensity(float injectionTimeMs, double alpha)
+        public static (double RatePerIntensity, double Exposure) Conversion(float injectionTimeMs, double alpha)
         {
             if (float.IsNaN(injectionTimeMs) || injectionTimeMs <= 0f)
-                return double.NaN;
+                return (1.0, 1.0);
             double divisor = double.IsFinite(alpha) && alpha > 0.0 ? alpha : 1.0;
-            return injectionTimeMs / 1000.0 / divisor;
+            return (1.0 / divisor, injectionTimeMs / 1000.0);
         }
     }
 }

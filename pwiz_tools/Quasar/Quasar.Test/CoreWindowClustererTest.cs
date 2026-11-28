@@ -149,6 +149,21 @@ namespace pwiz.Quasar.Test
             AssertSameAsDirect(firstFit, rt, both, layout.Segments[0], new[] { first, next }, settings);
             AssertSameAsDirect(nextFit, rt, both, layout.Segments[1], new[] { next, first }, settings);
 
+            // The clusterer of a window whose scans have their own exposures fits with them: its
+            // noise is the run's with the window's exposures, and its local fits are the direct fits
+            // with that noise, weighted differently from the fits without them.
+            var exposure = rt.Select((_, i) => 0.5 + 0.1 * (i % 7)).ToArray();
+            var exposed = new WindowClusterer(settings, exposure);
+            Assert.IsNull(clusterer.Noise.Exposure);
+            CollectionAssert.AreEqual(exposure, exposed.Noise.Exposure.ToArray());
+            Assert.AreEqual(settings.Noise.IntensityPerIon, exposed.Noise.IntensityPerIon);
+            Assert.AreEqual(settings.Noise.BaselineVariance, exposed.Noise.BaselineVariance);
+            var exposedFits = Layout(exposed, rt, shapes).LocalFits(single);
+            Assert.AreEqual(1, exposedFits.Count, Describe(exposedFits));
+            Assert.AreEqual(0, exposedFits[0].Template);
+            AssertSameAsDirect(exposedFits[0].Fit, rt, single, layout.Segments[0], new[] { first }, settings, exposed.Noise);
+            Assert.AreNotEqual(singleFits[0].Fit.Amplitude, exposedFits[0].Fit.Amplitude);
+
             // The prescreen: a template at the start of the axis, whose segment is clamped there so
             // its peak sits in the segment's first third, and a trace of its peptide on a steep
             // rising baseline. The baseline columns take the rise exactly, so the template explains
@@ -608,9 +623,9 @@ namespace pwiz.Quasar.Test
         /// others overlapping it after.
         /// </summary>
         private static void AssertSameAsDirect(WindowClusterer.LocalFit fit, double[] rt, double[] values,
-            (int Start, int End) segment, EmgShape[] templates, WindowClusterSettings settings)
+            (int Start, int End) segment, EmgShape[] templates, WindowClusterSettings settings, NoiseModel noise = null)
         {
-            var direct = TemplateFit.Fit(rt, values, segment.Start, segment.End, templates, settings.Noise, null, 1);
+            var direct = TemplateFit.Fit(rt, values, segment.Start, segment.End, templates, noise ?? settings.Noise, null, 1);
             Assert.AreEqual(direct.Amplitudes[0], fit.Amplitude);
             Assert.AreEqual(direct.DeltaChiSquare[0], fit.DeltaChiSquare);
             Assert.AreEqual(direct.IsMember(0, settings.MembershipThreshold, settings.MinSupportPoints), fit.IsMember);

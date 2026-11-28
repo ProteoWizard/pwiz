@@ -84,6 +84,10 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>The run's typical peak shape, for provisional templates and the template fits.</summary>
         public EmgShapePrior Prior { get; }
 
+        /// <summary>
+        /// The run's counting model, shared by every window; each window's <see cref="WindowClusterer"/>
+        /// adds its own scans' exposures (<see cref="NoiseModel.WithExposure"/>).
+        /// </summary>
         public NoiseModel Noise { get; }
 
         /// <summary>The time between consecutive scans of one window, in the axis's time unit.</summary>

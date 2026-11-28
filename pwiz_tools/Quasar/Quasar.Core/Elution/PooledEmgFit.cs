@@ -68,7 +68,8 @@ namespace pwiz.Quasar.Core.Elution
         /// null, the start is an EMG fitted to the pointwise median of the traces scaled to their
         /// maxima. When the traces are residuals, <paramref name="explained"/> holds, per trace, the
         /// signal already taken out of it, which counts toward the variance as in
-        /// the template fit. Returns null when there are no traces, too few points, or
+        /// the template fit. Every point's variance is the noise model's at its own scan of
+        /// <paramref name="rt"/>. Returns null when there are no traces, too few points, or
         /// no usable shape.
         /// </summary>
         public static PooledEmgFitResult Fit(double[] rt, IReadOnlyList<double[]> traces, int start, int end,
@@ -99,12 +100,12 @@ namespace pwiz.Quasar.Core.Elution
             if (initial == null)
                 return null;
 
-            var problem = new Problem(x, obs, offsets, prior);
+            var problem = new Problem(x, start, obs, offsets, prior);
             var weights = new double[m][];
             for (int k = 0; k < m; k++)
             {
                 var offset = offsets[k];
-                weights[k] = obs[k].Select((v, i) => 1.0 / noise.Variance(v + offset[i])).ToArray();
+                weights[k] = obs[k].Select((v, i) => 1.0 / noise.Variance(v + offset[i], start + i)).ToArray();
             }
 
             var theta = new[] { initial.Mu, initial.Sigma, initial.Tau };
@@ -182,15 +183,22 @@ namespace pwiz.Quasar.Core.Elution
         private sealed class Problem
         {
             private readonly double[] _x;
+            private readonly int _start;
             private readonly double[][] _obs;
             private readonly double[][] _offsets;
             private readonly EmgShapePrior _prior;
             private readonly double[] _rampDown;
             private readonly double[] _rampUp;
 
-            public Problem(double[] x, double[][] obs, double[][] offsets, EmgShapePrior prior)
+            /// <param name="x">The times of the fitted scans.</param>
+            /// <param name="start">The first fitted scan's index on the axis, where the noise model's exposures are.</param>
+            /// <param name="obs">Each trace's values at <paramref name="x"/>.</param>
+            /// <param name="offsets">Each trace's explained signal at <paramref name="x"/>, for the variances.</param>
+            /// <param name="prior">The run's typical shape, or null.</param>
+            public Problem(double[] x, int start, double[][] obs, double[][] offsets, EmgShapePrior prior)
             {
                 _x = x;
+                _start = start;
                 _obs = obs;
                 _offsets = offsets;
                 _prior = prior;
@@ -255,7 +263,7 @@ namespace pwiz.Quasar.Core.Elution
                     for (int i = 0; i < n; i++)
                     {
                         double fitted = Fitted(columns, coefficients, i);
-                        double variance = noise.Variance(fitted + _offsets[k][i]);
+                        double variance = noise.Variance(fitted + _offsets[k][i], _start + i);
                         double z = Math.Abs(_obs[k][i] - fitted) / Math.Sqrt(variance);
                         double huber = z <= HUBER_K ? 1.0 : HUBER_K / z;
                         result[k][i] = huber / variance;

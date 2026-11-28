@@ -89,10 +89,12 @@ namespace pwiz.Quasar.Test
                 peaks[s].Add((700.0 + 0.05 * (rng.NextDouble() - 0.5) * 2.0, 400.0 + 20.0 * rng.NextDouble()));
             }
 
+            // An ion trap fills to its AGC target, so every scan has its own injection time; the
+            // traces are rates and the elution test does not see it.
             var scans = peaks.Select((p, s) =>
             {
                 var sorted = p.OrderBy(x => x.Mz).ToArray();
-                return new WindowScan(s * CYCLE_MINUTES, 1.0, sorted.Select(x => x.Mz).ToArray(),
+                return new WindowScan(s * CYCLE_MINUTES, 1.0, 0.01 * (1 + s % 5), sorted.Select(x => x.Mz).ToArray(),
                     sorted.Select(x => x.Intensity).ToArray(), Array.Empty<IsotopeEnvelope>());
             }).ToList();
 

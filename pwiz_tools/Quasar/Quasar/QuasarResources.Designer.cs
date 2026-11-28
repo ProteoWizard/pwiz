@@ -142,7 +142,7 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} scans had no injection time; their intensities were used without conversion to ions..
+        ///   Looks up a localized string similar to {0} scans had no injection time; their intensities were used as they are, without conversion to ion rates..
         /// </summary>
         public static string Pipeline_Scans_without_injection_time__0_ {
             get {

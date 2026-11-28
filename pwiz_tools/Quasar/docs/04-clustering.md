@@ -24,7 +24,7 @@ what it gets wrong, and what has been tried.
 
 | | What | Where |
 |---|---|---|
-| Reads | The window's scan times and `Trace` list ([03](03-hardklor-features-and-traces.md)); the run's prior, cycle and noise model ([02](02-reading-and-peak-shape.md)); in `--features unassigned`, known shapes from Osprey | `QuasarPipeline.Run` |
+| Reads | The window's scan times, its scans' exposures and `Trace` list (ion rates, [03](03-hardklor-features-and-traces.md)); the run's prior, cycle and noise model ([02](02-reading-and-peak-shape.md)); in `--features unassigned`, known shapes from Osprey | `QuasarPipeline.Run` |
 | Holds | Dense copies of the anchor traces; the templates; per fit layout, each template's sampled density over its segment | `WindowClusterer`, `WindowClusterer.WindowLayout` |
 | Produces | `WindowClusterResult`: every template (known ones included) and one `Cluster` per non-known template, accepted or not, with its members' amplitudes, delta chi-square and shared fractions; a timing profile for the log | `Quasar.Core/Clustering/WindowClusterer.cs`, `Cluster.cs`, `ElutionTemplate.cs` |
 | Writes | Nothing directly; the pipeline writes the accepted clusters ([05](05-boundaries-areas-and-pseudo-spectra.md)) | |
@@ -62,15 +62,41 @@ y(t) = sum_k a_k T_k(t) + b0 (1 - u) + b1 u,     a_k >= 0, b0 >= 0, b1 >= 0,  u 
 The baseline is two non-negative ramps, so it is a straight line that is non-negative at both ends
 of the segment. With the shapes fixed the problem is linear: weighted non-negative least squares,
 solved by Lawson-Hanson (`NonNegativeLeastSquares`), with weights 1 / variance from the noise
-model ([02](02-reading-and-peak-shape.md#step-5-the-noise-model)). It is solved twice: once weighted
-by the observed values, then by the first fit's fitted values, so low points are not overweighted.
-Because each template has unit area on the minutes axis, `a_k` is the trace's area in template k
-(ions x minutes). This is the fixed-shape integrator of the datum design note, applied to every
-template that overlaps a trace.
+model ([02](02-reading-and-peak-shape.md#step-5-the-noise-model)), each point's variance at its own
+scan: (g x expected x s_j + b) / s_j^2 for a rate whose scan counted for s_j seconds. The solver
+divides the weights by the largest first (2026-11-28): the solution is unchanged, but rate weights
+are smaller than count weights by s_j^2, and the passive-set solves' absolute pivot threshold (1e-15,
+`DenseLinearSolver`) would otherwise have dropped one of two near-coincident templates as singular
+because of the units. It is solved twice: once weighted by the observed values, then by the first
+fit's fitted values, so low points are not overweighted. Because each template has unit area on the
+minutes axis, `a_k` is the trace's amplitude in template k in ions per second x minutes; times the
+template's height at its mode it is the member's apex rate in ions per second, the intensity every
+output reports ([05](05-boundaries-areas-and-pseudo-spectra.md#areas)).
+This is the fixed-shape integrator of the datum design note, applied to every template that
+overlaps a trace.
 
 When the trace is a residual ([residual pass](#step-4-the-residual-pass-3c)), the signal already taken out of
 it (`explained`) is not fitted but is added to every point's variance, so what is left is judged
 against the noise of the whole signal, not against the near-zero noise a residual would imply.
+
+### How exposures reach every fit
+
+Since 2026-11-28 traces are ion rates and each scan keeps its exposure (its injection time in
+seconds, [02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures)). The run's
+`NoiseModel` (g, b) is shared by every window; `NoiseModel.WithExposure` returns it for one scan
+axis, and `NoiseModel.Variance(expected, scan)` reads the scan's exposure. Windows run in parallel,
+so the per-window part lives in a per-window object:
+
+| Fit | How it gets the exposures | Where |
+|---|---|---|
+| The window fit, forward selection, anchor components, adding and releasing members, the residual pass's variances | `new WindowClusterer(settings, exposure)` per window; its `Noise` is the run's model with the window's exposures, used by every `TemplateFit` it makes (`FitSampled` weights both passes, the `explained` offsets included, by `Variance(v + explained, start + i)`) | `QuasarPipeline.Run`, `WindowClusterer`, `WindowLayout.FitWith`, `TemplateFit.FitSampled` |
+| The pooled EMG fit (known templates, `--refit-templates`) | the clusterer's `Noise`; the first weights and each Huber reweighting use the variance at the point's scan (`Problem` keeps the segment's first scan) | `PooledEmgFit.Fit`, `PooledEmgFit.Problem.Reweight` |
+| Known templates | `KnownTemplates.Fit` takes the window's clusterer and fits with its `Noise` | `KnownTemplates.Fit` |
+| Template groups | `TemplateGrouper` fits with the clusterer's `Noise`; its null moves the second template's anchors a peak width later together with the exposures of the scans they were counted in (`ShiftedNoise`) | `TemplateGrouper.JoinStatistic` |
+| Tier 1 precursor tests | MS1 traces are on the MS1 scan axis, so the pipeline builds one more model from the MS1 scans' exposures and passes it to `PrecursorFinder.FromMs1` | `QuasarPipeline.Run`, `PrecursorFinder.FromMs1` |
+
+A clusterer made without exposures (the tests' synthetic windows in ions) uses exposure 1 for every
+scan, which is the model before rates exactly.
 
 ### Membership (`TemplateFitResult.IsMember`)
 
@@ -172,8 +198,8 @@ template's segment, each member with its own non-negative amplitude and two-ramp
   and (ln tau - ln tau0) / 0.4, so a weak template is pulled toward the run's typical shape instead
   of collapsing to tau = 0, while a strong template's points outweigh it.
 - **Robust loss.** One Huber reweighting pass (k = 1.345) after the first fit, with variances
-  recomputed from the fitted values, so a member carrying an interference bump on a few points does
-  not move the shape.
+  recomputed from the fitted values (at each point's scan exposure), so a member carrying an
+  interference bump on a few points does not move the shape.
 - A fit that fails (non-finite, or sigma or tau below 1e-9) returns null and the template keeps its
   previous shape.
 
@@ -198,7 +224,8 @@ run 55 it added nothing and cost time ([below](#the-fixed-run-shape-2026-11-28))
 forward selection against all templates (new and known). Each passing template gets the trace as a
 member with:
 
-- **amplitude** `a_k`, the member's area in that cluster;
+- **amplitude** `a_k`, the member's area in that cluster (ions/s x minutes); `ClusterMember.ApexRate`,
+  `a_k` times the template's height, is the apex rate in ions per second that the outputs carry;
 - **delta chi-square**, its membership statistic;
 - **shared fraction** `a_k / sum of the trace's member amplitudes`: a trace that is a member of two
   clusters is split between them by the fit itself, and its fraction says how.
@@ -317,6 +344,48 @@ holding at least 3 ions the best one lacks; the two clusters sit a median 1.7 s 
 its clusters. Splits and chimeras are the same mechanism seen from two sides: near-coincident
 templates divide one elution's traces between them. At 4 ions the chimeric share is 43% (null 5.8%),
 but dispersal is at the null's level.
+
+## Ion rates on run 55 (2026-11-28)
+
+Traces became ion rates, with each scan's exposure in every fit's noise model
+([above](#how-exposures-reach-every-fit), [02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures)),
+and a cluster reports its members' apex rates. Full run 55 on 16 threads with the driver of the fixed run shape:
+`C:\temp\quasar-runs\ionrate2` is the final code; `ionrate` was the same with the trace floor on rates,
+and its pseudo-spectra are identical (the traces the ion-count floor keeps join no accepted cluster).
+The baselines are the per-scan-ion code at 72789ad69b: `groups-default\default` for the search and
+the composition, `groups\fixed` for the entrapment search.
+
+| | Per-scan ions | Ion rates |
+|---|---|---|
+| Quasar wall time | 464.0 s | 456.0 s (442.3 s for `ionrate`) |
+| Run FWHM | 2.61 s | 2.58 s |
+| Templates; pseudo-spectra | 159,072; 151,861 | 157,673; 150,263 |
+| Clusters with a precursor candidate (tier 1 candidates) | 79,291 (136,317) | 78,051 (132,211) |
+| Member rows; distinct member traces | 12,416,592; 9,927,862 | 12,069,909; 9,699,511 |
+| tiered+rt+osprey peptides at 1% | 38,181 (38,205 on a rerun) | 37,018 (37,020 for `ionrate`) |
+| Entrapment search, human peptides at 1% (FDP) | 36,247 (1.38%) | 34,959 (1.12%) |
+| Same at 0.5% / 0.1% | 36,021 (0.79%) / 35,182 (0.22%) | 34,768 (0.50%) / 34,019 (0.14%) |
+| Added against lost, 1% | | 5,079 added at 5.67% FDP; 6,422 lost at 6.20% |
+| Added against lost, 0.1% | | 4,578 added at 0.66%; 5,755 lost at 1.01% |
+| Clusters holding an Osprey peptide; of those, 2 or more | 54,872; 14,268 (26.0%) | 52,668; 14,106 (26.8%) |
+| Precursors in one cluster / split / dispersed / absent | 24.5% / 14.7% / 26.4% / 33.8% | 24.2% / 14.1% / 25.7% / 35.5% |
+| Split share of the precursors some cluster holds | 37.5% | 36.8% |
+
+Identical-code reruns churn about 230 of the tiered+rt+osprey peptides; this change churns over 5,000
+each way. The peptides rates lose are less honest than those they add (1.01% against 0.66% FDP at
+0.1%), and the whole set's FDP at 1% falls from 1.38% to 1.12%, but at every FDP the per-scan-ion
+code holds 1,000 to 1,300 more human peptides. Removing the injection-time imprint did not reduce the
+splitting or chimeras measurably, so it is not the main cause of near-coincident templates dividing a
+peptide's fragments.
+
+The loss is on the clustering side. Of the precursors rates lose, 53% have fewer matched ions in their
+best cluster than before (18% more; `C:\temp\quasar-runs\ionrate\lost-coverage.txt`), 2.3% fewer
+traces join any accepted cluster, and absent precursors rise from 33.8% to 35.5%. Running the anchor
+CWT on ion counts instead of rates (a diagnostic build, not kept; `C:\temp\quasar-runs\ionrate-diag\cwtcounts`)
+brought the templates back to 159,530 but not the members (9,665,341 distinct member traces), so it is
+not the unweighted apex finding: the membership fits, now weighted by the ions each scan counted,
+admit fewer weak traces. Sources: `driver.log`, `entrap-fdp-all.txt`, `added-lost-fdp.txt`,
+`sidecar-stats.txt` and `ionrate2\composition\composition.txt` in `C:\temp\quasar-runs\ionrate2`.
 
 ## Rejected experiments
 

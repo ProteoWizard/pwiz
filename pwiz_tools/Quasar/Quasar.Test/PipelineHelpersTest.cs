@@ -126,7 +126,7 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(low - 2 * PrecursorFinder.ISOTOPE_SPACING / 2 - 0.01, from, 1e-12);
             Assert.AreEqual(high + PrecursorFinder.ISOTOPE_SPACING / 2 + 0.01, to, 1e-12);
             var mzs = new[] { from - 0.005, from + 0.005, 470.0, to - 0.005, to + 0.005 };
-            var scans = Enumerable.Range(0, 6).Select(i => new WindowScan(10.0 + i * CYCLE_MINUTES, 0.5, mzs,
+            var scans = Enumerable.Range(0, 6).Select(i => new WindowScan(10.0 + i * CYCLE_MINUTES, 0.5, 0.01 * (i + 1), mzs,
                 mzs.Select(_ => 100.0 + i).ToArray(), Array.Empty<IsotopeEnvelope>())).ToList();
             var traces = QuasarPipeline.Ms1Traces(scans, low, high, new TraceBuilderSettings { IntensityFloorQuantile = 0.0 })
                 .OrderBy(t => t.Mz).ToList();
@@ -138,7 +138,7 @@ namespace pwiz.Quasar.Test
                 Assert.AreEqual(expected[i], trace.Mz, 1e-9);
                 Assert.IsFalse(trace.IsAnchor);
                 Assert.AreEqual(scans.Count, trace.ScanCount);
-                // In ions: intensity times the scan's ions per intensity.
+                // In ion rates: intensity times the scan's rate per intensity, whatever its exposure.
                 CollectionAssert.AreEqual(Enumerable.Range(0, 6).Select(s => (100.0 + s) * 0.5).ToArray(), trace.Dense());
             }
 
@@ -163,7 +163,9 @@ namespace pwiz.Quasar.Test
             var window = new WindowScans(4, 610.0, 10.0, 12.0, Array.Empty<SpectrumData>());
             var bounds = (10.45, 10.75);
 
-            // Tier 3: the isolation window as the precursor, every member a peak at its area.
+            // Tier 3: the isolation window as the precursor, every member a peak at its apex rate in ions
+            // per second: the amplitude (ions/s x minutes; templates have unit area in minutes) times the
+            // template's height at its mode (per minute).
             var tier3 = QuasarPipeline.ToPseudoSpectrum(@"run", window, bounds, cluster, null, null);
             Assert.AreEqual(@"run=run window=4 cluster=7", tier3.NativeId);
             Assert.AreEqual(SHAPE.Mode, tier3.RetentionTime);
@@ -172,7 +174,10 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(12.0, tier3.IsolationUpperOffset);
             Assert.AreEqual(0, tier3.Precursors.Count);
             CollectionAssert.AreEqual(members.Select(m => m.Trace.Mz).ToArray(), tier3.Mzs);
-            CollectionAssert.AreEqual(new[] { 50.0, 30.0, 10.0 }, tier3.Intensities);
+            double height = SHAPE.Density(SHAPE.Mode);
+            CollectionAssert.AreEqual(new[] { 50.0 * height, 30.0 * height, 10.0 * height }, tier3.Intensities);
+            CollectionAssert.AreEqual(members.Select(m => m.Amplitude * height).ToArray(),
+                members.Select(m => m.ApexRate(SHAPE)).ToArray());
             CollectionAssert.AreEqual(UserParams(bounds, 3, 2, 1), tier3.UserParams.ToList());
 
             // Tier 1: one candidate, in the id and as the precursor; the same peaks.
@@ -190,7 +195,7 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(@"run=run window=4 cluster=7 precursor=610.3000/2 tier=2", tier2.NativeId);
             Assert.AreSame(ms2Candidate, tier2.Precursors.Single());
             CollectionAssert.AreEqual(new[] { anchor.Mz, centroid.Mz }, tier2.Mzs);
-            CollectionAssert.AreEqual(new[] { 50.0, 30.0 }, tier2.Intensities);
+            CollectionAssert.AreEqual(new[] { 50.0 * height, 30.0 * height }, tier2.Intensities);
             CollectionAssert.AreEqual(UserParams(bounds, 2, 2, 1), tier2.UserParams.ToList());
         }
 

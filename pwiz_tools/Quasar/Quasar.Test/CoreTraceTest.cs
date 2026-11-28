@@ -179,12 +179,13 @@ namespace pwiz.Quasar.Test
         [TestMethod]
         public void TestTraceBuilderFloorAndClaims()
         {
-            // Ten centroid traces of three scans, the k-th at a constant 2(k + 1) ions (intensity
-            // k + 1 at 2 ions per unit). The floor is the quantile of all 30 centroid intensities,
-            // sorted[floor(q * 29)], and a trace whose highest point is below it is dropped.
-            const double ionsPerIntensity = 2.0;
+            // Ten centroid traces of three scans, the k-th at a constant 2(k + 1) ions/s (intensity
+            // k + 1 at 2 ions/s per unit), counted for 1 s. The floor is the quantile of the ions of all
+            // 30 centroids, sorted[floor(q * 29)], and a trace whose highest point counted fewer ions
+            // is dropped.
+            const double ratePerIntensity = 2.0;
             var peaks = Enumerable.Range(0, 10).Select(k => (200.0 + 10.0 * k, k + 1.0)).ToArray();
-            var scans = Scans(3, _ => peaks, ionsPerIntensity);
+            var scans = Scans(3, _ => peaks, ratePerIntensity);
             foreach (var (quantile, kept) in new[] { (0.0, 10), (0.34, 7), (0.5, 6), (1.0, 1) })
             {
                 var settings = Unfiltered(3);
@@ -195,7 +196,7 @@ namespace pwiz.Quasar.Test
                 Assert.AreEqual(2.0 * (10 - kept + 1), lowest, 1e-12, @"quantile " + quantile);
             }
 
-            // An envelope Kronik keeps (in all three scans) becomes an anchor in ions and claims its
+            // An envelope Kronik keeps (in all three scans) becomes an anchor in ion rates and claims its
             // peaks: they form no centroid trace and do not count toward the floor, however
             // intense. An envelope seen in one scan only is not kept and claims nothing, so its
             // peaks, present in every scan, form a centroid trace.
@@ -216,7 +217,7 @@ namespace pwiz.Quasar.Test
                         new[] { Array.IndexOf(mzs, 901.0), Array.IndexOf(mzs, 901.5) }));
                 }
 
-                withEnvelopes.Add(new WindowScan(20.0 + 0.02 * s, ionsPerIntensity, mzs,
+                withEnvelopes.Add(new WindowScan(20.0 + 0.02 * s, ratePerIntensity, 0.01, mzs,
                     all.Select(p => p.Item2).ToArray(), envelopes));
             }
 
@@ -229,9 +230,9 @@ namespace pwiz.Quasar.Test
             CollectionAssert.AreEqual(new[] { 18000.0, 18002.0, 18004.0 }, anchor.Dense());
             Assert.IsFalse(built.Any(t => !t.IsAnchor && Math.Abs(t.Mz - 601.0) < 0.6), @"claimed peaks became a trace");
 
-            // Without the claimed peaks, the 36 centroid intensities put the median at 8 ions: the
-            // seven traces from 8 ions up survive, and neither 901 trace (4 and 6 ions). Counting
-            // the claimed peaks would have put it at 10 ions.
+            // Without the claimed peaks, the 36 centroids put the median at 8 ions/s (0.08 ions in
+            // 10 ms scans): the seven traces from 8 ions/s up survive, and neither 901 trace (4 and 6
+            // ions/s). Counting the claimed peaks would have put it at 10 ions/s.
             var centroids = built.Where(t => !t.IsAnchor).ToList();
             Assert.AreEqual(7, centroids.Count, string.Join(@"; ", centroids));
             Assert.AreEqual(8.0, centroids.Min(t => t.Dense().Max()), 1e-12);
@@ -240,6 +241,18 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(1, unfloored.Count(t => !t.IsAnchor && Math.Abs(t.Mz - 901.0) < 0.01), @"unclaimed peak");
             Assert.AreEqual(1, unfloored.Count(t => !t.IsAnchor && Math.Abs(t.Mz - 901.5) < 0.01), @"unclaimed peak");
             Assert.AreEqual(1, unfloored.Count(t => t.IsAnchor));
+
+            // The floor counts ions, not rates: a trace of 100 ions/s in 1 ms scans (0.1 ion a scan)
+            // falls under the 60% floor of 1 ion, and one of 10 ions/s in 100 ms scans (1 ion a scan)
+            // stays, though by rate it would be the other way round.
+            var mixed = Enumerable.Range(0, 6).Select(s => new WindowScan(20.0 + 0.02 * s, 1.0, s < 3 ? 0.001 : 0.1,
+                new[] { s < 3 ? 400.0 : 500.0 }, new[] { s < 3 ? 100.0 : 10.0 }, Array.Empty<IsotopeEnvelope>())).ToList();
+            var countFloor = Unfiltered(3);
+            countFloor.IntensityFloorQuantile = 0.6;
+            var counted = TraceBuilder.Build(mixed, countFloor);
+            Assert.AreEqual(1, counted.Count, string.Join(@"; ", counted));
+            Assert.AreEqual(500.0, counted[0].Mz, 1e-9);
+            CollectionAssert.AreEqual(new[] { 0.0, 0.0, 0.0, 10.0, 10.0, 10.0 }, counted[0].Dense());
         }
 
         [TestMethod]
@@ -323,14 +336,17 @@ namespace pwiz.Quasar.Test
             return new TraceBuilderSettings { IntensityFloorQuantile = 0.0, MinScans = minScans };
         }
 
-        /// <summary><paramref name="count"/> scans with the centroids <paramref name="peaksOf"/> gives each, and no envelopes.</summary>
+        /// <summary>
+        /// <paramref name="count"/> scans with the centroids <paramref name="peaksOf"/> gives each, no
+        /// envelopes, and an exposure of 1 s.
+        /// </summary>
         private static List<WindowScan> Scans(int count, Func<int, (double Mz, double Intensity)[]> peaksOf,
-            double ionsPerIntensity = 1.0)
+            double ratePerIntensity = 1.0)
         {
             return Enumerable.Range(0, count).Select(s =>
             {
                 var sorted = peaksOf(s).OrderBy(p => p.Mz).ToArray();
-                return new WindowScan(20.0 + 0.02 * s, ionsPerIntensity, sorted.Select(p => p.Mz).ToArray(),
+                return new WindowScan(20.0 + 0.02 * s, ratePerIntensity, 1.0, sorted.Select(p => p.Mz).ToArray(),
                     sorted.Select(p => p.Intensity).ToArray(), Array.Empty<IsotopeEnvelope>());
             }).ToList();
         }

@@ -25,8 +25,9 @@ namespace pwiz.Quasar.Test
 {
     /// <summary>
     /// The ion conversion (Hsu et al. 2025, Table 1): alpha for every instrument and analyzer the
-    /// table holds, NaN for a pair it does not, and ions per unit of intensity as injection time /
-    /// 1000 / alpha, NaN without an injection time.
+    /// table holds, NaN for a pair it does not, and the conversion to ion rates: 1 / alpha ions per
+    /// second per unit of intensity, with the injection time in seconds as the scan's exposure, and
+    /// intensities kept as they are (rate per intensity 1, exposure 1) without an injection time.
     /// </summary>
     [TestClass]
     public class FileIoIonCalibrationTest
@@ -36,7 +37,7 @@ namespace pwiz.Quasar.Test
         {
             AssertTable();
             AssertUnknownPairs();
-            AssertIonsPerIntensity();
+            AssertConversion();
         }
 
         /// <summary>Every row of the table, matched ignoring case and surrounding spaces.</summary>
@@ -73,26 +74,39 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(double.IsNaN(IonCalibration.Alpha(@"   ", MassAnalyzer.ion_trap)));
         }
 
-        /// <summary>Injection time (ms) / 1000 / alpha; an unusable alpha counts as 1, a missing injection time gives NaN.</summary>
-        private static void AssertIonsPerIntensity()
+        /// <summary>
+        /// Rate per intensity 1 / alpha and exposure injection time (ms) / 1000, whose product is
+        /// Glimpse's ions per intensity; an unusable alpha counts as 1, a missing injection time gives
+        /// (1, 1), today's no-injection-time behavior: the intensity itself, exposure 1.
+        /// </summary>
+        private static void AssertConversion()
         {
             const double tolerance = 1e-12;
-            Assert.AreEqual(25.0 / 1000.0 / 0.97, IonCalibration.IonsPerIntensity(25f, 0.97), tolerance);
-            Assert.AreEqual(3.5 / 1000.0 / 10.62, IonCalibration.IonsPerIntensity(3.5f, 10.62), tolerance);
-            // As the pipeline uses it: a Stellar ion trap scan of 50 ms.
-            Assert.AreEqual(50.0 / 1000.0 / 0.97,
-                IonCalibration.IonsPerIntensity(50f, IonCalibration.Alpha(@"Stellar", MassAnalyzer.ion_trap)), tolerance);
+            AssertConversion(1.0 / 0.97, 0.025, IonCalibration.Conversion(25f, 0.97), tolerance);
+            AssertConversion(1.0 / 10.62, 0.0035, IonCalibration.Conversion(3.5f, 10.62), tolerance);
+            // As the pipeline uses it: a Stellar ion trap scan of 50 ms. Rate times exposure is the
+            // ion count Glimpse gives, intensity x injection time / 1000 / alpha.
+            var stellar = IonCalibration.Conversion(50f, IonCalibration.Alpha(@"Stellar", MassAnalyzer.ion_trap));
+            AssertConversion(1.0 / 0.97, 0.05, stellar, tolerance);
+            Assert.AreEqual(50.0 / 1000.0 / 0.97, stellar.RatePerIntensity * stellar.Exposure, tolerance);
 
             // No alpha for the instrument: Skyline's uncalibrated ions, intensity x injection time / 1000.
-            Assert.AreEqual(0.025, IonCalibration.IonsPerIntensity(25f, double.NaN), tolerance);
-            Assert.AreEqual(0.025, IonCalibration.IonsPerIntensity(25f, 0.0), tolerance);
-            Assert.AreEqual(0.025, IonCalibration.IonsPerIntensity(25f, -2.0), tolerance);
-            Assert.AreEqual(0.025, IonCalibration.IonsPerIntensity(25f, double.PositiveInfinity), tolerance);
+            foreach (double unusable in new[] { double.NaN, 0.0, -2.0, double.PositiveInfinity })
+                AssertConversion(1.0, 0.025, IonCalibration.Conversion(25f, unusable), tolerance);
 
-            // No injection time: no ion count is guessed.
-            Assert.IsTrue(double.IsNaN(IonCalibration.IonsPerIntensity(float.NaN, 0.97)));
-            Assert.IsTrue(double.IsNaN(IonCalibration.IonsPerIntensity(0f, 0.97)));
-            Assert.IsTrue(double.IsNaN(IonCalibration.IonsPerIntensity(-1f, 0.97)));
+            // No injection time: the intensities are used as they are, with exposure 1, whatever alpha is.
+            foreach (float missing in new[] { float.NaN, 0f, -1f })
+            {
+                AssertConversion(1.0, 1.0, IonCalibration.Conversion(missing, 0.97), 0.0);
+                AssertConversion(1.0, 1.0, IonCalibration.Conversion(missing, double.NaN), 0.0);
+            }
+        }
+
+        private static void AssertConversion(double ratePerIntensity, double exposure,
+            (double RatePerIntensity, double Exposure) actual, double tolerance)
+        {
+            Assert.AreEqual(ratePerIntensity, actual.RatePerIntensity, tolerance);
+            Assert.AreEqual(exposure, actual.Exposure, tolerance);
         }
     }
 }

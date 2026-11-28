@@ -46,7 +46,7 @@ namespace pwiz.Quasar.IO
         private static readonly DataField<double> MZ = new DataField<double>(@"mz");
         private static readonly DataField<int> CHARGE = new DataField<int>(@"charge");
         private static readonly DataField<bool> IS_ANCHOR = new DataField<bool>(@"is_anchor");
-        private static readonly DataField<double> AREA = new DataField<double>(@"area");
+        private static readonly DataField<double> RATE = new DataField<double>(@"rate");
         private static readonly DataField<double> SHARED_FRACTION = new DataField<double>(@"shared_fraction");
         private static readonly DataField<double> DELTA_CHI_SQUARE = new DataField<double>(@"delta_chi_square");
         private static readonly DataField<double> APEX_RT = new DataField<double>(@"apex_rt");
@@ -54,7 +54,7 @@ namespace pwiz.Quasar.IO
         private static readonly DataField<double> END_RT = new DataField<double>(@"end_rt");
 
         private static readonly ParquetSchema SCHEMA = new ParquetSchema(WINDOW, CLUSTER, SPECTRUM_ID, TRACE_ID, MZ,
-            CHARGE, IS_ANCHOR, AREA, SHARED_FRACTION, DELTA_CHI_SQUARE, APEX_RT, START_RT, END_RT);
+            CHARGE, IS_ANCHOR, RATE, SHARED_FRACTION, DELTA_CHI_SQUARE, APEX_RT, START_RT, END_RT);
 
         private readonly object _lock = new object();
         private readonly FileStream _stream;
@@ -89,7 +89,7 @@ namespace pwiz.Quasar.IO
                     WriteColumn(group, MZ, rows, r => r.Mz);
                     WriteColumn(group, CHARGE, rows, r => r.Charge);
                     WriteColumn(group, IS_ANCHOR, rows, r => r.IsAnchor);
-                    WriteColumn(group, AREA, rows, r => r.Area);
+                    WriteColumn(group, RATE, rows, r => r.Rate);
                     WriteColumn(group, SHARED_FRACTION, rows, r => r.SharedFraction);
                     WriteColumn(group, DELTA_CHI_SQUARE, rows, r => r.DeltaChiSquare);
                     WriteColumn(group, APEX_RT, rows, r => r.ApexRt);
@@ -129,7 +129,7 @@ namespace pwiz.Quasar.IO
                             var mz = Read<double>(group, MZ, n);
                             var charge = Read<int>(group, CHARGE, n);
                             var isAnchor = Read<bool>(group, IS_ANCHOR, n);
-                            var area = Read<double>(group, AREA, n);
+                            var rate = Read<double>(group, RATE, n);
                             var shared = Read<double>(group, SHARED_FRACTION, n);
                             var deltaChiSquare = Read<double>(group, DELTA_CHI_SQUARE, n);
                             var apex = Read<double>(group, APEX_RT, n);
@@ -137,7 +137,7 @@ namespace pwiz.Quasar.IO
                             var end = Read<double>(group, END_RT, n);
                             for (int i = 0; i < n; i++)
                                 rows.Add(new ClusterMemberRow(window[i], cluster[i], spectrumId[i], traceId[i], mz[i],
-                                    charge[i], isAnchor[i], area[i], shared[i], deltaChiSquare[i], apex[i], start[i], end[i]));
+                                    charge[i], isAnchor[i], rate[i], shared[i], deltaChiSquare[i], apex[i], start[i], end[i]));
                         }
                     }
                 }

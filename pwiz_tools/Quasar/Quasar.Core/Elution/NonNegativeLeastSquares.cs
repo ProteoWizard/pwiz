@@ -36,22 +36,31 @@ namespace pwiz.Quasar.Core.Elution
         /// <paramref name="columns"/> (each of length n), observations <paramref name="y"/> and
         /// per-observation weights <paramref name="weights"/> (null for unweighted).
         /// </summary>
+        /// <remarks>
+        /// The weights are divided by the largest of them first. The solution is the same, and the
+        /// singularity test of the passive-set solves (an absolute pivot, <see cref="DenseLinearSolver"/>)
+        /// then judges how collinear the columns are rather than the units of the weights: weights of
+        /// ion rates, s^2 / (rate x s + 1) for a scan of exposure s, are smaller than those of the same
+        /// points in ion counts by s^2, which near-coincident templates would otherwise have pushed
+        /// under the pivot threshold.
+        /// </remarks>
         public static double[] Solve(IReadOnlyList<double[]> columns, double[] y, double[] weights)
         {
             int p = columns.Count;
             var gram = new double[p, p];
             var rhs = new double[p];
+            double inverseScale = InverseLargest(weights);
             for (int a = 0; a < p; a++)
             {
                 double[] ca = columns[a];
                 for (int i = 0; i < y.Length; i++)
-                    rhs[a] += Weight(weights, i) * ca[i] * y[i];
+                    rhs[a] += Weight(weights, i) * inverseScale * ca[i] * y[i];
                 for (int b = a; b < p; b++)
                 {
                     double[] cb = columns[b];
                     double sum = 0.0;
                     for (int i = 0; i < y.Length; i++)
-                        sum += Weight(weights, i) * ca[i] * cb[i];
+                        sum += Weight(weights, i) * inverseScale * ca[i] * cb[i];
                     gram[a, b] = sum;
                     gram[b, a] = sum;
                 }
@@ -171,6 +180,22 @@ namespace pwiz.Quasar.Core.Elution
         private static double Weight(double[] weights, int i)
         {
             return weights == null ? 1.0 : weights[i];
+        }
+
+        /// <summary>One over the largest weight; 1 for no weights or none positive and finite.</summary>
+        private static double InverseLargest(double[] weights)
+        {
+            double largest = 0.0;
+            if (weights != null)
+            {
+                foreach (double w in weights)
+                {
+                    if (w > largest && !double.IsInfinity(w))
+                        largest = w;
+                }
+            }
+
+            return largest > 0.0 ? 1.0 / largest : 1.0;
         }
 
         /// <summary>

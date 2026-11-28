@@ -42,8 +42,10 @@ namespace pwiz.Quasar.Test
     /// (an Orbitrap) or as single unit-resolution centroids whose m/z moves from scan to scan
     /// (an ion trap), and their doubly charged precursors appear in the MS1 scans (and, for a
     /// peptide that asks for it, unfragmented in the MS2 scans too). Every scan
-    /// also holds random background centroids, and carries an injection time so its intensities
-    /// convert to ions. Everything is drawn from a seeded <see cref="Random"/>.
+    /// also holds random background centroids, and carries an injection time, so its intensities
+    /// convert to ion rates and it counts rate x injection time ions. A profile is set by its area:
+    /// its rate, ions per second, integrated over seconds (a pseudo-spectrum reports the apex rate).
+    /// Everything is drawn from a seeded <see cref="Random"/>.
     /// </summary>
     internal sealed class PipelineSyntheticRun
     {
@@ -67,10 +69,15 @@ namespace pwiz.Quasar.Test
         /// <summary>Every peptide's elution profile, at its own apex: about 4 scans of a window at half height.</summary>
         public static readonly EmgShape PEAK = new EmgShape(0.0, 0.03, 0.015);
 
-        /// <summary>The areas, in ions x minutes, of a peptide's fragments in the order they are named.</summary>
-        private static readonly double[] FRAGMENT_AREAS = { 120.0, 100.0, 85.0, 72.0, 62.0, 54.0, 46.0, 40.0, 35.0, 30.0 };
+        /// <summary>
+        /// The areas (rate integrated over seconds) of a peptide's fragments in the order they are named: at 20 ms per MS2
+        /// scan the strongest counts about 1,500 ions at its apex.
+        /// </summary>
+        private static readonly double[] FRAGMENT_AREAS =
+            { 360000.0, 300000.0, 255000.0, 216000.0, 186000.0, 162000.0, 138000.0, 120000.0, 105000.0, 90000.0 };
 
-        private const double PRECURSOR_AREA = 300.0;
+        /// <summary>The precursor's area (rate integrated over seconds) in the MS1 scans: about 3,600 ions at its apex at 50 ms.</summary>
+        private const double PRECURSOR_AREA = 360000.0;
 
         /// <summary>A peak is not seen in scans where its profile is below this fraction of its apex.</summary>
         private const double DETECTION_FRACTION = 0.02;
@@ -80,6 +87,8 @@ namespace pwiz.Quasar.Test
 
         private const int MS1_BACKGROUND_PEAKS = 30;
         private const int MS2_BACKGROUND_PEAKS = 20;
+
+        /// <summary>The ions a background centroid counts in its scan, on average.</summary>
         private const double BACKGROUND_IONS = 15.0;
 
         /// <summary>
@@ -148,10 +157,13 @@ namespace pwiz.Quasar.Test
             return START_MINUTES + cycle * CYCLE_MINUTES;
         }
 
-        /// <summary>Ions per unit of intensity in a scan of the given level, as the pipeline converts them.</summary>
-        public double IonsPerIntensity(int msLevel)
+        /// <summary>
+        /// Ions per second per unit of intensity, and the exposure (injection time, s), of a scan of
+        /// the given level, as the pipeline converts them.
+        /// </summary>
+        public (double RatePerIntensity, double Exposure) Conversion(int msLevel)
         {
-            return IonCalibration.IonsPerIntensity(msLevel == 1 ? MS1_INJECTION_MS : MS2_INJECTION_MS,
+            return IonCalibration.Conversion(msLevel == 1 ? MS1_INJECTION_MS : MS2_INJECTION_MS,
                 IonCalibration.Alpha(IonTrap ? ION_TRAP_MODEL : ORBITRAP_MODEL, Analyzer));
         }
 
@@ -181,10 +193,10 @@ namespace pwiz.Quasar.Test
                 foreach (var peptide in Peptides)
                 {
                     AddPeaks(ms1, peptide.PrecursorMz, 2, PrecursorFinder.ISOTOPE_SPACING, peptide.PrecursorAbundances,
-                        PRECURSOR_AREA, peptide.Shape, time, IonsPerIntensity(1));
+                        PRECURSOR_AREA, peptide.Shape, time, Conversion(1));
                 }
 
-                AddBackground(ms1, -1, MS1_BACKGROUND_PEAKS, 350.0, 1000.0, IonsPerIntensity(1));
+                AddBackground(ms1, -1, MS1_BACKGROUND_PEAKS, 350.0, 1000.0, Conversion(1));
                 spectra.Spectra.Add(NewSpectrum(spectra.Spectra.Count, 1, time, MS1_INJECTION_MS, instrument, ms1));
 
                 for (int window = 0; window < WindowTargets.Length; window++)
@@ -196,17 +208,17 @@ namespace pwiz.Quasar.Test
                         foreach (var fragment in peptide.Fragments)
                         {
                             AddPeaks(ms2, fragment.Mz, fragment.Charge, PwizEnvelopeModel.ISOTOPE_SPACING, fragment.Abundances,
-                                fragment.Area, peptide.Shape, time, IonsPerIntensity(2));
+                                fragment.Area, peptide.Shape, time, Conversion(2));
                         }
 
                         if (peptide.UnfragmentedArea > 0.0)
                         {
                             AddPeaks(ms2, peptide.PrecursorMz, 2, PwizEnvelopeModel.ISOTOPE_SPACING, peptide.PrecursorAbundances,
-                                peptide.UnfragmentedArea, peptide.Shape, time, IonsPerIntensity(2));
+                                peptide.UnfragmentedArea, peptide.Shape, time, Conversion(2));
                         }
                     }
 
-                    AddBackground(ms2, window, MS2_BACKGROUND_PEAKS, 150.0, 1000.0, IonsPerIntensity(2));
+                    AddBackground(ms2, window, MS2_BACKGROUND_PEAKS, 150.0, 1000.0, Conversion(2));
                     var spectrum = NewSpectrum(spectra.Spectra.Count, 2, time, MS2_INJECTION_MS, instrument, ms2);
                     var precursor = new Precursor();
                     precursor.IsolationWindow.Set(CVID.MS_isolation_window_target_m_z, WindowTargets[window], CVID.MS_m_z);
@@ -226,16 +238,20 @@ namespace pwiz.Quasar.Test
         /// <summary>
         /// The peaks of one ion at <paramref name="time"/>: its isotopes, <paramref name="spacing"/>
         /// / <paramref name="charge"/> apart, or on an ion trap one centroid holding them all, moved
-        /// by up to <see cref="UNIT_JITTER"/>. Nothing below the detection limit.
+        /// by up to <see cref="UNIT_JITTER"/>. Nothing below the detection limit. The profile's rate
+        /// is its <paramref name="area"/> (rate integrated over seconds) spread over the shape (unit area in minutes), and
+        /// an intensity is a rate whatever the scan's injection time.
         /// </summary>
         private void AddPeaks(List<(double Mz, double Intensity)> peaks, double mz, int charge, double spacing,
-            IReadOnlyList<double> abundances, double area, EmgShape shape, double time, double ionsPerIntensity)
+            IReadOnlyList<double> abundances, double area, EmgShape shape, double time,
+            (double RatePerIntensity, double Exposure) conversion)
         {
             double density = shape.Density(time);
             if (density < DETECTION_FRACTION * shape.Density(shape.Mode))
                 return;
-            double ions = area * density * (1.0 + INTENSITY_NOISE * (2.0 * _random.NextDouble() - 1.0));
-            double intensity = ions / ionsPerIntensity;
+            double rate = area / ClusterMember.SECONDS_PER_MINUTE * density *
+                          (1.0 + INTENSITY_NOISE * (2.0 * _random.NextDouble() - 1.0));
+            double intensity = rate / conversion.RatePerIntensity;
             if (IonTrap)
             {
                 peaks.Add((mz + UNIT_JITTER * (2.0 * _random.NextDouble() - 1.0), intensity));
@@ -253,8 +269,9 @@ namespace pwiz.Quasar.Test
         /// scans, or one window's).
         /// </summary>
         private void AddBackground(List<(double Mz, double Intensity)> peaks, int channel, int count, double low,
-            double high, double ionsPerIntensity)
+            double high, (double RatePerIntensity, double Exposure) conversion)
         {
+            double ionsPerIntensity = conversion.RatePerIntensity * conversion.Exposure;
             if (!_recentBackground.TryGetValue(channel, out var recent))
             {
                 recent = new Queue<List<double>>();
@@ -348,7 +365,7 @@ namespace pwiz.Quasar.Test
 
             /// <summary>
             /// When positive, the precursor also survives unfragmented in the MS2 scans, its doubly
-            /// charged envelope with this area in ions x minutes.
+            /// charged envelope with this area (rate integrated over seconds).
             /// </summary>
             public double UnfragmentedArea { get; set; }
 
@@ -358,7 +375,7 @@ namespace pwiz.Quasar.Test
             }
         }
 
-        /// <summary>A b or y fragment ion of a peptide, at one charge, with its area in ions x minutes.</summary>
+        /// <summary>A b or y fragment ion of a peptide, at one charge, with its area (rate integrated over seconds).</summary>
         public sealed class Fragment
         {
             public Fragment(string sequence, string name, double area)

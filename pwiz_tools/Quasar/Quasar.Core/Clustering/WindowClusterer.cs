@@ -65,17 +65,31 @@ namespace pwiz.Quasar.Core.Clustering
     /// <item>Acceptance by anchor and member counts (3d).</item>
     /// </list>
     /// Known templates (Osprey's precursors) take part in every fit but never become clusters.
+    /// A clusterer serves one window: every fit it makes weights the traces, ion rates, by the
+    /// counting noise of that window's scans (<see cref="Noise"/>).
     /// </summary>
     public sealed class WindowClusterer
     {
         private readonly WindowClusterSettings _settings;
         private readonly EmgShape _typicalShape;
 
-        public WindowClusterer(WindowClusterSettings settings)
+        /// <param name="settings">The run's settings, shared by every window.</param>
+        /// <param name="exposure">
+        /// Each scan's exposure (injection time, s) on the window's scan axis, so every fit counts the
+        /// ions behind each rate; null for traces whose every scan has exposure 1.
+        /// </param>
+        public WindowClusterer(WindowClusterSettings settings, double[] exposure = null)
         {
             _settings = settings;
             _typicalShape = new EmgShape(0.0, settings.Prior.Sigma, settings.Prior.Tau);
+            Noise = settings.Noise.WithExposure(exposure);
         }
+
+        /// <summary>
+        /// The run's noise model with this window's exposures: the variances of every fit on the
+        /// window's scan axis, here and in <see cref="KnownTemplates"/> and <see cref="TemplateGrouper"/>.
+        /// </summary>
+        public NoiseModel Noise { get; }
 
         /// <summary>Receives each stage's profile entry as soon as the stage finishes (diagnostics).</summary>
         public Action<string> Progress { get; set; }
@@ -190,7 +204,7 @@ namespace pwiz.Quasar.Core.Clustering
                 {
                     var provisional = _typicalShape.WithModeAt(rt[peak.ApexIndex]);
                     var (start, end) = Segment(provisional, rt);
-                    var fit = TemplateFit.Fit(rt, values[t], start, end, new[] { provisional }, _settings.Noise,
+                    var fit = TemplateFit.Fit(rt, values[t], start, end, new[] { provisional }, Noise,
                         data.ExplainedOf(t));
                     if (fit.IsMember(0, _settings.MembershipThreshold, _settings.MinSupportPoints))
                     {
@@ -318,7 +332,7 @@ namespace pwiz.Quasar.Core.Clustering
             var traceIndices = members.Select(c => components[c].TraceIndex).ToList();
             var memberTraces = traceIndices.Select(t => data.Values[t]).ToList();
             var memberExplained = traceIndices.Select(data.ExplainedOf).ToList();
-            return PooledEmgFit.Fit(rt, memberTraces, start, end, _settings.Noise, _settings.Prior, shape,
+            return PooledEmgFit.Fit(rt, memberTraces, start, end, Noise, _settings.Prior, shape,
                 memberExplained)?.Shape;
         }
 
@@ -341,7 +355,7 @@ namespace pwiz.Quasar.Core.Clustering
 
         private bool Explains(double[] rt, FitData data, int traceIndex, int start, int end, EmgShape shape)
         {
-            return TemplateFit.Fit(rt, data.Values[traceIndex], start, end, new[] { shape }, _settings.Noise,
+            return TemplateFit.Fit(rt, data.Values[traceIndex], start, end, new[] { shape }, Noise,
                     data.ExplainedOf(traceIndex))
                 .IsMember(0, _settings.MembershipThreshold, _settings.MinSupportPoints);
         }
@@ -625,7 +639,7 @@ namespace pwiz.Quasar.Core.Clustering
                 }
 
                 return TemplateFit.FitSampled(_rt, values, start, end, columns, supportPoints,
-                    _clusterer._settings.Noise, null, 1);
+                    _clusterer.Noise, null, 1);
             }
 
             /// <summary>
