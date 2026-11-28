@@ -2,6 +2,8 @@
 
 Nov 26, 2026 · @Michael MacCoss
 
+This is the design spec. How each stage works now, with its status, defaults and measured results, is in [README.md](README.md).
+
 ## Summary and goals
 
 We will build a spectrum-centric companion to Osprey, **Quasar**, that turns the peptide-like MS2 signal no document peptide explains into deconvoluted, background-subtracted pseudo-spectra, searches them with semi-tryptic, non-specific and modified peptides allowed, and returns an FDR-controlled blib that Skyline and Osprey can use directly.
