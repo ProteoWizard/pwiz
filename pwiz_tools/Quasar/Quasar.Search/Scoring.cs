@@ -246,13 +246,22 @@ namespace pwiz.Quasar.Search
         /// <summary>The top <see cref="ReportPsms"/> PSMs of a spectrum.</summary>
         public List<Feature> ScoreStandard(ProcessedSpectrum query)
         {
-            var features = new List<Feature>();
-            var precursor = query.Precursors.FirstOrDefault();
-            if (precursor == null)
-                return features;
-            using var hits = ComputeInitialHits(query, precursor);
-            BuildFeatures(query, precursor, hits, ReportPsms, features);
-            return features;
+            return ScoreTop(query, ReportPsms);
+        }
+
+        /// <summary>
+        /// Every candidate the fragment index passes for a spectrum, targets and decoys, best
+        /// first: the preliminary hits worth a full hyperscore (the top max(50, 2 x
+        /// <see cref="ReportPsms"/>) by matched fragments) that match at least
+        /// <see cref="MinMatchedPeaks"/> b and y peaks, ranked by hyperscore as
+        /// <see cref="ScoreStandard"/> ranks them but without its cut at <see cref="ReportPsms"/>,
+        /// so its PSMs are the first entries. In chimeric mode every PSM is also one of these
+        /// candidates, scored here on the whole spectrum.
+        /// </summary>
+        public List<Feature> ScoreAllCandidates(ProcessedSpectrum query)
+        {
+            CheckMs2(query);
+            return ScoreTop(query, int.MaxValue);
         }
 
         /// <summary>
@@ -338,6 +347,18 @@ namespace pwiz.Quasar.Search
         {
             if (query.Level != 2)
                 throw new InvalidOperationException(@"Internal error: scoring a non-MS2 spectrum");
+        }
+
+        /// <summary>The best <paramref name="reportPsms"/> fully scored candidates of a spectrum.</summary>
+        private List<Feature> ScoreTop(ProcessedSpectrum query, int reportPsms)
+        {
+            var features = new List<Feature>();
+            var precursor = query.Precursors.FirstOrDefault();
+            if (precursor == null)
+                return features;
+            using var hits = ComputeInitialHits(query, precursor);
+            BuildFeatures(query, precursor, hits, reportPsms, features);
+            return features;
         }
 
         /// <summary>

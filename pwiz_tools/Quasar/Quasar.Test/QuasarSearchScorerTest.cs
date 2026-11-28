@@ -33,6 +33,8 @@ namespace pwiz.Quasar.Test
     /// ln_1p does), the guards for non-MS2 spectra and spectra without a precursor, and what the
     /// prefilter's preliminary scoring (QuickScore) keeps. QuasarSearchGoldenTest checks QuickScore
     /// against Sage's prefiltered databases; here it is checked on a spectrum built to a known answer.
+    /// Also every candidate the fragment index passes (ScoreAllCandidates), on that spectrum and on
+    /// Quasar pseudo-spectra searched with the production settings.
     /// </summary>
     [TestClass]
     public class QuasarSearchScorerTest
@@ -159,6 +161,130 @@ namespace pwiz.Quasar.Test
             // The last PSM has no next one: its delta is to 0.
             Assert.AreEqual(features[1].Hyperscore, features[1].DeltaNext);
             Assert.AreEqual(2, features[1].Rank);
+        }
+
+        [TestMethod]
+        public void TestScoreAllCandidates()
+        {
+            var db = ThreePeptideDatabase();
+            CandidatesFollowTheTopPsm(db, BestAndPartialSpectrum(db));
+            CandidatesOfWideWindowPseudoSpectra();
+        }
+
+        /// <summary>
+        /// With one PSM reported, the candidates are that PSM and then the partial match; a minimum
+        /// of matched peaks above the partial match's leaves the best alone. The guards are those of
+        /// <see cref="Scorer.Score"/>.
+        /// </summary>
+        private static void CandidatesFollowTheTopPsm(IndexedDatabase db, ProcessedSpectrum spectrum)
+        {
+            var scorer = CreateScorer(db, 1);
+            var standard = scorer.ScoreStandard(spectrum);
+            var candidates = scorer.ScoreAllCandidates(spectrum);
+            CollectionAssert.AreEqual(new[] { BEST }, Sequences(db, standard));
+            CollectionAssert.AreEqual(new[] { BEST, PARTIAL }, Sequences(db, candidates));
+            AssertCandidates(scorer, standard, candidates, spectrum.Id);
+            Assert.AreEqual(PARTIAL_MATCHED, candidates[1].MatchedPeaks);
+
+            scorer.MinMatchedPeaks = PARTIAL_MATCHED + 1;
+            CollectionAssert.AreEqual(new[] { BEST }, Sequences(db, scorer.ScoreAllCandidates(spectrum)));
+
+            var ms1 = spectrum.Clone();
+            ms1.Level = 1;
+            Assert.ThrowsException<InvalidOperationException>(() => scorer.ScoreAllCandidates(ms1));
+            var noPrecursor = spectrum.Clone();
+            noPrecursor.Precursors = new List<Precursor>();
+            Assert.AreEqual(0, scorer.ScoreAllCandidates(noPrecursor).Count);
+        }
+
+        /// <summary>
+        /// The 14 Quasar pseudo-spectra of QuasarSearchGoldenTest searched with the production settings
+        /// (tryptic, wide window, chimeric, 10 PSMs reported). Per spectrum the candidates start with
+        /// the standard search's PSMs and hold every chimeric PSM, the first of them as the best
+        /// candidate. With a higher minimum of matched peaks they are the same candidates less those
+        /// with fewer peaks, in the same order. The counts are pinned: 76 targets and 63 decoys over
+        /// the 14 spectra, and 6 spectra with more candidates than the 10 PSMs reported.
+        /// </summary>
+        private static void CandidatesOfWideWindowPseudoSpectra()
+        {
+            var settings = SearchSettings.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"tryptic-wide.json"));
+            settings.Database.Fasta = SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.fasta");
+            var parameters = settings.Database.MakeParameters();
+            var processor = settings.CreateSpectrumProcessor();
+            var spectra = SageMzml.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.mzML"))
+                .Where(s => s.MsLevel != 1).Select(processor.Process).Where(settings.IsSearchable).ToList();
+            var db = parameters.Build(Fasta.Read(parameters.Fasta, parameters.DecoyTag, parameters.GenerateDecoys));
+            var scorer = settings.CreateScorer(db);
+            Assert.IsTrue(scorer.Chimera);
+            Assert.IsTrue(scorer.WideWindow);
+            Assert.AreEqual(10, scorer.ReportPsms);
+            var stricter = settings.CreateScorer(db);
+            stricter.MinMatchedPeaks = 2 * scorer.MinMatchedPeaks;
+
+            int targets = 0, decoys = 0, beyondReported = 0;
+            foreach (var spectrum in spectra)
+            {
+                var candidates = scorer.ScoreAllCandidates(spectrum);
+                AssertCandidates(scorer, scorer.ScoreStandard(spectrum), candidates, spectrum.Id);
+                var chimeric = scorer.Score(spectrum);
+                Assert.AreNotEqual(0, chimeric.Count, spectrum.Id);
+                Assert.AreEqual(candidates[0].PeptideIdx, chimeric[0].PeptideIdx, spectrum.Id);
+                Assert.AreEqual(candidates[0].Hyperscore, chimeric[0].Hyperscore, spectrum.Id);
+                var forms = candidates.Select(c => (c.PeptideIdx, c.Charge)).ToHashSet();
+                Assert.IsTrue(chimeric.All(psm => forms.Contains((psm.PeptideIdx, psm.Charge))), spectrum.Id);
+
+                var strict = stricter.ScoreAllCandidates(spectrum);
+                AssertCandidates(stricter, stricter.ScoreStandard(spectrum), strict, spectrum.Id);
+                CollectionAssert.AreEqual(candidates.Where(c => c.MatchedPeaks >= stricter.MinMatchedPeaks).Select(Key).ToArray(),
+                    strict.Select(Key).ToArray(), spectrum.Id);
+
+                targets += candidates.Count(c => c.Label == 1);
+                decoys += candidates.Count(c => c.Label == -1);
+                if (candidates.Count > scorer.ReportPsms)
+                    beyondReported++;
+            }
+
+            Assert.AreEqual(14, spectra.Count);
+            Assert.AreEqual(76, targets);
+            Assert.AreEqual(63, decoys);
+            Assert.AreEqual(6, beyondReported);
+        }
+
+        /// <summary>
+        /// The candidates start with the standard search's PSMs, every one of them unless fewer passed;
+        /// they are ranked by hyperscore from 1, number at most the preliminary hits fully scored
+        /// (max(50, 2 x report PSMs)), and each matches at least the minimum of b and y peaks.
+        /// </summary>
+        private static void AssertCandidates(Scorer scorer, List<Feature> standard, List<Feature> candidates, string where)
+        {
+            Assert.AreEqual(Math.Min(scorer.ReportPsms, candidates.Count), standard.Count, where);
+            Assert.IsTrue(candidates.Count <= Math.Max(50, 2 * scorer.ReportPsms), where);
+            for (int i = 0; i < standard.Count; i++)
+            {
+                Assert.AreEqual(Key(standard[i]), Key(candidates[i]), where);
+                Assert.AreEqual(standard[i].DeltaNext, candidates[i].DeltaNext, where);
+                Assert.AreEqual(standard[i].DeltaBest, candidates[i].DeltaBest, where);
+                Assert.AreEqual(standard[i].Poisson, candidates[i].Poisson, where);
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                Assert.AreEqual(i + 1, candidates[i].Rank, where);
+                Assert.IsTrue(candidates[i].MatchedPeaks >= scorer.MinMatchedPeaks, where);
+                if (i > 0)
+                    Assert.IsTrue(candidates[i].Hyperscore <= candidates[i - 1].Hyperscore, where);
+            }
+        }
+
+        /// <summary>What identifies a fully scored candidate: its peptide form, charge, label, hyperscore and matched peaks.</summary>
+        private static (uint, int, int, double, int) Key(Feature feature)
+        {
+            return (feature.PeptideIdx, feature.Charge, feature.Label, feature.Hyperscore, feature.MatchedPeaks);
+        }
+
+        private static string[] Sequences(IndexedDatabase db, IEnumerable<Feature> features)
+        {
+            return features.Select(f => db[f.PeptideIdx].SequenceString).ToArray();
         }
 
         private static string[] Kept(IndexedDatabase db, ProcessedSpectrum spectrum, bool lowMemory, int reportPsms,
