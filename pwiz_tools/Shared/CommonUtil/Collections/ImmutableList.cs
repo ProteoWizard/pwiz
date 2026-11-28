@@ -346,6 +346,11 @@ namespace pwiz.Common.Collections
                 get { return 1; }
             }
 
+            public override ReadOnlySpan<T> AsSpan()
+            {
+                return new ReadOnlySpan<T>(in _item);
+            }
+
             public override IEnumerator<T> GetEnumerator()
             {
                 yield return _item;

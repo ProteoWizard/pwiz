@@ -223,10 +223,11 @@ namespace pwiz.SkylineTest
                     double expected = ReferenceNoiseMedian(intensities, peakStart, peakEnd);
                     int noiseStart = Math.Max(peakStart - 500, 0);
                     int noiseEnd = Math.Min(peakEnd + 500, length);
+                    // The shared sort for an ImmutableList, and the general path for an array
                     AssertSameBits(expected, AbstractNextGenSignalNoiseCalc.GetNoiseMedian(intensityList,
-                        intensityList.AsSpan(), peakStart, peakEnd, noiseStart, noiseEnd));
-                    AssertSameBits(expected, AbstractNextGenSignalNoiseCalc.GetNoiseMedian(null,
-                        intensities, peakStart, peakEnd, noiseStart, noiseEnd));
+                        peakStart, peakEnd, noiseStart, noiseEnd));
+                    AssertSameBits(expected, AbstractNextGenSignalNoiseCalc.GetNoiseMedian(intensities,
+                        peakStart, peakEnd, noiseStart, noiseEnd));
                 }
             }
 

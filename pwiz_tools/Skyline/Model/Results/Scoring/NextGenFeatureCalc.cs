@@ -383,11 +383,9 @@ namespace pwiz.Skyline.Model.Results.Scoring
             int intensityCount = (endNoiseCalc - peakData.EndIndex) + (peakData.StartIndex - startNoiseCalc);
             if (intensityCount == 0)
                 return 0;
-            var intensityList = peakData.Intensities as ImmutableList<float>;
-            ReadOnlySpan<float> intensities = intensityList != null ? intensityList.AsSpan() : peakData.Intensities.ToArray();
-            double peakHeight = Math.Max(intensities[peakData.TimeIndex], 1);
+            double peakHeight = Math.Max(peakData.Intensities[peakData.TimeIndex], 1);
             // If there is no medianNoise, set it to 1.0
-            double medianNoise = Math.Max(GetNoiseMedian(intensityList, intensities, peakData.StartIndex,
+            double medianNoise = Math.Max(GetNoiseMedian(peakData.Intensities, peakData.StartIndex,
                 peakData.EndIndex, startNoiseCalc, endNoiseCalc), 1);
             if (peakHeight == 0)
                 return 0;
@@ -408,9 +406,13 @@ namespace pwiz.Skyline.Model.Results.Scoring
         /// Returns the upper median of the intensities from the start of the noise range up to, but not
         /// including, the peak start, and from the peak end up to, but not including, the end of the noise range
         /// </summary>
-        public static double GetNoiseMedian(ImmutableList<float> intensityList, ReadOnlySpan<float> intensities,
-            int peakStart, int peakEnd, int noiseStart, int noiseEnd)
+        public static double GetNoiseMedian(IList<float> intensityValues, int peakStart, int peakEnd,
+            int noiseStart, int noiseEnd)
         {
+            // An ImmutableList, as chromatogram intensities are, gives a span without copying and a key for
+            // the shared sort. Any other list takes the general path below over a copy.
+            var intensityList = intensityValues as ImmutableList<float>;
+            ReadOnlySpan<float> intensities = intensityList != null ? intensityList.AsSpan() : intensityValues.ToArray();
             int beforeCount = Math.Max(peakStart - noiseStart, 0);
             int afterCount = Math.Max(noiseEnd - peakEnd, 0);
             int noiseCount = beforeCount + afterCount;
