@@ -51,13 +51,18 @@ namespace pwiz.Quasar
         internal const string ARG_RESOLUTION = @"--resolution";
         internal const string ARG_MZ_TOLERANCE = @"--mz-tolerance";
         internal const string ARG_HARDKLOR_CORRELATION = @"--hardklor-correlation";
+        internal const string ARG_REFIT_TEMPLATES = @"--refit-templates";
+        internal const string ARG_TEMPLATE_GROUPS = @"--template-groups";
         internal const string FEATURES_ALL = @"all";
         internal const string FEATURES_UNASSIGNED = @"unassigned";
 
         /// <summary>The output extension when no output is named.</summary>
         internal const string EXT_OUTPUT = @".quasar.mzML";
 
-        /// <summary>The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/> is the only one without.</summary>
+        /// <summary>
+        /// The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/>, <see cref="ARG_REFIT_TEMPLATES"/> and
+        /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one.
+        /// </summary>
         internal static readonly string[] VALUE_ARGUMENTS =
         {
             ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
@@ -116,6 +121,18 @@ namespace pwiz.Quasar
                 if (arg == ARG_TRACES_ONLY)
                 {
                     settings.TracesOnly = true;
+                    continue;
+                }
+
+                if (arg == ARG_REFIT_TEMPLATES)
+                {
+                    settings.RefitTemplates = true;
+                    continue;
+                }
+
+                if (arg == ARG_TEMPLATE_GROUPS)
+                {
+                    settings.TemplateGroups = true;
                     continue;
                 }
 

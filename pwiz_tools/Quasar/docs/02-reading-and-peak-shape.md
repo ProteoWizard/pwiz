@@ -126,10 +126,10 @@ tau over sigma is a fixed 0.5, not measured. The prior's log spread of 0.4 is ab
 
 | Derived value | Rule | Used by |
 |---|---|---|
-| Typical shape | EMG(0, sigma, tau) | provisional templates, lone-anchor templates, known templates without a fit ([04](04-clustering.md)) |
+| Typical shape | EMG(0, sigma, tau) | every new template, placed at its anchors' apex; known templates without a fit ([04](04-clustering.md)) |
 | `ApexTolerance` | 0.5 x the typical shape's FWHM | grouping anchors, residual-pass duplicates, tier 1 apex match |
 | `CwtScaleScans` | sigma / cycle | the Mexican hat that finds anchor peaks |
-| Prior | log-normal on sigma and tau | the pooled template fit |
+| Prior | log-normal on sigma and tau | the pooled fit of known templates and of `--refit-templates` |
 
 ## Step 5: The noise model
 
@@ -168,7 +168,8 @@ On unit-resolution data the counting model is used too, since Glimpse's table co
    correct every centroid with Osprey's `<stem>.calibration.json` before linking, take the peak
    width from Osprey's run-level CWT scale, and set SageSharp's tolerances from the calibrated
    error spread.
-3. tau over sigma is fixed at 0.5. Measuring it from the pooled template fits is open.
+3. tau over sigma is fixed at 0.5. A tail measured from the anchors' median half-height asymmetry
+   was tried on run 55 (2026-11-28) and identified fewer peptides ([04](04-clustering.md#rejected-experiments)).
 4. The noise model is fixed (counting plus 1 ion squared); the data-driven baseline and per-run
    scale are open.
 5. One analyzer decides the resolution for the whole run; a run that mixes MS2 analyzers is not

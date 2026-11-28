@@ -71,6 +71,21 @@ namespace pwiz.Quasar.Test
                 tier1.Select(c => (Math.Round(c.Mz, 6), c.Charge)).ToArray());
             Assert.IsTrue(tier1.All(c => c.Tier == PrecursorFinder.TIER_MS1));
 
+            // A group's template also tests the templates it was grouped from: one of them 10 s later
+            // adds the envelope peaking then, after the group's own, and a copy of the group's shape adds
+            // nothing, since an envelope found twice is one candidate.
+            var parts = new[]
+            {
+                new ElutionTemplate(1, SHAPE.WithModeAt(20.17), new[] { 13 }, TemplateSource.anchors),
+                new ElutionTemplate(2, SHAPE, new[] { 14 }, TemplateSource.anchors)
+            };
+            var group = new Cluster(new ElutionTemplate(0, SHAPE, new[] { 10, 13, 14 }, TemplateSource.anchors, parts),
+                cluster.Members, ClusterRejection.none);
+            var groupTier1 = PrecursorFinder.FromMs1(group, ms1Rt, ms1Traces, LOW, HIGH, clusterer, settings);
+            CollectionAssert.AreEqual(new[] { (643.00, 2), (644.10, 3), (645.00, 2), (645.80, 2) },
+                groupTier1.Select(c => (Math.Round(c.Mz, 6), c.Charge)).ToArray());
+            Assert.AreEqual(0, cluster.Template.Parts.Count);
+
             var tier2 = PrecursorFinder.UnfragmentedInMs2(cluster, LOW, HIGH);
             Assert.AreEqual(1, tier2.Count);
             Assert.AreSame(precursorMember, tier2[0].Member);

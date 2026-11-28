@@ -99,8 +99,12 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(16, arguments.Count);
-            var withoutValue = new[] { Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY };
+            Assert.AreEqual(18, arguments.Count);
+            var withoutValue = new[]
+            {
+                Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,
+                Program.ARG_TEMPLATE_GROUPS
+            };
             CollectionAssert.AreEquivalent(arguments, Program.VALUE_ARGUMENTS.Concat(withoutValue).ToList());
 
             var tokens = QuasarResources.Program_Usage.Split(new[] { ' ', '\r', '\n', '[', ']', '|', '<', '>' },
@@ -123,6 +127,8 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(Environment.ProcessorCount, settings.Threads);
             Assert.IsNull(settings.SaveTracesDirectory);
             Assert.IsFalse(settings.TracesOnly);
+            Assert.IsFalse(settings.RefitTemplates);
+            Assert.IsFalse(settings.TemplateGroups);
             Assert.IsNull(settings.OspreyBlibPath);
             Assert.AreEqual(InstrumentResolution.auto, settings.Resolution);
             Assert.AreEqual(PipelineSettings.DEFAULT_UNIT_MZ_TOLERANCE, settings.UnitMzTolerance);
@@ -165,6 +171,10 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(settings.TracesOnly);
             Assert.AreEqual(@"traces", settings.SaveTracesDirectory);
             Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT, Program.ARG_SAVE_TRACES, @"traces").TracesOnly);
+            Assert.IsTrue(Parse(Program.ARG_REFIT_TEMPLATES, Program.ARG_INPUT, INPUT).RefitTemplates);
+            var grouped = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUPS);
+            Assert.IsTrue(grouped.TemplateGroups);
+            Assert.IsFalse(grouped.RefitTemplates);
         }
 
         /// <summary>Osprey's blib means --features unassigned, unless --features all says otherwise; unassigned needs the blib.</summary>

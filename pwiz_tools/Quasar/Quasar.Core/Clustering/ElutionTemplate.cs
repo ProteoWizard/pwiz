@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using pwiz.Quasar.Core.Elution;
 
@@ -42,12 +43,14 @@ namespace pwiz.Quasar.Core.Clustering
     /// </summary>
     public sealed class ElutionTemplate
     {
-        public ElutionTemplate(int id, EmgShape shape, IReadOnlyList<int> anchorTraceIds, TemplateSource source)
+        public ElutionTemplate(int id, EmgShape shape, IReadOnlyList<int> anchorTraceIds, TemplateSource source,
+            IReadOnlyList<ElutionTemplate> parts = null)
         {
             Id = id;
             Shape = shape;
             AnchorTraceIds = anchorTraceIds;
             Source = source;
+            Parts = parts ?? Array.Empty<ElutionTemplate>();
         }
 
         /// <summary>Unique within the window.</summary>
@@ -59,6 +62,12 @@ namespace pwiz.Quasar.Core.Clustering
         public IReadOnlyList<int> AnchorTraceIds { get; }
 
         public TemplateSource Source { get; }
+
+        /// <summary>
+        /// The templates this one was grouped from (<see cref="WindowClusterSettings.GroupTemplates"/>), each
+        /// with its own anchors and apex; empty for a template that was not grouped.
+        /// </summary>
+        public IReadOnlyList<ElutionTemplate> Parts { get; }
 
         public override string ToString()
         {

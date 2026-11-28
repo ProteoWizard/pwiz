@@ -95,6 +95,16 @@ namespace pwiz.Quasar
         /// Hardklor's default, Skyline's idotp 0.9 as a cosine (0.98769).
         /// </summary>
         public double? HardklorCorrelation { get; set; }
+
+        /// <summary>
+        /// Each template gets a pooled EMG fit to its anchors (<see cref="WindowClusterSettings.RefitTemplates"/>)
+        /// instead of the run's measured shape placed at their apex between scans. Off by default: slower, and
+        /// fewer identifications.
+        /// </summary>
+        public bool RefitTemplates { get; set; }
+
+        /// <summary>The first pass's templates are grouped by their whole elution (<see cref="WindowClusterSettings.GroupTemplates"/>).</summary>
+        public bool TemplateGroups { get; set; }
     }
 
     /// <summary>
@@ -185,7 +195,11 @@ namespace pwiz.Quasar
             var (prior, cycle, fwhm) = MeasureRunShape(run, finder, traceSettings, unit);
             Log(QuasarResources.Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window,
                 fwhm * 60.0, prior.Sigma, prior.Tau, cycle * 60.0);
-            var clusterSettings = new WindowClusterSettings(prior, new NoiseModel(1.0, 1.0), cycle);
+            var clusterSettings = new WindowClusterSettings(prior, new NoiseModel(1.0, 1.0), cycle)
+            {
+                RefitTemplates = _settings.RefitTemplates,
+                GroupTemplates = _settings.TemplateGroups
+            };
             if (unit)
             {
                 traceSettings.ElutionPeaks = new ElutionPeakSettings(fwhm / cycle);

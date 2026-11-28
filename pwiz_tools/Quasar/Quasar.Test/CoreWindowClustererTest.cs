@@ -215,6 +215,7 @@ namespace pwiz.Quasar.Test
             var rt = Axis(150);
             var settings = Settings();
             settings.MaxResidualPasses = 0;
+            settings.RefitTemplates = true;
             var traces = new List<Trace>();
             int strong = AddTrace(traces, rt, true, (TYPICAL.WithModeAt(rt[30] + 0.4 * CYCLE_MINUTES), 3.0));
             int weak = AddTrace(traces, rt, true, (TYPICAL.WithModeAt(rt[60] + 0.4 * CYCLE_MINUTES), 0.2));
@@ -242,7 +243,7 @@ namespace pwiz.Quasar.Test
             CollectionAssert.AreEqual(new[] { twoPeaks }, byMode[1].AnchorTraceIds.ToArray());
             CollectionAssert.AreEqual(new[] { twoPeaks }, byMode[2].AnchorTraceIds.ToArray());
 
-            // A lone anchor keeps the run's typical shape, at its peak's highest scan.
+            // With the refit, a lone anchor keeps the run's typical shape, at its peak's highest scan.
             var peakScans = new[]
             {
                 ArgMax(traces[strong].Dense(), 20, 40), ArgMax(traces[twoPeaks].Dense(), 100, 120),
@@ -253,6 +254,27 @@ namespace pwiz.Quasar.Test
                 Assert.AreEqual(rt[scan], template.Shape.Mode, 1e-12);
                 Assert.AreEqual(TYPICAL.Sigma, template.Shape.Sigma);
                 Assert.AreEqual(TYPICAL.Tau, template.Shape.Tau);
+            }
+
+            // Without the refit, a lone anchor's template keeps the typical shape but sits at the
+            // peak's apex between scans: the vertex of the wavelet response around its highest scan.
+            var fixedLoneSettings = Settings();
+            fixedLoneSettings.MaxResidualPasses = 0;
+            fixedLoneSettings.RefitTemplates = false;
+            var fixedLone = new WindowClusterer(fixedLoneSettings).Run(rt, traces, Array.Empty<EmgShape>())
+                .Templates.OrderBy(t => t.Shape.Mode).ToList();
+            Assert.AreEqual(3, fixedLone.Count, string.Join(@"; ", fixedLone));
+            var loneKernel = CwtPeakDetector.MexicanHatKernel(fixedLoneSettings.CwtScaleScans,
+                (int)Math.Ceiling(5.0 * fixedLoneSettings.CwtScaleScans));
+            var loneTraces = new[] { strong, twoPeaks, twoPeaks };
+            for (int i = 0; i < fixedLone.Count; i++)
+            {
+                var cwt = CwtPeakDetector.Convolve(traces[loneTraces[i]].Dense(), loneKernel);
+                double expected = WindowClusterer.SubScanApex(rt, cwt, peakScans[i]);
+                Assert.AreEqual(expected, fixedLone[i].Shape.Mode, 1e-12);
+                Assert.AreNotEqual(rt[peakScans[i]], fixedLone[i].Shape.Mode);
+                Assert.AreEqual(TYPICAL.Sigma, fixedLone[i].Shape.Sigma);
+                Assert.AreEqual(TYPICAL.Tau, fixedLone[i].Shape.Tau);
             }
 
             // Grouping without the refit: two symmetric anchor peaks centered on consecutive
@@ -285,7 +307,8 @@ namespace pwiz.Quasar.Test
                 AddTrace(group, rt, true, (truth, area));
             var refitSettings = Settings();
             refitSettings.MaxResidualPasses = 0;
-            var refit = new WindowClusterer(refitSettings).Run(rt, group, Array.Empty<EmgShape>());
+            refitSettings.RefitTemplates = true;
+            var refit =new WindowClusterer(refitSettings).Run(rt, group, Array.Empty<EmgShape>());
             Assert.AreEqual(1, refit.Templates.Count, string.Join(@"; ", refit.Templates));
             Assert.AreEqual(4, refit.Templates[0].AnchorTraceIds.Count);
             var refitShape = refit.Templates[0].Shape;
@@ -312,6 +335,7 @@ namespace pwiz.Quasar.Test
             int released = AddTrace(recheck, rt, true, (TYPICAL.WithModeAt(rt[61] + 0.3 * CYCLE_MINUTES), 0.6));
             var recheckSettings = Settings();
             recheckSettings.MaxResidualPasses = 0;
+            recheckSettings.RefitTemplates = true;
             var recheckClusterer = new WindowClusterer(recheckSettings);
             var recheckResult = recheckClusterer.Run(rt, recheck, Array.Empty<EmgShape>());
             Assert.AreEqual(2, recheckResult.Templates.Count, string.Join(@"; ", recheckResult.Templates));
@@ -494,7 +518,7 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(WindowClusterSettings.DEFAULT_MAX_GROUPING_ROUNDS, settings.MaxGroupingRounds);
             Assert.AreEqual(WindowClusterSettings.DEFAULT_MIN_MEMBER_POINTS, settings.MinMemberPoints);
             Assert.AreEqual(TemplateFit.MIN_SUPPORT_POINTS, settings.MinSupportPoints);
-            Assert.IsTrue(settings.RefitTemplates);
+            Assert.IsFalse(settings.RefitTemplates);
             Assert.IsTrue(double.IsNegativeInfinity(settings.PrescreenCorrelation));
 
             var prior = new EmgShapePrior(TYPICAL.Sigma, TYPICAL.Tau);

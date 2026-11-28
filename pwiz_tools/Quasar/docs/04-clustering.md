@@ -8,8 +8,9 @@
 Clustering decides which traces of a window belong to one co-eluting analyte. On the Astral HeLa
 runs each 3 Th window is sampled about every 1.1 s, so a peak 2.5 s wide at half height has 2 to 3
 points above half height in any one trace: too few to fit an elution model to each trace and then
-compare the models. Quasar therefore works **template first**. Anchors are grouped into shared EMG
-**templates**, each fitted to all its anchors' points at once; every trace in the window is then
+compare the models. Quasar therefore works **template first**. Anchors are grouped into shared
+**templates**, each the run's measured EMG peak shape placed at its anchors' apex between scans;
+every trace in the window is then
 fitted to the templates that overlap it by weighted non-negative least squares; and a
 likelihood-ratio test under a counting-noise model decides membership. A template and its member
 traces are a **cluster**, and each accepted cluster becomes one pseudo-spectrum
@@ -35,7 +36,7 @@ templates = known templates (if any)
 for pass = 0 .. MaxResidualPasses (1):
     if templates exist: anchors <- residuals after the current templates' local fits   (3c)
     components <- anchor peaks a typical-shape template explains                       (2c)
-    added      <- greedy grouping of components into templates (pooled EMG refits)     (2d)
+    added      <- greedy grouping of components into templates (the run's shape)       (2d)
     pass > 0: drop added templates within ApexTolerance of an existing template's mode
     stop if none added
 clusters <- final window fit of every trace, membership, acceptance                     (3a, 3b, 3d)
@@ -136,26 +137,33 @@ on one anchor trace are separated only as far as the Mexican hat separates them.
 
 `WindowClusterer.GroupAnchors`, greedy and most intense first, as Kronik groups envelopes:
 
-1. The most intense unused component seeds a group. Its template starts as the run's typical shape
-   with its mode at the seed's apex scan.
+1. The most intense unused component seeds a group. Its template is the run's typical shape with
+   its mode at the seed's sub-scan apex (`RefinedApex`).
 2. Up to 5 rounds (`MaxGroupingRounds`):
    - **Add** (`AddExplainedComponents`): every unused component whose apex is within
      `ApexTolerance` (0.5 x the typical shape's FWHM) of the template's mode, most intense first and
      at most one per trace, joins if the template explains its trace (the membership test, one
      template).
-   - With two or more members, **refit** the template to all members' traces at once (the pooled
-     fit below).
-   - **Release** (`ReleaseUnexplained`): every member except the seed that the refitted template no
+   - With two or more members, **move** the template to the members' amplitude-weighted sub-scan
+     apex (`AtPooledApex`), keeping the run's shape.
+   - **Release** (`ReleaseUnexplained`): every member except the seed that the moved template no
      longer explains is freed for other groups.
    - Stop when a round adds nothing and releases nothing.
 3. Repeat until every component is used. A seed with no partner still makes a template, with the
    run's typical shape; acceptance ([Step 5](#step-5-acceptance-3d)) decides whether its cluster is
    kept.
 
+Every template has the same width and tail. At 2 to 3 points per FWHM in a window, a template
+fitted to its own anchors gained nothing measurable and cost most of the clustering time (see
+[the fixed run shape](#the-fixed-run-shape-2026-11-28)).
+
 ### The pooled EMG fit (`PooledEmgFit`, `Quasar.Core/Elution/PooledEmgFit.cs`)
 
-One EMG shape (mu, sigma, tau) is fitted to all members' points over the template's segment, each
-member with its own non-negative amplitude and two-ramp baseline:
+Known templates ([below](#known-templates)) are fitted this way. For new templates it is off by
+default: `--refit-templates` (`WindowClusterSettings.RefitTemplates`) restores the earlier grouping,
+which starts the template at the seed's apex scan and refits it to all members after every round
+that changes them. One EMG shape (mu, sigma, tau) is fitted to all members' points over the
+template's segment, each member with its own non-negative amplitude and two-ramp baseline:
 
 - **Variable projection.** Given the shape, each trace's amplitude and baseline are solved exactly
   by NNLS inside every evaluation; Levenberg-Marquardt searches only the three shape parameters
@@ -169,9 +177,20 @@ member with its own non-negative amplitude and two-ramp baseline:
 - A fit that fails (non-finite, or sigma or tau below 1e-9) returns null and the template keeps its
   previous shape.
 
-`WindowClusterSettings.RefitTemplates = false` skips the refit and places the typical shape at the
-members' amplitude-weighted sub-scan apex (`AtPooledApex`); off by default (see
-[In progress](#in-progress-faster-shape-template-groups-weak-trace-recruitment)).
+### Template groups (`TemplateGrouper`, off by default)
+
+`--template-groups` (`WindowClusterSettings.GroupTemplates`) joins the first pass's templates
+before the window fit, so a column of the fit is a group, most often several anchors of one peptide.
+Two templates (modes within a peak width) are joinable when one shared profile explains both
+templates' anchor points about as well as their two profiles do: the likelihood-ratio statistic,
+scaled by the pair's own overdispersion, stays below a threshold. The threshold is calibrated in each
+window against pairs moved a peak width apart, at the 5% quantile of their statistics
+(`GroupNullQuantile`) and never above the membership threshold, because at this sampling the
+membership threshold alone left 57% of those shifted pairs joinable on windows 80 to 84. Groups form
+by complete linkage over the joinable pairs, closest first, so templates shifted step by step do not
+chain, and each group is the run's shape at its members' amplitude-weighted apex. A group's tier 1 precursor search covers each template it
+was grouped from (`ElutionTemplate.Parts`), since a precursor peaks with its own anchors. Measured on
+run 55 it added nothing and cost time ([below](#the-fixed-run-shape-2026-11-28)).
 
 ## Step 3: The final window fit and membership (3a, 3b)
 
@@ -275,6 +294,30 @@ traces inside Osprey's boundaries that join no cluster (time-shifted null 6%), a
 within 0.5 FWHM for 98% of them. Those traces peak at a median 4 ions against 13 for members: the
 counting-noise limit of the membership test at p = 0.001, not the split mechanism.
 
+**Cluster composition with the fixed shape** (full run 55, 2026-11-28; 151,861 clusters, Osprey's
+118,771 precursors at 1%; a cluster holds a peptide when it matches at least 6 of its b and y ions
+within 10 ppm and its apex is inside Osprey's boundaries; the reversed sequences are the null;
+`cluster-composition.py`, `C:\temp\quasar-runs\groups-default\default\composition`):
+
+| | Real | Reversed null |
+|---|---|---|
+| Clusters holding at least 1 Osprey peptide | 54,872 (36.1%) | 737 (0.5%) |
+| Of those, holding 2 or more | 14,268 (26.0%); 13,597 (24.8%) on their own peaks | spurious second 1.3% |
+| Precursors held by one cluster | 29,136 (24.5%) | 0.6% |
+| Precursors split over 2 or more clusters | 17,485 (14.7%) | 0.0% |
+| Precursors dispersed (6 or more ions only across clusters) | 31,394 (26.4%) | 6.5% |
+| Precursors absent (fewer than 6 ions anywhere) | 40,188 (33.8%) | 92.5% |
+
+A quarter of the clusters that hold an Osprey peptide hold two or more, and the second peptide
+matches a median 0.75 as many ions as the first: co-eluting peptides of similar strength, not a
+trace contaminant. Chimeric clusters are larger (median 97 peaks with one peptide, 131 with two, 159
+with three). Of the precursors some cluster holds, 37.5% are split, 22.8% with the second cluster
+holding at least 3 ions the best one lacks; the two clusters sit a median 1.7 s apart (87% within
+2.5 s, about one FWHM), and a precursor's best cluster has a median 62% of the ions matched across
+its clusters. Splits and chimeras are the same mechanism seen from two sides: near-coincident
+templates divide one elution's traces between them. At 4 ions the chimeric share is 43% (null 5.8%),
+but dispersal is at the null's level.
+
 ## Rejected experiments
 
 Every change below raised coverage or counts in some form; none kept its added identifications
@@ -296,37 +339,57 @@ all off by default and not merged (e4c82a62c9, e818cf8e32, bd31a98792).
 | Shared membership for templates a trace cannot tell apart (`--share-indistinguishable`) | full run: 3,964 peptides added at 7.37% FDP (lower bound 3.68%) | off |
 | Weak-trace rescue (`--rescue-unassigned`: an unassigned trace joins its best-alone template when its amplitude statistic and its Fisher-z shape correlation each pass one-sided p = 0.01) | full run: absent 28.1% to 23.5%, covered 40.9% to 43.9%; 1,996 peptides added at 8.42% FDP (lower 4.21%) | off |
 | Chimeric search of all ranks, every row scored out of fold | the lower ranks it adds have 8.27% FDP ([09](09-percolator.md#tiered-against-all-ranks)) | tiered kept |
-| Speed knobs on window 81 (2026-11-27, peptides / Osprey's / clusters with at least 6 fragments against HEAD 359 / 299 / 60%) | fixed shape 336 / 278 / 56% with grouping about 0.3 s; one refit at the end 312; no Huber pass 316; six width classes 326; convergence 1e-6 353 (clustering 28 s to 21 s; not applied); pre-screen r >= 0 357 / 298 with the final fit 23% faster (r >= 0.3: 336, r >= 0.5: 307). Cached template columns were output-identical with the final fit 15% faster and are the default | `RefitTemplates` and `PrescreenCorrelation` kept as off-by-default settings |
+| Speed knobs on window 81 (2026-11-27, peptides / Osprey's / clusters with at least 6 fragments against HEAD 359 / 299 / 60%) | fixed shape 336 / 278 / 56% with grouping about 0.3 s; one refit at the end 312; no Huber pass 316; six width classes 326; convergence 1e-6 353 (clustering 28 s to 21 s; not applied); pre-screen r >= 0 357 / 298 with the final fit 23% faster (r >= 0.3: 336, r >= 0.5: 307). Cached template columns were output-identical with the final fit 15% faster and are the default | `PrescreenCorrelation` kept off; the fixed shape was adopted on the full-run result below |
+| A measured run tail (2026-11-28): tau from the anchors' median half-height asymmetry instead of tau = sigma / 2, with the fixed shape | full run 55: 503.7 s; 35,082 human peptides at 1% (FDP 1.21%) against 36,247 for the fixed shape | dropped |
 
-The per-round refits narrow a quarter of accepted templates below 0.82 times the typical width,
-which is why dropping them costs identifications. A graph method (Leiden on the anchor co-elution
-graph) remains the spec's alternative to greedy grouping.
+The per-round refits narrow a quarter of accepted templates below 0.82 times the typical width. On
+window 81 dropping them cost identifications; on the full run, with lone anchors placed at their
+sub-scan apex, it gained them (next section). A graph method (Leiden on the anchor co-elution graph)
+remains the spec's alternative to greedy grouping.
 
-## In progress: faster shape, template groups, weak-trace recruitment
+## The fixed run shape (2026-11-28)
 
-**Status: In progress, branch `Skyline/work/20261128_quasar_template_groups`.** Mike's direction of
-2026-11-28: (1) replace the per-template EMG refit, the slowest step and of little value at 2 to 3
-points per FWHM, with a faster elution shape; (2) group the Hardklor-feature templates first, since
-most are fragments of the same peptide, by their whole elution, then recruit weaker traces into each
-group (a group may hold more than one peptide when they co-elute exactly).
+Mike's direction of 2026-11-28: (1) replace the per-template EMG refit, the slowest step and of
+little value at 2 to 3 points per FWHM, with a faster elution shape; (2) group the Hardklor-feature
+templates first, since most are fragments of the same peptide, by their whole elution, then recruit
+weaker traces into each group (a group may hold more than one peptide when they co-elute exactly).
 
-- `--fixed-shape` (written and tested): templates keep the run's typical shape at the members'
-  amplitude-weighted sub-scan apex, and lone anchors sit at their sub-scan apex instead of the
-  peak scan. Full run 55, 16 threads, idle machine, back to back: **802.8 s to 446.0 s (-44%)**;
-  thread time of the grouping pass 3,486 s to 35 s, of the residual pass 768 s to 2 s, of the final
-  fit 3,677 s to 2,903 s, Hardklor and traces 2,134 s to 2,202 s; 151,861 pseudo-spectra against
-  148,323 for the baseline (which reproduces cmp55). Identifications, entrapment and coverage are
-  pending. Result: `C:\temp\quasar-runs\groups\{base,fixed}`.
-- `--measured-shape` and `--template-groups` are written, not yet measured; weak-trace recruitment
-  is not started.
+Full run 55, 16 threads, idle machine, back to back. Identifications are the tiered search with RT
+and Osprey's raw-data scores at 1% ([09](09-percolator.md)); entrapment is the natural Arabidopsis
+search, stripped peptides, r = 1 ([12](12-validation.md)):
+
+| | Quasar wall time | Templates | Pseudo-spectra | Peptides at 1% | Entrapment search at 1% (FDP) | At 0.1% (FDP) |
+|---|---|---|---|---|---|---|
+| Per-template EMG refit (before) | 802.8 s | 520,726 | 148,323 | 37,327 | 35,374 (1.12%) | 34,516 (0.23%) |
+| **Fixed run shape (default)** | **446.0 s** | 159,072 | 151,861 | **38,205** | 36,247 (1.38%) | 35,182 (0.22%) |
+| Fixed shape + `--template-groups` | 532.0 s | | | 38,177 | 36,254 (1.27%) | 35,342 (0.24%) |
+
+- **Why it is faster.** Thread time of the grouping pass fell from 3,486 s to 35 s and of the
+  residual pass from 768 s to 2 s; the final fit from 3,677 s to 2,903 s; Hardklor and traces were
+  unchanged (2,134 s to 2,202 s). With the run's shape kept, grouping one envelope at a time keeps far
+  more anchors together, so templates fall 3.3x and almost all become accepted clusters: the fixed
+  shape already does most of the grouping of direction (2).
+- **Why the gain is honest.** The two runs swap thousands of borderline peptides both ways. At 1%
+  the fixed shape adds 6,481 (FDP 6.11%) and loses 5,556 (FDP 5.26%); at 0.1% it adds 5,790 (0.76%)
+  and loses 5,126 (0.94%). Similar FDP in both directions makes the net gain (+873 human peptides at
+  1%, +666 at 0.1%) credible; judge clustering changes by added against lost, not added alone.
+- **Template groups** add nothing at 1% and are 86 s slower; the 1,618 peptides they add over the
+  fixed shape are at 11.1% FDP. Off by default.
+- Coverage of Osprey's precursors (covered / split / absent): 40.9 / 23.2 / 28.1% before, 39.3 /
+  26.4 / 26.0% with the fixed shape.
+
+Results: `C:\temp\quasar-runs\groups\{base,fixed}`, `C:\temp\quasar-runs\groups2\{groups,measured}`
+(`entrap-fdp-all.txt`). Weak-trace recruitment, the second half of direction (2), is not started.
 
 ## Known limitations and open items
 
 1. Near-identical single-anchor templates split co-eluting peptides' fragments; every fix tried so
-   far adds false identifications. Template grouping is the current attempt.
-2. Weak fragment traces (a few ions) fail membership at p = 0.001.
-3. The pooled refits dominate clustering time; the fixed shape removes them pending its
-   identification and entrapment check.
+   far adds false identifications. The fixed shape reduced templates 3.3x; template groups on top
+   of it added nothing.
+2. Weak fragment traces (a few ions) fail membership at p = 0.001. Recruiting them into groups is
+   the next step of the clustering direction.
+3. With the fixed shape, the final window fit is about 56% of the remaining time and Hardklor about
+   32%.
 4. Not implemented from the spec: the EMG dictionary for overlapping anchor peaks (2c); the noise
    model measured from data (2b); the per-run variance scale.
 5. **Known templates take unknown peptides' fragments.** Forward selection gives a trace to the

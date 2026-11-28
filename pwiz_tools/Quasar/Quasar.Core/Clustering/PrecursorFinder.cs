@@ -57,9 +57,10 @@ namespace pwiz.Quasar.Core.Clustering
         public const double ISOTOPE_PPM = 10.0;
 
         /// <summary>
-        /// The tier 1 candidates of <paramref name="cluster"/>, found with its template: the MS1
+        /// The tier 1 candidates of <paramref name="cluster"/>, found with its template and the templates it
+        /// was grouped from (<see cref="ElutionTemplate.Parts"/>), the same envelope once: the MS1
         /// centroid traces (<paramref name="ms1Traces"/>, on the MS1 scan axis
-        /// <paramref name="ms1Rt"/>) that peak with the template and that it explains (the Stage 3b
+        /// <paramref name="ms1Rt"/>) that peak with a template and that it explains (the Stage 3b
         /// test), grouped into isotope series by their spacing, which gives the charge. A series
         /// whose envelope reaches into the isolation window [<paramref name="low"/>,
         /// <paramref name="high"/>] is a candidate at its lowest peak. Finding the envelopes
@@ -68,10 +69,31 @@ namespace pwiz.Quasar.Core.Clustering
         /// apex tolerance for 9.
         /// </summary>
         public static IReadOnlyList<PrecursorCandidate> FromMs1(Cluster cluster, double[] ms1Rt,
-            IEnumerable<Trace> ms1Traces, double low, double high, WindowClusterer clusterer,
+            IReadOnlyList<Trace> ms1Traces, double low, double high, WindowClusterer clusterer,
             WindowClusterSettings settings)
         {
-            var shape = cluster.Template.Shape;
+            // A group's profile and each template it was grouped from: a precursor peaks with its own
+            // anchors, which can sit up to the grouping's reach from the group's apex.
+            var candidates = new List<PrecursorCandidate>();
+            foreach (var template in new[] { cluster.Template }.Concat(cluster.Template.Parts))
+            {
+                foreach (var candidate in FromMs1(template.Shape, ms1Rt, ms1Traces, low, high, clusterer, settings))
+                {
+                    if (!candidates.Any(c => c.Charge == candidate.Charge &&
+                                             Math.Abs(c.Mz - candidate.Mz) <= candidate.Mz * ISOTOPE_PPM * 1e-6))
+                    {
+                        candidates.Add(candidate);
+                    }
+                }
+            }
+
+            return candidates;
+        }
+
+        /// <summary>The tier 1 candidates that peak with <paramref name="shape"/> and that it explains.</summary>
+        private static List<PrecursorCandidate> FromMs1(EmgShape shape, double[] ms1Rt, IReadOnlyList<Trace> ms1Traces,
+            double low, double high, WindowClusterer clusterer, WindowClusterSettings settings)
+        {
             var (start, end) = clusterer.Segment(shape, ms1Rt);
             var explained = new List<double>();
             foreach (var trace in ms1Traces)

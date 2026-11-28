@@ -247,7 +247,7 @@ namespace pwiz.Quasar {
         ///  Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
         ///         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
         ///         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
-        ///         [--save-traces &lt;dir&gt;] [--traces-only]
+        ///         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
         ///  Quasar --version   Show the version.
         ///  Quasar -h|--help   Show this help.
         ///

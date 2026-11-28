@@ -123,6 +123,7 @@ memory change the port has to make.
 | Quasar.exe, Astral run 55, 8 threads, dense traces (r8, 2026-11-26) | 1,764 s | 40.4 GB working set | TODO, night of 2026-11-26 |
 | Quasar.exe, same, sparse traces (r9) | 1,551 s | 19.2 GB | `C:\temp\quasar-runs\r9` |
 | Quasar.exe, run 55, 16 threads, idle machine (cmp55, 2026-11-27) | 13.3 min | 22.7 GB | `C:\temp\quasar-runs\cmp55` |
+| Quasar.exe, run 55, 16 threads, fixed run shape (2026-11-28; the per-template EMG refit 802.8 s back to back) | 446.0 s, 464.0 s on a rerun | not measured | `C:\temp\quasar-runs\groups\fixed`, `groups-default\default` |
 | Harness, run 55, SageSharp and Percolator without prediction (cmp55) | 2.6 min tryptic, 7.3 min semi-tryptic | 49 GB (semi-tryptic) | `C:\temp\quasar-runs\cmp55` |
 | Harness, run 55 tryptic, search through the `+rt` scoring | 362 s | 10.4 GB working set | `C:\temp\quasar-runs\cmp55\sagesharp-rt\tryptic` |
 | Harness, run 55 semi-tryptic, before the SageSharp memory work | 662 s | 53.4 GB | `C:\temp\quasar-runs\cmp55\sagesharp-rt\semi` |

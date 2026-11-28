@@ -120,12 +120,14 @@ Each peak becomes an anchor component: trace id, apex, approximate width, amplit
 
 Anchor components in the same window are grouped greedily, most intense first, as Kronik groups envelopes:
 
-1. The most intense unused anchor component seeds a group. Its own EMG fit is the provisional template.
+1. The most intense unused anchor component seeds a group. The run's typical shape (Stage 2a), placed at the seed's apex between scans, is its template.
 2. Another anchor component joins when its apex is within 0.5 × the run's median FWHM of the template's mode and the template explains its trace: amplitude × template plus a linear baseline fits significantly better than a baseline alone (the likelihood test of Stage 3b).
-3. After each join the template is refit to all members (below) and the members are rechecked against it. A component that only fit an earlier, provisional template is released.
+3. After each round of joins the template moves to the members' amplitude-weighted apex, keeping the run's shape, and the members are rechecked against it. A component that only fit the template at an earlier place is released.
 4. Repeat until no anchor components are left. A seed with no partner still makes a template; Stage 3d decides whether its cluster is kept.
 
-**The template fit.** One EMG shape (μ, σ, τ) is fitted to all members' points at once, each member with its own amplitude and linear baseline, weighted by the noise model. This is the Consensus EMG idea with the points pooled instead of reduced to a pointwise median: with six members of six points each, the shape is fitted to thirty-six points. The fit uses a robust loss (Huber, by iteratively reweighted least squares), so a member carrying an interference bump on a few points does not move the shape. The result is the template: μ, σ, τ, its anchor members and the scans it covers.
+**One shape for the run.** Every template has the run's shape; only its place differs. The first design refit each template to its members: one EMG shape (μ, σ, τ) fitted to all members' points at once, each member with its own amplitude and linear baseline, weighted by the noise model, with a Huber loss. At 2 to 3 points per FWHM in a window that refit was most of the clustering time and gained nothing measurable: on full Astral run 55 (2026-11-28) the fixed shape took Quasar from 803 s to 446 s and identified 2.4% more peptides at 1% FDR, with similar entrapment FDP among the peptides it added and the ones it lost (docs/04-clustering.md). The pooled fit remains for known templates (below) and behind `--refit-templates`. The result is the template: its place, its anchor members and the scans it covers.
+
+Grouping the templates by their whole elution before the window fit (`--template-groups`, a likelihood-ratio test calibrated per window against pairs moved a peak width apart) added nothing on run 55 once the shape was fixed, and is off.
 
 Only anchors build templates on HRAM data, as before: a centroid trace has no isotope evidence that it is a peptide fragment. Two peptides whose apexes are closer than about a third of a peak width cannot be told apart by elution at this sampling, so they share a template. That is expected. A cluster is a group of co-eluting signal, not necessarily one peptide, and the search scores chimeric spectra (Stage 5).
 

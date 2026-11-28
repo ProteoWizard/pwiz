@@ -161,7 +161,7 @@ Usage:
   Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
          [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
          [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
-         [--save-traces &lt;dir&gt;] [--traces-only]
+         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
   Quasar --version   Show the version.
   Quasar -h|--help   Show this help.
 
@@ -175,7 +175,11 @@ centroids are linked within --mz-tolerance (default 0.2 Th), templates are ancho
 peaks, and no precursor candidates are written.
 --hardklor-correlation is the correlation an MS2 isotope envelope needs (default 0.98769, Skyline's
 idotp 0.9). --save-traces writes each window's traces to &lt;dir&gt;; --traces-only stops after the
-traces and clusters nothing.</value>
+traces and clusters nothing.
+Every template has the run's measured peak shape, placed at its anchors' apex between scans;
+--refit-templates fits an EMG to each template's anchors instead (slower). --template-groups groups
+the templates by their whole elution before the window fit, so most groups are several anchors of
+one peptide.</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>

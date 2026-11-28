@@ -94,6 +94,9 @@ namespace pwiz.Quasar.Core.Clustering
             var watch = Stopwatch.StartNew();
             // Only anchors are searched for peaks and grouped before the final fit.
             var data = new FitData(traces.Select(t => t.IsAnchor ? t.Dense() : null).ToArray(), null);
+            var traceIndex = new Dictionary<int, int>();
+            for (int t = 0; t < traces.Count; t++)
+                traceIndex[traces[t].Id] = t;
             for (int pass = 0; pass <= _settings.MaxResidualPasses; pass++)
             {
                 if (templates.Count > 0)
@@ -107,6 +110,12 @@ namespace pwiz.Quasar.Core.Clustering
                 var source = pass == 0 ? TemplateSource.anchors : TemplateSource.residual_pass;
                 var added = GroupAnchors(rt, traces, data, components, templates.Count, source);
                 Report(profile, $@"{added.Count} templates {Lap(watch)}; ");
+                if (pass == 0 && _settings.GroupTemplates)
+                {
+                    var grouper = new TemplateGrouper(this, _settings);
+                    added = grouper.Group(rt, data.Values, traceIndex, added, templates.Count);
+                    Report(profile, $@"{added.Count} groups ({grouper.Summary}) {Lap(watch)}; ");
+                }
 
                 // Signal whose apex is within the tolerance of an existing template is co-eluting
                 // with it and shares it (spec 2d). A residual there is model mismatch, not a new
@@ -227,7 +236,11 @@ namespace pwiz.Quasar.Core.Clustering
                     continue;
                 used[seed] = true;
                 var members = new List<int> { seed };
-                var shape = _typicalShape.WithModeAt(components[seed].ApexTime);
+                // Without the refit the template keeps the run's shape, so it is placed where the
+                // anchor peaks between scans rather than at its highest scan.
+                var shape = _typicalShape.WithModeAt(_settings.RefitTemplates
+                    ? components[seed].ApexTime
+                    : components[seed].RefinedApex);
                 for (int round = 0; round < _settings.MaxGroupingRounds; round++)
                 {
                     // Refit only when the membership changed: the same members give the same

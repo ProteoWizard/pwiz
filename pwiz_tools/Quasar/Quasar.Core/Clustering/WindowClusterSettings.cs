@@ -63,6 +63,9 @@ namespace pwiz.Quasar.Core.Clustering
         /// </summary>
         public const int DEFAULT_MIN_MEMBER_POINTS = 3;
 
+        /// <summary>The default <see cref="GroupNullQuantile"/>: 5% of pairs a peak width apart may join.</summary>
+        public const double DEFAULT_GROUP_NULL_QUANTILE = 0.05;
+
         public WindowClusterSettings(EmgShapePrior prior, NoiseModel noise, double cycleTime)
         {
             Prior = prior ?? throw new ArgumentNullException(nameof(prior));
@@ -109,10 +112,24 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>
         /// Whether a group's template is refitted to its members' traces (a pooled EMG fit, most of
         /// the grouping's time) or keeps the run's typical shape, placed at the members'
-        /// amplitude-weighted apex. On Astral HeLa window 81 the fixed shape made grouping about 100
-        /// times faster and cost 6% of the peptides (336 against 359).
+        /// amplitude-weighted apex between scans. Off by default: on full Astral HeLa run 55 the fixed
+        /// shape took Quasar from 803 s to 446 s and identified 2.4% more peptides at 1% FDR (38,205
+        /// against 37,327), with entrapment FDP similar in the peptides it added and lost.
         /// </summary>
-        public bool RefitTemplates { get; set; } = true;
+        public bool RefitTemplates { get; set; }
+
+        /// <summary>
+        /// Whether the first pass's templates are grouped by their whole elution before the window fit
+        /// (<see cref="TemplateGrouper"/>), so the fit's columns are groups, most of them several anchors of one
+        /// peptide, instead of a template per isotope envelope. Off by default.
+        /// </summary>
+        public bool GroupTemplates { get; set; }
+
+        /// <summary>
+        /// The share of template pairs moved a peak width apart that grouping may still find joinable: a
+        /// pair's threshold is this quantile of those statistics in its window (<see cref="TemplateGrouper"/>).
+        /// </summary>
+        public double GroupNullQuantile { get; set; } = DEFAULT_GROUP_NULL_QUANTILE;
 
 
 
