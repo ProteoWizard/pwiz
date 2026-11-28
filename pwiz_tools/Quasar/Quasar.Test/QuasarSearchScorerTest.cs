@@ -202,8 +202,12 @@ namespace pwiz.Quasar.Test
         /// (tryptic, wide window, chimeric, 10 PSMs reported). Per spectrum the candidates start with
         /// the standard search's PSMs and hold every chimeric PSM, the first of them as the best
         /// candidate. With a higher minimum of matched peaks they are the same candidates less those
-        /// with fewer peaks, in the same order. The counts are pinned: 76 targets and 63 decoys over
-        /// the 14 spectra, and 6 spectra with more candidates than the 10 PSMs reported.
+        /// with fewer peaks, in the same order. <see cref="Scorer.MaxPreliminaryHits"/> at 50 gives the
+        /// default candidates for 10 PSMs reported; at 5 it keeps a subset of them, and with no cap
+        /// (<see cref="int.MaxValue"/>) a superset, each candidate scored the same. The counts are
+        /// pinned: 76 targets and 63 decoys over the 14 spectra, 6 spectra with more candidates than
+        /// the 10 PSMs reported, 55 candidates with a cap of 5; with a minimum of 3 matched peaks, 220
+        /// candidates with the default cap and 262 with none (with 4, no cap adds none here).
         /// </summary>
         private static void CandidatesOfWideWindowPseudoSpectra()
         {
@@ -218,14 +222,17 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(scorer.Chimera);
             Assert.IsTrue(scorer.WideWindow);
             Assert.AreEqual(10, scorer.ReportPsms);
-            var stricter = settings.CreateScorer(db);
-            stricter.MinMatchedPeaks = 2 * scorer.MinMatchedPeaks;
+            Assert.IsNull(scorer.MaxPreliminaryHits);
+            var stricter = CreateScorer(settings, db, null, 2 * scorer.MinMatchedPeaks);
+            var cappedAtDefault = CreateScorer(settings, db, 50, scorer.MinMatchedPeaks);
+            var cappedAtFive = CreateScorer(settings, db, 5, scorer.MinMatchedPeaks);
+            var lenient = CreateScorer(settings, db, null, 3);
+            var lenientUncapped = CreateScorer(settings, db, int.MaxValue, 3);
 
-            int targets = 0, decoys = 0, beyondReported = 0;
+            int targets = 0, decoys = 0, beyondReported = 0, cappedAtFiveCount = 0, lenientCount = 0, lenientUncappedCount = 0;
             foreach (var spectrum in spectra)
             {
-                var candidates = scorer.ScoreAllCandidates(spectrum);
-                AssertCandidates(scorer, scorer.ScoreStandard(spectrum), candidates, spectrum.Id);
+                var candidates = ScoreChecked(scorer, spectrum);
                 var chimeric = scorer.Score(spectrum);
                 Assert.AreNotEqual(0, chimeric.Count, spectrum.Id);
                 Assert.AreEqual(candidates[0].PeptideIdx, chimeric[0].PeptideIdx, spectrum.Id);
@@ -233,32 +240,72 @@ namespace pwiz.Quasar.Test
                 var forms = candidates.Select(c => (c.PeptideIdx, c.Charge)).ToHashSet();
                 Assert.IsTrue(chimeric.All(psm => forms.Contains((psm.PeptideIdx, psm.Charge))), spectrum.Id);
 
-                var strict = stricter.ScoreAllCandidates(spectrum);
-                AssertCandidates(stricter, stricter.ScoreStandard(spectrum), strict, spectrum.Id);
+                var strict = ScoreChecked(stricter, spectrum);
                 CollectionAssert.AreEqual(candidates.Where(c => c.MatchedPeaks >= stricter.MinMatchedPeaks).Select(Key).ToArray(),
                     strict.Select(Key).ToArray(), spectrum.Id);
+
+                CollectionAssert.AreEqual(candidates.Select(Key).ToArray(),
+                    ScoreChecked(cappedAtDefault, spectrum).Select(Key).ToArray(), spectrum.Id);
+                var few = ScoreChecked(cappedAtFive, spectrum);
+                AssertSubset(few, candidates, spectrum.Id);
+                var lenientCandidates = ScoreChecked(lenient, spectrum);
+                AssertSubset(candidates, lenientCandidates, spectrum.Id);
+                var lenientEvery = ScoreChecked(lenientUncapped, spectrum);
+                AssertSubset(lenientCandidates, lenientEvery, spectrum.Id);
 
                 targets += candidates.Count(c => c.Label == 1);
                 decoys += candidates.Count(c => c.Label == -1);
                 if (candidates.Count > scorer.ReportPsms)
                     beyondReported++;
+                cappedAtFiveCount += few.Count;
+                lenientCount += lenientCandidates.Count;
+                lenientUncappedCount += lenientEvery.Count;
             }
 
             Assert.AreEqual(14, spectra.Count);
             Assert.AreEqual(76, targets);
             Assert.AreEqual(63, decoys);
             Assert.AreEqual(6, beyondReported);
+            Assert.AreEqual(55, cappedAtFiveCount);
+            Assert.AreEqual(220, lenientCount);
+            Assert.AreEqual(262, lenientUncappedCount);
+        }
+
+        /// <summary>A scorer of the settings with its own cap on preliminary hits and minimum of matched peaks.</summary>
+        private static Scorer CreateScorer(SearchSettings settings, IndexedDatabase db, int? maxPreliminaryHits,
+            int minMatchedPeaks)
+        {
+            var scorer = settings.CreateScorer(db);
+            scorer.MaxPreliminaryHits = maxPreliminaryHits;
+            scorer.MinMatchedPeaks = minMatchedPeaks;
+            return scorer;
+        }
+
+        /// <summary>The spectrum's candidates, checked against the standard search as <see cref="AssertCandidates"/> does.</summary>
+        private static List<Feature> ScoreChecked(Scorer scorer, ProcessedSpectrum spectrum)
+        {
+            var candidates = scorer.ScoreAllCandidates(spectrum);
+            AssertCandidates(scorer, scorer.ScoreStandard(spectrum), candidates, spectrum.Id);
+            return candidates;
+        }
+
+        /// <summary>Every candidate of <paramref name="subset"/> is in <paramref name="superset"/>, scored the same.</summary>
+        private static void AssertSubset(IEnumerable<Feature> subset, IEnumerable<Feature> superset, string where)
+        {
+            var keys = superset.Select(Key).ToHashSet();
+            Assert.IsTrue(subset.All(c => keys.Contains(Key(c))), where);
         }
 
         /// <summary>
         /// The candidates start with the standard search's PSMs, every one of them unless fewer passed;
         /// they are ranked by hyperscore from 1, number at most the preliminary hits fully scored
-        /// (max(50, 2 x report PSMs)), and each matches at least the minimum of b and y peaks.
+        /// (max(50, 2 x report PSMs), or the scorer's cap), and each matches at least the minimum of
+        /// b and y peaks.
         /// </summary>
         private static void AssertCandidates(Scorer scorer, List<Feature> standard, List<Feature> candidates, string where)
         {
             Assert.AreEqual(Math.Min(scorer.ReportPsms, candidates.Count), standard.Count, where);
-            Assert.IsTrue(candidates.Count <= Math.Max(50, 2 * scorer.ReportPsms), where);
+            Assert.IsTrue(candidates.Count <= (scorer.MaxPreliminaryHits ?? Math.Max(50, 2 * scorer.ReportPsms)), where);
             for (int i = 0; i < standard.Count; i++)
             {
                 Assert.AreEqual(Key(standard[i]), Key(candidates[i]), where);

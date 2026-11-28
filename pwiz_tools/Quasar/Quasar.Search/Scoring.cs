@@ -188,6 +188,13 @@ namespace pwiz.Quasar.Search
         public int ReportPsms { get; set; }
 
         /// <summary>
+        /// The most preliminary hits given a full hyperscore per spectrum (and per charge and isotope
+        /// error before those are pooled): null for Sage's max(50, 2 x <see cref="ReportPsms"/>),
+        /// <see cref="int.MaxValue"/> to score every preliminary hit.
+        /// </summary>
+        public int? MaxPreliminaryHits { get; set; }
+
+        /// <summary>
         /// Take the precursor tolerance from the isolation window (times the charge) instead of
         /// <see cref="PrecursorTol"/>: Sage's wide-window (DIA) mode.
         /// </summary>
@@ -252,7 +259,7 @@ namespace pwiz.Quasar.Search
         /// <summary>
         /// Every candidate the fragment index passes for a spectrum, targets and decoys, best
         /// first: the preliminary hits worth a full hyperscore (the top max(50, 2 x
-        /// <see cref="ReportPsms"/>) by matched fragments) that match at least
+        /// <see cref="ReportPsms"/>) by matched fragments, or <see cref="MaxPreliminaryHits"/>) that match at least
         /// <see cref="MinMatchedPeaks"/> b and y peaks, ranked by hyperscore as
         /// <see cref="ScoreStandard"/> ranks them but without its cut at <see cref="ReportPsms"/>,
         /// so its PSMs are the first entries. In chimeric mode every PSM is also one of these
@@ -363,12 +370,15 @@ namespace pwiz.Quasar.Search
 
         /// <summary>
         /// Keeps the candidates worth a full hyperscore: the top max(50, 2 x report_psms) by
-        /// matched peaks, since the best hyperscore all but always belongs to one of them.
+        /// matched peaks, since the best hyperscore all but always belongs to one of them, or the
+        /// top <see cref="MaxPreliminaryHits"/> when that is set.
         /// </summary>
         private void TrimHits(InitialHits hits)
         {
             int count = hits.Count;
-            int k = Math.Clamp(50, Math.Min(ReportPsms * 2, count), count);
+            int k = MaxPreliminaryHits.HasValue
+                ? Math.Min(MaxPreliminaryHits.Value, count)
+                : Math.Clamp(50, Math.Min(ReportPsms * 2, count), count);
             Heap.BoundedMinHeapify(hits.Preliminary, k, PreScoreComparer.INSTANCE);
             hits.Truncate(k);
         }
