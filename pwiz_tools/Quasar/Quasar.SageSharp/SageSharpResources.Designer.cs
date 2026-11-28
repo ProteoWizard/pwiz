@@ -124,6 +124,15 @@ namespace pwiz.Quasar.SageSharp {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The database has {0} fragments, more than the {1} one fragment index can hold. Use a smaller search space (fewer missed cleavages, modifications or a shorter peptide length range) or the prefilter..
+        /// </summary>
+        public static string Database_TooManyFragments {
+            get {
+                return ResourceManager.GetString("Database_TooManyFragments", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Enzyme cleavage sequence contains non-amino acid characters: {0}.
         /// </summary>
         public static string Enzyme_InvalidCleave {

@@ -25,6 +25,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace pwiz.Quasar.SageSharp
 {
@@ -141,6 +142,7 @@ namespace pwiz.Quasar.SageSharp
                 }
             }
 
+            current.Proteins.Sort(string.CompareOrdinal);
             groups.Add(current);
             return groups;
         }
@@ -162,7 +164,8 @@ namespace pwiz.Quasar.SageSharp
         {
             public int Compare(IndexedDigest a, IndexedDigest b)
             {
-                int cmp = a.Digest.Position.CompareTo(b.Digest.Position);
+                // Compared as integers: Enum.CompareTo boxes both values.
+                int cmp = ((int)a.Digest.Position).CompareTo((int)b.Digest.Position);
                 if (cmp != 0)
                     return cmp;
                 cmp = a.Digest.Decoy.CompareTo(b.Digest.Decoy);
@@ -333,8 +336,23 @@ namespace pwiz.Quasar.SageSharp
         /// </summary>
         public List<Digest> Digest(string sequence, string protein)
         {
-            int n = sequence.Length;
             var digests = new List<Digest>();
+            foreach (var site in PeptideSites(sequence))
+            {
+                digests.Add(new Digest(sequence.Substring(site.Start, site.End - site.Start), protein,
+                    PositionOf(site, sequence.Length), site.MissedCleavages, site.SemiEnzymatic));
+            }
+
+            return digests;
+        }
+
+        /// <summary>
+        /// The sites of <paramref name="sequence"/> that <see cref="Digest"/> makes peptides of, in
+        /// the same order, without cutting the peptides out.
+        /// </summary>
+        internal List<DigestSite> PeptideSites(string sequence)
+        {
+            int n = sequence.Length;
             var sites = CleavageSites(sequence);
             // Missed cleavages with a non-specific digest make no sense.
             int missedCleavages = Enzyme == null ? 0 : MissedCleavages;
@@ -344,7 +362,8 @@ namespace pwiz.Quasar.SageSharp
                 AddSemiEnzymaticSites(sites);
 
             // Peptides already digested from this sequence: a peptide can occur more than once.
-            var seen = new HashSet<string>();
+            var peptides = new List<DigestSite>();
+            var seen = new HashSet<DigestSite>(new SiteResiduesComparer(sequence));
             foreach (var site in sites)
             {
                 int start = site.Start;
@@ -354,16 +373,19 @@ namespace pwiz.Quasar.SageSharp
                 int len = end - start;
                 if (len < MinLen || len > MaxLen || len == 0)
                     continue;
-                var peptide = sequence.Substring(start, len);
-                if (!seen.Add(peptide))
-                    continue;
-                var position = start == 0
-                    ? (end == n ? Position.full : Position.n_term)
-                    : (end == n ? Position.c_term : Position.@internal);
-                digests.Add(new Digest(peptide, protein, position, site.MissedCleavages, site.SemiEnzymatic));
+                if (seen.Add(site))
+                    peptides.Add(site);
             }
 
-            return digests;
+            return peptides;
+        }
+
+        /// <summary>Where a site of a sequence of <paramref name="length"/> residues sits in it.</summary>
+        internal static Position PositionOf(DigestSite site, int length)
+        {
+            return site.Start == 0
+                ? (site.End == length ? Position.full : Position.n_term)
+                : (site.End == length ? Position.c_term : Position.@internal);
         }
 
         private static void AddMissedCleavageSites(List<DigestSite> sites, int missedCleavages)
@@ -395,5 +417,65 @@ namespace pwiz.Quasar.SageSharp
 
             sites.AddRange(added);
         }
+
+        /// <summary>Sites are equal when their residues are, wherever they are in the sequence.</summary>
+        private sealed class SiteResiduesComparer : IEqualityComparer<DigestSite>
+        {
+            private readonly string _sequence;
+
+            public SiteResiduesComparer(string sequence)
+            {
+                _sequence = sequence;
+            }
+
+            public bool Equals(DigestSite x, DigestSite y)
+            {
+                return Residues(x).SequenceEqual(Residues(y));
+            }
+
+            public int GetHashCode(DigestSite site)
+            {
+                return string.GetHashCode(Residues(site));
+            }
+
+            private ReadOnlySpan<char> Residues(DigestSite site)
+            {
+                return _sequence.AsSpan(site.Start, site.End - site.Start);
+            }
+        }
+    }
+
+    /// <summary>
+    /// One enzymatic peptide of one protein as a range of the protein's sequence: the compact
+    /// form of a <see cref="Digest"/> that the database build sorts and groups, with no string
+    /// per peptide. Laid out by the runtime, which packs it into 20 bytes.
+    /// </summary>
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly struct DigestRecord
+    {
+        private readonly byte _position;
+
+        public DigestRecord(int protein, DigestSite site, Position position, bool decoy)
+        {
+            Protein = protein;
+            Start = site.Start;
+            Length = site.End - site.Start;
+            MissedCleavages = site.MissedCleavages;
+            _position = (byte)position;
+            SemiEnzymatic = site.SemiEnzymatic;
+            Decoy = decoy;
+        }
+
+        /// <summary>The protein's index in the FASTA.</summary>
+        public int Protein { get; }
+
+        /// <summary>The first residue, in the protein's sequence.</summary>
+        public int Start { get; }
+
+        public int Length { get; }
+        public int MissedCleavages { get; }
+        public Position Position => (Position)_position;
+        public bool SemiEnzymatic { get; }
+        public bool Decoy { get; }
     }
 }

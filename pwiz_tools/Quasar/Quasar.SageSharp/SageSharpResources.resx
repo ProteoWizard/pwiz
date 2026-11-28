@@ -118,6 +118,9 @@
   <data name="Config_PrecursorCharges" xml:space="preserve">
     <value>Precursor charges should be specified [low, high], user provided: [{0}, {1}]</value>
   </data>
+  <data name="Database_TooManyFragments" xml:space="preserve">
+    <value>The database has {0} fragments, more than the {1} one fragment index can hold. Use a smaller search space (fewer missed cleavages, modifications or a shorter peptide length range) or the prefilter.</value>
+  </data>
   <data name="Enzyme_InvalidCleave" xml:space="preserve">
     <value>Enzyme cleavage sequence contains non-amino acid characters: {0}</value>
   </data>

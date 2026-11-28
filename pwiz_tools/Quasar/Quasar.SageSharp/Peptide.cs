@@ -58,11 +58,22 @@ namespace pwiz.Quasar.SageSharp
 
     /// <summary>
     /// A (possibly modified) peptide of the search space. The residue array is shared between a
-    /// peptide's modified forms and must not be changed; the protein list is replaced, not
-    /// changed, when peptides are merged.
+    /// peptide's modified forms, and an unmodified peptide's modification array between every
+    /// unmodified peptide of its length, so neither may be changed; the protein list is
+    /// replaced, not changed, when peptides are merged.
     /// </summary>
     public sealed class Peptide
     {
+        /// <summary>Peptides up to this long share the modification array of their length when unmodified.</summary>
+        private const int MAX_SHARED_LENGTH = 127;
+
+        /// <summary>
+        /// The modification arrays of unmodified peptides, by length: nearly half of a tryptic
+        /// database's peptides carry no modification at all.
+        /// </summary>
+        private static readonly ModId[][] UNMODIFIED_SITES = Enumerable.Range(0, MAX_SHARED_LENGTH + 1)
+            .Select(length => new ModId[length]).ToArray();
+
         public Peptide(byte[] sequence, ModId[] modifications, float monoisotopic)
         {
             Sequence = sequence;
@@ -78,28 +89,43 @@ namespace pwiz.Quasar.SageSharp
         /// </summary>
         public static Peptide FromDigest(Digest digest)
         {
-            var sequence = new byte[digest.Sequence.Length];
-            float mass = Mass.H2O;
-            for (int i = 0; i < sequence.Length; i++)
+            var sequence = Residues(digest.Sequence);
+            if (sequence == null)
+                return null;
+            var peptide = Unmodified(sequence);
+            peptide.Decoy = digest.Decoy;
+            peptide.Position = digest.Position;
+            peptide.MissedCleavages = digest.MissedCleavages;
+            peptide.SemiEnzymatic = digest.SemiEnzymatic;
+            peptide.Proteins = new[] { digest.Protein };
+            return peptide;
+        }
+
+        /// <summary>
+        /// The residues of <paramref name="sequence"/> as ASCII bytes, or null if it has a residue
+        /// Sage cannot weigh (B, J, X, Z, lower case or non-ASCII).
+        /// </summary>
+        internal static byte[] Residues(ReadOnlySpan<char> sequence)
+        {
+            var residues = new byte[sequence.Length];
+            for (int i = 0; i < residues.Length; i++)
             {
-                char c = digest.Sequence[i];
-                if (c >= 128)
+                char c = sequence[i];
+                if (c >= 128 || Mass.Monoisotopic((byte)c) == 0.0f)
                     return null;
-                float mono = Mass.Monoisotopic((byte)c);
-                if (mono == 0.0f)
-                    return null;
-                mass += mono;
-                sequence[i] = (byte)c;
+                residues[i] = (byte)c;
             }
 
-            return new Peptide(sequence, new ModId[sequence.Length], mass)
-            {
-                Decoy = digest.Decoy,
-                Position = digest.Position,
-                MissedCleavages = digest.MissedCleavages,
-                SemiEnzymatic = digest.SemiEnzymatic,
-                Proteins = new[] { digest.Protein }
-            };
+            return residues;
+        }
+
+        /// <summary>The unmodified internal peptide of valid <paramref name="residues"/>, which it keeps.</summary>
+        internal static Peptide Unmodified(byte[] residues)
+        {
+            float mass = Mass.H2O;
+            foreach (byte residue in residues)
+                mass += Mass.Monoisotopic(residue);
+            return new Peptide(residues, UnmodifiedSites(residues.Length), mass);
         }
 
         /// <summary>The peptide of a digest group, carrying every protein of the group.</summary>
@@ -173,6 +199,7 @@ namespace pwiz.Quasar.SageSharp
             {
                 var peptide = Clone();
                 peptide.ApplyStaticModsAndMass(staticMods, mods);
+                peptide.ShareUnmodifiedSites();
                 modified.Add(peptide);
                 return modified;
             }
@@ -223,7 +250,11 @@ namespace pwiz.Quasar.SageSharp
             }
 
             foreach (var peptide in modified)
+            {
                 peptide.ApplyStaticModsAndMass(staticMods, mods);
+                peptide.ShareUnmodifiedSites();
+            }
+
             return modified;
         }
 
@@ -232,15 +263,18 @@ namespace pwiz.Quasar.SageSharp
         /// </summary>
         public Peptide Reverse()
         {
-            var peptide = Clone();
+            bool unmodified = IsUnmodified();
+            var peptide = (Peptide)MemberwiseClone();
             peptide.Decoy = !Decoy;
+            peptide.Modifications = unmodified ? UnmodifiedSites(Modifications.Length) : (ModId[])Modifications.Clone();
             int n = Math.Max(Sequence.Length - 1, 0);
             if (n > 1)
             {
                 var sequence = (byte[])Sequence.Clone();
                 Array.Reverse(sequence, 1, n - 1);
                 peptide.Sequence = sequence;
-                Array.Reverse(peptide.Modifications, 1, n - 1);
+                if (!unmodified)
+                    Array.Reverse(peptide.Modifications, 1, n - 1);
             }
 
             return peptide;
@@ -291,6 +325,31 @@ namespace pwiz.Quasar.SageSharp
         public override string ToString()
         {
             return SequenceString;
+        }
+
+        /// <summary>A modification array of <paramref name="length"/> unmodified sites, shared when short enough.</summary>
+        private static ModId[] UnmodifiedSites(int length)
+        {
+            return length <= MAX_SHARED_LENGTH ? UNMODIFIED_SITES[length] : new ModId[length];
+        }
+
+        /// <summary>True if no residue carries a modification (the termini are not considered).</summary>
+        private bool IsUnmodified()
+        {
+            foreach (var id in Modifications)
+            {
+                if (!id.IsNone)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Swaps an all-unmodified modification array for the shared one of its length.</summary>
+        private void ShareUnmodifiedSites()
+        {
+            if (IsUnmodified())
+                Modifications = UnmodifiedSites(Modifications.Length);
         }
 
         /// <summary>The total modification mass, summed in Sage's order (f32).</summary>

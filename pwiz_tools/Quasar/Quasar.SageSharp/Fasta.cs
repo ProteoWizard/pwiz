@@ -128,6 +128,50 @@ namespace pwiz.Quasar.SageSharp
         }
 
         /// <summary>
+        /// <see cref="Digest"/> as compact records, in the same order: each peptide a range of its
+        /// protein's sequence, so no string is made per peptide.
+        /// </summary>
+        internal DigestRecord[] DigestRecords(EnzymeParameters enzyme)
+        {
+            var perProtein = new DigestRecord[Targets.Count][];
+            Parallel.For(0, Targets.Count, i =>
+            {
+                var target = Targets[i];
+                bool decoy = false;
+                if (target.Accession.Contains(DecoyTag))
+                {
+                    if (GenerateDecoys)
+                    {
+                        perProtein[i] = Array.Empty<DigestRecord>();
+                        return;
+                    }
+
+                    decoy = true;
+                }
+
+                var sites = enzyme.PeptideSites(target.Sequence);
+                var records = new DigestRecord[sites.Count];
+                for (int s = 0; s < records.Length; s++)
+                {
+                    records[s] = new DigestRecord(i, sites[s], EnzymeParameters.PositionOf(sites[s], target.Sequence.Length),
+                        decoy);
+                }
+
+                perProtein[i] = records;
+            });
+
+            var all = new DigestRecord[perProtein.Sum(r => (long)r.Length)];
+            int next = 0;
+            foreach (var records in perProtein)
+            {
+                records.CopyTo(all, next);
+                next += records.Length;
+            }
+
+            return all;
+        }
+
+        /// <summary>
         /// The database in chunks of <paramref name="chunkSize"/> proteins, which must be at least 1
         /// (Sage's slice chunks panic on 0; a chunk size of 0 would never advance).
         /// </summary>

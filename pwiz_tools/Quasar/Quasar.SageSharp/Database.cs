@@ -25,7 +25,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace pwiz.Quasar.SageSharp
@@ -202,8 +201,8 @@ namespace pwiz.Quasar.SageSharp
     {
         private const int MAX_PEPS_PER_CHUNK = 1 << 23;
 
-        /// <summary>Radix bits of the fragment sort: 2^20 bins of a few hundred fragments each.</summary>
-        private const int BIN_BITS = 20;
+        /// <summary>Digest groups per parallel work item when the peptides are made.</summary>
+        private const int GROUPS_PER_CHUNK = 1 << 12;
 
         public int BucketSize { get; set; }
         public EnzymeBuilder Enzyme { get; set; }
@@ -229,7 +228,7 @@ namespace pwiz.Quasar.SageSharp
         {
             if (PrefilterChunkSize != 0)
                 return;
-            long totalUnmodified = fasta.Digest(Enzyme.ToParameters()).Count;
+            long totalUnmodified = fasta.DigestRecords(Enzyme.ToParameters()).Length;
             long combinationFactor = MaxVariableMods >= 63 ? long.MaxValue : 1L << MaxVariableMods;
             long modCountEstimate = SaturatingMultiply(Modifications.VariableSpecificities() + 1, combinationFactor);
             if (MaxCombinations.HasValue)
@@ -242,45 +241,11 @@ namespace pwiz.Quasar.SageSharp
         /// Every target and decoy peptide of the database, modified forms included, sorted by
         /// mass and deduplicated.
         /// </summary>
-        public List<Peptide> Digest(Fasta fasta)
+        public Peptide[] Digest(Fasta fasta)
         {
-            var digests = fasta.Digest(Enzyme.ToParameters());
-            var groups = DigestGroup.GroupDigests(digests);
-
-            var targets = new HashSet<byte[]>(ByteSequenceComparer.INSTANCE);
-            foreach (var group in groups)
-            {
-                if (!group.Reference.Decoy)
-                    targets.Add(Encoding.ASCII.GetBytes(group.Reference.Sequence));
-            }
-
-            var mods = Modifications;
-            var perGroup = new List<Peptide>[groups.Count];
-            Parallel.For(0, groups.Count, i =>
-            {
-                var result = new List<Peptide>();
-                var peptide = Peptide.FromDigestGroup(groups[i]);
-                if (peptide != null)
-                {
-                    foreach (var form in peptide.Apply(mods.VariableMods, mods.StaticMods, mods.Registry,
-                                 MaxVariableMods, MaxCombinations))
-                    {
-                        if (form.Monoisotopic < PeptideMinMass || form.Monoisotopic > PeptideMaxMass)
-                            continue;
-                        if (GenerateDecoys)
-                            AddUnlessTargetSequence(result, form.Reverse(), targets);
-                        AddUnlessTargetSequence(result, form, targets);
-                    }
-                }
-
-                perGroup[i] = result;
-            });
-
-            var targetDecoys = new List<Peptide>(perGroup.Sum(p => p.Count));
-            foreach (var peptides in perGroup)
-                targetDecoys.AddRange(peptides);
-            ReorderPeptides(targetDecoys);
-            return targetDecoys;
+            // The forms are made in a method of their own, so that what it holds while making
+            // them is garbage before they are sorted.
+            return Reorder(TargetDecoyForms(fasta));
         }
 
         /// <summary>
@@ -291,31 +256,12 @@ namespace pwiz.Quasar.SageSharp
         /// </summary>
         public static void ReorderPeptides(List<Peptide> targetDecoys)
         {
-            var indexed = new IndexedPeptide[targetDecoys.Count];
-            for (int i = 0; i < indexed.Length; i++)
-                indexed[i] = new IndexedPeptide(targetDecoys[i], i);
-            ParallelSort.Sort(indexed, new PeptideOrder());
-
+            var reordered = Reorder(targetDecoys.ToArray());
             targetDecoys.Clear();
-            foreach (var item in indexed)
-            {
-                var peptide = item.Peptide;
-                if (targetDecoys.Count > 0)
-                {
-                    var keep = targetDecoys[targetDecoys.Count - 1];
-                    if (peptide.Monoisotopic == keep.Monoisotopic && peptide.SameForm(keep))
-                    {
-                        keep.Proteins = keep.Proteins.Concat(peptide.Proteins).ToArray();
-                        // Merging databases, a decoy in one may be a target in another.
-                        keep.Decoy &= peptide.Decoy;
-                        continue;
-                    }
-                }
-
-                targetDecoys.Add(peptide);
-            }
+            targetDecoys.AddRange(reordered);
 
             // A protein array is shared by a peptide's forms; sort each distinct array once.
+            // (Reorder sorts the lists it merges; this sorts lists that came in unsorted.)
             var proteinLists = new HashSet<string[]>(ReferenceEqualityComparer.Instance);
             foreach (var peptide in targetDecoys)
             {
@@ -336,132 +282,201 @@ namespace pwiz.Quasar.SageSharp
         /// indexed fragment sorted by mass, cut into buckets of <see cref="BucketSize"/>, each
         /// bucket sorted by peptide (so by precursor mass), with each bucket's lowest fragment
         /// mass kept for the binary search. Fragments are neutral and singly charged: charge
-        /// states are handled when spectra are scored.
+        /// states are handled when spectra are scored. An array of peptides becomes the
+        /// database's own, not a copy.
         /// </summary>
-        public IndexedDatabase BuildFromPeptides(List<Peptide> targetDecoys)
+        public IndexedDatabase BuildFromPeptides(IReadOnlyList<Peptide> targetDecoys)
         {
-            var peptides = targetDecoys.ToArray();
+            var peptides = targetDecoys as Peptide[] ?? targetDecoys.ToArray();
             var registry = Modifications.Registry;
-            var kinds = IonKinds.ToArray();
-
-            // Each peptide indexes the same number of ions per series, so its slots are known up front.
-            var offsets = new long[peptides.Length + 1];
-            for (int i = 0; i < peptides.Length; i++)
-                offsets[i + 1] = offsets[i] + (long)kinds.Length * Math.Max(0, peptides[i].Length - 1 - MinIonIndex);
-            var fragments = new Theoretical[offsets[peptides.Length]];
-            int minIonIndex = MinIonIndex;
-            Parallel.For(0, peptides.Length, idx =>
-            {
-                var peptide = peptides[idx];
-                long slot = offsets[idx];
-                int lastIndex = Math.Max(peptide.Length - 1, 0);
-                foreach (var kind in kinds)
-                {
-                    var series = new IonSeries(peptide, kind, registry);
-                    bool nTerminal = Ion.IsNTerminal(kind);
-                    int ionIdx = 0;
-                    while (series.MoveNext(out var ion))
-                    {
-                        // b1, b2, y1, y2 (for a minimum index of 2) are not used for preliminary scoring.
-                        bool keep = nTerminal ? ionIdx + 1 > minIonIndex : lastIndex - ionIdx > minIonIndex;
-                        if (keep)
-                            fragments[slot++] = new Theoretical((uint)idx, ion.MonoisotopicMass);
-                        ionIdx++;
-                    }
-                }
-            });
-
-            // The order of fragments of equal mass does not matter: a query finds them in whichever
-            // bucket they land, and only counts matches per peptide.
-            var sorted = SortByMz(fragments);
+            var fragments = FragmentGenerator.Generate(peptides, IonKinds.ToArray(), registry, MinIonIndex);
 
             int bucketSize = BucketSize;
-            int bucketCount = (int)((sorted.LongLength + bucketSize - 1) / bucketSize);
+            int bucketCount = (int)((fragments.LongLength + bucketSize - 1) / bucketSize);
             var minValues = new float[bucketCount];
             Parallel.For(0, bucketCount, bucket =>
             {
                 long start = (long)bucket * bucketSize;
-                int length = (int)Math.Min(bucketSize, sorted.LongLength - start);
-                var chunk = sorted.AsSpan((int)start, length);
+                int length = (int)Math.Min(bucketSize, fragments.LongLength - start);
+                var chunk = fragments.AsSpan((int)start, length);
                 // The bucket is sorted by fragment mass, so its first fragment is the lowest.
                 minValues[bucket] = chunk[0].FragmentMz;
-                chunk.Sort(new FragmentPeptideOrder());
+                FragmentGenerator.SortByPeptide(chunk);
             });
 
-            return new IndexedDatabase(peptides, sorted, minValues, IonKinds.ToList(), registry, BucketSize,
+            return new IndexedDatabase(peptides, fragments, minValues, IonKinds.ToList(), registry, BucketSize,
                 GenerateDecoys, DecoyTag);
         }
 
         /// <summary>
-        /// Sorts fragments by mass: one parallel radix pass on the top 20 bits of the mass
-        /// (Sage's f32 total order), then a parallel sort of each of those bins.
+        /// <see cref="ReorderPeptides"/> into a new array, sorting the protein lists it merges.
+        /// The sort moves 8-byte keys (mass and input position) and looks at the peptides only
+        /// for keys of equal mass.
         /// </summary>
-        private static Theoretical[] SortByMz(Theoretical[] fragments)
+        internal static Peptide[] Reorder(Peptide[] targetDecoys)
         {
-            const int bins = 1 << BIN_BITS;
-            int n = fragments.Length;
-            if (n < 1 << 16)
-            {
-                fragments.AsSpan().Sort(new FragmentMzOrder());
-                return fragments;
-            }
+            var keys = new PeptideKey[targetDecoys.Length];
+            Parallel.For(0, keys.Length, i => keys[i] = new PeptideKey(targetDecoys[i].Monoisotopic, i));
+            ParallelSort.Sort(keys, new PeptideKeyOrder(targetDecoys));
 
-            // Each part keeps a histogram of every bin, so their number is capped.
-            int parts = Math.Min(Environment.ProcessorCount, 8);
-            var counts = new int[parts][];
-            Parallel.For(0, parts, part =>
+            // The kept peptides' keys are moved to the front, so the result is allocated at its size.
+            int count = 0;
+            bool merged = false;
+            for (int k = 0; k < keys.Length; k++)
             {
-                var count = new int[bins];
-                var (start, end) = PartRange(n, parts, part);
-                for (int i = start; i < end; i++)
-                    count[Bin(fragments[i].FragmentMz)]++;
-                counts[part] = count;
-            });
-
-            var binStarts = new int[bins + 1];
-            var offsets = new int[parts][];
-            for (int part = 0; part < parts; part++)
-                offsets[part] = new int[bins];
-            int total = 0;
-            for (int bin = 0; bin < bins; bin++)
-            {
-                binStarts[bin] = total;
-                for (int part = 0; part < parts; part++)
+                var peptide = targetDecoys[keys[k].Order];
+                if (count > 0)
                 {
-                    offsets[part][bin] = total;
-                    total += counts[part][bin];
+                    var keep = targetDecoys[keys[count - 1].Order];
+                    if (peptide.Monoisotopic == keep.Monoisotopic && peptide.SameForm(keep))
+                    {
+                        keep.Proteins = keep.Proteins.Concat(peptide.Proteins).ToArray();
+                        // Merging databases, a decoy in one may be a target in another.
+                        keep.Decoy &= peptide.Decoy;
+                        merged = true;
+                        continue;
+                    }
+
+                    if (merged)
+                        SortProteins(keep);
                 }
+
+                keys[count++] = keys[k];
+                merged = false;
             }
 
-            binStarts[bins] = total;
-            var sorted = new Theoretical[n];
-            Parallel.For(0, parts, part =>
-            {
-                var offset = offsets[part];
-                var (start, end) = PartRange(n, parts, part);
-                for (int i = start; i < end; i++)
-                    sorted[offset[Bin(fragments[i].FragmentMz)]++] = fragments[i];
-            });
-            Parallel.For(0, bins, bin =>
-            {
-                int length = binStarts[bin + 1] - binStarts[bin];
-                if (length > 1)
-                    sorted.AsSpan(binStarts[bin], length).Sort(new FragmentMzOrder());
-            });
-            return sorted;
+            if (merged)
+                SortProteins(targetDecoys[keys[count - 1].Order]);
+            var kept = new Peptide[count];
+            Parallel.For(0, count, i => kept[i] = targetDecoys[keys[i].Order]);
+            return kept;
         }
 
-        private static (int Start, int End) PartRange(int n, int parts, int part)
+        /// <summary>
+        /// Every target and decoy form of the database's peptides, in digest group order, before
+        /// identical forms are merged. The digests are grouped as
+        /// <see cref="DigestGroup.GroupDigests"/> groups them and each group made into a peptide as
+        /// <see cref="Peptide.FromDigestGroup"/> makes it, but from compact records rather than
+        /// objects, which a semi-enzymatic database has tens of millions of.
+        /// </summary>
+        private Peptide[] TargetDecoyForms(Fasta fasta)
         {
-            return ((int)((long)n * part / parts), (int)((long)n * (part + 1) / parts));
+            var proteins = fasta.Targets;
+            var sequences = proteins.Select(p => p.Sequence).ToArray();
+            var records = fasta.DigestRecords(Enzyme.ToParameters());
+            ParallelSort.Sort(records, new RecordGroupOrder(sequences));
+            var groupStarts = GroupStarts(records, sequences);
+            int groupCount = groupStarts.Length - 1;
+
+            // The residues of each group's peptide (null when Sage cannot weigh one), shared by its
+            // forms; the targets' residues are the sequences a decoy must not have.
+            var residues = new byte[groupCount][];
+            Parallel.For(0, groupCount, g => residues[g] = Peptide.Residues(Residues(records[groupStarts[g]], sequences)));
+            var targets = new HashSet<byte[]>(groupCount, ByteSequenceComparer.INSTANCE);
+            for (int g = 0; g < groupCount; g++)
+            {
+                if (residues[g] != null && !records[groupStarts[g]].Decoy)
+                    targets.Add(residues[g]);
+            }
+
+            var mods = Modifications;
+            int chunkCount = (groupCount + GROUPS_PER_CHUNK - 1) / GROUPS_PER_CHUNK;
+            var perChunk = new List<Peptide>[chunkCount];
+            Parallel.For(0, chunkCount, chunk =>
+            {
+                var result = new List<Peptide>();
+                int end = Math.Min((chunk + 1) * GROUPS_PER_CHUNK, groupCount);
+                for (int g = chunk * GROUPS_PER_CHUNK; g < end; g++)
+                {
+                    if (residues[g] == null)
+                        continue;
+                    var peptide = GroupPeptide(records, groupStarts[g], groupStarts[g + 1], residues[g], proteins);
+                    foreach (var form in peptide.Apply(mods.VariableMods, mods.StaticMods, mods.Registry,
+                                 MaxVariableMods, MaxCombinations))
+                    {
+                        if (form.Monoisotopic < PeptideMinMass || form.Monoisotopic > PeptideMaxMass)
+                            continue;
+                        if (GenerateDecoys)
+                            AddUnlessTargetSequence(result, form.Reverse(), targets);
+                        AddUnlessTargetSequence(result, form, targets);
+                    }
+                }
+
+                perChunk[chunk] = result;
+            });
+
+            var targetDecoys = new Peptide[perChunk.Sum(p => (long)p.Count)];
+            int next = 0;
+            foreach (var peptides in perChunk)
+            {
+                peptides.CopyTo(targetDecoys, next);
+                next += peptides.Count;
+            }
+
+            return targetDecoys;
         }
 
-        /// <summary>The top bits of a float mapped to an unsigned key that orders as Rust's total_cmp.</summary>
-        private static int Bin(float value)
+        /// <summary>The first index of each run of records with equal position, decoy status and residues, then the record count.</summary>
+        private static int[] GroupStarts(DigestRecord[] records, string[] sequences)
         {
-            uint bits = BitConverter.SingleToUInt32Bits(value);
-            uint key = (bits & 0x80000000u) != 0 ? ~bits : bits | 0x80000000u;
-            return (int)(key >> (32 - BIN_BITS));
+            // Counted first, so the array is allocated once at its size.
+            int count = 0;
+            for (int i = 0; i < records.Length; i++)
+                count += IsGroupStart(records, i, sequences) ? 1 : 0;
+
+            var starts = new int[count + 1];
+            int next = 0;
+            for (int i = 0; i < records.Length; i++)
+            {
+                if (IsGroupStart(records, i, sequences))
+                    starts[next++] = i;
+            }
+
+            starts[count] = records.Length;
+            return starts;
+        }
+
+        /// <summary>True if record <paramref name="i"/> differs from the one before in position, decoy status or residues.</summary>
+        private static bool IsGroupStart(DigestRecord[] records, int i, string[] sequences)
+        {
+            if (i == 0)
+                return true;
+            var a = records[i - 1];
+            var b = records[i];
+            return a.Position != b.Position || a.Decoy != b.Decoy ||
+                   !Residues(a, sequences).SequenceEqual(Residues(b, sequences));
+        }
+
+        private static ReadOnlySpan<char> Residues(DigestRecord record, string[] sequences)
+        {
+            return sequences[record.Protein].AsSpan(record.Start, record.Length);
+        }
+
+        /// <summary>
+        /// The unmodified peptide of the group of records [<paramref name="start"/>,
+        /// <paramref name="end"/>): the first record's fields and every record's protein, sorted.
+        /// </summary>
+        private static Peptide GroupPeptide(DigestRecord[] records, int start, int end, byte[] residues,
+            IReadOnlyList<FastaEntry> proteins)
+        {
+            var reference = records[start];
+            var accessions = new string[end - start];
+            for (int i = start; i < end; i++)
+                accessions[i - start] = proteins[records[i].Protein].Accession;
+            if (accessions.Length > 1)
+                Array.Sort(accessions, string.CompareOrdinal);
+            var peptide = Peptide.Unmodified(residues);
+            peptide.Decoy = reference.Decoy;
+            peptide.Position = reference.Position;
+            peptide.MissedCleavages = reference.MissedCleavages;
+            peptide.SemiEnzymatic = reference.SemiEnzymatic;
+            peptide.Proteins = accessions;
+            return peptide;
+        }
+
+        private static void SortProteins(Peptide peptide)
+        {
+            Array.Sort(peptide.Proteins, string.CompareOrdinal);
         }
 
         private static void AddUnlessTargetSequence(List<Peptide> result, Peptide peptide, HashSet<byte[]> targets)
@@ -477,44 +492,62 @@ namespace pwiz.Quasar.SageSharp
             return a * b;
         }
 
-        private readonly struct IndexedPeptide
+        /// <summary>
+        /// Position, decoy, residues, then protein: <see cref="DigestGroup.GroupDigests"/>'s
+        /// order. A protein yields each sequence once, so the protein is its input order.
+        /// </summary>
+        private readonly struct RecordGroupOrder : IComparer<DigestRecord>
         {
-            public IndexedPeptide(Peptide peptide, int order)
+            private readonly string[] _sequences;
+
+            public RecordGroupOrder(string[] sequences)
             {
-                Peptide = peptide;
+                _sequences = sequences;
+            }
+
+            public int Compare(DigestRecord a, DigestRecord b)
+            {
+                int cmp = ((int)a.Position).CompareTo((int)b.Position);
+                if (cmp != 0)
+                    return cmp;
+                cmp = a.Decoy.CompareTo(b.Decoy);
+                if (cmp != 0)
+                    return cmp;
+                cmp = Residues(a, _sequences).SequenceCompareTo(Residues(b, _sequences));
+                return cmp != 0 ? cmp : a.Protein.CompareTo(b.Protein);
+            }
+        }
+
+        /// <summary>A peptide's mass and its position in the input.</summary>
+        private readonly struct PeptideKey
+        {
+            public PeptideKey(float mass, int order)
+            {
+                Mass = mass;
                 Order = order;
             }
 
-            public Peptide Peptide { get; }
+            public float Mass { get; }
             public int Order { get; }
         }
 
         /// <summary>Mass, then Sage's initial sort, then input order (so the sort is deterministic).</summary>
-        private readonly struct PeptideOrder : IComparer<IndexedPeptide>
+        private readonly struct PeptideKeyOrder : IComparer<PeptideKey>
         {
-            public int Compare(IndexedPeptide a, IndexedPeptide b)
+            private readonly Peptide[] _peptides;
+
+            public PeptideKeyOrder(Peptide[] peptides)
             {
-                int cmp = a.Peptide.Monoisotopic.CompareTo(b.Peptide.Monoisotopic);
+                _peptides = peptides;
+            }
+
+            public int Compare(PeptideKey a, PeptideKey b)
+            {
+                int cmp = a.Mass.CompareTo(b.Mass);
                 if (cmp != 0)
                     return cmp;
-                cmp = a.Peptide.InitialSortCompare(b.Peptide);
+                cmp = _peptides[a.Order].InitialSortCompare(_peptides[b.Order]);
                 return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
-            }
-        }
-
-        private readonly struct FragmentMzOrder : IComparer<Theoretical>
-        {
-            public int Compare(Theoretical a, Theoretical b)
-            {
-                return a.FragmentMz.CompareTo(b.FragmentMz);
-            }
-        }
-
-        private readonly struct FragmentPeptideOrder : IComparer<Theoretical>
-        {
-            public int Compare(Theoretical a, Theoretical b)
-            {
-                return a.PeptideIndex.CompareTo(b.PeptideIndex);
             }
         }
 
@@ -567,7 +600,9 @@ namespace pwiz.Quasar.SageSharp
             BucketSize = bucketSize;
             GenerateDecoys = generateDecoys;
             DecoyTag = decoyTag;
-            _peptideMasses = peptides.Select(p => p.Monoisotopic).ToArray();
+            var masses = new float[peptides.Length];
+            Parallel.For(0, masses.Length, i => masses[i] = peptides[i].Monoisotopic);
+            _peptideMasses = masses;
         }
 
         public Peptide[] Peptides { get; }
