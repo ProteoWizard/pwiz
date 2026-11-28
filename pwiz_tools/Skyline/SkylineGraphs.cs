@@ -3145,7 +3145,7 @@ namespace pwiz.Skyline
 
         public void RemoveAboveCVCutoff(GraphSummary graphSummary)
         {
-            var pane = graphSummary.GraphPanes.First() as IAreaCVHistogramInfo;
+            var pane = graphSummary.GraphPanes.FirstOrDefault() as IAreaCVHistogramInfo;
             if (pane == null ||
                 (graphSummary.Type != GraphTypeSummary.histogram && graphSummary.Type != GraphTypeSummary.histogram2d))
                 return;
