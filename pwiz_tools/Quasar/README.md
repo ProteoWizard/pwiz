@@ -11,15 +11,18 @@ The design is in [docs/00-spec.md](docs/00-spec.md).
 
 | Project | Contents |
 |---|---|
-| `Quasar` | Command-line entry point |
-| `Quasar.Core` | Traces, EMG elution modeling (`Elution/`), co-elution clustering |
+| `Quasar` | Command-line entry point and the Stages 1-4 pipeline |
+| `Quasar.Core` | Traces, elution modeling (`Elution/`), co-elution clustering, pseudo-spectrum output |
+| `Quasar.Features` | Hardklor and Kronik: isotope envelopes and Hardklor features |
+| `Quasar.IO` | Run reading through ProteoWizard, Osprey blib reading |
+| `Quasar.SageSharp` | SageSharp, the C# port of Sage's search core |
 | `Quasar.Test` | MSTest unit tests |
+| `docs` | The design spec (`00-spec.md`) and per-stage algorithm documents (`docs/README.md`) |
 
 Quasar references Osprey's projects directly (`Osprey.Chromatography` for the median CWT
-consensus, more as later stages need them), and `Quasar.sln` includes them under an `Osprey`
-solution folder. Projects for later stages (`Quasar.Features` for Hardklor and Kronik,
-`Quasar.SageSharp` for the search, `Quasar.Tasks` for the HPC split) are added when their
-stage starts.
+consensus, `Osprey.FDR` for Percolator, more as later stages need them), and `Quasar.sln`
+includes them under an `Osprey` solution folder. A `Quasar.Tasks` project for the HPC split is
+added when that stage starts.
 
 ## Building
 
