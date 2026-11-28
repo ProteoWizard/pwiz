@@ -15,7 +15,7 @@ The design is in [docs/00-spec.md](docs/00-spec.md).
 | `Quasar.Core` | Traces, elution modeling (`Elution/`), co-elution clustering, pseudo-spectrum output |
 | `Quasar.Features` | Hardklor and Kronik: isotope envelopes and Hardklor features |
 | `Quasar.IO` | Run reading through ProteoWizard, Osprey blib reading |
-| `Quasar.SageSharp` | SageSharp, the C# port of Sage's search core |
+| `Quasar.Search` | Quasar Search (formerly SageSharp), begun as a C# port of Sage's search core |
 | `Quasar.Test` | MSTest unit tests |
 | `docs` | The design spec (`00-spec.md`) and per-stage algorithm documents (`docs/README.md`) |
 

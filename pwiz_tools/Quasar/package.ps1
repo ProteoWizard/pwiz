@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Publishes Quasar.csproj for each runtime identifier as a single self-contained file:
-    Quasar.exe holds Quasar, SageSharp, Osprey's Percolator, the .NET runtime and the pwiz
+    Quasar.exe holds Quasar, Quasar Search, Osprey's Percolator, the .NET runtime and the pwiz
     readers, with the vendor readers when -IAgreeToVendorLicenses is given. The single-file
     settings live in Quasar.csproj (they apply to a runtime-specific publish). The executable
     unpacks its bundle on first run, so the vendor readers find their native libraries as they
@@ -86,7 +86,7 @@ foreach ($r in $Rid) {
         exit 3
     }
 
-    Copy-Item (Join-Path $scriptRoot 'Quasar.SageSharp\THIRD-PARTY-NOTICES.txt') (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')
+    Copy-Item (Join-Path $scriptRoot 'Quasar.Search\THIRD-PARTY-NOTICES.txt') (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')
     if ($IAgreeToVendorLicenses) {
         Get-ChildItem (Join-Path $repoRoot 'pwiz\data\vendor_readers') -Filter 'EULA.*.txt' -Recurse -File |
             ForEach-Object { Copy-Item $_.FullName (Join-Path $stage $_.Name) -Force }

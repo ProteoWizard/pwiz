@@ -73,7 +73,7 @@ All on Astral run 55, tryptic, the tiered variant with RT, per-run GBDT, 2026-11
 stripped peptides at 1% unless noted.
 
 **Single-feature AUC** (target against decoy): `sg_weighted_cosine` 0.885, `median_polish_cosine`
-0.880, `mp_fragment_r2_median` 0.877, `xcorr` 0.861, against 0.752 for SageSharp's hyperscore.
+0.880, `mp_fragment_r2_median` 0.877, `xcorr` 0.861, against 0.752 for Quasar Search's hyperscore.
 Result: `C:\temp\quasar-runs\cmp55\sagesharp-osprey\tryptic\feature-auc.txt`.
 
 **Identifications and entrapment** (human database for counts; human plus Arabidopsis entrapment
@@ -116,7 +116,7 @@ patience, tree depth and inner folds, where tiered+rt alone swings 7 to 10% with
 2. An alternative is Osprey's `CoelutionScorer.ScoreWindow` with `ScoringContext.BoundaryOverrides`,
    which scores every PIN feature at a given (apex, start, end) on a `LibraryEntry` whose fragments are
    the fixed predicted set; it needs forced integrations of at least 5 scans.
-3. HRAM bins only; unit-resolution scoring is planned with SageSharp's XCorr ([06](06-sagesharp.md#unit-resolution)).
+3. HRAM bins only; unit-resolution scoring is planned with Quasar Search's XCorr ([06](06-quasar-search.md#unit-resolution)).
 4. The raw file is read again for the scores, for rescoring in reconciliation, and for the blib; the
    one-binary pipeline should read it once.
 5. The torch thread count of the MS2 prediction changes the cosine features by about 1e-6

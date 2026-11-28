@@ -35,7 +35,7 @@ Most of the hard parts already exist in C#. The new code is the trace builder, t
 | RT and spectrum prediction | [CarafeSharp](https://github.com/ProteoWizard/pwiz/tree/master/pwiz_tools/CarafeSharp) | Predicted RT and fragment intensities for candidate peptides, used as rescoring features | Batch prediction for search candidates (not a FASTA-wide library) |
 | Sage | [lazear/sage](https://github.com/lazear/sage) (Rust, MIT) | Fragment index, semi-enzymatic digestion, wide-window search, hyperscore and PSM features | Port to .NET. No public port exists; Osprey's PEP code is already Sage-derived |
 
-**Where the code lives.** Quasar is a new tool in `pwiz_tools/Quasar`, laid out like Osprey: a CLI, `Quasar.Core`, the trace, EMG and clustering code, `Quasar.Tasks` for the HPC tasks, and tests. SageSharp is a project inside Quasar (`Quasar.SageSharp`), not a separate tool. Quasar references `Osprey.Chromatography`, `Osprey.FDR`, `Osprey.IO` and `Shared/BiblioSpec` directly. Glimpse's Hardklor and Kronik code moves into `pwiz_tools/Quasar/Quasar.Features` so Quasar and Glimpse share one copy; Glimpse's Kronik was itself ported from `pwiz_tools/BullseyeSharp`.
+**Where the code lives.** Quasar is a new tool in `pwiz_tools/Quasar`, laid out like Osprey: a CLI, `Quasar.Core`, the trace, EMG and clustering code, `Quasar.Tasks` for the HPC tasks, and tests. Quasar Search is a project inside Quasar (`Quasar.Search`), not a separate tool. Quasar references `Osprey.Chromatography`, `Osprey.FDR`, `Osprey.IO` and `Shared/BiblioSpec` directly. Glimpse's Hardklor and Kronik code moves into `pwiz_tools/Quasar/Quasar.Features` so Quasar and Glimpse share one copy; Glimpse's Kronik was itself ported from `pwiz_tools/BullseyeSharp`.
 
 ## Pipeline overview
 
@@ -44,7 +44,7 @@ Most of the hard parts already exist in C#. The new code is the trace builder, t
  run.hk ─────┼─> 1 Traces ─> 2 Templates ─> 3 Window fit ─> 4 Pseudo-spectrum mzML
  Osprey blib ┘                (anchors)     (clusters, boundaries, areas)         │
                                                                                   v
- Osprey <── 7 Add-on library <── 6 Percolator FDR + blib <── 5 SageSharp search <─┘
+ Osprey <── 7 Add-on library <── 6 Percolator FDR + blib <── 5 Quasar Search <─┘
 ```
 
 Stages 1 to 4 turn raw MS2 signal into one pseudo-spectrum per co-eluting cluster; Stages 5 and 6 identify them and write a blib that Osprey searches in every run. Each stage writes its own file, so each can run as a separate HPC task.
@@ -59,7 +59,7 @@ Quasar is meant to run after Osprey on the same runs. It reuses what Osprey has 
 
 | From Osprey | File | Used for |
 | --- | --- | --- |
-| MS1 and MS2 mass calibration, including the MS2 m/z offset curve | `<stem>.calibration.json` | Corrects every centroid before traces are linked and before pseudo-spectra are written; SageSharp's precursor and fragment tolerances are set from the calibrated error spread, not a fixed 10 ppm |
+| MS1 and MS2 mass calibration, including the MS2 m/z offset curve | `<stem>.calibration.json` | Corrects every centroid before traces are linked and before pseudo-spectra are written; Quasar Search's precursor and fragment tolerances are set from the calibrated error spread, not a fixed 10 ppm |
 | Average peak width | Osprey's run-level CWT scale (median FWHM) | Sets the σ range for the templates and the EMG dictionary (Stage 2a), the apex tolerance for grouping anchors (Stage 2d) and the median CWT scale; Stage 2a then only refines it |
 | RT calibration (library RT to run RT, LOESS) | `<stem>.calibration.json` | Puts CarafeSharp's predicted RT on the run's time axis for the RT feature (Stage 5c) |
 | Cross-run RT alignment (consensus library RT space) | Osprey's consensus RTs | The shared RT space for Quasar's own reconciliation (Stage 6d) |
@@ -187,7 +187,7 @@ A cluster goes on to the pseudo-spectrum when it has at least 1 anchor member an
 
 Each accepted cluster gets precursor candidates from three tiers, tried in order. The tier is kept with the cluster, written to the mzML, and passed to Percolator as a feature.
 
-| Tier | Evidence | What it gives | SageSharp precursor tolerance |
+| Tier | Evidence | What it gives | Quasar Search precursor tolerance |
 | --- | --- | --- | --- |
 | 1. MS1 feature | An MS1 Kronik feature whose envelope falls in the isolation window, apex within 0.5 FWHM of the cluster's, and the cluster's template explains its MS1 profile (the Stage 3b test) | Monoisotopic m/z and charge | Calibrated ppm, isotope errors −1 to +2 |
 | 2. Unfragmented precursor in MS2 | An MS2 Hardklor anchor inside the isolation window, charge 2 or more, that the cluster's template explains (the Stage 3b test) and that is heavier than every fragment-like member | Monoisotopic m/z and charge; isotope errors allowed, since the window edge can clip the envelope | Calibrated ppm, isotope errors −1 to +3 |
@@ -195,7 +195,7 @@ Each accepted cluster gets precursor candidates from three tiers, tried in order
 
 Tier 2 is checked for consistency before it is used. Complementary b/y pairs should sum to its mass, and expected neutral losses should sit at the right offset (for example water, or phosphoric acid for phosphopeptides). A tier 2 precursor is a cluster member, so it is taken out of the pseudo-spectrum's fragment list.
 
-For tier 3, the complementary pair sums can still propose a mass. When they do, SageSharp tries it first with a narrow tolerance, then searches the full window. The precursor charge is tried from 2 to 4, and never below the highest fragment charge seen in the cluster plus one.
+For tier 3, the complementary pair sums can still propose a mass. When they do, Quasar Search tries it first with a narrow tolerance, then searches the full window. The precursor charge is tried from 2 to 4, and never below the highest fragment charge seen in the cluster plus one.
 
 One cluster can have more than one tier 1 or 2 candidate (co-isolated peptides). All are written to the mzML and searched, and the best PSM wins within the cluster.
 
@@ -224,19 +224,19 @@ Each accepted cluster becomes one centroided MS2 spectrum whose peaks are its me
 
 **Writer.** Use ProteoWizard's mzML writer through `ProteoWizardWrapper` if it builds on .NET 8 and Linux in this setting; otherwise a small streaming writer, since the spectra are few and simple. The mzML must also open in SeeMS and Glimpse, so a cluster can be checked by eye against the raw data.
 
-## Stage 5: Search with SageSharp
+## Stage 5: Quasar Search
 
-The search is a .NET port of Sage's core (**SageSharp**, a project inside Quasar, named like CarafeSharp and BullseyeSharp), checked against Rust Sage with unit tests on its scoring functions rather than a full parity harness. Sage's LDA is not ported: SageSharp includes the FDR step, giving its PSM features to Osprey's Percolator (SVM or GBDT, Stage 6). Quasar is one tool: it reads the vendor raw file directly, writes its pseudo-spectra as mzML, and SageSharp searches them in the same process; reading that mzML back is for tests and the Rust Sage comparison only.
+The search is a .NET port of Sage's core (**Quasar Search**, a project inside Quasar, renamed from SageSharp on 2026-11-28), checked against Rust Sage with unit tests on its scoring functions rather than a full parity harness. Sage's LDA is not ported: Quasar Search includes the FDR step, giving its PSM features to Osprey's Percolator (SVM or GBDT, Stage 6). Quasar is one tool: it reads the vendor raw file directly, writes its pseudo-spectra as mzML, and Quasar Searches them in the same process; reading that mzML back is for tests and the Rust Sage comparison only.
 
 ### 5a. What to port
 
 - **Port:** FASTA reading and digestion (enzymes, semi-enzymatic, non-specific, missed cleavages), modifications, the fragment index, the preliminary and full scoring (hyperscore and the PSM feature set), wide-window and chimeric search, and reversed decoys paired one-to-one with their targets.
 - **Do not port:** the cloud I/O, LFQ and TMT quantification, and Sage's LDA rescoring (Osprey's Percolator replaces it). Sage's PEP code is already in `Osprey.ML/PepEstimator.cs`.
-- **mzML input:** SageSharp reads Quasar's mzML, including the multiple selected ions, and the clusters sidecar for the extra features below.
+- **mzML input:** Quasar Search reads Quasar's mzML, including the multiple selected ions, and the clusters sidecar for the extra features below.
 
-**Checking against Sage.** Sage's own Rust tests are ported first; they are strong on digestion, peptides, modifications, ion series and protein grouping but check few score values. On top of them, golden-value tests hold SageSharp's building blocks to values Rust Sage's CLI writes for small fixed inputs (its test spectrum plus a few Quasar pseudo-spectra): digestion (tryptic, semi-tryptic, non-specific), modification placement, fragment ion masses, hyperscore, Poisson score, matched peaks, longest b and y runs, matched intensity, and ppm and isotope errors. End to end, SageSharp and Rust Sage are both run on the Phase 1 mzML, and the overlap of identifications and the correlation of scores are reported, not used as a gate. SageSharp is free to differ where Quasar needs it to, such as several selected ions per spectrum or wide-window search for tier 3 clusters only. Sage's LDA, q-values and PEP are not ported.
+**Checking against Sage.** Sage's own Rust tests are ported first; they are strong on digestion, peptides, modifications, ion series and protein grouping but check few score values. On top of them, golden-value tests hold Quasar Search's building blocks to values Rust Sage's CLI writes for small fixed inputs (its test spectrum plus a few Quasar pseudo-spectra): digestion (tryptic, semi-tryptic, non-specific), modification placement, fragment ion masses, hyperscore, Poisson score, matched peaks, longest b and y runs, matched intensity, and ppm and isotope errors. End to end, Quasar Search and Rust Sage are both run on the Phase 1 mzML, and the overlap of identifications and the correlation of scores are reported, not used as a gate. Quasar Search is free to differ where Quasar needs it to, such as several selected ions per spectrum or wide-window search for tier 3 clusters only. Sage's LDA, q-values and PEP are not ported.
 
-**Streaming.** Inside the Quasar binary, SageSharp starts scoring while Quasar is still deconvoluting peak groups. Windows are clustered in parallel, and each accepted cluster's pseudo-spectrum goes onto a bounded queue (`System.Threading.Channels`) that SageSharp workers read from. The fragment index is built from the FASTA at startup, alongside Stages 1 and 2, so it is ready before the first pseudo-spectrum arrives. The mzML is still written from the same queue for inspection and the Rust Sage comparison, but it is off the critical path.
+**Streaming.** Inside the Quasar binary, Quasar Search starts scoring while Quasar is still deconvoluting peak groups. Windows are clustered in parallel, and each accepted cluster's pseudo-spectrum goes onto a bounded queue (`System.Threading.Channels`) that Quasar Search workers read from. The fragment index is built from the FASTA at startup, alongside Stages 1 and 2, so it is ready before the first pseudo-spectrum arrives. The mzML is still written from the same queue for inspection and the Rust Sage comparison, but it is off the critical path.
 
 This works because Sage scores each spectrum independently; the steps that need every PSM (Sage's LDA and RT model) are the ones not ported. The output must not depend on arrival order, so PSMs are sorted by stable spectrum id before Percolator, and a streamed run must give the same PSMs as a run from the written mzML. Percolator, reconciliation and the blib stay join steps after the stream ends.
 
@@ -266,16 +266,16 @@ Prediction is always on: CarafeSharp predicts the MS2 spectrum (AlphaPeptDeep) a
 
 The prediction features matter most here. A semi-tryptic search has many more candidates per spectrum than a tryptic one, and an RT and fragment-intensity check is the best way to separate a correct semi-tryptic match from a chance one.
 
-**Modified peptides.** Each modification is a Percolator feature (6b). For phosphorylation and other modifications with more than one possible site, SageSharp adds a localization step that Sage does not have: it scores every site isoform of the matched peptide on its site-determining fragments, and reports the best site, its localization probability and the score gap to the next isoform, all as features. A false localization rate comes from decoy sites on residues that cannot carry the modification. The blib stores the best-localized form, and positional isomers that elute apart stay separate clusters and separate library entries. CarafeSharp prediction features are used where it has a model for the modification (its diGly and acetyl-K models, for example) and are marked missing otherwise.
+**Modified peptides.** Each modification is a Percolator feature (6b). For phosphorylation and other modifications with more than one possible site, Quasar Search adds a localization step that Sage does not have: it scores every site isoform of the matched peptide on its site-determining fragments, and reports the best site, its localization probability and the score gap to the next isoform, all as features. A false localization rate comes from decoy sites on residues that cannot carry the modification. The blib stores the best-localized form, and positional isomers that elute apart stay separate clusters and separate library entries. CarafeSharp prediction features are used where it has a model for the modification (its diGly and acetyl-K models, for example) and are marked missing otherwise.
 
 ## Stage 6: FDR with Osprey's Percolator, then the blib
 
-Osprey's native Percolator scores the SageSharp PSMs in one model, with peptide class (tryptic, semi-tryptic, modified) among its features, and the passing PSMs are written as a blib of observed cluster areas with median CWT boundaries.
+Osprey's native Percolator scores the Quasar Search PSMs in one model, with peptide class (tryptic, semi-tryptic, modified) among its features, and the passing PSMs are written as a blib of observed cluster areas with median CWT boundaries.
 
 ### 6a. Percolator adapter
 
 - Build one `PercolatorEntry` per PSM: file, modified peptide, charge, decoy flag, an entry id (run, window, cluster, rank) and the Stage 5c feature vector.
-- **Paired target-decoy competition, as Osprey does it now.** SageSharp makes one decoy per target peptide (reversed, terminal residue kept) and records the pair with a pairing ID, the same design as a blib's `DecoyPairs`. Each pseudo-spectrum keeps its best PSM. Then each target competes with its paired decoy, and only the better of the pair goes on to precursor and peptide q-values. `Osprey.FDR`'s competition needs no change; the new code is only the adapter that turns SageSharp PSMs into entries with pairing IDs.
+- **Paired target-decoy competition, as Osprey does it now.** Quasar Search makes one decoy per target peptide (reversed, terminal residue kept) and records the pair with a pairing ID, the same design as a blib's `DecoyPairs`. Each pseudo-spectrum keeps its best PSM. Then each target competes with its paired decoy, and only the better of the pair goes on to precursor and peptide q-values. `Osprey.FDR`'s competition needs no change; the new code is only the adapter that turns Quasar Search PSMs into entries with pairing IDs.
 - Training, cross-validation folds, Granholm calibration, PEP and the run and experiment q-value levels are used as they are.
 - **One model per file, FDR at two levels, as Osprey does it.** Each run trains its own model on its own PSMs (Osprey's per-run first-pass model, `PercolatorEngine.ScoreRunWithOwnModel`): out-of-fold scores, the best-single-feature safeguard, and per-file Granholm calibration so that scores from different runs can be compared. Run (sample) q-values come from each run's own competition. Experiment q-values come from the competition of each precursor's best calibrated score across runs, with the run q-values as floors. Both levels are reported at precursor and peptide level.
 
@@ -283,7 +283,7 @@ Osprey's native Percolator scores the SageSharp PSMs in one model, with peptide 
 
 Peptide class goes into the classifier, not into separate FDR calculations. Each PSM carries flags for tryptic, semi-tryptic at the N-terminus, semi-tryptic at the C-terminus and non-specific, plus modification features (a flag for each variable modification and the count of modified residues). The SVM, or the gradient-boosted trees that are now Osprey's default (`OSPREY_FDR_MODEL`), learns how much less often a semi-tryptic or modified match is right and how that trades against the spectral and RT evidence. The trees can also learn interactions, such as a semi-tryptic match being credible only with a close predicted RT.
 
-q-values come from one target-decoy competition over all PSMs, reported at 1% for precursors and peptides. This only works if decoys have the same class mix as targets, so SageSharp gives each decoy the class and modifications of the target it was reversed from. Class alone then cannot tell a target from a decoy.
+q-values come from one target-decoy competition over all PSMs, reported at 1% for precursors and peptides. This only works if decoys have the same class mix as targets, so Quasar Search gives each decoy the class and modifications of the target it was reversed from. Class alone then cannot tell a target from a decoy.
 
 ### 6c. Checking the FDR
 
@@ -295,7 +295,7 @@ Quasar reconciles across runs the way Osprey does: the confident runs establish 
 
 The steps follow Osprey's Stages 5 to 7, reusing `Osprey.FDR/Reconciliation` where it fits:
 
-1. **First-pass FDR (discovery).** Each run's own Percolator model over its PSMs (6a), with every Stage 5c feature: SageSharp's, the cluster's, the precursor tier, the predicted-RT and raw-data scores. It gives run-level precursor and peptide q-values and decides which precursors pass in at least one run.
+1. **First-pass FDR (discovery).** Each run's own Percolator model over its PSMs (6a), with every Stage 5c feature: Quasar Search's, the cluster's, the precursor tier, the predicted-RT and raw-data scores. It gives run-level precursor and peptide q-values and decides which precursors pass in at least one run.
 2. **Consensus.** For each precursor passing at 1% in at least one run, map each passing apex into the consensus RT space (Osprey's alignment, or the CarafeSharp-predicted RT with each run's own calibration without Osprey) and take the score-weighted median, as `ConsensusRts` does, with the same hard precursor q-value gate. The precursor's **consensus fragment set** is its top 6 to 12 fragments by predicted intensity (the rule of 5c and 6e), chosen from the prediction alone so that a decoy, which rarely passes in any run, gets its set by the same rule as its target. The set is fixed for the precursor: every run, reconciled or gap-filled, is quantified and rescored on exactly these fragments, and none is dropped for interference.
 3. **Per-run plan** (Osprey's Keep / UseCwtPeak / ForcedIntegration):
    - *Keep*: the run's cluster apex is within the local RT tolerance of the consensus RT.
@@ -306,7 +306,7 @@ The steps follow Osprey's Stages 5 to 7, reusing `Osprey.FDR/Reconciliation` whe
    - the RT error against the consensus RT and against the predicted RT;
    - the peptide's own properties (digest class, modifications, length, charge).
 
-   The first-pass model cannot be reused here: a gap-filled peak has no SageSharp PSM, cluster or precursor tier, and a pseudo-spectrum rebuilt from the peptide's own fragments is not the kind of spectrum that model saw (its hyperscore and matched intensity would be inflated for targets and shifted differently for decoys). Each run trains this peak-level model on its own first-pass peaks, targets and paired decoys, alongside its discovery model, as Osprey trains one model per run. The run saves the model and its calibration (like Osprey's `<stem>.1st-pass.model.json` and `RunFirstPassModel`). In `PerFileRescoring` the run's frozen model scores the peaks it did not train on (moved and gap-filled), and the calibration puts the scores on that run's scale. Kept peaks were its training rows and keep their out-of-fold scores: scoring them with the frozen model would be in-sample and optimistic. The run then has one q system, and the experiment competition compares calibrated scores across runs. The consensus-RT feature of a run's own peaks uses a consensus that leaves that run out, so a run's detection does not vouch for itself. Frozen weights, not a retrain on the reconciled pool: the Osprey protein-compact work found frozen second-pass weights honest by entrapment and retrained ones anti-conservative.
+   The first-pass model cannot be reused here: a gap-filled peak has no Quasar Search PSM, cluster or precursor tier, and a pseudo-spectrum rebuilt from the peptide's own fragments is not the kind of spectrum that model saw (its hyperscore and matched intensity would be inflated for targets and shifted differently for decoys). Each run trains this peak-level model on its own first-pass peaks, targets and paired decoys, alongside its discovery model, as Osprey trains one model per run. The run saves the model and its calibration (like Osprey's `<stem>.1st-pass.model.json` and `RunFirstPassModel`). In `PerFileRescoring` the run's frozen model scores the peaks it did not train on (moved and gap-filled), and the calibration puts the scores on that run's scale. Kept peaks were its training rows and keep their out-of-fold scores: scoring them with the frozen model would be in-sample and optimistic. The run then has one q system, and the experiment competition compares calibrated scores across runs. The consensus-RT feature of a run's own peaks uses a consensus that leaves that run out, so a run's detection does not vouch for itself. Frozen weights, not a retrain on the reconciled pool: the Osprey protein-compact work found frozen second-pass weights honest by entrapment and retrained ones anti-conservative.
 5. **Second-pass FDR at both levels, recomputed, not transferred.** A q-value belongs to the set of discoveries above a threshold, not to a score, so adding peaks changes the table. Run-level q-values come from a fresh competition over each run's complete final population: every planned peak (kept, moved and gap-filled), targets and their symmetrically reconciled decoys, scored by the run's frozen peak-level model. Never from a competition over the reconciled peaks alone, and never by looking a new peak's score up in the first-pass score-to-q table (Osprey's `transfer`): that lookup assumes the added peaks are exchangeable with the first-pass population, and gap fills are not, because they exist only where the precursor was not found and so are enriched for absent peptides (Osprey's own docs/12 measures 11.6% run-level FDP for its target-only gap fills at a reported 1%). Gap-filled peaks are therefore also a stratum of their own: a competition within the stratum against its symmetric decoys (or a stratum-specific PEP), which stays valid because the stratum is defined by the target's absence and its decoy inherits it; each stratum at 1% keeps the run at 1%. Experiment-level q-values come from each precursor's best second-pass score across runs, then protein FDR. Entrapment (6c) checks the run level by stratum (kept, moved, gap-filled) and the experiment level.
 
 Paired decoys go through the same steps as their targets: a gap-filled target is matched by a decoy gap-filled the same way, at the same RT, with its own fixed fragment set built the same way and used in every run. Otherwise reconciliation would favor targets. Osprey handles this through its pairing (base ID) links, and Quasar uses its own pairing IDs the same way.
@@ -385,7 +385,7 @@ Unit-resolution MS1 and MS2 have no resolved isotope envelopes, so Hardklor and 
 | 2d Seeds | Most intense anchor | Signal peaks, in intensity order (below) |
 | 3f Precursor | MS1 Kronik features | Mass estimated from complementary pairs when they agree; else wide-window search |
 | 4 mzML | Deconvoluted, monoisotopic 1+ m/z | Observed bin m/z; no deconvolution |
-| 5 SageSharp | Hyperscore, ppm tolerances | Candidates matched within 0.5 Th; ranked and scored by XCorr on Comet's unit bins, 1.0005079 Th wide with offset 0.4 (Osprey's `BinConfig` and `SpectralScorer`), with Osprey's other spectrum scores as features |
+| 5 Quasar Search | Hyperscore, ppm tolerances | Candidates matched within 0.5 Th; ranked and scored by XCorr on Comet's unit bins, 1.0005079 Th wide with offset 0.4 (Osprey's `BinConfig` and `SpectralScorer`), with Osprey's other spectrum scores as features |
 | 6 FDR and blib | As written | Same; a resolution flag goes into `LibMetadata` |
 
 ### Anchors without isotopes
@@ -439,7 +439,7 @@ Success means the new identifications hold their FDR under entrapment and close 
 | Simulation | datum: many co-eluting clusters with shared fragments, background, Poisson noise, known truth | Cluster purity and recall measured against truth; areas within datum's Consensus EMG error |
 | Cluster benchmark | Astral file 55 with Osprey's 1% precursors as truth (their matched fragments and boundaries); no search | Completeness (the share of a precursor's fragment intensity that lands in one cluster) and purity (the share of a cluster's intensity from one Osprey precursor), both higher than the baseline design: each trace decomposed on its own, then linked by shape cosine and Pearson correlation |
 | Positive control | `--features all` on runs Osprey has searched | Re-finds most Osprey tryptic IDs; apex, boundaries and areas agree with Osprey's |
-| SageSharp vs Sage | Sage's test data and Quasar mzML, searched by Rust Sage and SageSharp | Unit tests: scoring functions match Rust Sage's values. End to end: identification overlap and score correlation reported, not a gate |
+| Quasar Search vs Sage | Sage's test data and Quasar mzML, searched by Rust Sage and Quasar Search | Unit tests: scoring functions match Rust Sage's values. End to end: identification overlap and score correlation reported, not a gate |
 | FDR | Entrapment search | Entrapment FDR at or under the reported FDR; also reported by peptide class |
 | Gain | `--features unassigned` on the Astral Zoom run | New precursors at 1%, and the share of the Peptide-like minus Assigned MS2 signal they explain |
 | Closed loop | Quasar blib (or CarafeSharp predictions) added to Osprey's library | New peptides quantified across runs; Osprey's existing IDs unchanged |
@@ -465,15 +465,15 @@ Phase 1 puts the clustering in front of a real search engine as early as possibl
    - Sage's own LDA q-values are used here only to judge the clustering: the positive control (`--features all`) against Osprey, then the gain on `--features unassigned`.
    - Keep the Rust Sage results with their exact settings and versions. They are Phase 2's comparison baseline.
    - Done when the pseudo-spectra give Sage identifications and the positive control re-finds Osprey's peptides with matching boundaries.
-2. **Phase 2: SageSharp, Percolator and blib in the Quasar binary.**
-   - Port Sage's core into `Quasar.SageSharp` and run it on the Phase 1 mzML. Unit tests hold its scoring functions to Rust Sage's values, and the end-to-end comparison with the Phase 1 results is reported.
+2. **Phase 2: Quasar Search, Percolator and blib in the Quasar binary.**
+   - Port Sage's core into `Quasar.Search` and run it on the Phase 1 mzML. Unit tests hold its scoring functions to Rust Sage's values, and the end-to-end comparison with the Phase 1 results is reported.
    - Percolator through `Osprey.FDR`: the PSM adapter with pairing IDs, paired target-decoy competition, peptide-class, modification and precursor-tier features, SVM or GBDT.
    - blib output through the shared `BlibWriter` (Stage 6e).
-   - Done when one `quasar` command goes from a raw file to a blib, with SageSharp scoring pseudo-spectra while Quasar is still clustering (5a, Streaming).
+   - Done when one `quasar` command goes from a raw file to a blib, with Quasar Search scoring pseudo-spectra while Quasar is still clustering (5a, Streaming).
 3. **Phase 3: Features beyond Sage.** CarafeSharp prediction features and PTM site localization.
 4. **Phase 4: Across runs.** Cross-run reconciliation with fixed fragment sets, the second FDR pass and the HPC task split.
 5. **Phase 5: Into Osprey.** The add-on library, the merge step, the origin feature, Osprey's combined search, and the validation table.
-6. **Phase 6: Unit resolution.** Signal peaks from Centrix for profile spectra and elution peaks above their trace's own background for vendor centroids, anchors from them, complementary-pair scoring and XCorr in SageSharp. The HRAM-to-Stellar transfer can run as soon as Phase 5 gives an add-on library.
+6. **Phase 6: Unit resolution.** Signal peaks from Centrix for profile spectra and elution peaks above their trace's own background for vendor centroids, anchors from them, complementary-pair scoring and XCorr in Quasar Search. The HRAM-to-Stellar transfer can run as soon as Phase 5 gives an add-on library.
 
 ### Risks
 
@@ -490,7 +490,7 @@ Phase 1 puts the clustering in front of a real search engine as early as possibl
 
 ### Decisions made
 
-- Quasar lives in `pwiz_tools`; SageSharp is part of Quasar.
+- Quasar lives in `pwiz_tools`; Quasar Search is part of Quasar.
 - One FDR: peptide class, modifications and precursor tier are classifier features, with paired target-decoy competition.
 - On HRAM data only Hardklor anchors start clusters; on unit-resolution data, signal peaks (Centrix centroids, or elution peaks above their trace's background) do.
 - Clusters are found template first (2026-11-26): anchors define shared EMG templates, every trace is fitted to them, and membership is a likelihood test under a counting-noise model. A template is the shared shape; a cluster is a template and its members. Osprey's precursors enter `--features unassigned` as known templates, not as a mask.

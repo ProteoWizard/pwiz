@@ -23,7 +23,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "pwiz", "pwiz", "{186CC3EF-8
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Util", "..\..\pwiz\utility\Util.csproj", "{B7B6AE43-EE2A-42C1-B535-E877C8CF4CCC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quasar.SageSharp", "Quasar.SageSharp\Quasar.SageSharp.csproj", "{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quasar.Search", "Quasar.Search\Quasar.Search.csproj", "{1BEFE6C7-D132-4B49-A3E3-48EF6A29ACAC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

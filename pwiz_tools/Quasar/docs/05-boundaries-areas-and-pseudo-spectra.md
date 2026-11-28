@@ -65,7 +65,7 @@ carried the injection times of the scans under the peak.
 Background is modeled by the fit's baseline and shared signal is split by the fit, so these areas
 are background-subtracted and corrected for shared fragments. A scan without an injection time
 keeps its intensities as rates ([02](02-reading-and-peak-shape.md#step-3-ion-rates-and-exposures)),
-so on such a run an area is intensity x seconds. The search does not depend on the scale: SageSharp
+so on such a run an area is intensity x seconds. The search does not depend on the scale: Quasar Search
 has no absolute intensity threshold, and its scores are unchanged by a factor common to a
 spectrum's peaks.
 
@@ -115,7 +115,7 @@ right offsets.
 ### Tier 3: none
 
 No candidate: the cluster is searched only from the first mzML, with the isolation window as the
-precursor tolerance (wide-window mode, [06](06-sagesharp.md#wide-window-search)). **Planned**: a mass
+precursor tolerance (wide-window mode, [06](06-quasar-search.md#wide-window-search)). **Planned**: a mass
 proposed by complementary pairs (the QCorr idea, Venable et al., Anal Chem 2006), tried first with a
 narrow tolerance; charge from 2 to 4 and never below the highest fragment charge plus one.
 
@@ -151,7 +151,7 @@ rank with support ([09](09-percolator.md#variants-best-tiered-chimeric)).
 
 Spectra are ordered by window, then template id, then candidate order. Rust Sage reads only a
 spectrum's first precursor, which is why each candidate gets its own copy (spec Phase 1); the
-spec's single spectrum with every candidate as a selected ion waits for SageSharp to read several.
+spec's single spectrum with every candidate as a selected ion waits for Quasar Search to read several.
 
 The writer is a hand-built `XmlWriter`. **Planned**: pwiz-sharp's `MSData` and `MSDataFile.Write`
 (indexed mzML), so all mass-spectrometry file I/O goes through ProteoWizard. The output opens in
@@ -201,5 +201,5 @@ settings hash of the validity stamp, the template id and EMG parameters per row 
 4. A charge-4 MS1 isotope series of 3 or more peaks also yields a charge-2 candidate at the same
    monoisotopic m/z; a tier 2 spectrum's `n_anchors` counts the removed precursor member.
 5. Each candidate is a separate spectrum; one spectrum with several selected ions waits for
-   SageSharp to read them.
+   Quasar Search to read them.
 6. The mzML writer is hand-built; the clusters parquet has no settings hash yet.

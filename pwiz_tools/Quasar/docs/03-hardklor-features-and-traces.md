@@ -142,7 +142,7 @@ The Stellar measurement used both neighbors at 0.2 of the apex; the implemented 
 one (Kronik's 2 of 3, Mike's choice), which keeps a peak 1.6 scans wide that missed a scan. On
 Stellar run 21, Quasar with these anchors made 173,310
 pseudo-spectra in 1,615 s on 16 threads (r11); a variant that tripled the anchors (40,475 in window
-7, 1,425 s of grouping per window) was stopped ([06](06-sagesharp.md#unit-resolution) for the search).
+7, 1,425 s of grouping per window) was stopped ([06](06-quasar-search.md#unit-resolution) for the search).
 
 ## Known limitations and open items
 

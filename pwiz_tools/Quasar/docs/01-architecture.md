@@ -3,12 +3,12 @@
 > Pipeline stage: cross-cutting (all stages). Spec: [Pipeline overview](00-spec.md#pipeline-overview),
 > [5a Streaming](00-spec.md#5a-what-to-port), [Data model and file formats](00-spec.md#data-model-and-file-formats).
 
-Quasar is meant to be one program: raw file in, pseudo-spectra out as mzML, SageSharp searching
+Quasar is meant to be one program: raw file in, pseudo-spectra out as mzML, Quasar Searching
 them in the same process, and Osprey's Percolator, reconciliation and the blib inside the same
-binary ([spec Stage 5](00-spec.md#stage-5-search-with-sagesharp)). Today the work is split
+binary ([spec Stage 5](00-spec.md#stage-5-quasar-search)). Today the work is split
 in two. **Quasar.exe** runs Stages 1 to 4 of the spec and writes the pseudo-spectrum mzML and the
 clusters sidecar. The **SageSharpPercolator harness prototype**, a scratch console program outside
-this repository, runs everything after that: the SageSharp search, prediction, Osprey's raw-data
+this repository, runs everything after that: the Quasar Search, prediction, Osprey's raw-data
 scores, per-run Percolator, the in-source fragment rule, cross-run reconciliation and the blib.
 The harness is the reference implementation for the port; this document maps both halves, what
 each step keeps in memory, and the shape the ported program is to take.
@@ -25,13 +25,13 @@ each step keeps in memory, and the shape the ported program is to take.
 | `Quasar.Core` | `Traces/` (`TraceBuilder`, `ElutionPeaks`, `TraceFile`), `Elution/` (EMG shape, fits, NNLS, noise model, ported from datum), `Clustering/` (`WindowClusterer`, `KnownTemplates`, `PrecursorFinder`), `Output/` (`PseudoSpectrum`, `PseudoSpectrumMzmlWriter`) | Quasar.exe |
 | `Quasar.Features` | Hardklor, Kronik, the `.hk` file and peptide-like accounting, ported from Glimpse | Quasar.exe |
 | `Quasar.IO` | `RunReader` (raw or mzML through ProteoWizard), `OspreyRunReader` (known precursors from an Osprey blib), `ClustersSidecarWriter`, `PwizEnvelopeModel` | Quasar.exe |
-| `Quasar.SageSharp` | The Sage port ([06](06-sagesharp.md)) | Built and tested; referenced by Quasar.exe but not called |
-| `Quasar.Test` | 105 MSTest tests (core math, file I/O, pipeline, SageSharp against Rust Sage) | Gate |
+| `Quasar.Search` | The Sage port ([06](06-quasar-search.md)) | Built and tested; referenced by Quasar.exe but not called |
+| `Quasar.Test` | 105 MSTest tests (core math, file I/O, pipeline, Quasar Search against Rust Sage) | Gate |
 
 Quasar references `Osprey.Chromatography` (the CWT detector), `Osprey.IO` (blib reading) and
 `Osprey.FDR` (referenced, not yet called) directly, and reads vendor files through pwiz-sharp.
 `package.ps1 -IAgreeToVendorLicenses` publishes one self-contained `Quasar.exe` (win-x64, 154 MB on
-2026-11-27) with the vendor readers, SageSharp and Osprey.FDR; run alone in an empty folder it gave
+2026-11-27) with the vendor readers, Quasar Search and Osprey.FDR; run alone in an empty folder it gave
 output identical to the development build except for the recorded command line.
 
 The command line (`Program.ParseSettings`):
@@ -64,13 +64,13 @@ Outputs, beside `-o` (default `<stem>.quasar.mzML` beside the input):
 ### The SageSharpPercolator harness prototype (Stages 5 and 6)
 
 The harness is a console program kept with the session notes, not in this repository. It
-references the Release build of Quasar (SageSharp, Osprey.FDR, pwiz-sharp, and `Quasar.Test`'s mzML
+references the Release build of Quasar (Quasar Search, Osprey.FDR, pwiz-sharp, and `Quasar.Test`'s mzML
 reader), `Osprey.Scoring`, `CarafeSharp.Models` and `CarafeSharp.Core`, and TorchSharp 0.106.0 with
 the CPU libtorch 2.10.0. Its source files map one to one onto the steps to port:
 
 | Step | Harness file | Doc |
 |---|---|---|
-| SageSharp search in process, per run; paired Percolator entries; tiered variant | `Program.cs`, `PsmTableBuilder.cs`, `CandidateTable.cs`, `DigestClassifier.cs` | [06](06-sagesharp.md), [09](09-percolator.md) |
+| Quasar Search in process, per run; paired Percolator entries; tiered variant | `Program.cs`, `PsmTableBuilder.cs`, `CandidateTable.cs`, `DigestClassifier.cs` | [06](06-quasar-search.md), [09](09-percolator.md) |
 | Predicted RT features | `RtFeatures.cs` | [07](07-prediction-rt-and-spectra.md) |
 | Osprey raw-data scores at the cluster peak | `OspreyRawScores.cs`, `RawWindows.cs`, `TorchSetup.cs` | [08](08-raw-data-scores.md) |
 | Per-run Percolator, run and experiment q | `OspreyScorePass.cs` | [09](09-percolator.md) |
@@ -91,7 +91,7 @@ are reached by reflection; the port needs them public (or `InternalsVisibleTo Qu
 - `OspreyBlibWriter`'s inner writer, for peak annotations.
 
 `MedianPolishFragmentFits`' top-3 mean, median and good-fit count are reimplemented in the harness,
-and the decoy text rule is copied from SageSharp's reversal; the port should call the originals.
+and the decoy text rule is copied from Quasar Search's reversal; the port should call the originals.
 
 ---
 
@@ -108,7 +108,7 @@ memory change the port has to make.
 | Peak shape ([02](02-reading-and-peak-shape.md)) | Six sampled windows' envelopes and traces, transiently | - | - | Quasar.exe |
 | Per window ([03](03-hardklor-features-and-traces.md) to [05](05-boundaries-areas-and-pseudo-spectra.md)) | The window's scans with their envelopes, its traces (sparse), templates and fit layout; up to `--threads` windows at once | - | optional traces file; the window's row group of the clusters parquet | Quasar.exe |
 | End of run | Every pseudo-spectrum, until the two mzML files are written | - | the two mzML files | Quasar.exe |
-| Search ([06](06-sagesharp.md)) | The fragment index (tryptic build peak 3.04 GB, full semi-tryptic 20.9 GB after the memory work) and the spectra | the mzML files, FASTA | - | Harness, to port |
+| Search ([06](06-quasar-search.md)) | The fragment index (tryptic build peak 3.04 GB, full semi-tryptic 20.9 GB after the memory work) and the spectra | the mzML files, FASTA | - | Harness, to port |
 | PSM table ([09](09-percolator.md)) | Every PSM's features and its peptide form; the database is released once the table is built | - | - | Harness, to port |
 | Prediction ([07](07-prediction-rt-and-spectra.md)) | Chronologer and AlphaPeptDeep models; one prediction per peptide form (and charge for MS2) | model files | - | Harness, to port |
 | Raw-data scores ([08](08-raw-data-scores.md)) | One pass's windows of raw spectra (four passes by default) and the predicted spectra | raw file (a header pass, then the passes) | - | Harness, to port |
@@ -124,24 +124,24 @@ memory change the port has to make.
 | Quasar.exe, same, sparse traces (r9) | 1,551 s | 19.2 GB | `C:\temp\quasar-runs\r9` |
 | Quasar.exe, run 55, 16 threads, idle machine (cmp55, 2026-11-27) | 13.3 min | 22.7 GB | `C:\temp\quasar-runs\cmp55` |
 | Quasar.exe, run 55, 16 threads, fixed run shape (2026-11-28; the per-template EMG refit 802.8 s back to back) | 446.0 s, 464.0 s on a rerun | not measured | `C:\temp\quasar-runs\groups\fixed`, `groups-default\default` |
-| Harness, run 55, SageSharp and Percolator without prediction (cmp55) | 2.6 min tryptic, 7.3 min semi-tryptic | 49 GB (semi-tryptic) | `C:\temp\quasar-runs\cmp55` |
+| Harness, run 55, Quasar Search and Percolator without prediction (cmp55) | 2.6 min tryptic, 7.3 min semi-tryptic | 49 GB (semi-tryptic) | `C:\temp\quasar-runs\cmp55` |
 | Harness, run 55 tryptic, search through the `+rt` scoring | 362 s | 10.4 GB working set | `C:\temp\quasar-runs\cmp55\sagesharp-rt\tryptic` |
-| Harness, run 55 semi-tryptic, before the SageSharp memory work | 662 s | 53.4 GB | `C:\temp\quasar-runs\cmp55\sagesharp-rt\semi` |
+| Harness, run 55 semi-tryptic, before the Quasar Search memory work | 662 s | 53.4 GB | `C:\temp\quasar-runs\cmp55\sagesharp-rt\semi` |
 | Harness, three runs with reconciliation, human database, 8 threads (2026-11-28) | 19.2 min | 19.7 GB private | `C:\temp\quasar-runs\recon\full-dev6-t8\human` |
 | Harness, three runs, entrapment database | 22.5-38.5 min | 23.7-25.9 GB private, 31 GB working set | `C:\temp\quasar-runs\recon\full*\entrap` |
 
-After the SageSharp memory work the three-run peak (about 20 GB private) is set by the later
+After the Quasar Search memory work the three-run peak (about 20 GB private) is set by the later
 stages (raw-data scores, Percolator, reconciliation), not by the search, so they are the next
-memory target ([06](06-sagesharp.md#memory)).
+memory target ([06](06-quasar-search.md#memory)).
 
 ---
 
 ## The one-binary target
 
-**Status: Planned.** The spec's streaming design ([5a](00-spec.md#5a-what-to-port)): SageSharp
+**Status: Planned.** The spec's streaming design ([5a](00-spec.md#5a-what-to-port)): Quasar Search
 builds its fragment index from the FASTA while Stages 1 and 2 run; windows are clustered in
 parallel, and each accepted cluster's pseudo-spectrum goes onto a bounded queue
-(`System.Threading.Channels`) that SageSharp workers read. The mzML is still written from the same
+(`System.Threading.Channels`) that Quasar Search workers read. The mzML is still written from the same
 queue for inspection and for comparison with Rust Sage, but off the critical path. This works
 because Sage scores each spectrum independently; the steps that need every PSM (Sage's LDA and
 RT model) are the ones not ported. Output must not depend on arrival order, so PSMs are sorted by
@@ -156,7 +156,7 @@ skips finished work.
 
 | Task | Shape | Quasar work | Writes |
 |---|---|---|---|
-| Per-file scoring | fan-out, one run per node | Stages 1 to 5: clustering, SageSharp, prediction, raw-data scores; the run's discovery model and peak-level model, trained and frozen | `<stem>.quasar.mzML`, `<stem>.quasar.clusters.parquet`, `<stem>.sage.parquet`, the two model files |
+| Per-file scoring | fan-out, one run per node | Stages 1 to 5: clustering, Quasar Search, prediction, raw-data scores; the run's discovery model and peak-level model, trained and frozen | `<stem>.quasar.mzML`, `<stem>.quasar.clusters.parquet`, `<stem>.sage.parquet`, the two model files |
 | `FirstPassFDR` | join | First-pass experiment q; the consensus RT and the passing sets | `<blib-stem>.1st-pass.consensus.json` |
 | `PerFileRescoring` | fan-out | The run's plan (keep, move, gap fill), the rescore with its frozen peak model | `<stem>.reconciliation.json`, `<stem>.sage-reconciled.parquet` |
 | `SecondPassFDR` | join | Run q per stratum, experiment q, protein FDR, the blib | `<output>.blib` |
@@ -177,7 +177,7 @@ streaming forms (`ConsensusRts.Accumulator`, `StreamingFdr.CompeteOneFile` with
   Window 81's member pairs (109,430, hash 305795133743) were the identity check for the
   memory and speed changes that were meant to leave clustering unchanged.
 - **Harness.** Base ids are assigned in spectrum (file) order and each spectrum's PSMs in rank
-  order, so the Percolator input does not depend on thread timing; SageSharp breaks score ties
+  order, so the Percolator input does not depend on thread timing; Quasar Search breaks score ties
   deterministically. Two things still change results:
   - the torch thread count of the MS2 prediction (`--threads`): 8 and 16 threads give cosine
     features differing by about 1e-6 relative, which moves the GBDT
@@ -188,7 +188,7 @@ streaming forms (`ConsensusRts.Accumulator`, `StreamingFdr.CompeteOneFile` with
 
 ## Open items
 
-1. Port the harness into Quasar (SageSharp in process, Osprey.FDR, Osprey.Scoring, CarafeSharp)
+1. Port the harness into Quasar (Quasar Search in process, Osprey.FDR, Osprey.Scoring, CarafeSharp)
    and make the internal Osprey members it uses public.
 2. Stop holding every MS2 spectrum as `double[]`, and write the spec's `<stem>.traces.parquet`
    cache instead of the session-format traces file.

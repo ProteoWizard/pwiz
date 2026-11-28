@@ -250,7 +250,7 @@ A cluster is accepted when it has at least 1 anchor member (`MinAnchors`) and at
 (`MinMembers`; 8 on unit resolution). Otherwise it is kept with its rejection reason
 (`ClusterRejection.no_anchor_member` or `too_few_members`) and not written. There is no rule that
 most members be unshared: shared members are already split by the fit, and chimeric clusters are
-expected (the search scores them, [06](06-sagesharp.md)).
+expected (the search scores them, [06](06-quasar-search.md)).
 
 ### Known templates
 

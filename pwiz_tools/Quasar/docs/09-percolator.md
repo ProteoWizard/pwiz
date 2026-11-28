@@ -5,7 +5,7 @@
 > Status: Harness, to port. Osprey.FDR is used as it is, through public entry points plus internal
 > q-value functions reached by reflection.
 
-SageSharp's PSMs are scored by Osprey's native Percolator, the same code Osprey uses for its own
+Quasar Search's PSMs are scored by Osprey's native Percolator, the same code Osprey uses for its own
 first pass ([Osprey 07](../../Osprey/docs/07-fdr-control.md)): gradient-boosted trees (GBDT), one model
 per run trained on that run's PSMs, out-of-fold scores, per-run Granholm calibration so scores from
 different runs can be compared, and target-decoy competition between each target and its paired
@@ -19,7 +19,7 @@ precursor tier are features of one model and one competition, not separate FDR g
 
 | | What | Where (harness) |
 |---|---|---|
-| Reads | SageSharp's PSMs per run; the precursor candidates; the RT and raw-data features | `PsmTableBuilder.cs`, `CandidateTable.cs`, `RtFeatures.cs`, `OspreyRawScores.cs` |
+| Reads | Quasar Search's PSMs per run; the precursor candidates; the RT and raw-data features | `PsmTableBuilder.cs`, `CandidateTable.cs`, `RtFeatures.cs`, `OspreyRawScores.cs` |
 | Holds | One `PercolatorEntry` per PSM with its feature vector; each run's trained model (`RunFirstPassModel`) | `OspreyScorePass.cs` |
 | Produces | Per entry: calibrated score, run precursor and peptide q, experiment precursor and peptide q, PEP | `OspreyScorePass.ScorePerRun`, `ComputeQValues` |
 | Writes | `<variant>.<scoring>.entries.tsv`, `summary.txt` | `FdrSummary.cs` |
@@ -34,7 +34,7 @@ precursor tier are features of one model and one competition, not separate FDR g
   in every run, since all runs share one database. A decoy shares its target's base id with the high
   bit set (`base | 0x80000000`), Osprey's `EntryId` convention (`LibraryEntry.DECOY_ID_BIT`). This is
   the pairing id the competition uses; the PSM's run, window, cluster and rank stay on the side.
-- **Finding a decoy's target**: SageSharp makes one decoy per target form and then sorts and merges
+- **Finding a decoy's target**: Quasar Search makes one decoy per target form and then sorts and merges
   the database, so a decoy's index says nothing about its target. Reversal is its own inverse and
   keeps the mass, so the target is the non-decoy form of the same mass that equals the reversed
   decoy. On run 55 and the small semi-tryptic FASTA, no decoy was left unpaired.
@@ -48,7 +48,7 @@ precursor tier are features of one model and one competition, not separate FDR g
 
 | Group | Features |
 |---|---|
-| SageSharp (21) | `hyperscore`, `delta_next`, `delta_best`, `matched_peaks`, `longest_b`, `longest_y`, `longest_y_pct`, `matched_intensity_pct`, `fragment_error`, `abs_precursor_error`, `isotope_error`, `poisson`, `charge`, `peptide_len`, `missed_cleavages`, `rank`, `ln_scored_candidates`, `class_enzymatic`, `class_semi_nterm`, `class_semi_cterm`, `class_nonspecific` |
+| Quasar Search (21) | `hyperscore`, `delta_next`, `delta_best`, `matched_peaks`, `longest_b`, `longest_y`, `longest_y_pct`, `matched_intensity_pct`, `fragment_error`, `abs_precursor_error`, `isotope_error`, `poisson`, `charge`, `peptide_len`, `missed_cleavages`, `rank`, `ln_scored_candidates`, `class_enzymatic`, `class_semi_nterm`, `class_semi_cterm`, `class_nonspecific` |
 | Modifications | one count per variable modification (`mod_<name>`), `mod_count` |
 | Precursor tier | `support_ms1`, `support_ms2_only`, `support_none`, `support_ppm`, `cluster_has_candidate`, `cluster_candidates` ([05](05-boundaries-areas-and-pseudo-spectra.md#how-the-search-uses-the-tiers)) |
 | Predicted RT (`+rt`) | `rt_abs_error`, `rt_error_z`, `rt_fallback` ([07](07-prediction-rt-and-spectra.md)) |
@@ -101,7 +101,7 @@ functions by reflection:
   winning entry and peptide (`ComputePepWinnerMap`).
 
 **Competition when pairs are rare.** In Osprey's library every precursor is scored as a target and as
-its decoy. A SageSharp base id usually has one side only (run 55, best: 561 base ids with both, 63,077
+its decoy. A Quasar Search base id usually has one side only (run 55, best: 561 base ids with both, 63,077
 target-only, 21,318 decoy-only), and each side counts as a winner: classic concatenated
 target-decoy competition, with pairing where both exist.
 
@@ -181,9 +181,9 @@ combined / lower-bound FDP ([12](12-validation.md#entrapment-methodology)).
 | tiered+rt | 36,890 | 34,613, 1.26% / 0.63% | same |
 | tiered+rt+osprey (shared 6) | 37,327 | 35,374, 1.12% | `C:\temp\quasar-runs\cmp55\sagesharp-coelution\entrap-fdp.txt` |
 
-q tracks the entrapment FDP from 0.1% to 5% for both SageSharp-plus-Percolator and Rust Sage:
+q tracks the entrapment FDP from 0.1% to 5% for both Quasar Search-plus-Percolator and Rust Sage:
 tiered+rt is as honest as Sage's LDA and finds as many peptides. Rust Sage's LDA has a retention-time
-feature; before the RT features were added, SageSharp plus Percolator found 30,324 (tiered) against
+feature; before the RT features were added, Quasar Search plus Percolator found 30,324 (tiered) against
 Sage's 38,340.
 
 Earlier comparisons (2026-11-27, run 55 best variant, before the candidate and RT features): GBDT

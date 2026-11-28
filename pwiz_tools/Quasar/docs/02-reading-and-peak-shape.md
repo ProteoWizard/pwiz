@@ -199,7 +199,7 @@ On unit-resolution data the counting model is used too, since Glimpse's table co
    of Quasar.exe's resident memory ([01](01-architecture.md#what-each-step-holds-reads-and-writes)).
 2. Osprey's mass calibration is not applied. **Planned** ([Running with Osprey](00-spec.md#running-with-osprey)):
    correct every centroid with Osprey's `<stem>.calibration.json` before linking, take the peak
-   width from Osprey's run-level CWT scale, and set SageSharp's tolerances from the calibrated
+   width from Osprey's run-level CWT scale, and set Quasar Search's tolerances from the calibrated
    error spread.
 3. tau over sigma is fixed at 0.5. A tail measured from the anchors' median half-height asymmetry
    was tried on run 55 (2026-11-28) and identified fewer peptides ([04](04-clustering.md#rejected-experiments)).

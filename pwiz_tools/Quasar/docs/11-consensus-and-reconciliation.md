@@ -1,6 +1,6 @@
 # 11. Consensus and Cross-Run Reconciliation
 
-> Pipeline stage: Stage 6d (Osprey's Stages 5 to 7 applied to SageSharp's output). Spec:
+> Pipeline stage: Stage 6d (Osprey's Stages 5 to 7 applied to Quasar Search's output). Spec:
 > [6d](00-spec.md#6d-cross-run-reconciliation). Status: Harness, to port (`Reconciliation.cs`,
 > `ClusterTable.cs`; `--reconcile on`, which needs two or more runs, the tiered variant, per-run
 > scoring, RT and the raw-data scores).
@@ -45,7 +45,7 @@ first pass (per run, discovery model)                                    09
 
 ## Step 1: One peak per run and precursor
 
-The entry id is SageSharp's base id per (target form, charge), dense and the same in every run, with
+The entry id is Quasar Search's base id per (target form, charge), dense and the same in every run, with
 the high bit for the paired decoy ([09](09-percolator.md#step-1-entries-and-pairing-ids)). Each run gets
 one peak per entry id: the precursor's best-scoring first-pass PSM, with its cluster's apex and
 boundaries. The PSM's run, window, cluster and rank stay on the peak; the precursor's other PSMs in
@@ -108,7 +108,7 @@ id), on features that any peak has, found, moved or gap-filled:
 | RT | `neg_rt_consensus_error`: minus abs(apex - the leave-one-run-out consensus RT in this run), or the predicted RT when there is no such consensus; `neg_rt_predicted_error`: minus abs(apex - the predicted RT) |
 | Peptide | `charge`, `peptide_len`, the four class flags, the modification flags, `mod_count` |
 
-The first-pass discovery model cannot be reused: a gap-filled peak has no SageSharp PSM, cluster or
+The first-pass discovery model cannot be reused: a gap-filled peak has no Quasar Search PSM, cluster or
 precursor tier, and a pseudo-spectrum rebuilt from the peptide's own fragments is not the kind of
 spectrum that model saw. The run's model and its calibration are frozen
 (`FrozenModelScorer.TryCreate`, `RunFirstPassModel.Calibrate`) and written as `<run>.peak-model.json`
@@ -144,7 +144,7 @@ For each passing pair whose **driver side has no peak in the run**, the driver i
 driver's consensus (expected RT and half the median width), in the window whose isolation range holds
 the precursor m/z, and so is the other side unless it already has a peak there (which the plan placed).
 **Both sides carry the driver's predicted RT**, so the RT features cannot tell the pair's two rows
-apart. The decoy's form is SageSharp's when it was seen, else the reversal rule (which matched 2,451 of
+apart. The decoy's form is Quasar Search's when it was seen, else the reversal rule (which matched 2,451 of
 2,451 seen pairs). The harness identifies gap fills with this loop over the passing pairs, not with
 Osprey's `GapFillTargetIdentifier` (which handles targets only).
 
@@ -289,7 +289,7 @@ existing entries file without a search. Port `AssignStratumQ` as it is and keep 
    done.
 4. Moved peaks mostly lack a PSM on their new cluster; scoring them with the discovery model would need
    targeted scoring against the released database.
-5. The decoy text rule is replicated (it matched every seen pair); the port should call SageSharp's
+5. The decoy text rule is replicated (it matched every seen pair); the port should call Quasar Search's
    decoy generator.
 6. The moved stratum is small and noisy; watch it on more data.
 7. With an Osprey search of the runs, the spec puts the consensus in Osprey's library RT space; the

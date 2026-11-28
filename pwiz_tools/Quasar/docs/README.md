@@ -3,7 +3,7 @@
 Deep-dive documentation of the algorithms in **Quasar**, the spectrum-centric companion to
 [Osprey](../../Osprey/docs/README.md). Quasar turns the peptide-like MS2 signal of a DIA run into
 deconvoluted, background-subtracted pseudo-spectra, one per co-eluting cluster, searches them with
-**SageSharp** (a C# port of Sage), controls FDR with Osprey's Percolator, reconciles peptides across
+**Quasar Search** (a C# port of Sage), controls FDR with Osprey's Percolator, reconciles peptides across
 runs, and writes a blib of observed fragment areas that Skyline and Osprey can read.
 
 The design and its rationale are in the spec, [00-spec.md](00-spec.md). These documents describe the
@@ -20,7 +20,7 @@ into a **centroid trace**. Within each isolation window, the anchors are grouped
 exponentially modified Gaussian (EMG) **templates**, every trace is fitted to the templates by
 weighted non-negative least squares, and a likelihood-ratio test decides which traces are members
 of which template's **cluster**. Each accepted cluster gets median-CWT boundaries, member areas
-from the fit, and precursor candidates, and is written as one pseudo-spectrum to mzML. SageSharp
+from the fit, and precursor candidates, and is written as one pseudo-spectrum to mzML. Quasar Search
 searches the pseudo-spectra; CarafeSharp predicts each matched peptide's retention time and
 fragment intensities; Osprey's raw-data scores are computed at the cluster's peak on the top 6
 predicted fragments; and Osprey's gradient-boosted Percolator trains one model per run. Across
@@ -34,7 +34,7 @@ run's complete population before the blib is written.
               05 boundaries, areas, precursor candidates, pseudo-spectrum mzML <┘
                                    │
                                    v
-              06 SageSharp search ──> 07 predicted RT and spectra ──> 08 raw-data scores
+              06 Quasar Search ──> 07 predicted RT and spectra ──> 08 raw-data scores
                                                                               │
               09 Percolator (per run, GBDT) <─────────────────────────────────┘
                                    │
@@ -49,12 +49,12 @@ Each step in these documents carries one of these statuses:
 | Status | Meaning |
 |---|---|
 | **Quasar.exe** | Implemented in the Quasar command-line program on `Skyline/work/20261126_quasar`. |
-| **Harness, to port** | A working prototype in the SageSharpPercolator harness, a scratch console program outside this repository that runs SageSharp, Percolator, the prediction features, reconciliation and the blib export against Quasar's output. It is the reference implementation for the port into Quasar. |
+| **Harness, to port** | A working prototype in the SageSharpPercolator harness, a scratch console program outside this repository that runs Quasar Search, Percolator, the prediction features, reconciliation and the blib export against Quasar's output. It is the reference implementation for the port into Quasar. |
 | **Planned** | Described in the spec, not yet written. |
 | **In progress** | On a work branch, not merged; named where it appears. |
 
 Today Quasar.exe covers Stages 1 to 4 of the spec (raw file to pseudo-spectrum mzML and the
-clusters sidecar). SageSharp is a project in the Quasar solution and is tested against Rust Sage,
+clusters sidecar). Quasar Search is a project in the Quasar solution and is tested against Rust Sage,
 but Quasar.exe does not call it yet; the search, FDR, reconciliation and blib run in the harness.
 See [01-architecture](01-architecture.md).
 
@@ -71,7 +71,7 @@ the raw file to the reconciled blib.
 | 03 | [hardklor-features-and-traces](03-hardklor-features-and-traces.md) | Hardklor isotope envelopes, Kronik linking into Hardklor features, anchor and centroid traces, the intensity floor, unit-resolution elution-peak anchors, and their cost. |
 | 04 | [clustering](04-clustering.md) | Template-first clustering: anchor components, greedy grouping with the run's fixed peak shape, template groups, the NNLS window fit, the delta chi-square membership test, forward selection, the residual pass and acceptance; the diagnosis of split and absent peptides; rejected experiments; work in progress. |
 | 05 | [boundaries-areas-and-pseudo-spectra](05-boundaries-areas-and-pseudo-spectra.md) | Median-CWT boundaries, member areas, precursor candidate tiers 1 to 3, the pseudo-spectrum mzML files and the clusters parquet. |
-| 06 | [sagesharp](06-sagesharp.md) | The Sage port (bit-identical to Rust Sage), the database and fragment index, wide-window search, the PSM features, the memory work, and m/z (Th) tolerances for unit resolution. |
+| 06 | [sagesharp](06-quasar-search.md) | The Sage port (bit-identical to Rust Sage), the database and fragment index, wide-window search, the PSM features, the memory work, and m/z (Th) tolerances for unit resolution. |
 | 07 | [prediction-rt-and-spectra](07-prediction-rt-and-spectra.md) | CarafeSharp's Chronologer RT with the AlphaPeptDeep fallback, the cross-fitted per-run calibration, AlphaPeptDeep MS2 prediction, decoy symmetry, the device choice and torch thread-count reproducibility. |
 | 08 | [raw-data-scores](08-raw-data-scores.md) | Osprey's XCorr, Savitzky-Golay scores, median polish and coelution at Quasar's cluster peak on the top 6 predicted fragments; single-feature AUCs and ablations. |
 | 09 | [percolator](09-percolator.md) | Osprey.FDR's GBDT with one model per run, paired target-decoy competition, run and experiment q-values, the tiered variant against all ranks, entrapment, and the seed sensitivity. |

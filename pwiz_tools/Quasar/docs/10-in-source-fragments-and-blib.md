@@ -138,5 +138,5 @@ correction replaced it with the prediction-only, never-drop rule above.
 3. Gap fills and forced integrations are measured by trapezoids at the planned boundaries; the spec's
    fixed-shape consensus-EMG fit for gap-fill areas is not done ([11](11-consensus-and-reconciliation.md)).
 4. The full semi-tryptic run with the in-source rule was never finished (the 53 GB database of the time
-   was stopped by the memory guard); repeat it on the low-memory SageSharp.
+   was stopped by the memory guard); repeat it on the low-memory Quasar Search.
 5. The add-on library for Osprey (spec Stage 7) is **Planned**.

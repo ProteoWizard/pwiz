@@ -120,7 +120,7 @@ The predictions run with `--threads` torch threads (`torch.set_num_threads`). Th
 results: on the three-run human search (2026-11-28), 8 and 16 threads gave `sg_weighted_cosine`
 values differing on 28,978 rows (max relative 6e-6) and `median_polish_cosine` on 24,722 (1.4e-6),
 which moved the GBDT and everything after it (pooled run counts within 0.1%: 58,413 / 58,566 / 58,175
-precursors at 8 threads against 58,473 / 58,554 / 58,193 at 16). SageSharp's search and the variants
+precursors at 8 threads against 58,473 / 58,554 / 58,193 at 16). Quasar Search's search and the variants
 without raw-data scores were byte-identical. For reproducible output the port must fix the torch
 thread count, or make the prediction deterministic.
 

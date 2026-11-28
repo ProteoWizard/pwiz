@@ -7,7 +7,7 @@
  *
  * Mirrors how Sage (https://github.com/lazear/sage) reads mzML in
  * crates/sage-cloudpath/src/mzml.rs, Copyright (c) 2022 Michael Lazear, MIT License
- * (see Quasar.SageSharp/THIRD-PARTY-NOTICES.txt).
+ * (see Quasar.Search/THIRD-PARTY-NOTICES.txt).
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,20 +30,20 @@ using Pwiz.Data.Common.Params;
 using Pwiz.Data.MsData;
 using Pwiz.Data.MsData.Readers;
 using Pwiz.Data.MsData.Spectra;
-using pwiz.Quasar.SageSharp;
+using pwiz.Quasar.Search;
 using MsPrecursor = Pwiz.Data.MsData.Spectra.Precursor;
-using Precursor = pwiz.Quasar.SageSharp.Precursor;
+using Precursor = pwiz.Quasar.Search.Precursor;
 
 namespace pwiz.Quasar.Test
 {
     /// <summary>
-    /// Reads mzML through pwiz-sharp into SageSharp's <see cref="RawSpectrum"/>, the way Sage's
+    /// Reads mzML through pwiz-sharp into Quasar Search's <see cref="RawSpectrum"/>, the way Sage's
     /// own mzML parser fills it: values parsed from the cvParam text as f32, the precursor m/z
     /// from the isolation target overridden by the last non-zero selected ion m/z, the last
     /// charge state given, isolation offsets carried over from earlier spectra when a spectrum
     /// has none, and a spectrum whose total ion current is 0 skipped. pwiz-sharp's MSData is
     /// used rather than ProteowizardWrapper's MsDataFileImpl, which does not report precursor
-    /// charge states. Shared with the SageSharp command-line harness (linked source).
+    /// charge states. Shared with the Quasar Search command-line harness (linked source).
     /// </summary>
     public static class SageMzml
     {

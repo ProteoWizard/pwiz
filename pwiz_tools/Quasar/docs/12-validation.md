@@ -17,7 +17,7 @@ search lost it. This document states the methods once; the stage documents cite 
 **The database.** The human FASTA (`uniprot_human_jan2025_yeastENO1_contam_ADpeps.fasta`) plus the
 33,992 proteins of the *Arabidopsis thaliana* reference proteome UP000006548, a natural foreign
 proteome rather than shuffled sequences. Over searchable tryptic peptides the entrapment-to-target
-ratio is **r = 1.000**. Both proteomes are targets to the search; SageSharp makes reversed decoys of
+ratio is **r = 1.000**. Both proteomes are targets to the search; Quasar Search makes reversed decoys of
 both, and the decoy competition never sees the species.
 
 **The estimators** (FDRBench; [Osprey fractional-entrapment](../../Osprey/docs/fractional-entrapment.md)),
@@ -104,14 +104,14 @@ in [04](04-clustering.md#diagnosis-why-quasar-misses-peptides-osprey-finds).
 ## Run 55: Quasar, DIA-Umpire and Osprey
 
 Three pipelines on Astral run 55 (local raw copy, 16 threads, idle machine, High Performance power
-plan, 2026-11-27): Quasar with SageSharp and Percolator (tiered, RT, Osprey's raw-data scores with
+plan, 2026-11-27): Quasar with Quasar Search and Percolator (tiered, RT, Osprey's raw-data scores with
 coelution); DIA-Umpire's pseudo-spectra (C# msconvert, `--filter diaUmpire`, SWATH window type reading
 the 167 windows from the data, MS1 10 ppm, MS2 20 ppm, charges 2 to 4) searched by Rust Sage at
 DIA-Umpire's own precursors; and Osprey with the fine-tuned library. At 1%:
 
 | Pipeline | Precursors | Peptides | Protein groups | Wall time |
 |---|---|---|---|---|
-| Quasar + SageSharp + Percolator | 44,099 | 37,327 | 5,424 (picked group FDR) | 13.3 min + 2.6 min (search, Percolator without the later features) |
+| Quasar + Quasar Search + Percolator | 44,099 | 37,327 | 5,424 (picked group FDR) | 13.3 min + 2.6 min (search, Percolator without the later features) |
 | DIA-Umpire + Sage | 21,857 | 18,961 | 2,973 (Sage) | 32.9 min (about 2 cores busy) + 0.5 min |
 | Osprey | 118,771 | 101,269 | 8,397 | 7.6 min, plus a one-time 2-hour library tune on CPU |
 
@@ -158,7 +158,7 @@ Apex difference median 0.8 s and boundaries median 0.0 s in all three. Results:
 
 `Quasar.Test` holds 105 MSTest tests over the core math (EMG against datum at 1e-9, NNLS against brute
 force, pooled fits, the window fit), file I/O (raw and mzML reading, the Osprey blib reader, the mzML
-writer, the clusters parquet), the pipeline and command line on synthetic runs, and SageSharp against
+writer, the clusters parquet), the pipeline and command line on synthetic runs, and Quasar Search against
 Rust Sage. Line coverage was 99% (8,454 of 8,582) on 2026-11-27. The harness has no unit tests; its
 checks are the Python oracles beside it (`restratify.py`, the entrapment and summary scripts).
 
@@ -172,4 +172,4 @@ checks are the Python oracles beside it (`restratify.py`, the entrapment and sum
    adds one.
 4. The Gain metric in Glimpse (an "Explained by Quasar" trace beside Peptide-like and Assigned), the
    closed loop into Osprey (spec Stage 7) and the held-out add-on check: **Planned**.
-5. Stellar (unit resolution): no validated identification path yet ([06](06-sagesharp.md#unit-resolution)).
+5. Stellar (unit resolution): no validated identification path yet ([06](06-quasar-search.md#unit-resolution)).
