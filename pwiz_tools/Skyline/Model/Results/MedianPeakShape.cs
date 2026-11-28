@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Util;
 
@@ -31,6 +30,16 @@ namespace pwiz.Skyline.Model.Results
             Times = ImmutableList.ValueOf(times);
             Intensities = ImmutableList.ValueOf(intensities);
         }
+
+        /// <summary>
+        /// Takes ownership of the arrays passed in, which must not be changed afterward
+        /// </summary>
+        private MedianPeakShape(float[] times, float[] intensities)
+        {
+            Times = ImmutableList<float>.ValueOf(times, true);
+            Intensities = ImmutableList<float>.ValueOf(intensities, true);
+        }
+
         public ImmutableList<float> Times { get; }
         public ImmutableList<float> Intensities { get; }
 
@@ -49,44 +58,51 @@ namespace pwiz.Skyline.Model.Results
                     normalizationFactors.Add(normalizationFactor);
                 }
             }
-            var times = Enumerable.Range(0, numPoints)
-                .Select(i => startTime + (endTime - startTime) * i / (numPoints - 1)).ToList();
+            var times = new float[numPoints];
+            for (int i = 0; i < numPoints; i++)
+                times[i] = startTime + (endTime - startTime) * i / (numPoints - 1);
+            var intensities = new float[numPoints];
             if (validChromatograms.Count == 0)
             {
-                return new MedianPeakShape(times, Enumerable.Repeat(0f, times.Count));
+                return new MedianPeakShape(times, intensities);
             }
 
-            List<float[]> normalizedIntensityArrays = Enumerable.Range(0, numPoints)
-                .Select(i => new float[validChromatograms.Count]).ToList();
-            for (int iChromatogram = 0; iChromatogram < validChromatograms.Count; iChromatogram++)
+            // The normalized intensities of every chromatogram at each time, stored by time, so that
+            // the values at one time are a contiguous slice for the median
+            int chromatogramCount = validChromatograms.Count;
+            var normalizedIntensities = new float[numPoints * chromatogramCount];
+            for (int iChromatogram = 0; iChromatogram < chromatogramCount; iChromatogram++)
             {
                 var chromatogram = validChromatograms[iChromatogram];
                 var normalizationFactor = normalizationFactors[iChromatogram];
                 var interpolatedIntensities = chromatogram.GetInterpolatedIntensityArray(times);
                 for (int iTime = 0; iTime < interpolatedIntensities.Length; iTime++)
                 {
-                    normalizedIntensityArrays[iTime][iChromatogram] = interpolatedIntensities[iTime] / normalizationFactor;
+                    normalizedIntensities[iTime * chromatogramCount + iChromatogram] = interpolatedIntensities[iTime] / normalizationFactor;
                 }
             }
 
-            var intensities = normalizedIntensityArrays.Select(MedianOfArray);
+            for (int iTime = 0; iTime < numPoints; iTime++)
+            {
+                intensities[iTime] = MedianOfSpan(normalizedIntensities.AsSpan(iTime * chromatogramCount, chromatogramCount));
+            }
             return new MedianPeakShape(times, intensities);
         }
 
-        private static float MedianOfArray(float[] values)
+        private static float MedianOfSpan(Span<float> values)
         {
-            float upperMedian = ArrayUtil.QNthItemOfSpan<float>(values, values.Length / 2);
+            float upperMedian = ArrayUtil.QNthItemOfSpan(values, values.Length / 2);
             if (1 == (values.Length & 1))
             {
                 return upperMedian;
             }
-            float lowerMedian = ArrayUtil.QNthItemOfSpan<float>(values, values.Length / 2 - 1);
+            float lowerMedian = ArrayUtil.QNthItemOfSpan(values, values.Length / 2 - 1);
             return (float) (((double) upperMedian + lowerMedian) / 2);
         }
 
         public double GetCorrelation(TimeIntensities chromatogram)
         {
-            var interpolatedIntensities = chromatogram.GetInterpolatedIntensityArray(Times);
+            var interpolatedIntensities = chromatogram.GetInterpolatedIntensityArray(Times.AsSpan());
             return PearsonCorrelation(Intensities.AsSpan(), interpolatedIntensities);
         }
 

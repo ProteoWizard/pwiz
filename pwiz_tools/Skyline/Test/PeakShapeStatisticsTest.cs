@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MathNet.Numerics.Statistics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.Collections;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 
@@ -139,33 +140,67 @@ namespace pwiz.SkylineTest
         }
 
         /// <summary>
-        /// MedianPeakShape computes Pearson correlations over float spans; the result must be
-        /// bit-for-bit what MathNet's Pearson returns for the same values as doubles, so that peak
-        /// scores do not change.
+        /// The median peak shape, its Pearson correlations and the points across a peak are computed
+        /// over float spans; each must be bit-for-bit what a straightforward reference computation
+        /// returns, so that peak scores do not change.
         /// </summary>
         [TestMethod]
-        public void TestMedianPeakShapeCorrelation()
+        public void TestChromPeakCalculationsMatchReference()
         {
             var random = new Random(5083);
             var times = Enumerable.Range(0, 60).Select(i => i * 0.05f).ToArray();
             // Noisy Gaussian peaks with differing heights, offsets and widths, through the same
             // path as peak scoring: a median peak shape, then each chromatogram's correlation to it
             var chromatograms = Enumerable.Range(0, 8).Select(iChrom =>
-            {
-                double height = 1000 * (1 + random.NextDouble() * 50);
-                double apex = 1.4 + random.NextDouble() * 0.2;
-                double width = 0.1 + random.NextDouble() * 0.1;
-                var intensities = times.Select(t =>
-                    (float)(height * Math.Exp(-Math.Pow((t - apex) / width, 2) / 2) + random.NextDouble() * height / 20));
-                return new TimeIntensities(times, intensities, null, null);
-            }).ToList();
+                MakeNoisyPeak(random, times, 1.4, 0.1)).ToList();
             var medianPeakShape = MedianPeakShape.GetMedianPeakShape(1.0f, 2.0f, chromatograms);
             foreach (var chromatogram in chromatograms)
             {
+                var times1 = chromatogram.Times.ToArray();
+                var intensities1 = chromatogram.Intensities.ToArray();
                 double expected = Correlation.Pearson(medianPeakShape.Intensities.Select(i => (double)i),
-                    chromatogram.GetInterpolatedIntensities(medianPeakShape.Times).Select(i => (double)i));
+                    medianPeakShape.Times.Select(t => (double)ReferenceInterpolate(times1, intensities1, t)));
                 AssertSameBits(expected, medianPeakShape.GetCorrelation(chromatogram));
             }
+
+            // Median peak shapes: an even and an odd number of chromatograms on irregular time grids,
+            // including a repeated time and a chromatogram with no intensity in the range, which is left
+            // out of the median, a range reaching past the data, and no usable chromatograms at all
+            var irregularChromatograms = Enumerable.Range(0, 7).Select(iChrom =>
+            {
+                var irregularTimes = new List<float>();
+                float time = (float)(random.NextDouble() * 0.05);
+                while (time < 3)
+                {
+                    irregularTimes.Add(time);
+                    if (random.Next(20) == 0)
+                        irregularTimes.Add(time);
+                    time += (float)(0.01 + random.NextDouble() * 0.06);
+                }
+                return MakeNoisyPeak(random, irregularTimes.ToArray(), 1.3, 0.2);
+            }).ToList();
+            irregularChromatograms.Add(new TimeIntensities(times, new float[times.Length], null, null));
+            VerifyMedianPeakShape(1.0f, 2.0f, chromatograms);
+            VerifyMedianPeakShape(1.1f, 1.9f, irregularChromatograms);
+            VerifyMedianPeakShape(1.1f, 1.9f, irregularChromatograms.Take(6).ToList());
+            VerifyMedianPeakShape(2.5f, 3.5f, irregularChromatograms);
+            VerifyMedianPeakShape(1.0f, 2.0f, irregularChromatograms.Skip(7).ToList());
+
+            // Points across a peak: sorted raw times with repeats, with boundaries on, between and
+            // outside the raw times, and with the start after the end
+            for (int iTrial = 0; iTrial < 200; iTrial++)
+            {
+                var rawTimes = new float[random.Next(1, 40)];
+                for (int i = 0; i < rawTimes.Length; i++)
+                    rawTimes[i] = random.Next(30) * 0.1f;
+                Array.Sort(rawTimes);
+                float startTime = PickBoundary(random, rawTimes);
+                float endTime = PickBoundary(random, rawTimes);
+                Assert.AreEqual(ReferencePointsAcross(rawTimes, startTime, endTime),
+                    ChromPeak.CountPointsAcross(rawTimes, startTime, endTime),
+                    @"Raw times {0}, start {1}, end {2}", string.Join(@",", rawTimes), startTime, endTime);
+            }
+            Assert.AreEqual(ReferencePointsAcross(new float[0], 1, 2), ChromPeak.CountPointsAcross(new float[0], 1, 2));
 
             // A large mean with low variance, random values, a constant series (NaN), one point and none
             var largeMean = Enumerable.Range(0, 100).Select(i => (float)(1e7 + random.NextDouble())).ToArray();
@@ -176,6 +211,119 @@ namespace pwiz.SkylineTest
             VerifyPearson(constant, randomValues);
             VerifyPearson(new[] { 2f }, new[] { 7f });
             VerifyPearson(new float[0], new float[0]);
+        }
+
+        private static TimeIntensities MakeNoisyPeak(Random random, float[] times, double apexMin, double widthMin)
+        {
+            double height = 1000 * (1 + random.NextDouble() * 50);
+            double apex = apexMin + random.NextDouble() * 0.2;
+            double width = widthMin + random.NextDouble() * 0.1;
+            var intensities = times.Select(t =>
+                (float)(height * Math.Exp(-Math.Pow((t - apex) / width, 2) / 2) + random.NextDouble() * height / 20));
+            return new TimeIntensities(times, intensities, null, null);
+        }
+
+        /// <summary>
+        /// Checks the median peak shape against the original formulation: normalized intensities as
+        /// doubles, a full sort for each median, and an independent interpolation
+        /// </summary>
+        private static void VerifyMedianPeakShape(float startTime, float endTime, IList<TimeIntensities> chromatograms)
+        {
+            const int numPoints = 100;
+            var expectedTimes = Enumerable.Range(0, numPoints)
+                .Select(i => startTime + (endTime - startTime) * i / (numPoints - 1)).ToArray();
+            var columns = new List<double[]>();
+            foreach (var chromatogram in chromatograms)
+            {
+                var times = chromatogram.Times.ToArray();
+                var intensities = chromatogram.Intensities.ToArray();
+                float normalizationFactor = ReferenceMaxIntensityInRange(times, intensities, startTime, endTime);
+                if (normalizationFactor > 0)
+                {
+                    columns.Add(expectedTimes.Select(t =>
+                        (double)(ReferenceInterpolate(times, intensities, t) / normalizationFactor)).ToArray());
+                }
+            }
+            var expectedIntensities = new float[numPoints];
+            if (columns.Count > 0)
+            {
+                for (int iTime = 0; iTime < numPoints; iTime++)
+                {
+                    var sorted = columns.Select(column => column[iTime]).OrderBy(value => value).ToArray();
+                    expectedIntensities[iTime] = (sorted.Length & 1) == 1
+                        ? (float)sorted[sorted.Length / 2]
+                        : (float)((sorted[sorted.Length / 2] + sorted[sorted.Length / 2 - 1]) / 2);
+                }
+            }
+
+            var actual = MedianPeakShape.GetMedianPeakShape(startTime, endTime, chromatograms);
+            Assert.AreEqual(numPoints, actual.Times.Count);
+            Assert.AreEqual(numPoints, actual.Intensities.Count);
+            for (int i = 0; i < numPoints; i++)
+            {
+                AssertSameBits(expectedTimes[i], actual.Times[i]);
+                AssertSameBits(expectedIntensities[i], actual.Intensities[i]);
+            }
+        }
+
+        /// <summary>
+        /// Linear interpolation between the first time at or after the time sought and the one before it
+        /// </summary>
+        private static float ReferenceInterpolate(float[] times, float[] intensities, float time)
+        {
+            if (times.Length == 0)
+                return 0;
+            if (time <= times[0])
+                return intensities[0];
+            if (time >= times[times.Length - 1])
+                return intensities[times.Length - 1];
+            int index = Array.FindIndex(times, t => t >= time);
+            if (times[index] == time)
+                return intensities[index];
+            double intensity1 = intensities[index - 1];
+            double intensity2 = intensities[index];
+            double time1 = times[index - 1];
+            double time2 = times[index];
+            return (float)((intensity2 * (time - time1) + intensity1 * (time2 - time)) / (time2 - time1));
+        }
+
+        private static float ReferenceMaxIntensityInRange(float[] times, float[] intensities, float startTime, float endTime)
+        {
+            float max = Math.Max(ReferenceInterpolate(times, intensities, startTime),
+                ReferenceInterpolate(times, intensities, endTime));
+            for (int i = 0; i < times.Length; i++)
+            {
+                if (startTime <= times[i] && times[i] <= endTime)
+                    max = Math.Max(max, intensities[i]);
+            }
+            return max;
+        }
+
+        private static float PickBoundary(Random random, float[] rawTimes)
+        {
+            switch (random.Next(3))
+            {
+                case 0:
+                    return rawTimes[random.Next(rawTimes.Length)];
+                case 1:
+                    return random.Next(30) * 0.1f + 0.05f;
+                default:
+                    return random.Next(-5, 40) * 0.1f;
+            }
+        }
+
+        /// <summary>
+        /// Points across a peak as the ChromPeak constructor originally computed them
+        /// </summary>
+        private static int ReferencePointsAcross(IList<float> rawTimes, float startTime, float endTime)
+        {
+            int startIndex = CollectionUtil.BinarySearch(rawTimes, startTime);
+            if (startIndex < 0)
+                startIndex = ~startIndex;
+            int endIndex = CollectionUtil.BinarySearch(rawTimes, endTime);
+            if (endIndex < 0)
+                endIndex = ~endIndex - 1;
+            return endIndex - startIndex + 1;
         }
 
         private static void VerifyPearson(float[] dataA, float[] dataB)

@@ -956,6 +956,25 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
+        /// Returns the index of the first value in a sorted span that is not less than the given value,
+        /// or the length of the span if every value is less. Comparison uses <see cref="float.CompareTo(float)"/>,
+        /// the same ordering as CollectionUtil.BinarySearch, which also returns this index for its first match.
+        /// </summary>
+        public static int LowerBound(ReadOnlySpan<float> sortedValues, float value)
+        {
+            int lo = 0, hi = sortedValues.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (sortedValues[mid].CompareTo(value) < 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>
         /// <see cref="QNthItem{TItem}"/> for a span, without the cost of indexing through an interface
         /// </summary>
         public static TItem QNthItemOfSpan<TItem>(Span<TItem> values, int elementIndex) where TItem : IComparable<TItem>

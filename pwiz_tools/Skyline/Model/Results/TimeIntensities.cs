@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -432,9 +433,9 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>
         /// Returns the interpolated intensities at a series of times in ascending order, as an array
         /// </summary>
-        public float[] GetInterpolatedIntensityArray(IList<float> times)
+        public float[] GetInterpolatedIntensityArray(ReadOnlySpan<float> times)
         {
-            var result = new float[times.Count];
+            var result = new float[times.Length];
             var timesSpan = Times.AsSpan();
             var intensitiesSpan = Intensities.AsSpan();
             int index = -1;
@@ -474,19 +475,7 @@ namespace pwiz.Skyline.Model.Results
             }
 
             if (index < 0)
-            {
-                // The first index with a time not less than the time sought
-                int lo = 0, hi = times.Length;
-                while (lo < hi)
-                {
-                    int mid = (lo + hi) / 2;
-                    if (times[mid].CompareTo(time) < 0)
-                        lo = mid + 1;
-                    else
-                        hi = mid;
-                }
-                index = lo;
-            }
+                index = ArrayUtil.LowerBound(times, time);
 
             while (times[index] < time)
             {
