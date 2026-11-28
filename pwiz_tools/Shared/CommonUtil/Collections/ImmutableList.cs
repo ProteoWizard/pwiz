@@ -256,6 +256,15 @@ namespace pwiz.Common.Collections
         }
         public abstract T this[int index] { get; }
 
+        /// <summary>
+        /// The items as a span, for tight loops where the cost of the indexer matters. A list stored as an
+        /// array gives a view of that array without copying.
+        /// </summary>
+        public virtual ReadOnlySpan<T> AsSpan()
+        {
+            return this.ToArray();
+        }
+
         T IList<T>.this[int index]
         {
             get { return this[index]; }
@@ -305,6 +314,11 @@ namespace pwiz.Common.Collections
             public override T this[int index]
             {
                 get { return _items[index]; }
+            }
+
+            public override ReadOnlySpan<T> AsSpan()
+            {
+                return _items;
             }
 
             public override ImmutableList<T> ReplaceAt(int index, T value)

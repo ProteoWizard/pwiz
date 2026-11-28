@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.Collections;
@@ -55,42 +56,76 @@ namespace pwiz.Skyline.Model.Results
                 return new MedianPeakShape(times, Enumerable.Repeat(0f, times.Count));
             }
 
-            List<double[]> normalizedIntensityArrays = Enumerable.Range(0, numPoints)
-                .Select(i => new double[validChromatograms.Count]).ToList();
+            List<float[]> normalizedIntensityArrays = Enumerable.Range(0, numPoints)
+                .Select(i => new float[validChromatograms.Count]).ToList();
             for (int iChromatogram = 0; iChromatogram < validChromatograms.Count; iChromatogram++)
             {
                 var chromatogram = validChromatograms[iChromatogram];
                 var normalizationFactor = normalizationFactors[iChromatogram];
-                int iTime = 0;
-                foreach (var intensity in chromatogram.GetInterpolatedIntensities(times))
+                var interpolatedIntensities = chromatogram.GetInterpolatedIntensityArray(times);
+                for (int iTime = 0; iTime < interpolatedIntensities.Length; iTime++)
                 {
-                    normalizedIntensityArrays[iTime][iChromatogram] = intensity / normalizationFactor;
-                    iTime++;
+                    normalizedIntensityArrays[iTime][iChromatogram] = interpolatedIntensities[iTime] / normalizationFactor;
                 }
             }
 
-            var intensities = normalizedIntensityArrays.Select(array => (float)MedianOfArray(array));
+            var intensities = normalizedIntensityArrays.Select(MedianOfArray);
             return new MedianPeakShape(times, intensities);
         }
 
-        private static double MedianOfArray(double[] values)
+        private static float MedianOfArray(float[] values)
         {
-            double upperMedian = values.QNthItem(values.Length / 2);
+            float upperMedian = ArrayUtil.QNthItemOfSpan<float>(values, values.Length / 2);
             if (1 == (values.Length & 1))
             {
                 return upperMedian;
             }
-            double lowerMedian = values.QNthItem(values.Length / 2 - 1);
-            return (upperMedian + lowerMedian) / 2;
+            float lowerMedian = ArrayUtil.QNthItemOfSpan<float>(values, values.Length / 2 - 1);
+            return (float) (((double) upperMedian + lowerMedian) / 2);
         }
 
         public double GetCorrelation(TimeIntensities chromatogram)
         {
-            var intensities = chromatogram.GetInterpolatedIntensities(Times)
-                .Select(intensity => (double)intensity).ToList();
-            return MathNet.Numerics.Statistics.Correlation.Pearson(
-                Intensities.Select(i => (double) i),
-                intensities);
+            var interpolatedIntensities = chromatogram.GetInterpolatedIntensityArray(Times);
+            return PearsonCorrelation(Intensities.AsSpan(), interpolatedIntensities);
+        }
+
+        /// <summary>
+        /// Pearson correlation of two equal-length float series, computed in double precision by
+        /// the same single-pass update as MathNet.Numerics.Statistics.Correlation.Pearson, so the
+        /// result is identical to it, without copying the values into double arrays.
+        /// </summary>
+        public static double PearsonCorrelation(ReadOnlySpan<float> dataA, ReadOnlySpan<float> dataB)
+        {
+            if (dataA.Length != dataB.Length)
+                throw new ArgumentOutOfRangeException(nameof(dataB));
+            int n = 0;
+            double r = 0.0;
+            double meanA = 0;
+            double meanB = 0;
+            double varA = 0;
+            double varB = 0;
+            for (int i = 0; i < dataA.Length; i++)
+            {
+                double currentA = dataA[i];
+                double currentB = dataB[i];
+
+                double deltaA = currentA - meanA;
+                double scaleDeltaA = deltaA / ++n;
+
+                double deltaB = currentB - meanB;
+                double scaleDeltaB = deltaB / n;
+
+                meanA += scaleDeltaA;
+                meanB += scaleDeltaB;
+
+                // Differences from the running means rather than sums of products, for
+                // numerical robustness with a large mean and low variance
+                varA += scaleDeltaA * deltaA * (n - 1);
+                varB += scaleDeltaB * deltaB * (n - 1);
+                r += (deltaA * deltaB * (n - 1)) / n;
+            }
+            return r / Math.Sqrt(varA * varB);
         }
     }
 }

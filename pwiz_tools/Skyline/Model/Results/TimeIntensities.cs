@@ -416,7 +416,8 @@ namespace pwiz.Skyline.Model.Results
 
         public float GetInterpolatedIntensity(float time)
         {
-            return GetInterpolatedIntensities(new[] { time }).Single();
+            int index = -1;
+            return GetInterpolatedIntensity(Times.AsSpan(), Intensities.AsSpan(), time, ref index);
         }
 
         public IEnumerable<float> GetInterpolatedIntensities(IEnumerable<float> times)
@@ -424,61 +425,82 @@ namespace pwiz.Skyline.Model.Results
             int index = -1;
             foreach (var time in times)
             {
-                yield return GetInterpolatedIntensity(time, ref index);
+                yield return GetInterpolatedIntensity(Times.AsSpan(), Intensities.AsSpan(), time, ref index);
             }
+        }
+
+        /// <summary>
+        /// Returns the interpolated intensities at a series of times in ascending order, as an array
+        /// </summary>
+        public float[] GetInterpolatedIntensityArray(IList<float> times)
+        {
+            var result = new float[times.Count];
+            var timesSpan = Times.AsSpan();
+            var intensitiesSpan = Intensities.AsSpan();
+            int index = -1;
+            for (int i = 0; i < result.Length; i++)
+                result[i] = GetInterpolatedIntensity(timesSpan, intensitiesSpan, times[i], ref index);
+            return result;
         }
 
         /// <summary>
         /// Returns the interpolated intensity making use of the passed in hint as to
         /// where to start looking.
         /// </summary>
-        private float GetInterpolatedIntensity(float time, ref int index)
+        private static float GetInterpolatedIntensity(ReadOnlySpan<float> times, ReadOnlySpan<float> intensities,
+            float time, ref int index)
         {
-            if (index > 0) 
+            if (index > 0)
             {
                 // The element before the passed in value of "index" is not allowed to be greater than "time".
                 // If that happens, then it means that the times for which this function was called were not in order.
-                Assume.IsTrue(Times[index - 1] <= time);
+                Assume.IsTrue(times[index - 1] <= time);
             }
-            if (Times.Count == 0)
+            if (times.Length == 0)
             {
                 return 0;
             }
 
-            if (time <= Times[0])
+            if (time <= times[0])
             {
                 index = 0;
-                return Intensities[0];
+                return intensities[0];
             }
 
-            if (time >= Times[Times.Count - 1])
+            if (time >= times[times.Length - 1])
             {
-                index = Times.Count;
-                return Intensities[Times.Count - 1];
+                index = times.Length;
+                return intensities[times.Length - 1];
             }
 
             if (index < 0)
             {
-                index = Times.BinarySearch(time);
-                if (index < 0)
+                // The first index with a time not less than the time sought
+                int lo = 0, hi = times.Length;
+                while (lo < hi)
                 {
-                    index = ~index;
+                    int mid = (lo + hi) / 2;
+                    if (times[mid].CompareTo(time) < 0)
+                        lo = mid + 1;
+                    else
+                        hi = mid;
                 }
+                index = lo;
             }
 
-            while (Times[index] < time)
+            while (times[index] < time)
             {
                 index++;
             }
 
-            if (Times[index] == time)
+            if (times[index] == time)
             {
-                return Intensities[index];
+                return intensities[index];
             }
-            double intensity1 = Intensities[index - 1];
-            double intensity2 = Intensities[index];
-            double time1 = Times[index - 1];
-            double time2 = Times[index];
+            double intensity1 = intensities[index - 1];
+            double intensity2 = intensities[index];
+            double time1 = times[index - 1];
+            double time2 = times[index];
             double width = time2 - time1;
             return (float)((intensity2 * (time - time1) + intensity1 * (time2 - time)) / width);
         }
@@ -489,20 +511,22 @@ namespace pwiz.Skyline.Model.Results
             {
                 return 0;
             }
+            var times = Times.AsSpan();
+            var intensities = Intensities.AsSpan();
             int index = -1;
-            float max = GetInterpolatedIntensity(startTime, ref index);
+            float max = GetInterpolatedIntensity(times, intensities, startTime, ref index);
             index = Math.Max(index, 0);
 
-            for (; index < NumPoints; index++)
+            for (; index < times.Length; index++)
             {
-                if (Times[index] > endTime)
+                if (times[index] > endTime)
                 {
-                    max = Math.Max(max, GetInterpolatedIntensity(endTime, ref index));
+                    max = Math.Max(max, GetInterpolatedIntensity(times, intensities, endTime, ref index));
                     break;
                 }
 
-                max = Math.Max(max, Intensities[index]);
-                if (Times[index] == endTime)
+                max = Math.Max(max, intensities[index]);
+                if (times[index] == endTime)
                 {
                     break;
                 }

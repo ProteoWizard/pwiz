@@ -374,26 +374,34 @@ namespace pwiz.Skyline.Model.Results.Scoring
             int intensityCount = (endNoiseCalc - peakData.EndIndex) + (peakData.StartIndex - startNoiseCalc);
             if (intensityCount == 0)
                 return 0;
-            var intensityList = new List<double>(intensityCount);
-            for (int i = startNoiseCalc; i < peakData.StartIndex; ++i)
-                intensityList.Add(peakData.Intensities[i]);
-            for (int i = peakData.EndIndex; i < endNoiseCalc; ++i)
-                intensityList.Add(peakData.Intensities[i]);
-            double peakHeight = Math.Max(peakData.Intensities[peakData.TimeIndex], 1);
-            // If there is no medianNoise, set it to 1.0
-            double medianNoise = Math.Max(GetMedian(intensityList), 1);
-            if (peakHeight == 0)
-                return 0;
-            return Math.Log10(peakHeight / medianNoise);
-
+            var intensities = peakData.Intensities;
+            // A buffer from the shared pool, since this runs for every transition of every candidate peak
+            var noiseBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(intensityCount);
+            try
+            {
+                int noiseCount = 0;
+                for (int i = startNoiseCalc; i < peakData.StartIndex; ++i)
+                    noiseBuffer[noiseCount++] = intensities[i];
+                for (int i = peakData.EndIndex; i < endNoiseCalc; ++i)
+                    noiseBuffer[noiseCount++] = intensities[i];
+                double peakHeight = Math.Max(intensities[peakData.TimeIndex], 1);
+                // If there is no medianNoise, set it to 1.0
+                double medianNoise = Math.Max(GetMedian(noiseBuffer.AsSpan(0, noiseCount)), 1);
+                if (peakHeight == 0)
+                    return 0;
+                return Math.Log10(peakHeight / medianNoise);
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(noiseBuffer);
+            }
         }
 
-        protected double GetMedian(List<double> dataList)
+        protected double GetMedian(Span<float> values)
         {
-            if (dataList.Count == 0)
+            if (values.Length == 0)
                 return double.NaN;
-            // and potentially needing to call QNthItem twice.
-            return dataList.QNthItem(dataList.Count / 2);
+            return ArrayUtil.QNthItemOfSpan(values, values.Length / 2);
         }
 
         public override bool IsReversedScore { get { return false; } }

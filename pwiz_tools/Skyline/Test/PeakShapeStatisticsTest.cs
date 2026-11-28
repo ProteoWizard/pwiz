@@ -138,6 +138,61 @@ namespace pwiz.SkylineTest
             VerifyStatisticsBySampling(times, intensities);
         }
 
+        /// <summary>
+        /// MedianPeakShape computes Pearson correlations over float spans; the result must be
+        /// bit-for-bit what MathNet's Pearson returns for the same values as doubles, so that peak
+        /// scores do not change.
+        /// </summary>
+        [TestMethod]
+        public void TestMedianPeakShapeCorrelation()
+        {
+            var random = new Random(5083);
+            var times = Enumerable.Range(0, 60).Select(i => i * 0.05f).ToArray();
+            // Noisy Gaussian peaks with differing heights, offsets and widths, through the same
+            // path as peak scoring: a median peak shape, then each chromatogram's correlation to it
+            var chromatograms = Enumerable.Range(0, 8).Select(iChrom =>
+            {
+                double height = 1000 * (1 + random.NextDouble() * 50);
+                double apex = 1.4 + random.NextDouble() * 0.2;
+                double width = 0.1 + random.NextDouble() * 0.1;
+                var intensities = times.Select(t =>
+                    (float)(height * Math.Exp(-Math.Pow((t - apex) / width, 2) / 2) + random.NextDouble() * height / 20));
+                return new TimeIntensities(times, intensities, null, null);
+            }).ToList();
+            var medianPeakShape = MedianPeakShape.GetMedianPeakShape(1.0f, 2.0f, chromatograms);
+            foreach (var chromatogram in chromatograms)
+            {
+                double expected = Correlation.Pearson(medianPeakShape.Intensities.Select(i => (double)i),
+                    chromatogram.GetInterpolatedIntensities(medianPeakShape.Times).Select(i => (double)i));
+                AssertSameBits(expected, medianPeakShape.GetCorrelation(chromatogram));
+            }
+
+            // A large mean with low variance, random values, a constant series (NaN), one point and none
+            var largeMean = Enumerable.Range(0, 100).Select(i => (float)(1e7 + random.NextDouble())).ToArray();
+            var randomValues = Enumerable.Range(0, 100).Select(i => (float)(random.NextDouble() * 1e5)).ToArray();
+            var constant = Enumerable.Repeat(3.5f, 100).ToArray();
+            VerifyPearson(largeMean, randomValues);
+            VerifyPearson(randomValues, Enumerable.Reverse(largeMean).ToArray());
+            VerifyPearson(constant, randomValues);
+            VerifyPearson(new[] { 2f }, new[] { 7f });
+            VerifyPearson(new float[0], new float[0]);
+        }
+
+        private static void VerifyPearson(float[] dataA, float[] dataB)
+        {
+            double expected = Correlation.Pearson(dataA.Select(v => (double)v), dataB.Select(v => (double)v));
+            AssertSameBits(expected, MedianPeakShape.PearsonCorrelation(dataA, dataB));
+        }
+
+        private static void AssertSameBits(double expected, double actual)
+        {
+            if (double.IsNaN(expected))
+                Assert.IsTrue(double.IsNaN(actual), @"Expected NaN but got {0}", actual);
+            else
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(actual),
+                    @"Expected {0:R} but got {1:R}", expected, actual);
+        }
+
         private void VerifyStatisticsBySampling(IList<double> times, IList<double> intensities)
         {
             var peakShapeStatistics = PeakShapeStatistics.Calculate(times, intensities);

@@ -955,6 +955,43 @@ namespace pwiz.Skyline.Util
             return list[elementIndex];
         }
 
+        /// <summary>
+        /// <see cref="QNthItem{TItem}"/> for a span, without the cost of indexing through an interface
+        /// </summary>
+        public static TItem QNthItemOfSpan<TItem>(Span<TItem> values, int elementIndex) where TItem : IComparable<TItem>
+        {
+            if (elementIndex < 0 || values.Length <= elementIndex)
+                throw new IndexOutOfRangeException($@"The element index {elementIndex} is outside the range of the {values.Length} element array.");
+
+            int left = 0;
+            int right = values.Length - 1;
+            while (left < right)
+            {
+                TItem value = values[elementIndex];
+                int splitLeft = left, splitRight = right;
+                // Left and right scan until the pointers cross
+                do
+                {
+                    while (values[splitLeft].CompareTo(value) < 0)
+                        splitLeft++;
+                    while (value.CompareTo(values[splitRight]) < 0)
+                        splitRight--;
+
+                    if (splitLeft <= splitRight)
+                    {
+                        (values[splitLeft], values[splitRight]) = (values[splitRight], values[splitLeft]);
+                        splitLeft++;
+                        splitRight--;
+                    }
+                } while (splitLeft <= splitRight);
+                if (splitRight < elementIndex)
+                    left = splitLeft;
+                if (elementIndex < splitLeft)
+                    right = splitRight;
+            }
+            return values[elementIndex];
+        }
+
         private static void Split<TItem>(IList<TItem> list, TItem value, ref int left, ref int right) where TItem : IComparable<TItem>
         {
             // Left and right scan until the pointers cross
