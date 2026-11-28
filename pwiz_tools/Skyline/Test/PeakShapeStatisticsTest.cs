@@ -23,6 +23,8 @@ using MathNet.Numerics.Statistics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
@@ -202,6 +204,32 @@ namespace pwiz.SkylineTest
             }
             Assert.AreEqual(ReferencePointsAcross(new float[0], 1, 2), ChromPeak.CountPointsAcross(new float[0], 1, 2));
 
+            // Signal to noise medians: chromatograms short enough for the noise range to cover them,
+            // which share one sort across many peaks, and long enough for it to be clipped, with
+            // repeated values and zeros, empty and overlapping peaks, and peaks reaching the last point
+            for (int iChrom = 0; iChrom < 60; iChrom++)
+            {
+                int length = iChrom % 3 == 0 ? random.Next(1000, 1300) : random.Next(1, 300);
+                bool coarse = random.Next(2) == 0;
+                var intensities = Enumerable.Range(0, length).Select(i =>
+                    coarse ? random.Next(20) * 10f : (float)(random.NextDouble() * 1e4)).ToArray();
+                var intensityList = ImmutableList.ValueOf(intensities);
+                for (int iPeak = 0; iPeak < 30; iPeak++)
+                {
+                    int peakStart = random.Next(length + 1);
+                    int peakEnd = random.Next(10) == 0
+                        ? random.Next(peakStart + 1)
+                        : Math.Min(length, peakStart + random.Next(80));
+                    double expected = ReferenceNoiseMedian(intensities, peakStart, peakEnd);
+                    int noiseStart = Math.Max(peakStart - 500, 0);
+                    int noiseEnd = Math.Min(peakEnd + 500, length);
+                    AssertSameBits(expected, AbstractNextGenSignalNoiseCalc.GetNoiseMedian(intensityList,
+                        intensityList.AsSpan(), peakStart, peakEnd, noiseStart, noiseEnd));
+                    AssertSameBits(expected, AbstractNextGenSignalNoiseCalc.GetNoiseMedian(null,
+                        intensities, peakStart, peakEnd, noiseStart, noiseEnd));
+                }
+            }
+
             // A large mean with low variance, random values, a constant series (NaN), one point and none
             var largeMean = Enumerable.Range(0, 100).Select(i => (float)(1e7 + random.NextDouble())).ToArray();
             var randomValues = Enumerable.Range(0, 100).Select(i => (float)(random.NextDouble() * 1e5)).ToArray();
@@ -324,6 +352,25 @@ namespace pwiz.SkylineTest
             if (endIndex < 0)
                 endIndex = ~endIndex - 1;
             return endIndex - startIndex + 1;
+        }
+
+        /// <summary>
+        /// The noise median as the signal to noise score originally computed it: the intensities within
+        /// 500 points before the peak start and from the peak end to 500 points after it, as doubles
+        /// </summary>
+        private static double ReferenceNoiseMedian(float[] intensities, int peakStart, int peakEnd)
+        {
+            const int halfRange = 500;
+            int startNoiseCalc = Math.Max(peakStart - halfRange, 0);
+            int endNoiseCalc = Math.Min(peakEnd + halfRange, intensities.Length);
+            var noise = new List<double>();
+            for (int i = startNoiseCalc; i < peakStart; i++)
+                noise.Add(intensities[i]);
+            for (int i = peakEnd; i < endNoiseCalc; i++)
+                noise.Add(intensities[i]);
+            if (noise.Count == 0)
+                return double.NaN;
+            return noise.QNthItem(noise.Count / 2);
         }
 
         private static void VerifyPearson(float[] dataA, float[] dataB)

@@ -975,6 +975,55 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
+        /// Returns the index of the first value in a sorted span that is greater than the given value,
+        /// or the length of the span if none is. Comparison uses <see cref="float.CompareTo(float)"/>.
+        /// </summary>
+        public static int UpperBound(ReadOnlySpan<float> sortedValues, float value)
+        {
+            int lo = 0, hi = sortedValues.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (sortedValues[mid].CompareTo(value) <= 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>
+        /// Returns a value equal, by <see cref="float.CompareTo(float)"/>, to the one <see cref="QNthItem{TItem}"/>
+        /// would find at the element index among the values of a sorted span after one occurrence of each
+        /// excluded value is removed. Values comparing equal can differ only as -0 and 0, or as NaNs. Both spans must
+        /// be sorted by <see cref="float.CompareTo(float)"/>, and every excluded value must occur in the
+        /// sorted values at least as often as it is excluded. Taking O(log^2 n) time, this lets many
+        /// medians over most of the same values share a single sort.
+        /// </summary>
+        public static float NthItemExcluding(ReadOnlySpan<float> sortedValues, ReadOnlySpan<float> sortedExcluded,
+            int elementIndex)
+        {
+            int remainingCount = sortedValues.Length - sortedExcluded.Length;
+            if (elementIndex < 0 || remainingCount <= elementIndex)
+                throw new IndexOutOfRangeException($@"The element index {elementIndex} is outside the range of the {remainingCount} remaining values.");
+
+            // The number of remaining values not greater than the value at a position never decreases
+            // with the position, so search for the first position where it exceeds the element index.
+            int lo = 0, hi = sortedValues.Length - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                float value = sortedValues[mid];
+                int remainingNotGreater = UpperBound(sortedValues, value) - UpperBound(sortedExcluded, value);
+                if (remainingNotGreater > elementIndex)
+                    hi = mid;
+                else
+                    lo = mid + 1;
+            }
+            return sortedValues[lo];
+        }
+
+        /// <summary>
         /// <see cref="QNthItem{TItem}"/> for a span, without the cost of indexing through an interface
         /// </summary>
         public static TItem QNthItemOfSpan<TItem>(Span<TItem> values, int elementIndex) where TItem : IComparable<TItem>

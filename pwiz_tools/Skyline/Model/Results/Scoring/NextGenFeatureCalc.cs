@@ -19,6 +19,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using pwiz.Common.Collections;
 using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Results.Scoring
@@ -328,6 +330,13 @@ namespace pwiz.Skyline.Model.Results.Scoring
     /// </summary>
     public abstract class AbstractNextGenSignalNoiseCalc : DetailedPeakFeatureCalculator
     {
+        /// <summary>
+        /// Each chromatogram's intensities in sorted order, shared by all of its candidate peaks, and
+        /// released along with the intensities
+        /// </summary>
+        private static readonly ConditionalWeakTable<ImmutableList<float>, float[]> _sortedIntensities =
+            new ConditionalWeakTable<ImmutableList<float>, float[]>();
+
         protected AbstractNextGenSignalNoiseCalc(string headerName) : base(headerName) { }
 
         protected override float Calculate(PeakScoringContext context,
@@ -374,34 +383,15 @@ namespace pwiz.Skyline.Model.Results.Scoring
             int intensityCount = (endNoiseCalc - peakData.EndIndex) + (peakData.StartIndex - startNoiseCalc);
             if (intensityCount == 0)
                 return 0;
-            var intensities = peakData.Intensities;
-            // A buffer from the shared pool, since this runs for every transition of every candidate peak
-            var noiseBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(intensityCount);
-            try
-            {
-                int noiseCount = 0;
-                for (int i = startNoiseCalc; i < peakData.StartIndex; ++i)
-                    noiseBuffer[noiseCount++] = intensities[i];
-                for (int i = peakData.EndIndex; i < endNoiseCalc; ++i)
-                    noiseBuffer[noiseCount++] = intensities[i];
-                double peakHeight = Math.Max(intensities[peakData.TimeIndex], 1);
-                // If there is no medianNoise, set it to 1.0
-                double medianNoise = Math.Max(GetMedian(noiseBuffer.AsSpan(0, noiseCount)), 1);
-                if (peakHeight == 0)
-                    return 0;
-                return Math.Log10(peakHeight / medianNoise);
-            }
-            finally
-            {
-                System.Buffers.ArrayPool<float>.Shared.Return(noiseBuffer);
-            }
-        }
-
-        protected double GetMedian(Span<float> values)
-        {
-            if (values.Length == 0)
-                return double.NaN;
-            return ArrayUtil.QNthItemOfSpan(values, values.Length / 2);
+            var intensityList = peakData.Intensities as ImmutableList<float>;
+            ReadOnlySpan<float> intensities = intensityList != null ? intensityList.AsSpan() : peakData.Intensities.ToArray();
+            double peakHeight = Math.Max(intensities[peakData.TimeIndex], 1);
+            // If there is no medianNoise, set it to 1.0
+            double medianNoise = Math.Max(GetNoiseMedian(intensityList, intensities, peakData.StartIndex,
+                peakData.EndIndex, startNoiseCalc, endNoiseCalc), 1);
+            if (peakHeight == 0)
+                return 0;
+            return Math.Log10(peakHeight / medianNoise);
         }
 
         public override bool IsReversedScore { get { return false; } }
@@ -412,6 +402,67 @@ namespace pwiz.Skyline.Model.Results.Scoring
         protected virtual IList<ITransitionPeakData<TData>> GetIonTypes<TData>(IList<ITransitionGroupPeakData<TData>> tranGroupPeakDatas)
         {
             return MQuestHelpers.GetDefaultIonTypes(tranGroupPeakDatas);
+        }
+
+        /// <summary>
+        /// Returns the upper median of the intensities from the start of the noise range up to, but not
+        /// including, the peak start, and from the peak end up to, but not including, the end of the noise range
+        /// </summary>
+        public static double GetNoiseMedian(ImmutableList<float> intensityList, ReadOnlySpan<float> intensities,
+            int peakStart, int peakEnd, int noiseStart, int noiseEnd)
+        {
+            int beforeCount = Math.Max(peakStart - noiseStart, 0);
+            int afterCount = Math.Max(noiseEnd - peakEnd, 0);
+            int noiseCount = beforeCount + afterCount;
+            if (noiseCount == 0)
+                return double.NaN;
+
+            // When the noise range covers the whole chromatogram, the noise is everything outside the
+            // peak. Every candidate peak of a transition then shares one sort of its intensities, and
+            // only the peak's own few intensities are sorted here.
+            if (intensityList != null && noiseStart == 0 && noiseEnd == intensities.Length &&
+                0 <= peakStart && peakStart <= peakEnd && peakEnd <= intensities.Length)
+            {
+                var sortedIntensities = _sortedIntensities.GetValue(intensityList, SortIntensities);
+                int peakWidth = peakEnd - peakStart;
+                if (peakWidth == 0)
+                    return ArrayUtil.NthItemExcluding(sortedIntensities, ReadOnlySpan<float>.Empty, noiseCount / 2);
+                var peakBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(peakWidth);
+                try
+                {
+                    var peakIntensities = peakBuffer.AsSpan(0, peakWidth);
+                    intensities.Slice(peakStart, peakWidth).CopyTo(peakIntensities);
+                    peakIntensities.Sort();
+                    return ArrayUtil.NthItemExcluding(sortedIntensities, peakIntensities, noiseCount / 2);
+                }
+                finally
+                {
+                    System.Buffers.ArrayPool<float>.Shared.Return(peakBuffer);
+                }
+            }
+
+            // A buffer from the shared pool, since this runs for every transition of every candidate peak
+            var noiseBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(noiseCount);
+            try
+            {
+                var noise = noiseBuffer.AsSpan(0, noiseCount);
+                if (beforeCount > 0)
+                    intensities.Slice(noiseStart, beforeCount).CopyTo(noise);
+                if (afterCount > 0)
+                    intensities.Slice(peakEnd, afterCount).CopyTo(noise.Slice(beforeCount));
+                return ArrayUtil.QNthItemOfSpan(noise, noiseCount / 2);
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(noiseBuffer);
+            }
+        }
+
+        private static float[] SortIntensities(ImmutableList<float> intensities)
+        {
+            var sorted = intensities.ToArray();
+            Array.Sort(sorted);
+            return sorted;
         }
     }
 
