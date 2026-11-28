@@ -368,17 +368,9 @@ namespace pwiz.Quasar.SageSharp
             var groupStarts = GroupStarts(records, sequences);
             int groupCount = groupStarts.Length - 1;
 
-            // The residues of each group's peptide (null when Sage cannot weigh one), shared by its
-            // forms; the targets' residues are the sequences a decoy must not have.
+            // The residues of each group's peptide (null when Sage cannot weigh one) are made with its
+            // forms, so the forms lie next to the residues they share, as the search reads them.
             var residues = new byte[groupCount][];
-            Parallel.For(0, groupCount, g => residues[g] = Peptide.Residues(Residues(records[groupStarts[g]], sequences)));
-            var targets = new HashSet<byte[]>(groupCount, ByteSequenceComparer.INSTANCE);
-            for (int g = 0; g < groupCount; g++)
-            {
-                if (residues[g] != null && !records[groupStarts[g]].Decoy)
-                    targets.Add(residues[g]);
-            }
-
             var mods = Modifications;
             int chunkCount = (groupCount + GROUPS_PER_CHUNK - 1) / GROUPS_PER_CHUNK;
             var perChunk = new List<Peptide>[chunkCount];
@@ -388,6 +380,7 @@ namespace pwiz.Quasar.SageSharp
                 int end = Math.Min((chunk + 1) * GROUPS_PER_CHUNK, groupCount);
                 for (int g = chunk * GROUPS_PER_CHUNK; g < end; g++)
                 {
+                    residues[g] = Peptide.Residues(Residues(records[groupStarts[g]], sequences));
                     if (residues[g] == null)
                         continue;
                     var peptide = GroupPeptide(records, groupStarts[g], groupStarts[g + 1], residues[g], proteins);
@@ -397,13 +390,23 @@ namespace pwiz.Quasar.SageSharp
                         if (form.Monoisotopic < PeptideMinMass || form.Monoisotopic > PeptideMaxMass)
                             continue;
                         if (GenerateDecoys)
-                            AddUnlessTargetSequence(result, form.Reverse(), targets);
-                        AddUnlessTargetSequence(result, form, targets);
+                            result.Add(form.Reverse());
+                        result.Add(form);
                     }
                 }
 
                 perChunk[chunk] = result;
             });
+
+            // A decoy may not have a target's sequence; every target group's is known only now.
+            var targets = new HashSet<byte[]>(groupCount, ByteSequenceComparer.INSTANCE);
+            for (int g = 0; g < groupCount; g++)
+            {
+                if (residues[g] != null && !records[groupStarts[g]].Decoy)
+                    targets.Add(residues[g]);
+            }
+
+            Parallel.ForEach(perChunk, peptides => peptides.RemoveAll(p => p.Decoy && targets.Contains(p.Sequence)));
 
             var targetDecoys = new Peptide[perChunk.Sum(p => (long)p.Count)];
             int next = 0;
@@ -477,12 +480,6 @@ namespace pwiz.Quasar.SageSharp
         private static void SortProteins(Peptide peptide)
         {
             Array.Sort(peptide.Proteins, string.CompareOrdinal);
-        }
-
-        private static void AddUnlessTargetSequence(List<Peptide> result, Peptide peptide, HashSet<byte[]> targets)
-        {
-            if (!peptide.Decoy || !targets.Contains(peptide.Sequence))
-                result.Add(peptide);
         }
 
         private static long SaturatingMultiply(long a, long b)
