@@ -80,6 +80,7 @@ the raw file to the reconciled blib.
 | 10 | [in-source-fragments-and-blib](10-in-source-fragments-and-blib.md) | The post-FDR in-source fragment rule, and the blib: a fixed predicted fragment set per precursor that never drops a fragment, its boundaries and areas. |
 | 11 | [consensus-and-reconciliation](11-consensus-and-reconciliation.md) | Cross-run reconciliation: consensus RT, label-symmetric planning (keep, move, gap fill), the frozen peak-level model, pooled strata, experiment and protein FDR, why q is recomputed rather than transferred, and the three-run results. |
 | 12 | [validation](12-validation.md) | Entrapment methodology, the coverage analysis against Osprey, and the run-55 and three-run comparisons with Osprey and DIA-Umpire. |
+| 13 | [candidate-rescoring](13-candidate-rescoring.md) | Osprey's coelution scoring of every fragment-index candidate at its pseudo-spectrum's bounds (Harness, to port): label-symmetric pair selection, prediction, top-3 bounds, Osprey FDR, the run-55 results, its limits, lessons from MSFragger-DIA and the port plan. |
 
 ## Terminology
 

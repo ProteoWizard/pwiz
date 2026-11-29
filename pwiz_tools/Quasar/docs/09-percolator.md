@@ -65,6 +65,9 @@ and the per-run safeguard) is higher-is-better only.
 | **`tiered`** | rank 1, plus every lower rank whose mass a precursor candidate of the cluster supports | **default** |
 | `chimeric` | every rank | invalid (below) |
 
+Candidate rescoring ([13](13-candidate-rescoring.md), harness) scores every fragment-index candidate with Osprey's
+coelution scoring at its pseudo-spectrum's bounds instead of these top-ranked PSMs.
+
 ## Step 2: One model per run
 
 `OspreyScorePass.ScorePerRun` calls `PercolatorEngine.ScoreRunWithOwnModel` for each run: Osprey's

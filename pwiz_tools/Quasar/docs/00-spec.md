@@ -274,6 +274,8 @@ The prediction features matter most here. A semi-tryptic search has many more ca
 
 Osprey's native Percolator scores the Quasar Search PSMs in one model, with peptide class (tryptic, semi-tryptic, modified) among its features, and the passing PSMs are written as a blib of observed cluster areas with median CWT boundaries.
 
+Candidate rescoring, a harness prototype to port, replaces the top-1 PSMs of 6a with every fragment-index candidate scored by Osprey's coelution scoring at its pseudo-spectrum's bounds; on run 55 it found 60,102 human peptides at 1.05% entrapment FDP against 40,705 for top-1 ([13](13-candidate-rescoring.md)).
+
 ### 6a. Percolator adapter
 
 - Build one `PercolatorEntry` per PSM: file, modified peptide, charge, decoy flag, an entry id (run, window, cluster, rank) and the Stage 5c feature vector.
