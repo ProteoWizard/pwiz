@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.Collections;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.ChromLib;
@@ -165,6 +166,152 @@ namespace pwiz.SkylineTest
             AreCloseEnough(xcorrDictAuto[-1], -0.227352707759245);
             AreCloseEnough(xcorrDictAuto[2], -0.07501116);
             AreCloseEnough(xcorrDictAuto[-2], -0.07501116);
+
+            // Bit for bit against the original formulation, which kept a dictionary by shift and
+            // subtracted the means inside the loop over shifts: random series of float intensities,
+            // with both kinds of intensity list, constant series (no variance), and a series against
+            // itself, whose correlations at opposite shifts tie
+            var random = new Random(9241);
+            for (int iTrial = 0; iTrial < 300; iTrial++)
+            {
+                int length = random.Next(1, 40);
+                var data1 = MakeIntensities(random, length);
+                var data2 = iTrial % 10 == 0 ? (double[])data1.Clone() : MakeIntensities(random, length);
+                if (iTrial % 15 == 0)
+                    data2 = Enumerable.Repeat(data2[0], length).ToArray();
+                foreach (bool normalize in new[] { true, false })
+                {
+                    var expected = ReferenceCrossCorrelation(data1, data2, normalize);
+                    var actual = new Statistics(data1).CrossCorrelation(new Statistics(data2), normalize);
+                    Assert.AreEqual(expected.Count, actual.Count);
+                    foreach (var pair in expected)
+                        AssertSameBits(pair.Value, actual[pair.Key]);
+                }
+
+                bool immutable = iTrial % 2 == 0;
+                var expectedDict = ReferenceCrossCorrelation(ToFloats(data1), ToFloats(data2), true);
+                var xcorr = new MQuestCrossCorrelation(
+                    new MockTranPeakData<IDetailedPeakData>(data1, immutableIntensities: immutable),
+                    new MockTranPeakData<IDetailedPeakData>(data2, immutableIntensities: !immutable), true);
+                AssertSameBits(expectedDict.Max(p => p.Value), xcorr.MaxCorr);
+                Assert.AreEqual(ReferenceMaxShift(expectedDict), xcorr.MaxShift);
+                Assert.AreEqual(expectedDict.Count, xcorr.XcorrDict.Count);
+                foreach (var pair in expectedDict)
+                    AssertSameBits(pair.Value, xcorr.XcorrDict[pair.Key]);
+            }
+
+            // Every pair of a peak's transitions, as the scores correlate them, sharing each
+            // transition's intensities among its pairs
+            for (int iTrial = 0; iTrial < 30; iTrial++)
+            {
+                int length = random.Next(2, 30);
+                var datas = Enumerable.Range(0, random.Next(2, 8)).Select(i => MakeIntensities(random, length)).ToList();
+                var tranPeakDatas = datas.Select(data =>
+                    (ITransitionPeakData<IDetailedPeakData>)new MockTranPeakData<IDetailedPeakData>(data, immutableIntensities: true)).ToList();
+                var crossCorrelations = new MQuestAnalyteCrossCorrelations();
+                crossCorrelations.Initialize(tranPeakDatas, null);
+                foreach (var xcorr in crossCorrelations.CrossCorrelations)
+                {
+                    var expectedDict = ReferenceCrossCorrelation(
+                        ToFloats(datas[tranPeakDatas.IndexOf(xcorr.TranPeakData1)]),
+                        ToFloats(datas[tranPeakDatas.IndexOf(xcorr.TranPeakData2)]), true);
+                    AssertSameBits(expectedDict.Max(p => p.Value), xcorr.MaxCorr);
+                    Assert.AreEqual(ReferenceMaxShift(expectedDict), xcorr.MaxShift);
+                }
+                Assert.AreEqual(datas.Count * (datas.Count - 1) / 2, crossCorrelations.CrossCorrelations.Count());
+            }
+        }
+
+        private static double[] MakeIntensities(Random random, int length)
+        {
+            return Enumerable.Range(0, length).Select(i => (double)(float)(random.NextDouble() * 1e4)).ToArray();
+        }
+
+        /// <summary>
+        /// The values as MQuestCrossCorrelation sees them: float intensities, as doubles
+        /// </summary>
+        private static double[] ToFloats(double[] data)
+        {
+            return data.Select(value => (double)(float)value).ToArray();
+        }
+
+        /// <summary>
+        /// Cross-correlation as Statistics.CrossCorrelation originally computed it
+        /// </summary>
+        private static Dictionary<int, double> ReferenceCrossCorrelation(double[] list1, double[] list2, bool normalize)
+        {
+            double sum1 = 0, sum2 = 0;
+            foreach (double v in list1)
+                sum1 += v;
+            foreach (double v in list2)
+                sum2 += v;
+            double mean1 = sum1 / list1.Length;
+            double mean2 = sum2 / list2.Length;
+            double invdenominator = 1;
+            int length = list1.Length;
+            var result = new Dictionary<int, double>(1 + (2 * length));
+            if (normalize)
+            {
+                double sqsum1 = 0;
+                double sqsum2 = 0;
+                foreach (double v in list1)
+                    sqsum1 += (v - mean1) * (v - mean1);
+                foreach (double v in list2)
+                    sqsum2 += (v - mean2) * (v - mean2);
+                double denominator = Math.Sqrt(sqsum1 * sqsum2);
+                if (denominator > 0)
+                {
+                    invdenominator = 1.0 / denominator;
+                }
+                else
+                {
+                    for (int delay = -length; delay <= length; delay++)
+                        result.Add(delay, 0);
+                    return result;
+                }
+            }
+            for (int delay = -length; delay <= length; delay++)
+            {
+                double sxy = 0;
+                int upper = Math.Min(length, length - delay);
+                for (int i = Math.Max(0, -delay); i < upper; i++)
+                {
+                    if (normalize)
+                        sxy += (list1[i] - mean1) * (list2[i + delay] - mean2);
+                    else
+                        sxy += list1[i] * list2[i + delay];
+                }
+                result.Add(delay, sxy * invdenominator);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The shift of the maximum correlation, preferring the smallest shift among ties, as
+        /// MQuestCrossCorrelation.MaxShift originally found it in its dictionary
+        /// </summary>
+        private static int ReferenceMaxShift(Dictionary<int, double> xcorrDict)
+        {
+            int maxShift = 0;
+            double maxCorr = 0;
+            foreach (var p in xcorrDict)
+            {
+                if (p.Value > maxCorr || (p.Value == maxCorr && Math.Abs(p.Key) < Math.Abs(maxShift)))
+                {
+                    maxShift = p.Key;
+                    maxCorr = p.Value;
+                }
+            }
+            return maxShift;
+        }
+
+        private static void AssertSameBits(double expected, double actual)
+        {
+            if (double.IsNaN(expected))
+                Assert.IsTrue(double.IsNaN(actual), @"Expected NaN but got {0}", actual);
+            else
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(expected), BitConverter.DoubleToInt64Bits(actual),
+                    @"Expected {0:R} but got {1:R}", expected, actual);
         }
 
         /// <summary>
@@ -389,17 +536,18 @@ namespace pwiz.SkylineTest
 
         private class MockTranPeakData<TPeak> : ITransitionPeakData<TPeak> where TPeak : class
         {
-            public MockTranPeakData(double[] data, 
+            public MockTranPeakData(double[] data,
                                     IonType ionType = IonType.a,
                                     IsotopeLabelType labelType = null,
                                     int? charge = null,
                                     double? massError = null,
                                     double libIntensity = 0,
-                                    double? isotopeProportion = null)
+                                    double? isotopeProportion = null,
+                                    bool immutableIntensities = false)
             {
                 if (labelType == null)
                     labelType = IsotopeLabelType.light;
-                PeakData = new MockPeakData(data, massError) as TPeak;
+                PeakData = new MockPeakData(data, massError, immutableIntensities) as TPeak;
                 var peptide = new Peptide(null, "AVVAVVA", null, null, 0);
                 charge = charge ?? 2;
                 var tranGroup = new TransitionGroup(peptide, Adduct.FromChargeProtonated(charge), labelType);
@@ -416,8 +564,13 @@ namespace pwiz.SkylineTest
             private class MockPeakData : IDetailedPeakData
             {
                 private readonly float[] _data;
+                private readonly IList<float> _intensities;
 
-                public MockPeakData(double[] data, double? massError = null)
+                /// <param name="data">The intensities across the peak</param>
+                /// <param name="massError">The mass error, if any</param>
+                /// <param name="immutableIntensities">Whether to give the intensities as an
+                /// <see cref="ImmutableList{T}"/>, as chromatograms do, rather than an array</param>
+                public MockPeakData(double[] data, double? massError = null, bool immutableIntensities = false)
                 {
                     MassError = (float?)massError;
                     StartTime = 5;
@@ -447,6 +600,7 @@ namespace pwiz.SkylineTest
                     // Background is simple rectangular area with minimum edge
                     BackgroundArea = (float)Math.Min(data[0], data[last]) * (last);
                     Area = (float)(area - BackgroundArea);
+                    _intensities = immutableIntensities ? ImmutableList.ValueOf(_data) : _data;
                 }
 
                 public float RetentionTime { get; private set; }
@@ -466,7 +620,7 @@ namespace pwiz.SkylineTest
                 public int StartIndex { get { return 0; } }
                 public int Length { get { return _data.Length; } }
                 public IList<float> Times { get { throw new InvalidOperationException(); } }
-                public IList<float> Intensities { get { return _data; } }
+                public IList<float> Intensities { get { return _intensities; } }
                 public float? MassError { get; private set; }
             }
         }
