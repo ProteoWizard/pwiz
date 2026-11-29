@@ -215,8 +215,27 @@ window against pairs moved a peak width apart, at the 5% quantile of their stati
 membership threshold alone left 57% of those shifted pairs joinable on windows 80 to 84. Groups form
 by complete linkage over the joinable pairs, closest first, so templates shifted step by step do not
 chain, and each group is the run's shape at its members' amplitude-weighted apex. A group's tier 1 precursor search covers each template it
-was grouped from (`ElutionTemplate.Parts`), since a precursor peaks with its own anchors. Measured on
-run 55 it added nothing and cost time ([below](#the-fixed-run-shape-2026-11-28)).
+was grouped from (`ElutionTemplate.Parts`), since a precursor peaks with its own anchors, and the
+residual pass makes no new template near any of those parts (`WindowClusterer.OccupiedModes`): a
+group's one profile leaves residual signal at an offset part's apex, and a template there would split
+the group again. Measured on run 55 at the default it added nothing and cost time
+([below](#the-fixed-run-shape-2026-11-28)); looser settings keep more of a peptide's fragments
+together but lose weak ones ([looser template groups](#looser-template-groups-on-run-55-2026-11-28)).
+
+The strictness is set from the command line, without changing the default; each of these turns
+grouping on:
+
+- `--template-group-quantile <q>` (`GroupNullQuantile`, 0 < q <= 1, default 0.05): the share of
+  shifted pairs that may still join. At 1 the null sets no threshold.
+- `--template-group-cap <x>` (`GroupThresholdFactor`, x > 0, default 1): the threshold never exceeds
+  x times the membership threshold, so above 1 grouping joins pairs that the membership test would
+  tell apart.
+- `--template-group-linkage complete|single` (`GroupLinkage`, default complete): single linkage merges
+  two groups when any pair across them is joinable, as long as the merged group's template modes stay
+  within a peak width.
+
+Each window's profile line reports the pairs tested, the joinable ones and the threshold, the shifted
+pairs that would have joined, and the joinable pairs that the linkage left in different groups.
 
 ## Step 3: The final window fit and membership (3a, 3b)
 
@@ -387,6 +406,64 @@ not the unweighted apex finding: the membership fits, now weighted by the ions e
 admit fewer weak traces. Sources: `driver.log`, `entrap-fdp-all.txt`, `added-lost-fdp.txt`,
 `sidecar-stats.txt` and `ionrate2\composition\composition.txt` in `C:\temp\quasar-runs\ionrate2`.
 
+## Looser template groups on run 55 (2026-11-28)
+
+Mike's direction: keep a peptide's fragments together, accepting more chimeric pseudo-spectra that a
+later peptide-centric rescoring resolves. The yardstick is therefore the candidate ceiling of Quasar
+Search's fragment-index step: Osprey's peptides that are candidates in their own window and time, at
+the production gate and with the pooled pass (each spectrum merged with its window's spectra whose apex
+is within one FWHM, cap 200) added; the KEY number is the missed dispersed and shared-cluster
+precursors among them. Full run 55, 16 threads, one exe for every setting. Before the parts were
+counted as occupied, the residual pass kept 23,363 templates at q 1 against 2,144 without groups,
+splitting the groups again; the table is with that change.
+
+| | No groups | q 0.05 (default) | q 0.25 | q 0.5 | q 1 | q 1, cap 2 | q 1, single | q 1, cap 4, single |
+|---|---|---|---|---|---|---|---|---|
+| Quasar wall time | 458 s | 450 s | 407 s | 366 s | 356 s | 354 s | 347 s | 345 s |
+| Groups of the 155,529 first-pass templates | | 145,386 | 121,060 | 81,253 | 74,162 | 71,161 | 66,690 | 64,563 |
+| Median window threshold | | -23.48 | -2.48 | 2.30 | 9.55 | 19.10 | 9.55 | 38.20 |
+| Joinable pairs of 297,743; shifted pairs joinable | | 12,904; 14,798 | 61,560; 74,332 | 199,222; 148,750 | 237,506; 191,360 | 253,791; 214,185 | 237,506; 191,360 | 267,650; 235,862 |
+| Joinable pairs the linkage left apart | | 2,656 | 25,309 | 93,895 | 116,826 | 126,403 | 104,856 | 127,541 |
+| Pseudo-spectra | 150,263 | 140,420 | 117,495 | 80,610 | 73,810 | 70,890 | 66,347 | 64,336 |
+| Distinct member traces | 9.70M | 9.52M | 9.16M | 8.59M | 8.41M | 8.31M | 8.02M | 7.94M |
+| Clusters holding 2 or more Osprey peptides (of those holding 1) | 26.8% | 29.5% | 35.6% | 46.8% | 49.3% | 50.4% | 51.7% | 52.3% |
+| Precursors in one cluster / split / dispersed / absent (%) | 24.2 / 14.1 / 25.7 / 35.5 | 24.9 / 14.6 / 23.7 / 36.3 | 26.8 / 15.4 / 19.4 / 37.9 | 30.4 / 16.2 / 12.2 / 40.5 | 31.0 / 15.9 / 10.9 / 41.4 | 31.3 / 15.7 / 10.3 / 41.9 | 31.6 / 14.6 / 9.1 / 43.7 | 31.8 / 14.3 / 8.7 / 44.1 |
+| Production gate: Osprey peptides in own window and time | 49.9% | 50.4% | 51.3% | **52.5%** | 52.2% | 52.0% | 50.8% | 50.5% |
+| Production gate: KEY on the 30,024 of no groups | 39.0% | 41.3% | 45.8% | **50.3%** | 50.0% | 49.8% | 47.6% | 47.3% |
+| Production gate: library forms; rank-1 decoy share | 0.83M; 20.3% | 0.87M; 19.7% | 0.94M; 18.5% | 1.06M; 15.8% | 1.06M; 15.2% | 1.06M; 14.9% | 1.02M; 14.8% | 1.02M; 14.7% |
+| With the pooled pass: peptides; KEY (same set); library | **63.6%; 74.0%; 3.75M** | 63.0%; 72.7%; 3.62M | 61.6%; 70.0%; 3.34M | 58.9%; 64.8%; 2.87M | 58.0%; 63.2%; 2.73M | 57.4%; 62.2%; 2.64M | 56.0%; 59.3%; 2.43M | 55.6%; 58.5%; 2.37M |
+| tiered+rt+osprey peptides at 1% | 37,018 | 36,956 | 36,546 | 35,559 | 35,115 | 34,917 | 34,042 | 33,754 |
+
+The chance level (a peptide's database decoy among the candidates of the same spectra) is 0.9 to 1.0%
+at the production gate and 1.9 to 3.1% with the pooled pass. The KEY number on each setting's own
+composition classes (55.6% at q 1) is not comparable, since grouping moves precursors out of the
+dispersed class; the rows above use the 30,024 precursors of the run without groups.
+
+- **The statistic barely tells a shift of a peak width.** At the default quantile the window threshold
+  is negative (median -23.5), and fewer real pairs join than shifted ones, so the default is close to
+  no grouping; at q 0.25 shifted pairs still join more often. At the membership threshold 80% of real
+  pairs and 64% of shifted ones are joinable. Each template's own profile is placed at its anchors'
+  apex, not fitted, so one shared profile can fit better than the two and the statistic can be far
+  below zero.
+- **Grouping gathers dispersed precursors.** At q 0.5 dispersed precursors fall from 25.7% to 12.2%,
+  the production-gate ceiling rises 2.6 points (KEY 39.0% to 50.3%) with a cleaner candidate list,
+  half the pseudo-spectra and Quasar 20% faster.
+- **It loses weak fragments.** A group's one profile at its members' weighted apex explains fewer
+  traces (11% fewer distinct member traces at q 0.5, 18% fewer at cap 4 with single linkage), and
+  absent precursors rise from 35.5% to 40.5%. Above the membership threshold, by a larger cap or by
+  single linkage within a peak width, every measure falls, although complete linkage leaves about half
+  the joinable pairs apart.
+- **Pooling does more.** The pooled pass alone on the ungrouped spectra reaches 55.7% at the
+  production gate, against 52.5% for the best grouping; pooling grouped spectra is worse than pooling
+  ungrouped ones (58.9% at q 0.5 against 63.6%), and q 0.5's production candidates add only 0.5 points
+  to the ungrouped production and pooled candidates together (64.1%).
+
+Grouping stays off. Keeping fragments together without losing them would need the group formed after
+the fit: each template keeps its own profile in the window fit, and a group's pseudo-spectrum is the
+union of its parts' members, the pooled pass done with the join test instead of apex distance.
+Results: `C:\temp\quasar-runs\grouping` (`grouping-table.txt`, `fixed-key.txt`, `unions-extra.txt`,
+`sidecar-stats1.txt`; per setting `composition-typed`, `cand\{prod,pool-cap200}` and `cand\union.txt`).
+
 ## Rejected experiments
 
 Every change below raised coverage or counts in some form; none kept its added identifications
@@ -454,7 +531,8 @@ Results: `C:\temp\quasar-runs\groups\{base,fixed}`, `C:\temp\quasar-runs\groups2
 
 1. Near-identical single-anchor templates split co-eluting peptides' fragments; every fix tried so
    far adds false identifications. The fixed shape reduced templates 3.3x; template groups on top
-   of it added nothing.
+   of it added nothing at the default, and looser groups gather dispersed precursors but lose weak
+   fragments ([above](#looser-template-groups-on-run-55-2026-11-28)).
 2. Weak fragment traces (a few ions) fail membership at p = 0.001. Recruiting them into groups is
    the next step of the clustering direction.
 3. With the fixed shape, the final window fit is about 56% of the remaining time and Hardklor about

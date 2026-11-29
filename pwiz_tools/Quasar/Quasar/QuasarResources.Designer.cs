@@ -248,6 +248,8 @@ namespace pwiz.Quasar {
         ///         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
         ///         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
         ///         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
+        ///         [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
+        ///         [--template-group-linkage complete|single]
         ///  Quasar --version   Show the version.
         ///  Quasar -h|--help   Show this help.
         ///

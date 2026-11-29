@@ -21,6 +21,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using pwiz.Quasar.Core.Clustering;
 
 namespace pwiz.Quasar
 {
@@ -53,6 +54,9 @@ namespace pwiz.Quasar
         internal const string ARG_HARDKLOR_CORRELATION = @"--hardklor-correlation";
         internal const string ARG_REFIT_TEMPLATES = @"--refit-templates";
         internal const string ARG_TEMPLATE_GROUPS = @"--template-groups";
+        internal const string ARG_TEMPLATE_GROUP_QUANTILE = @"--template-group-quantile";
+        internal const string ARG_TEMPLATE_GROUP_CAP = @"--template-group-cap";
+        internal const string ARG_TEMPLATE_GROUP_LINKAGE = @"--template-group-linkage";
         internal const string FEATURES_ALL = @"all";
         internal const string FEATURES_UNASSIGNED = @"unassigned";
 
@@ -61,12 +65,14 @@ namespace pwiz.Quasar
 
         /// <summary>
         /// The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/>, <see cref="ARG_REFIT_TEMPLATES"/> and
-        /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one.
+        /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one. The three template-group settings each
+        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>.
         /// </summary>
         internal static readonly string[] VALUE_ARGUMENTS =
         {
             ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
-            ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION
+            ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION,
+            ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE
         };
 
         public static int Main(string[] args)
@@ -195,6 +201,24 @@ namespace pwiz.Quasar
                         valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double correlation) &&
                                 correlation > 0.0 && correlation <= 1.0;
                         settings.HardklorCorrelation = correlation;
+                        break;
+                    // Each grouping setting turns grouping on, which would otherwise ignore it.
+                    case ARG_TEMPLATE_GROUP_QUANTILE:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double quantile) &&
+                                quantile > 0.0 && quantile <= 1.0;
+                        settings.TemplateGroupQuantile = quantile;
+                        settings.TemplateGroups = true;
+                        break;
+                    case ARG_TEMPLATE_GROUP_CAP:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double cap) &&
+                                cap > 0.0 && double.IsFinite(cap);
+                        settings.TemplateGroupCap = cap;
+                        settings.TemplateGroups = true;
+                        break;
+                    case ARG_TEMPLATE_GROUP_LINKAGE:
+                        valid = Enum.TryParse(value, false, out TemplateLinkage linkage) && Enum.GetName(linkage) == value;
+                        settings.TemplateGroupLinkage = linkage;
+                        settings.TemplateGroups = true;
                         break;
                 }
 

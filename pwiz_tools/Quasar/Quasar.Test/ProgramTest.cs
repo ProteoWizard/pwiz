@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Quasar.Core.Clustering;
 
 namespace pwiz.Quasar.Test
 {
@@ -46,6 +47,7 @@ namespace pwiz.Quasar.Test
             Windows();
             Threads();
             Traces();
+            TemplateGroupSettings();
             Features();
             Resolution();
             MzTolerance();
@@ -99,7 +101,7 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(18, arguments.Count);
+            Assert.AreEqual(21, arguments.Count);
             var withoutValue = new[]
             {
                 Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,
@@ -110,7 +112,7 @@ namespace pwiz.Quasar.Test
             var tokens = QuasarResources.Program_Usage.Split(new[] { ' ', '\r', '\n', '[', ']', '|', '<', '>' },
                 StringSplitOptions.RemoveEmptyEntries);
             var expected = arguments.Concat(new[] { Program.FEATURES_ALL, Program.FEATURES_UNASSIGNED })
-                .Concat(Enum.GetNames<InstrumentResolution>());
+                .Concat(Enum.GetNames<InstrumentResolution>()).Concat(Enum.GetNames<TemplateLinkage>());
             foreach (string token in expected)
                 Assert.IsTrue(tokens.Contains(token), token);
         }
@@ -129,6 +131,9 @@ namespace pwiz.Quasar.Test
             Assert.IsFalse(settings.TracesOnly);
             Assert.IsFalse(settings.RefitTemplates);
             Assert.IsFalse(settings.TemplateGroups);
+            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_NULL_QUANTILE, settings.TemplateGroupQuantile);
+            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_THRESHOLD_FACTOR, settings.TemplateGroupCap);
+            Assert.AreEqual(TemplateLinkage.complete, settings.TemplateGroupLinkage);
             Assert.IsNull(settings.OspreyBlibPath);
             Assert.AreEqual(InstrumentResolution.auto, settings.Resolution);
             Assert.AreEqual(PipelineSettings.DEFAULT_UNIT_MZ_TOLERANCE, settings.UnitMzTolerance);
@@ -175,6 +180,39 @@ namespace pwiz.Quasar.Test
             var grouped = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUPS);
             Assert.IsTrue(grouped.TemplateGroups);
             Assert.IsFalse(grouped.RefitTemplates);
+        }
+
+        /// <summary>
+        /// The grouping's strictness: the null quantile in (0, 1], the cap as a positive multiple of the
+        /// membership threshold, and the linkage; each turns grouping on.
+        /// </summary>
+        private static void TemplateGroupSettings()
+        {
+            var quantile = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_QUANTILE, @"0.25");
+            Assert.AreEqual(0.25, quantile.TemplateGroupQuantile);
+            Assert.IsTrue(quantile.TemplateGroups);
+            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_THRESHOLD_FACTOR, quantile.TemplateGroupCap);
+            Assert.AreEqual(1.0, Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_QUANTILE, @"1").TemplateGroupQuantile);
+            foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
+                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_QUANTILE, value);
+
+            var cap = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_CAP, @"4", Program.ARG_TEMPLATE_GROUP_QUANTILE, @"1");
+            Assert.AreEqual(4.0, cap.TemplateGroupCap);
+            Assert.AreEqual(1.0, cap.TemplateGroupQuantile);
+            Assert.IsTrue(cap.TemplateGroups);
+            Assert.AreEqual(0.5, Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_CAP, @"0.5").TemplateGroupCap);
+            foreach (string value in new[] { @"0", @"-1", @"Infinity", @"NaN", @"x" })
+                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_CAP, value);
+
+            foreach (var linkage in Enum.GetValues<TemplateLinkage>())
+            {
+                var settings = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_LINKAGE, linkage.ToString());
+                Assert.AreEqual(linkage, settings.TemplateGroupLinkage);
+                Assert.IsTrue(settings.TemplateGroups);
+            }
+
+            foreach (string value in new[] { @"Single", @"1", @"average" })
+                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_LINKAGE, value);
         }
 
         /// <summary>Osprey's blib means --features unassigned, unless --features all says otherwise; unassigned needs the blib.</summary>

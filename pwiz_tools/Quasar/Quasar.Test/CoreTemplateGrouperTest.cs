@@ -30,8 +30,8 @@ namespace pwiz.Quasar.Test
 {
     /// <summary>
     /// Grouping a window's templates by their whole elution (<see cref="WindowClusterSettings.GroupTemplates"/>):
-    /// the complete linkage, the likelihood-ratio statistic and its null, the group profiles, and the
-    /// window fit on groups. Windows are sampled every 1.1 s with peaks about 4 s wide.
+    /// the complete and single linkages, the likelihood-ratio statistic and its null, looser thresholds, the
+    /// group profiles, and the window fit on groups. Windows are sampled every 1.1 s with peaks about 4 s wide.
     /// </summary>
     [TestClass]
     public class CoreTemplateGrouperTest
@@ -55,6 +55,14 @@ namespace pwiz.Quasar.Test
             // When every pair is joinable, all three are one group; items in no pair stay alone, in order.
             var triangle = new Dictionary<(int, int), double> { [(0, 2)] = 1.0, [(0, 3)] = 2.0, [(2, 3)] = 3.0 };
             AssertGroups(new[] { new[] { 0, 2, 3 }, new[] { 1 }, new[] { 4 } }, TemplateGrouper.CompleteLinkage(5, triangle));
+
+            // Single linkage lets the chain join step by step, while the merged group's modes span at most
+            // the limit: 1-2 first (span 1), then 0 only when a span of 2 is allowed.
+            var modes = new[] { 0.0, 1.0, 2.0 };
+            AssertGroups(new[] { new[] { 0, 1, 2 } }, TemplateGrouper.SingleLinkage(3, chain, modes, 2.0));
+            AssertGroups(new[] { new[] { 0 }, new[] { 1, 2 } }, TemplateGrouper.SingleLinkage(3, chain, modes, 1.5));
+            AssertGroups(new[] { new[] { 0, 1 }, new[] { 2, 3 } },
+                TemplateGrouper.SingleLinkage(4, joinable, new[] { 0.0, 1.0, 2.0, 3.0 }, 1.0));
 
             // The null's quantile: the order statistic at or below q of the way up; infinity for no pairs.
             var nulls = new List<double> { 5.0, 1.0, 3.0, 2.0, 4.0 };
@@ -144,9 +152,30 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(3, grouper.PairCount);
             Assert.AreEqual(1, grouper.Joinable);
             Assert.AreEqual(0, grouper.NullJoined);
+            Assert.AreEqual(0, grouper.Apart);
             StringAssert.Contains(grouper.Summary, @"3 pairs, 1 joinable below");
             Assert.IsTrue(grouper.Threshold <= settings.MembershipThreshold);
             Assert.IsTrue(same < grouper.Threshold);
+
+            // Looser settings join a superset of the pairs. Quantile 1 sets no threshold from the null, which
+            // leaves the membership threshold; a cap above it joins P with Q as well.
+            var strict = grouper.JoinableStatistics.Keys.ToList();
+            settings.GroupNullQuantile = 1.0;
+            var noNull = new TemplateGrouper(clusterer, settings);
+            noNull.Group(rt, values, traceIndex, templates, 7);
+            Assert.AreEqual(settings.MembershipThreshold, noNull.Threshold);
+            settings.GroupThresholdFactor = 4.0 * distinct / settings.MembershipThreshold;
+            var loose = new TemplateGrouper(clusterer, settings);
+            loose.Group(rt, values, traceIndex, templates, 7);
+            Assert.AreEqual(4.0 * distinct, loose.Threshold, 1e-9 * distinct);
+            Assert.IsTrue(loose.JoinableStatistics.ContainsKey((0, 2)), string.Join(@"; ", loose.JoinableStatistics));
+            foreach (var looser in new[] { noNull, loose })
+            {
+                Assert.IsTrue(strict.All(looser.JoinableStatistics.ContainsKey), looser.Summary);
+                Assert.IsTrue(looser.Joinable >= strict.Count);
+            }
+
+            Assert.IsTrue(loose.Joinable > strict.Count);
         }
 
         [TestMethod]
@@ -190,6 +219,13 @@ namespace pwiz.Quasar.Test
             var members = grouped.Clusters.Single().Members.Select(m => m.Trace.Id).ToHashSet();
             var separateMembers = separate.Clusters.SelectMany(c => c.Members).Select(m => m.Trace.Id).ToHashSet();
             Assert.IsTrue(separateMembers.All(members.Contains), string.Join(@"; ", grouped.Clusters));
+
+            // The residual pass makes no new template near the group's own mode or near either template it was
+            // grouped from, so it does not split the group again.
+            var expectedModes = template.Parts.Select(t => t.Shape.Mode).Append(template.Shape.Mode).OrderBy(m => m).ToArray();
+            CollectionAssert.AreEqual(expectedModes, WindowClusterer.OccupiedModes(grouped.Templates));
+            CollectionAssert.AreEqual(separate.Templates.Select(t => t.Shape.Mode).OrderBy(m => m).ToArray(),
+                WindowClusterer.OccupiedModes(separate.Templates));
         }
 
         /// <summary>Adds a trace of <paramref name="area"/> under <paramref name="shape"/> on a baseline of 1, under counting noise.</summary>

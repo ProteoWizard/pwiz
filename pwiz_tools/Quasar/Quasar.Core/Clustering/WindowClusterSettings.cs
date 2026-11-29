@@ -23,6 +23,19 @@ using pwiz.Quasar.Core.Elution;
 
 namespace pwiz.Quasar.Core.Clustering
 {
+    /// <summary>How template grouping forms groups from the joinable pairs, closest first (<see cref="TemplateGrouper"/>).</summary>
+    public enum TemplateLinkage
+    {
+        /// <summary>Two groups merge only when every pair across them is joinable, so templates do not chain.</summary>
+        complete,
+
+        /// <summary>
+        /// Any joinable pair across two groups merges them, as long as the merged group's template modes stay
+        /// within a peak width.
+        /// </summary>
+        single
+    }
+
     /// <summary>
     /// The run-level inputs and the settings of the window clustering (spec Stages 2 and 3).
     /// The run-level ones (prior, noise, scale, apex tolerance) come from Stage 2a and 2b.
@@ -65,6 +78,9 @@ namespace pwiz.Quasar.Core.Clustering
 
         /// <summary>The default <see cref="GroupNullQuantile"/>: 5% of pairs a peak width apart may join.</summary>
         public const double DEFAULT_GROUP_NULL_QUANTILE = 0.05;
+
+        /// <summary>The default <see cref="GroupThresholdFactor"/>: no pair joins above the membership threshold.</summary>
+        public const double DEFAULT_GROUP_THRESHOLD_FACTOR = 1.0;
 
         public WindowClusterSettings(EmgShapePrior prior, NoiseModel noise, double cycleTime)
         {
@@ -132,10 +148,21 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>
         /// The share of template pairs moved a peak width apart that grouping may still find joinable: a
         /// pair's threshold is this quantile of those statistics in its window (<see cref="TemplateGrouper"/>).
+        /// At 1 every shifted pair may join, so the null sets no threshold and only
+        /// <see cref="GroupThresholdFactor"/> does.
         /// </summary>
         public double GroupNullQuantile { get; set; } = DEFAULT_GROUP_NULL_QUANTILE;
 
+        /// <summary>
+        /// The most a pair's statistic may be for grouping to join it, as a multiple of
+        /// <see cref="MembershipThreshold"/>; the null quantile (<see cref="GroupNullQuantile"/>) may set a lower
+        /// threshold. Above 1, grouping joins pairs that one shared profile explains worse than the membership
+        /// test would accept.
+        /// </summary>
+        public double GroupThresholdFactor { get; set; } = DEFAULT_GROUP_THRESHOLD_FACTOR;
 
+        /// <summary>How the joinable pairs form groups (<see cref="TemplateLinkage"/>).</summary>
+        public TemplateLinkage GroupLinkage { get; set; } = TemplateLinkage.complete;
 
         /// <summary>
         /// The least Pearson correlation, over a template's segment, between a trace and the

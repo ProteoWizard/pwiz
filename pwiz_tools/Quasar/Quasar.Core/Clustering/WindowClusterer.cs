@@ -136,7 +136,7 @@ namespace pwiz.Quasar.Core.Clustering
                 // elution profile, and a near-copy of a template would split its members.
                 if (pass > 0)
                 {
-                    var existing = templates.Select(t => t.Shape.Mode).OrderBy(m => m).ToArray();
+                    var existing = OccupiedModes(templates);
                     added = added.Where(t => !AnyWithin(existing, t.Shape.Mode, _settings.ApexTolerance))
                         .Select((t, i) => new ElutionTemplate(templates.Count + i, t.Shape, t.AnchorTraceIds, t.Source))
                         .ToList();
@@ -151,6 +151,18 @@ namespace pwiz.Quasar.Core.Clustering
             var clusters = BuildClusters(rt, traces, new WindowLayout(this, rt, templates));
             Report(profile, $@"final fit {Lap(watch)}");
             return new WindowClusterResult(templates, clusters, profile.ToString());
+        }
+
+        /// <summary>
+        /// The modes, sorted, near which the residual pass makes no new template: each template's, and for a
+        /// group (<see cref="TemplateGrouper"/>) also each template it was grouped from. The group's one profile
+        /// sits at its members' weighted apex, so it leaves residual signal at an offset member's apex, and a
+        /// new template there would split the group again.
+        /// </summary>
+        internal static double[] OccupiedModes(IEnumerable<ElutionTemplate> templates)
+        {
+            return templates.SelectMany(t => t.Parts.Select(p => p.Shape.Mode).Append(t.Shape.Mode))
+                .OrderBy(m => m).ToArray();
         }
 
         /// <summary>Whether sorted <paramref name="values"/> has one within <paramref name="tolerance"/> of <paramref name="x"/>.</summary>

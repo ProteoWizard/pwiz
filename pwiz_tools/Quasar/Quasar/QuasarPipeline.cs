@@ -105,6 +105,21 @@ namespace pwiz.Quasar
 
         /// <summary>The first pass's templates are grouped by their whole elution (<see cref="WindowClusterSettings.GroupTemplates"/>).</summary>
         public bool TemplateGroups { get; set; }
+
+        /// <summary>
+        /// The share of template pairs moved a peak width apart that grouping may still join
+        /// (<see cref="WindowClusterSettings.GroupNullQuantile"/>); 1 sets no threshold from them.
+        /// </summary>
+        public double TemplateGroupQuantile { get; set; } = WindowClusterSettings.DEFAULT_GROUP_NULL_QUANTILE;
+
+        /// <summary>
+        /// The most a pair's statistic may be for grouping to join it, as a multiple of the membership threshold
+        /// (<see cref="WindowClusterSettings.GroupThresholdFactor"/>).
+        /// </summary>
+        public double TemplateGroupCap { get; set; } = WindowClusterSettings.DEFAULT_GROUP_THRESHOLD_FACTOR;
+
+        /// <summary>How grouping forms groups from the joinable pairs (<see cref="WindowClusterSettings.GroupLinkage"/>).</summary>
+        public TemplateLinkage TemplateGroupLinkage { get; set; } = TemplateLinkage.complete;
     }
 
     /// <summary>
@@ -198,7 +213,10 @@ namespace pwiz.Quasar
             var clusterSettings = new WindowClusterSettings(prior, new NoiseModel(1.0, 1.0), cycle)
             {
                 RefitTemplates = _settings.RefitTemplates,
-                GroupTemplates = _settings.TemplateGroups
+                GroupTemplates = _settings.TemplateGroups,
+                GroupNullQuantile = _settings.TemplateGroupQuantile,
+                GroupThresholdFactor = _settings.TemplateGroupCap,
+                GroupLinkage = _settings.TemplateGroupLinkage
             };
             if (unit)
             {

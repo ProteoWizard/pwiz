@@ -162,6 +162,8 @@ Usage:
          [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
          [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
          [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
+         [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
+         [--template-group-linkage complete|single]
   Quasar --version   Show the version.
   Quasar -h|--help   Show this help.
 
@@ -179,7 +181,13 @@ traces and clusters nothing.
 Every template has the run's measured peak shape, placed at its anchors' apex between scans;
 --refit-templates fits an EMG to each template's anchors instead (slower). --template-groups groups
 the templates by their whole elution before the window fit, so most groups are several anchors of
-one peptide.</value>
+one peptide. Two templates join when one shared profile explains both about as well as their own
+two do: the statistic must stay below the --template-group-quantile q quantile of the same
+statistic for pairs moved a peak width apart (0 &lt; q &lt;= 1, default 0.05; 1 sets no threshold from
+them) and below --template-group-cap x times the membership threshold (x &gt; 0, default 1; above 1
+joins more liberally). --template-group-linkage complete (the default) merges two groups only when
+every pair across them can join; single merges them when any pair can, while their templates stay
+within a peak width. Each of these three also turns on --template-groups.</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>

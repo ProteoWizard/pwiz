@@ -35,10 +35,13 @@ namespace pwiz.Quasar.Core.Clustering
     /// noise model, scaled by the pair's own overdispersion. The threshold is calibrated in each window
     /// against a null: every pair is also tested with the second template and its anchors moved a peak
     /// width later, and a pair is joinable only below the <see cref="WindowClusterSettings.GroupNullQuantile"/>
-    /// quantile of those statistics (and below the membership threshold). Groups form by complete linkage
+    /// quantile of those statistics (and below a cap, the membership threshold times
+    /// <see cref="WindowClusterSettings.GroupThresholdFactor"/>). Groups form by complete linkage
     /// over the joinable pairs, closest first, so templates
-    /// shifted step by step do not chain into one group. Each group gets one profile: the run's shape at
-    /// its members' amplitude-weighted apex, with every member's anchors and the members as its parts.
+    /// shifted step by step do not chain into one group; single linkage
+    /// (<see cref="WindowClusterSettings.GroupLinkage"/>) lets them chain within a peak width. Each group gets
+    /// one profile: the run's shape at its members' amplitude-weighted apex, with every member's anchors and
+    /// the members as its parts.
     /// </summary>
     /// <remarks>
     /// On Astral HeLa windows 80 to 84, judged at the membership threshold alone, 1,192 of 2,076 pairs (57%)
@@ -71,8 +74,12 @@ namespace pwiz.Quasar.Core.Clustering
         /// <summary>Of those pairs moved a peak width apart, the ones that would still have been joinable.</summary>
         public int NullJoined { get; private set; }
 
+        /// <summary>Of the joinable pairs, the ones the linkage left in different groups.</summary>
+        public int Apart { get; private set; }
+
         /// <summary>
-        /// The statistic below which a pair was joinable in the last grouping: the membership threshold, or the
+        /// The statistic below which a pair was joinable in the last grouping: the cap
+        /// (<see cref="WindowClusterSettings.GroupThresholdFactor"/> times the membership threshold), or the
         /// <see cref="WindowClusterSettings.GroupNullQuantile"/> quantile of the pairs moved a peak width apart
         /// when that is lower.
         /// </summary>
@@ -84,9 +91,13 @@ namespace pwiz.Quasar.Core.Clustering
             get
             {
                 return string.Format(CultureInfo.InvariantCulture,
-                    @"{0} pairs, {1} joinable below {2:F2}, {3} joinable a peak width apart", PairCount, Joinable, Threshold, NullJoined);
+                    @"{0} pairs, {1} joinable below {2:F2}, {3} joinable a peak width apart, {4} joinable left apart",
+                    PairCount, Joinable, Threshold, NullJoined, Apart);
             }
         }
+
+        /// <summary>The joinable pairs of the last grouping (template indexes, lower first) and their statistics.</summary>
+        internal IReadOnlyDictionary<(int, int), double> JoinableStatistics { get; private set; }
 
         /// <summary>
         /// The groups of <paramref name="templates"/>, numbered from <paramref name="firstId"/> in the order
@@ -120,15 +131,29 @@ namespace pwiz.Quasar.Core.Clustering
                 }
             }
 
-            // Joinable: below the membership threshold and below the statistic that only the null quantile of
-            // the pairs moved a peak width apart reach.
-            Threshold = Math.Min(_settings.MembershipThreshold, Quantile(nulls, _settings.GroupNullQuantile));
+            // Joinable: below the cap (the membership threshold by default) and below the statistic that only
+            // the null quantile of the pairs moved a peak width apart reach; at 1 every shifted pair may join.
+            double cap = _settings.GroupThresholdFactor * _settings.MembershipThreshold;
+            double nullThreshold = _settings.GroupNullQuantile < 1.0
+                ? Quantile(nulls, _settings.GroupNullQuantile)
+                : double.PositiveInfinity;
+            Threshold = Math.Min(cap, nullThreshold);
             PairCount = pairs.Count;
             NullJoined = nulls.Count(d => d < Threshold);
             foreach (var (i, j, statistic) in pairs.Where(p => p.Statistic < Threshold))
                 statistics[(i, j)] = statistic;
             Joinable = statistics.Count;
-            var groups = CompleteLinkage(templates.Count, statistics);
+            JoinableStatistics = statistics;
+            var groups = _settings.GroupLinkage == TemplateLinkage.single
+                ? SingleLinkage(templates.Count, statistics, templates.Select(t => t.Shape.Mode).ToArray(), radius)
+                : CompleteLinkage(templates.Count, statistics);
+            var groupOf = new int[templates.Count];
+            for (int n = 0; n < groups.Count; n++)
+            {
+                foreach (int k in groups[n])
+                    groupOf[k] = n;
+            }
+            Apart = statistics.Keys.Count(p => groupOf[p.Item1] != groupOf[p.Item2]);
             return groups.Select((members, n) => ToTemplate(firstId + n, members, templates, weights)).ToList();
         }
 
@@ -139,6 +164,29 @@ namespace pwiz.Quasar.Core.Clustering
         /// </summary>
         internal static List<List<int>> CompleteLinkage(int count, IReadOnlyDictionary<(int, int), double> joinable)
         {
+            return Link(count, joinable,
+                (a, b) => a.All(x => b.All(y => joinable.ContainsKey((Math.Min(x, y), Math.Max(x, y))))));
+        }
+
+        /// <summary>
+        /// Single-linkage groups of <paramref name="count"/> items: the joinable pairs, closest first, merge
+        /// two groups whenever the merged group's <paramref name="modes"/> span at most
+        /// <paramref name="maxSpan"/>, so templates may join step by step but never spread beyond it.
+        /// </summary>
+        internal static List<List<int>> SingleLinkage(int count, IReadOnlyDictionary<(int, int), double> joinable,
+            double[] modes, double maxSpan)
+        {
+            return Link(count, joinable,
+                (a, b) => a.Concat(b).Max(k => modes[k]) - a.Concat(b).Min(k => modes[k]) <= maxSpan);
+        }
+
+        /// <summary>
+        /// Groups of <paramref name="count"/> items: the joinable pairs, closest first, merge their two groups
+        /// when <paramref name="canMerge"/> allows it. Groups are listed by their first member, members in order.
+        /// </summary>
+        private static List<List<int>> Link(int count, IReadOnlyDictionary<(int, int), double> joinable,
+            Func<List<int>, List<int>, bool> canMerge)
+        {
             var groupOf = Enumerable.Range(0, count).ToArray();
             var members = Enumerable.Range(0, count).Select(k => new List<int> { k }).ToArray();
             foreach (var pair in joinable.OrderBy(p => p.Value).ThenBy(p => p.Key.Item1).ThenBy(p => p.Key.Item2))
@@ -147,8 +195,7 @@ namespace pwiz.Quasar.Core.Clustering
                 int gj = groupOf[pair.Key.Item2];
                 if (gi == gj)
                     continue;
-                bool all = members[gi].All(x => members[gj].All(y => joinable.ContainsKey((Math.Min(x, y), Math.Max(x, y)))));
-                if (!all)
+                if (!canMerge(members[gi], members[gj]))
                     continue;
                 int keep = Math.Min(gi, gj);
                 int drop = Math.Max(gi, gj);
