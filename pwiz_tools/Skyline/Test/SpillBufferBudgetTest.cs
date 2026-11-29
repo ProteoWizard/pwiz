@@ -51,54 +51,58 @@ namespace pwiz.SkylineTest
             Assert.AreEqual(min, SpillBufferBudget.ChooseBufferSize(170, -GIBIBYTE));
             Assert.AreEqual(max, SpillBufferBudget.ChooseBufferSize(1, MEBIBYTE));
 
+            // Imports running together each get an equal share of the budget, so the last to reserve
+            // gets the same size as the first
+            long availableMemory = 16 * GIBIBYTE;   // Budget of 5% is 819 MB, a share of 204 MB with 4 imports
+            long reserved = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                int share = SpillBufferBudget.ChooseBufferSize(170,
+                    SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved));
+                Assert.AreEqual(max, share);
+                reserved += 170L * share;
+            }
+            // An import beyond the expected count gets what remains, 139 MB
+            int extra = SpillBufferBudget.ChooseBufferSize(170,
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved));
+            Assert.AreEqual(max / 2, extra);
+            reserved += 170L * extra;
+            // Once too little remains, the floor is still granted
+            Assert.AreEqual(min, SpillBufferBudget.ChooseBufferSize(1021,
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved)));
+            // A share smaller than one megabyte per spill file halves the size
+            Assert.AreEqual(max / 2, SpillBufferBudget.ChooseBufferSize(170,
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 6, 0)));   // Share of 136 MB
+            // A count below one is treated as one
+            Assert.AreEqual(SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 0),
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 0, 0));
+
+            // Reserving and releasing changes the shared total by exactly the buffers granted, measured from
+            // whatever imports earlier in this process still hold
             int concurrentImportsAtStart = SpillBufferBudget.ConcurrentImports;
             long reservedAtStart = SpillBufferBudget.ReservedBytes;
-            Assert.AreEqual(0, reservedAtStart, "No import should be holding spill buffers while this test runs");
             try
             {
-                // Imports running together each get an equal share of the budget, so the last to reserve
-                // gets the same size as the first
+                SpillBufferBudget.ConcurrentImports = 0;
+                Assert.AreEqual(1, SpillBufferBudget.ConcurrentImports);
                 SpillBufferBudget.ConcurrentImports = 4;
-                long availableMemory = 16 * GIBIBYTE;   // Budget of 5% is 819 MB, a share of 204 MB
-                int[] shares = new int[4];
-                for (int i = 0; i < shares.Length; i++)
-                    shares[i] = SpillBufferBudget.Reserve(170, availableMemory);
+                // So much memory that the budget is not a limit
+                int granted = SpillBufferBudget.Reserve(170, 1024 * GIBIBYTE);
                 try
                 {
-                    foreach (var size in shares)
-                        Assert.AreEqual(max, size);
-                    Assert.AreEqual(4 * 170L * max, SpillBufferBudget.ReservedBytes);
-                    // An import beyond the expected count gets what remains, 139 MB
-                    int extra = SpillBufferBudget.Reserve(170, availableMemory);
-                    Assert.AreEqual(max / 2, extra);
-                    // Once too little remains, the floor is still granted
-                    int floor = SpillBufferBudget.Reserve(1021, availableMemory);
-                    Assert.AreEqual(min, floor);
-                    SpillBufferBudget.Release(170, extra);
-                    SpillBufferBudget.Release(1021, floor);
+                    Assert.AreEqual(max, granted);
+                    Assert.AreEqual(reservedAtStart + 170L * granted, SpillBufferBudget.ReservedBytes);
                 }
                 finally
                 {
-                    foreach (var size in shares)
-                        SpillBufferBudget.Release(170, size);
+                    SpillBufferBudget.Release(170, granted);
                 }
-                Assert.AreEqual(0, SpillBufferBudget.ReservedBytes);
-
-                // A share smaller than one megabyte per spill file halves the size
-                SpillBufferBudget.ConcurrentImports = 6;   // Share of 136 MB
-                int smaller = SpillBufferBudget.Reserve(170, availableMemory);
-                SpillBufferBudget.Release(170, smaller);
-                Assert.AreEqual(max / 2, smaller);
-
-                // A count below one is treated as one
-                SpillBufferBudget.ConcurrentImports = 0;
-                Assert.AreEqual(1, SpillBufferBudget.ConcurrentImports);
+                Assert.AreEqual(reservedAtStart, SpillBufferBudget.ReservedBytes);
             }
             finally
             {
                 SpillBufferBudget.ConcurrentImports = concurrentImportsAtStart;
             }
-            Assert.AreEqual(0, SpillBufferBudget.ReservedBytes);
         }
     }
 }

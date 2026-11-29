@@ -577,12 +577,21 @@ namespace pwiz.Skyline.Model.Results
         {
             lock (_lock)
             {
-                long totalBudgetBytes = (long) (availableMemoryBytes * FREE_MEMORY_FRACTION);
-                long budgetBytes = Math.Min(totalBudgetBytes / _concurrentImports, totalBudgetBytes - _reservedBytes);
+                long budgetBytes = GetBudgetBytes(availableMemoryBytes, _concurrentImports, _reservedBytes);
                 int bufferSize = ChooseBufferSize(spillFileCount, budgetBytes);
                 _reservedBytes += (long) bufferSize * spillFileCount;
                 return bufferSize;
             }
+        }
+
+        /// <summary>
+        /// Returns the memory one import may reserve: its equal share of the budget, or what remains of the
+        /// budget if that is less.
+        /// </summary>
+        public static long GetBudgetBytes(long availableMemoryBytes, int concurrentImports, long reservedBytes)
+        {
+            long totalBudgetBytes = (long) (availableMemoryBytes * FREE_MEMORY_FRACTION);
+            return Math.Min(totalBudgetBytes / Math.Max(1, concurrentImports), totalBudgetBytes - reservedBytes);
         }
 
         public static void Release(int spillFileCount, int bufferSize)
