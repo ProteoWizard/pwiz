@@ -102,7 +102,7 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(25, arguments.Count);
+            Assert.AreEqual(26, arguments.Count);
             var withoutValue = new[]
             {
                 Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,
@@ -253,6 +253,13 @@ namespace pwiz.Quasar.Test
                 Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"1", Program.ARG_POST_GROUPS, @"apex").PostGroups.Rule);
             foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
                 AssertInvalidValue(Program.ARG_POST_GROUP_QUANTILE, value);
+
+            // The precursor copies: on by default, off lists the candidates in the clusters' own spectra.
+            Assert.IsTrue(Parse(Program.ARG_INPUT, INPUT).PrecursorCopies);
+            Assert.IsTrue(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON).PrecursorCopies);
+            Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_OFF).PrecursorCopies);
+            foreach (string value in new[] { @"true", @"OFF", @"" })
+                AssertInvalidValue(Program.ARG_PRECURSOR_COPIES, value);
         }
 
         /// <summary>Osprey's blib means --features unassigned, unless --features all says otherwise; unassigned needs the blib.</summary>

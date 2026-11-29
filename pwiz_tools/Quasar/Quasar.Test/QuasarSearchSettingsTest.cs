@@ -171,6 +171,16 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(scorer.WideWindow);
             Assert.IsTrue(scorer.AnnotateMatches);
             Assert.AreEqual(ScoreType.OpenMSHyperScore, scorer.ScoreType);
+            Assert.IsFalse(scorer.AllPrecursors);
+            Assert.IsNull(scorer.CandidatePrecursorTol);
+
+            // Quasar Search's: every precursor searched, those of known charge within their own tolerance.
+            var all = SearchSettings.Parse(BASE_CONFIG.Replace(@"""database""",
+                @"""all_precursors"": true, ""candidate_precursor_tol"": {""ppm"": [-10, 10]}, ""database"""));
+            Assert.IsTrue(all.AllPrecursors);
+            var allScorer = all.CreateScorer(null);
+            Assert.IsTrue(allScorer.AllPrecursors);
+            Assert.AreEqual(Tolerance.Ppm(-10.0f, 10.0f), allScorer.CandidatePrecursorTol);
 
             var processor = settings.CreateSpectrumProcessor();
             Assert.AreEqual(77, processor.TakeTopN);
@@ -256,6 +266,9 @@ namespace pwiz.Quasar.Test
             AssertInvalidValue(@"fragment_tol", @"{""ppm"": ""x""}", @"fragment_tol", @"""x""");
             // An m/z tolerance is Quasar Search's, for fragments only (Sage rejects it for both).
             AssertRejected(With(@"precursor_tol", @"{""mz"": [-0.5, 0.5]}"), QuasarSearchResources.Config_MzPrecursorTolerance);
+            AssertRejected(With(@"candidate_precursor_tol", @"{""mz"": [-0.5, 0.5]}"), QuasarSearchResources.Config_MzPrecursorTolerance);
+            AssertInvalidValue(@"candidate_precursor_tol", @"[-10, 10]");
+            AssertInvalidValue(@"all_precursors", @"1");
         }
 
         private static void RejectedDatabaseValues()

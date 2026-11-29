@@ -88,6 +88,10 @@ namespace pwiz.Quasar.Search
                     case @"report_psms": settings.ReportPsms = SageJson.ReadCount(value, key); break;
                     case @"chimera": settings.Chimera = SageJson.ReadBool(value, key); break;
                     case @"wide_window": settings.WideWindow = SageJson.ReadBool(value, key); break;
+                    case @"all_precursors": settings.AllPrecursors = SageJson.ReadBool(value, key); break;
+                    case @"candidate_precursor_tol":
+                        settings.CandidatePrecursorTol = SageJson.ReadTolerance(value, key);
+                        break;
                     case @"min_peaks": settings.MinPeaks = SageJson.ReadCount(value, key); break;
                     case @"max_peaks": settings.MaxPeaks = SageJson.ReadCount(value, key); break;
                     case @"max_fragment_charge": settings.MaxFragmentCharge = SageJson.ReadInteger(value, key, 0, byte.MaxValue); break;
@@ -128,7 +132,7 @@ namespace pwiz.Quasar.Search
                 throw new SageConfigException(string.Format(QuasarSearchResources.Config_MissingKey, @"precursor_tol"));
             if (!hasFragmentTol)
                 throw new SageConfigException(string.Format(QuasarSearchResources.Config_MissingKey, @"fragment_tol"));
-            if (settings.PrecursorTol.Unit == ToleranceUnit.mz)
+            if (settings.PrecursorTol.Unit == ToleranceUnit.mz || settings.CandidatePrecursorTol?.Unit == ToleranceUnit.mz)
                 throw new SageConfigException(QuasarSearchResources.Config_MzPrecursorTolerance);
             return settings;
         }
@@ -147,6 +151,18 @@ namespace pwiz.Quasar.Search
         public int ReportPsms { get; set; }
         public bool Chimera { get; set; }
         public bool WideWindow { get; set; }
+
+        /// <summary>
+        /// all_precursors (not in Sage): search every precursor of a spectrum, each one of known charge
+        /// narrowly at that charge (<see cref="Scorer.AllPrecursors"/>).
+        /// </summary>
+        public bool AllPrecursors { get; set; }
+
+        /// <summary>
+        /// candidate_precursor_tol (not in Sage): with <see cref="AllPrecursors"/>, the tolerance for a
+        /// precursor of known charge; null for <see cref="PrecursorTol"/>.
+        /// </summary>
+        public Tolerance? CandidatePrecursorTol { get; set; }
 
         /// <summary>Spectra with fewer peaks (after processing) are not searched.</summary>
         public int MinPeaks { get; set; }
@@ -190,6 +206,8 @@ namespace pwiz.Quasar.Search
                 Chimera = Chimera,
                 ReportPsms = ReportPsms,
                 WideWindow = WideWindow,
+                AllPrecursors = AllPrecursors,
+                CandidatePrecursorTol = CandidatePrecursorTol,
                 AnnotateMatches = AnnotateMatches,
                 ScoreType = ScoreType
             };

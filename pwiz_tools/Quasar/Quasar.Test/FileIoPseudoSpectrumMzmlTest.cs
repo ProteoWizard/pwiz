@@ -62,7 +62,12 @@ namespace pwiz.Quasar.Test
                 // Another window, one peak.
                 new PseudoSpectrum(@"run=r window=13 cluster=1", 33.0625, 675.0, 12.5, 12.5,
                     new[] { new PrecursorCandidate(676.34, 4, 1) }, new[] { 431.2 }, new[] { 1e6 },
-                    UserParams(32.9, 33.3, 33.05, 0.05, 0.02, 1, 1, 0))
+                    UserParams(32.9, 33.3, 33.05, 0.05, 0.02, 1, 1, 0)),
+                // Without copies (--precursor-copies off): the window, then every candidate.
+                new PseudoSpectrum(@"run=r window=13 cluster=2", 33.5, 675.0, 12.5, 12.5,
+                    new[] { new PrecursorCandidate(672.8, 2, 1), new PrecursorCandidate(680.01, 3, 2) },
+                    new[] { 250.5, 812.4 }, new[] { 7.0, 3.5 },
+                    UserParams(33.4, 33.6, 33.5, 0.03, 0.01, 2, 2, 0), true)
             };
 
             using var dir = new FileIoTempDir();
@@ -77,6 +82,45 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(spectra.Length, list.Count);
             for (int i = 0; i < spectra.Length; i++)
                 AssertSpectrum(spectra[i], i, list.GetSpectrum(i, true));
+            AssertSearchPrecursors(spectra, SageMzml.Read(path));
+        }
+
+        /// <summary>
+        /// What Quasar Search reads as each spectrum's precursors: the isolation window (its target, no
+        /// charge or tier) where the file gives it, then each candidate's m/z, charge (when known) and tier.
+        /// </summary>
+        private static void AssertSearchPrecursors(PseudoSpectrum[] expected, List<Search.RawSpectrum> actual)
+        {
+            Assert.AreEqual(expected.Length, actual.Count);
+            for (int i = 0; i < expected.Length; i++)
+            {
+                var spectrum = expected[i];
+                int offset = WindowPrecursors(spectrum);
+                var precursors = actual[i].Precursors;
+                Assert.AreEqual(offset + spectrum.Precursors.Count, precursors.Count, spectrum.NativeId);
+                if (offset == 1)
+                {
+                    Assert.AreEqual((float)spectrum.IsolationTarget, precursors[0].Mz, spectrum.NativeId);
+                    Assert.IsNull(precursors[0].Charge, spectrum.NativeId);
+                    Assert.IsNull(precursors[0].Tier, spectrum.NativeId);
+                }
+
+                for (int p = 0; p < spectrum.Precursors.Count; p++)
+                {
+                    var candidate = spectrum.Precursors[p];
+                    var precursor = precursors[offset + p];
+                    Assert.AreEqual((float)candidate.Mz, precursor.Mz, spectrum.NativeId);
+                    int? charge = candidate.Charge > 0 ? candidate.Charge : null;
+                    Assert.AreEqual(charge, precursor.Charge, spectrum.NativeId);
+                    Assert.AreEqual(candidate.Tier, precursor.Tier, spectrum.NativeId);
+                }
+            }
+        }
+
+        /// <summary>1 when the spectrum's first precursor is the isolation window alone, else 0.</summary>
+        private static int WindowPrecursors(PseudoSpectrum spectrum)
+        {
+            return spectrum.WindowPrecursor || spectrum.Precursors.Count == 0 ? 1 : 0;
         }
 
         /// <summary>The userParams the pipeline writes for a cluster, in its order.</summary>
@@ -119,8 +163,10 @@ namespace pwiz.Quasar.Test
             Assert.IsFalse(startTime.IsEmpty, expected.NativeId);
             Assert.AreEqual(expected.RetentionTime, startTime.TimeInSeconds() / 60.0, 1e-9);
 
-            // One precursor per candidate, or one for the isolation window when there is none.
-            int precursorCount = Math.Max(1, expected.Precursors.Count);
+            // One precursor per candidate, after one for the isolation window when there is none or the
+            // spectrum lists its candidates.
+            int offset = WindowPrecursors(expected);
+            int precursorCount = offset + expected.Precursors.Count;
             Assert.AreEqual(precursorCount, actual.Precursors.Count, expected.NativeId);
             for (int p = 0; p < precursorCount; p++)
             {
@@ -129,13 +175,13 @@ namespace pwiz.Quasar.Test
                 Assert.AreEqual(expected.IsolationTarget, window.CvParam(CVID.MS_isolation_window_target_m_z).ValueAs<double>());
                 Assert.AreEqual(expected.IsolationLowerOffset, window.CvParam(CVID.MS_isolation_window_lower_offset).ValueAs<double>());
                 Assert.AreEqual(expected.IsolationUpperOffset, window.CvParam(CVID.MS_isolation_window_upper_offset).ValueAs<double>());
-                if (expected.Precursors.Count == 0)
+                if (p < offset)
                 {
                     Assert.AreEqual(0, precursor.SelectedIons.Count, expected.NativeId);
                     continue;
                 }
 
-                var candidate = expected.Precursors[p];
+                var candidate = expected.Precursors[p - offset];
                 Assert.AreEqual(1, precursor.SelectedIons.Count, expected.NativeId);
                 var ion = precursor.SelectedIons[0];
                 Assert.AreEqual(candidate.Mz, ion.CvParam(CVID.MS_selected_ion_m_z).ValueAs<double>());

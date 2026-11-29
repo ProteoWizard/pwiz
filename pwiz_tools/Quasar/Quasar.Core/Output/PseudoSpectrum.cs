@@ -52,7 +52,8 @@ namespace pwiz.Quasar.Core.Output
     {
         public PseudoSpectrum(string nativeId, double retentionTime, double isolationTarget,
             double isolationLowerOffset, double isolationUpperOffset, IReadOnlyList<PrecursorCandidate> precursors,
-            double[] mzs, double[] intensities, IReadOnlyList<KeyValuePair<string, double>> userParams)
+            double[] mzs, double[] intensities, IReadOnlyList<KeyValuePair<string, double>> userParams,
+            bool windowPrecursor = false)
         {
             if (mzs.Length != intensities.Length)
                 throw new ArgumentException($@"{mzs.Length} m/z values for {intensities.Length} intensities");
@@ -65,6 +66,7 @@ namespace pwiz.Quasar.Core.Output
             Mzs = mzs;
             Intensities = intensities;
             UserParams = userParams;
+            WindowPrecursor = windowPrecursor;
         }
 
         /// <summary>Stable spectrum id: <c>run=&lt;stem&gt; window=&lt;n&gt; cluster=&lt;k&gt;</c>.</summary>
@@ -79,6 +81,13 @@ namespace pwiz.Quasar.Core.Output
 
         /// <summary>Precursor candidates, tier 1 first; empty for a tier 3 cluster.</summary>
         public IReadOnlyList<PrecursorCandidate> Precursors { get; }
+
+        /// <summary>
+        /// Whether the mzML gives a precursor with only the isolation window before the candidates, so
+        /// a search that reads the first precursor searches the window, as it does for a spectrum
+        /// without candidates; false for a copy that carries one candidate.
+        /// </summary>
+        public bool WindowPrecursor { get; }
 
         public double[] Mzs { get; }
         public double[] Intensities { get; }

@@ -126,6 +126,14 @@ namespace pwiz.Quasar
         /// clusters' own (<see cref="ClusterGrouper"/>); off by default.
         /// </summary>
         public PostGroupSettings PostGroups { get; } = new PostGroupSettings();
+
+        /// <summary>
+        /// Write each precursor candidate as its own copy of the cluster's spectrum to a second mzML
+        /// (<see cref="QuasarPipeline.PrecursorPath"/>), for searches that read only a spectrum's first
+        /// precursor (the default); off, list every candidate in the cluster's own spectrum after a
+        /// precursor with only the isolation window, for Quasar Search's all_precursors, and write no copies.
+        /// </summary>
+        public bool PrecursorCopies { get; set; } = true;
     }
 
     /// <summary>
@@ -134,7 +142,9 @@ namespace pwiz.Quasar
     /// pseudo-spectrum per accepted cluster to mzML, searched with the isolation window as the
     /// precursor tolerance. Clusters with precursor candidates (tiers 1 and 2) are also written,
     /// one copy per candidate, to a second mzML (<see cref="PrecursorPath"/>) for a search with a
-    /// narrow precursor tolerance: Sage reads only a spectrum's first precursor.
+    /// narrow precursor tolerance: Sage reads only a spectrum's first precursor. Without the copies
+    /// (<see cref="PipelineSettings.PrecursorCopies"/> off) the candidates are listed in the cluster's
+    /// own spectrum, after the isolation window, for Quasar Search to search every precursor in one pass.
     /// </summary>
     public sealed class QuasarPipeline
     {
@@ -296,7 +306,15 @@ namespace pwiz.Quasar
                     foreach (var cluster in result.Clusters.Where(c => c.IsAccepted))
                     {
                         var bounds = Boundaries(rt, cluster);
-                        var spectrum = ToPseudoSpectrum(stem, window, bounds, cluster, null, null);
+                        var tier1 = unit
+                            ? null
+                            : PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Noise, ms1Traces, low, high, clusterer, clusterSettings);
+                        var tier2 = unit ? null : PrecursorFinder.UnfragmentedInMs2(cluster, low, high);
+                        // Without the copies, the cluster's own spectrum lists its candidates after the window.
+                        var listed = unit || _settings.PrecursorCopies
+                            ? null
+                            : tier1.Concat(tier2.Select(t => t.Candidate)).ToList();
+                        var spectrum = ToPseudoSpectrum(stem, window, bounds, cluster, null, null, listed);
                         spectra.Add((window.Index, 0, cluster.Template.Id, spectrum));
                         rows.AddRange(MemberRows(window.Index, cluster, spectrum.NativeId, bounds));
                         accepted.Add(cluster);
@@ -306,22 +324,22 @@ namespace pwiz.Quasar
                             continue;
 
                         // Sage reads only a spectrum's first precursor, so each candidate gets its own
-                        // copy of the cluster (spec, Phase 1).
-                        var tier1 = PrecursorFinder.FromMs1(cluster, ms1Rt, ms1Noise, ms1Traces, low, high, clusterer,
-                            clusterSettings);
-                        var tier2 = PrecursorFinder.UnfragmentedInMs2(cluster, low, high);
+                        // copy of the cluster (spec, Phase 1), unless the cluster's spectrum lists them.
                         int order = 0;
-                        foreach (var candidate in tier1)
+                        if (_settings.PrecursorCopies)
                         {
-                            precursorSpectra.Add((window.Index, 0, cluster.Template.Id, order++,
-                                ToPseudoSpectrum(stem, window, bounds, cluster, candidate, null)));
+                            foreach (var candidate in tier1)
+                            {
+                                precursorSpectra.Add((window.Index, 0, cluster.Template.Id, order++,
+                                    ToPseudoSpectrum(stem, window, bounds, cluster, candidate, null)));
+                            }
+                            foreach (var (member, candidate) in tier2)
+                            {
+                                precursorSpectra.Add((window.Index, 0, cluster.Template.Id, order++,
+                                    ToPseudoSpectrum(stem, window, bounds, cluster, candidate, member)));
+                            }
                         }
-                        foreach (var (member, candidate) in tier2)
-                        {
-                            precursorSpectra.Add((window.Index, 0, cluster.Template.Id, order++,
-                                ToPseudoSpectrum(stem, window, bounds, cluster, candidate, member)));
-                        }
-                        if (order > 0)
+                        if (tier1.Count + tier2.Count > 0)
                             Interlocked.Increment(ref clustersWithCandidate);
                         Interlocked.Add(ref tier1Count, tier1.Count);
                         Interlocked.Add(ref tier2Count, tier2.Count);
@@ -342,19 +360,24 @@ namespace pwiz.Quasar
                         foreach (var group in grouper.Group(rt, accepted, acceptedBounds))
                         {
                             var groupBounds = GroupBoundaries(group, boundsOf);
-                            var spectrum = ToGroupSpectrum(stem, window, groupBounds, group, null, null);
+                            var groupCandidates = GroupCandidates(group, candidates);
+                            var listed = _settings.PrecursorCopies ? null : groupCandidates.Select(c => c.Candidate).ToList();
+                            var spectrum = ToGroupSpectrum(stem, window, groupBounds, group, null, null, listed);
                             spectra.Add((window.Index, 1, group.Lead.Template.Id, spectrum));
                             groupStats.Add((group.Parts.Count, spectrum.Mzs.Length));
                             foreach (var part in group.Parts)
                                 rows.AddRange(MemberRows(window.Index, part, spectrum.NativeId, boundsOf[part]));
-                            int order = 0;
-                            foreach (var (candidate, member) in GroupCandidates(group, candidates))
+                            if (_settings.PrecursorCopies)
                             {
-                                precursorSpectra.Add((window.Index, 1, group.Lead.Template.Id, order++,
-                                    ToGroupSpectrum(stem, window, groupBounds, group, candidate, member)));
+                                int order = 0;
+                                foreach (var (candidate, member) in groupCandidates)
+                                {
+                                    precursorSpectra.Add((window.Index, 1, group.Lead.Template.Id, order++,
+                                        ToGroupSpectrum(stem, window, groupBounds, group, candidate, member)));
+                                }
                             }
 
-                            Interlocked.Add(ref groupPrecursorCount, order);
+                            Interlocked.Add(ref groupPrecursorCount, groupCandidates.Count);
                         }
 
                         if (!double.IsNaN(grouper.Threshold))
@@ -377,7 +400,13 @@ namespace pwiz.Quasar
                 LogGroups(groupStats.ToList(), groupThresholds.ToList(), groupPrecursorCount, ordered.Count);
             PseudoSpectrumMzmlWriter.Write(_settings.OutputPath, ordered, _settings.InputPath, Program.Version,
                 _settings.CommandLine ?? string.Empty);
-            if (!_settings.TracesOnly)
+            if (!_settings.TracesOnly && !_settings.PrecursorCopies)
+            {
+                Log(QuasarResources.Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__,
+                    ordered.Sum(s => s.Precursors.Count), ordered.Count(s => s.Precursors.Count > 0), clustersWithCandidate,
+                    spectra.Count(s => s.Kind == 0), tier1Count, tier2Count);
+            }
+            else if (!_settings.TracesOnly)
             {
                 var withPrecursors = precursorSpectra.OrderBy(s => s.Window).ThenBy(s => s.Kind).ThenBy(s => s.Template).ThenBy(s => s.Order)
                     .Select(s => s.Spectrum).ToList();
@@ -546,10 +575,13 @@ namespace pwiz.Quasar
         /// <summary>
         /// One accepted cluster as a pseudo-spectrum (spec Stages 3e and 4): its members' apex rates in
         /// ions per second (<see cref="ClusterMember.ApexRate"/>) at their m/z, with boundaries from the median CWT
-        /// of the members near the template's apex.
+        /// of the members near the template's apex. A copy for one <paramref name="candidate"/> has it as its
+        /// precursor; with <paramref name="listed"/> instead, the spectrum lists those candidates after a precursor
+        /// with only the isolation window (<see cref="PipelineSettings.PrecursorCopies"/> off).
         /// </summary>
         internal static PseudoSpectrum ToPseudoSpectrum(string stem, WindowScans window, (double Start, double End) bounds,
-            Cluster cluster, PrecursorCandidate candidate, ClusterMember precursorMember)
+            Cluster cluster, PrecursorCandidate candidate, ClusterMember precursorMember,
+            IReadOnlyList<PrecursorCandidate> listed = null)
         {
             var shape = cluster.Template.Shape;
             var (start, end) = bounds;
@@ -569,7 +601,7 @@ namespace pwiz.Quasar
             };
             string id = string.Format(System.Globalization.CultureInfo.InvariantCulture, @"run={0} window={1} cluster={2}",
                 stem, window.Index, cluster.Template.Id);
-            var precursors = new List<PrecursorCandidate>();
+            var precursors = new List<PrecursorCandidate>(listed ?? Array.Empty<PrecursorCandidate>());
             if (candidate != null)
             {
                 id = CandidateId(id, candidate);
@@ -578,7 +610,7 @@ namespace pwiz.Quasar
 
             return new PseudoSpectrum(id, shape.Mode, window.Target, window.LowerOffset, window.UpperOffset,
                 precursors, members.Select(m => m.Trace.Mz).ToArray(),
-                members.Select(m => m.ApexRate(shape)).ToArray(), userParams);
+                members.Select(m => m.ApexRate(shape)).ToArray(), userParams, listed != null);
         }
 
         /// <summary>
@@ -587,10 +619,12 @@ namespace pwiz.Quasar
         /// lead's apex, with the parts' cluster ids as userParams <c>part_1</c> (the lead), <c>part_2</c>, ... and their
         /// number as <c>n_parts</c>. Its id names the window and
         /// the lead: <c>run=&lt;stem&gt; window=&lt;n&gt; group=&lt;lead cluster&gt;</c>. With a tier 2
-        /// <paramref name="candidate"/>, its <paramref name="precursorMember"/>'s trace is left out.
+        /// <paramref name="candidate"/>, its <paramref name="precursorMember"/>'s trace is left out. With
+        /// <paramref name="listed"/>, the candidates follow the isolation window as in <see cref="ToPseudoSpectrum"/>.
         /// </summary>
         internal static PseudoSpectrum ToGroupSpectrum(string stem, WindowScans window, (double Start, double End) bounds,
-            ClusterGroup group, PrecursorCandidate candidate, ClusterMember precursorMember)
+            ClusterGroup group, PrecursorCandidate candidate, ClusterMember precursorMember,
+            IReadOnlyList<PrecursorCandidate> listed = null)
         {
             var shape = group.Lead.Template.Shape;
             var (mzs, rates, partCounts) = group.Union(precursorMember?.Trace.Id);
@@ -610,7 +644,7 @@ namespace pwiz.Quasar
             };
             userParams.AddRange(group.Parts.Select((p, k) => new KeyValuePair<string, double>(PartParam(k), p.Template.Id)));
             string id = GroupId(stem, window.Index, group.Lead.Template.Id);
-            var precursors = new List<PrecursorCandidate>();
+            var precursors = new List<PrecursorCandidate>(listed ?? Array.Empty<PrecursorCandidate>());
             if (candidate != null)
             {
                 id = CandidateId(id, candidate);
@@ -618,7 +652,7 @@ namespace pwiz.Quasar
             }
 
             return new PseudoSpectrum(id, shape.Mode, window.Target, window.LowerOffset, window.UpperOffset,
-                precursors, mzs, rates, userParams);
+                precursors, mzs, rates, userParams, listed != null);
         }
 
         /// <summary>The userParam naming the cluster id of a group spectrum's part <paramref name="index"/> (0 for the lead): part_1, part_2, ...</summary>

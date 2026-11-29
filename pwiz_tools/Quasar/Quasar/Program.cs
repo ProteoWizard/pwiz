@@ -61,6 +61,9 @@ namespace pwiz.Quasar
         internal const string ARG_POST_GROUP_FORM = @"--post-group-form";
         internal const string ARG_POST_GROUP_WIDTH = @"--post-group-width";
         internal const string ARG_POST_GROUP_QUANTILE = @"--post-group-quantile";
+        internal const string ARG_PRECURSOR_COPIES = @"--precursor-copies";
+        internal const string VALUE_ON = @"on";
+        internal const string VALUE_OFF = @"off";
         internal const string FEATURES_ALL = @"all";
         internal const string FEATURES_UNASSIGNED = @"unassigned";
 
@@ -78,7 +81,7 @@ namespace pwiz.Quasar
             ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
             ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION,
             ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE, ARG_POST_GROUPS,
-            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE
+            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE, ARG_PRECURSOR_COPIES
         };
 
         public static int Main(string[] args)
@@ -247,6 +250,10 @@ namespace pwiz.Quasar
                                 groupQuantile > 0.0 && groupQuantile <= 1.0;
                         settings.PostGroups.NullQuantile = groupQuantile;
                         TurnOnPostGroups(settings, PostGroupRule.coelution);
+                        break;
+                    case ARG_PRECURSOR_COPIES:
+                        valid = value == VALUE_ON || value == VALUE_OFF;
+                        settings.PrecursorCopies = value == VALUE_ON;
                         break;
                 }
 

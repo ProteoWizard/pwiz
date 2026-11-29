@@ -88,6 +88,15 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Listed {0} precursor candidates in {1} pseudo-spectra: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2)..
+        /// </summary>
+        public static string Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__ {
+            get {
+                return ResourceManager.GetString("Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to MS1: {0} scans for the precursor tiers ({1:F0} s)..
         /// </summary>
         public static string Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__ {

@@ -211,13 +211,7 @@ namespace pwiz.Quasar.Test
         /// </summary>
         private static void CandidatesOfWideWindowPseudoSpectra()
         {
-            var settings = SearchSettings.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"tryptic-wide.json"));
-            settings.Database.Fasta = SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.fasta");
-            var parameters = settings.Database.MakeParameters();
-            var processor = settings.CreateSpectrumProcessor();
-            var spectra = SageMzml.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.mzML"))
-                .Where(s => s.MsLevel != 1).Select(processor.Process).Where(settings.IsSearchable).ToList();
-            var db = parameters.Build(Fasta.Read(parameters.Fasta, parameters.DecoyTag, parameters.GenerateDecoys));
+            var spectra = ReadPseudoSpectra(out var settings, out var db);
             var scorer = settings.CreateScorer(db);
             Assert.IsTrue(scorer.Chimera);
             Assert.IsTrue(scorer.WideWindow);
@@ -269,6 +263,164 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(55, cappedAtFiveCount);
             Assert.AreEqual(220, lenientCount);
             Assert.AreEqual(262, lenientUncappedCount);
+        }
+
+        /// <summary>
+        /// <see cref="Scorer.AllPrecursors"/>: a spectrum with the isolation window and precursors P1..Pn
+        /// gives exactly the union of the searches of its copies (the window alone searched wide, each Pi
+        /// alone searched narrowly at its charge), every feature the same and each PSM with the index of
+        /// its precursor, for chimeric, standard and all-candidate scoring and both prefilters; with the
+        /// window alone it is the search without the switch. On the 14 Quasar pseudo-spectra of
+        /// <see cref="CandidatesOfWideWindowPseudoSpectra"/>, with candidates at the masses of each one's
+        /// first chimeric PSMs (targets and decoys), the first again at another tier, and one at an
+        /// arbitrary m/z; the narrow search of a candidate made from a PSM finds that PSM's peptide.
+        /// </summary>
+        [TestMethod]
+        public void TestAllPrecursorsIsTheUnionOfCopies()
+        {
+            var spectra = ReadPseudoSpectra(out var settings, out var db);
+            var narrowTol = Tolerance.Ppm(-10.0f, 10.0f);
+            var wide = settings.CreateScorer(db);
+            var all = settings.CreateScorer(db);
+            all.AllPrecursors = true;
+            all.CandidatePrecursorTol = narrowTol;
+            var narrow = settings.CreateScorer(db);
+            narrow.WideWindow = false;
+            narrow.PrecursorTol = narrowTol;
+            var scorers = new[] { wide, all, narrow };
+
+            int candidateCount = 0, narrowPsms = 0, narrowCandidates = 0;
+            foreach (var spectrum in spectra)
+            {
+                var window = spectrum.Precursors.Single();
+                Assert.IsNull(window.Charge, spectrum.Id);
+                var multi = spectrum.Clone();
+                multi.Precursors = new List<Precursor> { window };
+                var fromPsms = CandidatesFromPsms(wide.Score(spectrum), window);
+                multi.Precursors.AddRange(fromPsms);
+                multi.Precursors.Add(new Precursor { Mz = window.Mz + 0.123f, Charge = 3, Tier = 2 });
+                candidateCount += multi.Precursors.Count - 1;
+
+                foreach (bool chimera in new[] { true, false })
+                {
+                    foreach (var scorer in scorers)
+                        scorer.Chimera = chimera;
+                    narrowPsms += AssertUnionOfCopies(multi, all.Score, wide.Score, narrow.Score);
+                    CollectionAssert.AreEqual(FeatureTexts(wide.Score(spectrum)), FeatureTexts(all.Score(spectrum)), spectrum.Id);
+                }
+
+                foreach (var scorer in scorers)
+                    scorer.Chimera = true;
+
+                narrowCandidates += AssertUnionOfCopies(multi, all.ScoreAllCandidates, wide.ScoreAllCandidates,
+                    narrow.ScoreAllCandidates);
+                var candidates = all.ScoreAllCandidates(multi);
+                for (int i = 0; i < fromPsms.Count; i++)
+                {
+                    int index = i + 1;
+                    var candidate = fromPsms[i];
+                    Assert.IsTrue(candidates.Any(c => c.PrecursorIndex == index && c.Charge == candidate.Charge &&
+                                                      Math.Abs(c.CalcMass / c.Charge + Mass.PROTON - candidate.Mz) < 1e-3), spectrum.Id);
+                }
+
+                foreach (bool lowMemory in new[] { true, false })
+                {
+                    var expected = new bool[db.Peptides.Length];
+                    for (int i = 0; i < multi.Precursors.Count; i++)
+                        (i == 0 ? wide : narrow).QuickScore(CopyWith(multi, i), lowMemory, expected);
+                    var actual = new bool[db.Peptides.Length];
+                    all.QuickScore(multi, lowMemory, actual);
+                    CollectionAssert.AreEqual(expected, actual, spectrum.Id);
+                }
+            }
+
+            Assert.AreEqual(14, spectra.Count);
+            Assert.AreEqual(74, candidateCount);
+            // Over the chimeric and the standard search.
+            Assert.AreEqual(138, narrowPsms);
+            Assert.AreEqual(71, narrowCandidates);
+        }
+
+        /// <summary>
+        /// Asserts that <paramref name="all"/> on <paramref name="multi"/> gives the PSMs of
+        /// <paramref name="wide"/> on a copy with its first precursor alone followed by those of
+        /// <paramref name="narrow"/> on a copy with each other precursor alone, and returns how many
+        /// came from the other precursors.
+        /// </summary>
+        private static int AssertUnionOfCopies(ProcessedSpectrum multi, Func<ProcessedSpectrum, List<Feature>> all,
+            Func<ProcessedSpectrum, List<Feature>> wide, Func<ProcessedSpectrum, List<Feature>> narrow)
+        {
+            var expected = new List<string>();
+            int fromCandidates = 0;
+            for (int i = 0; i < multi.Precursors.Count; i++)
+            {
+                var copyFeatures = (i == 0 ? wide : narrow)(CopyWith(multi, i));
+                Assert.IsTrue(copyFeatures.All(f => f.PrecursorIndex == 0), multi.Id);
+                expected.AddRange(copyFeatures.Select(f => FeatureText(f, i)));
+                if (i > 0)
+                    fromCandidates += copyFeatures.Count;
+            }
+
+            CollectionAssert.AreEqual(expected, all(multi).Select(f => FeatureText(f, f.PrecursorIndex)).ToList(), multi.Id);
+            return fromCandidates;
+        }
+
+        /// <summary>A copy of <paramref name="spectrum"/> with its precursor <paramref name="index"/> alone.</summary>
+        private static ProcessedSpectrum CopyWith(ProcessedSpectrum spectrum, int index)
+        {
+            var copy = spectrum.Clone();
+            copy.Precursors = new List<Precursor> { spectrum.Precursors[index] };
+            return copy;
+        }
+
+        /// <summary>
+        /// Tier 1 candidates at the m/z of the first four distinct (peptide mass, charge) of the PSMs,
+        /// with the window's isolation offsets as Quasar writes them, and the first again as tier 2.
+        /// </summary>
+        private static List<Precursor> CandidatesFromPsms(List<Feature> psms, Precursor window)
+        {
+            var candidates = psms.Select(f => (f.CalcMass, f.Charge)).Distinct().Take(4)
+                .Select(c => new Precursor
+                {
+                    Mz = c.CalcMass / c.Charge + Mass.PROTON,
+                    Charge = c.Charge,
+                    Tier = 1,
+                    IsolationWindow = window.IsolationWindow
+                }).ToList();
+            if (candidates.Count > 0)
+            {
+                var first = candidates[0];
+                candidates.Add(new Precursor { Mz = first.Mz, Charge = first.Charge, Tier = 2, IsolationWindow = window.IsolationWindow });
+            }
+
+            return candidates;
+        }
+
+        private static List<string> FeatureTexts(IEnumerable<Feature> features)
+        {
+            return features.Select(f => FeatureText(f, f.PrecursorIndex)).ToList();
+        }
+
+        /// <summary>Every feature of a PSM but its scorer-wide PSM id, with <paramref name="precursorIndex"/> as its precursor.</summary>
+        private static string FeatureText(Feature feature, int precursorIndex)
+        {
+            var values = typeof(Feature).GetProperties()
+                .Where(p => p.Name != nameof(Feature.PsmId) && p.Name != nameof(Feature.PrecursorIndex))
+                .Select(p => p.Name + @"=" + Convert.ToString(p.GetValue(feature), CultureInfo.InvariantCulture));
+            return precursorIndex.ToString(CultureInfo.InvariantCulture) + @" " + string.Join(@" ", values);
+        }
+
+        /// <summary>The 14 Quasar pseudo-spectra of QuasarSearchGoldenTest, processed, with the production settings and database.</summary>
+        private static List<ProcessedSpectrum> ReadPseudoSpectra(out SearchSettings settings, out IndexedDatabase db)
+        {
+            settings = SearchSettings.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"tryptic-wide.json"));
+            settings.Database.Fasta = SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.fasta");
+            var parameters = settings.Database.MakeParameters();
+            var processor = settings.CreateSpectrumProcessor();
+            var spectra = SageMzml.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.mzML"))
+                .Where(s => s.MsLevel != 1).Select(processor.Process).Where(settings.IsSearchable).ToList();
+            db = parameters.Build(Fasta.Read(parameters.Fasta, parameters.DecoyTag, parameters.GenerateDecoys));
+            return spectra;
         }
 
         /// <summary>A scorer of the settings with its own cap on preliminary hits and minimum of matched peaks.</summary>

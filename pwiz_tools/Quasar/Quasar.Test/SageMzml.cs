@@ -47,6 +47,9 @@ namespace pwiz.Quasar.Test
     /// </summary>
     public static class SageMzml
     {
+        /// <summary>The selected ion's userParam with Quasar's precursor tier.</summary>
+        public const string TIER_PARAM = @"quasar precursor tier";
+
         public static List<RawSpectrum> Read(string path, int fileId = 0)
         {
             var spectra = new List<RawSpectrum>();
@@ -140,6 +143,10 @@ namespace pwiz.Quasar.Test
                 var mobility = ion.CvParam(CVID.MS_inverse_reduced_ion_mobility);
                 if (!mobility.IsEmpty)
                     result.InverseIonMobility = ParseFloat(mobility);
+                // Not in Sage: the tier Quasar gives each precursor candidate.
+                string tier = ion.UserParam(TIER_PARAM).Value;
+                if (!string.IsNullOrEmpty(tier))
+                    result.Tier = int.Parse(tier, CultureInfo.InvariantCulture);
             }
 
             if (result.Mz == 0.0f)

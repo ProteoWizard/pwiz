@@ -96,9 +96,51 @@ Validation), and spectra are read through pwiz-sharp.
 With `wide_window`, the precursor tolerance is the spectrum's isolation window instead of
 `precursor_tol`: for each precursor charge from `precursor_charge` low to high, the precursor mass is
 the selected m/z times the charge and the tolerance is the isolation window times the charge
-(plus and minus 2.4 Da when the spectrum has none). This is how tier 3 clusters, and the whole
-`<stem>.quasar.mzML`, are searched; the precursor-candidate copies are searched with a narrow
-tolerance from `<stem>.quasar.precursors.mzML` ([05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates)).
+(plus and minus 2.4 Da when the spectrum has none). This is how the whole `<stem>.quasar.mzML` is
+searched. The harness reads the precursor candidates (`<stem>.quasar.precursors.mzML`) only as a
+table for the tiered variant's support ([05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates));
+it does not search the copies.
+
+### Every precursor in one pass
+
+**Added 2026-11-29 (not in Sage).** Sage searches only a spectrum's first precursor. With
+`all_precursors` (`Scorer.AllPrecursors`) every precursor is searched, each as a copy of the
+spectrum with that precursor alone would be: one with a known charge (and
+`override_precursor_charge` off) at that charge only, within `candidate_precursor_tol`
+(`precursor_tol` when not given) and never as a wide window; any other (the isolation window of
+Quasar's one-file output) as Sage searches the first precursor, wide with `wide_window`. The peaks
+are processed once; each precursor's preliminary hits are found, trimmed and ranked on their own,
+so `Rank`, `DeltaNext`, `DeltaBest`, `ScoredCandidates`, `Poisson`, `ExpMass` and the precursor
+errors are those of that precursor's search, and a candidate (peptide, charge, isotope error) that
+several precursors match is fully scored once and shared (in chimeric mode, on the whole spectrum
+only). Each PSM carries `Feature.PrecursorIndex`; `Precursor.Tier` holds Quasar's tier as read.
+
+| Check | Result | Test |
+|---|---|---|
+| Union of the copies | on the 14 pseudo-spectra with the window plus 3 to 6 candidates each, the one-pass PSMs equal the window's wide search followed by each candidate copy's narrow search, every feature (all `Feature` properties but the PSM id) and in order, for chimeric, standard and all-candidate scoring and both prefilters; the window alone equals the search without the switch | `QuasarSearchScorerTest.TestAllPrecursorsIsTheUnionOfCopies` |
+| Single precursor | every golden, reference and port test unchanged | `QuasarSearch*Test` |
+| Run 55, default pseudo-spectra (2026-11-29) | one pass over the one-file mzML (150,263 spectra, 134,898 candidates): 425,999 PSMs, the two-file searches' 366,467 (window, wide) + 59,532 (copies, narrow); all 425,999 the same precursor, rank, peptide, charge and label, 424,992 the same in every feature; the other 1,007 are tier 2 candidates' and differ only in matched intensity %, because the one-file spectrum keeps the unfragmented precursor member that a tier 2 copy leaves out of its peaks | `C:\temp\quasar-runs\multiprec\compare-base-dumps.txt` |
+| Run 55, post-fit groups apex (2026-11-29) | 298,101 spectra, 525,529 candidates: one pass 3,089,505 PSMs against 1,627,823 + 1,461,699 = 3,089,522; every window and tier 1 PSM identical in every feature (3,064,256 rows); all differences are tier 2 candidates' (25,249 against 25,266 rows, 62 and 79 of them other PSMs: in group spectra the missing member changes the chimeric search) | `C:\temp\quasar-runs\multiprec\compare-nb1-dumps.txt` |
+
+The cost, on a machine shared with other searches (so wall times are rough): default pseudo-spectra,
+one pass 13.8 s reading and 21.6 s searching (5.9 GB peak) against 9.6 + 7.1 s and 18.1 + 3.3 s
+(6.1 GB); post-fit groups, 34.7 s and 225.6 s (9.6 GB peak) against 30.5 + 49.8 s and 155.3 +
+47.1 s (14.7 GB). The one-file mzML is 823 MB against 658 + 706 MB, and 2,570 MB against 1,924 +
+4,732 MB (`C:\temp\quasar-runs\multiprec\dump-*\run.log`). The harness's tiered variant searches the
+window only, so with `all_precursors` it keeps precursor 0's PSMs: on the default pseudo-spectra its
+tables (tiered, +rt, +rt+osprey) are then identical, row and feature, to the two-file run's, and so
+are the peptides at 1%: default pseudo-spectra 32,223 / 38,659 / 39,613 in both; post-fit groups
+37,527 / 43,953 / 45,863 in both (`C:\temp\quasar-runs\multiprec\compare-base-entries-full.txt`,
+`compare-nb1-entries.txt`, `search-base-*\run.log`, `search-nb1-onefile\run.log` against
+`C:\temp\quasar-runs\postgroup\nb1\search.log`). Back to back on the default pseudo-spectra the whole
+harness run took 9.3 min one-file against 9.2 min two-file (peak working set 21.0 and 21.2 GB). The narrow PSMs it drops are 59,532,
+25,159 of them a (peptide, charge) the window's PSMs of the spectrum lack (15,914 at rank 1): what a
+variant that uses them could add.
+
+Merging the precursors' preliminary hits into one list before the trim (one entry per candidate,
+its best preliminary score) was not done: it changes which candidates survive the trim and every
+rank-dependent feature, so the PSMs would no longer be the copies' union, and the tiered features
+could not be built to match the two-file search.
 
 ### PSM features
 

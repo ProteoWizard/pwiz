@@ -198,6 +198,19 @@ namespace pwiz.Quasar.Test
             CollectionAssert.AreEqual(new[] { anchor.Mz, centroid.Mz }, tier2.Mzs);
             CollectionAssert.AreEqual(new[] { 50.0 * height, 30.0 * height }, tier2.Intensities);
             CollectionAssert.AreEqual(UserParams(bounds, 2, 2, 1), tier2.UserParams.ToList());
+            Assert.IsFalse(tier1.WindowPrecursor);
+            Assert.IsFalse(tier2.WindowPrecursor);
+
+            // Without the copies: the cluster's own spectrum lists both candidates after the isolation window,
+            // with its own id and every member a peak.
+            var listed = QuasarPipeline.ToPseudoSpectrum(@"run", window, bounds, cluster, null, null,
+                new[] { ms1Candidate, ms2Candidate });
+            Assert.AreEqual(tier3.NativeId, listed.NativeId);
+            Assert.IsTrue(listed.WindowPrecursor);
+            CollectionAssert.AreEqual(new[] { ms1Candidate, ms2Candidate }, listed.Precursors.ToArray());
+            CollectionAssert.AreEqual(tier3.Mzs, listed.Mzs);
+            CollectionAssert.AreEqual(tier3.Intensities, listed.Intensities);
+            CollectionAssert.AreEqual(tier3.UserParams.ToList(), listed.UserParams.ToList());
         }
 
         /// <summary>

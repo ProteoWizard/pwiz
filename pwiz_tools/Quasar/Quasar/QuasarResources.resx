@@ -136,6 +136,9 @@
   <data name="Pipeline_Post_fit_groups" xml:space="preserve">
     <value>Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor spectra; co-elution threshold median {10:F3}.</value>
   </data>
+  <data name="Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__" xml:space="preserve">
+    <value>Listed {0} precursor candidates in {1} pseudo-spectra: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2).</value>
+  </data>
   <data name="Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__" xml:space="preserve">
     <value>Wrote {0} precursor spectra to {1}: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2).</value>
   </data>
@@ -168,11 +171,14 @@ Usage:
          [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
          [--template-group-linkage complete|single] [--post-groups off|apex|coelution]
          [--post-group-form neighborhood|seeded] [--post-group-width &lt;x&gt;] [--post-group-quantile &lt;q&gt;]
+         [--precursor-copies on|off]
   Quasar --version   Show the version.
   Quasar -h|--help   Show this help.
 
 Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine such as Sage, and
-the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML.
+the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML;
+--precursor-copies off writes no copies and lists every candidate in the cluster's own spectrum
+instead, after a precursor with only the isolation window (on, the default, writes the copies).
 With --osprey-blib, the precursors Osprey found in this run at 1% are known templates and only
 the signal they leave unexplained is clustered (--features unassigned); --features all clusters
 all of it.

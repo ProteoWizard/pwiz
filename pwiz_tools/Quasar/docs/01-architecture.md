@@ -57,7 +57,7 @@ Outputs, beside `-o` (default `<stem>.quasar.mzML` beside the input):
 | File | One record per | Doc |
 |---|---|---|
 | `<stem>.quasar.mzML` | accepted cluster, no precursor (searched with the isolation window) | [05](05-boundaries-areas-and-pseudo-spectra.md#the-pseudo-spectrum-mzml) |
-| `<stem>.quasar.precursors.mzML` | precursor candidate (a copy of its cluster per candidate) | [05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates) |
+| `<stem>.quasar.precursors.mzML` | precursor candidate (a copy of its cluster per candidate); not written with `--precursor-copies off`, where `<stem>.quasar.mzML` lists the candidates | [05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates) |
 | `<stem>.quasar.clusters.parquet` | cluster member | [05](05-boundaries-areas-and-pseudo-spectra.md#the-clusters-parquet) |
 | `<stem>.wNNN.traces.bin` (with `--save-traces`) | window's traces | [03](03-hardklor-features-and-traces.md) |
 

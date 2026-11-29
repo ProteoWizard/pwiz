@@ -33,7 +33,8 @@ namespace pwiz.Quasar.Core.Output
     /// read: centroided MS2 spectra with m/z as 64-bit and intensities as 32-bit floats,
     /// uncompressed, scan start time in minutes, one precursor element per candidate (each with
     /// the isolation window), and one precursor with only the isolation window for a tier 3
-    /// cluster. The spectra are few and small, so the file is written in one pass from a list.
+    /// cluster or before the candidates a spectrum lists (<see cref="PseudoSpectrum.WindowPrecursor"/>).
+    /// The spectra are few and small, so the file is written in one pass from a list.
     /// </summary>
     public static class PseudoSpectrumMzmlWriter
     {
@@ -170,9 +171,11 @@ namespace pwiz.Quasar.Core.Output
             writer.WriteEndElement(); // scan
             writer.WriteEndElement(); // scanList
 
-            var precursors = spectrum.Precursors.Count > 0
-                ? spectrum.Precursors.ToList()
-                : new List<PrecursorCandidate> { null };
+            // Null is a precursor with only the isolation window.
+            var precursors = new List<PrecursorCandidate>();
+            if (spectrum.WindowPrecursor || spectrum.Precursors.Count == 0)
+                precursors.Add(null);
+            precursors.AddRange(spectrum.Precursors);
             writer.WriteStartElement(@"precursorList");
             writer.WriteAttributeString(@"count", Format(precursors.Count));
             foreach (var candidate in precursors)

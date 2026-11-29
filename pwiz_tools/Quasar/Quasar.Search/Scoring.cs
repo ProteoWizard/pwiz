@@ -66,6 +66,12 @@ namespace pwiz.Quasar.Search
         /// <summary>The spectrum id.</summary>
         public string SpecId { get; set; }
 
+        /// <summary>
+        /// The index in the spectrum's precursors of the one whose search reported this PSM (not in Sage):
+        /// always 0 unless <see cref="Scorer.AllPrecursors"/> searches every precursor.
+        /// </summary>
+        public int PrecursorIndex { get; set; }
+
         public int FileId { get; set; }
 
         /// <summary>1 for the best PSM of the spectrum.</summary>
@@ -200,57 +206,48 @@ namespace pwiz.Quasar.Search
         /// </summary>
         public bool WideWindow { get; set; }
 
+        /// <summary>
+        /// Search every precursor of a spectrum, not only the first (not in Sage). Each precursor is
+        /// searched as a copy of the spectrum with that precursor alone would be: one with a known
+        /// charge (and <see cref="OverridePrecursorCharge"/> off) at that charge only, within
+        /// <see cref="CandidatePrecursorTol"/> and never as a wide window; any other as Sage searches
+        /// a spectrum's first precursor (the isolation window with <see cref="WideWindow"/>). The
+        /// peaks are processed once and a candidate (peptide, charge, isotope error) matched under
+        /// several precursors is fully scored once; each precursor's hits are trimmed, ranked and
+        /// given their Poisson, delta and scored-candidate features on their own, so the PSMs are
+        /// exactly the union of the copies' searches, each with its <see cref="Feature.PrecursorIndex"/>.
+        /// </summary>
+        public bool AllPrecursors { get; set; }
+
+        /// <summary>
+        /// With <see cref="AllPrecursors"/>, the tolerance for a precursor of known charge; null for
+        /// <see cref="PrecursorTol"/>.
+        /// </summary>
+        public Tolerance? CandidatePrecursorTol { get; set; }
+
         public bool AnnotateMatches { get; set; }
         public ScoreType ScoreType { get; set; }
 
         /// <summary>
         /// The first-pass filter: marks in <paramref name="keep"/> the peptides that are among the
-        /// top <see cref="ReportPsms"/> hits (low-memory mode) or that matched enough fragments.
+        /// top <see cref="ReportPsms"/> hits (low-memory mode) or that matched enough fragments, of
+        /// each precursor searched.
         /// </summary>
         public void QuickScore(ProcessedSpectrum query, bool prefilterLowMemory, bool[] keep)
         {
             CheckMs2(query);
-            var precursor = query.Precursors.FirstOrDefault();
-            if (precursor == null)
-                return;
-            using var hits = ComputeInitialHits(query, precursor);
-
-            if (prefilterLowMemory)
-            {
-                var scores = new List<CandidateScore>();
-                foreach (var pre in hits.Preliminary)
-                {
-                    if (pre.Peptide == PreScore.NO_PEPTIDE)
-                        continue;
-                    var (score, _) = ScoreCandidate(query, pre);
-                    if (score.MatchedB + score.MatchedY >= MinMatchedPeaks)
-                        scores.Add(score);
-                }
-
-                int k = Math.Min(ReportPsms, scores.Count);
-                var array = scores.ToArray();
-                Heap.BoundedMinHeapify(array.AsSpan(), k, ScoreComparer.INSTANCE);
-                for (int i = 0; i < k; i++)
-                    keep[array[i].Peptide] = true;
-            }
-            else
-            {
-                foreach (var pre in hits.Preliminary)
-                {
-                    if (pre.Peptide != PreScore.NO_PEPTIDE)
-                        keep[pre.Peptide] = true;
-                }
-            }
+            foreach (int index in SearchedPrecursors(query))
+                QuickScore(query, query.Precursors[index], prefilterLowMemory, keep);
         }
 
-        /// <summary>The PSMs of one MS2 spectrum, best first.</summary>
+        /// <summary>The PSMs of one MS2 spectrum, best first (per precursor, in precursor order, with <see cref="AllPrecursors"/>).</summary>
         public List<Feature> Score(ProcessedSpectrum query)
         {
             CheckMs2(query);
             return Chimera ? ScoreChimeraFast(query) : ScoreStandard(query);
         }
 
-        /// <summary>The top <see cref="ReportPsms"/> PSMs of a spectrum.</summary>
+        /// <summary>The top <see cref="ReportPsms"/> PSMs of a spectrum (of each precursor searched).</summary>
         public List<Feature> ScoreStandard(ProcessedSpectrum query)
         {
             return ScoreTop(query, ReportPsms);
@@ -263,7 +260,8 @@ namespace pwiz.Quasar.Search
         /// <see cref="MinMatchedPeaks"/> b and y peaks, ranked by hyperscore as
         /// <see cref="ScoreStandard"/> ranks them but without its cut at <see cref="ReportPsms"/>,
         /// so its PSMs are the first entries. In chimeric mode every PSM is also one of these
-        /// candidates, scored here on the whole spectrum.
+        /// candidates, scored here on the whole spectrum. With <see cref="AllPrecursors"/>, each
+        /// precursor's candidates in turn.
         /// </summary>
         public List<Feature> ScoreAllCandidates(ProcessedSpectrum query)
         {
@@ -273,29 +271,15 @@ namespace pwiz.Quasar.Search
 
         /// <summary>
         /// Several PSMs per spectrum: the best match, then the best match once the peaks the
-        /// first one matched are removed, and so on.
+        /// first one matched are removed, and so on. With <see cref="AllPrecursors"/>, each precursor
+        /// in turn, starting from the whole spectrum.
         /// </summary>
         public List<Feature> ScoreChimeraFast(ProcessedSpectrum query)
         {
             var candidates = new List<Feature>();
-            var precursor = query.Precursors.FirstOrDefault();
-            if (precursor == null)
-                return candidates;
-
-            query = query.Clone();
-            using var hits = ComputeInitialHits(query, precursor);
-            int prev = 0;
-            while (candidates.Count < ReportPsms)
-            {
-                BuildFeatures(query, precursor, hits, 1, candidates);
-                if (candidates.Count <= prev)
-                    break;
-                var feature = candidates[prev];
-                RemoveMatchedPeaks(query, feature);
-                feature.Rank = prev + 1;
-                prev = candidates.Count;
-            }
-
+            var cache = CreateScoreCache();
+            foreach (int index in SearchedPrecursors(query))
+                ScoreChimeraFast(query.Clone(), index, candidates, cache);
             return candidates;
         }
 
@@ -356,15 +340,86 @@ namespace pwiz.Quasar.Search
                 throw new InvalidOperationException(@"Internal error: scoring a non-MS2 spectrum");
         }
 
-        /// <summary>The best <paramref name="reportPsms"/> fully scored candidates of a spectrum.</summary>
+        /// <summary>The indices of the precursors to search: the first only, as Sage, or all with <see cref="AllPrecursors"/>.</summary>
+        private IEnumerable<int> SearchedPrecursors(ProcessedSpectrum query)
+        {
+            int count = AllPrecursors ? query.Precursors.Count : Math.Min(1, query.Precursors.Count);
+            return Enumerable.Range(0, count);
+        }
+
+        /// <summary>
+        /// The full scores of a spectrum's candidates shared by its precursors, keyed by peptide,
+        /// charge and isotope error, with <see cref="AllPrecursors"/>; null otherwise.
+        /// </summary>
+        private Dictionary<(uint, int, int), (CandidateScore, Fragments)> CreateScoreCache()
+        {
+            return AllPrecursors ? new Dictionary<(uint, int, int), (CandidateScore, Fragments)>() : null;
+        }
+
+        /// <summary>The chimeric search of one precursor of <paramref name="query"/>, a copy whose peaks it removes.</summary>
+        private void ScoreChimeraFast(ProcessedSpectrum query, int precursorIndex, List<Feature> candidates,
+            Dictionary<(uint, int, int), (CandidateScore, Fragments)> cache)
+        {
+            using var hits = ComputeInitialHits(query, query.Precursors[precursorIndex]);
+            int first = candidates.Count;
+            int prev = first;
+            while (candidates.Count - first < ReportPsms)
+            {
+                // Full scores are shared only on the whole spectrum, before any peak is removed.
+                BuildFeatures(query, precursorIndex, hits, 1, candidates, prev == first ? cache : null);
+                if (candidates.Count <= prev)
+                    break;
+                var feature = candidates[prev];
+                RemoveMatchedPeaks(query, feature);
+                feature.Rank = prev - first + 1;
+                prev = candidates.Count;
+            }
+        }
+
+        /// <summary>The first-pass filter for one precursor.</summary>
+        private void QuickScore(ProcessedSpectrum query, Precursor precursor, bool prefilterLowMemory, bool[] keep)
+        {
+            using var hits = ComputeInitialHits(query, precursor);
+
+            if (prefilterLowMemory)
+            {
+                var scores = new List<CandidateScore>();
+                foreach (var pre in hits.Preliminary)
+                {
+                    if (pre.Peptide == PreScore.NO_PEPTIDE)
+                        continue;
+                    var (score, _) = ScoreCandidate(query, pre);
+                    if (score.MatchedB + score.MatchedY >= MinMatchedPeaks)
+                        scores.Add(score);
+                }
+
+                int k = Math.Min(ReportPsms, scores.Count);
+                var array = scores.ToArray();
+                Heap.BoundedMinHeapify(array.AsSpan(), k, ScoreComparer.INSTANCE);
+                for (int i = 0; i < k; i++)
+                    keep[array[i].Peptide] = true;
+            }
+            else
+            {
+                foreach (var pre in hits.Preliminary)
+                {
+                    if (pre.Peptide != PreScore.NO_PEPTIDE)
+                        keep[pre.Peptide] = true;
+                }
+            }
+        }
+
+        /// <summary>The best <paramref name="reportPsms"/> fully scored candidates of a spectrum (of each precursor searched).</summary>
         private List<Feature> ScoreTop(ProcessedSpectrum query, int reportPsms)
         {
             var features = new List<Feature>();
-            var precursor = query.Precursors.FirstOrDefault();
-            if (precursor == null)
-                return features;
-            using var hits = ComputeInitialHits(query, precursor);
-            BuildFeatures(query, precursor, hits, reportPsms, features);
+            var cache = CreateScoreCache();
+            foreach (int index in SearchedPrecursors(query))
+            {
+                using var hits = ComputeInitialHits(query, query.Precursors[index]);
+                BuildFeatures(query, index, hits, reportPsms, features, cache);
+            }
+
             return features;
         }
 
@@ -440,8 +495,10 @@ namespace pwiz.Quasar.Search
         {
             // Sage works on neutral masses, [M] rather than [MH+].
             float mz = precursor.Mz - Mass.PROTON;
+            // With every precursor searched, one of known charge is a candidate: a narrow search at its charge.
+            bool candidate = AllPrecursors && precursor.Charge.HasValue && !OverridePrecursorCharge;
             InitialHits hits;
-            if (WideWindow)
+            if (WideWindow && !candidate)
             {
                 hits = new InitialHits();
                 for (int charge = MinPrecursorCharge; charge <= MaxPrecursorCharge; charge++)
@@ -455,7 +512,8 @@ namespace pwiz.Quasar.Search
             {
                 // The precursor's charge is known: search it only.
                 int charge = precursor.Charge.Value;
-                hits = PreliminaryHits(query, mz * charge, charge, PrecursorTol);
+                var precursorTol = candidate ? CandidatePrecursorTol ?? PrecursorTol : PrecursorTol;
+                hits = PreliminaryHits(query, mz * charge, charge, precursorTol);
             }
             else
             {
@@ -469,16 +527,21 @@ namespace pwiz.Quasar.Search
             return hits;
         }
 
-        /// <summary>Scores the preliminary hits fully and adds the best <paramref name="reportPsms"/> as features.</summary>
-        private void BuildFeatures(ProcessedSpectrum query, Precursor precursor, InitialHits hits, int reportPsms,
-            List<Feature> features)
+        /// <summary>
+        /// Scores the preliminary hits of the precursor <paramref name="precursorIndex"/> fully and adds
+        /// the best <paramref name="reportPsms"/> as features. A full score already in
+        /// <paramref name="cache"/> (when not null) is reused; one computed is added to it.
+        /// </summary>
+        private void BuildFeatures(ProcessedSpectrum query, int precursorIndex, InitialHits hits, int reportPsms,
+            List<Feature> features, Dictionary<(uint, int, int), (CandidateScore, Fragments)> cache)
         {
+            var precursor = query.Precursors[precursorIndex];
             var scoreVector = new List<ScoredCandidate>();
             foreach (var pre in hits.Preliminary)
             {
                 if (pre.Peptide == PreScore.NO_PEPTIDE)
                     continue;
-                var (score, fragments) = ScoreCandidate(query, pre);
+                var (score, fragments) = ScoreCandidate(query, pre, cache);
                 if (score.MatchedB + score.MatchedY >= MinMatchedPeaks)
                     scoreVector.Add(new ScoredCandidate(score, fragments, scoreVector.Count));
             }
@@ -512,6 +575,7 @@ namespace pwiz.Quasar.Search
                     PsmId = Interlocked.Increment(ref _psmCounter),
                     PeptideIdx = score.Peptide,
                     SpecId = query.Id,
+                    PrecursorIndex = precursorIndex,
                     FileId = query.FileId,
                     Rank = idx + 1,
                     Label = peptide.Label,
@@ -519,7 +583,7 @@ namespace pwiz.Quasar.Search
                     CalcMass = peptide.Monoisotopic,
                     Charge = score.PrecursorCharge,
                     Rt = query.ScanStartTime,
-                    Ims = query.Precursors[0].InverseIonMobility ?? 0.0f,
+                    Ims = precursor.InverseIonMobility ?? 0.0f,
                     DeltaMass = deltaMass,
                     IsotopeError = isotopeError,
                     AveragePpm = score.PpmDifference,
@@ -591,6 +655,22 @@ namespace pwiz.Quasar.Search
             foreach (float intensity in query.Intensities)
                 totalIonCurrent += intensity;
             query.TotalIonCurrent = totalIonCurrent;
+        }
+
+        /// <summary>The full score of one candidate from <paramref name="cache"/> when it is there, else computed (and added to the cache, when not null).</summary>
+        private (CandidateScore Score, Fragments Fragments) ScoreCandidate(ProcessedSpectrum query, PreScore preScore,
+            Dictionary<(uint, int, int), (CandidateScore, Fragments)> cache)
+        {
+            if (cache == null)
+                return ScoreCandidate(query, preScore);
+            var key = (preScore.Peptide, (int)preScore.PrecursorCharge, (int)preScore.IsotopeError);
+            if (!cache.TryGetValue(key, out var scored))
+            {
+                scored = ScoreCandidate(query, preScore);
+                cache.Add(key, scored);
+            }
+
+            return scored;
         }
 
         /// <summary>The full score of one candidate: every ion regenerated (the index leaves some out) and matched.</summary>

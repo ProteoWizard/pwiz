@@ -82,6 +82,12 @@ namespace pwiz.Quasar.Search
         public Tolerance? IsolationWindow { get; set; }
 
         public float? InverseIonMobility { get; set; }
+
+        /// <summary>
+        /// Quasar's precursor tier (not in Sage): 1 for an MS1 isotope envelope, 2 for an unfragmented
+        /// precursor in MS2; null when the file gives none, as for the isolation window itself.
+        /// </summary>
+        public int? Tier { get; set; }
     }
 
     /// <summary>Centroid or profile peaks. Sage searches centroids only.</summary>
