@@ -172,6 +172,16 @@ protein-level evidence to the ranking. What removed it:
   (with entrapment on its own proteins, which under-reads it), 1.36% on Astral with entrapment
   filed under target proteins, and 1.29-1.59% across the Astral scoring arms of 2026-10-28,
   where `transfer` measured 1.03% on the same data.
+- **With training matched, it found fewer precursors than protein-best and stayed over its
+  bound.** On the last build that ran it (c21d734ce7), with the two-round first pass protein-best
+  uses, on 82 SEA-AD files and a library with half the entrapment filed under target proteins:
+  a reported q of 1% measured 1.16% FDP over all entrapment and 1.25% on the target-protein
+  half (protein-best: 0.66% and 0.97%), and it kept 9.0% fewer precursors at a true FDP of 1%
+  (6.7% fewer by the target-protein half). At 5 files it was 1.2% behind, so the gap grows with
+  run count. On a library with protein assignments shuffled, where there is no protein signal
+  to use (5 files), it measured 1.09% at a reported 1% and lost 1.0% of its first-pass
+  precursors, where protein-best measured 0.73% and kept within 0.1% of its count on a library
+  with no protein grouping.
 - **Competing the complement fixed one half of it.** Until
   [#4993](https://github.com/ProteoWizard/pwiz/pull/4993), precursors outside the stratum kept
   their first-pass q while the decoys the stratum excluded counted against no one
