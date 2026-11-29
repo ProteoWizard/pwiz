@@ -56,7 +56,10 @@ namespace pwiz.Osprey.Tasks
             if (scorer == null)
                 throw new InvalidDataException(MissingMessage(modelPath));
             ProteinBestRunValues proteinBest = null;
-            if (scorer.ScoresProteinBest)
+            ProteinBestRunValues proteinBonus = null;
+            // The stub's one protein column holds the protein-best values or, under the bonus, each
+            // entry's bonus; an entry the run had no row for gains no bonus.
+            if (scorer.ScoresProteinBest || runModel.ScoresProteinBonus)
             {
                 var entryIds = new List<uint>();
                 var values = new List<double>();
@@ -68,22 +71,27 @@ namespace pwiz.Osprey.Tasks
                 {
                     throw new InvalidDataException(MissingMessage(scoresPath));
                 }
-                proteinBest = ProteinBestRunValues.FromRows(entryIds, values, runModel.ProteinBestFloor);
+                if (scorer.ScoresProteinBest)
+                    proteinBest = ProteinBestRunValues.FromRows(entryIds, values, runModel.ProteinBestFloor);
+                else
+                    proteinBonus = ProteinBestRunValues.FromRows(entryIds, values, 0);
             }
-            return new RunModelScorer(runModel, scorer, proteinBest, features.FdrFeatureIndices);
+            return new RunModelScorer(runModel, scorer, proteinBest, proteinBonus, features.FdrFeatureIndices);
         }
 
         private readonly RunFirstPassModel _runModel;
         private readonly FrozenModelScorer _scorer;
         private readonly ProteinBestRunValues _proteinBest;
+        private readonly ProteinBestRunValues _proteinBonus;
         private readonly int[] _fdrIndices;
 
         private RunModelScorer(RunFirstPassModel runModel, FrozenModelScorer scorer, ProteinBestRunValues proteinBest,
-            int[] fdrIndices)
+            ProteinBestRunValues proteinBonus, int[] fdrIndices)
         {
             _runModel = runModel;
             _scorer = scorer;
             _proteinBest = proteinBest;
+            _proteinBonus = proteinBonus;
             _fdrIndices = fdrIndices;
             if (scorer.InputFeatures != fdrIndices.Length)
             {
@@ -95,10 +103,17 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// The run's protein-best value of each entry_id, for its reconciled stub's column, or null
-        /// when the model has no protein-best column.
+        /// The run's protein column value of each entry_id, for its reconciled stub's column - the
+        /// protein-best value, or under the bonus the entry's bonus - or null when the run has neither.
         /// </summary>
-        public Func<uint, double> ProteinBestOf => _proteinBest != null ? _proteinBest.ValueFor : null;
+        public Func<uint, double> ProteinBestOf
+        {
+            get
+            {
+                var column = _proteinBest ?? _proteinBonus;
+                return column != null ? column.ValueFor : null;
+            }
+        }
 
         /// <summary>
         /// Score every row of <paramref name="entries"/> the rescore re-scored - each one holding a
@@ -137,7 +152,10 @@ namespace pwiz.Osprey.Tasks
             double raw = _runModel.UsesFallbackFeature
                 ? fdrFeatures[_runModel.FallbackFeature]
                 : _scorer.Score(fdrFeatures, entryId, _proteinBest);
-            return _runModel.Calibrate(raw);
+            double calibrated = _runModel.Calibrate(raw);
+            return _proteinBonus != null
+                ? _runModel.AddProteinBonus(calibrated, _proteinBonus.ValueFor(entryId))
+                : calibrated;
         }
 
         internal static string MissingMessage(string path)

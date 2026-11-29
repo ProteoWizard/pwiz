@@ -465,9 +465,10 @@ namespace pwiz.Osprey
         // How a detection is boosted by its protein's other detections: best (the protein-best training
         // column, issue #4580, with the transfer second pass) by default at both resolutions
         // (ResolutionDefaults), though a configuration that never learns its resolution keeps the
-        // legacy off, so it declares no single default;
-        // the developer switch that shapes the column stays an environment variable
-        // (OSPREY_PROTEIN_BEST_SHUFFLE). A block body, so the handler is an Action: a value-returning
+        // legacy off, so it declares no single default; bonus is the post-classifier boost
+        // (ProteinBonus). The developer switches that shape either stay environment variables
+        // (OSPREY_PROTEIN_BEST_SHUFFLE, OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q).
+        // A block body, so the handler is an Action: a value-returning
         // lambda would bind to the Func overload, whose false ends the parse.
         public static readonly OspreyArgument ARG_PROTEIN_BOOST = new OspreyArgument(OspreyArgNames.PROTEIN_BOOST,
             Enum.GetNames(typeof(ProteinBoost)),
@@ -480,7 +481,7 @@ namespace pwiz.Osprey
                 Scope = OspreyPropertyScope.search,
                 DescriptionArgs = () => new object[]
                 {
-                    ProteinBoost.best, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
+                    ProteinBoost.best, ProteinBoost.bonus, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
                 }
             };
 

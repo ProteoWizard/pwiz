@@ -218,7 +218,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(FdrLevel.Precursor, Parse(OspreyCommandArgs.ARG_FDR_LEVEL, @"bogus").FdrLevel);     // warn -> default unchanged
             Assert.AreEqual(SharedPeptideMode.Razor, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES + @"razor").SharedPeptides);
             Assert.AreEqual(SharedPeptideMode.All, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES, @"bogus").SharedPeptides); // warn -> default
-            // --protein-boost: best and off are its values. Absent, the resolution chooses (best
+            // --protein-boost: best, bonus and off are its values. Absent, the resolution chooses (best
             // at both resolutions), so it declares no single default and is the legacy off until
             // a resolution is applied; given, it stands whatever the resolution. The classifier
             // follows the resolution the same way when OSPREY_FDR_MODEL is unset.
@@ -230,6 +230,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(ProteinBoost.best, Parse(hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.best, Parse(unitArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", unitArg).ProteinBoost);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(hramArg), null).FdrClassifier);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(unitArg), null).FdrClassifier);

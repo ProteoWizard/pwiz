@@ -1371,6 +1371,80 @@ namespace pwiz.Osprey.Core
         /// <summary>OSPREY_PROTEIN_BEST_SHUFFLE=1: the negative control, accessions permuted among peptides.</summary>
         public static bool ProteinBestShuffle => ParseIntOrNull(ENV_PROTEIN_BEST_SHUFFLE) == 1;
 
+        /// <summary>The default <see cref="ProteinBonusWeight"/>: the bonus per unit of ln(1 + evidence).</summary>
+        public const double PROTEIN_BONUS_DEFAULT_WEIGHT = 0.04;
+
+        /// <summary>The default <see cref="ProteinBonusSetQ"/>: a run's targets at run q 5% are its evidence.</summary>
+        public const double PROTEIN_BONUS_DEFAULT_SET_Q = 0.05;
+
+        private static readonly EnvVar ENV_PROTEIN_BONUS_WEIGHT = new EnvVar(@"OSPREY_PROTEIN_BONUS_WEIGHT", EnvVarGroup.behavior,
+            @"With " + OspreyArgNames.PREFIX + OspreyArgNames.PROTEIN_BOOST + @" bonus, the bonus per unit of ln(1 + evidence) " +
+            @"added to a run's calibrated scores, where the evidence is the number of the protein's other peptides " +
+            @"in the run's confident set. A positive number. Changes the validity key.")
+            { ValueExample = @"<w>", DefaultValue = @"0.04" };
+
+        private static readonly EnvVar ENV_PROTEIN_BONUS_SET_Q = new EnvVar(@"OSPREY_PROTEIN_BONUS_SET_Q", EnvVarGroup.behavior,
+            @"With " + OspreyArgNames.PREFIX + OspreyArgNames.PROTEIN_BOOST + @" bonus, the run precursor q at or below which a " +
+            @"target is evidence for its protein, and whose lowest score is where the bonus starts to apply. A number in " +
+            @"(0, 1). Changes the validity key.")
+            { ValueExample = @"<q>", DefaultValue = @"0.05" };
+
+        /// <summary>OSPREY_PROTEIN_BONUS_WEIGHT, or <see cref="PROTEIN_BONUS_DEFAULT_WEIGHT"/>; NaN when it does not parse.</summary>
+        public static double ProteinBonusWeight => ENV_PROTEIN_BONUS_WEIGHT.IsSet
+            ? ParseDoubleOrNull(ENV_PROTEIN_BONUS_WEIGHT) ?? double.NaN
+            : PROTEIN_BONUS_DEFAULT_WEIGHT;
+
+        /// <summary>OSPREY_PROTEIN_BONUS_SET_Q, or <see cref="PROTEIN_BONUS_DEFAULT_SET_Q"/>; NaN when it does not parse.</summary>
+        public static double ProteinBonusSetQ => ENV_PROTEIN_BONUS_SET_Q.IsSet
+            ? ParseDoubleOrNull(ENV_PROTEIN_BONUS_SET_Q) ?? double.NaN
+            : PROTEIN_BONUS_DEFAULT_SET_Q;
+
+        /// <summary>
+        /// The FDR validity-key term for the post-classifier protein bonus: EMPTY when off, so no
+        /// directory written without it is invalidated. Its scores and q-values differ with the weight
+        /// and the set q, so both are keyed.
+        /// </summary>
+        public static string ProteinBonusValidityKeySuffix(OspreyConfig config)
+        {
+            if (config == null || !config.ProteinBonus)
+                return string.Empty;
+            return string.Format(CultureInfo.InvariantCulture, @";proteinbonus={0:R};proteinbonussetq={1:R}",
+                ProteinBonusWeight, ProteinBonusSetQ);
+        }
+
+        /// <summary>The run-log line for the post-classifier protein bonus, when it is on; null otherwise.</summary>
+        public static string DescribeProteinBonus(OspreyConfig config)
+        {
+            if (!config.ProteinBonus)
+                return null;
+            return string.Format(CultureInfo.InvariantCulture,
+                @"Protein bonus after each run's protein-blind model: {0:R} x ln(1 + other peptides of the protein at run q {1:R})",
+                ProteinBonusWeight, ProteinBonusSetQ);
+        }
+
+        /// <summary>
+        /// The startup refusal for this run's protein bonus settings, or null when they hold. Off, the
+        /// developer switches must be unset: they would do nothing while the run kept the baseline's key.
+        /// </summary>
+        public static string ValidateProteinBonusSettings(OspreyConfig config)
+        {
+            string argText = OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.bonus.ToString());
+            if (!config.ProteinBonus)
+            {
+                var setVar = ENV_PROTEIN_BONUS_WEIGHT.IsSet ? ENV_PROTEIN_BONUS_WEIGHT
+                    : ENV_PROTEIN_BONUS_SET_Q.IsSet ? ENV_PROTEIN_BONUS_SET_Q : null;
+                return setVar != null
+                    ? string.Format(@"{0} shapes the bonus {1} adds and cannot be set with {2}.", setVar.Name, argText,
+                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, config.ProteinBoost.ToString()))
+                    : null;
+            }
+            if (!(ProteinBonusWeight > 0) || double.IsInfinity(ProteinBonusWeight))
+                return string.Format(@"OSPREY_PROTEIN_BONUS_WEIGHT must be a positive number, not '{0}'.", ENV_PROTEIN_BONUS_WEIGHT.Value);
+            if (!(ProteinBonusSetQ > 0 && ProteinBonusSetQ < 1))
+                return string.Format(@"OSPREY_PROTEIN_BONUS_SET_Q must be a number between 0 and 1, not '{0}'.", ENV_PROTEIN_BONUS_SET_Q.Value);
+            return null;
+        }
+
         /// <summary>
         /// The round-2 row count of the two-round first-pass training: OSPREY_GBT_PREFILTER_SIZE when it
         /// is set (0 then trains one round), else <see cref="PROTEIN_BEST_PREFILTER_SIZE"/> with the

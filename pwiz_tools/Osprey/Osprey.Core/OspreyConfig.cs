@@ -248,6 +248,14 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public bool ProteinBest => ProteinBoost == ProteinBoost.best;
 
+        /// <summary>
+        /// True under <see cref="ProteinBoost.bonus"/>: each run's first-pass model trains without the
+        /// protein-best column, and its calibrated scores then gain the post-classifier protein bonus
+        /// (OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q) before the run's q-values are
+        /// computed. Keyed in every FDR validity key when true.
+        /// </summary>
+        public bool ProteinBonus => ProteinBoost == ProteinBoost.bonus;
+
         /// <summary>True when the command line gave <c>--protein-boost</c>, which the resolution's default does not replace.</summary>
         public bool ProteinBoostGiven { get; set; }
 
@@ -800,6 +808,10 @@ namespace pwiz.Osprey.Core
     {
         /// <summary>The protein-best training column in the first pass, with the transfer second pass. The default at both resolutions.</summary>
         best,
+        /// <summary>No protein-best column: after each run's protein-blind model scores it, a bonus for the
+        /// run's other confident detections on the candidate's protein, and the run's q-values computed
+        /// again (<c>ProteinBonus</c>), with the transfer second pass.</summary>
+        bonus,
         /// <summary>No protein boost: the transfer second pass alone. The legacy value, kept by a configuration that never learns its resolution.</summary>
         off
     }
