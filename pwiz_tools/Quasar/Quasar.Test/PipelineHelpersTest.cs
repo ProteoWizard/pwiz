@@ -53,6 +53,7 @@ namespace pwiz.Quasar.Test
             HalfHeightWidthOfPeaks();
             Ms1TracesKeepThePrecursorRange();
             PseudoSpectrumCarriesTheCluster();
+            GroupSpectrumIsTheUnionOfItsParts();
             BoundariesFromTheMembersOrTheTemplate();
         }
 
@@ -197,6 +198,85 @@ namespace pwiz.Quasar.Test
             CollectionAssert.AreEqual(new[] { anchor.Mz, centroid.Mz }, tier2.Mzs);
             CollectionAssert.AreEqual(new[] { 50.0 * height, 30.0 * height }, tier2.Intensities);
             CollectionAssert.AreEqual(UserParams(bounds, 2, 2, 1), tier2.UserParams.ToList());
+        }
+
+        /// <summary>
+        /// A post-fit group (<see cref="ClusterGrouper"/>) of two clusters that share a centroid trace: its spectrum
+        /// is the union of their members, the shared trace once at the sum of its apex rates, at the lead's apex, with
+        /// its parts named; its candidates are both clusters', each m/z, charge and tier once; its sidecar rows are
+        /// both clusters' rows under the group's id.
+        /// </summary>
+        private static void GroupSpectrumIsTheUnionOfItsParts()
+        {
+            const double precursorMz = 610.3;
+            var shapeB = SHAPE.WithModeAt(SHAPE.Mode + CYCLE_MINUTES);
+            var anchorA = new Trace(0, true, 300.15, 1, new double[20]);
+            var shared = new Trace(1, false, 400.2, 0, new double[20]);
+            var unfragmented = new Trace(2, true, (precursorMz - TraceBuilder.PROTON) * 2 + TraceBuilder.PROTON, 2, new double[20]);
+            var anchorB = new Trace(3, true, 500.3, 1, new double[20]);
+            var a = new Cluster(new ElutionTemplate(7, SHAPE, new[] { 0, 2 }, TemplateSource.anchors), new[]
+            {
+                new ClusterMember(anchorA, 50.0, 30.0, 1.0),
+                new ClusterMember(shared, 30.0, 12.0, 0.6),
+                new ClusterMember(unfragmented, 10.0, 8.0, 1.0)
+            }, ClusterRejection.none);
+            var b = new Cluster(new ElutionTemplate(9, shapeB, new[] { 3 }, TemplateSource.anchors), new[]
+            {
+                new ClusterMember(anchorB, 40.0, 25.0, 1.0),
+                new ClusterMember(shared, 20.0, 9.0, 0.4)
+            }, ClusterRejection.none);
+            var group = new ClusterGroup(a, new[] { a, b });
+            var boundsOf = new Dictionary<Cluster, (double Start, double End)> { [a] = (10.45, 10.75), [b] = (10.5, 10.8) };
+            var bounds = QuasarPipeline.GroupBoundaries(group, boundsOf);
+            Assert.AreEqual((10.45, 10.8), bounds);
+            var window = new WindowScans(4, 610.0, 10.0, 12.0, Array.Empty<SpectrumData>());
+
+            var spectrum = QuasarPipeline.ToGroupSpectrum(@"run", window, bounds, group, null, null);
+            Assert.AreEqual(@"run=run window=4 group=7", spectrum.NativeId);
+            Assert.AreEqual(QuasarPipeline.GroupId(@"run", 4, 7), spectrum.NativeId);
+            Assert.AreEqual(SHAPE.Mode, spectrum.RetentionTime);
+            Assert.AreEqual(0, spectrum.Precursors.Count);
+            CollectionAssert.AreEqual(new[] { anchorA.Mz, shared.Mz, anchorB.Mz, unfragmented.Mz }, spectrum.Mzs);
+            double heightA = SHAPE.Density(SHAPE.Mode);
+            double heightB = shapeB.Density(shapeB.Mode);
+            CollectionAssert.AreEqual(new[] { 50.0 * heightA, 30.0 * heightA + 20.0 * heightB, 40.0 * heightB, 10.0 * heightA },
+                spectrum.Intensities);
+            var expected = UserParams(bounds, 4, 3, 1);
+            expected.Add(new KeyValuePair<string, double>(@"n_parts", 2));
+            expected.Add(new KeyValuePair<string, double>(QuasarPipeline.PartParam(0), 7));
+            expected.Add(new KeyValuePair<string, double>(QuasarPipeline.PartParam(1), 9));
+            CollectionAssert.AreEqual(expected, spectrum.UserParams.ToList());
+            Assert.AreEqual(@"part_2", QuasarPipeline.PartParam(1));
+
+            // Candidates: A's tier 1 and tier 2, B's tier 1 at the same precursor (once) and another; tier 1 first.
+            var ms1 = new PrecursorCandidate(precursorMz, 2, PrecursorFinder.TIER_MS1);
+            var ms2 = new PrecursorCandidate(precursorMz, 2, PrecursorFinder.TIER_UNFRAGMENTED);
+            var other = new PrecursorCandidate(612.8, 2, PrecursorFinder.TIER_MS1);
+            var candidates = new Dictionary<Cluster, List<(PrecursorCandidate Candidate, ClusterMember Member)>>
+            {
+                [a] = new List<(PrecursorCandidate, ClusterMember)> { (ms1, null), (ms2, a.Members[2]) },
+                [b] = new List<(PrecursorCandidate, ClusterMember)>
+                {
+                    (new PrecursorCandidate(precursorMz, 2, PrecursorFinder.TIER_MS1), null), (other, null)
+                }
+            };
+            var groupCandidates = QuasarPipeline.GroupCandidates(group, candidates);
+            CollectionAssert.AreEqual(new[] { ms1, other, ms2 }, groupCandidates.Select(c => c.Candidate).ToArray());
+            Assert.AreSame(a.Members[2], groupCandidates[2].Member);
+
+            // The tier 2 copy leaves the unfragmented precursor out.
+            var tier2 = QuasarPipeline.ToGroupSpectrum(@"run", window, bounds, group, ms2, a.Members[2]);
+            Assert.AreEqual(@"run=run window=4 group=7 precursor=610.3000/2 tier=2", tier2.NativeId);
+            Assert.AreSame(ms2, tier2.Precursors.Single());
+            CollectionAssert.AreEqual(new[] { anchorA.Mz, shared.Mz, anchorB.Mz }, tier2.Mzs);
+
+            // The sidecar rows: every part's members under the group's id, each with its part's rate and apex.
+            var rows = group.Parts.SelectMany(p => QuasarPipeline.MemberRows(4, p, spectrum.NativeId, boundsOf[p])).ToList();
+            Assert.AreEqual(5, rows.Count);
+            Assert.IsTrue(rows.All(r => r.SpectrumId == spectrum.NativeId));
+            CollectionAssert.AreEqual(new[] { 7, 7, 7, 9, 9 }, rows.Select(r => r.Cluster).ToArray());
+            Assert.AreEqual(spectrum.Intensities[1], rows.Where(r => r.TraceId == shared.Id).Sum(r => r.Rate), 1e-9);
+            Assert.AreEqual(shapeB.Mode, rows.Last().ApexRt);
         }
 
         private static List<KeyValuePair<string, double>> UserParams((double Start, double End) bounds, int members,

@@ -115,6 +115,15 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor spectra; co-elution threshold median {10:F3}..
+        /// </summary>
+        public static string Pipeline_Post_fit_groups {
+            get {
+                return ResourceManager.GetString("Pipeline_Post_fit_groups", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F0} s)..
         /// </summary>
         public static string Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_ {

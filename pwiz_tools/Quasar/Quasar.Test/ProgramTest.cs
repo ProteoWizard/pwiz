@@ -48,6 +48,7 @@ namespace pwiz.Quasar.Test
             Threads();
             Traces();
             TemplateGroupSettings();
+            PostGroupArguments();
             Features();
             Resolution();
             MzTolerance();
@@ -101,7 +102,7 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(21, arguments.Count);
+            Assert.AreEqual(25, arguments.Count);
             var withoutValue = new[]
             {
                 Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,
@@ -213,6 +214,45 @@ namespace pwiz.Quasar.Test
 
             foreach (string value in new[] { @"Single", @"1", @"average" })
                 AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_LINKAGE, value);
+        }
+
+        /// <summary>
+        /// Post-fit groups are off by default; --post-groups names the rule, the form and width turn on the apex
+        /// rule and the quantile the co-elution rule when no rule is on, and a rule given keeps its own.
+        /// </summary>
+        private static void PostGroupArguments()
+        {
+            var defaults = Parse(Program.ARG_INPUT, INPUT).PostGroups;
+            Assert.IsFalse(defaults.IsOn);
+            Assert.AreEqual(PostGroupRule.off, defaults.Rule);
+            Assert.AreEqual(PostGroupForm.neighborhood, defaults.Form);
+            Assert.AreEqual(PostGroupSettings.DEFAULT_WIDTH, defaults.Width);
+            Assert.AreEqual(PostGroupSettings.DEFAULT_NULL_QUANTILE, defaults.NullQuantile);
+            foreach (var rule in Enum.GetValues<PostGroupRule>())
+                Assert.AreEqual(rule, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, rule.ToString()).PostGroups.Rule);
+            foreach (string value in new[] { @"Apex", @"1", @"on" })
+                AssertInvalidValue(Program.ARG_POST_GROUPS, value);
+
+            var seeded = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_FORM, @"seeded").PostGroups;
+            Assert.AreEqual(PostGroupForm.seeded, seeded.Form);
+            Assert.AreEqual(PostGroupRule.apex, seeded.Rule);
+            foreach (string value in new[] { @"Seeded", @"0", @"pairs" })
+                AssertInvalidValue(Program.ARG_POST_GROUP_FORM, value);
+
+            var width = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"coelution", Program.ARG_POST_GROUP_WIDTH, @"0.5").PostGroups;
+            Assert.AreEqual(0.5, width.Width);
+            Assert.AreEqual(PostGroupRule.coelution, width.Rule);
+            Assert.AreEqual(PostGroupRule.apex, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
+            foreach (string value in new[] { @"0", @"-1", @"Infinity", @"NaN", @"x" })
+                AssertInvalidValue(Program.ARG_POST_GROUP_WIDTH, value);
+
+            var quantile = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups;
+            Assert.AreEqual(0.1, quantile.NullQuantile);
+            Assert.AreEqual(PostGroupRule.coelution, quantile.Rule);
+            Assert.AreEqual(PostGroupRule.apex,
+                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"1", Program.ARG_POST_GROUPS, @"apex").PostGroups.Rule);
+            foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
+                AssertInvalidValue(Program.ARG_POST_GROUP_QUANTILE, value);
         }
 
         /// <summary>Osprey's blib means --features unassigned, unless --features all says otherwise; unassigned needs the blib.</summary>

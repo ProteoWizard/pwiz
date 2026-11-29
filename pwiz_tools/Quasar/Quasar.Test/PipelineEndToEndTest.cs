@@ -77,6 +77,102 @@ namespace pwiz.Quasar.Test
             TracesOnlyWritesTracesAndNoSpectra(synthetic, input, folder);
             HardklorCorrelationSetsTheEnvelopeSearch(synthetic, input, folder);
             AnUnnamedAnalyzerIsAnOrbitrap(folder, full);
+            PostGroupsAddGroupSpectra(synthetic, input, folder, full);
+        }
+
+        /// <summary>
+        /// --post-groups adds group spectra and changes nothing else: window 0's two peptides, 5 scans (about 1.25
+        /// FWHM) apart, are not joined within 1 FWHM, and the output is the default's; within 2 FWHM each leads a
+        /// group (neighborhoods) holding both peptides' fragments, written after the window's clusters with copies
+        /// for both clusters' precursor candidates and sidecar rows naming both clusters; seeded makes one group.
+        /// </summary>
+        private static void PostGroupsAddGroupSpectra(PipelineSyntheticRun synthetic, string input, TempFolder folder,
+            List<MzmlSpectrum> full)
+        {
+            var (none, noneLog) = RunPostGroups(input, folder, @"apex-1", Program.ARG_POST_GROUPS, @"apex");
+            AssertSameSpectra(full, none);
+            AssertLogged(noneLog, QuasarResources.Pipeline_Post_fit_groups, PostGroupRule.apex, PostGroupForm.neighborhood, 1,
+                0, full.Count, 0.0, double.NaN, 0, double.NaN, 0, double.NaN);
+
+            var (grouped, log) = RunPostGroups(input, folder, @"apex-2", Program.ARG_POST_GROUP_WIDTH, @"2");
+            var groups = grouped.Where(s => s.Id.Contains(@" group=")).ToList();
+            AssertSameSpectra(full, grouped.Where(s => !groups.Contains(s)).ToList());
+            Assert.AreEqual(2, groups.Count);
+            var pair = synthetic.Peptides.Where(p => p.Window == 0).Select(p => SpectrumOf(full, p)).ToList();
+            CollectionAssert.AreEqual(groups.Select(g => g.Id).ToList(), grouped.Skip(2).Take(2).Select(s => s.Id).ToList(),
+                @"after the window's clusters");
+            for (int k = 0; k < 2; k++)
+            {
+                var (lead, other) = (pair[k], pair[1 - k]);
+                var group = groups.Single(g => g.Id == QuasarPipeline.GroupId(@"synthetic-hram", 0, ClusterOf(lead.Id)));
+                Assert.AreEqual(lead.RetentionTime, group.RetentionTime);
+                var union = lead.Mzs.Select((mz, i) => (mz, lead.Intensities[i]))
+                    .Concat(other.Mzs.Select((mz, i) => (mz, other.Intensities[i]))).OrderBy(p => p.mz).ToList();
+                CollectionAssert.AreEqual(union.Select(p => p.mz).ToArray(), group.Mzs);
+                CollectionAssert.AreEqual(union.Select(p => p.Item2).ToArray(), group.Intensities);
+                Assert.AreEqual(2.0, group.UserParams[@"n_parts"]);
+                Assert.AreEqual(ClusterOf(lead.Id), group.UserParams[QuasarPipeline.PartParam(0)]);
+                Assert.AreEqual(ClusterOf(other.Id), group.UserParams[QuasarPipeline.PartParam(1)]);
+                Assert.AreEqual(Math.Min(lead.UserParams[@"start_rt"], other.UserParams[@"start_rt"]), group.UserParams[@"start_rt"]);
+            }
+
+            // Each group's precursor copies carry both clusters' tier 1 candidates.
+            string output = folder.Path(@"apex-2.quasar.mzML");
+            var copies = ReadMzml(QuasarPipeline.PrecursorPath(output)).Where(s => s.Id.Contains(@" group=")).ToList();
+            Assert.AreEqual(4, copies.Count);
+            foreach (var group in groups)
+            {
+                var mine = copies.Where(s => s.Id.StartsWith(group.Id + @" ", StringComparison.Ordinal)).ToList();
+                Assert.AreEqual(2, mine.Count, group.Id);
+                foreach (var peptide in synthetic.Peptides.Where(p => p.Window == 0))
+                {
+                    Assert.AreEqual(1, mine.Count(s => Ppm(s.Precursors.Single().Mz, peptide.PrecursorMz) < MZ_PPM),
+                        peptide.ToString());
+                }
+                CollectionAssert.AreEqual(group.Mzs, mine[0].Mzs);
+            }
+
+            // The sidecar's rows of a group are its parts' rows, under the group's id.
+            var rows = ClustersSidecarWriter.Read(QuasarPipeline.SidecarPath(output), out _);
+            Assert.AreEqual(full.Sum(s => s.Mzs.Length) + groups.Sum(g => g.Mzs.Length), rows.Count);
+            foreach (var group in groups)
+            {
+                CollectionAssert.AreEquivalent(pair.Select(s => ClusterOf(s.Id)).ToList(),
+                    rows.Where(r => r.SpectrumId == group.Id).Select(r => r.Cluster).Distinct().ToList());
+            }
+            AssertLogged(log, QuasarResources.Pipeline_Post_fit_groups, PostGroupRule.apex, PostGroupForm.neighborhood, 2,
+                2, grouped.Count, 2.0, 2.0, 2, ANY_NUMBER, 4, double.NaN);
+
+            var (seeded, _) = RunPostGroups(input, folder, @"seeded-2", Program.ARG_POST_GROUP_WIDTH, @"2",
+                Program.ARG_POST_GROUP_FORM, @"seeded");
+            Assert.AreEqual(1, seeded.Count(s => s.Id.Contains(@" group=")));
+        }
+
+        private static (List<MzmlSpectrum> Spectra, string Log) RunPostGroups(string input, TempFolder folder, string name,
+            params string[] extra)
+        {
+            string output = folder.Path(name + @".quasar.mzML");
+            var (exitCode, log) = RunQuasar(new[] { Program.ARG_INPUT, input, Program.ARG_OUTPUT, output, Program.ARG_THREADS, @"2" }
+                .Concat(extra).ToArray());
+            Assert.AreEqual(Program.EXIT_CODE_SUCCESS, exitCode, log);
+            return (ReadMzml(output), log);
+        }
+
+        private static void AssertSameSpectra(List<MzmlSpectrum> expected, List<MzmlSpectrum> actual)
+        {
+            CollectionAssert.AreEqual(expected.Select(s => s.Id).ToList(), actual.Select(s => s.Id).ToList());
+            for (int i = 0; i < expected.Count; i++)
+            {
+                CollectionAssert.AreEqual(expected[i].Mzs, actual[i].Mzs);
+                CollectionAssert.AreEqual(expected[i].Intensities, actual[i].Intensities);
+            }
+        }
+
+        /// <summary>The cluster id in a pseudo-spectrum id, "run=X window=W cluster=K".</summary>
+        private static int ClusterOf(string id)
+        {
+            string cluster = id.Split(' ').Single(part => part.StartsWith(@"cluster=", StringComparison.Ordinal));
+            return int.Parse(cluster.Substring(@"cluster=".Length), CultureInfo.InvariantCulture);
         }
 
         /// <summary>

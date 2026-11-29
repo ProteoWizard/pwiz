@@ -237,6 +237,34 @@ grouping on:
 Each window's profile line reports the pairs tested, the joinable ones and the threshold, the shifted
 pairs that would have joined, and the joinable pairs that the linkage left in different groups.
 
+### Post-fit groups (`ClusterGrouper`, off by default)
+
+`--post-groups apex|coelution` (`PipelineSettings.PostGroups`, `Quasar.Core/Clustering/ClusterGrouper.cs`)
+pools a window's accepted clusters after the window fit, where each template has kept its own profile
+and its weak members. Every cluster keeps its own pseudo-spectrum; each group of two or more is written
+as an extra one, after the window's clusters, with the id `run=<stem> window=<n> group=<lead cluster>`:
+the union of its parts' members (`ClusterGroup.Union`), a trace that is a member of several parts once,
+at the sum of its apex rates in them. The sum is what the search harness's pooling saw (peaks at
+identical m/z summed), and it keeps a trace that each part explains only in part at its whole rate. The
+group spectrum takes the lead's apex and EMG, the parts' earliest start and latest end, `n_parts`, and
+`part_1` (the lead), `part_2`, ... naming the parts' cluster ids. Its precursor candidates are its
+parts' tier 1 and 2 candidates, each m/z, charge and tier once, written as copies to the precursor mzML
+as for a cluster (a tier 2 copy leaves that precursor's trace out). The clusters sidecar gets each
+part's member rows again under the group's spectrum id, so a group is traced to its clusters and each
+peak to its rate in each part.
+
+- `apex` joins two clusters whose apexes are within `--post-group-width x` run FWHMs (default 1).
+- `coelution` also needs their summed anchor traces (anchors in both left out) to correlate, over the
+  union of their boundaries, better than all but `--post-group-quantile q` (default 0.05) of the
+  window's pairs with the second cluster moved a peak width later.
+- `--post-group-form neighborhood` (default) gives each cluster with a partner a group of itself and all
+  its partners (overlapping groups, one per cluster: a pseudo-spectrum pooled with its neighbors, as the
+  harness pooled); `seeded` partitions the clusters, the most intense cluster not yet grouped leading a
+  group of its partners not yet grouped.
+
+The run log reports the group spectra, their parts and peaks, the group precursor copies and the median
+co-elution threshold.
+
 ## Step 3: The final window fit and membership (3a, 3b)
 
 `WindowClusterer.BuildClusters`: every trace in the window, anchor and centroid, goes through
@@ -463,6 +491,62 @@ the fit: each template keeps its own profile in the window fit, and a group's ps
 union of its parts' members, the pooled pass done with the join test instead of apex distance.
 Results: `C:\temp\quasar-runs\grouping` (`grouping-table.txt`, `fixed-key.txt`, `unions-extra.txt`,
 `sidecar-stats1.txt`; per setting `composition-typed`, `cand\{prod,pool-cap200}` and `cand\union.txt`).
+
+## Post-fit groups on run 55 (2026-11-28)
+
+The pooling the looser-groups study recommended, built into Quasar ([post-fit groups](#post-fit-groups-clustergrouper-off-by-default)):
+each window's accepted clusters keep their spectra and gain group spectra. Judged as before by the
+candidate ceiling of Quasar Search's fragment-index step (production gate on every spectrum, cluster and
+group, against the baseline's per-cluster spectra; KEY on the baseline's 30,024 missed dispersed and
+shared-cluster precursors), and by the harness's pooling (each spectrum merged with its window's spectra
+within one FWHM, 0.043 min) searched beside the production pass. Full run 55, 16 threads.
+
+| | Baseline | Harness pooling | apex 1 FWHM | apex 0.5 FWHM | apex 1 FWHM, seeded | coelution q 0.05 | coelution q 0.5 |
+|---|---|---|---|---|---|---|---|
+| Group spectra (parts per group, mean) | | 150,263 pools (4.40) | 147,838 (4.47) | 113,083 (2.56) | 40,312 (3.50) | 55,232 (2.63) | 141,286 (3.84) |
+| Median co-elution threshold r | | | | | | 0.720 | -0.198 |
+| Production gate: Osprey peptides in own window and time | 49.9% | 58.6% | **58.3%** | 56.9% | 55.2% | 52.7% | 58.2% |
+| Production gate: KEY | 39.0% | 63.2% | **62.7%** | 59.1% | 54.3% | 47.0% | 62.3% |
+| Production gate: library forms | 0.83M | 2.01M | 1.99M | 1.56M | 1.39M | 1.20M | 1.93M |
+| Production gate: chance | 0.9% | 1.7% | 1.6% | 1.4% | 1.2% | 1.1% | 1.6% |
+| Rank-1 decoy share: all spectra; group (pooled) spectra | 20.3% | -; 9.5% | 14.0%; 9.4% | 16.6%; 13.1% | 18.1%; 12.1% | 17.7%; 12.6% | 14.8%; 10.5% |
+| tiered+rt+osprey peptides at 1% | 37,018 | | **42,815** | | | 38,957 | |
+| Group spectra at cap 200: peptides; KEY; library; chance | | 63.6%; 74.0%; 3.75M; 3.1% | **63.4%; 73.5%; 3.70M; 3.1%** | 59.8%; 66.0%; 2.51M; 2.0% | 58.8%; 63.3%; 2.44M; 1.9% | 54.1%; 50.5%; 1.76M; 1.4% | 62.9%; 72.6%; 3.51M; 2.9% |
+
+Every production PSM of every setting is still an index-step candidate (the cluster spectra are
+unchanged), and the per-cluster spectra and their order are the default output's.
+
+- **Neighborhoods within one FWHM reproduce the harness.** 147,838 of 150,263 clusters have a partner;
+  the group spectra give the pooled pass's ceiling to within half a point at the production gate and at
+  cap 200, its library and its rank-1 decoy share (9.4% against 9.5%).
+- **Nothing reached the harness ceiling with a smaller library.** Narrower joins buy a smaller library
+  at a lower ceiling: per million forms added at the production gate, 0.5 FWHM (+7.0 points for 0.73M)
+  and seeded (+5.3 for 0.56M) do somewhat better than 1 FWHM (+8.4 for 1.16M), but at cap 200 they reach
+  only 59.8% (2.51M) and 58.8% (2.44M), no better than 1 FWHM at the production gate (58.3%, 1.99M).
+  Co-elution at q 0.5 trims the cap 200 library by 5% for 0.5 points.
+- **The co-elution test does not separate co-eluting templates from shifted ones well enough.** Two
+  templates of one peptide a quarter peak width apart correlate only about 0.77 over their union (the
+  synthetic test), while the null of pairs moved a peak width apart has its 95th percentile at r 0.72
+  and its median at -0.20: at q 0.05 the test keeps only near-coincident clusters (2.63 parts) and loses
+  most of the gain; at q 0.5 it is the apex rule less 4% of its groups.
+
+The tiered search (+rt, +osprey, top 1, peptides at 1%) on cluster and group spectra together:
+37,018 for the baseline, 42,815 with apex 1 FWHM (+15.7%), 38,957 with co-elution q 0.05 (+5.2%).
+Overlapping group spectra repeat each cluster's evidence up to 13 times, so the apex 1 FWHM run was
+also searched against the human + Arabidopsis entrapment database: at 1%, 40,705 human peptides with
+228 entrapment ones, a combined FDP of 1.11% (lower bound 0.56%), against 34,959 and 1.12% for the
+baseline (`ionrate2`) - 16.4% more peptides at the same FDP, and the same at every cut from 0.1% to 5%
+(`nb1\entrap-fdp.txt`). The 0.5 FWHM, seeded and q 0.5 settings were not searched.
+
+Recommendation: `apex` neighborhoods within 1 FWHM (`--post-groups apex`) as the default candidate: they
+are the harness pooling, give the highest ceiling, and their identifications hold up against entrapment.
+They double the pseudo-spectra (298,101) and the precursor copies (525,529), so the search takes about
+twice as long. It stays off in this change until the setting is confirmed on another run. Wall time rose from 458 s to 630 to 850 s, but an unrelated Osprey
+run shared the machine (Hardklor alone took 33 to 44% longer than the baseline's); normalized to the
+Hardklor time, the per-window clustering, grouping and output took 1% (0.5 FWHM) to 11% (1 FWHM) longer.
+Results: `C:\temp\quasar-runs\postgroup` (`summary.txt`, `driver.log`, `extra.log`; per setting
+`quasar.stderr.log`, `cand\prod`, `cand\group-cap200`, `cand\union-group-cap200.txt`, `search`, and
+`entrap` for apex 1 FWHM).
 
 ## Rejected experiments
 

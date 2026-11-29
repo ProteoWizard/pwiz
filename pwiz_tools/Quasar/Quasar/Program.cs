@@ -57,6 +57,10 @@ namespace pwiz.Quasar
         internal const string ARG_TEMPLATE_GROUP_QUANTILE = @"--template-group-quantile";
         internal const string ARG_TEMPLATE_GROUP_CAP = @"--template-group-cap";
         internal const string ARG_TEMPLATE_GROUP_LINKAGE = @"--template-group-linkage";
+        internal const string ARG_POST_GROUPS = @"--post-groups";
+        internal const string ARG_POST_GROUP_FORM = @"--post-group-form";
+        internal const string ARG_POST_GROUP_WIDTH = @"--post-group-width";
+        internal const string ARG_POST_GROUP_QUANTILE = @"--post-group-quantile";
         internal const string FEATURES_ALL = @"all";
         internal const string FEATURES_UNASSIGNED = @"unassigned";
 
@@ -66,13 +70,15 @@ namespace pwiz.Quasar
         /// <summary>
         /// The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/>, <see cref="ARG_REFIT_TEMPLATES"/> and
         /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one. The three template-group settings each
-        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>.
+        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>. With <see cref="ARG_POST_GROUPS"/> off, the post-group form
+        /// and width turn on its apex rule, the quantile its co-elution rule.
         /// </summary>
         internal static readonly string[] VALUE_ARGUMENTS =
         {
             ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
             ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION,
-            ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE
+            ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE, ARG_POST_GROUPS,
+            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE
         };
 
         public static int Main(string[] args)
@@ -220,6 +226,28 @@ namespace pwiz.Quasar
                         settings.TemplateGroupLinkage = linkage;
                         settings.TemplateGroups = true;
                         break;
+                    case ARG_POST_GROUPS:
+                        valid = Enum.TryParse(value, false, out PostGroupRule rule) && Enum.GetName(rule) == value;
+                        settings.PostGroups.Rule = rule;
+                        break;
+                    // The form and width need a rule (apex unless one is given), the quantile the co-elution rule.
+                    case ARG_POST_GROUP_FORM:
+                        valid = Enum.TryParse(value, false, out PostGroupForm form) && Enum.GetName(form) == value;
+                        settings.PostGroups.Form = form;
+                        TurnOnPostGroups(settings, PostGroupRule.apex);
+                        break;
+                    case ARG_POST_GROUP_WIDTH:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double width) &&
+                                width > 0.0 && double.IsFinite(width);
+                        settings.PostGroups.Width = width;
+                        TurnOnPostGroups(settings, PostGroupRule.apex);
+                        break;
+                    case ARG_POST_GROUP_QUANTILE:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double groupQuantile) &&
+                                groupQuantile > 0.0 && groupQuantile <= 1.0;
+                        settings.PostGroups.NullQuantile = groupQuantile;
+                        TurnOnPostGroups(settings, PostGroupRule.coelution);
+                        break;
                 }
 
                 if (!valid)
@@ -257,6 +285,13 @@ namespace pwiz.Quasar
                 var version = typeof(Program).Assembly.GetName().Version;
                 return version == null ? string.Empty : version.ToString(4);
             }
+        }
+
+        /// <summary>Sets the post-group rule to <paramref name="rule"/> when it is off.</summary>
+        private static void TurnOnPostGroups(PipelineSettings settings, PostGroupRule rule)
+        {
+            if (!settings.PostGroups.IsOn)
+                settings.PostGroups.Rule = rule;
         }
 
         /// <summary>Parses "12" or "12-20" as an inclusive window index range; the last may not precede the first.</summary>
