@@ -202,6 +202,7 @@ namespace pwiz.Skyline.Model
                     return;
 
                 int threadCount = GetOptimalThreadCount(_threadCountPreferred, uniqueLoadList.Count, _simultaneousFileOptions);
+                SpillBufferBudget.ConcurrentImports = threadCount;
                 _worker.RunAsync(threadCount, @"Load file");
 
                 var accumulator = new FileLoadCompletionAccumulator(complete, threadCount, uniqueLoadList.Count);
