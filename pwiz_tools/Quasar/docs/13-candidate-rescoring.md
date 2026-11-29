@@ -269,11 +269,14 @@ What the table shows:
   full Osprey search does not, 4,760 are inside the tuned library's space and 1,135 are charge-4 only
   (`C:\temp\quasar-runs\rescore\prod\new-peptides.txt`).
 
-**Run 49 confirmation.** Placeholder: the v2 top-3 pipeline on run 49 (candidates of run 49's
-cluster and group spectra, delta predictions against run 55's libraries, human and entrapment searches)
-is in progress at `C:\temp\quasar-runs\rescore\run49`; its result goes here, compared with run 49's
-top-1 first pass (entrapment 35,150 human peptides at 1.15% without groups, 40,810 at 1.12% with
-groups; `C:\temp\quasar-runs\postgroup-confirm\49\entrap-fdp.txt`).
+**Run 49 confirmation (2026-11-29).** The v2 top-3 pipeline on run 49 (candidates of its 307,307
+cluster and group spectra; 1.70M human pairs; 1.27M precursors predicted new, the rest reused from run
+55) finds 64,147 peptides at 1% (run 55: 63,612) and, on the entrapment library, 60,446 human peptides
+at 0.92% combined / 0.46% lower FDP (q 0.001: 58,283 at 0.16%). Best-1 gives 59,925 and 57,732 at 0.88%.
+Run 49's top-1 first pass: 35,150 human peptides at 1.15% without groups, 40,810 at 1.12% with groups
+(`C:\temp\quasar-runs\postgroup-confirm\49\entrap-fdp.txt`). Top-3 keeps all but 667 of the 37,161
+peptides of run 49's default search. Results: `C:\temp\quasar-runs\rescore\run49`; human top-3 7.3 min
+and 36.7 GB, entrapment 8.8 min and 47.3 GB.
 
 ---
 
