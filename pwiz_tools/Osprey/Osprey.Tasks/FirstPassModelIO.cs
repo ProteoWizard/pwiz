@@ -207,7 +207,7 @@ namespace pwiz.Osprey.Tasks
                 null, dto.ProteinBestFloor ?? 0.0, fallbackFeature);
             // The bonuses themselves are the stub parquet's protein column, which the scorer reads.
             return dto.ProteinBonusThreshold.HasValue
-                ? runModel.WithProteinBonus(new double[0], dto.ProteinBonusThreshold.Value)
+                ? runModel.WithProteinBonus(null, dto.ProteinBonusThreshold.Value)
                 : runModel;
         }
 

@@ -59,6 +59,7 @@ namespace pwiz.Osprey.Test
             AssertEmptySetAddsNothing();
             AssertOrderIndependentBits();
             AssertRequestRefusesBadSettings();
+            AssertSettingsKeyAndRefusals();
         }
 
         /// <summary>A run: rows of (entry_id, is decoy, calibrated score, run precursor q).</summary>
@@ -183,6 +184,57 @@ namespace pwiz.Osprey.Test
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => new ProteinBonusRequest(membership, 0, SET_Q));
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => new ProteinBonusRequest(membership, WEIGHT, 1));
             Assert.ThrowsException<ArgumentOutOfRangeException>(() => new ProteinBonusRequest(membership, WEIGHT, 0));
+        }
+
+        private const string ENV_WEIGHT = @"OSPREY_PROTEIN_BONUS_WEIGHT";
+        private const string ENV_SET_Q = @"OSPREY_PROTEIN_BONUS_SET_Q";
+
+        private static void AssertSettingsKeyAndRefusals()
+        {
+            var bonus = new OspreyConfig { ProteinBoost = ProteinBoost.bonus };
+            var best = new OspreyConfig { ProteinBoost = ProteinBoost.best };
+            string savedWeight = Environment.GetEnvironmentVariable(ENV_WEIGHT);
+            string savedSetQ = Environment.GetEnvironmentVariable(ENV_SET_Q);
+            try
+            {
+                Environment.SetEnvironmentVariable(ENV_WEIGHT, null);
+                Environment.SetEnvironmentVariable(ENV_SET_Q, null);
+
+                // The key: empty unless the bonus is on, so no existing directory moves; both settings otherwise.
+                Assert.AreEqual(string.Empty, OspreyEnvironment.ProteinBonusValidityKeySuffix(best));
+                Assert.AreEqual(string.Empty, OspreyEnvironment.ProteinBonusValidityKeySuffix(null));
+                string defaults = OspreyEnvironment.ProteinBonusValidityKeySuffix(bonus);
+                Assert.AreEqual(@";proteinbonus=0.04;proteinbonussetq=0.05", defaults);
+                Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonus));
+                Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(best));
+
+                Environment.SetEnvironmentVariable(ENV_WEIGHT, @"0.02");
+                Assert.AreEqual(@";proteinbonus=0.02;proteinbonussetq=0.05", OspreyEnvironment.ProteinBonusValidityKeySuffix(bonus));
+                Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonus));
+                StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(best), ENV_WEIGHT);
+                Environment.SetEnvironmentVariable(ENV_WEIGHT, null);
+
+                Environment.SetEnvironmentVariable(ENV_SET_Q, @"0.1");
+                Assert.AreNotEqual(defaults, OspreyEnvironment.ProteinBonusValidityKeySuffix(bonus), @"the set q is keyed");
+                StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(best), ENV_SET_Q);
+
+                foreach (string bad in new[] { @"0", @"-0.1", @"x" })
+                {
+                    Environment.SetEnvironmentVariable(ENV_WEIGHT, bad);
+                    StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonus), ENV_WEIGHT);
+                }
+                Environment.SetEnvironmentVariable(ENV_WEIGHT, null);
+                foreach (string bad in new[] { @"0", @"1", @"x" })
+                {
+                    Environment.SetEnvironmentVariable(ENV_SET_Q, bad);
+                    StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonus), ENV_SET_Q);
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(ENV_WEIGHT, savedWeight);
+                Environment.SetEnvironmentVariable(ENV_SET_Q, savedSetQ);
+            }
         }
     }
 }

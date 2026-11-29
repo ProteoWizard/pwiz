@@ -94,8 +94,9 @@ namespace pwiz.Osprey.FDR
 
         /// <summary>
         /// Under <c>--protein-boost bonus</c>, the run's protein bonus per row, in row order, before the
-        /// threshold gate (<see cref="ProteinBonus"/>); null otherwise. The model never saw it: it is
-        /// added to the calibrated score.
+        /// threshold gate (<see cref="ProteinBonus"/>), on the model its first pass trained; null otherwise,
+        /// and null on a model loaded from its file, whose bonuses are the stub parquet's protein column.
+        /// The model never saw it: it is added to the calibrated score.
         /// </summary>
         public double[] ProteinBonusColumn { get; private set; }
 
@@ -103,16 +104,21 @@ namespace pwiz.Osprey.FDR
         public double ProteinBonusThreshold { get; private set; } = double.MaxValue;
 
         /// <summary>Whether the run's scores carry the post-classifier protein bonus.</summary>
-        public bool ScoresProteinBonus => ProteinBonusColumn != null;
+        public bool ScoresProteinBonus { get; private set; }
 
-        /// <summary>This model with the run's protein bonus, which its first pass added to the calibrated scores.</summary>
+        /// <summary>
+        /// This model with the run's protein bonus, which its first pass added to the calibrated scores:
+        /// <paramref name="bonusColumn"/> the bonus per row where the first pass computed it, or null for a
+        /// model loaded from its file.
+        /// </summary>
         public RunFirstPassModel WithProteinBonus(double[] bonusColumn, double threshold)
         {
             var copy = new RunFirstPassModel(Model, CalibrationThreshold, CalibrationDenominator, ProteinBestColumn,
                 ProteinBestFloor, FallbackFeature)
             {
-                ProteinBonusColumn = bonusColumn ?? throw new ArgumentNullException(nameof(bonusColumn)),
-                ProteinBonusThreshold = threshold
+                ProteinBonusColumn = bonusColumn,
+                ProteinBonusThreshold = threshold,
+                ScoresProteinBonus = true
             };
             return copy;
         }

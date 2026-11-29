@@ -152,10 +152,7 @@ namespace pwiz.Osprey.Tasks
             double raw = _runModel.UsesFallbackFeature
                 ? fdrFeatures[_runModel.FallbackFeature]
                 : _scorer.Score(fdrFeatures, entryId, _proteinBest);
-            double calibrated = _runModel.Calibrate(raw);
-            return _proteinBonus != null
-                ? _runModel.AddProteinBonus(calibrated, _proteinBonus.ValueFor(entryId))
-                : calibrated;
+            return _runModel.AddProteinBonus(_runModel.Calibrate(raw), _proteinBonus?.ValueFor(entryId) ?? 0);
         }
 
         internal static string MissingMessage(string path)

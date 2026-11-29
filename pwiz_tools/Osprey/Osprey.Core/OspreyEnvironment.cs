@@ -1412,6 +1412,13 @@ namespace pwiz.Osprey.Core
                 ProteinBonusWeight, ProteinBonusSetQ);
         }
 
+        /// <summary>
+        /// The search output's record of the protein bonus settings (<c>OspreyBlibWriter.KEY_PROTEIN_BONUS</c>),
+        /// so a library says how it was boosted without its command line or environment.
+        /// </summary>
+        public static string ProteinBonusMetadata => string.Format(CultureInfo.InvariantCulture,
+            @"weight={0:R};set_q={1:R}", ProteinBonusWeight, ProteinBonusSetQ);
+
         /// <summary>The run-log line for the post-classifier protein bonus, when it is on; null otherwise.</summary>
         public static string DescribeProteinBonus(OspreyConfig config)
         {
@@ -1434,8 +1441,7 @@ namespace pwiz.Osprey.Core
                 var setVar = ENV_PROTEIN_BONUS_WEIGHT.IsSet ? ENV_PROTEIN_BONUS_WEIGHT
                     : ENV_PROTEIN_BONUS_SET_Q.IsSet ? ENV_PROTEIN_BONUS_SET_Q : null;
                 return setVar != null
-                    ? string.Format(@"{0} shapes the bonus {1} adds and cannot be set with {2}.", setVar.Name, argText,
-                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, config.ProteinBoost.ToString()))
+                    ? string.Format(@"{0} shapes the bonus {1} adds and can be set only with {1}.", setVar.Name, argText)
                     : null;
             }
             if (!(ProteinBonusWeight > 0) || double.IsInfinity(ProteinBonusWeight))

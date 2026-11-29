@@ -1071,10 +1071,12 @@ namespace pwiz.Osprey.Test
             // The post-classifier protein bonus: each run's scores gain it in its first pass, and its
             // second pass adds the same bonus to the rows it re-scores.
             string bonusDir = CreateDir(@"protein-boost-bonus");
-            string bonusLog = RunAnalysis(bonusDir, DataInputs(), Verifier(false),
+            RunAnalysis(bonusDir, DataInputs(), Verifier(false),
                 OspreyCommandArgs.ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.bonus.ToString());
-            StringAssert.Contains(bonusLog, @"protein bonus [");
-            Assert.IsTrue(BlibComparer.CountRows(Path.Combine(bonusDir, BLIB_FILE), @"RefSpectra") > 0, @"bonus reported no precursors");
+            string bonusBlib = Path.Combine(bonusDir, BLIB_FILE);
+            Assert.AreEqual(OspreyEnvironment.ProteinBonusMetadata, BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BONUS));
+            Assert.IsNull(BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BEST), @"the bonus is not the protein-best column");
+            Assert.IsTrue(BlibComparer.CountRows(bonusBlib, @"RefSpectra") > 0, @"bonus reported no precursors");
 
             // FDRBench input with one row per precursor and run.
             string benchDir = CreateDir(@"fdrbench-per-run");

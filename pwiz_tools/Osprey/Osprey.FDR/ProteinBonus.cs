@@ -78,20 +78,14 @@ namespace pwiz.Osprey.FDR
                     setPeptidesByProtein[protein]++;
             }
 
-            // A peptide's bonus, once: the evidence is a small integer, and the bonus a function of it.
-            var bonusByPeptide = new double?[membership.PeptideCount];
             bonusByRow = new double[count];
             var bonused = new double[count];
             for (int r = 0; r < count; r++)
             {
                 int peptide = peptideOfRow[r];
-                double bonus = 0;
-                if (peptide >= 0)
-                {
-                    if (!bonusByPeptide[peptide].HasValue)
-                        bonusByPeptide[peptide] = BonusFor(request.Weight, Evidence(membership, setPeptidesByProtein, inSet, peptide));
-                    bonus = bonusByPeptide[peptide].Value;
-                }
+                double bonus = peptide >= 0
+                    ? BonusFor(request.Weight, Evidence(membership, setPeptidesByProtein, inSet, peptide))
+                    : 0;
                 bonusByRow[r] = bonus;
                 bonused[r] = Add(scores[r], bonus, threshold);
             }
