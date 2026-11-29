@@ -204,6 +204,46 @@ namespace pwiz.SkylineTest
             }
             Assert.AreEqual(ReferencePointsAcross(new float[0], 1, 2), ChromPeak.CountPointsAcross(new float[0], 1, 2));
 
+            // Peak shape statistics: irregular times, zeros, flat tops, all-zero peaks, one and two points,
+            // and peaks too wide for the stack, directly and through a chromatogram with a background level
+            for (int iPeak = 0; iPeak < 300; iPeak++)
+            {
+                int count = iPeak % 50 == 0 ? random.Next(257, 400) : random.Next(1, 60);
+                var peakTimes = new float[count];
+                var peakIntensities = new float[count];
+                float peakTime = (float)(random.NextDouble() * 10);
+                int shape = random.Next(4);
+                for (int i = 0; i < count; i++)
+                {
+                    peakTimes[i] = peakTime;
+                    peakTime += (float)(0.01 + random.NextDouble() * 0.05);
+                    peakIntensities[i] = shape == 0 ? 0
+                        : shape == 1 ? 500
+                        : random.Next(5) == 0 ? 0
+                        : (float)(random.NextDouble() * 1e5);
+                }
+                VerifyPeakShapeStatistics(peakTimes.Select(t => (double)t).ToList(),
+                    peakIntensities.Select(v => (double)v).ToList(),
+                    PeakShapeStatistics.Calculate(peakTimes.Select(t => (double)t).ToArray(),
+                        peakIntensities.Select(v => (double)v).ToArray()));
+
+                var timeIntensities = new TimeIntensities(peakTimes, peakIntensities, null, null);
+                int startIndex = random.Next(count);
+                int endIndex = startIndex + random.Next(count - startIndex);
+                float backgroundLevel = random.Next(3) == 0 ? 0 : (float)(random.NextDouble() * 5e4);
+                var expectedTimes = new List<double>();
+                var expectedIntensities = new List<double>();
+                for (int i = startIndex; i <= endIndex; i++)
+                {
+                    expectedTimes.Add(peakTimes[i]);
+                    expectedIntensities.Add(Math.Max(0, peakIntensities[i] - backgroundLevel));
+                }
+                VerifyPeakShapeStatistics(expectedTimes, expectedIntensities,
+                    PeakShapeStatistics.CalculateFromTimeIntensities(timeIntensities, startIndex, endIndex, backgroundLevel));
+            }
+            Assert.IsNull(PeakShapeStatistics.CalculateFromTimeIntensities(
+                new TimeIntensities(times, new float[times.Length], null, null), 5, 4, 0));
+
             // Signal to noise medians: chromatograms short enough for the noise range to cover them,
             // which share one sort across many peaks, and long enough for it to be clipped, with
             // repeated values and zeros, empty and overlapping peaks, and peaks reaching the last point
@@ -353,6 +393,116 @@ namespace pwiz.SkylineTest
             if (endIndex < 0)
                 endIndex = ~endIndex - 1;
             return endIndex - startIndex + 1;
+        }
+
+        private static void VerifyPeakShapeStatistics(List<double> times, List<double> intensities,
+            PeakShapeStatistics actual)
+        {
+            var expected = ReferencePeakShapeStatistics(times, intensities);
+            if (expected == null)
+            {
+                Assert.IsNull(actual);
+                return;
+            }
+            Assert.IsNotNull(actual);
+            AssertSameBits(expected[0], actual.Area);
+            AssertSameBits(expected[1], actual.MeanTime);
+            AssertSameBits(expected[2], actual.MedianTime);
+            AssertSameBits(expected[3], actual.StdDevTime);
+            AssertSameBits(expected[4], actual.Skewness);
+            AssertSameBits(expected[5], actual.Kurtosis);
+        }
+
+        /// <summary>
+        /// Area, mean time, median time, standard deviation, skewness and kurtosis as
+        /// PeakShapeStatistics.Calculate originally computed them, with a separate loop for each
+        /// moment raising both ends of every segment to its power
+        /// </summary>
+        private static double[] ReferencePeakShapeStatistics(IList<double> times, IList<double> intensities)
+        {
+            int count = times.Count;
+            if (count == 0)
+                return null;
+            if (count == 1)
+                return new[] { 0, times[0], times[0], double.NaN, 0, 0 };
+            double totalArea = 0;
+            double totalTimeTimesArea = 0;
+            for (int i = 0; i < count - 1; i++)
+            {
+                var time1 = times[i];
+                var time2 = times[i + 1];
+                var width = time2 - time1;
+                var intensity1 = intensities[i];
+                var intensity2 = intensities[i + 1];
+                var area = (intensity1 + intensity2) * width / 2;
+                if (area <= 0)
+                    continue;
+                var slope = (intensity2 - intensity1) / width;
+                var meanTimeThisSlice = time1 + (intensity1 / 2 + slope * width / 3) * width * width / area;
+                totalTimeTimesArea += meanTimeThisSlice * area;
+                totalArea += area;
+            }
+            var meanTime = totalTimeTimesArea / totalArea;
+            double medianTime = ReferenceTimeWithAccumulatedArea(times, intensities, totalArea / 2);
+            double stdDev = Math.Sqrt(ReferenceMomentTotal(times, intensities, meanTime, 3, 12) / totalArea);
+            double skewness = ReferenceMomentTotal(times, intensities, meanTime, 4, 20) / Math.Pow(stdDev, 3) / totalArea;
+            double kurtosis = ReferenceMomentTotal(times, intensities, meanTime, 5, 30) / Math.Pow(stdDev, 4) / totalArea - 3;
+            return new[] { totalArea, meanTime, medianTime, stdDev, skewness, kurtosis };
+        }
+
+        private static double ReferenceTimeWithAccumulatedArea(IList<double> times, IList<double> intensities, double targetArea)
+        {
+            if (targetArea <= 0)
+                return times[0];
+            double accumulatedArea = 0;
+            for (int i = 0; i < times.Count - 1; i++)
+            {
+                var time1 = times[i];
+                var time2 = times[i + 1];
+                var intensity1 = intensities[i];
+                var intensity2 = intensities[i + 1];
+                var width = time2 - time1;
+                var area = (intensity1 + intensity2) * width / 2;
+                if (accumulatedArea + area >= targetArea)
+                {
+                    var midArea = targetArea - accumulatedArea;
+                    double slope = (intensity2 - intensity1) / width;
+                    if (slope == 0)
+                    {
+                        var fraction = midArea / area;
+                        return time1 * (1 - fraction) + time2 * fraction;
+                    }
+                    var x = (-intensity1 + Math.Sqrt(intensity1 * intensity1 + 2 * slope * midArea)) / slope;
+                    return time1 + x;
+                }
+                accumulatedArea += area;
+            }
+            return double.NaN;
+        }
+
+        /// <summary>
+        /// One of the original per-moment loops: power 3, 4 or 5 with divisor 12, 20 or 30, whose
+        /// coefficients are power, power + 1, and power + 1 again for the intensity term
+        /// </summary>
+        private static double ReferenceMomentTotal(IList<double> times, IList<double> intensities, double mean,
+            int power, int divisor)
+        {
+            double total = 0;
+            for (int i = 0; i < times.Count - 1; i++)
+            {
+                var time1 = times[i];
+                var time2 = times[i + 1];
+                var intensity1 = intensities[i];
+                var intensity2 = intensities[i + 1];
+                var width = time2 - time1;
+                var slope = (intensity2 - intensity1) / width;
+                var lowerIntegral = Math.Pow(time1 - mean, power) *
+                    (slope * (power * time1 + mean - (power + 1) * time1) + (power + 1) * intensity1) / divisor;
+                var upperIntegral = Math.Pow(time2 - mean, power) *
+                    (slope * (power * time2 + mean - (power + 1) * time1) + (power + 1) * intensity1) / divisor;
+                total += upperIntegral - lowerIntegral;
+            }
+            return total;
         }
 
         /// <summary>
