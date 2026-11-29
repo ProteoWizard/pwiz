@@ -3,9 +3,9 @@
 > Pipeline stage: Stage 6, between the search ([06](06-quasar-search.md)) and reconciliation
 > ([11](11-consensus-and-reconciliation.md)); it would replace the top-1 first pass of
 > [09](09-percolator.md). Spec: [Stage 6](00-spec.md#stage-6-fdr-with-ospreys-percolator-then-the-blib).
-> Status: Harness, to port. The prototype is a set of scratch scripts and a launcher that runs
-> Osprey's own `Program.Main` (`C:\Dev\ai\.tmp\sessions\20261128-rescore`); nothing of it is in
-> this repository yet.
+> Status: Stage 1 of the port implemented, off by default (`--rescore`, `Quasar/Rescoring/`, 2026-11-29;
+> [Port, stage 1](#port-stage-1-rescoring-in-quasarexe)): one run, best-1 bounds. The prototype is a set of
+> scratch scripts and a launcher that runs Osprey's own `Program.Main` (`C:\Dev\ai\.tmp\sessions\20261128-rescore`).
 
 Quasar's first pass scores each pseudo-spectrum's rank-1 PSM, plus the lower ranks a precursor
 candidate supports ([09](09-percolator.md#variants-best-tiered-chimeric)). That reads one peptide per
@@ -347,6 +347,91 @@ empirical library spectra by predicted ones lowered their FDP.
 
 ---
 
+## Port, stage 1: rescoring in Quasar.exe
+
+**Status: Implemented, off by default** (`--rescore`, 2026-11-29; `Quasar/Rescoring/`). One run, in process, after
+the pseudo-spectrum mzML is written:
+
+```text
+Quasar.exe -i run.raw --rescore search.json --rescore-model osprey.model.zip --rescore-osprey Osprey.exe
+           [--rescore-cache <dir>] [--rescore-top-k 10|5,10,0] [--rescore-fasta <fasta>]
+           [--rescore-cache-seed <blib>] [--rescore-calibration <osprey .calibration.json>]
+```
+
+| Step | Class | What it does |
+|---|---|---|
+| 1 | `CandidateSearch` | Builds the Quasar Search database from the configuration (its FASTA, or `--rescore-fasta`), converts each in-memory `PseudoSpectrum` into the `RawSpectrum` the written mzML reads back as (`SageMzml`: float m/z and intensity, the window precursor first), and runs `Scorer.ScoreAllCandidates` on every searchable spectrum. A spectrum's candidates enter the selection up to rank `--rescore-top-k` (default 10, 0 for all; targets and decoys ranked together by hyperscore, so the cap is label-blind). The best 8 hits per (form, charge, label) are kept. |
+| 2 | `PairSelector` | `select_pairs.py`'s rule: a target form and its Quasar decoy (`PeptideForm.Reverse`, first and last residues kept) enter when either is a candidate; pairs whose decoy is a target peptide (I/L folded) or whose target has no protein are dropped. Bounds: the best-hyperscore candidate spectrum over both members (`start_rt`, `end_rt` and the apex of that pseudo-spectrum); target and decoy share them. |
+| 3 | `PredictionCache`, `OspreyCliPredictor` | The predicted library is a BiblioSpec library that grows across runs, `<cache>/quasar-library.<model hash>.blib`, written with Osprey's `LibraryBlibWriter` and read with its `BlibLoader`: targets and decoys with the `DecoyPairs` table (Osprey doc 24), so Osprey's `LibraryLoader` and Skyline read it. A run looks its precursors up by form key (residues, modification masses to 2 decimals, charge), predicts only the missing ones and appends them. Prediction runs Osprey's command line as a subprocess (`--task PredictLibrary --precursors`, the tuned model, Chronologer RT, 20 fragments between m/z 200 and 1,960), as the prototype did: no public in-process prediction API exists. |
+| 4 | `ResidentSpectra`, `RescoreCalibration` | The raw spectra come from the `RunData` Quasar already holds (read as Osprey reads a run), not from a second read. Calibration is built from Quasar's data (below). |
+| 5 | `CandidateRescoring.Score` | Each isolation window in parallel: `CoelutionScorer.ScoreWindow` on the window's library entries with `ScoringContext.BoundaryOverrides` set to each entry's pair bounds, then that window's `DeduplicateDoubleCounting`, and each `FdrEntry` cut to the FDR features at once; `DeduplicatePairs` over the run. `RunCoelutionScoring` is not called: it scans the whole library once per window for its weights and per window again inside `ScoreWindow`. |
+| 6 | `CandidateRescoring.Fdr` | `PercolatorEngine.ScoreRunWithOwnModel`, Osprey's per-run first pass (gbdt, protein-best column, out-of-fold scoring) with its run precursor and peptide q-values. One run: the experiment precursor q is max(run precursor q, run peptide q), the floor Osprey's `ClampExperimentQToBestRunFlat` sets, and the blib and the counts use it. |
+| Out | | `<stem>.rescore.tsv` (every scored entry: label, peptide, charge, proteins, apex and bounds, coelution_sum, score, precursor, peptide and experiment q, best hyperscore, which member was a candidate) and `<stem>.rescore.blib` (targets at experiment q <= 0.01, each with its predicted fragments, apex and boundaries; written with `OspreyBlibWriter`). With several `--rescore-top-k` values each is rescored in turn and its outputs carry `.top<k>` or `.all`. |
+
+**Calibration from Quasar's data.** Osprey's `Calibrator` is internal to Osprey.Tasks, so the calibration is
+built from the candidates themselves: the pairs are competed on their best hyperscore (target against decoy,
+label-symmetric), and the target winners at 1% q (at most 20,000, best first) give their predicted RT against the
+apex of their best pseudo-spectrum for `RTCalibrator` (LOESS at Osprey's HRAM bandwidth 0.1, robust, 80% outlier
+retention; a line below 200 points), and at that apex the ppm errors of their top 6 predicted fragments in the
+nearest raw MS2 scan and of their M+0 in the nearest MS1 scan, as Osprey's calibrator collects them, for
+`MzCalibration.CalculateMzCalibration`. The competition gates only the calibration, never the library.
+`--rescore-calibration` scores with an Osprey `.calibration.json` instead, to compare with Osprey's own.
+
+**CCS.** CCS is predicted only for a run with ion mobility (`RunData.HasIonMobility`: any spectrum with an
+ion-mobility dimension, timsTOF). An entry without CCS (null `collisionalCrossSectionSqA`) is complete for a run
+without ion mobility; for a run with it, it counts as missing, is predicted again with its CCS and replaces the
+entry. The Osprey command line's precursor-table route predicts CCS whether asked or not (CarafeSharp
+`LibraryGenerator`), so the subprocess still spends that time; Quasar only stores it when the run needs it.
+
+**Concurrency.** Appends to the library are serialized by an exclusive lock file (`<library>.lock`, opened
+without sharing, retried while another run holds it). Under the lock the library is read again, so entries another
+run appended meanwhile are kept, the merged library is written to a temporary file and moved over the library.
+Readers take no lock; the move retries while a reader has the file open, so a reader sees the old or the new
+library, never a partial one.
+
+### Stage 1 on run 55
+
+Astral run 55, 16 threads, idle machine, Release build; Quasar's own 470 s (clustering, pseudo-spectra) come first.
+The library was seeded from the prototype's predicted libraries (`--rescore-cache-seed`, the same model and
+settings), so the runs below are warm; cold prediction is measured on 20 windows. Counts are stripped peptides at
+experiment q <= 0.01; entrapment as FDRBench combined / lower FDP (r = 1). The selection reproduces the prototype's
+exactly (298,101 spectra, 6,301,633 candidates, 1,026,180 + 959,646 forms, 1,673,890 pairs, 536 collisions; entrapment
+2,382,895 pairs).
+
+| Rank cap | Pairs | Entries scored | Human peptides (precursors) | Entrapment: human peptides, FDP | Scoring | FDR |
+|---|---|---|---|---|---|---|
+| all (the prototype's) | 1,673,890 | 3,286,986 | 59,621 (72,079) | 57,325, 1.01% / 0.51% | 99.5 s | 120.1 s |
+| 10 (default) | 763,583 | 1,502,090 | 55,912 (67,330) | 53,015, 1.08% / 0.54% | 48.7 s | 100.3 s |
+| 5 | 445,633 | 878,473 | 52,090 (62,509) | 49,164, 0.96% / 0.48% | 33.6 s | 99.3 s |
+| Prototype v2 best-1 (Osprey's `Main` with Harmony) | 1,672,463 | 3,287,544 | 59,669 (72,077) | 57,411, 1.01% / 0.50% | 373.7 s (PerFileScoring, with calibration) | 32.6 s + model training inside PerFileScoring |
+
+The port finds the prototype's result: 59,151 of the prototype's 59,669 peptides are shared (643 only in the port,
+518 only in the prototype), and the entrapment FDP is the same. Sub-steps of the human run, all candidates:
+candidates 57.9 s (database 11 s, `ScoreAllCandidates` on 298,101 spectra), selection 4.5 s, library 31.2 s (reading
+the 3.35M-entry library 25.3 s, 1,363 new precursors predicted 4.0 s), raw spectra 0.9 s, calibration 1.5 s (20,000
+points, RT MAD 0.074 min, MS2 SD 1.68 ppm), scoring 99.5 s wall (1,407 s CPU), FDR 120.1 s, output 13.0 s: 330 s, and
+252 s at rank 10. Peak working set 52.1 GB, reached in the FDR on 3.3M rows (33.2 GB after scoring). Sources:
+`C:\temp\quasar-runs\rescore-port\prod55` and `entrap55` (`quasar.stderr.log`, `results.txt`, `entrap-fdp.txt`),
+`C:\temp\quasar-runs\rescore-port\timing.tsv`.
+
+What the timings show:
+
+- **Scoring at bounds is fast**: 0.42 ms of CPU per entry, 34 to 100 s wall for 0.9 to 3.3M entries. The FDR is now
+  the largest cost and nearly fixed: Osprey's two-round gbdt first pass takes 74 s on 0.2M rows, about 100 s on 0.9 to
+  1.5M and 120 to 139 s on 3.3 to 4.7M. The linear SVM (`OSPREY_FDR_MODEL=svm`, which Quasar honors as Osprey does) is
+  no way out: 235 s on the 0.2M rows, with 4% fewer peptides (`C:\temp\quasar-runs\rescore-port\svm-w40`).
+- **The rank cap trades peptides for library size**: rank 10 keeps 94% of the peptides with 46% of the library;
+  rank 5 keeps 87% with 27%. The entrapment FDP holds at every cap.
+- **Prediction, cold and warm** (20 windows, 40 to 59, rank 10, empty library, `cold-w40` and `warm-w40`): the cold
+  run predicted 205,593 precursors in 147.3 s through Osprey's command line (1,400 per second, model load and the CCS it
+  always predicts included) and wrote the library in 8.8 s; the warm run read them back in 1.6 s and predicted none
+  (53 precursors the predictor returns nothing for are asked again each run, 1.3 s). Both found 9,848 peptides. At that
+  rate the 1.5M precursors of run 55 at rank 10 take about 18 min cold and the 3.35M of all candidates about 40 min.
+- **Reading the predicted library** costs 25 to 50 s per run (Osprey's `BlibLoader` reads every entry, 3.35M to
+  5.7M), whatever the run needs.
+
+---
+
 ## Port plan
 
 ### Osprey entry points
@@ -446,8 +531,9 @@ progress (above). The prototype's checks:
 
 ## Known limitations and open items
 
-1. Port into Quasar (Port plan); the prototype is scratch scripts plus a Harmony launcher around
-   Osprey's `Main`.
+1. Port into Quasar: stage 1 done (one run, best-1 bounds, [Port, stage 1](#port-stage-1-rescoring-in-quasarexe)).
+   Next: top-3 bounds, feeding reconciliation, the FDR cost, and the Osprey and CarafeSharp changes stage 1 works
+   around (calibration and prediction are internal; `LibraryEntry` carries no CCS; `BlibLoader` reads whole libraries).
 2. Add the multi-bounds override to Osprey, or check the per-bounds-call variant against the
    prototype.
 3. Confirm on run 49 (in progress) and run 60, and with three-run reconciliation fed by the rescored

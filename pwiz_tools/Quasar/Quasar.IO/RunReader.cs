@@ -60,12 +60,13 @@ namespace pwiz.Quasar.IO
     public sealed class RunData
     {
         public RunData(string sourcePath, string instrumentModel, IReadOnlyList<SpectrumData> ms1,
-            IReadOnlyList<WindowScans> windows)
+            IReadOnlyList<WindowScans> windows, bool hasIonMobility = false)
         {
             SourcePath = sourcePath;
             InstrumentModel = instrumentModel;
             Ms1 = ms1;
             Windows = windows;
+            HasIonMobility = hasIonMobility;
         }
 
         public string SourcePath { get; }
@@ -75,6 +76,12 @@ namespace pwiz.Quasar.IO
 
         public IReadOnlyList<SpectrumData> Ms1 { get; }
         public IReadOnlyList<WindowScans> Windows { get; }
+
+        /// <summary>
+        /// True when any spectrum has an ion-mobility dimension (timsTOF and other ion-mobility
+        /// data): prediction for rescoring then includes each precursor's CCS.
+        /// </summary>
+        public bool HasIonMobility { get; }
     }
 
     /// <summary>
@@ -129,6 +136,7 @@ namespace pwiz.Quasar.IO
             var ms1 = new List<SpectrumData>();
             var ms2 = new List<(double Target, double Lower, double Upper, SpectrumData Data)>();
             string model = null;
+            bool hasIonMobility = false;
             using (var msData = Open(path))
             {
                 model = msData.GetInstrumentConfigInfoList().Select(i => i.Model).FirstOrDefault(m => !string.IsNullOrEmpty(m));
@@ -139,6 +147,8 @@ namespace pwiz.Quasar.IO
                     progress?.Invoke(i + 1, count);
                     if (spectrum?.Mzs == null || spectrum.Intensities == null || spectrum.Mzs.Length != spectrum.Intensities.Length)
                         continue;
+                    if (spectrum.HasIonMobilities || spectrum.MinIonMobility.HasValue)
+                        hasIonMobility = true;
                     if (spectrum.Level == 1)
                     {
                         if (keepMs1)
@@ -160,7 +170,7 @@ namespace pwiz.Quasar.IO
                 }
             }
 
-            return new RunData(path, model, ms1, GroupByWindow(ms2));
+            return new RunData(path, model, ms1, GroupByWindow(ms2), hasIonMobility);
         }
 
         /// <summary>

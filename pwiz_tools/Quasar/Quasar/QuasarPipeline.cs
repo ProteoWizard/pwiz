@@ -35,6 +35,7 @@ using pwiz.Quasar.Features;
 using pwiz.Quasar.Features.Data;
 using pwiz.Quasar.Features.Hardklor;
 using pwiz.Quasar.IO;
+using pwiz.Quasar.Rescoring;
 
 namespace pwiz.Quasar
 {
@@ -135,6 +136,12 @@ namespace pwiz.Quasar
         /// precursor with only the isolation window, for Quasar Search's all_precursors, and no copies are written.
         /// </summary>
         public bool PrecursorCopies { get; set; }
+
+        /// <summary>
+        /// Candidate rescoring after the pseudo-spectra are written (doc 13), or null for none
+        /// (<c>--rescore</c>, off by default).
+        /// </summary>
+        public RescoreSettings Rescore { get; set; }
     }
 
     /// <summary>
@@ -420,6 +427,22 @@ namespace pwiz.Quasar
             }
             Log(QuasarResources.Pipeline_Wrote__0__pseudo_spectra_to__1____2_F0__s_in_all_, ordered.Count,
                 _settings.OutputPath, total.Elapsed.TotalSeconds);
+
+            // Candidate rescoring reads the pseudo-spectra and the raw spectra still held.
+            if (_settings.Rescore != null && !_settings.TracesOnly)
+            {
+                if (unit)
+                {
+                    Log(QuasarResources.Rescore_Unit_resolution_data_is_not_rescored);
+                    return;
+                }
+                foreach (var variant in _settings.Rescore.Variants())
+                {
+                    new CandidateRescoring(variant, _settings.Threads, message => Log(@"{0}", message))
+                        .Run(ordered, run, _settings.OutputPath);
+                }
+                Log(QuasarResources.Rescore_Done__0_F0__s_in_all_, total.Elapsed.TotalSeconds);
+            }
         }
 
         /// <summary>
@@ -493,7 +516,7 @@ namespace pwiz.Quasar
                 int index = Enumerable.Range(0, scheme.Count).OrderBy(i => Math.Abs(scheme[i] - w.Target)).FirstOrDefault();
                 return new WindowScans(index, w.Target, w.LowerOffset, w.UpperOffset, w.Scans);
             }).ToList();
-            return new RunData(run.SourcePath, run.InstrumentModel, run.Ms1, windows);
+            return new RunData(run.SourcePath, run.InstrumentModel, run.Ms1, windows, run.HasIonMobility);
         }
 
         /// <summary>Hardklor on each scan of a window, and the ion-rate conversion of its intensities.</summary>

@@ -22,6 +22,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using pwiz.Quasar.Core.Clustering;
+using pwiz.Quasar.Rescoring;
 
 namespace pwiz.Quasar
 {
@@ -62,6 +63,14 @@ namespace pwiz.Quasar
         internal const string ARG_POST_GROUP_WIDTH = @"--post-group-width";
         internal const string ARG_POST_GROUP_QUANTILE = @"--post-group-quantile";
         internal const string ARG_PRECURSOR_COPIES = @"--precursor-copies";
+        internal const string ARG_RESCORE = @"--rescore";
+        internal const string ARG_RESCORE_FASTA = @"--rescore-fasta";
+        internal const string ARG_RESCORE_MODEL = @"--rescore-model";
+        internal const string ARG_RESCORE_OSPREY = @"--rescore-osprey";
+        internal const string ARG_RESCORE_CACHE = @"--rescore-cache";
+        internal const string ARG_RESCORE_CACHE_SEED = @"--rescore-cache-seed";
+        internal const string ARG_RESCORE_CALIBRATION = @"--rescore-calibration";
+        internal const string ARG_RESCORE_TOP_K = @"--rescore-top-k";
         internal const string VALUE_ON = @"on";
         internal const string VALUE_OFF = @"off";
         internal const string FEATURES_ALL = @"all";
@@ -82,7 +91,9 @@ namespace pwiz.Quasar
             ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
             ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION,
             ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE, ARG_POST_GROUPS,
-            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE, ARG_PRECURSOR_COPIES
+            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE, ARG_PRECURSOR_COPIES, ARG_RESCORE,
+            ARG_RESCORE_FASTA, ARG_RESCORE_MODEL, ARG_RESCORE_OSPREY, ARG_RESCORE_CACHE, ARG_RESCORE_CACHE_SEED,
+            ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K
         };
 
         public static int Main(string[] args)
@@ -132,6 +143,7 @@ namespace pwiz.Quasar
             string features = null;
             string ospreyBlib = null;
             bool postGroupRuleGiven = false;
+            var rescore = new RescoreSettings();
             for (int i = 0; i < args.Length; i++)
             {
                 string arg = args[i];
@@ -259,6 +271,32 @@ namespace pwiz.Quasar
                         valid = value == VALUE_ON || value == VALUE_OFF;
                         settings.PrecursorCopies = value == VALUE_ON;
                         break;
+                    case ARG_RESCORE:
+                        rescore.SearchConfigPath = value;
+                        break;
+                    case ARG_RESCORE_FASTA:
+                        rescore.FastaPath = value;
+                        break;
+                    case ARG_RESCORE_MODEL:
+                        rescore.ModelPath = value;
+                        break;
+                    case ARG_RESCORE_OSPREY:
+                        rescore.OspreyExe = value;
+                        break;
+                    case ARG_RESCORE_CACHE:
+                        rescore.CacheDirectory = value;
+                        break;
+                    case ARG_RESCORE_CACHE_SEED:
+                        rescore.CacheSeedPath = value;
+                        break;
+                    case ARG_RESCORE_CALIBRATION:
+                        rescore.CalibrationPath = value;
+                        break;
+                    case ARG_RESCORE_TOP_K:
+                        // 0 takes every candidate; several caps, comma-separated, are rescored in turn.
+                        valid = TryParseCaps(value, out int[] caps);
+                        rescore.TopKVariants = caps;
+                        break;
                 }
 
                 if (!valid)
@@ -282,6 +320,22 @@ namespace pwiz.Quasar
                 return null;
             }
             settings.OspreyBlibPath = unassigned ? ospreyBlib : null;
+
+            // Rescoring needs its search configuration, and the model and Osprey to predict with.
+            if (rescore.SearchConfigPath != null)
+            {
+                if (rescore.ModelPath == null)
+                {
+                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_MODEL);
+                    return null;
+                }
+                if (rescore.OspreyExe == null)
+                {
+                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_OSPREY);
+                    return null;
+                }
+                settings.Rescore = rescore;
+            }
 
             settings.OutputPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.InputPath)) ?? string.Empty,
                 Path.GetFileNameWithoutExtension(settings.InputPath) + EXT_OUTPUT);
@@ -309,6 +363,20 @@ namespace pwiz.Quasar
         }
 
         /// <summary>Parses "12" or "12-20" as an inclusive window index range; the last may not precede the first.</summary>
+        private static bool TryParseCaps(string text, out int[] caps)
+        {
+            caps = null;
+            var parts = text.Split(',');
+            var values = new int[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out values[i]))
+                    return false;
+            }
+            caps = values;
+            return true;
+        }
+
         private static bool TryParseRange(string text, out int first, out int last)
         {
             first = last = 0;

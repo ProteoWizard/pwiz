@@ -28,6 +28,8 @@
     <!-- The search and its FDR: Quasar Search, and Osprey's Percolator in place of Sage's LDA. -->
     <ProjectReference Include="..\Quasar.Search\Quasar.Search.csproj" />
     <ProjectReference Include="..\..\Osprey\Osprey.FDR\Osprey.FDR.csproj" />
+    <!-- Candidate rescoring: Osprey's coelution scoring at caller-supplied bounds (doc 13). -->
+    <ProjectReference Include="..\..\Osprey\Osprey.Scoring\Osprey.Scoring.csproj" />
   </ItemGroup>
 
   <ItemGroup>

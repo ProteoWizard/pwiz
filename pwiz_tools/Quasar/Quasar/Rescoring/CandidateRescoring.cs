@@ -1,0 +1,531 @@
+/*
+ * Original author: Michael MacCoss <maccoss .at. uw.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using pwiz.Osprey.Core;
+using pwiz.Osprey.FDR;
+using pwiz.Osprey.IO;
+using pwiz.Osprey.Scoring;
+using pwiz.Quasar.Core.Output;
+using pwiz.Quasar.IO;
+using SearchSettings = pwiz.Quasar.Search.SearchSettings;
+
+namespace pwiz.Quasar.Rescoring
+{
+    /// <summary>The settings of candidate rescoring (<c>--rescore</c> and its options).</summary>
+    public sealed class RescoreSettings
+    {
+        /// <summary>The default rank cap: a spectrum's candidates enter the selection only to this rank.</summary>
+        public const int DEFAULT_TOP_K = 10;
+
+        /// <summary>The Quasar Search configuration (Sage JSON) whose production gate proposes the candidates.</summary>
+        public string SearchConfigPath { get; set; }
+
+        /// <summary>The FASTA in place of the configuration's, or null.</summary>
+        public string FastaPath { get; set; }
+
+        /// <summary>The prediction model (Osprey's tuned <c>osprey.model.zip</c>).</summary>
+        public string ModelPath { get; set; }
+
+        /// <summary>The Osprey executable the prediction runs through.</summary>
+        public string OspreyExe { get; set; }
+
+        /// <summary>The prediction cache folder; null puts it beside the output.</summary>
+        public string CacheDirectory { get; set; }
+
+        /// <summary>A blib predicted by the same model whose entries seed the cache, or null.</summary>
+        public string CacheSeedPath { get; set; }
+
+        /// <summary>An Osprey <c>.calibration.json</c> to score with in place of Quasar's own calibration, or null.</summary>
+        public string CalibrationPath { get; set; }
+
+        /// <summary>A spectrum's candidates enter the selection up to this rank by hyperscore; 0 takes all.</summary>
+        public int TopK { get; set; } = DEFAULT_TOP_K;
+
+        /// <summary>
+        /// Several rank caps rescored in turn in one process (<c>--rescore-top-k 5,10,0</c>), each
+        /// writing outputs named by its cap; null rescores <see cref="TopK"/> alone.
+        /// </summary>
+        public int[] TopKVariants { get; set; }
+
+        /// <summary>Text added to the output names (<c>.top5</c>), empty for one variant.</summary>
+        public string OutputSuffix { get; set; } = string.Empty;
+
+        /// <summary>The variants to rescore: each cap of <see cref="TopKVariants"/> named by it, or these settings.</summary>
+        public IEnumerable<RescoreSettings> Variants()
+        {
+            if (TopKVariants == null || TopKVariants.Length <= 1)
+            {
+                if (TopKVariants != null && TopKVariants.Length == 1)
+                    TopK = TopKVariants[0];
+                yield return this;
+                yield break;
+            }
+            bool first = true;
+            foreach (int topK in TopKVariants)
+            {
+                var variant = (RescoreSettings)MemberwiseClone();
+                variant.TopKVariants = null;
+                variant.TopK = topK;
+                // The library is seeded once, by the first variant.
+                if (!first)
+                    variant.CacheSeedPath = null;
+                first = false;
+                variant.OutputSuffix = topK > 0 ? @".top" + topK.ToString(CultureInfo.InvariantCulture) : @".all";
+                yield return variant;
+            }
+        }
+
+        /// <summary>The q-value of the blib and the reported counts.</summary>
+        public double Fdr { get; set; } = 0.01;
+
+        /// <summary>A predictor in place of Osprey's command line (tests).</summary>
+        public IPrecursorPredictor Predictor { get; set; }
+    }
+
+    /// <summary>
+    /// Candidate rescoring of one run in process (doc 13): Quasar Search's index-step candidates of
+    /// every pseudo-spectrum, label-symmetric target-decoy pairs, predicted spectra and RT from a
+    /// cache, Osprey's coelution scoring of every entry at its pair's best candidate spectrum
+    /// (<see cref="ScoringContext.BoundaryOverrides"/>, one isolation window at a time through
+    /// <see cref="CoelutionScorer.ScoreWindow"/>), and Osprey's per-run first-pass Percolator
+    /// (<see cref="PercolatorEngine.ScoreRunWithOwnModel"/>) for run-level q-values. Writes
+    /// <c>&lt;stem&gt;.rescore.tsv</c> (every scored entry) and <c>&lt;stem&gt;.rescore.blib</c> (targets
+    /// passing the run precursor q).
+    /// </summary>
+    public sealed class CandidateRescoring
+    {
+        public const string EXT_TSV = @".rescore.tsv";
+        public const string EXT_BLIB = @".rescore.blib";
+        public const string DECOY_PREFIX = @"decoy_";
+
+        /// <summary>The column separator of the TSV.</summary>
+        private const char TAB = '\t';
+
+        private readonly RescoreSettings _settings;
+        private readonly int _threads;
+        private readonly Action<string> _log;
+        private readonly List<(string Step, double Seconds)> _timings = new List<(string Step, double Seconds)>();
+
+        public CandidateRescoring(RescoreSettings settings, int threads, Action<string> log)
+        {
+            _settings = settings;
+            _threads = Math.Max(1, threads);
+            _log = log;
+        }
+
+        /// <summary>Each sub-step's wall time, in order.</summary>
+        public IReadOnlyList<(string Step, double Seconds)> Timings => _timings;
+
+        /// <summary>The scored entries of the last run, with their q-values.</summary>
+        public List<RescoredEntry> Results { get; private set; }
+
+        public int Pairs { get; private set; }
+
+        /// <summary>
+        /// Rescores the run: <paramref name="spectra"/> are its pseudo-spectra, <paramref name="run"/>
+        /// its raw spectra; the outputs go beside <paramref name="outputPath"/> (the pseudo-spectrum mzML).
+        /// </summary>
+        public void Run(IReadOnlyList<PseudoSpectrum> spectra, RunData run, string outputPath)
+        {
+            var total = Stopwatch.StartNew();
+            var clock = Stopwatch.StartNew();
+
+            // Step 1: index-step candidates; Step 2: pairs.
+            var searchSettings = SearchSettings.Read(_settings.SearchConfigPath);
+            if (_settings.FastaPath != null)
+                searchSettings.Database.Fasta = _settings.FastaPath;
+            var selector = new PairSelector { Top = 1 };
+            var search = new CandidateSearch(searchSettings, _threads) { TopK = _settings.TopK };
+            var targetPeptides = search.Run(spectra, selector);
+            Lap(clock, @"candidates");
+            _log(string.Format(QuasarResources.Rescore_Candidates, search.DatabasePeptides, search.SearchedSpectra,
+                search.Candidates, search.KeptCandidates, _settings.TopK > 0 ? _settings.TopK.ToString(CultureInfo.InvariantCulture) : @"all"));
+            var pairs = selector.Select(i => BoundsOf(spectra[i]), targetPeptides, out var counts);
+            targetPeptides = null;
+            Lap(clock, @"selection");
+            _log(string.Format(QuasarResources.Rescore_Selection, counts.TargetForms, counts.DecoyForms, counts.Pairs,
+                counts.TargetOnly, counts.DecoyOnly, counts.Both, counts.NoProtein, counts.Collisions, counts.Selected));
+
+            // Step 3: predictions from the cache, the rest predicted and added.
+            string cacheDirectory = _settings.CacheDirectory ??
+                                    Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? string.Empty, @"rescore-cache");
+            var predictor = _settings.Predictor ?? new OspreyCliPredictor(_settings.OspreyExe, _settings.ModelPath, _threads, _log);
+            var cache = new PredictionCache(cacheDirectory, predictor, _threads);
+            if (_settings.CacheSeedPath != null)
+            {
+                int seeded = cache.Seed(_settings.CacheSeedPath);
+                Lap(clock, @"cache seed");
+                _log(string.Format(QuasarResources.Rescore_Seeded__0__predictions_from__1_, seeded, _settings.CacheSeedPath));
+            }
+            var requests = new List<PredictionRequest>(pairs.Count * 2);
+            foreach (var pair in pairs)
+            {
+                requests.Add(new PredictionRequest(pair.Target, string.Join(@";", pair.Proteins)));
+                requests.Add(new PredictionRequest(pair.Decoy, string.Join(@";", pair.Proteins.Select(p => DECOY_PREFIX + p))));
+            }
+            // CCS only for a run with ion mobility (timsTOF); otherwise the cache keeps entries without it.
+            var predicted = cache.Get(requests, run.HasIonMobility);
+            requests = null;
+            Lap(clock, @"prediction");
+            _log(string.Format(QuasarResources.Rescore_Prediction, cache.Reused, cache.Predicted, cache.Missing,
+                cache.ReadTime.TotalSeconds, cache.PredictTime.TotalSeconds, cache.WriteTime.TotalSeconds, cache.LibraryPath));
+
+            // Step 4: the library, every pair at its best candidate spectrum.
+            var library = new List<LibraryEntry>(pairs.Count * 2);
+            var targets = new LibraryEntry[pairs.Count];
+            var overrides = new Dictionary<uint, (double Apex, double Start, double End)>(pairs.Count * 2);
+            int lost = 0;
+            for (int p = 0; p < pairs.Count; p++)
+            {
+                var pair = pairs[p];
+                if (!predicted.TryGetValue(pair.Target.Key, out var targetPrediction) ||
+                    !predicted.TryGetValue(pair.Decoy.Key, out var decoyPrediction) || pair.Bounds.Count == 0)
+                {
+                    lost++;
+                    continue;
+                }
+                uint baseId = (uint)(p + 1);
+                var target = targetPrediction.Entry;
+                var decoy = decoyPrediction.Entry;
+                targets[p] = Entry(target, baseId, false, pair.Proteins);
+                library.Add(targets[p]);
+                library.Add(Entry(decoy, baseId | LibraryEntry.DECOY_ID_BIT, true, pair.Proteins.Select(x => DECOY_PREFIX + x).ToArray()));
+                var bounds = pair.Bounds[0];
+                overrides[baseId] = (bounds.Apex, bounds.Start, bounds.End);
+                overrides[baseId | LibraryEntry.DECOY_ID_BIT] = (bounds.Apex, bounds.Start, bounds.End);
+            }
+            predicted = null;
+            Pairs = pairs.Count - lost;
+            Lap(clock, @"library");
+
+            var config = OspreyConfiguration(_threads);
+            var resident = new ResidentSpectra(run);
+            Lap(clock, @"raw spectra");
+            var calibration = _settings.CalibrationPath != null
+                ? RescoreCalibration.FromOspreyFile(_settings.CalibrationPath)
+                : RescoreCalibration.FromCandidates(pairs, targets, resident, config);
+            resident.Ms2Calibration = calibration.Ms2Calibration;
+            Lap(clock, @"calibration");
+            _log(string.Format(QuasarResources.Rescore_Calibration, calibration.Source, calibration.Points,
+                calibration.RtCalibration != null ? calibration.RtCalibration.Stats().MAD : double.NaN,
+                calibration.Ms2Calibration.Mean, calibration.Ms2Calibration.SD, calibration.Ms2Calibration.Count,
+                calibration.Ms1Calibration.Mean, calibration.Ms1Calibration.SD, calibration.Ms1Calibration.Count));
+
+            string fileName = Path.GetFileNameWithoutExtension(run.SourcePath);
+            var scored = Score(library, overrides, resident, calibration, config, fileName);
+            Lap(clock, @"scoring");
+
+            var results = Fdr(scored, library, config, fileName);
+            Lap(clock, @"fdr");
+            Results = results;
+
+            string stem = OutputStem(outputPath) + _settings.OutputSuffix;
+            WriteTsv(stem + EXT_TSV, results, pairs);
+            WriteBlib(stem + EXT_BLIB, results, library, run.SourcePath);
+            Lap(clock, @"output");
+
+            int passing = results.Count(r => !r.IsDecoy && r.ExperimentQ <= _settings.Fdr);
+            int peptides = results.Where(r => !r.IsDecoy && r.ExperimentQ <= _settings.Fdr).Select(r => r.Sequence).Distinct().Count();
+            _log(string.Format(QuasarResources.Rescore_Result, passing, peptides, _settings.Fdr, stem + EXT_TSV, stem + EXT_BLIB));
+            _log(string.Format(QuasarResources.Rescore_Timings,
+                string.Join(@", ", _timings.Select(t => string.Format(CultureInfo.InvariantCulture, @"{0} {1:F1} s", t.Step, t.Seconds))),
+                total.Elapsed.TotalSeconds));
+        }
+
+        /// <summary>The output stem: the pseudo-spectrum mzML path without its .quasar.mzML (or extension).</summary>
+        public static string OutputStem(string outputPath)
+        {
+            string stem = outputPath;
+            if (stem.EndsWith(@".mzML", StringComparison.OrdinalIgnoreCase))
+                stem = stem.Substring(0, stem.Length - 5);
+            if (stem.EndsWith(@".quasar", StringComparison.OrdinalIgnoreCase))
+                stem = stem.Substring(0, stem.Length - 7);
+            return stem;
+        }
+
+        /// <summary>
+        /// Osprey's HRAM search settings as its command line sets them for one file, 20 ppm
+        /// fragments; Osprey's OSPREY_FDR_MODEL chooses the classifier as it does for Osprey.
+        /// </summary>
+        public static OspreyConfig OspreyConfiguration(int threads)
+        {
+            var config = new OspreyConfig();
+            if (OspreyEnvironment.FdrModel.HasValue)
+            {
+                config.FdrClassifier = OspreyEnvironment.FdrModel.Value;
+                config.FdrClassifierGiven = true;
+            }
+            config.ApplyResolutionMode(ResolutionMode.HRAM);
+            config.FragmentTolerance = new FragmentToleranceConfig { Tolerance = 20.0, Unit = ToleranceUnit.Ppm };
+            config.NThreads = threads;
+            return config;
+        }
+
+        /// <summary>A pseudo-spectrum's apex and median-CWT boundaries, in minutes.</summary>
+        public static CandidateBounds BoundsOf(PseudoSpectrum spectrum)
+        {
+            double start = spectrum.RetentionTime, end = spectrum.RetentionTime;
+            foreach (var param in spectrum.UserParams)
+            {
+                if (param.Key == @"start_rt")
+                    start = param.Value;
+                else if (param.Key == @"end_rt")
+                    end = param.Value;
+            }
+            return new CandidateBounds(spectrum.RetentionTime, start, end);
+        }
+
+        /// <summary>
+        /// Osprey's coelution scoring of every entry at its bounds, one isolation window at a time
+        /// (windows in parallel), each window's double-counting dedup at once and its entries cut to
+        /// what the FDR reads; then the target/decoy pair dedup over the run.
+        /// </summary>
+        internal List<FdrEntry> Score(List<LibraryEntry> library, Dictionary<uint, (double Apex, double Start, double End)> overrides,
+            ResidentSpectra spectra, RescoreCalibration calibration, OspreyConfig config, string fileName)
+        {
+            var clock = Stopwatch.StartNew();
+            var mask = PinFeatureMask.For(config);
+            int[] fdrIndices = mask.FdrFeatureIndices;
+            var pipeline = new ScoringPipeline(OspreyLog.FromDelegate(_log), null, mask.ComputedFeatureFlags());
+            var context = new ScoringContext(config, fileName)
+            {
+                BoundaryOverrides = overrides,
+                OriginalRtMad = calibration.OriginalRtMad
+            };
+            pipeline.ApplySearchSettings(calibration.RtCalibration, calibration.Ms2Calibration, context, string.Empty, true,
+                out double rtTolerance, out double rtSigma);
+            var scorer = context.Resolution.CreateScorer();
+            context.EnsureXcorrScratchPool(scorer.BinConfig.NBins);
+            var coelution = new CoelutionScorer(null, mask.ComputedFeatureFlags());
+            var windows = spectra.Windows;
+            var byWindow = windows.Select(w => library.Where(e => w.Contains(e.PrecursorMz)).ToList()).ToArray();
+            double setupSeconds = clock.Elapsed.TotalSeconds;
+            var results = new List<FdrEntry>[windows.Count];
+            long scoredRows = 0, removed = 0;
+            double scoringSeconds = 0, dedupSeconds = 0;
+            object timeLock = new object();
+            var orderBySize = Enumerable.Range(0, windows.Count).OrderByDescending(w => byWindow[w].Count).ToArray();
+            Parallel.ForEach(Partitioner.Create(orderBySize, EnumerablePartitionerOptions.NoBuffering),
+                new ParallelOptions { MaxDegreeOfParallelism = _threads }, w =>
+                {
+                    if (byWindow[w].Count == 0)
+                    {
+                        results[w] = new List<FdrEntry>();
+                        return;
+                    }
+                    var windowClock = Stopwatch.StartNew();
+                    var windowSpectra = spectra.GetCalibratedWindow(ResidentSpectra.WindowKey(windows[w]));
+                    var entries = coelution.ScoreWindow(windows[w], byWindow[w], windowSpectra, spectra.Ms1,
+                        calibration.RtCalibration, calibration.Ms1Calibration, rtTolerance, rtSigma, scorer, context);
+                    double scoreTime = windowClock.Elapsed.TotalSeconds;
+                    int before = entries.Count;
+                    entries = pipeline.DeduplicateDoubleCounting(entries, byWindow[w], spectra.Ms2RetentionTimes,
+                        calibration.Ms2Calibration, new List<IsolationWindow> { windows[w] }, config);
+                    foreach (var entry in entries)
+                    {
+                        var features = new double[fdrIndices.Length];
+                        if (entry.Features != null)
+                        {
+                            for (int i = 0; i < fdrIndices.Length; i++)
+                                features[i] = FiniteOrZero(entry.Features[fdrIndices[i]]);
+                        }
+                        entry.Features = features;
+                        entry.ReferenceXicRts = null;
+                        entry.ReferenceXicIntensities = null;
+                    }
+                    results[w] = entries;
+                    Interlocked.Add(ref scoredRows, before);
+                    Interlocked.Add(ref removed, before - entries.Count);
+                    lock (timeLock)
+                    {
+                        scoringSeconds += scoreTime;
+                        dedupSeconds += windowClock.Elapsed.TotalSeconds - scoreTime;
+                    }
+                });
+            var all = new List<FdrEntry>();
+            foreach (var windowEntries in results)
+                all.AddRange(windowEntries);
+            int beforePairs = all.Count;
+            all = pipeline.DeduplicatePairs(all);
+            _log(string.Format(QuasarResources.Rescore_Scoring, library.Count, scoredRows, removed, beforePairs - all.Count, all.Count,
+                windows.Count, setupSeconds, scoringSeconds, dedupSeconds, clock.Elapsed.TotalSeconds));
+            return all;
+        }
+
+        /// <summary>Osprey's per-run first pass over the scored entries; one run, so its run q is the experiment q.</summary>
+        private List<RescoredEntry> Fdr(List<FdrEntry> scored, List<LibraryEntry> library, OspreyConfig config, string fileName)
+        {
+            var mask = PinFeatureMask.For(config);
+            var featureInfos = mask.SelectFdrFeatures(OspreyFeatureCalculators.BuildFeatureInfos(ParquetScoreCache.PIN_FEATURE_NAMES));
+            var proteinBest = config.ProteinBest
+                ? new ProteinBestRequest(ProteinBestMembership.FromLibrary(library), OspreyEnvironment.PROTEIN_BEST_TOP_N)
+                : null;
+            scored.Sort(FdrEntry.CANONICAL_ORDER);
+            var scores = PercolatorEngine.ScoreRunWithOwnModel(fileName, scored.Select(e => e.EntryId).ToArray(),
+                scored.Select(e => e.Charge).ToArray(), scored.Select(e => e.IsDecoy).ToArray(),
+                scored.Select(e => e.CoelutionSum).ToArray(), scored.Select(e => e.ModifiedSequence ?? string.Empty).ToArray(),
+                scored.Select(e => e.Features).ToArray(), config, featureInfos, proteinBest, 1, OspreyLog.FromDelegate(_log),
+                out double[] runPrecursorQ, out double[] runPeptideQ, out _);
+            var byId = library.ToDictionary(e => e.Id);
+            var results = new List<RescoredEntry>(scored.Count);
+            for (int i = 0; i < scored.Count; i++)
+            {
+                var entry = scored[i];
+                var libraryEntry = byId[entry.EntryId];
+                results.Add(new RescoredEntry
+                {
+                    EntryId = entry.EntryId,
+                    IsDecoy = entry.IsDecoy,
+                    Sequence = libraryEntry.Sequence,
+                    ModifiedSequence = libraryEntry.ModifiedSequence,
+                    Charge = entry.Charge,
+                    PrecursorMz = libraryEntry.PrecursorMz,
+                    Proteins = libraryEntry.ProteinIds,
+                    ApexRt = entry.ApexRt,
+                    StartRt = entry.StartRt,
+                    EndRt = entry.EndRt,
+                    CoelutionSum = entry.CoelutionSum,
+                    Score = scores[i],
+                    RunPrecursorQ = runPrecursorQ[i],
+                    RunPeptideQ = runPeptideQ[i]
+                });
+            }
+            return results;
+        }
+
+        private void WriteTsv(string path, List<RescoredEntry> results, List<RescorePair> pairs)
+        {
+            using (var writer = new StreamWriter(path, false, new UTF8Encoding(false), 1 << 20))
+            {
+                writer.Write(string.Join(TAB, @"entry_id", @"label", @"peptide", @"stripped", @"charge", @"precursor_mz",
+                    @"proteins", @"apex_rt", @"start_rt", @"end_rt", @"coelution_sum", @"score", @"precursor_q", @"peptide_q",
+                    @"experiment_q", @"best_hyperscore", @"target_candidate", @"decoy_candidate"));
+                writer.Write('\n');
+                foreach (var r in results)
+                {
+                    var pair = pairs[(int)(r.EntryId & ~LibraryEntry.DECOY_ID_BIT) - 1];
+                    writer.Write(string.Join(TAB,
+                        r.EntryId.ToString(CultureInfo.InvariantCulture), r.IsDecoy ? @"-1" : @"1", r.ModifiedSequence, r.Sequence,
+                        r.Charge.ToString(CultureInfo.InvariantCulture), F(r.PrecursorMz), string.Join(@";", r.Proteins),
+                        F(r.ApexRt), F(r.StartRt), F(r.EndRt), F(r.CoelutionSum), F(r.Score), F(r.RunPrecursorQ), F(r.RunPeptideQ),
+                        F(r.ExperimentQ), F(pair.BestHyperscore), pair.TargetCandidate ? @"1" : @"0", pair.DecoyCandidate ? @"1" : @"0"));
+                    writer.Write('\n');
+                }
+            }
+        }
+
+        /// <summary>
+        /// The passing targets as a Skyline-readable blib: each precursor's predicted fragments as
+        /// its spectrum (one fixed set, nothing dropped), with its apex and boundaries in the run.
+        /// </summary>
+        private void WriteBlib(string path, List<RescoredEntry> results, List<LibraryEntry> library, string sourcePath)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+            var byId = library.ToDictionary(e => e.Id);
+            using (var writer = new OspreyBlibWriter(path))
+            {
+                writer.BeginBatch();
+                long fileId = writer.AddSourceFile(Path.GetFullPath(sourcePath), Path.GetFileName(path), _settings.Fdr);
+                foreach (var r in results.Where(r => !r.IsDecoy && r.ExperimentQ <= _settings.Fdr))
+                {
+                    var entry = byId[r.EntryId];
+                    long refId = writer.AddSpectrum(entry.Sequence, entry.ModifiedSequence, entry.PrecursorMz, entry.Charge,
+                        r.ApexRt, r.StartRt, r.EndRt, entry.Fragments.Select(f => f.Mz).ToArray(),
+                        entry.Fragments.Select(f => f.RelativeIntensity).ToArray(), r.ExperimentQ, fileId, 1, 0.0,
+                        entry.Modifications, entry.ProteinIds);
+                    writer.AddRetentionTime(refId, fileId, r.ApexRt, r.StartRt, r.EndRt, r.ExperimentQ, true);
+                }
+                writer.CommitBatch();
+                writer.Complete();
+            }
+        }
+
+        private static LibraryEntry Entry(LibraryEntry predicted, uint id, bool decoy, IReadOnlyList<string> proteins)
+        {
+            return new LibraryEntry(id, predicted.Sequence, predicted.ModifiedSequence, predicted.Charge, predicted.PrecursorMz,
+                predicted.RetentionTime)
+            {
+                Modifications = predicted.Modifications,
+                Fragments = predicted.Fragments,
+                ProteinIds = proteins,
+                IsDecoy = decoy,
+                PairingId = id & ~LibraryEntry.DECOY_ID_BIT
+            };
+        }
+
+        private void Lap(Stopwatch clock, string step)
+        {
+            _timings.Add((step, clock.Elapsed.TotalSeconds));
+            using (var process = Process.GetCurrentProcess())
+            {
+                _log(string.Format(QuasarResources.Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB, step,
+                    clock.Elapsed.TotalSeconds, process.WorkingSet64 / 1e9, process.PeakWorkingSet64 / 1e9));
+            }
+            clock.Restart();
+        }
+
+        private static double FiniteOrZero(double value)
+        {
+            return double.IsNaN(value) || double.IsInfinity(value) ? 0.0 : value;
+        }
+
+        private static string F(double value)
+        {
+            return value.ToString(@"R", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>One scored library entry with its Percolator score and run q-values.</summary>
+    public sealed class RescoredEntry
+    {
+        public uint EntryId { get; set; }
+        public bool IsDecoy { get; set; }
+        public string Sequence { get; set; }
+        public string ModifiedSequence { get; set; }
+        public byte Charge { get; set; }
+        public double PrecursorMz { get; set; }
+        public IReadOnlyList<string> Proteins { get; set; }
+        public double ApexRt { get; set; }
+        public double StartRt { get; set; }
+        public double EndRt { get; set; }
+        public double CoelutionSum { get; set; }
+        public double Score { get; set; }
+        public double RunPrecursorQ { get; set; }
+        public double RunPeptideQ { get; set; }
+
+        /// <summary>
+        /// The experiment precursor q of one run: Osprey floors it at the entry's best run
+        /// max(precursor q, peptide q) (<c>ClampExperimentQToBestRunFlat</c>), which for a single run
+        /// is this max. The blib and the reported counts use it, as Osprey's do.
+        /// </summary>
+        public double ExperimentQ => Math.Max(RunPrecursorQ, RunPeptideQ);
+    }
+}

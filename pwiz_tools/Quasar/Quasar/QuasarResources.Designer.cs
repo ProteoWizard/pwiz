@@ -290,5 +290,122 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Program_Version__0_", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: predicting {0} precursors with {1}.
+        /// </summary>
+        public static string Rescore_Predicting__0__precursors_with__1_ {
+            get {
+                return ResourceManager.GetString("Rescore_Predicting__0__precursors_with__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Prediction failed (exit code {0}): {1}.
+        /// </summary>
+        public static string Rescore_Prediction_failed__exit_code__0____1_ {
+            get {
+                return ResourceManager.GetString("Rescore_Prediction_failed__exit_code__0____1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: {0} database peptide forms; {1} pseudo-spectra searched; {2} index-step candidates, {3} within rank {4}.
+        /// </summary>
+        public static string Rescore_Candidates {
+            get {
+                return ResourceManager.GetString("Rescore_Candidates", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected.
+        /// </summary>
+        public static string Rescore_Selection {
+            get {
+                return ResourceManager.GetString("Rescore_Selection", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: added {0} predictions from {1} to the cache.
+        /// </summary>
+        public static string Rescore_Seeded__0__predictions_from__1_ {
+            get {
+                return ResourceManager.GetString("Rescore_Seeded__0__predictions_from__1_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: predictions {0} from the library, {1} predicted, {2} missing (library read {3:F1} s, prediction {4:F1} s, library write {5:F1} s); library {6}.
+        /// </summary>
+        public static string Rescore_Prediction {
+            get {
+                return ResourceManager.GetString("Rescore_Prediction", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: calibration from {0}: {1} points, RT MAD {2:F3} min; MS2 {3:F2} ppm, SD {4:F2} ppm (n = {5}); MS1 {6:F2} ppm, SD {7:F2} ppm (n = {8}).
+        /// </summary>
+        public static string Rescore_Calibration {
+            get {
+                return ResourceManager.GetString("Rescore_Calibration", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: {0} library entries scored at their bounds: {1} peaks, {2} removed as double counted, {3} by the pair dedup, {4} remain; {5} windows; setup {6:F1} s, scoring {7:F1} s and dedup {8:F1} s summed over threads, {9:F1} s wall.
+        /// </summary>
+        public static string Rescore_Scoring {
+            get {
+                return ResourceManager.GetString("Rescore_Scoring", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: {0} target precursors, {1} peptides at experiment precursor q &lt;= {2}; wrote {3} and {4}.
+        /// </summary>
+        public static string Rescore_Result {
+            get {
+                return ResourceManager.GetString("Rescore_Result", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring wall time: {0}; {1:F1} s in all.
+        /// </summary>
+        public static string Rescore_Timings {
+            get {
+                return ResourceManager.GetString("Rescore_Timings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: unit-resolution data is not rescored..
+        /// </summary>
+        public static string Rescore_Unit_resolution_data_is_not_rescored {
+            get {
+                return ResourceManager.GetString("Rescore_Unit_resolution_data_is_not_rescored", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring step {0}: {1:F1} s; working set {2:F1} GB, peak {3:F1} GB.
+        /// </summary>
+        public static string Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB {
+            get {
+                return ResourceManager.GetString("Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring done ({0:F0} s in all)..
+        /// </summary>
+        public static string Rescore_Done__0_F0__s_in_all_ {
+            get {
+                return ResourceManager.GetString("Rescore_Done__0_F0__s_in_all_", resourceCulture);
+            }
+        }
     }
 }

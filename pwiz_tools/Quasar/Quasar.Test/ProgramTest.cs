@@ -102,7 +102,7 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(26, arguments.Count);
+            Assert.AreEqual(34, arguments.Count);
             var withoutValue = new[]
             {
                 Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,

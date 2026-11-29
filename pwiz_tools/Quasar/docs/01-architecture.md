@@ -21,15 +21,15 @@ each step keeps in memory, and the shape the ported program is to take.
 
 | Project | Contents | Status |
 |---|---|---|
-| `Quasar` | `Program` (command line), `QuasarPipeline` (the run loop) | Quasar.exe |
+| `Quasar` | `Program` (command line), `QuasarPipeline` (the run loop), `Rescoring/` (candidate rescoring, [13](13-candidate-rescoring.md#port-stage-1-rescoring-in-quasarexe)) | Quasar.exe |
 | `Quasar.Core` | `Traces/` (`TraceBuilder`, `ElutionPeaks`, `TraceFile`), `Elution/` (EMG shape, fits, NNLS, noise model, ported from datum), `Clustering/` (`WindowClusterer`, `KnownTemplates`, `PrecursorFinder`), `Output/` (`PseudoSpectrum`, `PseudoSpectrumMzmlWriter`) | Quasar.exe |
 | `Quasar.Features` | Hardklor, Kronik, the `.hk` file and peptide-like accounting, ported from Glimpse | Quasar.exe |
 | `Quasar.IO` | `RunReader` (raw or mzML through ProteoWizard), `OspreyRunReader` (known precursors from an Osprey blib), `ClustersSidecarWriter`, `PwizEnvelopeModel` | Quasar.exe |
 | `Quasar.Search` | The Sage port ([06](06-quasar-search.md)) | Built and tested; referenced by Quasar.exe but not called |
 | `Quasar.Test` | 105 MSTest tests (core math, file I/O, pipeline, Quasar Search against Rust Sage) | Gate |
 
-Quasar references `Osprey.Chromatography` (the CWT detector), `Osprey.IO` (blib reading) and
-`Osprey.FDR` (referenced, not yet called) directly, and reads vendor files through pwiz-sharp.
+Quasar references `Osprey.Chromatography` (the CWT detector), `Osprey.IO` (blib reading and writing),
+`Osprey.Scoring` (coelution scoring, for `--rescore`) and `Osprey.FDR` (Percolator, for `--rescore`) directly, and reads vendor files through pwiz-sharp.
 `package.ps1 -IAgreeToVendorLicenses` publishes one self-contained `Quasar.exe` (win-x64, 154 MB on
 2026-11-27) with the vendor readers, Quasar Search and Osprey.FDR; run alone in an empty folder it gave
 output identical to the development build except for the recorded command line.
@@ -56,6 +56,7 @@ Quasar -i <raw|mzML> [-o <out>.quasar.mzML] [--windows a-b] [--threads n]
 | `--hardklor-correlation` | 0.98769 | Hardklor's envelope cosine ([03](03-hardklor-features-and-traces.md#step-1-hardklor-isotope-envelopes)) |
 | `--post-groups` | `apex` (since 2026-11-29) | A group spectrum per cluster with partners whose apexes are within 1 FWHM, beside the clusters' own; `off` writes the clusters' spectra alone ([04](04-clustering.md#post-fit-groups-clustergrouper-apex-by-default)) |
 | `--precursor-copies` | `off` (since 2026-11-29) | `off` lists each spectrum's candidates after its window precursor in the one mzML, for Quasar Search's `all_precursors`; `on` writes a copy per candidate to `<stem>.quasar.precursors.mzML` instead ([05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates)) |
+| `--rescore` | off | Candidate rescoring after the mzML is written, with a Quasar Search configuration: index-step candidates, label-symmetric pairs, a predicted library that grows across runs, Osprey's scoring at the candidates' bounds and its Percolator ([13](13-candidate-rescoring.md#port-stage-1-rescoring-in-quasarexe)); needs `--rescore-model` and `--rescore-osprey`, takes `--rescore-top-k`, `--rescore-cache`, `--rescore-fasta`, `--rescore-cache-seed`, `--rescore-calibration` |
 
 Outputs, beside `-o` (default `<stem>.quasar.mzML` beside the input):
 
@@ -65,6 +66,8 @@ Outputs, beside `-o` (default `<stem>.quasar.mzML` beside the input):
 | `<stem>.quasar.precursors.mzML` (with `--precursor-copies on`) | precursor candidate (a copy of its cluster or group per candidate); `<stem>.quasar.mzML` then lists no candidates | [05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates) |
 | `<stem>.quasar.clusters.parquet` | cluster member | [05](05-boundaries-areas-and-pseudo-spectra.md#the-clusters-parquet) |
 | `<stem>.wNNN.traces.bin` (with `--save-traces`) | window's traces | [03](03-hardklor-features-and-traces.md) |
+| `<stem>.rescore.tsv`, `<stem>.rescore.blib` (with `--rescore`) | scored library entry; passing target precursor | [13](13-candidate-rescoring.md#port-stage-1-rescoring-in-quasarexe) |
+| `<cache>/quasar-library.<hash>.blib` and its `.delta-*.blib` (with `--rescore`) | predicted precursor (targets and decoys, `DecoyPairs`), shared by runs | [13](13-candidate-rescoring.md#port-stage-1-rescoring-in-quasarexe) |
 
 ### The SageSharpPercolator harness prototype (Stages 5 and 6)
 
