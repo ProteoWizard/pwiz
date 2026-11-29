@@ -20,8 +20,10 @@ into a **centroid trace**. Within each isolation window, the anchors are grouped
 exponentially modified Gaussian (EMG) **templates**, every trace is fitted to the templates by
 weighted non-negative least squares, and a likelihood-ratio test decides which traces are members
 of which template's **cluster**. Each accepted cluster gets median-CWT boundaries, member areas
-from the fit, and precursor candidates, and is written as one pseudo-spectrum to mzML. Quasar Search
-searches the pseudo-spectra; CarafeSharp predicts each matched peptide's retention time and
+from the fit, and precursor candidates, and is written as one pseudo-spectrum to mzML, listing its
+candidates after the isolation window; each cluster with co-eluting partners also leads a group
+spectrum, the union of their members. Quasar Search searches the pseudo-spectra, every precursor of a
+spectrum in one pass; CarafeSharp predicts each matched peptide's retention time and
 fragment intensities; Osprey's raw-data scores are computed at the cluster's peak on the top 6
 predicted fragments; and Osprey's gradient-boosted Percolator trains one model per run. Across
 runs, Osprey's consensus RT and reconciliation planner keep, move or gap-fill each peptide in every

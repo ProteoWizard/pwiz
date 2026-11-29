@@ -73,8 +73,9 @@ namespace pwiz.Quasar
         /// <summary>
         /// The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/>, <see cref="ARG_REFIT_TEMPLATES"/> and
         /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one. The three template-group settings each
-        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>. With <see cref="ARG_POST_GROUPS"/> off, the post-group form
-        /// and width turn on its apex rule, the quantile its co-elution rule.
+        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>. The post-group form and width turn on the apex rule when
+        /// <see cref="ARG_POST_GROUPS"/> is off; the quantile chooses the co-elution rule unless
+        /// <see cref="ARG_POST_GROUPS"/> names apex.
         /// </summary>
         internal static readonly string[] VALUE_ARGUMENTS =
         {
@@ -130,6 +131,7 @@ namespace pwiz.Quasar
             var settings = new PipelineSettings { CommandLine = string.Join(@" ", args) };
             string features = null;
             string ospreyBlib = null;
+            bool postGroupRuleGiven = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string arg = args[i];
@@ -232,24 +234,26 @@ namespace pwiz.Quasar
                     case ARG_POST_GROUPS:
                         valid = Enum.TryParse(value, false, out PostGroupRule rule) && Enum.GetName(rule) == value;
                         settings.PostGroups.Rule = rule;
+                        postGroupRuleGiven = true;
                         break;
-                    // The form and width need a rule (apex unless one is given), the quantile the co-elution rule.
+                    // The form and width need a rule (apex unless one is on), the quantile the co-elution rule: it
+                    // replaces the default apex rule, but not one --post-groups gives.
                     case ARG_POST_GROUP_FORM:
                         valid = Enum.TryParse(value, false, out PostGroupForm form) && Enum.GetName(form) == value;
                         settings.PostGroups.Form = form;
-                        TurnOnPostGroups(settings, PostGroupRule.apex);
+                        TurnOnPostGroups(settings, PostGroupRule.apex, false);
                         break;
                     case ARG_POST_GROUP_WIDTH:
                         valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double width) &&
                                 width > 0.0 && double.IsFinite(width);
                         settings.PostGroups.Width = width;
-                        TurnOnPostGroups(settings, PostGroupRule.apex);
+                        TurnOnPostGroups(settings, PostGroupRule.apex, false);
                         break;
                     case ARG_POST_GROUP_QUANTILE:
                         valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double groupQuantile) &&
                                 groupQuantile > 0.0 && groupQuantile <= 1.0;
                         settings.PostGroups.NullQuantile = groupQuantile;
-                        TurnOnPostGroups(settings, PostGroupRule.coelution);
+                        TurnOnPostGroups(settings, PostGroupRule.coelution, !postGroupRuleGiven);
                         break;
                     case ARG_PRECURSOR_COPIES:
                         valid = value == VALUE_ON || value == VALUE_OFF;
@@ -294,10 +298,13 @@ namespace pwiz.Quasar
             }
         }
 
-        /// <summary>Sets the post-group rule to <paramref name="rule"/> when it is off.</summary>
-        private static void TurnOnPostGroups(PipelineSettings settings, PostGroupRule rule)
+        /// <summary>
+        /// Sets the post-group rule to <paramref name="rule"/> when it is off, or whatever it is when
+        /// <paramref name="replace"/> is true.
+        /// </summary>
+        private static void TurnOnPostGroups(PipelineSettings settings, PostGroupRule rule, bool replace)
         {
-            if (!settings.PostGroups.IsOn)
+            if (replace || !settings.PostGroups.IsOn)
                 settings.PostGroups.Rule = rule;
         }
 

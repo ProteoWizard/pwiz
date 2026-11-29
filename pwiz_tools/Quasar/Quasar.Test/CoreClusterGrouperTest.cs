@@ -58,10 +58,12 @@ namespace pwiz.Quasar.Test
             var clusters = new[] { c, a, b };
             var bounds = clusters.Select(k => Bounds(k)).ToArray();
 
-            // Apex within 1 FWHM, neighborhoods (the default): A and B each lead a group of both; C, 2 FWHM away, none.
-            var settings = new PostGroupSettings { Rule = PostGroupRule.apex };
+            // Apex within 1 FWHM, neighborhoods (the defaults): A and B each lead a group of both; C, 2 FWHM away, none.
+            var settings = new PostGroupSettings();
+            Assert.AreEqual(PostGroupRule.apex, settings.Rule);
+            Assert.AreEqual(PostGroupForm.neighborhood, settings.Form);
             Assert.IsTrue(settings.IsOn);
-            Assert.IsFalse(new PostGroupSettings().IsOn);
+            Assert.IsFalse(new PostGroupSettings { Rule = PostGroupRule.off }.IsOn);
             var grouper = new ClusterGrouper(settings, fwhm, CYCLE_MINUTES);
             Assert.AreEqual(4, grouper.ShiftScans);
             var groups = grouper.Group(rt, clusters, bounds);

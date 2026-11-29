@@ -78,23 +78,27 @@ namespace pwiz.Quasar.Test
             HardklorCorrelationSetsTheEnvelopeSearch(synthetic, input, folder);
             AnUnnamedAnalyzerIsAnOrbitrap(folder, full);
             PostGroupsAddGroupSpectra(synthetic, input, folder, full);
+            DefaultsListCandidatesAndAddGroups(synthetic, input, folder, full);
         }
 
         /// <summary>
         /// --post-groups adds group spectra and changes nothing else: window 0's two peptides, 5 scans (about 1.25
-        /// FWHM) apart, are not joined within 1 FWHM, and the output is the default's; within 2 FWHM each leads a
-        /// group (neighborhoods) holding both peptides' fragments, written after the window's clusters with copies
-        /// for both clusters' precursor candidates and sidecar rows naming both clusters; seeded makes one group.
+        /// FWHM) apart, are not joined within 1 FWHM, and the output is the full run's (no groups); within 2 FWHM
+        /// each leads a group (neighborhoods) holding both peptides' fragments, written after the window's clusters
+        /// with copies (--precursor-copies on) for both clusters' precursor candidates and sidecar rows naming both
+        /// clusters; seeded makes one group.
         /// </summary>
         private static void PostGroupsAddGroupSpectra(PipelineSyntheticRun synthetic, string input, TempFolder folder,
             List<MzmlSpectrum> full)
         {
-            var (none, noneLog) = RunPostGroups(input, folder, @"apex-1", Program.ARG_POST_GROUPS, @"apex");
+            var (none, noneLog) = RunNamed(input, folder, @"apex-1", Program.ARG_POST_GROUPS, @"apex",
+                Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON);
             AssertSameSpectra(full, none);
             AssertLogged(noneLog, QuasarResources.Pipeline_Post_fit_groups, PostGroupRule.apex, PostGroupForm.neighborhood, 1,
                 0, full.Count, 0.0, double.NaN, 0, double.NaN, 0, double.NaN);
 
-            var (grouped, log) = RunPostGroups(input, folder, @"apex-2", Program.ARG_POST_GROUP_WIDTH, @"2");
+            var (grouped, log) = RunNamed(input, folder, @"apex-2", Program.ARG_POST_GROUP_WIDTH, @"2",
+                Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON);
             var groups = grouped.Where(s => s.Id.Contains(@" group=")).ToList();
             AssertSameSpectra(full, grouped.Where(s => !groups.Contains(s)).ToList());
             Assert.AreEqual(2, groups.Count);
@@ -143,12 +147,61 @@ namespace pwiz.Quasar.Test
             AssertLogged(log, QuasarResources.Pipeline_Post_fit_groups, PostGroupRule.apex, PostGroupForm.neighborhood, 2,
                 2, grouped.Count, 2.0, 2.0, 2, ANY_NUMBER, 4, double.NaN);
 
-            var (seeded, _) = RunPostGroups(input, folder, @"seeded-2", Program.ARG_POST_GROUP_WIDTH, @"2",
+            var (seeded, _) = RunNamed(input, folder, @"seeded-2", Program.ARG_POST_GROUP_WIDTH, @"2",
                 Program.ARG_POST_GROUP_FORM, @"seeded");
             Assert.AreEqual(1, seeded.Count(s => s.Id.Contains(@" group=")));
         }
 
-        private static (List<MzmlSpectrum> Spectra, string Log) RunPostGroups(string input, TempFolder folder, string name,
+        /// <summary>
+        /// The defaults, post-fit groups by the apex rule and no precursor copies: the clusters' spectra are the
+        /// full run's, each listing after the isolation window the candidates its copies carried, no second mzML
+        /// is written, and the output is the one the two switches give when named. Window 0's peptides, about 1.25
+        /// FWHM apart, make no group within 1 FWHM; within 2 FWHM, with the default rule, the run writes the two
+        /// group spectra, each listing both clusters' candidates, and still no second mzML.
+        /// </summary>
+        private static void DefaultsListCandidatesAndAddGroups(PipelineSyntheticRun synthetic, string input, TempFolder folder,
+            List<MzmlSpectrum> full)
+        {
+            var copies = ReadMzml(QuasarPipeline.PrecursorPath(folder.Path(@"full.quasar.mzML")));
+            var (defaults, log) = RunNamed(input, folder, @"defaults");
+            AssertSameSpectra(full, defaults);
+            Assert.IsFalse(File.Exists(QuasarPipeline.PrecursorPath(folder.Path(@"defaults.quasar.mzML"))));
+            foreach (var spectrum in defaults)
+            {
+                var expected = copies.Where(s => s.Id.StartsWith(spectrum.Id + @" ", StringComparison.Ordinal))
+                    .Select(s => s.Precursors.Single()).ToList();
+                Assert.AreNotEqual(0, expected.Count, spectrum.Id);
+                CollectionAssert.AreEqual(expected, spectrum.Precursors, spectrum.Id);
+            }
+            AssertLogged(log, QuasarResources.Pipeline_Post_fit_groups, PostGroupRule.apex, PostGroupForm.neighborhood, 1,
+                0, full.Count, 0.0, double.NaN, 0, double.NaN, 0, double.NaN);
+            int tier2Count = synthetic.Peptides.Count(p => p.UnfragmentedArea > 0.0);
+            AssertLogged(log,
+                QuasarResources.Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__,
+                copies.Count, full.Count, full.Count, full.Count, full.Count, tier2Count);
+            AssertNotLogged(log,
+                QuasarResources.Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__);
+
+            var (named, _) = RunNamed(input, folder, @"named", Program.ARG_POST_GROUPS, @"apex",
+                Program.ARG_PRECURSOR_COPIES, Program.VALUE_OFF);
+            AssertSameSpectra(defaults, named);
+            for (int i = 0; i < defaults.Count; i++)
+                CollectionAssert.AreEqual(defaults[i].Precursors, named[i].Precursors, defaults[i].Id);
+
+            var (grouped, _) = RunNamed(input, folder, @"defaults-2", Program.ARG_POST_GROUP_WIDTH, @"2");
+            Assert.IsFalse(File.Exists(QuasarPipeline.PrecursorPath(folder.Path(@"defaults-2.quasar.mzML"))));
+            var groups = grouped.Where(s => s.Id.Contains(@" group=")).ToList();
+            Assert.AreEqual(2, groups.Count);
+            foreach (var group in groups)
+            {
+                Assert.AreEqual(2, group.Precursors.Count, group.Id);
+                foreach (var peptide in synthetic.Peptides.Where(p => p.Window == 0))
+                    Assert.AreEqual(1, group.Precursors.Count(c => Ppm(c.Mz, peptide.PrecursorMz) < MZ_PPM), peptide.ToString());
+            }
+        }
+
+        /// <summary>Runs the command line on <paramref name="input"/> with 2 threads and the given switches; its spectra and log.</summary>
+        private static (List<MzmlSpectrum> Spectra, string Log) RunNamed(string input, TempFolder folder, string name,
             params string[] extra)
         {
             string output = folder.Path(name + @".quasar.mzML");
@@ -268,10 +321,19 @@ namespace pwiz.Quasar.Test
             foreach (var spectrum in spectra)
                 Assert.IsTrue(rows.Any(r => r.SpectrumId == spectrum.Id && r.IsAnchor), spectrum.Id);
 
-            // No precursor tiers: the candidate file is written, empty.
+            // No precursor tiers: no spectrum lists a candidate, and no candidate file is written; with the copies,
+            // the candidate file is written, empty.
             string precursorPath = QuasarPipeline.PrecursorPath(output);
-            Assert.AreEqual(0, ReadMzml(precursorPath).Count);
+            Assert.IsFalse(File.Exists(precursorPath));
+            Assert.IsTrue(spectra.All(s => s.Precursors.Count == 0));
             AssertLogged(log,
+                QuasarResources.Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__,
+                0, 0, 0, spectra.Count, 0, 0);
+            var (copiesExit, copiesLog) = RunQuasar(Program.ARG_INPUT, input, Program.ARG_OUTPUT, output,
+                Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON);
+            Assert.AreEqual(Program.EXIT_CODE_SUCCESS, copiesExit, copiesLog);
+            Assert.AreEqual(0, ReadMzml(precursorPath).Count);
+            AssertLogged(copiesLog,
                 QuasarResources.Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__,
                 0, precursorPath, 0, spectra.Count, 0, 0);
 
@@ -470,14 +532,20 @@ namespace pwiz.Quasar.Test
             return shape;
         }
 
-        /// <summary>The full run through the command line, and everything it writes; it logs the run's measured <paramref name="shape"/>.</summary>
+        /// <summary>
+        /// The full run through the command line, without group spectra and with the precursor candidates as copies
+        /// in a second mzML (--post-groups off --precursor-copies on), and everything it writes; it logs the run's
+        /// measured <paramref name="shape"/>.
+        /// </summary>
         private static List<MzmlSpectrum> ClustersAreFoundAndWritten(PipelineSyntheticRun synthetic, string input,
             TempFolder folder, (EmgShapePrior Prior, double Cycle, double Fwhm) shape)
         {
             string output = folder.Path(@"full.quasar.mzML");
-            var args = new[] { Program.ARG_INPUT_SHORT, input, Program.ARG_OUTPUT_SHORT, output, Program.ARG_THREADS, @"2" };
+            var args = new[] { Program.ARG_INPUT_SHORT, input, Program.ARG_OUTPUT_SHORT, output, Program.ARG_THREADS, @"2",
+                Program.ARG_POST_GROUPS, @"off", Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON };
             var (exitCode, log) = RunQuasar(args);
             Assert.AreEqual(Program.EXIT_CODE_SUCCESS, exitCode, log);
+            AssertNotLogged(log, QuasarResources.Pipeline_Post_fit_groups);
             AssertLogged(log, QuasarResources.Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window,
                 shape.Fwhm * 60.0, shape.Prior.Sigma, shape.Prior.Tau, shape.Cycle * 60.0);
             AssertNotLogged(log, QuasarResources.Pipeline_Scans_without_injection_time__0_);
@@ -616,6 +684,7 @@ namespace pwiz.Quasar.Test
                 Program.ARG_TRACES_ONLY, Program.ARG_SAVE_TRACES, tracesDirectory);
             Assert.AreEqual(Program.EXIT_CODE_SUCCESS, exitCode, log);
             Assert.AreEqual(0, ReadMzml(output).Count);
+            AssertNotLogged(log, QuasarResources.Pipeline_Post_fit_groups);
             Assert.IsFalse(File.Exists(QuasarPipeline.SidecarPath(output)));
             Assert.IsFalse(File.Exists(QuasarPipeline.PrecursorPath(output)));
             var files = Directory.GetFiles(tracesDirectory).Select(Path.GetFileName).OrderBy(f => f).ToArray();

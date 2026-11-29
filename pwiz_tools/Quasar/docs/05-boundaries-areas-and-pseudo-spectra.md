@@ -6,9 +6,12 @@
 
 Each accepted cluster ([04](04-clustering.md)) becomes one centroided MS2 **pseudo-spectrum**: its
 members' areas at deconvoluted m/z, with the cluster's apex, median-CWT boundaries and EMG shape as
-metadata. Clusters that have a precursor candidate are also written once per candidate to a second
-mzML, so a search can use a narrow precursor tolerance; every cluster is in the first mzML,
-searched with the isolation window as the precursor tolerance. A parquet sidecar keeps what mzML
+metadata. By default (since 2026-11-29) the spectrum lists its precursor candidates after a
+precursor with only the isolation window, so Quasar Search searches the window (wide) and each
+candidate (narrow) in one pass, and each cluster with co-eluting partners also leads a group spectrum
+([04](04-clustering.md#post-fit-groups-clustergrouper-apex-by-default)). With `--precursor-copies on`
+the clusters that have a candidate are written instead once per candidate to a second mzML, for a
+search that reads only the first precursor. A parquet sidecar keeps what mzML
 cannot carry neatly: one row per member with its area, shared fraction and membership statistic.
 
 ---
@@ -19,7 +22,7 @@ cannot carry neatly: one row per member with its area, shared fraction and membe
 |---|---|---|
 | Reads | Each window's accepted clusters, its scan times, the MS1 scans (for tier 1) | `QuasarPipeline.Run` |
 | Holds | Every pseudo-spectrum of the run (`ConcurrentBag`) until the end; the clusters parquet is streamed one row group per window | |
-| Writes | `<stem>.quasar.mzML`, `<stem>.quasar.precursors.mzML`, `<stem>.quasar.clusters.parquet` | `PseudoSpectrumMzmlWriter`, `ClustersSidecarWriter` |
+| Writes | `<stem>.quasar.mzML`, `<stem>.quasar.clusters.parquet`; `<stem>.quasar.precursors.mzML` with `--precursor-copies on` | `PseudoSpectrumMzmlWriter`, `ClustersSidecarWriter` |
 
 ---
 
@@ -106,7 +109,8 @@ within 1.3 s), which is why tier 1 starts from the template.
 
 `PrecursorFinder.UnfragmentedInMs2`: every anchor member of charge 2 or more whose monoisotopic m/z
 at its own charge (or one of its next two isotopes) lies in the isolation window. Its pseudo-spectrum
-copy leaves that member out of the fragment list.
+copy (`--precursor-copies on`) leaves that member out of the fragment list; the one-file spectrum
+keeps it.
 
 **Not implemented**: the spec's checks that a tier 2 precursor is heavier than every fragment-like
 member, that complementary b/y pairs sum to its mass and that expected neutral losses sit at the
@@ -114,16 +118,18 @@ right offsets.
 
 ### Tier 3: none
 
-No candidate: the cluster is searched only from the first mzML, with the isolation window as the
+No candidate: the cluster is searched only with its window precursor, the isolation window as the
 precursor tolerance (wide-window mode, [06](06-quasar-search.md#wide-window-search)). **Planned**: a mass
 proposed by complementary pairs (the QCorr idea, Venable et al., Anal Chem 2006), tried first with a
 narrow tolerance; charge from 2 to 4 and never below the highest fragment charge plus one.
 
 ### How the search uses the tiers
 
-**Status: Harness, to port.** The harness reads `<stem>.quasar.precursors.mzML` (`CandidateTable.cs`),
-or the candidates the one-file `<stem>.quasar.mzML` lists (`--precursor-copies off`), only as a table
-(the copies' peaks are not searched),
+**Status: Harness, to port.** The harness reads the candidates the one-file `<stem>.quasar.mzML`
+lists (the default; the mzML itself is passed as `--candidates`, with a configuration that sets
+`all_precursors`, such as `C:\temp\quasar-runs\multiprec\tryptic-wide-psms10-peaks500-allprec.json`,
+harness build `bin-multiprec`), or `<stem>.quasar.precursors.mzML` (`--precursor-copies on`;
+`CandidateTable.cs`), only as a table (the candidates' narrow PSMs and the copies' peaks are not used),
 and marks a PSM **supported** when a candidate of its cluster has the same charge and
 
 ```text
@@ -143,25 +149,26 @@ rank with support ([09](09-percolator.md#variants-best-tiered-chimeric)).
 
 | Field | Value |
 |---|---|
-| `id` | `run=<stem> window=<n> cluster=<k>`; a candidate copy appends ` precursor=<m/z>/<z> tier=<t>` (the tier keeps it unique: a tier 2 precursor is usually also tier 1) |
+| `id` | `run=<stem> window=<n> cluster=<k>` (`group=<lead cluster>` for a group spectrum); a candidate copy appends ` precursor=<m/z>/<z> tier=<t>` (the tier keeps it unique: a tier 2 precursor is usually also tier 1) |
 | scan start time | the template's mode (the apex), minutes |
 | isolation window | the DIA window's target and lower and upper offsets |
-| selected ion | none in `<stem>.quasar.mzML`; in the precursors file, one: m/z, charge, userParam `quasar precursor tier`; with `--precursor-copies off`, one per candidate precursor after the window precursor |
+| selected ion | one per candidate precursor (m/z, charge, userParam `quasar precursor tier`) after the window precursor, which has none; with `--precursor-copies on`, none in `<stem>.quasar.mzML` and one in each copy of the precursors file |
 | peaks | every member (minus a tier 2 precursor member): an anchor at its singly charged monoisotopic m/z (its rate is the whole envelope's, isotopes folded in), a centroid trace at its rate-weighted mean m/z; intensity = the member's apex rate in ions per second. m/z 64-bit, intensity 32-bit float |
 | userParams | `start_rt`, `end_rt` (boundaries), `emg_mu`, `emg_sigma`, `emg_tau`, `n_members`, `n_anchors`, `n_shared` |
 | dataProcessing | deisotoping (MS:1000033), charge deconvolution (MS:1000034), Quasar (MS:1000799, custom unreleased software tool) with its version and command line |
 
-Spectra are ordered by window, then template id, then candidate order. Rust Sage reads only a
-spectrum's first precursor, which is why each candidate gets its own copy (spec Phase 1).
+Spectra are ordered by window, then kind (clusters, then groups), then template id, then candidate
+order. Rust Sage reads only a spectrum's first precursor, which is why each candidate first got its
+own copy (spec Phase 1; now `--precursor-copies on`).
 
-**One file (`--precursor-copies off`, 2026-11-29).** Quasar Search can search every precursor of a
+**One file (`--precursor-copies off`, the default since 2026-11-29).** Quasar Search can search every precursor of a
 spectrum in one pass (`all_precursors`, [06](06-quasar-search.md#every-precursor-in-one-pass)), so
 `--precursor-copies off` writes no `<stem>.quasar.precursors.mzML`: each cluster's (and group's)
 spectrum in `<stem>.quasar.mzML` keeps its id and lists a precursor with only the isolation window
 first (what a first-precursor reader such as Rust Sage searches, as before), then one precursor per
 candidate, each with the isolation window and a selected ion (m/z, charge, `quasar precursor tier`),
 tier 1 before tier 2. The spectrum keeps every member: a tier 2 copy leaves its precursor member out
-of the peaks, the one-file spectrum cannot. On (the default) writes the copies as before. On run 55
+of the peaks, the one-file spectrum cannot. `on` writes the copies as before. On run 55
 the one file (823 MB) is the two files' content (658 + 706 MB) rearranged: every line but the command
 line equals the main mzML with each copy's precursor element moved into its cluster's spectrum
 (`C:\temp\quasar-runs\multiprec\compare-base1q-vs-converter.txt`; with post-fit groups 2,570 MB

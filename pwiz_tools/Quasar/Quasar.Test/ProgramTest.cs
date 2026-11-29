@@ -217,14 +217,16 @@ namespace pwiz.Quasar.Test
         }
 
         /// <summary>
-        /// Post-fit groups are off by default; --post-groups names the rule, the form and width turn on the apex
-        /// rule and the quantile the co-elution rule when no rule is on, and a rule given keeps its own.
+        /// Post-fit groups use the apex rule by default; --post-groups names the rule, the form and width turn on
+        /// the apex rule when it is off, and the quantile chooses the co-elution rule unless --post-groups names
+        /// apex. The precursor copies are off by default.
         /// </summary>
         private static void PostGroupArguments()
         {
             var defaults = Parse(Program.ARG_INPUT, INPUT).PostGroups;
-            Assert.IsFalse(defaults.IsOn);
-            Assert.AreEqual(PostGroupRule.off, defaults.Rule);
+            Assert.IsTrue(defaults.IsOn);
+            Assert.AreEqual(PostGroupRule.apex, defaults.Rule);
+            Assert.AreEqual(PostGroupSettings.DEFAULT_RULE, defaults.Rule);
             Assert.AreEqual(PostGroupForm.neighborhood, defaults.Form);
             Assert.AreEqual(PostGroupSettings.DEFAULT_WIDTH, defaults.Width);
             Assert.AreEqual(PostGroupSettings.DEFAULT_NULL_QUANTILE, defaults.NullQuantile);
@@ -243,19 +245,32 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(0.5, width.Width);
             Assert.AreEqual(PostGroupRule.coelution, width.Rule);
             Assert.AreEqual(PostGroupRule.apex, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
+            Assert.AreEqual(PostGroupRule.apex,
+                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"off", Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
             foreach (string value in new[] { @"0", @"-1", @"Infinity", @"NaN", @"x" })
                 AssertInvalidValue(Program.ARG_POST_GROUP_WIDTH, value);
 
             var quantile = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups;
             Assert.AreEqual(0.1, quantile.NullQuantile);
             Assert.AreEqual(PostGroupRule.coelution, quantile.Rule);
+            // The quantile replaces the default apex rule, wherever the width is given, and turns on a rule given off.
+            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_WIDTH, @"2",
+                Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups.Rule);
+            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"0.1",
+                Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
+            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"off",
+                Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups.Rule);
+            // A rule --post-groups names keeps its own, before or after the quantile.
             Assert.AreEqual(PostGroupRule.apex,
                 Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"1", Program.ARG_POST_GROUPS, @"apex").PostGroups.Rule);
+            Assert.AreEqual(PostGroupRule.apex,
+                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"apex", Program.ARG_POST_GROUP_QUANTILE, @"1").PostGroups.Rule);
             foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
                 AssertInvalidValue(Program.ARG_POST_GROUP_QUANTILE, value);
 
-            // The precursor copies: on by default, off lists the candidates in the clusters' own spectra.
-            Assert.IsTrue(Parse(Program.ARG_INPUT, INPUT).PrecursorCopies);
+            // The precursor copies: off by default, listing the candidates in the clusters' own spectra; on writes
+            // the copies.
+            Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT).PrecursorCopies);
             Assert.IsTrue(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON).PrecursorCopies);
             Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_OFF).PrecursorCopies);
             foreach (string value in new[] { @"true", @"OFF", @"" })

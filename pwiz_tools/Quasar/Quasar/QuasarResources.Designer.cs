@@ -124,7 +124,7 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor spectra; co-elution threshold median {10:F3}..
+        ///   Looks up a localized string similar to Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor candidates; co-elution threshold median {10:F3}..
         /// </summary>
         public static string Pipeline_Post_fit_groups {
             get {
@@ -267,12 +267,14 @@ namespace pwiz.Quasar {
         ///         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
         ///         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
         ///         [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
-        ///         [--template-group-linkage complete|single]
+        ///         [--template-group-linkage complete|single] [--post-groups off|apex|coelution]
+        ///         [--post-group-form neighborhood|seeded] [--post-group-width &lt;x&gt;] [--post-group-quantile &lt;q&gt;]
+        ///         [--precursor-copies on|off]
         ///  Quasar --version   Show the version.
         ///  Quasar -h|--help   Show this help.
         ///
-        ///Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine such as Sage, and
-        ///the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML. [rest of string was truncated]&quot;;.
+        ///Writes one pseudo-spectrum per co-eluting cluster to mzML, for Quasar Search (all_precursors): each
+        ///spectrum lists its precursor candidates after a precursor with only the isolation window, so one [rest of string was truncated]&quot;;.
         /// </summary>
         public static string Program_Usage {
             get {

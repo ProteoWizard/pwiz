@@ -134,7 +134,7 @@
     <value>Window {0} time: Hardklor {1:F1} s, traces {2:F1} s, clustering: {3}</value>
   </data>
   <data name="Pipeline_Post_fit_groups" xml:space="preserve">
-    <value>Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor spectra; co-elution threshold median {10:F3}.</value>
+    <value>Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor candidates; co-elution threshold median {10:F3}.</value>
   </data>
   <data name="Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__" xml:space="preserve">
     <value>Listed {0} precursor candidates in {1} pseudo-spectra: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2).</value>
@@ -175,10 +175,11 @@ Usage:
   Quasar --version   Show the version.
   Quasar -h|--help   Show this help.
 
-Writes one pseudo-spectrum per co-eluting cluster to mzML, for a search engine such as Sage, and
-the clusters with precursor candidates, one copy per candidate, to &lt;out&gt;.precursors.mzML;
---precursor-copies off writes no copies and lists every candidate in the cluster's own spectrum
-instead, after a precursor with only the isolation window (on, the default, writes the copies).
+Writes one pseudo-spectrum per co-eluting cluster to mzML, for Quasar Search (all_precursors): each
+spectrum lists its precursor candidates after a precursor with only the isolation window, so one
+pass searches the window and every candidate. --precursor-copies on (off is the default) lists no
+candidates and writes instead the clusters with precursor candidates, one copy per candidate, to
+&lt;out&gt;.precursors.mzML, for a search engine such as Sage that reads only a spectrum's first precursor.
 With --osprey-blib, the precursors Osprey found in this run at 1% are known templates and only
 the signal they leave unexplained is clustered (--features unassigned); --features all clusters
 all of it.
@@ -201,13 +202,14 @@ within a peak width. Each of these three also turns on --template-groups.
 --post-groups pools accepted clusters of a window after the window fit, each keeping its own
 profile and members, and writes each group of two or more as an extra spectrum (id group=&lt;lead
 cluster&gt;) beside the clusters' own: the union of their members, a trace in several of them once
-with its apex rates summed. apex joins two clusters whose apexes are within --post-group-width x
-run FWHMs (x &gt; 0, default 1); coelution also needs their summed anchor traces to correlate better
-than all but --post-group-quantile q of the window's pairs moved a peak width apart (0 &lt; q &lt;= 1,
-default 0.05). --post-group-form neighborhood (the default) gives each cluster a group of itself and
-every cluster it joins; seeded partitions the clusters, the most intense first. A group's precursor
-candidates are its clusters'. The form and width turn on apex, the quantile coelution, when
---post-groups is off.</value>
+with its apex rates summed. apex (the default) joins two clusters whose apexes are within
+--post-group-width x run FWHMs (x &gt; 0, default 1); coelution also needs their summed anchor traces
+to correlate better than all but --post-group-quantile q of the window's pairs moved a peak width
+apart (0 &lt; q &lt;= 1, default 0.05); off writes no group spectra. --post-group-form neighborhood (the
+default) gives each cluster a group of itself and every cluster it joins; seeded partitions the
+clusters, the most intense first. A group's precursor candidates are its clusters'. The form and
+width turn on apex when --post-groups is off; the quantile chooses coelution unless --post-groups
+names apex.</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>

@@ -27,10 +27,13 @@ namespace pwiz.Quasar.Core.Clustering
     /// <summary>Which accepted clusters of a window may share a group spectrum after the window fit.</summary>
     public enum PostGroupRule
     {
-        /// <summary>No group spectra (the default).</summary>
+        /// <summary>No group spectra.</summary>
         off,
 
-        /// <summary>Two clusters whose apexes are within <see cref="PostGroupSettings.Width"/> peak widths (FWHM).</summary>
+        /// <summary>
+        /// Two clusters whose apexes are within <see cref="PostGroupSettings.Width"/> peak widths (FWHM); the
+        /// default.
+        /// </summary>
         apex,
 
         /// <summary>
@@ -60,13 +63,19 @@ namespace pwiz.Quasar.Core.Clustering
     /// <summary>How a window's accepted clusters are pooled into extra group spectra after the window fit.</summary>
     public sealed class PostGroupSettings
     {
+        /// <summary>
+        /// The rule by default: on Astral runs, group spectra of the clusters within 1 FWHM gave 15 to 16% more
+        /// peptides at an unchanged entrapment FDP.
+        /// </summary>
+        public const PostGroupRule DEFAULT_RULE = PostGroupRule.apex;
+
         /// <summary>The farthest two clusters' apexes may be, in run FWHMs, by default.</summary>
         public const double DEFAULT_WIDTH = 1.0;
 
         /// <summary>The share of pairs moved a peak width apart that the co-elution threshold lets join, by default.</summary>
         public const double DEFAULT_NULL_QUANTILE = 0.05;
 
-        public PostGroupRule Rule { get; set; } = PostGroupRule.off;
+        public PostGroupRule Rule { get; set; } = DEFAULT_RULE;
 
         public PostGroupForm Form { get; set; } = PostGroupForm.neighborhood;
 

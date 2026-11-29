@@ -216,9 +216,11 @@ Each accepted cluster becomes one centroided MS2 spectrum whose peaks are its me
 | `id` | `run=<stem> window=<n> cluster=<k>` (stable across reruns with the same settings) |
 | scan start time | Cluster apex from the median CWT |
 | isolation window | The DIA window's target, lower and upper offsets |
-| selected ions | Every Stage 3f precursor candidate (m/z, charge, tier), tier 1 first; none for a tier 3 cluster |
+| selected ions | A precursor with only the isolation window, then every Stage 3f precursor candidate (m/z, charge, tier), tier 1 first, as extra precursors, so Quasar Search (`all_precursors`) searches the window and every candidate in one pass; none for a tier 3 cluster. Default since 2026-11-29; `--precursor-copies on` instead writes one copy of the spectrum per candidate to `<stem>.quasar.precursors.mzML`, for a search that reads only the first precursor |
 | userParams | `start_rt`, `end_rt` (median CWT), `emg_mu`, `emg_sigma`, `emg_tau`, `n_members`, `n_anchors`, `n_shared` |
 | dataProcessing | Deisotoping (MS:1000033), charge deconvolution (MS:1000034), and a Quasar processing method with its version and command line |
+
+**Group spectra.** By default (`--post-groups apex`, since 2026-11-29) each cluster with partners in its window, apexes within 1 FWHM, also leads a group spectrum, the union of the group's members with shared traces summed, written after the window's clusters with the id `run=<stem> window=<n> group=<lead cluster>` and its parts' precursor candidates ([04](04-clustering.md#post-fit-groups-clustergrouper-apex-by-default)). On Astral runs 49, 55 and 60 they gave 15 to 16% more peptides at an unchanged entrapment FDP. `--post-groups off` writes the clusters' spectra alone.
 
 **Sidecar.** A `<stem>.clusters.parquet` file holds what mzML cannot carry neatly: one row per member (cluster id, trace m/z, charge, anchor or centroid, amplitude, shared fraction, area, the likelihood-ratio statistic of its membership, and whether the robust area replaced the fitted one). Stage 6 reads it for rescoring features and the blib. It carries the same validity stamp convention as Osprey's sidecars (tool, version, settings hash), so reruns can skip finished work.
 

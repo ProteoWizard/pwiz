@@ -123,28 +123,30 @@ namespace pwiz.Quasar
 
         /// <summary>
         /// Groups of a window's accepted clusters pooled, after the window fit, into extra pseudo-spectra beside the
-        /// clusters' own (<see cref="ClusterGrouper"/>); off by default.
+        /// clusters' own (<see cref="ClusterGrouper"/>); by default the clusters whose apexes are within 1 FWHM
+        /// (<see cref="PostGroupSettings.DEFAULT_RULE"/>).
         /// </summary>
         public PostGroupSettings PostGroups { get; } = new PostGroupSettings();
 
         /// <summary>
         /// Write each precursor candidate as its own copy of the cluster's spectrum to a second mzML
         /// (<see cref="QuasarPipeline.PrecursorPath"/>), for searches that read only a spectrum's first
-        /// precursor (the default); off, list every candidate in the cluster's own spectrum after a
-        /// precursor with only the isolation window, for Quasar Search's all_precursors, and write no copies.
+        /// precursor. Off by default: every candidate is listed in the cluster's own spectrum after a
+        /// precursor with only the isolation window, for Quasar Search's all_precursors, and no copies are written.
         /// </summary>
-        public bool PrecursorCopies { get; set; } = true;
+        public bool PrecursorCopies { get; set; }
     }
 
     /// <summary>
     /// Stages 1 to 4 for one run: read it, measure its peak shape, then for each isolation window
     /// find isotope envelopes (Hardklor), build traces, cluster them template first, and write one
     /// pseudo-spectrum per accepted cluster to mzML, searched with the isolation window as the
-    /// precursor tolerance. Clusters with precursor candidates (tiers 1 and 2) are also written,
-    /// one copy per candidate, to a second mzML (<see cref="PrecursorPath"/>) for a search with a
-    /// narrow precursor tolerance: Sage reads only a spectrum's first precursor. Without the copies
-    /// (<see cref="PipelineSettings.PrecursorCopies"/> off) the candidates are listed in the cluster's
-    /// own spectrum, after the isolation window, for Quasar Search to search every precursor in one pass.
+    /// precursor tolerance, and a group spectrum per cluster with co-eluting partners
+    /// (<see cref="PipelineSettings.PostGroups"/>). A spectrum lists its precursor candidates (tiers
+    /// 1 and 2) after the isolation window, for Quasar Search to search every precursor in one pass.
+    /// With <see cref="PipelineSettings.PrecursorCopies"/> on, the candidates are written instead as
+    /// one copy per candidate to a second mzML (<see cref="PrecursorPath"/>) for a search with a
+    /// narrow precursor tolerance: Sage reads only a spectrum's first precursor.
     /// </summary>
     public sealed class QuasarPipeline
     {
@@ -396,7 +398,7 @@ namespace pwiz.Quasar
 
             sidecar?.Dispose();
             var ordered = spectra.OrderBy(s => s.Window).ThenBy(s => s.Kind).ThenBy(s => s.Template).Select(s => s.Spectrum).ToList();
-            if (_settings.PostGroups.IsOn)
+            if (_settings.PostGroups.IsOn && !_settings.TracesOnly)
                 LogGroups(groupStats.ToList(), groupThresholds.ToList(), groupPrecursorCount, ordered.Count);
             PseudoSpectrumMzmlWriter.Write(_settings.OutputPath, ordered, _settings.InputPath, Program.Version,
                 _settings.CommandLine ?? string.Empty);

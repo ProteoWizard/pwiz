@@ -41,7 +41,10 @@ Quasar -i <raw|mzML> [-o <out>.quasar.mzML] [--windows a-b] [--threads n]
        [--features all|unassigned] [--osprey-blib <blib>]
        [--resolution auto|hram|unit] [--mz-tolerance <Th>] [--hardklor-correlation <c>]
        [--save-traces <dir>] [--traces-only]
+       [--post-groups off|apex|coelution] [--precursor-copies on|off] ...
 ```
+
+(`Quasar --help` lists every switch, including the template-group and post-group settings.)
 
 | Option | Default | Effect |
 |---|---|---|
@@ -51,13 +54,15 @@ Quasar -i <raw|mzML> [-o <out>.quasar.mzML] [--windows a-b] [--threads n]
 | `--resolution` | `auto` | `auto` picks unit resolution when Hardklor cannot search the MS2 analyzer ([02](02-reading-and-peak-shape.md#step-2-analyzer-and-resolution)) |
 | `--mz-tolerance` | 0.2 Th | Unit-resolution linking tolerance |
 | `--hardklor-correlation` | 0.98769 | Hardklor's envelope cosine ([03](03-hardklor-features-and-traces.md#step-1-hardklor-isotope-envelopes)) |
+| `--post-groups` | `apex` (since 2026-11-29) | A group spectrum per cluster with partners whose apexes are within 1 FWHM, beside the clusters' own; `off` writes the clusters' spectra alone ([04](04-clustering.md#post-fit-groups-clustergrouper-apex-by-default)) |
+| `--precursor-copies` | `off` (since 2026-11-29) | `off` lists each spectrum's candidates after its window precursor in the one mzML, for Quasar Search's `all_precursors`; `on` writes a copy per candidate to `<stem>.quasar.precursors.mzML` instead ([05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates)) |
 
 Outputs, beside `-o` (default `<stem>.quasar.mzML` beside the input):
 
 | File | One record per | Doc |
 |---|---|---|
-| `<stem>.quasar.mzML` | accepted cluster, no precursor (searched with the isolation window) | [05](05-boundaries-areas-and-pseudo-spectra.md#the-pseudo-spectrum-mzml) |
-| `<stem>.quasar.precursors.mzML` | precursor candidate (a copy of its cluster per candidate); not written with `--precursor-copies off`, where `<stem>.quasar.mzML` lists the candidates | [05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates) |
+| `<stem>.quasar.mzML` | accepted cluster, and post-fit group; a precursor with only the isolation window, then the precursor candidates | [05](05-boundaries-areas-and-pseudo-spectra.md#the-pseudo-spectrum-mzml) |
+| `<stem>.quasar.precursors.mzML` (with `--precursor-copies on`) | precursor candidate (a copy of its cluster or group per candidate); `<stem>.quasar.mzML` then lists no candidates | [05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates) |
 | `<stem>.quasar.clusters.parquet` | cluster member | [05](05-boundaries-areas-and-pseudo-spectra.md#the-clusters-parquet) |
 | `<stem>.wNNN.traces.bin` (with `--save-traces`) | window's traces | [03](03-hardklor-features-and-traces.md) |
 
@@ -78,11 +83,15 @@ the CPU libtorch 2.10.0. Its source files map one to one onto the steps to port:
 | Cross-run reconciliation | `Reconciliation.cs`, `ClusterTable.cs` | [11](11-consensus-and-reconciliation.md) |
 | Blib export (per run, and reconciled) | `BlibExport.cs` | [10](10-in-source-fragments-and-blib.md) |
 
-It reads Quasar's two mzML files per run, the raw files, a Sage JSON configuration and the FASTA,
+It reads Quasar's mzML per run (with `--precursor-copies on`, both files), the raw files, a Sage JSON configuration and the FASTA,
 and writes per variant `<variant>.<scoring>.entries.tsv` (every entry with its features, score,
 run and experiment q-values and PEP), `summary.txt`, and with reconciliation
 `reconciled.entries.tsv`, `reconciled.counts.txt`, `<run>.peak-model.json` and the blibs. Its
-recommended defaults are listed where each step is described. Internal Osprey members it needs
+recommended defaults are listed where each step is described. The one-file default output (`--precursor-copies off`)
+is searched with a configuration that sets `all_precursors` (for example
+`C:\temp\quasar-runs\multiprec\tryptic-wide-psms10-peaks500-allprec.json`) and the mzML itself as
+`--candidates`, by a harness build that reads candidates from it (`bin-multiprec`); older builds and
+configurations expect the two files (`--precursor-copies on`). Internal Osprey members it needs
 are reached by reflection; the port needs them public (or `InternalsVisibleTo Quasar`):
 
 - the q-value functions of `Osprey.FDR` (`PercolatorQValues` experiment precursor and peptide q,
@@ -107,7 +116,7 @@ memory change the port has to make.
 | Read ([02](02-reading-and-peak-shape.md)) | Every MS2 spectrum of the selected windows as `double[]` m/z and intensity, with its injection time and analyzer; the MS1 spectra for the precursor tiers | raw file or mzML | - | Quasar.exe |
 | Peak shape ([02](02-reading-and-peak-shape.md)) | Six sampled windows' envelopes and traces, transiently | - | - | Quasar.exe |
 | Per window ([03](03-hardklor-features-and-traces.md) to [05](05-boundaries-areas-and-pseudo-spectra.md)) | The window's scans with their envelopes, its traces (sparse), templates and fit layout; up to `--threads` windows at once | - | optional traces file; the window's row group of the clusters parquet | Quasar.exe |
-| End of run | Every pseudo-spectrum, until the two mzML files are written | - | the two mzML files | Quasar.exe |
+| End of run | Every pseudo-spectrum, until the mzML is written | - | the mzML (two files with `--precursor-copies on`) | Quasar.exe |
 | Search ([06](06-quasar-search.md)) | The fragment index (tryptic build peak 3.04 GB, full semi-tryptic 20.9 GB after the memory work) and the spectra | the mzML files, FASTA | - | Harness, to port |
 | PSM table ([09](09-percolator.md)) | Every PSM's features and its peptide form; the database is released once the table is built | - | - | Harness, to port |
 | Prediction ([07](07-prediction-rt-and-spectra.md)) | Chronologer and AlphaPeptDeep models; one prediction per peptide form (and charge for MS2) | model files | - | Harness, to port |
