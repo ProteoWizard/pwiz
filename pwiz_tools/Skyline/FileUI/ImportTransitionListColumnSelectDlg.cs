@@ -33,8 +33,10 @@ using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Resources;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Common.SystemUtil;
 using Protein = pwiz.ProteomeDatabase.API.Protein;
 
@@ -106,67 +108,141 @@ namespace pwiz.Skyline.FileUI
         // This list stores headers in the order we want to present them to the user along with an identifier denoting which mode they are associated with
         public List<HeaderDocType> KnownHeaderTypes;
 
+        /// <summary>
+        /// A column type, by the resource that names it rather than its localized text, so that the
+        /// same choice can be shown in the current language and logged independent of it.
+        /// </summary>
+        private class KnownHeader
+        {
+            public static KnownHeader Resource(string key, SrmDocument.DOCUMENT_TYPE docType = SrmDocument.DOCUMENT_TYPE.mixed)
+            {
+                return new KnownHeader(Resources.ResourceManager, key, null, docType);
+            }
+
+            public static KnownHeader FileUIResource(string key, SrmDocument.DOCUMENT_TYPE docType = SrmDocument.DOCUMENT_TYPE.mixed)
+            {
+                return new KnownHeader(FileUIResources.ResourceManager, key, null, docType);
+            }
+
+            public static KnownHeader Literal(string text, SrmDocument.DOCUMENT_TYPE docType)
+            {
+                return new KnownHeader(null, null, text, docType);
+            }
+
+            private readonly ResourceManager _resourceManager;
+            private readonly string _key;
+            private readonly string _literal;
+
+            private KnownHeader(ResourceManager resourceManager, string key, string literal, SrmDocument.DOCUMENT_TYPE docType)
+            {
+                _resourceManager = resourceManager;
+                _key = key;
+                _literal = literal;
+                DocType = docType;
+            }
+
+            public SrmDocument.DOCUMENT_TYPE DocType { get; }
+
+            public string Text => _literal ?? _resourceManager.GetString(_key);
+
+            public string LogText => _literal ?? AuditLogFormat.Format(_resourceManager, _key);
+        }
+
+        // This list stores headers in the order we want to present them to the user along with an identifier denoting which mode they are associated with
+        private static readonly KnownHeader[] KNOWN_HEADERS =
+        {
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Ignore_Column)),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name), SrmDocument.DOCUMENT_TYPE.proteomic),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_List_Name), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.FileUIResource(nameof(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description), SrmDocument.DOCUMENT_TYPE.proteomic),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence), SrmDocument.DOCUMENT_TYPE.proteomic),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy), SrmDocument.DOCUMENT_TYPE.proteomic),
+            KnownHeader.FileUIResource(nameof(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT)),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type)),
+            KnownHeader.FileUIResource(nameof(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity)),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z)),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_headerList_Molecular_Formula), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Precursor_Adduct), SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge), SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Product_Formula), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Product_Adduct), SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Product_Charge), SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name), SrmDocument.DOCUMENT_TYPE.proteomic), // e.g. y7 etc
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Product_Name), SrmDocument.DOCUMENT_TYPE.small_molecules), // Could be anything
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Product_Neutral_Loss), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Energy)),
+            KnownHeader.Resource(nameof(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Explicit_Declustering_Potential)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_S_Lens)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Cone_Voltage)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_Note)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_PrecursorNote)),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_MoleculeNote), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Resource(nameof(Resources.PasteDlg_UpdateMoleculeType_MoleculeListNote), SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"InChiKey", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"CAS", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"HMDB", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"InChi", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"SMILES", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.Literal(@"KEGG", SrmDocument.DOCUMENT_TYPE.small_molecules),
+            KnownHeader.FileUIResource(nameof(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter))
+        };
+
+        // Some headers (RT and IM related only, for now) we show as "explicit" in the context of transition lists, but not for assay libraries
+        private static readonly KeyValuePair<KnownHeader, KnownHeader>[] EXPLICIT_VS_LIBRARY_HEADERS =
+        {
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window), nameof(Resources.PasteDlg_UpdateMoleculeType_Retention_Time_Window)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time), nameof(Resources.PasteDlg_UpdateMoleculeType_Retention_Time)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_), nameof(Resources.PasteDlg_UpdateMoleculeType_Collision_Cross_Section__sq_A_)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset), nameof(Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_High_Energy_Offset)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage), nameof(Resources.PasteDlg_UpdateMoleculeType_Compensation_Voltage)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_), nameof(Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__1_K0_)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_), nameof(Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__msec_)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units), nameof(Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_Units)),
+            ExplicitVsLibrary(nameof(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility), nameof(Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility))
+        };
+
+        private static KeyValuePair<KnownHeader, KnownHeader> ExplicitVsLibrary(string explicitKey, string libraryKey)
+        {
+            return new KeyValuePair<KnownHeader, KnownHeader>(KnownHeader.Resource(explicitKey), KnownHeader.Resource(libraryKey));
+        }
+
         public static List<HeaderDocType> GetKnownHeaderTypes(bool isAssayLibraryImport)
         {
             var explicitVsLibraryColumnHeaders = GetExplicitVsLibraryColumnHeaders();
 
-            HeaderDocType CreateKnownHeaderDocType(string hdr, SrmDocument.DOCUMENT_TYPE mode)
+            HeaderDocType CreateKnownHeaderDocType(KnownHeader knownHeader)
             {
+                var hdr = knownHeader.Text;
                 if (isAssayLibraryImport && explicitVsLibraryColumnHeaders.TryGetValue(hdr, out var hdrNonExplicit))
                 {
-                    return new HeaderDocType(hdrNonExplicit, mode);
+                    return new HeaderDocType(hdrNonExplicit, knownHeader.DocType);
                 }
-                return new HeaderDocType(hdr, mode);
+                return new HeaderDocType(hdr, knownHeader.DocType);
             }
 
-            return new List<HeaderDocType>
-            {
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Ignore_Column,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_List_Name,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_headerList_Molecular_Formula,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Precursor_Adduct,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Formula,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Adduct,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Charge,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name,SrmDocument.DOCUMENT_TYPE.proteomic), // e.g. y7 etc
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Name,SrmDocument.DOCUMENT_TYPE.small_molecules), // Could be anything
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Neutral_Loss,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Energy,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Explicit_Declustering_Potential,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_S_Lens, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Cone_Voltage, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Note, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_PrecursorNote, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_MoleculeNote, SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_MoleculeListNote, SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"InChiKey", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"CAS", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"HMDB", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"InChi", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"SMILES", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"KEGG", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, SrmDocument.DOCUMENT_TYPE.mixed)
-            };
+            return KNOWN_HEADERS.Select(CreateKnownHeaderDocType).ToList();
+        }
+
+        /// <summary>
+        /// Returns audit log text for a column type as shown in the current language, which names
+        /// the same column type in whatever language the log is displayed in.
+        /// </summary>
+        public static string GetColumnTypeLogText(string columnType)
+        {
+            var knownHeader = KNOWN_HEADERS.Concat(EXPLICIT_VS_LIBRARY_HEADERS.Select(pair => pair.Value))
+                .FirstOrDefault(header => Equals(header.Text, columnType));
+            return knownHeader?.LogText ?? columnType;
         }
 
         public static List<HeaderDocType> GetKnownHeaderTypesInvariant(bool isAssayLibraryImport)
@@ -658,23 +734,11 @@ namespace pwiz.Skyline.FileUI
             Assume.IsTrue(missed.Length == 0, @"missing handler for column(s) " + string.Join(@", ", missed));
         }
 
-        // Some headers (RT and IM related only, for now) we show as "explicit" in the context of transition lists, but not for assay libraries
         // NOTE: Never store localized text in a static global variable, use a function to calculate it and a member to cache it
         private readonly Dictionary<string, string> _explicitVsLibraryColumnHeaders;
         private static Dictionary<string, string> GetExplicitVsLibraryColumnHeaders()
         {
-            return new Dictionary<string, string>
-            {
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window, Resources.PasteDlg_UpdateMoleculeType_Retention_Time_Window },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time, Resources.PasteDlg_UpdateMoleculeType_Retention_Time },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_, Resources.PasteDlg_UpdateMoleculeType_Collision_Cross_Section__sq_A_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_High_Energy_Offset },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage, Resources.PasteDlg_UpdateMoleculeType_Compensation_Voltage },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__1_K0_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__msec_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_Units },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility }
-            };
+            return EXPLICIT_VS_LIBRARY_HEADERS.ToDictionary(pair => pair.Key.Text, pair => pair.Value.Text);
         }
 
         // Applies the saved column positions if they seem to be correct

@@ -128,7 +128,7 @@ namespace pwiz.Skyline.Model.DocSettings
 
         public override string AuditLogText
         {
-            get { return IsotopeEnrichmentsList.GetDisplayText(this); }
+            get { return IsotopeEnrichmentsList.GetAuditLogText(this); }
         }
 
         public bool Equals(IsotopeEnrichments other)

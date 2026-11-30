@@ -22,6 +22,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Text;
 using System.Xml;
 using System.Xml.Schema;
@@ -1726,11 +1727,11 @@ namespace pwiz.Skyline.Model.Lib
         private sealed class LibrarySpecId : Identity { }
 
         public static readonly PeptideRankId PEP_RANK_COPIES =
-            new PeptideRankId(@"Spectrum count", () => LibResources.LibrarySpec_PEP_RANK_COPIES_Spectrum_count);
+            new PeptideRankId(@"Spectrum count", LibResources.ResourceManager, nameof(LibResources.LibrarySpec_PEP_RANK_COPIES_Spectrum_count));
         public static readonly PeptideRankId PEP_RANK_TOTAL_INTENSITY =
-            new PeptideRankId(@"Total intensity", () => LibResources.LibrarySpec_PEP_RANK_TOTAL_INTENSITY_Total_intensity);
+            new PeptideRankId(@"Total intensity", LibResources.ResourceManager, nameof(LibResources.LibrarySpec_PEP_RANK_TOTAL_INTENSITY_Total_intensity));
         public static readonly PeptideRankId PEP_RANK_PICKED_INTENSITY =
-            new PeptideRankId(@"Picked intensity", () => LibResources.LibrarySpec_PEP_RANK_PICKED_INTENSITY_Picked_intensity);
+            new PeptideRankId(@"Picked intensity", LibResources.ResourceManager, nameof(LibResources.LibrarySpec_PEP_RANK_PICKED_INTENSITY_Picked_intensity));
 
         public static LibrarySpec CreateFromPath(string name, string path)
         {
@@ -1918,20 +1919,26 @@ namespace pwiz.Skyline.Model.Lib
     /// </summary>
     public sealed class PeptideRankId : IAuditLogObject
     {
-        public static readonly PeptideRankId PEPTIDE_RANK_NONE = new PeptideRankId(string.Empty, () => string.Empty);
+        public static readonly PeptideRankId PEPTIDE_RANK_NONE = new PeptideRankId(string.Empty, null, null);
 
-        private Func<string> _labelFunc;
+        private readonly ResourceManager _labelResources;
+        private readonly string _labelKey;
 
-        public PeptideRankId(string value, Func<string> labelFunc)
+        /// <summary>
+        /// Creates a rank ID with a label from a resource, which is looked up when shown so that it
+        /// is always in the current language.
+        /// </summary>
+        public PeptideRankId(string value, ResourceManager labelResources, string labelKey)
         {
             Value = value;
-            _labelFunc = labelFunc;
+            _labelResources = labelResources;
+            _labelKey = labelKey;
         }
 
         /// <summary>
         /// Display text for user interface.
         /// </summary>
-        public string Label { get { return _labelFunc(); } }
+        public string Label { get { return _labelResources?.GetString(_labelKey) ?? string.Empty; } }
 
         /// <summary>
         /// Name for us in XML.
@@ -1940,7 +1947,10 @@ namespace pwiz.Skyline.Model.Lib
 
         public override string ToString() { return Label; }
 
-        public string AuditLogText { get { return Label; } }
+        public string AuditLogText
+        {
+            get { return _labelResources == null ? string.Empty : AuditLogFormat.Format(_labelResources, _labelKey); }
+        }
         public bool IsName { get { return true; } }
 
         private bool Equals(PeptideRankId other)

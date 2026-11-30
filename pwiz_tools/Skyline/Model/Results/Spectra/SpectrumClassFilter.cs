@@ -28,6 +28,7 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.Spectra;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -172,10 +173,24 @@ namespace pwiz.Skyline.Model.Results.Spectra
         /// <param name="includeAll">Whether to include the word "All" when describing a clause that accepts all items</param>
         public string GetText(bool includeAll)
         {
+            return GetText(includeAll, LabelFormat.DISPLAY);
+        }
+
+        /// <summary>
+        /// The abbreviated text written for an audit log, independent of language.
+        /// </summary>
+        public string AuditLogText
+        {
+            get { return GetText(false, LabelFormat.AUDIT_LOG); }
+        }
+
+        private string GetText(bool includeAll, LabelFormat labelFormat)
+        {
             if (IsEmpty)
             {
                 return string.Empty;
             }
+            var textAll = labelFormat.Resource(SpectraResources.ResourceManager, nameof(SpectraResources.SpectrumClassFilter_GetText_All));
             var filterPages = GetFilterPages();
             var parts = new List<string>();
             for (int iPage = 0; iPage < filterPages.Pages.Count; iPage++)
@@ -187,26 +202,26 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 {
                     if (page.Discriminant.IsEmpty)
                     {
-                        return includeAll ? SpectraResources.SpectrumClassFilter_GetText_All : string.Empty;
+                        return includeAll ? textAll : string.Empty;
                     }
                     else
                     {
-                        clauseText = SpectraResources.SpectrumClassFilter_GetText_All;
+                        clauseText = textAll;
                     }
                 }
                 else
                 {
-                    clauseText = GetAbbreviatedText(filterPages.Clauses[iPage]);
+                    clauseText = GetAbbreviatedText(filterPages.Clauses[iPage], labelFormat);
                 }
                 string caption = filterPages.Pages[iPage].Caption;
                 string part = clauseText;
                 if (caption != null)
                 {
-                    part = TextUtil.ColonSeparate(caption, clauseText);
+                    part = TextUtil.ColonSeparate(labelFormat.LocalizedText(caption, SpectraResources.ResourceManager), clauseText);
                 }
                 if (iPage != 0)
                 {
-                    part = TextUtil.SpaceSeparate(Resources.SpectrumClassFilter_GetAbbreviatedText_OR, part);
+                    part = TextUtil.SpaceSeparate(labelFormat.Resource(Resources.ResourceManager, nameof(Resources.SpectrumClassFilter_GetAbbreviatedText_OR)), part);
                 }
                 parts.Add(part);
             }
@@ -290,6 +305,11 @@ namespace pwiz.Skyline.Model.Results.Spectra
 
         public static string GetAbbreviatedText(FilterClause filterClause)
         {
+            return GetAbbreviatedText(filterClause, LabelFormat.DISPLAY);
+        }
+
+        private static string GetAbbreviatedText(FilterClause filterClause, LabelFormat labelFormat)
+        {
             var dataSchema = new DataSchema(SkylineDataSchema.GetLocalizedSchemaLocalizer());
             var clauses = new List<string>();
             foreach (var filterSpec in filterClause.FilterSpecs)
@@ -297,16 +317,18 @@ namespace pwiz.Skyline.Model.Results.Spectra
                 var spectrumClassColumn = SpectrumClassColumn.FindColumn(filterSpec.ColumnId);
                 if (spectrumClassColumn == null)
                 {
-                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, filterSpec.Operation?.DisplayName, filterSpec.Predicate.InvariantOperandText));
+                    clauses.Add(TextUtil.SpaceSeparate(filterSpec.Column, GetOperationText(filterSpec.Operation?.DisplayName, filterSpec.Operation, labelFormat),
+                        filterSpec.Predicate.InvariantOperandText));
                 }
                 else
                 {
-                    var clauseText = new StringBuilder(spectrumClassColumn.GetAbbreviatedColumnName());
+                    var clauseText = new StringBuilder(labelFormat.LocalizedText(spectrumClassColumn.GetAbbreviatedColumnName(),
+                        SpectraResources.ResourceManager, ColumnCaptions.ResourceManager));
                     var opText = filterSpec.Operation.ShortDisplayName;
                     if (char.IsLetterOrDigit(opText[0]) || char.IsLetterOrDigit(opText[opText.Length - 1]))
                     {
                         clauseText.Append(@" ");
-                        clauseText.Append(opText);
+                        clauseText.Append(GetOperationText(opText, filterSpec.Operation, labelFormat));
                         clauseText.Append(@" ");
                     }
                     else
@@ -314,12 +336,23 @@ namespace pwiz.Skyline.Model.Results.Spectra
                         clauseText.Append(opText);
                     }
 
-                    clauseText.Append(GetOperandDisplayText(dataSchema, filterSpec));
+                    clauseText.Append(labelFormat.NumberText(GetOperandDisplayText(dataSchema, filterSpec)));
                     clauses.Add(clauseText.ToString().Trim());
                 }
             }
 
-            return string.Join(SpectraResources.SpectrumClassFilter_GetAbbreviatedText__AND_, clauses);
+            return string.Join(labelFormat.Resource(SpectraResources.ResourceManager, nameof(SpectraResources.SpectrumClassFilter_GetAbbreviatedText__AND_)), clauses);
+        }
+
+        /// <summary>
+        /// The text shown for an operation, which in an audit log is independent of language when
+        /// it is the operation's display name rather than a symbol.
+        /// </summary>
+        private static string GetOperationText(string opText, IFilterOperation operation, LabelFormat labelFormat)
+        {
+            if (ReferenceEquals(labelFormat, LabelFormat.AUDIT_LOG) && operation != null && Equals(opText, operation.DisplayName))
+                return operation.AuditLogDisplayName;
+            return opText;
         }
 
         public static SpectrumClassFilter ReadXml(XmlReader reader)

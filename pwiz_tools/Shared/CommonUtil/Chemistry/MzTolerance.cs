@@ -95,7 +95,7 @@ namespace pwiz.Common.Chemistry
         }
 
         [Localizable(false)]
-        public string AuditLogText => $"\"{Value}\" {UnitText}";
+        public string AuditLogText => $"\"{AuditLogFormat.Number(Value)}\" {AuditLogFormat.Format(Resources.ResourceManager, nameof(Units) + @"_" + UnitName)}";
         public bool IsName => false;
 
         protected bool Equals(MzTolerance other)

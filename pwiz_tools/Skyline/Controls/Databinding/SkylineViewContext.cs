@@ -23,6 +23,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Threading;
 using System.Windows.Forms;
 using System.Xml.Serialization;
@@ -439,6 +440,30 @@ namespace pwiz.Skyline.Controls.Databinding
             yield return MakeRowSource<Replicate>(dataSchema, Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates, 
                 () => new ReplicateList(dataSchema));
             yield return new RowSourceInfo(typeof(SkylineDocument), new StaticRowSource(new SkylineDocument[0]), new ViewInfo[0]);
+        }
+
+        /// <summary>
+        /// Audit log text for a view name, which names a built-in view of the Document Grid
+        /// independent of language.
+        /// </summary>
+        public static string GetViewNameLogText(string viewName)
+        {
+            var builtInNames = new[]
+            {
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Proteins)),
+                new KeyValuePair<ResourceManager, string>(DatabindingResources.ResourceManager, nameof(DatabindingResources.SkylineViewContext_GetDocumentGridRowSources_Molecule_Lists)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Peptides)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Molecules)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Precursors)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Transitions)),
+                new KeyValuePair<ResourceManager, string>(Resources.ResourceManager, nameof(Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates))
+            };
+            foreach (var builtInName in builtInNames)
+            {
+                if (Equals(viewName, builtInName.Key.GetString(builtInName.Value)))
+                    return AuditLogFormat.Format(builtInName.Key, builtInName.Value);
+            }
+            return viewName;
         }
 
         private static RowSourceInfo MakeRowSource<T>(SkylineDataSchema dataSchema, string name, Func<IRowSource> rowProvider) where T : SkylineObject

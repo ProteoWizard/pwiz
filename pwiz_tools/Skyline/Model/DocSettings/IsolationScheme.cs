@@ -108,6 +108,20 @@ namespace pwiz.Skyline.Model.DocSettings
             }
         }
 
+        /// <summary>
+        /// The default scheme is named in the language it was created in, which is also how the
+        /// user chooses it, so it is logged as that resource to read the same in every language.
+        /// </summary>
+        public override string AuditLogText
+        {
+            get
+            {
+                return Equals(Name, PropertiesResources.IsolationSchemeList_GetDefaults_Results_only)
+                    ? AuditLogFormat.Format(PropertiesResources.ResourceManager, nameof(PropertiesResources.IsolationSchemeList_GetDefaults_Results_only))
+                    : Name;
+            }
+        }
+
         private ImmutableList<IsolationWindow> _prespecifiedIsolationWindows;
 
         /// <summary>

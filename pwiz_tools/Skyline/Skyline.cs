@@ -1953,7 +1953,7 @@ namespace pwiz.Skyline
                             dlg.ResultExplicitTransitionValues); 
 
                             return (SrmDocument)doc.Add(groupPath, nodeTran);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.DisplayName));
+                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule_transition, docPair, dlg.ResultCustomMolecule.AuditLogText));
                     }
                 }
             }
@@ -2026,7 +2026,7 @@ namespace pwiz.Skyline
                             var nodePepNew = new PeptideDocNode(peptide, Document.Settings, null, null,
                                 dlg.ResultRetentionTimeInfo, new[] { tranGroupDocNode }, true);
                             return (SrmDocument)doc.Add(pepGroupPath, nodePepNew);
-                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.DisplayName));
+                        }, docPair => AuditLogEntry.DiffDocNodes(MessageType.added_small_molecule, docPair, dlg.ResultCustomMolecule.AuditLogText));
                     }
                 }
             }
@@ -3441,7 +3441,7 @@ namespace pwiz.Skyline
                         doc => (SrmDocument)
                             doc.ReplaceChild(nodeTree.DocNode.ChangeName(e.Label)),
                         docPair => AuditLogEntry.CreateSimpleEntry(MessageType.renamed_node, docPair.NewDocumentType,
-                            nodeTree.Text, e.Label));
+                            nodeTree.DocNode.AuditLogText, e.Label));
                 }
             }
             // Put the focus back on the sequence tree
@@ -3637,7 +3637,7 @@ namespace pwiz.Skyline
 
             var targetNode = Document.FindNode(pathTarget);
             string dropName = (targetNode is SrmDocument)
-                ? PropertyNames.DocumentNodeCounts
+                ? AuditLogParseHelper.GetParseString(ParseStringType.property_names, nameof(PropertyNames.DocumentNodeCounts))
                 : AuditLogEntry.GetNodeName(Document, targetNode).ToString();
 
             ModifyDocument(SkylineResources.SkylineWindow_sequenceTree_DragDrop_Drag_and_drop, doc =>
@@ -4606,7 +4606,9 @@ namespace pwiz.Skyline
                 }
 
                 var count = pathsToProcess.Count;
-                var changedTargets = count == 1 ? SelectedNode.Text : string.Format(AuditLogStrings.SkylineWindow_ChangeQuantitative_0_transitions, count);
+                var changedTargets = count == 1
+                    ? SelectedNodeLogText
+                    : AuditLogFormat.Format(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.SkylineWindow_ChangeQuantitative_0_transitions), count);
                 ModifyDocument(message, doc =>
                 {
                     // Will always be true because we have acquired the lock on GetDocumentChangeLock()

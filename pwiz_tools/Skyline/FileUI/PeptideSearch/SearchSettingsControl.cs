@@ -28,6 +28,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
@@ -354,8 +355,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public string FragmentIons { get; private set; }
             [Track(defaultValues:typeof(DefaultValuesNull))]
             public string Ms2Analyzer { get; private set; }
-            [Track]
+            [Track(logValueProperty: nameof(ScoreTypeLogText))]
             public string ScoreType { get; private set; }
+            public string ScoreTypeLogText { get { return AuditLogTokens.FromLocalizedText(PropertyNames.ResourceManager, ScoreType); } }
             [Track]
             public double ScoreThreshold { get; private set; }
         }

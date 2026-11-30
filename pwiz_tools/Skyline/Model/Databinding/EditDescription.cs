@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Resources;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
@@ -67,6 +68,16 @@ namespace pwiz.Skyline.Model.Databinding
         public static EditDescription Message(ElementRef elementRef, string message)
         {
             return new EditDescription(null, message, elementRef, null) {_message = message};
+        }
+
+        /// <summary>
+        /// Returns an EditDescription with a message from resources, shown in the current language
+        /// and logged independent of language.
+        /// </summary>
+        public static EditDescription Message(ElementRef elementRef, ResourceManager resourceManager, string key)
+        {
+            return new EditDescription(null, AuditLogFormat.Format(resourceManager, key), elementRef, null)
+                { _message = resourceManager.GetString(key) };
         }
 
         public IColumnCaption ColumnCaption { get; private set; }

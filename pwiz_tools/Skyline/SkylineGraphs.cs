@@ -1881,7 +1881,7 @@ namespace pwiz.Skyline
                         var name = GetPropertyName(docPair.OldDoc, e.GroupPath, e.TransitionId);
 
                         return AuditLogEntry.CreateSimpleEntry(MessageType.picked_peak, docPair.OldDocumentType, name, e.NameSet,
-                            e.RetentionTime.MeasuredTime.ToString(@"#.0", CultureInfo.CurrentCulture));
+                            AuditLogFormat.Number(e.RetentionTime.MeasuredTime, @"#.0"));
                     });
             }
             finally
@@ -2615,6 +2615,15 @@ namespace pwiz.Skyline
         public TreeNodeMS SelectedNode
         {
             get { return SequenceTree != null ? SequenceTree.SelectedNode as TreeNodeMS : null; }
+        }
+
+        /// <summary>
+        /// The selected node named for an audit log, independent of the language and of the
+        /// results text the tree shows.
+        /// </summary>
+        public string SelectedNodeLogText
+        {
+            get { return (SelectedNode as SrmTreeNode)?.Model.AuditLogText ?? SelectedNode?.Text; }
         }
 
         public IdentityPath SelectedPath

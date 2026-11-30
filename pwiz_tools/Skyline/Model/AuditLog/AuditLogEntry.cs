@@ -1430,11 +1430,12 @@ namespace pwiz.Skyline.Model.AuditLog
             var mode = reader.GetAttribute(ATTR.mode);
             DocumentType = string.IsNullOrEmpty(mode) ? SrmDocument.DOCUMENT_TYPE.none : DocumentTypeSerializationValues.FirstOrDefault(x => Equals(x.Value, mode)).Key;
 
+            // A count type from a later version is not a count this version keeps
             var countType = reader.GetAttribute(ATTR.count_type);
-            if (countType == null)
-                CountEntryType = null;
+            if (countType != null && Enum.TryParse(countType, out MessageType countEntryType))
+                CountEntryType = countEntryType;
             else
-                CountEntryType = (MessageType) Enum.Parse(typeof(MessageType), countType);
+                CountEntryType = null;
 
             reader.ReadStartElement();
 

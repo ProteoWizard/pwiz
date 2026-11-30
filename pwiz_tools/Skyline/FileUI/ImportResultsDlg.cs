@@ -667,8 +667,9 @@ namespace pwiz.Skyline.FileUI
             public string ReplicateName { get; private set; }
             [Track]
             public bool AddToExistingReplicate { get; private set; }
-            [Track]
+            [Track(logValueProperty: nameof(OptimizationLogText))]
             public string Optimization { get {return _optimizeFunc();} }
+            public string OptimizationLogText { get { return AuditLogTokens.FromLocalizedText(ModelResources.ResourceManager, Optimization); } }
             [Track(ignoreDefaultParent:true)]
             public MultiFileLoader.ImportResultsSimultaneousFileOptions FileImportOption { get; private set; }
             [Track]

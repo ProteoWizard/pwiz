@@ -194,8 +194,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             public string FastaText { get; private set; }
             [Track(defaultValues: typeof(DefaultValuesNull))]
             public AuditLogPath FastaImportTargetsFile { get; private set; }
-            [Track]
+            [Track(logValueProperty: nameof(DecoyGenerationMethodLogText))]
             public string DecoyGenerationMethod { get; private set; }
+            public string DecoyGenerationMethodLogText { get { return DecoyGeneration.GetAuditLogText(DecoyGenerationMethod); } }
             [Track]
             public double? NumDecoys { get; private set; }
             [Track]

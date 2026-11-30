@@ -3315,6 +3315,13 @@ namespace pwiz.Skyline.Properties
             return ReferenceEquals(item, DEFAULT) ? PropertiesResources.IsotopeEnrichments_DEFAULT_Default : item.GetKey();
         }
 
+        public static string GetAuditLogText(IsotopeEnrichments item)
+        {
+            return ReferenceEquals(item, DEFAULT)
+                ? AuditLogFormat.Format(PropertiesResources.ResourceManager, nameof(PropertiesResources.IsotopeEnrichments_DEFAULT_Default))
+                : item.GetKey();
+        }
+
         public override IsotopeEnrichments EditItem(Control owner, IsotopeEnrichments item,
             IEnumerable<IsotopeEnrichments> existing, object tag)
         {

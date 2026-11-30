@@ -26,6 +26,7 @@ using System.Text;
 using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Util;
 
@@ -461,7 +462,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         protected abstract float Calculate(PeakScoringContext context, IPeptidePeakData<ISummaryPeakData> summaryPeakData);
 
-        public string AuditLogText { get { return Name; } }
+        public string AuditLogText { get { return AuditLogTokens.FromLocalizedText(ScoringResources.ResourceManager, Name); } }
         public bool IsName { get { return true; }}
     }
 
@@ -502,7 +503,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         protected abstract float Calculate(PeakScoringContext context, IPeptidePeakData<IDetailedPeakData> summaryPeakData);
 
-        public string AuditLogText { get { return Name; } }
+        public string AuditLogText { get { return AuditLogTokens.FromLocalizedText(ScoringResources.ResourceManager, Name); } }
         public bool IsName { get { return true; } }
     }
 

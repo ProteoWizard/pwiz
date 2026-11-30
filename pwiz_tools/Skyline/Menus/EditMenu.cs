@@ -710,8 +710,8 @@ namespace pwiz.Skyline.Menus
 
                     var count = selPaths.Count;
                     var changedTargets = count == 1
-                        ? SelectedNode.Text
-                        : string.Format(AuditLogStrings.SkylineWindow_EditNote__0__targets, count);
+                        ? SelectedNodeLogText
+                        : AuditLogFormat.Format(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.SkylineWindow_EditNote__0__targets), count);
 
                     ModifyDocument(MenusResources.SkylineWindow_EditNote_Edit_Note, doc =>
                     {

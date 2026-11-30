@@ -514,7 +514,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 _skylineWindow.ImportAnnotations(new StringReader(csvText),
                     new MessageInfo(MessageType.imported_annotations, _skylineWindow.Document.DocumentType,
-                        ToolsUIResources.ToolService_ImportProperties_Import_Properties_from_external_tool));
+                        AuditLogFormat.Format(ToolsUIResources.ResourceManager, nameof(ToolsUIResources.ToolService_ImportProperties_Import_Properties_from_external_tool))));
             });
         }
 
@@ -556,7 +556,7 @@ namespace pwiz.Skyline.ToolsUI
                         }, docPair =>
                             AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(MessageType.imported_peak_boundaries,
                                 _skylineWindow.DocumentUI.DocumentType,
-                                ToolsUIResources.ToolService_ImportPeakBoundaries_Import_peak_boundaries_from_external_tool)));
+                                AuditLogFormat.Format(ToolsUIResources.ResourceManager, nameof(ToolsUIResources.ToolService_ImportPeakBoundaries_Import_peak_boundaries_from_external_tool)))));
                 }
             });
         }

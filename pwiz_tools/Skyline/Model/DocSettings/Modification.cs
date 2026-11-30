@@ -1737,8 +1737,8 @@ namespace pwiz.Skyline.Model.DocSettings
         {
             get
             {
-                return string.Format(AuditLogStrings.LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_, ExplicitMod.Modification.Name,
-                    PeptideSequence[ExplicitMod.IndexAA], ExplicitMod.IndexAA + 1);
+                return AuditLogFormat.Format(AuditLogStrings.ResourceManager, nameof(AuditLogStrings.LoggableExplicitMod_AuditLogText__0__residue__1__at_position__2_),
+                    ExplicitMod.Modification.Name, PeptideSequence[ExplicitMod.IndexAA].ToString(), ExplicitMod.IndexAA + 1);
             }
         }
 
