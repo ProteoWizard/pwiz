@@ -19,21 +19,116 @@
  */
 
 using System.IO;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest
 {
     /// <summary>
-    /// Tests the directory recognition behind the file open dialogs. Bruker FID is the
-    /// case that matters here: a directory tree with no distinguishing extension on any
-    /// of its levels, which the dialogs offered no way to select (issue #4510). Skeleton
-    /// trees are enough, since only the names and locations of the files decide this.
+    /// Tests the recognition of vendor data sources from the names and locations of their files: the
+    /// directory recognition behind the file open dialogs, and the files the raw file prefetch reads.
+    /// Bruker FID is the case that matters for the dialogs: a directory tree with no distinguishing
+    /// extension on any of its levels, which the dialogs offered no way to select (issue #4510).
+    /// Skeleton trees are enough, since only the names, locations and sizes of the files decide these.
     /// </summary>
     [TestClass]
     public class DataSourceUtilTest : AbstractUnitTest
     {
+        /// <summary>
+        /// The prefetch reads only the files a vendor format keeps its spectra in, and never anything
+        /// else that happens to sit beside or inside the data, however large or however named.
+        /// </summary>
+        [TestMethod]
+        public void TestRawFilePrefetchFiles()
+        {
+            TestContext.EnsureTestResultsDir();
+            var root = Path.Combine(TestContext.GetTestResultsPath(), @"Prefetch");
+
+            // A single file, beside a partial cache and an archive named for it and larger than it,
+            // as when the document is saved in the same folder as the data
+            var thermoRaw = CreateSizedFile(Path.Combine(root, @"Thermo", @"Run.raw"), 4000);
+            CreateSizedFile(thermoRaw + @".skyd", 8000);
+            CreateSizedFile(thermoRaw + @".zip", 8000);
+            AssertPrefetchFiles(thermoRaw, thermoRaw);
+
+            // A Sciex .wiff keeps its spectra in the .wiff.scan beside it
+            var wiff = CreateSizedFile(Path.Combine(root, @"Sciex", @"Sample.wiff"), 2000);
+            var wiffScan = CreateSizedFile(Path.Combine(root, @"Sciex", @"Sample.wiff.scan"), 4000);
+            CreateSizedFile(wiff + @".skyd", 8000);
+            AssertPrefetchFiles(wiff, wiffScan, wiff);
+
+            // A .wiff2 keeps its own, even with a .wiff.scan of the same name beside it
+            var wiff2 = CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff2"), 2000);
+            CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff.scan"), 4000);
+            AssertPrefetchFiles(wiff2, wiff2);
+
+            // A Waters .raw: the functions large enough to hold the spectra, not the small lockmass
+            // function, not an index, and nothing in a subdirectory or with another name
+            var watersRaw = Path.Combine(root, @"Waters.raw");
+            var func1 = CreateSizedFile(Path.Combine(watersRaw, @"_FUNC001.DAT"), 4000);
+            var func2 = CreateSizedFile(Path.Combine(watersRaw, @"_FUNC002.DAT"), 3000);
+            CreateSizedFile(Path.Combine(watersRaw, @"_FUNC003.DAT"), 100);
+            CreateSizedFile(Path.Combine(watersRaw, @"_FUNC001.IDX"), 3000);
+            CreateSizedFile(Path.Combine(watersRaw, @"Waters.zip"), 100000);
+            CreateSizedFile(Path.Combine(watersRaw, @"Copy", @"_FUNC001.DAT"), 100000);
+            AssertPrefetchFiles(watersRaw, func1, func2);
+
+            // With ion mobility, a function is read from its .cdt file, never from its .DAT file
+            var watersImsRaw = Path.Combine(root, @"WatersIms.raw");
+            CreateSizedFile(Path.Combine(watersImsRaw, @"_FUNC001.DAT"), 3500);
+            CreateSizedFile(Path.Combine(watersImsRaw, @"_FUNC002.DAT"), 3500);
+            var cdt1 = CreateSizedFile(Path.Combine(watersImsRaw, @"_func001.cdt"), 4000);
+            var cdt2 = CreateSizedFile(Path.Combine(watersImsRaw, @"_func002.cdt"), 3000);
+            AssertPrefetchFiles(watersImsRaw, cdt1, cdt2);
+
+            // A Bruker .d: the spectrum data, not its metadata or anything else put there
+            var brukerD = Path.Combine(root, @"Bruker.d");
+            var tdfBin = CreateSizedFile(Path.Combine(brukerD, @"analysis.tdf_bin"), 4000);
+            CreateSizedFile(Path.Combine(brukerD, @"analysis.tdf"), 3000);
+            CreateSizedFile(Path.Combine(brukerD, @"Bruker.zip"), 100000);
+            AssertPrefetchFiles(brukerD, tdfBin);
+
+            // An Agilent .d: the spectrum files in AcqData, only where the format keeps them
+            var agilentD = Path.Combine(root, @"Agilent.d");
+            var profile = CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSProfile.bin"), 4000);
+            CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSPeak.bin"), 500);
+            CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"Backup", @"MSProfile.bin"), 100000);
+            CreateSizedFile(Path.Combine(agilentD, @"Agilent.zip"), 100000);
+            AssertPrefetchFiles(agilentD, profile);
+
+            // A directory of no known format, or a path that is not there, gets no prefetch
+            var folder = Path.Combine(root, @"Folder.d2");
+            CreateSizedFile(Path.Combine(folder, @"analysis.tdf_bin"), 4000);
+            AssertPrefetchFiles(folder);
+            AssertPrefetchFiles(Path.Combine(root, @"Missing.raw"));
+
+            // Once stopped, the prefetch holds no file open, so the data can be deleted at once
+            using (var prefetcher = RawFilePrefetcher.Create(watersRaw, 10))
+            {
+                prefetcher?.ReadingSpectrum(5);
+            }
+            Directory.Delete(watersRaw, true);
+        }
+
+        private static void AssertPrefetchFiles(string dataPath, params string[] expectedPaths)
+        {
+            AssertEx.AreEqualDeep(expectedPaths.Select(Path.GetFullPath).ToArray(),
+                RawFilePrefetcher.GetPrefetchFilePaths(dataPath), dataPath);
+        }
+
+        private static string CreateSizedFile(string path, long length)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? string.Empty);
+            using (var stream = File.Create(path))
+            {
+                stream.SetLength(length);
+            }
+            return path;
+        }
+
         [TestMethod]
         public void TestGetSourceType()
         {

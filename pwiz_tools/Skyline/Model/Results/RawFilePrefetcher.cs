@@ -1,0 +1,320 @@
+/*
+ * Original author: Brian Pratt <bspratt .at. proteinms.net>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
+
+namespace pwiz.Skyline.Model.Results
+{
+    /// <summary>
+    /// Reads a raw data file front to back on a low-priority thread, staying a fixed window ahead of the
+    /// spectrum reader's position, so the pages the vendor reader asks for are already in the operating
+    /// system's file cache. Vendor readers often touch a file in an order that makes a hard drive seek for
+    /// nearly every spectrum, while a sequential read runs at the drive's full speed. The bytes read are
+    /// discarded; only the cache is affected. Network paths are read the same way, since a scattered read
+    /// over a network costs a round trip per request.
+    ///
+    /// Only files a vendor format is known to keep its spectra in are read, found by name (see
+    /// <see cref="GetPrefetchFilePaths"/>). Of those, the largest is read along with any other at least a
+    /// quarter its size, for example the functions of a Waters MSe acquisition, which are read side by side.
+    /// Several files are read in turn, one chunk at a time, from a single thread.
+    ///
+    /// The position in each file is estimated as the fraction of spectra read so far, which assumes spectra
+    /// are stored roughly in acquisition order and that the files hold a single sample. Any failure stops
+    /// the prefetch without affecting the import.
+    /// </summary>
+    public sealed class RawFilePrefetcher : IDisposable
+    {
+        private const int CHUNK_SIZE = 1024 * 1024;
+        private const long WINDOW_BYTES = 256L * 1024 * 1024;   // How far ahead of the reader to read
+        private const int WAIT_TIMEOUT_MS = 200;
+        private const int DISPOSE_JOIN_TIMEOUT_MS = 1000;
+        private const int MAX_FILES = 4;
+        private const int MIN_FRACTION_OF_LARGEST = 4;  // Other files at least 1/4 the size of the largest
+        // The position estimate was measured as far as 17% of a Thermo file, and 300 MB of a 4.6 GB Waters
+        // function file, ahead of the reader, so the larger of the window and a quarter of the file is read
+        // behind it
+        private const int TRAILING_FRACTION_OF_FILE = 4;
+
+        // The files inside a data directory that hold its spectra, relative to the directory: the functions
+        // of a Waters .raw, and the spectrum files of a Bruker or Agilent .d
+        private const string WATERS_DATA_FILES = @"_FUNC*.DAT";
+        private const string WATERS_MOBILITY_DATA_FILES = @"_FUNC*.CDT";
+        private static readonly string[] AGILENT_BRUKER_DATA_FILES =
+        {
+            @"analysis.baf", @"analysis.tdf_bin", @"analysis.tsf_bin",
+            Path.Combine(@"AcqData", @"MSProfile.bin"), Path.Combine(@"AcqData", @"MSPeak.bin"),
+            Path.Combine(@"AcqData", @"MSScan.bin")
+        };
+
+        private readonly string _dataPath;
+        private readonly int _spectrumCount;
+        private readonly object _lock = new object();
+        private Thread _thread;
+        private int _spectrumIndex = -1;
+        private int _waiting;
+        private bool _stopped;
+
+        public static RawFilePrefetcher Create(string dataPath, int spectrumCount)
+        {
+            try
+            {
+                if (spectrumCount <= 0 || string.IsNullOrEmpty(dataPath))
+                    return null;
+                var prefetcher = new RawFilePrefetcher(dataPath, spectrumCount);
+                prefetcher.Start();
+                return prefetcher;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Returns the files to read for a data source: only files a vendor format is known to keep its
+        /// spectra in, found by name, so that nothing else a user or Skyline has put beside or inside the
+        /// data (a partial cache .raw.skyd, an archive, a converted copy) is ever read. A source that is a
+        /// file is read together with the .wiff.scan file beside a Sciex .wiff. A source that is a
+        /// directory is read only when it is a Waters .raw or an Agilent or Bruker .d; any other directory
+        /// gets no prefetch. Of the files found, the largest are kept.
+        /// </summary>
+        public static string[] GetPrefetchFilePaths(string dataPath)
+        {
+            IEnumerable<FileInfo> candidates;
+            string extension = Path.GetExtension(dataPath);
+            if (File.Exists(dataPath))
+            {
+                var fileList = new List<FileInfo> { new FileInfo(dataPath) };
+                if (IsExtension(extension, DataSourceUtil.EXT_WIFF))
+                    fileList.Add(new FileInfo(Path.ChangeExtension(dataPath, null) + DataSourceUtil.EXT_WIFF_SCAN));
+                candidates = fileList.Where(f => f.Exists);
+            }
+            else if (Directory.Exists(dataPath) && IsExtension(extension, DataSourceUtil.EXT_WATERS_RAW))
+            {
+                candidates = GetWatersDataFiles(dataPath);
+            }
+            else if (Directory.Exists(dataPath) && IsExtension(extension, DataSourceUtil.EXT_AGILENT_BRUKER_D))
+            {
+                candidates = GetDataFiles(dataPath, AGILENT_BRUKER_DATA_FILES);
+            }
+            else
+            {
+                return Array.Empty<string>();
+            }
+            var files = candidates.OrderByDescending(f => f.Length).Take(MAX_FILES).ToArray();
+            if (files.Length == 0)
+                return Array.Empty<string>();
+            long minLength = files[0].Length / MIN_FRACTION_OF_LARGEST;
+            return files.Where(f => f.Length >= minLength).Select(f => f.FullName).ToArray();
+        }
+
+        /// <summary>
+        /// Returns the function files of a Waters .raw directory. A function with ion mobility data is read
+        /// from its .CDT file, which the reader uses instead of the function's .DAT file.
+        /// </summary>
+        private static IEnumerable<FileInfo> GetWatersDataFiles(string dataPath)
+        {
+            var mobilityFiles = GetDataFiles(dataPath, new[] { WATERS_MOBILITY_DATA_FILES }).ToArray();
+            var mobilityFunctions = new HashSet<string>(
+                mobilityFiles.Select(f => Path.GetFileNameWithoutExtension(f.Name)), StringComparer.OrdinalIgnoreCase);
+            var scanFiles = GetDataFiles(dataPath, new[] { WATERS_DATA_FILES })
+                .Where(f => !mobilityFunctions.Contains(Path.GetFileNameWithoutExtension(f.Name)));
+            return mobilityFiles.Concat(scanFiles);
+        }
+
+        private static bool IsExtension(string extension, string expected)
+        {
+            return string.Equals(extension, expected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// Returns the files in a data directory matching the given patterns, each searched for only in the
+        /// one subdirectory it names, never recursively.
+        /// </summary>
+        private static IEnumerable<FileInfo> GetDataFiles(string dataPath, IEnumerable<string> relativePatterns)
+        {
+            foreach (var pattern in relativePatterns)
+            {
+                var directory = new DirectoryInfo(Path.Combine(dataPath, Path.GetDirectoryName(pattern) ?? string.Empty));
+                if (!directory.Exists)
+                    continue;
+                foreach (var file in directory.EnumerateFiles(Path.GetFileName(pattern), SearchOption.TopDirectoryOnly))
+                    yield return file;
+            }
+        }
+
+        private RawFilePrefetcher(string dataPath, int spectrumCount)
+        {
+            _dataPath = dataPath;
+            _spectrumCount = spectrumCount;
+        }
+
+        private void Start()
+        {
+            // Background and low priority from the start, so it never holds the process open or competes
+            // with the import's own threads
+            _thread = new Thread(() => CommonActionUtil.RunNow(Run, @"Raw file prefetch"))
+            {
+                IsBackground = true,
+                Priority = ThreadPriority.BelowNormal
+            };
+            _thread.Start();
+        }
+
+        /// <summary>
+        /// Tells the prefetcher which spectrum the reader is about to read. Cheap enough to call for every
+        /// spectrum: it only signals the prefetch thread when that thread is waiting.
+        /// </summary>
+        public void ReadingSpectrum(int spectrumIndex)
+        {
+            if (spectrumIndex <= Volatile.Read(ref _spectrumIndex))
+                return;
+            // A full fence between publishing the position and checking for a waiting thread
+            Interlocked.Exchange(ref _spectrumIndex, spectrumIndex);
+            if (Volatile.Read(ref _waiting) != 0)
+            {
+                lock (_lock)
+                {
+                    Monitor.Pulse(_lock);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Stops the prefetch and waits briefly for its thread to close the files, so a caller that moves
+        /// or deletes the data right after the import finds no handles left open.
+        /// </summary>
+        public void Dispose()
+        {
+            lock (_lock)
+            {
+                _stopped = true;
+                Monitor.Pulse(_lock);
+            }
+            _thread?.Join(DISPOSE_JOIN_TIMEOUT_MS);
+        }
+
+        private void Run()
+        {
+            var files = new List<PrefetchFile>();
+            try
+            {
+                // Listing a directory's files happens here rather than on the import thread
+                foreach (var filePath in GetPrefetchFilePaths(_dataPath))
+                {
+                    if (Volatile.Read(ref _stopped))
+                        return;
+                    files.Add(new PrefetchFile(filePath));
+                }
+                var buffer = new byte[CHUNK_SIZE];
+                while (files.Any(f => !f.IsDone))
+                {
+                    if (Volatile.Read(ref _stopped))
+                        return;
+                    // One chunk from each file that is behind its target, so the files advance together
+                    bool readAny = false;
+                    foreach (var file in files)
+                    {
+                        // Skip ahead when the reader is far past the prefetch, for example after it skips
+                        // the part of a run outside the retention time range of interest. The reader's
+                        // position is only an estimate, and it runs ahead of the reader when the spectra
+                        // so far are smaller than the file's average, as at the sparse start of a gradient,
+                        // so a margin behind it is still read.
+                        long readerOffset = GetReaderOffset(file);
+                        long trailingOffset = readerOffset - Math.Max(WINDOW_BYTES, file.Length / TRAILING_FRACTION_OF_FILE);
+                        if (file.Position < trailingOffset)
+                            file.SeekTo(trailingOffset);
+                        long target = Math.Min(file.Length, readerOffset + WINDOW_BYTES);
+                        if (file.Position < target)
+                        {
+                            file.Read(buffer, (int)Math.Min(CHUNK_SIZE, target - file.Position));
+                            readAny = true;
+                        }
+                    }
+                    if (readAny)
+                        continue;
+                    lock (_lock)
+                    {
+                        if (_stopped)
+                            return;
+                        Interlocked.Exchange(ref _waiting, 1);
+                        // Recheck after publishing the wait, so a position update is not missed
+                        if (files.All(f => f.Position >= Math.Min(f.Length, GetReaderOffset(f) + WINDOW_BYTES)))
+                            Monitor.Wait(_lock, WAIT_TIMEOUT_MS);
+                        Volatile.Write(ref _waiting, 0);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // The prefetch only warms the file cache, so a failure is never reported
+            }
+            finally
+            {
+                foreach (var file in files)
+                    file.Dispose();
+            }
+        }
+
+        private long GetReaderOffset(PrefetchFile file)
+        {
+            int spectrumIndex = Volatile.Read(ref _spectrumIndex);
+            return Math.Min(file.Length, (long)(file.Length * ((double)Math.Max(0, spectrumIndex) / _spectrumCount)));
+        }
+
+        private sealed class PrefetchFile : IDisposable
+        {
+            private readonly FileStream _stream;
+
+            public PrefetchFile(string filePath)
+            {
+                _stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+                Length = _stream.Length;
+            }
+
+            public long Length { get; }
+            public long Position { get; private set; }
+            public bool IsDone { get { return Position >= Length; } }
+
+            public void SeekTo(long position)
+            {
+                Position = _stream.Seek(position, SeekOrigin.Begin);
+            }
+
+            public void Read(byte[] buffer, int count)
+            {
+                int read = _stream.Read(buffer, 0, count);
+                // A file that ends early is finished
+                Position = read > 0 ? Position + read : Length;
+            }
+
+            public void Dispose()
+            {
+                _stream.Dispose();
+            }
+        }
+    }
+}
