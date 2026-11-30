@@ -934,11 +934,13 @@ namespace pwiz.Skyline.Model.Results
                 // a single sample, since the position estimate assumes the files hold just this one.
                 if (singleSample)
                 {
-                    // The MS levels ReadSpectrum reads, and whether each is read centroided
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided. SRM spectra are
+                    // read whatever the full-scan filtering.
                     bool readsMs1 = _filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse;
+                    bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
                     _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
                         readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,
-                        _filter.EnabledMsMs ? dataFile.RequireVendorCentoridedMs2 : null);
+                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null);
                 }
             }
 
@@ -991,14 +993,17 @@ namespace pwiz.Skyline.Model.Results
             public MsDataFileImpl Detach()
             {
                 MsDataFileImpl dataFile;
+                RawFilePrefetcher prefetcher;
 
                 lock (_dataFileLock)
                 {
                     dataFile = _dataFile;
                     _dataFile = null;
-                    _prefetcher?.Dispose();
+                    prefetcher = _prefetcher;
                     _prefetcher = null;
                 }
+                // Outside the lock, since stopping waits for the prefetch thread to finish its current read
+                prefetcher?.Dispose();
 
                 if (_runningAsync)
                 {

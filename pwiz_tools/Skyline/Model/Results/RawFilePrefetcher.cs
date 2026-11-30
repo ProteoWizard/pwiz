@@ -50,8 +50,21 @@ namespace pwiz.Skyline.Model.Results
         private const long WINDOW_BYTES = 256L * 1024 * 1024;   // How far ahead of the reader to read
         private const int WAIT_TIMEOUT_MS = 200;
         private const int DISPOSE_JOIN_TIMEOUT_MS = 1000;
-        private const int MAX_FILES = 4;
         private const int MIN_FRACTION_OF_LARGEST = 4;  // Other files at least 1/4 the size of the largest
+
+        // Formats read through the reading library's own index rather than from front to back, which get
+        // no prefetch. A Mobilion .mbi is an HDF5 file: opening it walks HDF5's internal index and reads the
+        // data in small pieces (a 107 MB file took about 41,000 reads averaging 2.5 KB), and the open costs
+        // as much time as reading all the spectra afterward. The prefetch starts only after the reader has
+        // opened the file, so that a reader that does not share its files simply gets no prefetch, which
+        // leaves it too late to help: measured on a hard drive, an NVMe drive and a network share, it saved
+        // nothing while reading every file a second time. The .mz5 and .mzMLb formats are also HDF5, and
+        // .uimf is a SQLite database read through its indexes, so they are excluded for the same reason
+        // without having been measured.
+        private static readonly string[] INDEXED_FILE_EXTENSIONS =
+        {
+            DataSourceUtil.EXT_MOBILION_MBI, DataSourceUtil.EXT_MZ5, DataSourceUtil.EXT_MZMLB, DataSourceUtil.EXT_UIMF
+        };
         // The position estimate was measured as far as 17% of a Thermo file, and 300 MB of a 4.6 GB Waters
         // function file, ahead of the reader, so the larger of the window and a quarter of the file is read
         // behind it
@@ -105,48 +118,58 @@ namespace pwiz.Skyline.Model.Results
         /// data (a partial cache .raw.skyd, an archive, a converted copy) is ever read. A source that is a
         /// file is read together with the .wiff.scan file beside a Sciex .wiff. A source that is a
         /// directory is read only when it is a Waters .raw or an Agilent or Bruker .d; any other directory
-        /// gets no prefetch, nor does a Mobilion .mbi. Of the files found, the largest are kept.
+        /// gets no prefetch, nor do formats read through an index (<see cref="INDEXED_FILE_EXTENSIONS"/>).
+        /// Of a file and its .wiff.scan, or of Waters functions, those too small to hold much of the spectra
+        /// are dropped; Agilent and Bruker files are kept by what the reader reads.
         /// </summary>
         /// <param name="dataPath">The data source</param>
         /// <param name="centroidedMs1">Whether vendor centroided MS1 spectra are read, or null if MS1 spectra are not read</param>
         /// <param name="centroidedMs2">Whether vendor centroided MS/MS spectra are read, or null if MS/MS spectra are not read</param>
         public static string[] GetPrefetchFilePaths(string dataPath, bool? centroidedMs1, bool? centroidedMs2)
         {
-            IEnumerable<FileInfo> candidates;
             string extension = Path.GetExtension(dataPath);
-            // A Mobilion .mbi is an HDF5 file, which does not benefit. Opening it walks HDF5's internal
-            // index and reads the data in small pieces (a 107 MB file took about 41,000 reads averaging 2.5 KB),
-            // and the open costs as much time as reading all the spectra afterward. The prefetch starts only
-            // after the reader has opened the file, so that a reader that does not share its files simply
-            // gets no prefetch, which leaves it too late to help here: measured on a hard drive, an NVMe drive
-            // and a network share, it saved nothing while reading every file a second time.
-            if (IsExtension(extension, DataSourceUtil.EXT_MOBILION_MBI))
+            if (INDEXED_FILE_EXTENSIONS.Any(ext => IsExtension(extension, ext)))
                 return Array.Empty<string>();
+            IEnumerable<FileInfo> files;
             if (File.Exists(dataPath))
             {
                 var fileList = new List<FileInfo> { new FileInfo(dataPath) };
                 if (IsExtension(extension, DataSourceUtil.EXT_WIFF))
                     fileList.Add(new FileInfo(Path.ChangeExtension(dataPath, null) + DataSourceUtil.EXT_WIFF_SCAN));
-                candidates = fileList.Where(f => f.Exists);
+                files = KeepLargest(fileList.Where(f => f.Exists));
             }
             else if (Directory.Exists(dataPath) && IsExtension(extension, DataSourceUtil.EXT_WATERS_RAW))
             {
-                candidates = GetWatersDataFiles(dataPath);
+                // The functions that hold the spectra, and not small ones such as a lockmass function
+                files = KeepLargest(GetWatersDataFiles(dataPath));
             }
             else if (Directory.Exists(dataPath) && IsExtension(extension, DataSourceUtil.EXT_AGILENT_BRUKER_D))
             {
-                candidates = GetDataFiles(dataPath, BRUKER_DATA_FILES)
-                    .Concat(GetAgilentDataFiles(dataPath, centroidedMs1, centroidedMs2));
+                // Chosen by what the reader reads rather than by size: an Agilent peak file is normally far
+                // smaller than the profile file, and both are read when one MS level is centroided and the
+                // other is not
+                files = GetDataFiles(dataPath, BRUKER_DATA_FILES)
+                    .Concat(GetAgilentDataFiles(dataPath, centroidedMs1, centroidedMs2))
+                    .OrderByDescending(f => f.Length);
             }
             else
             {
                 return Array.Empty<string>();
             }
-            var files = candidates.OrderByDescending(f => f.Length).Take(MAX_FILES).ToArray();
+            return files.Select(f => f.FullName).ToArray();
+        }
+
+        /// <summary>
+        /// Returns the largest of the given files and any others at least a fraction of its size, largest
+        /// first, dropping files too small to hold much of the spectra.
+        /// </summary>
+        private static IEnumerable<FileInfo> KeepLargest(IEnumerable<FileInfo> candidates)
+        {
+            var files = candidates.OrderByDescending(f => f.Length).ToArray();
             if (files.Length == 0)
-                return Array.Empty<string>();
+                return files;
             long minLength = files[0].Length / MIN_FRACTION_OF_LARGEST;
-            return files.Where(f => f.Length >= minLength).Select(f => f.FullName).ToArray();
+            return files.Where(f => f.Length >= minLength);
         }
 
         /// <summary>
@@ -265,7 +288,11 @@ namespace pwiz.Skyline.Model.Results
                 {
                     if (Volatile.Read(ref _stopped))
                         return;
-                    files.Add(new PrefetchFile(filePath));
+                    // A file that cannot be opened, for example because the vendor reader holds it without
+                    // sharing it, is simply not prefetched
+                    var file = PrefetchFile.TryOpen(filePath);
+                    if (file != null)
+                        files.Add(file);
                 }
                 var buffer = new byte[CHUNK_SIZE];
                 while (files.Any(f => !f.IsDone))
@@ -327,11 +354,30 @@ namespace pwiz.Skyline.Model.Results
         {
             private readonly FileStream _stream;
 
-            public PrefetchFile(string filePath)
+            /// <summary>
+            /// Opens a file for prefetching, sharing it fully with the reader, or returns null when it
+            /// cannot be opened.
+            /// </summary>
+            public static PrefetchFile TryOpen(string filePath)
             {
-                _stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
-                Length = _stream.Length;
+                FileStream stream = null;
+                try
+                {
+                    stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+                    return new PrefetchFile(stream, stream.Length);
+                }
+                catch (Exception)
+                {
+                    stream?.Dispose();
+                    return null;
+                }
+            }
+
+            private PrefetchFile(FileStream stream, long length)
+            {
+                _stream = stream;
+                Length = length;
             }
 
             public long Length { get; }

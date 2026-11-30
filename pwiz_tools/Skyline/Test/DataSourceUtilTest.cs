@@ -60,8 +60,9 @@ namespace pwiz.SkylineTest
             CreateSizedFile(wiff + @".skyd", 8000);
             AssertPrefetchFiles(wiff, wiffScan, wiff);
 
-            // A Mobilion .mbi is read mostly while the reader opens it, so it gets no prefetch
-            AssertPrefetchFiles(CreateSizedFile(Path.Combine(root, @"Mobilion", @"Run.mbi"), 4000));
+            // Formats read through their library's own index (HDF5 and SQLite) get no prefetch
+            foreach (var indexedName in new[] { @"Run.mbi", @"Run.mz5", @"Run.mzMLb", @"Run.uimf" })
+                AssertPrefetchFiles(CreateSizedFile(Path.Combine(root, @"Indexed", indexedName), 4000));
 
             // A .wiff2 keeps its own, even with a .wiff.scan of the same name beside it
             var wiff2 = CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff2"), 2000);
@@ -78,6 +79,13 @@ namespace pwiz.SkylineTest
             CreateSizedFile(Path.Combine(watersRaw, @"Waters.zip"), 100000);
             CreateSizedFile(Path.Combine(watersRaw, @"Copy", @"_FUNC001.DAT"), 100000);
             AssertPrefetchFiles(watersRaw, func1, func2);
+
+            // However many functions hold spectra, all of them are read
+            var watersManyRaw = Path.Combine(root, @"WatersMany.raw");
+            var manyFunctions = Enumerable.Range(1, 6)
+                .Select(n => CreateSizedFile(Path.Combine(watersManyRaw, $@"_FUNC00{n}.DAT"), 4000 - n * 100))
+                .ToArray();
+            AssertPrefetchFiles(watersManyRaw, manyFunctions);
 
             // With ion mobility, a function is read from its .cdt file, never from its .DAT file
             var watersImsRaw = Path.Combine(root, @"WatersIms.raw");
@@ -105,11 +113,11 @@ namespace pwiz.SkylineTest
             AssertPrefetchFiles(agilentD, profile);
             AssertPrefetchFiles(agilentD, true, true, peak);
 
-            // Centroided MS1 with profile MS/MS reads from both, but when MS/MS is not read at all, as when
-            // only MS1 is extracted, its profile spectra are not needed
+            // Centroided MS1 with profile MS/MS reads from both, however much smaller the peak file, but when
+            // MS/MS is not read at all, as when only MS1 is extracted, its profile spectra are not needed
             var agilentMixedD = Path.Combine(root, @"AgilentMixed.d");
             var mixedProfile = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSProfile.bin"), 4000);
-            var mixedPeak = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSPeak.bin"), 2000);
+            var mixedPeak = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSPeak.bin"), 500);
             AssertPrefetchFiles(agilentMixedD, true, false, mixedProfile, mixedPeak);
             AssertPrefetchFiles(agilentMixedD, true, null, mixedPeak);
             AssertPrefetchFiles(agilentMixedD, null, false, mixedProfile);
