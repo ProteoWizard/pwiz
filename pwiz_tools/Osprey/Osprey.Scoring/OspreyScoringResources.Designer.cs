@@ -559,6 +559,24 @@ namespace pwiz.Osprey.Scoring {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to N-terminus specific.
+        /// </summary>
+        public static string NTermSpecificCalc_DisplayName_N_terminus_specific {
+            get {
+                return ResourceManager.GetString("NTermSpecificCalc_DisplayName_N_terminus_specific", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to C-terminus specific.
+        /// </summary>
+        public static string CTermSpecificCalc_DisplayName_C_terminus_specific {
+            get {
+                return ResourceManager.GetString("CTermSpecificCalc_DisplayName_C_terminus_specific", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Precursor m/z.
         /// </summary>
         public static string PrecursorMzCalc_DisplayName_Precursor_m_z {

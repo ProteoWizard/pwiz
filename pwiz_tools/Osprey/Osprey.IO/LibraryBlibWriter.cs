@@ -111,6 +111,11 @@ namespace pwiz.Osprey.IO
                     }
                 }, string.Empty, ProgressReporter.IO_INTERVAL_SECONDS);
                 WriteDecoyPairs(writer, entries, refIds);
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    if (entries[i].Specificity != PeptideSpecificity.full)
+                        writer.AddPeptideSpecificity(refIds[i], entries[i].Specificity);
+                }
                 writer.CommitBatch();
                 writer.AddMetadata(OspreyBlibWriter.KEY_VERSION, OspreyVersion.Current);
                 writer.AddMetadata(OspreyBlibWriter.KEY_LIBRARY_SOURCE, sourceName);

@@ -22,6 +22,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using pwiz.Osprey.Core;
 using pwiz.Quasar.Core.Output;
 using pwiz.Quasar.Search;
 
@@ -194,7 +195,7 @@ namespace pwiz.Quasar.Rescoring
                 masses[0] += mods.Mass(peptide.NTerm);
             if (!peptide.CTerm.IsNone && masses.Length > 0)
                 masses[masses.Length - 1] += mods.Mass(peptide.CTerm);
-            return new PeptideForm(sequence, masses, charge);
+            return new PeptideForm(sequence, masses, charge) { Specificity = (PeptideSpecificity)peptide.Specificity };
         }
 
         /// <summary>Keeps the best <see cref="PairSelector.KEEP"/> hits, best first.</summary>

@@ -520,6 +520,7 @@ namespace pwiz.Osprey.Scoring
             decoy.RtCalibrated = target.RtCalibrated;
             decoy.IsDecoy = true;
             decoy.PairingId = target.PairingId;
+            decoy.Specificity = target.Specificity;
             decoy.Modifications = RemapModifications(target.Modifications, positionMapping);
             decoy.Fragments = omitFragments
                 ? Array.Empty<LibraryFragment>()

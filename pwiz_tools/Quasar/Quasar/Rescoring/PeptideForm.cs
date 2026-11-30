@@ -71,7 +71,7 @@ namespace pwiz.Quasar.Rescoring
                 if (modification.Position >= 0 && modification.Position < masses.Length)
                     masses[modification.Position] += modification.MassDelta;
             }
-            return new PeptideForm(entry.Sequence, masses, entry.Charge);
+            return new PeptideForm(entry.Sequence, masses, entry.Charge) { Specificity = entry.Specificity };
         }
 
         public string Sequence { get; }
@@ -80,6 +80,13 @@ namespace pwiz.Quasar.Rescoring
         public double[] ModMasses { get; }
 
         public int Charge { get; }
+
+        /// <summary>
+        /// Which termini of the peptide are specific cleavages, from its most specific occurrence
+        /// in the database; a decoy has its target's. Not part of <see cref="Key"/>: the
+        /// sequence decides it.
+        /// </summary>
+        public PeptideSpecificity Specificity { get; set; }
 
         /// <summary>The residues with each modification as [+mass] to 2 decimals, then /charge.</summary>
         public string Key { get; }
@@ -97,12 +104,12 @@ namespace pwiz.Quasar.Rescoring
         {
             int n = Sequence.Length;
             if (n <= 3)
-                return new PeptideForm(Sequence, (double[])ModMasses.Clone(), Charge);
+                return new PeptideForm(Sequence, (double[])ModMasses.Clone(), Charge) { Specificity = Specificity };
             var residues = Sequence.ToCharArray();
             var masses = (double[])ModMasses.Clone();
             Array.Reverse(residues, 1, n - 2);
             Array.Reverse(masses, 1, n - 2);
-            return new PeptideForm(new string(residues), masses, Charge);
+            return new PeptideForm(new string(residues), masses, Charge) { Specificity = Specificity };
         }
 
         /// <summary>

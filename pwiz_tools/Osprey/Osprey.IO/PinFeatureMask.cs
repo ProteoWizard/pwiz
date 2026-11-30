@@ -141,7 +141,7 @@ namespace pwiz.Osprey.IO
             @"peak_coelution_margin", @"context_peptide_length", @"frag_rank1_abs_mass_error",
             @"peak_spectrum_cosine_mean", @"mp_fragment_r2_rank2", @"ref_corr_rank2", @"peak_width",
             @"tc_sum6", @"heavy_sum6", @"dom_best_corr_delta", @"top3_ref_n_corr_good", @"wide_coelution_sum",
-            @"shadow_corr_sum6", @"tc_clean_sum6", @"lib_cosine_coel", @"spec_match_prob",
+            @"shadow_corr_sum6", @"tc_clean_sum6", @"context_n_term_specific", @"lib_cosine_coel", @"spec_match_prob",
         };
 
         /// <summary>

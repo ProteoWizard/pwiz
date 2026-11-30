@@ -216,6 +216,9 @@ namespace pwiz.Quasar.Test
         /// The multi-run library: each run's pairs written to a TSV and read back, merged by target
         /// (a target in two runs is one pair with both proteins), then predicted and written as one
         /// Osprey library holding every target and its decoy, the decoys under the decoy prefix.
+        /// Each pair keeps its specificity, the most specific of a target in several runs, and the
+        /// library gives the target and its decoy a PeptideSpecificity row when it is not fully
+        /// specific; a pair file from before the specificity column reads as fully specific.
         /// </summary>
         [TestMethod]
         public void TestRescoringLibraryFromPairs()
@@ -223,16 +226,28 @@ namespace pwiz.Quasar.Test
             using (var folder = new FileIoTempDir())
             {
                 var shared = Form(@"ELVISLIVESK", 2, (3, 15.9949));
+                shared.Specificity = PeptideSpecificity.c_term_only;
+                var sharedFull = Form(@"ELVISLIVESK", 2, (3, 15.9949));
                 var only = Form(@"PEPTIDEK", 2);
+                only.Specificity = PeptideSpecificity.n_term_only;
                 string first = folder.File(@"run1.pairs.tsv");
                 string second = folder.File(@"run2.pairs.tsv");
                 CandidateRescoring.WritePairs(first, new[] { Pair(shared, @"P1"), Pair(only, @"P2") });
-                CandidateRescoring.WritePairs(second, new[] { Pair(shared, @"P3") });
+                CandidateRescoring.WritePairs(second, new[] { Pair(sharedFull, @"P3") });
                 var merged = CandidateRescoring.ReadPairs(new[] { first, second });
                 Assert.AreEqual(2, merged.Count);
                 Assert.AreEqual(shared.Key, merged[0].Target.Key);
                 Assert.AreEqual(shared.Reverse().Key, merged[0].Decoy.Key);
                 CollectionAssert.AreEqual(new[] { @"P1", @"P3" }, merged[0].Proteins);
+                Assert.AreEqual(PeptideSpecificity.full, merged[0].Target.Specificity);
+                Assert.AreEqual(PeptideSpecificity.full, merged[0].Decoy.Specificity);
+                Assert.AreEqual(PeptideSpecificity.n_term_only, merged[1].Target.Specificity);
+                Assert.AreEqual(PeptideSpecificity.n_term_only, merged[1].Decoy.Specificity);
+
+                // Before the column: every pair fully specific.
+                string old = folder.File(@"old.pairs.tsv");
+                File.WriteAllLines(old, File.ReadLines(first).Select(line => line.Substring(0, line.LastIndexOf('\t'))));
+                Assert.IsTrue(CandidateRescoring.ReadPairs(new[] { old }).All(pair => pair.Target.Specificity == PeptideSpecificity.full));
 
                 string library = folder.File(@"union.blib");
                 var predictor = new FakePredictor();
@@ -245,6 +260,9 @@ namespace pwiz.Quasar.Test
                     Assert.AreEqual(4L, Scalar(connection, @"SELECT COUNT(*) FROM RefSpectra"));
                     Assert.AreEqual(2L, Scalar(connection, @"SELECT COUNT(DISTINCT r.id) FROM RefSpectra r JOIN RefSpectraProteins rp ON rp.RefSpectraId = r.id " +
                                                            @"JOIN Proteins p ON p.id = rp.ProteinId WHERE p.accession LIKE '" + CandidateRescoring.DECOY_PREFIX + @"%'"));
+                    Assert.AreEqual(2L, Scalar(connection, @"SELECT COUNT(*) FROM PeptideSpecificity s JOIN RefSpectra r ON r.id = s.RefSpectraID " +
+                                                           @"WHERE s.Specificity = 2 AND r.peptideSeq IN ('PEPTIDEK', 'PEDITPEK')"));
+                    Assert.AreEqual(2L, Scalar(connection, @"SELECT COUNT(*) FROM PeptideSpecificity"));
                 }
             }
         }

@@ -219,6 +219,15 @@ namespace pwiz.Osprey.IO
             _writer.AddDecoyPair(refId, isDecoy, isEntrapment, pairingId, targetRefSpectraId, method);
         }
 
+        /// <summary>
+        /// Adds a <c>PeptideSpecificity</c> row (see <see cref="BlibWriter.AddPeptideSpecificity"/>)
+        /// for a spectrum whose peptide is not fully specific.
+        /// </summary>
+        public void AddPeptideSpecificity(long refId, PeptideSpecificity specificity)
+        {
+            _writer.AddPeptideSpecificity(refId, (int)specificity);
+        }
+
         /// <summary>Adds or replaces a <c>LibMetadata</c> row; <paramref name="key"/> is one of the <c>KEY_</c> constants or a shared key.</summary>
         public void AddMetadata(string key, string value)
         {

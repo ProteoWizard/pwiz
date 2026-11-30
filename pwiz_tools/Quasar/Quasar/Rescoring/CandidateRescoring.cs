@@ -185,6 +185,7 @@ namespace pwiz.Quasar.Rescoring
 
         /// <summary>The column separator of the TSV.</summary>
         private const char TAB = '\t';
+        private const string COLUMN_SPECIFICITY = @"specificity";
 
         private readonly RescoreSettings _settings;
         private readonly int _threads;
@@ -348,24 +349,29 @@ namespace pwiz.Quasar.Rescoring
             return selector.Select(i => runs[i].Bounds, collisions, out counts);
         }
 
-        /// <summary>One pair per line: target sequence, target modification masses, charge, decoy sequence, decoy modification masses, proteins.</summary>
+        /// <summary>
+        /// One pair per line: target sequence, target modification masses, charge, decoy sequence,
+        /// decoy modification masses, proteins, and the target's specificity
+        /// (<see cref="PeptideSpecificity"/>, which the decoy shares).
+        /// </summary>
         internal static void WritePairs(string path, IEnumerable<RescorePair> pairs)
         {
             using (var writer = new StreamWriter(path, false, new UTF8Encoding(false), 1 << 20))
             {
-                writer.WriteLine(string.Join(TAB, @"target", @"target_mods", @"charge", @"decoy", @"decoy_mods", @"proteins"));
+                writer.WriteLine(string.Join(TAB, @"target", @"target_mods", @"charge", @"decoy", @"decoy_mods", @"proteins", COLUMN_SPECIFICITY));
                 foreach (var pair in pairs)
                 {
                     writer.WriteLine(string.Join(TAB, pair.Target.Sequence, Masses(pair.Target.ModMasses),
                         pair.Target.Charge.ToString(CultureInfo.InvariantCulture), pair.Decoy.Sequence, Masses(pair.Decoy.ModMasses),
-                        string.Join(@";", pair.Proteins)));
+                        string.Join(@";", pair.Proteins), pair.Target.Specificity));
                 }
             }
         }
 
         /// <summary>
         /// The pairs of every file, merged by target form: a target found in several runs is one
-        /// pair, with the union of its proteins, in first-seen order.
+        /// pair, with the union of its proteins, in first-seen order, and its most specific
+        /// specificity. A file before the specificity column reads as fully specific.
         /// </summary>
         internal static List<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> ReadPairs(IEnumerable<string> paths)
         {
@@ -373,14 +379,23 @@ namespace pwiz.Quasar.Rescoring
             var byTarget = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string path in paths)
             {
+                int specificityColumn = Array.IndexOf(File.ReadLines(path).First().Split(TAB), COLUMN_SPECIFICITY);
                 foreach (string line in File.ReadLines(path).Skip(1))
                 {
                     var f = line.Split('\t');
                     int charge = int.Parse(f[2], CultureInfo.InvariantCulture);
-                    var target = new PeptideForm(f[0], ParseMasses(f[1], f[0].Length), charge);
+                    var specificity = specificityColumn >= 0
+                        ? (PeptideSpecificity)Enum.Parse(typeof(PeptideSpecificity), f[specificityColumn])
+                        : PeptideSpecificity.full;
+                    var target = new PeptideForm(f[0], ParseMasses(f[1], f[0].Length), charge) { Specificity = specificity };
                     var proteins = f[5].Length > 0 ? f[5].Split(';') : Array.Empty<string>();
                     if (byTarget.TryGetValue(target.Key, out int index))
                     {
+                        if (specificity < merged[index].Target.Specificity)
+                        {
+                            merged[index].Target.Specificity = specificity;
+                            merged[index].Decoy.Specificity = specificity;
+                        }
                         foreach (string protein in proteins)
                         {
                             if (!merged[index].Proteins.Contains(protein))
@@ -389,7 +404,8 @@ namespace pwiz.Quasar.Rescoring
                         continue;
                     }
                     byTarget.Add(target.Key, merged.Count);
-                    merged.Add((target, new PeptideForm(f[3], ParseMasses(f[4], f[3].Length), charge), proteins.ToList()));
+                    merged.Add((target, new PeptideForm(f[3], ParseMasses(f[4], f[3].Length), charge) { Specificity = specificity },
+                        proteins.ToList()));
                 }
             }
             return merged.Select(m => (m.Target, m.Decoy, m.Proteins.ToArray())).ToList();
@@ -438,9 +454,10 @@ namespace pwiz.Quasar.Rescoring
                 if (!predicted.TryGetValue(pairs[p].Target.Key, out var target) || !predicted.TryGetValue(pairs[p].Decoy.Key, out var decoy))
                     continue;
                 uint baseId = (uint)(p + 1);
-                library.Add(Entry(target.Entry, baseId, false, pairs[p].Proteins));
+                var specificity = pairs[p].Target.Specificity;
+                library.Add(Entry(target.Entry, baseId, false, pairs[p].Proteins, specificity));
                 library.Add(Entry(decoy.Entry, baseId | LibraryEntry.DECOY_ID_BIT, true,
-                    pairs[p].Proteins.Select(x => DECOY_PREFIX + x).ToArray()));
+                    pairs[p].Proteins.Select(x => DECOY_PREFIX + x).ToArray(), specificity));
             }
             if (File.Exists(libraryPath))
                 File.Delete(libraryPath);
@@ -510,9 +527,10 @@ namespace pwiz.Quasar.Rescoring
                 uint baseId = (uint)(p + 1);
                 var target = targetPrediction.Entry;
                 var decoy = decoyPrediction.Entry;
-                targets[p] = Entry(target, baseId, false, pair.Proteins);
+                targets[p] = Entry(target, baseId, false, pair.Proteins, pair.Target.Specificity);
                 library.Add(targets[p]);
-                library.Add(Entry(decoy, baseId | LibraryEntry.DECOY_ID_BIT, true, pair.Proteins.Select(x => DECOY_PREFIX + x).ToArray()));
+                library.Add(Entry(decoy, baseId | LibraryEntry.DECOY_ID_BIT, true, pair.Proteins.Select(x => DECOY_PREFIX + x).ToArray(),
+                    pair.Target.Specificity));
             }
             predicted = null;
             Pairs = pairs.Count - lost;
@@ -804,7 +822,8 @@ namespace pwiz.Quasar.Rescoring
             }
         }
 
-        private static LibraryEntry Entry(LibraryEntry predicted, uint id, bool decoy, IReadOnlyList<string> proteins)
+        private static LibraryEntry Entry(LibraryEntry predicted, uint id, bool decoy, IReadOnlyList<string> proteins,
+            PeptideSpecificity specificity)
         {
             return new LibraryEntry(id, predicted.Sequence, predicted.ModifiedSequence, predicted.Charge, predicted.PrecursorMz,
                 predicted.RetentionTime)
@@ -813,7 +832,8 @@ namespace pwiz.Quasar.Rescoring
                 Fragments = predicted.Fragments,
                 ProteinIds = proteins,
                 IsDecoy = decoy,
-                PairingId = id & ~LibraryEntry.DECOY_ID_BIT
+                PairingId = id & ~LibraryEntry.DECOY_ID_BIT,
+                Specificity = specificity
             };
         }
 

@@ -968,7 +968,7 @@ namespace pwiz.Osprey.Test
             string allKey = PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => recordAll[f]);
             string oneKey = PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => oneColumn[f]);
             Assert.AreEqual(string.Empty, coreKey, @"the core set must not change existing keys");
-            Assert.AreEqual(@";featrec=all;featavail=109", allKey);
+            Assert.AreEqual(@";featrec=all;featavail=111", allKey);
             Assert.AreEqual(allKey, PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => maskNone[f]),
                 @"masking none records what recording all does, so the two share their scores");
             Assert.AreEqual(@";featcols=tc_corr_rank3", oneKey);
@@ -1077,7 +1077,7 @@ namespace pwiz.Osprey.Test
             bool[] unitAll = PinFeatureMask.RecordedFeatures(f => false, true, unit);
             bool[] hramAll = PinFeatureMask.RecordedFeatures(f => false, true, hram);
             Assert.AreEqual(@";featrec=all", PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => unitAll[f], unit));
-            Assert.AreEqual(@";featrec=all;featavail=109", PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => hramAll[f], hram));
+            Assert.AreEqual(@";featrec=all;featavail=111", PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => hramAll[f], hram));
             Assert.AreNotEqual(@";featrec=all", PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => unitAll[f], hram),
                 @"at HRAM the unit-resolution columns are not all of them");
             Assert.AreEqual(string.Empty, PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => onlySpec[f], unit));
@@ -1109,16 +1109,16 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(recordedKeys.Length, recordedKeys.Distinct().Count(), @"every set keys the scoring tasks differently");
             }
             // all selects what the empty mask does, so it keys the same and adopts that mask's outputs
-            Assert.AreEqual(@";featmask=none;featavail=109;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.all, hram));
+            Assert.AreEqual(@";featmask=none;featavail=111;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.all, hram));
             Assert.AreEqual(@";featmask=none;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.all, unit));
             Assert.AreEqual(@";featmask=none;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(Array.Empty<string>(), OspreyFeatureSet.core, unit),
                 @"a mask overrides the feature set");
             var none = Array.Empty<string>();
             Assert.AreEqual(@";featmask=none;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(none, unit));
-            Assert.AreEqual(@";featmask=none;featavail=109;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(none, hram));
+            Assert.AreEqual(@";featmask=none;featavail=111;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(none, hram));
             var listed = new[] { @"tc_sum6", @"peak_width", @"tc_sum6" };
             Assert.AreEqual(@";featmask=peak_width+tc_sum6;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(listed, unit));
-            Assert.AreEqual(@";featmask=peak_width+tc_sum6;featavail=109;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(listed, hram));
+            Assert.AreEqual(@";featmask=peak_width+tc_sum6;featavail=111;fdrcols=unmasked", PinFeatureMask.ValidityKeySuffix(listed, hram));
         }
 
         /// <summary>
