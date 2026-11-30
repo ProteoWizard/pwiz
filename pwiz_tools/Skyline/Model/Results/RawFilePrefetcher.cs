@@ -61,28 +61,35 @@ namespace pwiz.Skyline.Model.Results
         // of a Waters .raw, and the spectrum files of a Bruker or Agilent .d
         private const string WATERS_DATA_FILES = @"_FUNC*.DAT";
         private const string WATERS_MOBILITY_DATA_FILES = @"_FUNC*.CDT";
-        private static readonly string[] AGILENT_BRUKER_DATA_FILES =
-        {
-            @"analysis.baf", @"analysis.tdf_bin", @"analysis.tsf_bin",
-            Path.Combine(@"AcqData", @"MSProfile.bin"), Path.Combine(@"AcqData", @"MSPeak.bin"),
-            Path.Combine(@"AcqData", @"MSScan.bin")
-        };
+        private static readonly string[] BRUKER_DATA_FILES = { @"analysis.baf", @"analysis.tdf_bin", @"analysis.tsf_bin" };
+        private static readonly string AGILENT_PROFILE_DATA_FILE = Path.Combine(@"AcqData", @"MSProfile.bin");
+        private static readonly string AGILENT_PEAK_DATA_FILE = Path.Combine(@"AcqData", @"MSPeak.bin");
 
         private readonly string _dataPath;
         private readonly int _spectrumCount;
+        private readonly bool? _centroidedMs1;
+        private readonly bool? _centroidedMs2;
         private readonly object _lock = new object();
         private Thread _thread;
         private int _spectrumIndex = -1;
         private int _waiting;
         private bool _stopped;
 
-        public static RawFilePrefetcher Create(string dataPath, int spectrumCount)
+        /// <summary>
+        /// Starts a prefetch of a data source, or returns null when there is nothing to do or it cannot start.
+        /// Which MS levels are read, and whether centroided, decides which files some formats read them from.
+        /// </summary>
+        /// <param name="dataPath">The data source</param>
+        /// <param name="spectrumCount">The number of spectra in the source, for the reader's position</param>
+        /// <param name="centroidedMs1">Whether vendor centroided MS1 spectra are read, or null if MS1 spectra are not read</param>
+        /// <param name="centroidedMs2">Whether vendor centroided MS/MS spectra are read, or null if MS/MS spectra are not read</param>
+        public static RawFilePrefetcher Create(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2)
         {
             try
             {
                 if (spectrumCount <= 0 || string.IsNullOrEmpty(dataPath))
                     return null;
-                var prefetcher = new RawFilePrefetcher(dataPath, spectrumCount);
+                var prefetcher = new RawFilePrefetcher(dataPath, spectrumCount, centroidedMs1, centroidedMs2);
                 prefetcher.Start();
                 return prefetcher;
             }
@@ -100,7 +107,10 @@ namespace pwiz.Skyline.Model.Results
         /// directory is read only when it is a Waters .raw or an Agilent or Bruker .d; any other directory
         /// gets no prefetch. Of the files found, the largest are kept.
         /// </summary>
-        public static string[] GetPrefetchFilePaths(string dataPath)
+        /// <param name="dataPath">The data source</param>
+        /// <param name="centroidedMs1">Whether vendor centroided MS1 spectra are read, or null if MS1 spectra are not read</param>
+        /// <param name="centroidedMs2">Whether vendor centroided MS/MS spectra are read, or null if MS/MS spectra are not read</param>
+        public static string[] GetPrefetchFilePaths(string dataPath, bool? centroidedMs1, bool? centroidedMs2)
         {
             IEnumerable<FileInfo> candidates;
             string extension = Path.GetExtension(dataPath);
@@ -117,7 +127,8 @@ namespace pwiz.Skyline.Model.Results
             }
             else if (Directory.Exists(dataPath) && IsExtension(extension, DataSourceUtil.EXT_AGILENT_BRUKER_D))
             {
-                candidates = GetDataFiles(dataPath, AGILENT_BRUKER_DATA_FILES);
+                candidates = GetDataFiles(dataPath, BRUKER_DATA_FILES)
+                    .Concat(GetAgilentDataFiles(dataPath, centroidedMs1, centroidedMs2));
             }
             else
             {
@@ -144,6 +155,24 @@ namespace pwiz.Skyline.Model.Results
             return mobilityFiles.Concat(scanFiles);
         }
 
+        /// <summary>
+        /// Returns the spectrum files of an Agilent .d, which keeps profile and centroided (peak) spectra in
+        /// separate files. Like the reader, an MS level is read from the profile file when there is one and
+        /// centroided spectra are not requested for that level, and from the peak file otherwise. A level
+        /// that is not read at all, such as MS/MS when only MS1 is extracted, needs neither.
+        /// </summary>
+        private static IEnumerable<FileInfo> GetAgilentDataFiles(string dataPath, bool? centroidedMs1, bool? centroidedMs2)
+        {
+            var profileFile = new FileInfo(Path.Combine(dataPath, AGILENT_PROFILE_DATA_FILE));
+            var peakFile = new FileInfo(Path.Combine(dataPath, AGILENT_PEAK_DATA_FILE));
+            bool readsProfile = centroidedMs1 == false || centroidedMs2 == false;
+            bool readsPeaks = centroidedMs1 == true || centroidedMs2 == true;
+            if (profileFile.Exists && readsProfile)
+                yield return profileFile;
+            if (peakFile.Exists && (readsPeaks || (readsProfile && !profileFile.Exists)))
+                yield return peakFile;
+        }
+
         private static bool IsExtension(string extension, string expected)
         {
             return string.Equals(extension, expected, StringComparison.OrdinalIgnoreCase);
@@ -165,10 +194,12 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private RawFilePrefetcher(string dataPath, int spectrumCount)
+        private RawFilePrefetcher(string dataPath, int spectrumCount, bool? centroidedMs1, bool? centroidedMs2)
         {
             _dataPath = dataPath;
             _spectrumCount = spectrumCount;
+            _centroidedMs1 = centroidedMs1;
+            _centroidedMs2 = centroidedMs2;
         }
 
         private void Start()
@@ -222,7 +253,7 @@ namespace pwiz.Skyline.Model.Results
             try
             {
                 // Listing a directory's files happens here rather than on the import thread
-                foreach (var filePath in GetPrefetchFilePaths(_dataPath))
+                foreach (var filePath in GetPrefetchFilePaths(_dataPath, _centroidedMs1, _centroidedMs2))
                 {
                     if (Volatile.Read(ref _stopped))
                         return;

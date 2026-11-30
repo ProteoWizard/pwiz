@@ -91,13 +91,30 @@ namespace pwiz.SkylineTest
             CreateSizedFile(Path.Combine(brukerD, @"Bruker.zip"), 100000);
             AssertPrefetchFiles(brukerD, tdfBin);
 
-            // An Agilent .d: the spectrum files in AcqData, only where the format keeps them
+            // An Agilent .d keeps profile and centroided spectra in separate files in AcqData, so which
+            // one is read depends on whether centroided spectra were requested, as it does for the reader.
+            // The much smaller peak file is read alone when both MS levels are centroided.
             var agilentD = Path.Combine(root, @"Agilent.d");
             var profile = CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSProfile.bin"), 4000);
-            CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSPeak.bin"), 500);
+            var peak = CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"MSPeak.bin"), 500);
             CreateSizedFile(Path.Combine(agilentD, @"AcqData", @"Backup", @"MSProfile.bin"), 100000);
             CreateSizedFile(Path.Combine(agilentD, @"Agilent.zip"), 100000);
             AssertPrefetchFiles(agilentD, profile);
+            AssertPrefetchFiles(agilentD, true, true, peak);
+
+            // Centroided MS1 with profile MS/MS reads from both, but when MS/MS is not read at all, as when
+            // only MS1 is extracted, its profile spectra are not needed
+            var agilentMixedD = Path.Combine(root, @"AgilentMixed.d");
+            var mixedProfile = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSProfile.bin"), 4000);
+            var mixedPeak = CreateSizedFile(Path.Combine(agilentMixedD, @"AcqData", @"MSPeak.bin"), 2000);
+            AssertPrefetchFiles(agilentMixedD, true, false, mixedProfile, mixedPeak);
+            AssertPrefetchFiles(agilentMixedD, true, null, mixedPeak);
+            AssertPrefetchFiles(agilentMixedD, null, false, mixedProfile);
+
+            // Without a profile file, the peak file is read whatever was requested
+            var agilentPeakD = Path.Combine(root, @"AgilentPeak.d");
+            var peakOnly = CreateSizedFile(Path.Combine(agilentPeakD, @"AcqData", @"MSPeak.bin"), 2000);
+            AssertPrefetchFiles(agilentPeakD, peakOnly);
 
             // A directory of no known format, or a path that is not there, gets no prefetch
             var folder = Path.Combine(root, @"Folder.d2");
@@ -106,7 +123,7 @@ namespace pwiz.SkylineTest
             AssertPrefetchFiles(Path.Combine(root, @"Missing.raw"));
 
             // Once stopped, the prefetch holds no file open, so the data can be deleted at once
-            using (var prefetcher = RawFilePrefetcher.Create(watersRaw, 10))
+            using (var prefetcher = RawFilePrefetcher.Create(watersRaw, 10, false, false))
             {
                 prefetcher?.ReadingSpectrum(5);
             }
@@ -115,8 +132,14 @@ namespace pwiz.SkylineTest
 
         private static void AssertPrefetchFiles(string dataPath, params string[] expectedPaths)
         {
+            AssertPrefetchFiles(dataPath, false, false, expectedPaths);
+        }
+
+        private static void AssertPrefetchFiles(string dataPath, bool? centroidedMs1, bool? centroidedMs2,
+            params string[] expectedPaths)
+        {
             AssertEx.AreEqualDeep(expectedPaths.Select(Path.GetFullPath).ToArray(),
-                RawFilePrefetcher.GetPrefetchFilePaths(dataPath), dataPath);
+                RawFilePrefetcher.GetPrefetchFilePaths(dataPath, centroidedMs1, centroidedMs2), dataPath);
         }
 
         private static string CreateSizedFile(string path, long length)

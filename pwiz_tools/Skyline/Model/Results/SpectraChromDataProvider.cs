@@ -933,7 +933,13 @@ namespace pwiz.Skyline.Model.Results
                 // opening reads are over before the prefetch competes with them. Only for a source holding
                 // a single sample, since the position estimate assumes the files hold just this one.
                 if (singleSample)
-                    _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra);
+                {
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided
+                    bool readsMs1 = _filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse;
+                    _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
+                        readsMs1 ? dataFile.RequireVendorCentoridedMs1 : (bool?)null,
+                        _filter.EnabledMsMs ? dataFile.RequireVendorCentoridedMs2 : (bool?)null);
+                }
             }
 
             public bool HasSrmSpectra { get; private set; }
