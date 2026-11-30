@@ -463,6 +463,15 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Rescoring: merged {0} pair files into {1} candidate pairs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) and wrote {4} ({5:F1} s).
+        /// </summary>
+        public static string Rescore_Candidates_written {
+            get {
+                return ResourceManager.GetString("Rescore_Candidates_written", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s).
         /// </summary>
         public static string Rescore_Library_written {

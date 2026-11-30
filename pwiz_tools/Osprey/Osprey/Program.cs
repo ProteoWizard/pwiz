@@ -1187,7 +1187,8 @@ namespace pwiz.Osprey
             // outstanding, which the artifacts' embedded validity stamps decide - not the input kind.
             // A precursor table tuned on runs searches the tuning runs alone and predicts the table:
             // it has no output search, so no inputs.
-            bool predictsTable = config.LibraryBuild.PrecursorTablePath != null;
+            bool predictsTable = config.LibraryBuild.PrecursorTablePath != null &&
+                                 !QuasarCandidates.IsCandidateFile(config.LibraryBuild.PrecursorTablePath);
             if (!hasInputFiles && !predictsTable)
                 return string.Format(OspreyResources.Program_ValidateArgs_No_input_files_specified__Use__0_, OspreyCommandArgs.UsageInput);
             if (config.LibrarySource == null && !config.LibraryBuild.Enabled)
@@ -1239,12 +1240,15 @@ namespace pwiz.Osprey
                 // searched against, after which the tuned models predict the table. Nothing of the
                 // output library's entrapment applies to it, and without the FASTA nothing digests.
                 string precursorsArg = OspreyCommandArgs.ARG_PRECURSORS.ArgumentText;
-                if (build.FastaPath != null && !build.Tuning)
+                // Quasar's candidate file (.qsr) is the exception: its own training library, and
+                // searched, with the decoys and entrapment flags it carries.
+                bool candidates = QuasarCandidates.IsCandidateFile(build.PrecursorTablePath);
+                if (build.FastaPath != null && (!build.Tuning || candidates))
                 {
                     return string.Format(OspreyResources.Program_LibraryBuildError__0__and__1__both_name_what_to_predict__give_one_or_the_other_,
                         fastaArg, precursorsArg);
                 }
-                if (!build.Tuning && build.Phase != LibraryBuildConfig.PREDICT_LIBRARY)
+                if (!build.Tuning && !candidates && build.Phase != LibraryBuildConfig.PREDICT_LIBRARY)
                 {
                     return string.Format(OspreyResources.Program_LibraryBuildError__0__needs__1__,
                         precursorsArg, OspreyArgNames.TaskText(LibraryBuildConfig.PREDICT_LIBRARY));
@@ -1252,7 +1256,7 @@ namespace pwiz.Osprey
                 // Nothing of the table is searched: not the inputs, not with entrapment, not as a
                 // stage of a search
                 var notWithTable = new List<string>();
-                if (config.InputFiles.Count > 0)
+                if (config.InputFiles.Count > 0 && !candidates)
                     notWithTable.Add(OspreyCommandArgs.ARG_INPUT.ShortArgumentText);
                 if (build.Entrapment)
                     notWithTable.Add(OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText);
@@ -1267,7 +1271,7 @@ namespace pwiz.Osprey
                 }
                 // The tuning runs and the digest options need the FASTA they describe
                 var fastaOnly = new List<string>();
-                if (build.Tuning && build.FastaPath == null)
+                if (build.Tuning && build.FastaPath == null && !candidates)
                     fastaOnly.Add(OspreyCommandArgs.ARG_TRAINING_INPUT.ArgumentText);
                 fastaOnly.AddRange(build.DigestOptionsWithPrecursors);
                 if (fastaOnly.Count > 0)

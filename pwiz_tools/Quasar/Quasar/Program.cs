@@ -21,6 +21,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using pwiz.Osprey.IO;
 using pwiz.Quasar.Core.Clustering;
 using pwiz.Quasar.Rescoring;
 
@@ -376,7 +377,8 @@ namespace pwiz.Quasar
                     error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OUTPUT);
                     return null;
                 }
-                if (rescore.ModelPath == null || rescore.OspreyExe == null)
+                // A candidate file is written unpredicted.
+                if (!QuasarCandidates.IsCandidateFile(settings.OutputPath) && (rescore.ModelPath == null || rescore.OspreyExe == null))
                 {
                     error.WriteLine(QuasarResources.Program_Missing_argument__0_, rescore.ModelPath == null ? ARG_RESCORE_MODEL : ARG_RESCORE_OSPREY);
                     return null;

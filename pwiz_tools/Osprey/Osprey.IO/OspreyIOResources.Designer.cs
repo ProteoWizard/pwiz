@@ -910,6 +910,24 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} has no {1} column..
+        /// </summary>
+        public static string QuasarCandidates_Read__0__has_no__1__column_ {
+            get {
+                return ResourceManager.GetString("QuasarCandidates_Read__0__has_no__1__column_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is Quasar candidate format {1}; this build reads format {2}..
+        /// </summary>
+        public static string QuasarCandidates_Read__0__is_Quasar_candidate_format__1___this_build_reads_format__2__ {
+            get {
+                return ResourceManager.GetString("QuasarCandidates_Read__0__is_Quasar_candidate_format__1___this_build_reads_format__2__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Reconciliation file {0} has unsupported {3} {1} (expected {2}). Delete this analysis&apos;s {4} files and run the analysis again..
         /// </summary>
         public static string ReconciliationFile_Load_Reconciliation_file__0__has_unsupported_format_version__1___expected__2____Delete_this_ {

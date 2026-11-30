@@ -449,4 +449,10 @@
   <data name="PairingIds_LogSummary_Excluded__0__entrapment_peptides_with_no_target_pair_and_no_known_cause__e_g___1____Check_" xml:space="preserve">
     <value>Excluded {0} entrapment peptides with no target pair and no known cause (e.g. {1}). Check the library and its pairing manifest.</value>
   </data>
+  <data name="QuasarCandidates_Read__0__has_no__1__column_" xml:space="preserve">
+    <value>{0} has no {1} column.</value>
+  </data>
+  <data name="QuasarCandidates_Read__0__is_Quasar_candidate_format__1___this_build_reads_format__2__" xml:space="preserve">
+    <value>{0} is Quasar candidate format {1}; this build reads format {2}.</value>
+  </data>
 </root>

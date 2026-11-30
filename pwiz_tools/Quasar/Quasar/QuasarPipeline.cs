@@ -27,6 +27,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using pwiz.Osprey.Chromatography;
+using pwiz.Osprey.IO;
 using pwiz.Quasar.Core.Clustering;
 using pwiz.Quasar.Core.Elution;
 using pwiz.Quasar.Core.Output;
@@ -195,7 +196,11 @@ namespace pwiz.Quasar
         {
             if (_settings.Rescore?.LibraryFromPairs != null)
             {
-                new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message)).BuildLibrary(_settings.OutputPath);
+                var rescoring = new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message));
+                if (QuasarCandidates.IsCandidateFile(_settings.OutputPath))
+                    rescoring.WriteCandidates(_settings.OutputPath);
+                else
+                    rescoring.BuildLibrary(_settings.OutputPath);
                 return;
             }
             if (_settings.Rescore != null && _settings.Rescore.RawScans)

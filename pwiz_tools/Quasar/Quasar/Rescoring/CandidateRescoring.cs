@@ -183,6 +183,15 @@ namespace pwiz.Quasar.Rescoring
         public const string EXT_BLIB = @".rescore.blib";
         public const string DECOY_PREFIX = @"decoy_";
 
+        /// <summary>The accession prefix of an entrapment protein, as the entrapment FASTAs name them.</summary>
+        public const string ENTRAPMENT_PREFIX = @"ENTRAP_";
+
+        /// <summary>The candidate file's footer key of <see cref="ENTRAPMENT_PREFIX"/>.</summary>
+        public const string KEY_ENTRAPMENT_PREFIX = @"quasar.entrapment_prefix";
+
+        /// <summary>The candidate file's footer key of the pair files it merged.</summary>
+        public const string KEY_SOURCES = @"quasar.sources";
+
         /// <summary>The column separator of the TSV.</summary>
         private const char TAB = '\t';
         private const string COLUMN_SPECIFICITY = @"specificity";
@@ -373,6 +382,47 @@ namespace pwiz.Quasar.Rescoring
         /// pair, with the union of its proteins, in first-seen order, and its most specific
         /// specificity. A file before the specificity column reads as fully specific.
         /// </summary>
+        /// <summary>
+        /// Merges the pair TSVs (<see cref="RescoreSettings.LibraryFromPairs"/>) and writes them,
+        /// unpredicted, as Quasar's candidate file (<see cref="QuasarCandidates"/>) for Osprey to
+        /// predict a library from and tune on: each target and the decoy it competed against, its
+        /// proteins (a decoy's under <see cref="DECOY_PREFIX"/>), specificity, and the entrapment
+        /// flag of a target whose every protein is <see cref="ENTRAPMENT_PREFIX"/>. A pair with a
+        /// modification the prediction cannot name is left out, as the prediction leaves it out.
+        /// </summary>
+        public void WriteCandidates(string path)
+        {
+            var clock = Stopwatch.StartNew();
+            var pairs = ReadPairs(_settings.LibraryFromPairs);
+            var rows = new List<QuasarCandidate>(pairs.Count * 2);
+            int unnamed = 0, entrapment = 0;
+            foreach (var pair in pairs)
+            {
+                bool isEntrapment = pair.Proteins.Length > 0 && pair.Proteins.All(p => p.StartsWith(ENTRAPMENT_PREFIX, StringComparison.Ordinal));
+                int id = rows.Count / 2 + 1;
+                var target = CandidateRow(pair.Target, id, false, isEntrapment, pair.Proteins);
+                var decoy = CandidateRow(pair.Decoy, id, true, isEntrapment, pair.Proteins.Select(p => DECOY_PREFIX + p).ToArray());
+                if (target == null || decoy == null)
+                {
+                    unnamed++;
+                    continue;
+                }
+                rows.Add(target);
+                rows.Add(decoy);
+                if (isEntrapment)
+                    entrapment++;
+            }
+            var metadata = new Dictionary<string, string>
+            {
+                { QuasarCandidates.KEY_DECOY_PREFIX, DECOY_PREFIX },
+                { KEY_ENTRAPMENT_PREFIX, ENTRAPMENT_PREFIX },
+                { KEY_SOURCES, string.Join(@";", _settings.LibraryFromPairs.Select(Path.GetFullPath)) }
+            };
+            new QuasarCandidates(Array.Empty<string>(), metadata, rows).Write(path);
+            _log(string.Format(QuasarResources.Rescore_Candidates_written, _settings.LibraryFromPairs.Count, rows.Count / 2, entrapment,
+                unnamed, path, clock.Elapsed.TotalSeconds));
+        }
+
         internal static List<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> ReadPairs(IEnumerable<string> paths)
         {
             var merged = new List<(PeptideForm Target, PeptideForm Decoy, List<string> Proteins)>();
@@ -409,6 +459,25 @@ namespace pwiz.Quasar.Rescoring
                 }
             }
             return merged.Select(m => (m.Target, m.Decoy, m.Proteins.ToArray())).ToList();
+        }
+
+        private static QuasarCandidate CandidateRow(PeptideForm form, int pair, bool decoy, bool entrapment, string[] proteins)
+        {
+            if (!form.TryGetAlphabaseMods(out string names, out string sites))
+                return null;
+            return new QuasarCandidate
+            {
+                Pair = pair,
+                Decoy = decoy,
+                Entrapment = entrapment,
+                Sequence = form.Sequence,
+                Mods = names,
+                ModSites = sites,
+                ModMasses = string.Join(@";", form.ModMasses.Where(m => m != 0).Select(m => m.ToString(@"R", CultureInfo.InvariantCulture))),
+                Charge = form.Charge,
+                Proteins = string.Join(@";", proteins),
+                Specificity = form.Specificity
+            };
         }
 
         private static string Masses(double[] masses)

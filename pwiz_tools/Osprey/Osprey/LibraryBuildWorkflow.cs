@@ -116,6 +116,8 @@ namespace pwiz.Osprey
         // predicted with the pretrained models or --model.
         private readonly LibrarySettings _outputLibrary;
         private bool _torchLoaded;
+        // Quasar's candidate file, read once, when --precursors names one
+        private QuasarCandidates _candidates;
 
         /// <param name="config">The run's configuration, whose <see cref="OspreyConfig.LibraryBuild"/> is on.</param>
         /// <param name="settings">What to predict and tune, as the command line interpreted it.</param>
@@ -146,6 +148,9 @@ namespace pwiz.Osprey
         {
             return Path.GetFullPath(config.OutputBlib);
         }
+
+        /// <summary>The prediction of a candidate library before its pairing, beside the library: <c>&lt;stem&gt;.unpaired.blib</c>.</summary>
+        public const string UNPAIRED_SUFFIX = @".unpaired";
 
         /// <summary>The model the tuning writes: <c>&lt;out&gt;.model.zip</c>.</summary>
         public static string ModelPath(OspreyConfig config)
@@ -270,7 +275,7 @@ namespace pwiz.Osprey
                     CheckRtReference(_outputLibrary, training);
                     if (phase == null || phase == PREDICT_TRAINING_LIBRARY_TASK)
                     {
-                        int exitCode = RunPhase(PhaseTask(PREDICT_TRAINING_LIBRARY_TASK));
+                        int exitCode = IsCandidateRun ? RunCandidatePrediction(true) : RunPhase(PhaseTask(PREDICT_TRAINING_LIBRARY_TASK));
                         if (exitCode != 0 || phase != null)
                             return exitCode;
 
@@ -296,6 +301,17 @@ namespace pwiz.Osprey
                             OspreyArgNames.TaskText(phase), ModelPath(_config), OspreyArgNames.TaskText(TRAIN_MODEL_TASK)));
                         return Program.EXIT_CODE_FAILURE_TO_START;
                     }
+                }
+
+                // Quasar's candidates are predicted, paired as the file pairs them, and searched.
+                if (IsCandidateRun)
+                {
+                    int candidateExit = RunCandidatePrediction(false);
+                    if (candidateExit != 0 || phase != null)
+                        return candidateExit;
+                    Program.LogInfo(string.Format(OspreyResources.LibraryBuildWorkflow_Run_Searching_the_predicted_library__0_, libraryPath));
+                    Program.LogInfo(string.Empty);
+                    return new AnalysisPipeline().Run(OutputSearchConfig(_config), pipeline);
                 }
 
                 // A precursor table's prediction is the whole run: the phase alone, no pairing, no search.
@@ -556,6 +572,62 @@ namespace pwiz.Osprey
             library.OutputFile = path;
             library.OutputDirectory = workDirectory;
             library.DecoyPrefix = EntrapmentFastaSettings.DEFAULT_DECOY_PREFIX;
+        }
+
+        /// <summary>True when <c>--precursors</c> names Quasar's candidate file (<see cref="QuasarCandidates"/>).</summary>
+        private bool IsCandidateRun => QuasarCandidates.IsCandidateFile(_config.LibraryBuild.PrecursorTablePath);
+
+        /// <summary>
+        /// Predicts Quasar's candidates and writes them as a library whose targets and decoys are
+        /// paired as the file pairs them (the decoy each target competed against in Quasar's
+        /// search, so the selection stays fair): with <paramref name="training"/> the library the
+        /// tuning runs are searched with, every pair but the entrapment ones, predicted with the
+        /// pretrained models or <c>--model</c>; else the library the inputs are searched with, every
+        /// pair, predicted after a tuning with the tuned models.
+        /// </summary>
+        private int RunCandidatePrediction(bool training)
+        {
+            string workDirectory = WorkDirectory(_config);
+            Directory.CreateDirectory(workDirectory);
+            if (_candidates == null)
+                _candidates = QuasarCandidates.Read(_config.LibraryBuild.PrecursorTablePath);
+            Func<QuasarCandidate, bool> include = training ? row => !row.Entrapment : row => true;
+            string libraryPath = training ? TrainingLibraryPath(_config) : LibraryPath(_config);
+            string stem = Path.Combine(Path.GetDirectoryName(libraryPath) ?? string.Empty, Path.GetFileNameWithoutExtension(libraryPath));
+            string table = Path.Combine(workDirectory, Path.GetFileName(stem) + TextUtil.EXT_TSV);
+            string unpaired = stem + UNPAIRED_SUFFIX + LibrarySource.EXT_BLIB;
+            int precursors = _candidates.WritePrecursorTable(table, include);
+            Program.LogInfo(string.Format(OspreyResources.LibraryBuildWorkflow_RunCandidatePrediction_Predicting__0_N0__of_the__1_N0__candidate_precursors_of__2_,
+                precursors, _candidates.Rows.Count, _config.LibraryBuild.PrecursorTablePath));
+            LibrarySettings library;
+            if (training)
+            {
+                library = _settings.Library;
+                // The training-run RT reference names a run whose minutes the tuned models map to;
+                // the models this library is predicted with have no such map.
+                library.RtReference = null;
+            }
+            else
+            {
+                library = _outputLibrary;
+                if (_settings.Training != null)
+                {
+                    library.ModelDirectory = Path.Combine(workDirectory, MODEL_FOLDER);
+                    library.PreferSafetensors = true;
+                }
+            }
+            int exitCode = RunPhase(new PredictPrecursorTableTask(library, table, unpaired));
+            if (exitCode != 0)
+                return exitCode;
+            var predicted = new BlibLoader(_config.FragmentTolerance, _config.NThreads).Load(unpaired);
+            var paired = _candidates.PairPredicted(predicted, include);
+            string decoyPrefix = _candidates.DecoyPrefix;
+            LibraryBlibWriter.Write(libraryPath, paired, @"quasar-candidates", _config.NThreads,
+                decoyPrefix != null ? new[] { decoyPrefix } : null, _config.CommandLine);
+            Program.LogInfo(string.Format(OspreyResources.LibraryBuildWorkflow_RunCandidatePrediction_Wrote__0_N0__target_decoy_pairs_to__1_,
+                paired.Count / 2, libraryPath));
+            Program.LogInfo(string.Empty);
+            return 0;
         }
 
         /// <summary>One library phase through the shared driver, with Osprey's <c>[TASK]</c> lines.</summary>

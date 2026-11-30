@@ -264,6 +264,38 @@ namespace pwiz.Quasar.Test
                                                            @"WHERE s.Specificity = 2 AND r.peptideSeq IN ('PEPTIDEK', 'PEDITPEK')"));
                     Assert.AreEqual(2L, Scalar(connection, @"SELECT COUNT(*) FROM PeptideSpecificity"));
                 }
+
+                // The same pairs, unpredicted, as Quasar's candidate file, an entrapment pair added;
+                // -o *.qsr needs neither the model nor Osprey.
+                string entrapment = folder.File(@"run3.pairs.tsv");
+                CandidateRescoring.WritePairs(entrapment, new[] { Pair(Form(@"ACDEFGHK", 2), CandidateRescoring.ENTRAPMENT_PREFIX + @"A1") });
+                string candidatesPath = folder.File(@"candidates" + QuasarCandidates.EXT);
+                var error = new StringWriter(CultureInfo.InvariantCulture);
+                var candidateSettings = Program.ParseSettings(new[]
+                {
+                    Program.ARG_RESCORE_LIBRARY_FROM, string.Join(@",", first, second, entrapment), Program.ARG_OUTPUT, candidatesPath
+                }, error);
+                Assert.IsNotNull(candidateSettings, error.ToString());
+                new CandidateRescoring(candidateSettings.Rescore, 2, _ => { }).WriteCandidates(candidatesPath);
+                var candidates = QuasarCandidates.Read(candidatesPath);
+                Assert.AreEqual(CandidateRescoring.DECOY_PREFIX, candidates.DecoyPrefix);
+                Assert.AreEqual(6, candidates.Rows.Count);
+                var target = candidates.Rows[0];
+                var decoy = candidates.Rows[1];
+                Assert.AreEqual(1, target.Pair);
+                Assert.AreEqual(1, decoy.Pair);
+                Assert.IsFalse(target.Decoy);
+                Assert.IsTrue(decoy.Decoy);
+                Assert.AreEqual(@"ELVISLIVESK", target.Sequence);
+                Assert.AreEqual(shared.Reverse().Sequence, decoy.Sequence);
+                Assert.AreEqual(@"Oxidation@I", target.Mods);
+                Assert.AreEqual(@"4", target.ModSites);
+                Assert.AreEqual(@"15.9949", target.ModMasses);
+                Assert.AreEqual(@"P1;P3", target.Proteins);
+                Assert.AreEqual(CandidateRescoring.DECOY_PREFIX + @"P1;" + CandidateRescoring.DECOY_PREFIX + @"P3", decoy.Proteins);
+                Assert.AreEqual(PeptideSpecificity.full, decoy.Specificity);
+                Assert.AreEqual(PeptideSpecificity.n_term_only, candidates.Rows[2].Specificity);
+                CollectionAssert.AreEqual(new[] { false, false, false, false, true, true }, candidates.Rows.Select(r => r.Entrapment).ToArray());
             }
         }
 

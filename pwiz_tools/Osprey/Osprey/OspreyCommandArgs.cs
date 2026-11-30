@@ -853,6 +853,20 @@ namespace pwiz.Osprey
                 // The table alone digests nothing, so the digest options are refused by name
                 build.DigestOptionsWithPrecursors.AddRange(_carafe.HostedDigestOptionsGiven());
                 library = _carafe.InterpretHostedPrecursorTable(build.ModelPath, device, config.CommandLine);
+                // Quasar's candidates are their own training library: the tuning runs are searched
+                // against them predicted with the pretrained models (or --model), and the tuned
+                // models predict them again for the search of the inputs.
+                if (build.Tuning && QuasarCandidates.IsCandidateFile(build.PrecursorTablePath))
+                {
+                    var tuned = _carafe.InterpretHostedPrecursorTable(build.ModelPath, device, config.CommandLine);
+                    var candidateTraining = _carafe.InterpretHostedTraining(null, build.ModelPath, device,
+                        config.TrainingExport.EffectiveMaxQ(config.RunFdr), config.CommandLine);
+                    tuned.ModelFile = null;
+                    tuned.ApplyTrainingRunMeta = true;
+                    tuned.TrainingType = candidateTraining.TrainingType;
+                    candidateTraining.Library = tuned;
+                    return new LibraryBuildSettings(library, candidateTraining);
+                }
             }
             else
             {
