@@ -71,6 +71,17 @@ namespace pwiz.Quasar
         internal const string ARG_RESCORE_CACHE_SEED = @"--rescore-cache-seed";
         internal const string ARG_RESCORE_CALIBRATION = @"--rescore-calibration";
         internal const string ARG_RESCORE_TOP_K = @"--rescore-top-k";
+        internal const string ARG_SEARCH = @"--search";
+        internal const string ARG_RESCORE_MAX_HITS = @"--rescore-max-hits";
+        internal const string ARG_RESCORE_FILTER_Q = @"--rescore-filter-q";
+        internal const string ARG_RESCORE_PEAK_WIDTH = @"--rescore-peak-width";
+        internal const string ARG_RESCORE_PERSISTENT_PEAKS = @"--rescore-persistent-peaks";
+        internal const string ARG_RESCORE_DUMP_PRELIMINARY = @"--rescore-dump-preliminary";
+        internal const string ARG_RESCORE_PEAKS = @"--rescore-peaks";
+        internal const string PEAKS_OSPREY = @"osprey";
+        internal const string PEAKS_RUN = @"run";
+        internal const string SEARCH_RAW = @"raw";
+        internal const string SEARCH_CLUSTER = @"cluster";
         internal const string VALUE_ON = @"on";
         internal const string VALUE_OFF = @"off";
         internal const string FEATURES_ALL = @"all";
@@ -93,7 +104,9 @@ namespace pwiz.Quasar
             ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE, ARG_POST_GROUPS,
             ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE, ARG_PRECURSOR_COPIES, ARG_RESCORE,
             ARG_RESCORE_FASTA, ARG_RESCORE_MODEL, ARG_RESCORE_OSPREY, ARG_RESCORE_CACHE, ARG_RESCORE_CACHE_SEED,
-            ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K
+            ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K, ARG_SEARCH, ARG_RESCORE_MAX_HITS, ARG_RESCORE_FILTER_Q,
+            ARG_RESCORE_PEAK_WIDTH, ARG_RESCORE_PERSISTENT_PEAKS, ARG_RESCORE_DUMP_PRELIMINARY,
+            ARG_RESCORE_PEAKS
         };
 
         public static int Main(string[] args)
@@ -297,6 +310,39 @@ namespace pwiz.Quasar
                         valid = TryParseCaps(value, out int[] caps);
                         rescore.TopKVariants = caps;
                         break;
+                    case ARG_SEARCH:
+                        valid = value == SEARCH_RAW || value == SEARCH_CLUSTER;
+                        rescore.RawScans = value == SEARCH_RAW;
+                        break;
+                    case ARG_RESCORE_MAX_HITS:
+                        valid = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int maxHits) && maxHits > 0;
+                        rescore.MaxPreliminaryHits = maxHits;
+                        break;
+                    case ARG_RESCORE_FILTER_Q:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double filterQ) &&
+                                filterQ > 0.0 && filterQ <= 1.0;
+                        rescore.FilterQ = filterQ;
+                        break;
+                    case ARG_RESCORE_PEAK_WIDTH:
+                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double peakWidth) &&
+                                peakWidth >= 0.0 && double.IsFinite(peakWidth);
+                        rescore.PeakWidth = peakWidth;
+                        break;
+                    case ARG_RESCORE_PERSISTENT_PEAKS:
+                        // k/n: a peak is kept when k of some n consecutive scans of its window have it.
+                        int required = 0, span = 0;
+                        valid = value == VALUE_OFF || TryParsePersistence(value, out required, out span);
+                        rescore.PersistRequired = required;
+                        rescore.PersistSpan = span;
+                        break;
+                    case ARG_RESCORE_PEAKS:
+                        valid = value == PEAKS_OSPREY || value == PEAKS_RUN;
+                        rescore.OspreyPeaks = value == PEAKS_OSPREY;
+                        break;
+                    case ARG_RESCORE_DUMP_PRELIMINARY:
+                        valid = value.Length > 0;
+                        rescore.DumpPrefix = value;
+                        break;
                 }
 
                 if (!valid)
@@ -321,7 +367,13 @@ namespace pwiz.Quasar
             }
             settings.OspreyBlibPath = unassigned ? ospreyBlib : null;
 
-            // Rescoring needs its search configuration, and the model and Osprey to predict with.
+            // Rescoring needs its search configuration, and the model and Osprey to predict with; the
+            // raw-scan search is a rescoring.
+            if (rescore.RawScans && rescore.SearchConfigPath == null)
+            {
+                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE);
+                return null;
+            }
             if (rescore.SearchConfigPath != null)
             {
                 if (rescore.ModelPath == null)
@@ -363,6 +415,17 @@ namespace pwiz.Quasar
         }
 
         /// <summary>Parses "12" or "12-20" as an inclusive window index range; the last may not precede the first.</summary>
+        /// <summary>Parses k/n (k of n consecutive scans), 1 &lt;= k &lt;= n.</summary>
+        private static bool TryParsePersistence(string text, out int required, out int span)
+        {
+            required = span = 0;
+            var parts = text.Split('/');
+            return parts.Length == 2 &&
+                   int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out required) &&
+                   int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out span) &&
+                   required >= 1 && required <= span;
+        }
+
         private static bool TryParseCaps(string text, out int[] caps)
         {
             caps = null;

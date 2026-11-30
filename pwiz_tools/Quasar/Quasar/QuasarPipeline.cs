@@ -193,6 +193,12 @@ namespace pwiz.Quasar
 
         public void Run()
         {
+            if (_settings.Rescore != null && _settings.Rescore.RawScans)
+            {
+                RunRawScans();
+                return;
+            }
+
             var total = Stopwatch.StartNew();
             Log(QuasarResources.Pipeline_Reading__0_, _settings.InputPath);
             var read = Stopwatch.StartNew();
@@ -443,6 +449,43 @@ namespace pwiz.Quasar
                 }
                 Log(QuasarResources.Rescore_Done__0_F0__s_in_all_, total.Elapsed.TotalSeconds);
             }
+        }
+
+        /// <summary>
+        /// The raw-scan mode (doc 13): the run's MS2 scans (all windows, or those of
+        /// <see cref="PipelineSettings.FirstWindow"/> to <see cref="PipelineSettings.LastWindow"/>)
+        /// and MS1 scans are read and rescored from their own candidates; no isotope envelopes,
+        /// traces, clusters or pseudo-spectrum mzML. The outputs are named after
+        /// <see cref="PipelineSettings.OutputPath"/> as the pseudo-spectrum rescoring names them.
+        /// </summary>
+        private void RunRawScans()
+        {
+            var total = Stopwatch.StartNew();
+            Log(QuasarResources.Pipeline_Reading__0_, _settings.InputPath);
+            var read = Stopwatch.StartNew();
+            RunData run;
+            if (_settings.FirstWindow.HasValue)
+            {
+                var scheme = RunReader.ReadWindowTargets(_settings.InputPath);
+                var selectedTargets = scheme
+                    .Where((_, i) => i >= _settings.FirstWindow.Value && i <= (_settings.LastWindow ?? int.MaxValue))
+                    .ToArray();
+                run = RunReader.Read(_settings.InputPath, target => selectedTargets.Any(t => Math.Abs(t - target) < SCHEME_TOLERANCE));
+            }
+            else
+            {
+                run = RunReader.Read(_settings.InputPath);
+            }
+            double readSeconds = read.Elapsed.TotalSeconds;
+            Log(QuasarResources.RawScan_Read, run.Ms1.Count, run.Windows.Sum(w => w.Scans.Count), run.Windows.Count, readSeconds);
+            if (run.Windows.Count == 0)
+            {
+                throw new InvalidDataException(string.Format(QuasarResources.Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___,
+                    _settings.InputPath, 0));
+            }
+            new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message))
+                .RunRawScans(run, _settings.OutputPath, readSeconds);
+            Log(QuasarResources.Rescore_Done__0_F0__s_in_all_, total.Elapsed.TotalSeconds);
         }
 
         /// <summary>

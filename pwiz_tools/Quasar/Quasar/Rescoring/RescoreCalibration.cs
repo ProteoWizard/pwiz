@@ -62,6 +62,9 @@ namespace pwiz.Quasar.Rescoring
         public double? OriginalRtMad { get; private set; }
 
         public int Points { get; private set; }
+
+        /// <summary>The pairs (indices) the calibration was fit on, best hyperscore first; empty for a calibration file.</summary>
+        public IReadOnlyList<int> CalibrationPairs { get; private set; } = Array.Empty<int>();
         public string Source { get; private set; }
 
         /// <summary>
@@ -94,6 +97,7 @@ namespace pwiz.Quasar.Rescoring
                     chosen.Add(order[k]);
             }
             result.Points = chosen.Count;
+            result.CalibrationPairs = chosen;
             if (chosen.Count >= MIN_POINTS)
             {
                 var libraryRts = chosen.Select(i => targets[i].RetentionTime).ToArray();

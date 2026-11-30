@@ -391,20 +391,137 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring step {0}: {1:F1} s; working set {2:F1} GB, peak {3:F1} GB.
-        /// </summary>
-        public static string Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB {
-            get {
-                return ResourceManager.GetString("Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Rescoring done ({0:F0} s in all)..
         /// </summary>
         public static string Rescore_Done__0_F0__s_in_all_ {
             get {
                 return ResourceManager.GetString("Rescore_Done__0_F0__s_in_all_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB.
+        /// </summary>
+        public static string Rescore_Step {
+            get {
+                return ResourceManager.GetString("Rescore_Step", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan rescoring: read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s).
+        /// </summary>
+        public static string RawScan_Read {
+            get {
+                return ResourceManager.GetString("RawScan_Read", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan diagnostic: wrote {0} preliminary hits of {1} scans to {2}.hits.bin, .scans.tsv and .forms.tsv.
+        /// </summary>
+        public static string RawScan_Dumped {
+            get {
+                return ResourceManager.GetString("RawScan_Dumped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan peaks: Osprey detects and picks each entry&apos;s peak (median CWT in the calibrated RT window around its predicted RT).
+        /// </summary>
+        public static string RawScan_Osprey_peaks {
+            get {
+                return ResourceManager.GetString("RawScan_Osprey_peaks", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change).
+        /// </summary>
+        public static string RawScan_Tryptic_index_defaults {
+            get {
+                return ResourceManager.GetString("RawScan_Tryptic_index_defaults", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan prefilter chunk {0}: {1} proteins, {2} peptide forms; {3} forms among the scans' best candidates so far ({4:F1} s).
+        /// </summary>
+        public static string RawScan_Prefilter_chunk {
+            get {
+                return ResourceManager.GetString("RawScan_Prefilter_chunk", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s).
+        /// </summary>
+        public static string RawScan_Search {
+            get {
+                return ResourceManager.GetString("RawScan_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan filter, charge {0}: {1} PSMs ({2} decoy), kept {3} target and {4} decoy, hyperscore &gt;= {5:F3}.
+        /// </summary>
+        public static string RawScan_Filter_charge {
+            get {
+                return ResourceManager.GetString("RawScan_Filter_charge", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan filter: per-charge hyperscore target-decoy q &lt;= {0}: kept {1} of {2} PSMs ({3:F1} s).
+        /// </summary>
+        public static string RawScan_Filter {
+            get {
+                return ResourceManager.GetString("RawScan_Filter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan runs: {0} runs of consecutive scans (at most {1} apart), {2} of a single scan; best runs of {3} target and {4} decoy forms.
+        /// </summary>
+        public static string RawScan_Runs {
+            get {
+                return ResourceManager.GetString("RawScan_Runs", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan proteins: {0} of {1} target sequences found in the FASTA digest, {2} decoys equal to a target peptide ({3:F1} s).
+        /// </summary>
+        public static string RawScan_Proteins {
+            get {
+                return ResourceManager.GetString("RawScan_Proteins", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan bounds: median peak width {0:F3} min measured on {1} calibration peptides; each pair scored at its run widened to at least its apex +- {2:F3} min.
+        /// </summary>
+        public static string RawScan_Peak_width_measured {
+            get {
+                return ResourceManager.GetString("RawScan_Peak_width_measured", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan bounds: peak width {0:F3} min given; each pair scored at its run widened to at least its apex +- {1:F3} min.
+        /// </summary>
+        public static string RawScan_Peak_width_given {
+            get {
+                return ResourceManager.GetString("RawScan_Peak_width_given", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan bounds: no peak width could be measured; the pairs are scored at their runs.
+        /// </summary>
+        public static string RawScan_No_peak_width {
+            get {
+                return ResourceManager.GetString("RawScan_No_peak_width", resourceCulture);
             }
         }
     }

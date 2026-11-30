@@ -105,6 +105,44 @@ namespace pwiz.Quasar.Rescoring
         /// <summary>The q-value of the blib and the reported counts.</summary>
         public double Fdr { get; set; } = 0.01;
 
+        /// <summary>
+        /// Raw-scan mode (<c>--search raw</c>): candidates from the raw MS2 scans instead of the
+        /// pseudo-spectra, filtered by hyperscore, one run of scans per pair (doc 13).
+        /// </summary>
+        public bool RawScans { get; set; }
+
+        /// <summary>Raw-scan mode: preliminary hits fully scored per scan.</summary>
+        public int MaxPreliminaryHits { get; set; } = RawScanSearch.DEFAULT_MAX_PRELIMINARY_HITS;
+
+        /// <summary>Raw-scan mode: the per-charge hyperscore competition q a candidate must pass.</summary>
+        public double FilterQ { get; set; } = HyperscoreFilter.DEFAULT_Q;
+
+        /// <summary>
+        /// Raw-scan mode: Osprey finds and picks each entry's peak itself (median CWT peak detection
+        /// in the calibrated RT window around its predicted RT, then Osprey's peak choice), as a
+        /// normal Osprey search does, instead of scoring at the candidate's run of scans. This is
+        /// what cross-run RT consensus and reconciliation build on.
+        /// </summary>
+        public bool OspreyPeaks { get; set; } = true;
+
+        /// <summary>Raw-scan mode: persistent peaks only, kept in this many of <see cref="PersistSpan"/> consecutive scans; 0 is off.</summary>
+        public int PersistRequired { get; set; } = DEFAULT_PERSIST_REQUIRED;
+
+        public int PersistSpan { get; set; } = DEFAULT_PERSIST_SPAN;
+
+        /// <summary>Raw-scan default: a peak is indexed when 2 of some 3 consecutive scans of its window have it.</summary>
+        public const int DEFAULT_PERSIST_REQUIRED = 2;
+        public const int DEFAULT_PERSIST_SPAN = 3;
+
+        /// <summary>Raw-scan diagnostic: write every scan's preliminary hits with this path prefix and stop.</summary>
+        public string DumpPrefix { get; set; }
+
+        /// <summary>
+        /// Raw-scan mode: the peak width (minutes) whose half each pair's run is widened to around
+        /// its apex; null measures it on the calibration peptides.
+        /// </summary>
+        public double? PeakWidth { get; set; }
+
         /// <summary>A predictor in place of Osprey's command line (tests).</summary>
         public IPrecursorPredictor Predictor { get; set; }
     }
@@ -132,6 +170,7 @@ namespace pwiz.Quasar.Rescoring
         private readonly int _threads;
         private readonly Action<string> _log;
         private readonly List<(string Step, double Seconds)> _timings = new List<(string Step, double Seconds)>();
+        private StepMemory _memory;
 
         public CandidateRescoring(RescoreSettings settings, int threads, Action<string> log)
         {
@@ -154,25 +193,145 @@ namespace pwiz.Quasar.Rescoring
         /// </summary>
         public void Run(IReadOnlyList<PseudoSpectrum> spectra, RunData run, string outputPath)
         {
-            var total = Stopwatch.StartNew();
-            var clock = Stopwatch.StartNew();
+            using (_memory = new StepMemory())
+            {
+                var total = Stopwatch.StartNew();
+                var clock = Stopwatch.StartNew();
 
-            // Step 1: index-step candidates; Step 2: pairs.
+                // Step 1: index-step candidates; Step 2: pairs.
+                var searchSettings = ReadSearchSettings();
+                var selector = new PairSelector { Top = 1 };
+                var search = new CandidateSearch(searchSettings, _threads) { TopK = _settings.TopK };
+                var targetPeptides = search.Run(spectra, selector);
+                Lap(clock, @"candidates");
+                _log(string.Format(QuasarResources.Rescore_Candidates, search.DatabasePeptides, search.SearchedSpectra,
+                    search.Candidates, search.KeptCandidates, _settings.TopK > 0 ? _settings.TopK.ToString(CultureInfo.InvariantCulture) : @"all"));
+                var pairs = selector.Select(i => BoundsOf(spectra[i]), targetPeptides, out var counts);
+                targetPeptides = null;
+                Lap(clock, @"selection");
+                LogSelection(counts);
+                RescorePairs(pairs, run, outputPath, false, total, clock);
+            }
+        }
+
+        /// <summary>
+        /// Raw-scan mode (doc 13): the candidates of every raw MS2 scan of <paramref name="run"/>
+        /// (<see cref="RawScanSearch"/>), filtered by the per-charge hyperscore competition,
+        /// collapsed into runs of consecutive scans (<see cref="ScanRuns"/>), and paired
+        /// label-blind by <see cref="PairSelector"/>, each pair at its best run over both members;
+        /// then rescored as <see cref="Run"/> rescores, each pair at its run widened to at least
+        /// half the run's peak width around its apex. The outputs go beside
+        /// <paramref name="outputPath"/>. <paramref name="readSeconds"/> is the time the raw file
+        /// took to read, for the timings.
+        /// </summary>
+        public void RunRawScans(RunData run, string outputPath, double readSeconds)
+        {
+            using (_memory = new StepMemory())
+            {
+                var total = Stopwatch.StartNew();
+                var clock = Stopwatch.StartNew();
+                _timings.Add((@"raw read", readSeconds));
+
+                var searchSettings = ReadSearchSettings();
+                if (RawScanSearch.ApplyTrypticIndexDefaults(searchSettings))
+                    _log(QuasarResources.RawScan_Tryptic_index_defaults);
+                var search = new RawScanSearch(searchSettings, _threads, _log)
+                {
+                    MaxPreliminaryHits = _settings.MaxPreliminaryHits,
+                    FilterQ = _settings.FilterQ,
+                    PersistRequired = _settings.PersistRequired,
+                    PersistSpan = _settings.PersistSpan,
+                    DumpPrefix = _settings.DumpPrefix,
+                    StepDone = step => Lap(clock, step)
+                };
+                string outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? string.Empty;
+                var candidates = search.Run(run, outputDirectory);
+                if (candidates == null)
+                {
+                    _log(string.Format(QuasarResources.RawScan_Dumped, search.Candidates, search.Scans.Count, _settings.DumpPrefix));
+                    return;
+                }
+                _log(string.Format(QuasarResources.RawScan_Search, search.Scans.Count, search.Ms2Scans, search.ProcessSeconds,
+                    search.Peptides.Length, search.DatabasePeptides, search.PrefilterChunks, search.DatabaseSeconds,
+                    search.Candidates, search.MaxPreliminaryHits, search.SearchSeconds));
+                foreach (var charge in search.Filter.Summary)
+                {
+                    _log(string.Format(QuasarResources.RawScan_Filter_charge, charge.Charge, charge.Psms, charge.Decoys,
+                        charge.KeptTargets, charge.KeptDecoys, charge.Threshold));
+                }
+                _log(string.Format(QuasarResources.RawScan_Filter, search.FilterQ, candidates.Count, search.Candidates, search.FilterSeconds));
+
+                // Runs of scans, each form's best; the pairs from the forms' best runs, label-blind.
+                var collapser = new ScanRuns();
+                var runs = collapser.BestRuns(candidates, search.Scans);
+                candidates = null;
+                _log(string.Format(QuasarResources.RawScan_Runs, collapser.Runs, collapser.MaxGap, collapser.SingleScanRuns,
+                    runs.Count(r => !r.Decoy), runs.Count(r => r.Decoy)));
+                var pairs = SelectRawPairs(search, runs, out var counts);
+                search = null;
+                Lap(clock, @"runs and selection");
+                LogSelection(counts);
+                RescorePairs(pairs, run, outputPath, true, total, clock);
+            }
+        }
+
+        /// <summary>
+        /// The pairs of the forms' best runs: each form enters <see cref="PairSelector"/> with its
+        /// best run as its one hit (the run's index as the hit's spectrum), its proteins and the
+        /// decoy collisions from one pass over the FASTA digest, so nothing of the whole database
+        /// is held.
+        /// </summary>
+        private List<RescorePair> SelectRawPairs(RawScanSearch search, List<ScanRun> runs, out SelectionCounts counts)
+        {
+            var clock = Stopwatch.StartNew();
+            var peptides = search.Peptides;
+            var modifications = search.Modifications;
+            var forms = new PeptideForm[runs.Count];
+            var targetSequences = new HashSet<string>(StringComparer.Ordinal);
+            var decoySequences = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < runs.Count; i++)
+            {
+                forms[i] = CandidateSearch.ToForm(peptides[runs[i].Peptide], modifications, runs[i].Charge);
+                var target = runs[i].Decoy ? forms[i].Reverse() : forms[i];
+                targetSequences.Add(target.Sequence);
+                decoySequences.Add(target.Reverse().FoldedSequence);
+            }
+            var proteins = FastaDigest.Proteins(search.Fasta, search.Parameters, targetSequences, decoySequences, _threads,
+                out var collisions);
+            _log(string.Format(QuasarResources.RawScan_Proteins, proteins.Count, targetSequences.Count, collisions.Count,
+                clock.Elapsed.TotalSeconds));
+            var selector = new PairSelector { Top = 1 };
+            for (int i = 0; i < runs.Count; i++)
+            {
+                var target = runs[i].Decoy ? forms[i].Reverse() : forms[i];
+                proteins.TryGetValue(target.Sequence, out var accessions);
+                selector.Add(forms[i], runs[i].Decoy, accessions,
+                    new[] { new CandidateHit(runs[i].Hyperscore, i, runs[i].Decoy) });
+            }
+            return selector.Select(i => runs[i].Bounds, collisions, out counts);
+        }
+
+        private SearchSettings ReadSearchSettings()
+        {
             var searchSettings = SearchSettings.Read(_settings.SearchConfigPath);
             if (_settings.FastaPath != null)
                 searchSettings.Database.Fasta = _settings.FastaPath;
-            var selector = new PairSelector { Top = 1 };
-            var search = new CandidateSearch(searchSettings, _threads) { TopK = _settings.TopK };
-            var targetPeptides = search.Run(spectra, selector);
-            Lap(clock, @"candidates");
-            _log(string.Format(QuasarResources.Rescore_Candidates, search.DatabasePeptides, search.SearchedSpectra,
-                search.Candidates, search.KeptCandidates, _settings.TopK > 0 ? _settings.TopK.ToString(CultureInfo.InvariantCulture) : @"all"));
-            var pairs = selector.Select(i => BoundsOf(spectra[i]), targetPeptides, out var counts);
-            targetPeptides = null;
-            Lap(clock, @"selection");
+            return searchSettings;
+        }
+
+        private void LogSelection(SelectionCounts counts)
+        {
             _log(string.Format(QuasarResources.Rescore_Selection, counts.TargetForms, counts.DecoyForms, counts.Pairs,
                 counts.TargetOnly, counts.DecoyOnly, counts.Both, counts.NoProtein, counts.Collisions, counts.Selected));
+        }
 
+        /// <summary>
+        /// Steps 3 to 6 for the selected pairs: predictions, library, calibration, scoring at each
+        /// pair's bounds (with <paramref name="widen"/>, its run widened to half the peak width
+        /// around its apex), FDR and the outputs.
+        /// </summary>
+        private void RescorePairs(List<RescorePair> pairs, RunData run, string outputPath, bool widen, Stopwatch total, Stopwatch clock)
+        {
             // Step 3: predictions from the cache, the rest predicted and added.
             string cacheDirectory = _settings.CacheDirectory ??
                                     Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? string.Empty, @"rescore-cache");
@@ -200,7 +359,6 @@ namespace pwiz.Quasar.Rescoring
             // Step 4: the library, every pair at its best candidate spectrum.
             var library = new List<LibraryEntry>(pairs.Count * 2);
             var targets = new LibraryEntry[pairs.Count];
-            var overrides = new Dictionary<uint, (double Apex, double Start, double End)>(pairs.Count * 2);
             int lost = 0;
             for (int p = 0; p < pairs.Count; p++)
             {
@@ -217,9 +375,6 @@ namespace pwiz.Quasar.Rescoring
                 targets[p] = Entry(target, baseId, false, pair.Proteins);
                 library.Add(targets[p]);
                 library.Add(Entry(decoy, baseId | LibraryEntry.DECOY_ID_BIT, true, pair.Proteins.Select(x => DECOY_PREFIX + x).ToArray()));
-                var bounds = pair.Bounds[0];
-                overrides[baseId] = (bounds.Apex, bounds.Start, bounds.End);
-                overrides[baseId | LibraryEntry.DECOY_ID_BIT] = (bounds.Apex, bounds.Start, bounds.End);
             }
             predicted = null;
             Pairs = pairs.Count - lost;
@@ -237,6 +392,25 @@ namespace pwiz.Quasar.Rescoring
                 calibration.RtCalibration != null ? calibration.RtCalibration.Stats().MAD : double.NaN,
                 calibration.Ms2Calibration.Mean, calibration.Ms2Calibration.SD, calibration.Ms2Calibration.Count,
                 calibration.Ms1Calibration.Mean, calibration.Ms1Calibration.SD, calibration.Ms1Calibration.Count));
+
+            // Each pair's target and decoy at the pair's bounds; in raw-scan mode its run widened to half the peak width.
+            // With Osprey's own peaks there are no bounds: Osprey detects and picks each entry's peak.
+            bool ospreyPeaks = widen && _settings.OspreyPeaks;
+            if (ospreyPeaks)
+                _log(QuasarResources.RawScan_Osprey_peaks);
+            double halfWidth = widen && !ospreyPeaks ? HalfPeakWidth(pairs, targets, calibration, resident, config) : 0.0;
+            var overrides = ospreyPeaks ? null : new Dictionary<uint, (double Apex, double Start, double End)>(pairs.Count * 2);
+            for (int p = 0; p < pairs.Count && !ospreyPeaks; p++)
+            {
+                if (targets[p] == null)
+                    continue;
+                var bounds = widen ? ScanRuns.Widen(pairs[p].Bounds[0], halfWidth) : pairs[p].Bounds[0];
+                uint baseId = (uint)(p + 1);
+                overrides[baseId] = (bounds.Apex, bounds.Start, bounds.End);
+                overrides[baseId | LibraryEntry.DECOY_ID_BIT] = (bounds.Apex, bounds.Start, bounds.End);
+            }
+            if (widen && !ospreyPeaks)
+                Lap(clock, @"peak width");
 
             string fileName = Path.GetFileNameWithoutExtension(run.SourcePath);
             var scored = Score(library, overrides, resident, calibration, config, fileName);
@@ -257,6 +431,30 @@ namespace pwiz.Quasar.Rescoring
             _log(string.Format(QuasarResources.Rescore_Timings,
                 string.Join(@", ", _timings.Select(t => string.Format(CultureInfo.InvariantCulture, @"{0} {1:F1} s", t.Step, t.Seconds))),
                 total.Elapsed.TotalSeconds));
+        }
+
+        /// <summary>
+        /// Half the peak width the raw-scan runs are widened to: half of <see cref="RescoreSettings.PeakWidth"/>
+        /// when given, else of the median measured on the calibration peptides (<see cref="PeakWidth"/>);
+        /// 0 when it cannot be measured.
+        /// </summary>
+        private double HalfPeakWidth(List<RescorePair> pairs, LibraryEntry[] targets, RescoreCalibration calibration,
+            ResidentSpectra resident, OspreyConfig config)
+        {
+            if (_settings.PeakWidth.HasValue)
+            {
+                _log(string.Format(QuasarResources.RawScan_Peak_width_given, _settings.PeakWidth.Value, _settings.PeakWidth.Value / 2));
+                return _settings.PeakWidth.Value / 2;
+            }
+            double width = PeakWidth.Median(pairs, targets, calibration.CalibrationPairs, resident, config,
+                RescoreCalibration.MAX_POINTS, _threads, out int measured);
+            if (double.IsNaN(width))
+            {
+                _log(QuasarResources.RawScan_No_peak_width);
+                return 0.0;
+            }
+            _log(string.Format(QuasarResources.RawScan_Peak_width_measured, width, measured, width / 2));
+            return width / 2;
         }
 
         /// <summary>The output stem: the pseudo-spectrum mzML path without its .quasar.mzML (or extension).</summary>
@@ -484,10 +682,11 @@ namespace pwiz.Quasar.Rescoring
         private void Lap(Stopwatch clock, string step)
         {
             _timings.Add((step, clock.Elapsed.TotalSeconds));
+            double stepPeak = _memory != null ? _memory.TakePeak() : 0.0;
             using (var process = Process.GetCurrentProcess())
             {
-                _log(string.Format(QuasarResources.Rescore_Step__0___1_F1__s__working_set__2_F1__GB__peak__3_F1__GB, step,
-                    clock.Elapsed.TotalSeconds, process.WorkingSet64 / 1e9, process.PeakWorkingSet64 / 1e9));
+                _log(string.Format(QuasarResources.Rescore_Step, step, clock.Elapsed.TotalSeconds, process.WorkingSet64 / 1e9,
+                    Math.Max(stepPeak, process.WorkingSet64) / 1e9, process.PeakWorkingSet64 / 1e9));
             }
             clock.Restart();
         }
@@ -500,6 +699,52 @@ namespace pwiz.Quasar.Rescoring
         private static string F(double value)
         {
             return value.ToString(@"R", CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>
+    /// The highest working set of the process since the last <see cref="TakePeak"/>, sampled
+    /// every <see cref="SAMPLE_MS"/> ms, so each rescoring step reports its own peak.
+    /// </summary>
+    internal sealed class StepMemory : IDisposable
+    {
+        private const int SAMPLE_MS = 200;
+
+        private readonly Timer _timer;
+        private readonly Process _process = Process.GetCurrentProcess();
+        private readonly object _lock = new object();
+        private long _peak;
+
+        public StepMemory()
+        {
+            _timer = new Timer(_ => Sample(), null, 0, SAMPLE_MS);
+        }
+
+        /// <summary>The peak (bytes) since the last call, and starts the next step's.</summary>
+        public double TakePeak()
+        {
+            Sample();
+            lock (_lock)
+            {
+                long peak = _peak;
+                _peak = 0;
+                return peak;
+            }
+        }
+
+        public void Dispose()
+        {
+            _timer.Dispose();
+            _process.Dispose();
+        }
+
+        private void Sample()
+        {
+            lock (_lock)
+            {
+                _process.Refresh();
+                _peak = Math.Max(_peak, _process.WorkingSet64);
+            }
         }
     }
 

@@ -96,6 +96,7 @@ namespace pwiz.Quasar.Search
                     case @"max_peaks": settings.MaxPeaks = SageJson.ReadCount(value, key); break;
                     case @"max_fragment_charge": settings.MaxFragmentCharge = SageJson.ReadInteger(value, key, 0, byte.MaxValue); break;
                     case @"min_matched_peaks": settings.MinMatchedPeaks = SageJson.ReadInteger(value, key, 0, ushort.MaxValue); break;
+                    case @"min_preliminary_matched": settings.MinPreliminaryMatched = SageJson.ReadInteger(value, key, 0, ushort.MaxValue); break;
                     case @"precursor_charge":
                     {
                         var (low, high) = ReadPair(value, key, 0, byte.MaxValue);
@@ -172,6 +173,12 @@ namespace pwiz.Quasar.Search
 
         public int? MaxFragmentCharge { get; set; }
         public int MinMatchedPeaks { get; set; }
+
+        /// <summary>
+        /// The fragments a preliminary hit must match in the index to be fully scored (0: no
+        /// minimum, as Sage). With a y-only index this counts y ions only.
+        /// </summary>
+        public int? MinPreliminaryMatched { get; set; }
         public int MinPrecursorCharge { get; set; }
         public int MaxPrecursorCharge { get; set; }
         public bool OverridePrecursorCharge { get; set; }
@@ -197,6 +204,7 @@ namespace pwiz.Quasar.Search
                 PrecursorTol = PrecursorTol,
                 FragmentTol = FragmentTol,
                 MinMatchedPeaks = MinMatchedPeaks,
+                MinPreliminaryMatched = MinPreliminaryMatched ?? 0,
                 MinIsotopeErr = MinIsotopeError,
                 MaxIsotopeErr = MaxIsotopeError,
                 MinPrecursorCharge = MinPrecursorCharge,

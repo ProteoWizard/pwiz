@@ -125,6 +125,13 @@ namespace pwiz.Quasar.Search
         public double DeltaBest { get; set; }
 
         public int MatchedPeaks { get; set; }
+
+        /// <summary>
+        /// The fragments the fragment index matched in the preliminary search: the rank that picks
+        /// the preliminary hits given a full score.
+        /// </summary>
+        public int PreliminaryMatched { get; set; }
+
         public int LongestB { get; set; }
         public int LongestY { get; set; }
         public float LongestYPct { get; set; }
@@ -173,6 +180,9 @@ namespace pwiz.Quasar.Search
 
         /// <summary>The fewest matched b and y peaks a reported PSM must have.</summary>
         public int MinMatchedPeaks { get; set; }
+
+        /// <summary>The index matches a preliminary hit needs to be kept for full scoring; 0 keeps every hit.</summary>
+        public int MinPreliminaryMatched { get; set; }
 
         /// <summary>The lowest precursor isotope error (e.g. -1).</summary>
         public int MinIsotopeErr { get; set; }
@@ -267,6 +277,28 @@ namespace pwiz.Quasar.Search
         {
             CheckMs2(query);
             return ScoreTop(query, int.MaxValue);
+        }
+
+        /// <summary>
+        /// The preliminary hits of a spectrum without full scoring: each candidate's peptide,
+        /// precursor charge and fragments matched in the index, the top <see cref="MaxPreliminaryHits"/>
+        /// (or the default trim) as <see cref="ScoreAllCandidates"/> would score them. With
+        /// <see cref="AllPrecursors"/>, each precursor's in turn.
+        /// </summary>
+        public List<PreliminaryHit> PreliminaryCandidates(ProcessedSpectrum query)
+        {
+            CheckMs2(query);
+            var result = new List<PreliminaryHit>();
+            foreach (int index in SearchedPrecursors(query))
+            {
+                using var hits = ComputeInitialHits(query, query.Precursors[index]);
+                foreach (var pre in hits.Preliminary)
+                {
+                    if (pre.Peptide != PreScore.NO_PEPTIDE)
+                        result.Add(new PreliminaryHit(pre.Peptide, pre.PrecursorCharge, pre.Matched));
+                }
+            }
+            return result;
         }
 
         /// <summary>
@@ -436,6 +468,16 @@ namespace pwiz.Quasar.Search
                 : Math.Clamp(50, Math.Min(ReportPsms * 2, count), count);
             Heap.BoundedMinHeapify(hits.Preliminary, k, PreScoreComparer.INSTANCE);
             hits.Truncate(k);
+            if (MinPreliminaryMatched > 0)
+            {
+                // Too few index matches: not a candidate (skipped as an empty slot is).
+                var preliminary = hits.Preliminary;
+                for (int i = 0; i < preliminary.Length; i++)
+                {
+                    if (preliminary[i].Matched < MinPreliminaryMatched)
+                        preliminary[i] = PreScore.EMPTY;
+                }
+            }
         }
 
         /// <summary>The preliminary score of each candidate: its number of matched fragments.</summary>
@@ -595,6 +637,7 @@ namespace pwiz.Quasar.Search
                     DeltaNext = score.Hyperscore - next,
                     DeltaBest = best - score.Hyperscore,
                     MatchedPeaks = k,
+                    PreliminaryMatched = score.PreliminaryMatched,
                     MatchedIntensityPct = 100.0f * (score.SummedB + score.SummedY) / query.TotalIonCurrent,
                     Poisson = double.IsFinite(log10Poisson) ? log10Poisson : double.NegativeInfinity,
                     LongestB = score.LongestB,
@@ -680,7 +723,8 @@ namespace pwiz.Quasar.Search
             {
                 Peptide = preScore.Peptide,
                 PrecursorCharge = preScore.PrecursorCharge,
-                IsotopeError = preScore.IsotopeError
+                IsotopeError = preScore.IsotopeError,
+                PreliminaryMatched = preScore.Matched
             };
             var peptide = Db[score.Peptide];
             int maxFragmentCharge = MaxFragmentChargeBound(MaxFragmentCharge, score.PrecursorCharge);
@@ -787,6 +831,7 @@ namespace pwiz.Quasar.Search
             public float MzDifference;
             public int PrecursorCharge;
             public int IsotopeError;
+            public int PreliminaryMatched;
         }
 
         /// <summary>A fully scored candidate, with its position before sorting.</summary>
@@ -891,6 +936,21 @@ namespace pwiz.Quasar.Search
     }
 
     /// <summary>The preliminary score of a candidate: its number of matched peaks. Ordered as Sage's (derived Ord).</summary>
+    /// <summary>A preliminary hit: a peptide at a precursor charge and the fragments it matched in the index.</summary>
+    public readonly struct PreliminaryHit
+    {
+        public PreliminaryHit(uint peptide, int charge, int matched)
+        {
+            Peptide = peptide;
+            Charge = charge;
+            Matched = matched;
+        }
+
+        public uint Peptide { get; }
+        public int Charge { get; }
+        public int Matched { get; }
+    }
+
     internal struct PreScore : IComparable<PreScore>
     {
         /// <summary>Sage's PeptideIx default: no peptide.</summary>

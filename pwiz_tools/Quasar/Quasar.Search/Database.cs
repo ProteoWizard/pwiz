@@ -85,6 +85,12 @@ namespace pwiz.Quasar.Search
         public float? PeptideMaxMass { get; set; }
         public List<Kind> IonKinds { get; set; }
 
+        /// <summary>
+        /// The ion series the fragment index holds, when they differ from <see cref="IonKinds"/>
+        /// (which full scoring always uses): y only, for example, on raw DIA scans.
+        /// </summary>
+        public List<Kind> IndexIonKinds { get; set; }
+
         /// <summary>Ions with a lower index are not indexed: 2 leaves out b1, b2, y1 and y2.</summary>
         public int? MinIonIndex { get; set; }
 
@@ -117,6 +123,7 @@ namespace pwiz.Quasar.Search
                 PeptideMinMass = PeptideMinMass ?? 500.0f,
                 PeptideMaxMass = PeptideMaxMass ?? 5000.0f,
                 IonKinds = IonKinds ?? new List<Kind> { Kind.b, Kind.y },
+                IndexIonKinds = IndexIonKinds ?? IonKinds ?? new List<Kind> { Kind.b, Kind.y },
                 MinIonIndex = MinIonIndex ?? 2,
                 DecoyTag = DecoyTag ?? @"rev_",
                 Enzyme = Enzyme ?? EnzymeBuilder.Default(),
@@ -209,6 +216,10 @@ namespace pwiz.Quasar.Search
         public float PeptideMinMass { get; set; }
         public float PeptideMaxMass { get; set; }
         public List<Kind> IonKinds { get; set; }
+
+        /// <summary>The ion series indexed (<see cref="IonKinds"/> unless the configuration's index_ion_kinds says otherwise).</summary>
+        public List<Kind> IndexIonKinds { get; set; }
+
         public int MinIonIndex { get; set; }
         public ResolvedModifications Modifications { get; set; }
         public int MaxVariableMods { get; set; }
@@ -289,7 +300,7 @@ namespace pwiz.Quasar.Search
         {
             var peptides = targetDecoys as Peptide[] ?? targetDecoys.ToArray();
             var registry = Modifications.Registry;
-            var fragments = FragmentGenerator.Generate(peptides, IonKinds.ToArray(), registry, MinIonIndex);
+            var fragments = FragmentGenerator.Generate(peptides, (IndexIonKinds ?? IonKinds).ToArray(), registry, MinIonIndex);
 
             int bucketSize = BucketSize;
             int bucketCount = (int)((fragments.LongLength + bucketSize - 1) / bucketSize);

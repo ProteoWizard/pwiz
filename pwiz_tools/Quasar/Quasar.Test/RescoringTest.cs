@@ -214,15 +214,17 @@ namespace pwiz.Quasar.Test
         /// <summary>
         /// Osprey's coelution scoring at caller-supplied bounds on a synthetic window: the entry's
         /// fragments elute strongly at 10 min and weakly at 12 min; with its bounds on the weaker
-        /// peak it is scored there, target and decoy at the same bounds.
+        /// peak it is scored there, target and decoy at the same bounds. Without bounds (raw-scan
+        /// mode with --rescore-peaks osprey) Osprey detects the peaks in the RT window around the
+        /// predicted RT itself and picks the stronger one, at 10 min.
         /// </summary>
         [TestMethod]
         public void TestRescoringScoresAtTheGivenBounds()
         {
             var form = Form(@"ELVISLIVESK", 2);
             var decoyForm = form.Reverse();
-            var target = Entry(form, 1, false, @"P1");
-            var decoy = Entry(decoyForm, 1 | LibraryEntry.DECOY_ID_BIT, true, CandidateRescoring.DECOY_PREFIX + @"P1");
+            var target = Entry(form, 1, false, @"P1", 11.0);
+            var decoy = Entry(decoyForm, 1 | LibraryEntry.DECOY_ID_BIT, true, CandidateRescoring.DECOY_PREFIX + @"P1", 11.0);
             double center = Math.Round(target.PrecursorMz);
             var scans = new List<SpectrumData>();
             for (int i = 0; i < 400; i++)
@@ -251,6 +253,37 @@ namespace pwiz.Quasar.Test
         }
 
         /// <summary>
+        /// Without bounds (raw-scan mode with --rescore-peaks osprey), Osprey detects the peaks in the
+        /// RT window around the predicted RT itself and scores the one it picks: here the entry's
+        /// fragments elute strongly at 10 min and weakly at 12 min, both inside the uncalibrated
+        /// window (Osprey's fallback tolerance around 11 min), and the strong peak is chosen.
+        /// </summary>
+        [TestMethod]
+        public void TestRescoringOspreyPicksThePeak()
+        {
+            var form = Form(@"ELVISLIVESK", 2);
+            var target = Entry(form, 1, false, @"P1", 11.0);
+            var decoy = Entry(form.Reverse(), 1 | LibraryEntry.DECOY_ID_BIT, true, CandidateRescoring.DECOY_PREFIX + @"P1", 11.0);
+            double center = Math.Round(target.PrecursorMz);
+            var scans = new List<SpectrumData>();
+            for (int i = 0; i < 600; i++)
+            {
+                double rt = 8.0 + i * 0.01;
+                double signal = 1e5 * Math.Exp(-Math.Pow((rt - 10.0) / 0.05, 2)) + 2e4 * Math.Exp(-Math.Pow((rt - 12.0) / 0.05, 2));
+                var peaks = target.Fragments.Select(f => (f.Mz, signal * f.RelativeIntensity + 10.0)).OrderBy(p => p.Mz).ToList();
+                scans.Add(Scan(i, rt, center, peaks));
+            }
+            var run = new RunData(@"synthetic.mzML", null, new List<SpectrumData>(),
+                new[] { new WindowScans(0, center, 10.0, 10.0, scans) });
+            var rescoring = new CandidateRescoring(new RescoreSettings(), 2, _ => { });
+            var picked = rescoring.Score(new List<LibraryEntry> { target, decoy }, null, new ResidentSpectra(run),
+                RescoreCalibration.Uncalibrated(), CandidateRescoring.OspreyConfiguration(2), @"synthetic");
+            var pickedTarget = picked.Single(e => !e.IsDecoy);
+            Assert.AreEqual(10.0, pickedTarget.ApexRt, 0.011);
+            Assert.IsTrue(pickedTarget.StartRt < 10.0 && pickedTarget.EndRt > 10.0);
+        }
+
+        /// <summary>
         /// The synthetic run through Quasar with rescoring: each of its peptides is scored, at its
         /// own cluster. Each window holds its peptide's doubly charged precursor.
         /// </summary>
@@ -259,11 +292,7 @@ namespace pwiz.Quasar.Test
         {
             using (var folder = new FileIoTempDir())
             {
-                var synthetic = new PipelineSyntheticRun(false, new[] { 463.0, 488.0, 508.0 }, 60,
-                    new PipelineSyntheticRun.Peptide(@"AEFVEVTK", 0, 10.40, @"y4", @"y5", @"y6", @"y7", @"b6", @"b7", @"y7++", @"y6++"),
-                    new PipelineSyntheticRun.Peptide(@"YLYEIAR", 0, 10.50, @"y4", @"y5", @"y6", @"b4", @"b5", @"b6", @"y6++", @"y5++"),
-                    new PipelineSyntheticRun.Peptide(@"DLGEEHFK", 1, 10.45, @"y4", @"y5", @"y6", @"y7", @"b5", @"b6", @"y7++", @"y6++"),
-                    new PipelineSyntheticRun.Peptide(@"QTALVELLK", 2, 10.70, @"y4", @"y5", @"y6", @"y7", @"y8", @"b5", @"b6", @"b7", @"y8++", @"y7++"));
+                var synthetic = SyntheticRun();
                 string input = folder.File(@"synthetic.mzML");
                 synthetic.Write(input);
                 string fasta = folder.File(@"synthetic.fasta");
@@ -300,12 +329,24 @@ namespace pwiz.Quasar.Test
             }
         }
 
-        private static string SearchConfig(string fasta)
+        /// <summary>Four peptides in three windows, each its doubly charged precursor eluting in its window.</summary>
+        internal static PipelineSyntheticRun SyntheticRun()
+        {
+            return new PipelineSyntheticRun(false, new[] { 463.0, 488.0, 508.0 }, 60,
+                new PipelineSyntheticRun.Peptide(@"AEFVEVTK", 0, 10.40, @"y4", @"y5", @"y6", @"y7", @"b6", @"b7", @"y7++", @"y6++"),
+                new PipelineSyntheticRun.Peptide(@"YLYEIAR", 0, 10.50, @"y4", @"y5", @"y6", @"b4", @"b5", @"b6", @"y6++", @"y5++"),
+                new PipelineSyntheticRun.Peptide(@"DLGEEHFK", 1, 10.45, @"y4", @"y5", @"y6", @"y7", @"b5", @"b6", @"y7++", @"y6++"),
+                new PipelineSyntheticRun.Peptide(@"QTALVELLK", 2, 10.70, @"y4", @"y5", @"y6", @"y7", @"y8", @"b5", @"b6", @"b7", @"y8++", @"y7++"));
+        }
+
+        /// <summary>A tryptic search of <paramref name="fasta"/>; with <paramref name="prefilter"/>, its database through the prefilter a protein at a time.</summary>
+        internal static string SearchConfig(string fasta, bool prefilter = false)
         {
             return @"{ ""database"": { ""bucket_size"": 8192, ""enzyme"": { ""missed_cleavages"": 0, ""min_len"": 7, ""max_len"": 30, " +
                    @"""cleave_at"": ""KR"", ""restrict"": ""P"", ""c_terminal"": true }, ""peptide_min_mass"": 500.0, ""peptide_max_mass"": 5000.0, " +
                    @"""ion_kinds"": [""b"", ""y""], ""min_ion_index"": 2, ""static_mods"": {}, ""variable_mods"": {}, ""decoy_tag"": ""rev_"", " +
-                   @"""generate_decoys"": true, ""fasta"": """ + fasta.Replace(@"\", @"/") + @""" }, " +
+                   @"""generate_decoys"": true, ""fasta"": """ + fasta.Replace(@"\", @"/") + @"""" +
+                   (prefilter ? @", ""prefilter"": true, ""prefilter_chunk_size"": 1" : string.Empty) + @" }, " +
                    @"""precursor_tol"": { ""da"": [-1.6, 1.6] }, ""fragment_tol"": { ""ppm"": [-10.0, 10.0] }, ""precursor_charge"": [2, 3], " +
                    @"""isotope_errors"": [0, 0], ""deisotope"": false, ""chimera"": true, ""wide_window"": true, ""min_peaks"": 3, " +
                    @"""max_peaks"": 500, ""min_matched_peaks"": 3, ""max_fragment_charge"": 1, ""report_psms"": 10 }";
@@ -325,7 +366,7 @@ namespace pwiz.Quasar.Test
         }
 
         /// <summary>A library entry with the form's singly charged b and y ions (from b2 and y2), equal intensities, and an RT from its residues.</summary>
-        private static LibraryEntry Entry(PeptideForm form, uint id, bool decoy, string proteins)
+        private static LibraryEntry Entry(PeptideForm form, uint id, bool decoy, string proteins, double? rt = null)
         {
             var residueMasses = form.Sequence.Select((c, i) => RESIDUE_MASSES[c] + form.ModMasses[i]).ToArray();
             double neutral = residueMasses.Sum() + WATER;
@@ -338,7 +379,7 @@ namespace pwiz.Quasar.Test
                 fragments.Add(Fragment(y, IonType.Y, k, 1.0f));
             }
             return new LibraryEntry(id, form.Sequence, form.ModifiedSequence(), (byte)form.Charge,
-                (neutral + form.Charge * PROTON) / form.Charge, form.Sequence.Sum(c => c % 7))
+                (neutral + form.Charge * PROTON) / form.Charge, rt ?? form.Sequence.Sum(c => c % 7))
             {
                 Modifications = form.ToOspreyModifications(),
                 Fragments = fragments.OrderBy(f => f.Mz).ToArray(),
@@ -367,7 +408,7 @@ namespace pwiz.Quasar.Test
         }
 
         /// <summary>A predictor computing each form's b and y ions, recording what it is asked for.</summary>
-        private sealed class FakePredictor : IPrecursorPredictor
+        internal sealed class FakePredictor : IPrecursorPredictor
         {
             public List<string> Requested { get; } = new List<string>();
 

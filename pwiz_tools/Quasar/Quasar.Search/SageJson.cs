@@ -54,6 +54,7 @@ namespace pwiz.Quasar.Search
                     case @"peptide_min_mass": builder.PeptideMinMass = ReadFloat(value, property.Name); break;
                     case @"peptide_max_mass": builder.PeptideMaxMass = ReadFloat(value, property.Name); break;
                     case @"ion_kinds": builder.IonKinds = ReadArray(value, property.Name).Select(ReadKind).ToList(); break;
+                    case @"index_ion_kinds": builder.IndexIonKinds = ReadArray(value, property.Name).Select(ReadKind).ToList(); break;
                     case @"min_ion_index": builder.MinIonIndex = ReadCount(value, property.Name); break;
                     case @"static_mods": builder.StaticMods = ReadStaticMods(value); break;
                     case @"variable_mods": builder.VariableMods = ReadVariableMods(value); break;
@@ -234,7 +235,7 @@ namespace pwiz.Quasar.Search
             }
 
             var enzyme = parameters.Enzyme;
-            return new JsonObject
+            var json = new JsonObject
             {
                 [@"bucket_size"] = parameters.BucketSize,
                 [@"enzyme"] = new JsonObject
@@ -262,6 +263,9 @@ namespace pwiz.Quasar.Search
                 [@"prefilter"] = parameters.Prefilter,
                 [@"prefilter_low_memory"] = parameters.PrefilterLowMemory
             };
+            if (parameters.IndexIonKinds != null && !parameters.IndexIonKinds.SequenceEqual(parameters.IonKinds))
+                json[@"index_ion_kinds"] = new JsonArray(parameters.IndexIonKinds.Select(k => (JsonNode)k.ToString()).ToArray());
+            return json;
         }
 
         internal static float ReadFloat(JsonElement element, string key)
