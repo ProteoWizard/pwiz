@@ -193,6 +193,11 @@ namespace pwiz.Quasar
 
         public void Run()
         {
+            if (_settings.Rescore?.LibraryFromPairs != null)
+            {
+                new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message)).BuildLibrary(_settings.OutputPath);
+                return;
+            }
             if (_settings.Rescore != null && _settings.Rescore.RawScans)
             {
                 RunRawScans();

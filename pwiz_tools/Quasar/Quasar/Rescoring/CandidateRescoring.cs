@@ -134,6 +134,19 @@ namespace pwiz.Quasar.Rescoring
         public const int DEFAULT_PERSIST_REQUIRED = 2;
         public const int DEFAULT_PERSIST_SPAN = 3;
 
+        /// <summary>
+        /// Raw-scan mode: write the selected target-decoy pairs to this TSV and stop before prediction
+        /// (the spectrum-centric step of a multi-run search, whose pairs are merged by
+        /// <see cref="LibraryFromPairs"/>).
+        /// </summary>
+        public string PairsOutPath { get; set; }
+
+        /// <summary>
+        /// Pair TSVs (<see cref="PairsOutPath"/>) to merge into one predicted library of targets and
+        /// paired decoys, written to the pipeline's output path, for an Osprey search of every run.
+        /// </summary>
+        public IReadOnlyList<string> LibraryFromPairs { get; set; }
+
         /// <summary>Raw-scan diagnostic: write every scan's preliminary hits with this path prefix and stop.</summary>
         public string DumpPrefix { get; set; }
 
@@ -271,6 +284,12 @@ namespace pwiz.Quasar.Rescoring
                 search = null;
                 Lap(clock, @"runs and selection");
                 LogSelection(counts);
+                if (_settings.PairsOutPath != null)
+                {
+                    WritePairs(_settings.PairsOutPath, pairs);
+                    _log(string.Format(QuasarResources.Rescore_Pairs_written, pairs.Count, _settings.PairsOutPath));
+                    return;
+                }
                 RescorePairs(pairs, run, outputPath, true, total, clock);
             }
         }
@@ -309,6 +328,107 @@ namespace pwiz.Quasar.Rescoring
                     new[] { new CandidateHit(runs[i].Hyperscore, i, runs[i].Decoy) });
             }
             return selector.Select(i => runs[i].Bounds, collisions, out counts);
+        }
+
+        /// <summary>One pair per line: target sequence, target modification masses, charge, decoy sequence, decoy modification masses, proteins.</summary>
+        internal static void WritePairs(string path, IEnumerable<RescorePair> pairs)
+        {
+            using (var writer = new StreamWriter(path, false, new UTF8Encoding(false), 1 << 20))
+            {
+                writer.WriteLine(string.Join(TAB, @"target", @"target_mods", @"charge", @"decoy", @"decoy_mods", @"proteins"));
+                foreach (var pair in pairs)
+                {
+                    writer.WriteLine(string.Join(TAB, pair.Target.Sequence, Masses(pair.Target.ModMasses),
+                        pair.Target.Charge.ToString(CultureInfo.InvariantCulture), pair.Decoy.Sequence, Masses(pair.Decoy.ModMasses),
+                        string.Join(@";", pair.Proteins)));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The pairs of every file, merged by target form: a target found in several runs is one
+        /// pair, with the union of its proteins, in first-seen order.
+        /// </summary>
+        internal static List<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> ReadPairs(IEnumerable<string> paths)
+        {
+            var merged = new List<(PeptideForm Target, PeptideForm Decoy, List<string> Proteins)>();
+            var byTarget = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (string path in paths)
+            {
+                foreach (string line in File.ReadLines(path).Skip(1))
+                {
+                    var f = line.Split('\t');
+                    int charge = int.Parse(f[2], CultureInfo.InvariantCulture);
+                    var target = new PeptideForm(f[0], ParseMasses(f[1], f[0].Length), charge);
+                    var proteins = f[5].Length > 0 ? f[5].Split(';') : Array.Empty<string>();
+                    if (byTarget.TryGetValue(target.Key, out int index))
+                    {
+                        foreach (string protein in proteins)
+                        {
+                            if (!merged[index].Proteins.Contains(protein))
+                                merged[index].Proteins.Add(protein);
+                        }
+                        continue;
+                    }
+                    byTarget.Add(target.Key, merged.Count);
+                    merged.Add((target, new PeptideForm(f[3], ParseMasses(f[4], f[3].Length), charge), proteins.ToList()));
+                }
+            }
+            return merged.Select(m => (m.Target, m.Decoy, m.Proteins.ToArray())).ToList();
+        }
+
+        private static string Masses(double[] masses)
+        {
+            return string.Join(@",", masses.Select(m => m.ToString(@"R", CultureInfo.InvariantCulture)));
+        }
+
+        private static double[] ParseMasses(string text, int length)
+        {
+            var masses = text.Split(',').Select(m => double.Parse(m, CultureInfo.InvariantCulture)).ToArray();
+            if (masses.Length != length)
+                throw new InvalidDataException(string.Format(QuasarResources.Rescore_Pairs_bad_masses, masses.Length, length));
+            return masses;
+        }
+
+        /// <summary>
+        /// Merges the pair TSVs (<see cref="RescoreSettings.LibraryFromPairs"/>), predicts what the
+        /// cache does not hold, and writes the targets and their paired decoys as one Osprey library
+        /// (<c>DecoyPairs</c> table, decoys under <see cref="DECOY_PREFIX"/>, predicted RTs) to
+        /// <paramref name="libraryPath"/>: the library an Osprey search of every run uses, so a
+        /// peptide found in any run is searched in all of them.
+        /// </summary>
+        public void BuildLibrary(string libraryPath)
+        {
+            var clock = Stopwatch.StartNew();
+            var pairs = ReadPairs(_settings.LibraryFromPairs);
+            string cacheDirectory = _settings.CacheDirectory ??
+                                    Path.Combine(Path.GetDirectoryName(Path.GetFullPath(libraryPath)) ?? string.Empty, @"rescore-cache");
+            var predictor = _settings.Predictor ?? new OspreyCliPredictor(_settings.OspreyExe, _settings.ModelPath, _threads, _log);
+            var cache = new PredictionCache(cacheDirectory, predictor, _threads);
+            var requests = new List<PredictionRequest>(pairs.Count * 2);
+            foreach (var pair in pairs)
+            {
+                requests.Add(new PredictionRequest(pair.Target, string.Join(@";", pair.Proteins)));
+                requests.Add(new PredictionRequest(pair.Decoy, string.Join(@";", pair.Proteins.Select(p => DECOY_PREFIX + p))));
+            }
+            var predicted = cache.Get(requests, false);
+            _log(string.Format(QuasarResources.Rescore_Prediction, cache.Reused, cache.Predicted, cache.Missing,
+                cache.ReadTime.TotalSeconds, cache.PredictTime.TotalSeconds, cache.WriteTime.TotalSeconds, cache.LibraryPath));
+            var library = new List<LibraryEntry>(pairs.Count * 2);
+            for (int p = 0; p < pairs.Count; p++)
+            {
+                if (!predicted.TryGetValue(pairs[p].Target.Key, out var target) || !predicted.TryGetValue(pairs[p].Decoy.Key, out var decoy))
+                    continue;
+                uint baseId = (uint)(p + 1);
+                library.Add(Entry(target.Entry, baseId, false, pairs[p].Proteins));
+                library.Add(Entry(decoy.Entry, baseId | LibraryEntry.DECOY_ID_BIT, true,
+                    pairs[p].Proteins.Select(x => DECOY_PREFIX + x).ToArray()));
+            }
+            if (File.Exists(libraryPath))
+                File.Delete(libraryPath);
+            LibraryBlibWriter.Write(libraryPath, library, @"quasar-candidates", _threads, new[] { DECOY_PREFIX });
+            _log(string.Format(QuasarResources.Rescore_Library_written, _settings.LibraryFromPairs.Count, pairs.Count, library.Count / 2,
+                libraryPath, clock.Elapsed.TotalSeconds));
         }
 
         private SearchSettings ReadSearchSettings()

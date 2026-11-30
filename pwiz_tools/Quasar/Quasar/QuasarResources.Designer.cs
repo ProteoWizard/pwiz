@@ -445,6 +445,33 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Rescoring: wrote {0} pairs to {1}; stopping before prediction.
+        /// </summary>
+        public static string Rescore_Pairs_written {
+            get {
+                return ResourceManager.GetString("Rescore_Pairs_written", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} modification masses for {1} residues.
+        /// </summary>
+        public static string Rescore_Pairs_bad_masses {
+            get {
+                return ResourceManager.GetString("Rescore_Pairs_bad_masses", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s).
+        /// </summary>
+        public static string Rescore_Library_written {
+            get {
+                return ResourceManager.GetString("Rescore_Library_written", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Raw-scan prefilter chunk {0}: {1} proteins, {2} peptide forms; {3} forms among the scans' best candidates so far ({4:F1} s).
         /// </summary>
         public static string RawScan_Prefilter_chunk {

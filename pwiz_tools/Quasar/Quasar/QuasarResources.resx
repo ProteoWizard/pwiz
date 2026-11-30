@@ -234,6 +234,10 @@ to max_peaks. For a fully tryptic digest the index holds y ions only (y3 and up)
 them to be fully scored, unless the configuration sets index_ion_kinds or min_preliminary_matched.
 --rescore-peaks osprey (the default) has Osprey detect and pick each entry's peak (median CWT in the
 calibrated RT window around its predicted RT); run scores each pair at its run of scans instead.
+--rescore-pairs-out pairs.tsv writes a run's selected target-decoy pairs and stops before prediction;
+--rescore-library-from a.tsv,b.tsv,... with -o library.blib (and no -i) merges such pair files by
+target, predicts what the cache lacks and writes one Osprey library with its decoys, for an Osprey
+search of every run.
 --rescore-dump-preliminary prefix (diagnostic) writes every scan's preliminary hits, without full
 scoring, to prefix.hits.bin, .scans.tsv and .forms.tsv and stops. --search cluster (the default)
 rescores the pseudo-spectra.</value>
@@ -297,6 +301,15 @@ rescores the pseudo-spectra.</value>
   </data>
   <data name="RawScan_Tryptic_index_defaults" xml:space="preserve">
     <value>Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change)</value>
+  </data>
+  <data name="Rescore_Pairs_written" xml:space="preserve">
+    <value>Rescoring: wrote {0} pairs to {1}; stopping before prediction</value>
+  </data>
+  <data name="Rescore_Pairs_bad_masses" xml:space="preserve">
+    <value>{0} modification masses for {1} residues</value>
+  </data>
+  <data name="Rescore_Library_written" xml:space="preserve">
+    <value>Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s)</value>
   </data>
   <data name="RawScan_Search" xml:space="preserve">
     <value>Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s)</value>

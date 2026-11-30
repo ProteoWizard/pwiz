@@ -20,6 +20,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -209,6 +210,54 @@ namespace pwiz.Quasar.Test
                 again.Compact();
                 Assert.AreEqual(6, PredictionCache.ReadIonMobility(cache.LibraryPath).Count);
             }
+        }
+
+        /// <summary>
+        /// The multi-run library: each run's pairs written to a TSV and read back, merged by target
+        /// (a target in two runs is one pair with both proteins), then predicted and written as one
+        /// Osprey library holding every target and its decoy, the decoys under the decoy prefix.
+        /// </summary>
+        [TestMethod]
+        public void TestRescoringLibraryFromPairs()
+        {
+            using (var folder = new FileIoTempDir())
+            {
+                var shared = Form(@"ELVISLIVESK", 2, (3, 15.9949));
+                var only = Form(@"PEPTIDEK", 2);
+                string first = folder.File(@"run1.pairs.tsv");
+                string second = folder.File(@"run2.pairs.tsv");
+                CandidateRescoring.WritePairs(first, new[] { Pair(shared, @"P1"), Pair(only, @"P2") });
+                CandidateRescoring.WritePairs(second, new[] { Pair(shared, @"P3") });
+                var merged = CandidateRescoring.ReadPairs(new[] { first, second });
+                Assert.AreEqual(2, merged.Count);
+                Assert.AreEqual(shared.Key, merged[0].Target.Key);
+                Assert.AreEqual(shared.Reverse().Key, merged[0].Decoy.Key);
+                CollectionAssert.AreEqual(new[] { @"P1", @"P3" }, merged[0].Proteins);
+
+                string library = folder.File(@"union.blib");
+                var predictor = new FakePredictor();
+                var settings = new RescoreSettings { LibraryFromPairs = new[] { first, second }, CacheDirectory = folder.File(@"cache"), Predictor = predictor };
+                new CandidateRescoring(settings, 2, _ => { }).BuildLibrary(library);
+                Assert.AreEqual(4, predictor.Requested.Count);
+                using (var connection = new SQLiteConnection(@"Data Source=" + library))
+                {
+                    connection.Open();
+                    Assert.AreEqual(4L, Scalar(connection, @"SELECT COUNT(*) FROM RefSpectra"));
+                    Assert.AreEqual(2L, Scalar(connection, @"SELECT COUNT(DISTINCT r.id) FROM RefSpectra r JOIN RefSpectraProteins rp ON rp.RefSpectraId = r.id " +
+                                                           @"JOIN Proteins p ON p.id = rp.ProteinId WHERE p.accession LIKE '" + CandidateRescoring.DECOY_PREFIX + @"%'"));
+                }
+            }
+        }
+
+        private static RescorePair Pair(PeptideForm target, string protein)
+        {
+            return new RescorePair(target, target.Reverse(), new[] { protein }, true, false, Array.Empty<CandidateHit>(), Array.Empty<CandidateBounds>());
+        }
+
+        private static long Scalar(SQLiteConnection connection, string sql)
+        {
+            using (var command = new SQLiteCommand(sql, connection))
+                return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
         }
 
         /// <summary>

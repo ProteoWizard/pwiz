@@ -78,6 +78,8 @@ namespace pwiz.Quasar
         internal const string ARG_RESCORE_PERSISTENT_PEAKS = @"--rescore-persistent-peaks";
         internal const string ARG_RESCORE_DUMP_PRELIMINARY = @"--rescore-dump-preliminary";
         internal const string ARG_RESCORE_PEAKS = @"--rescore-peaks";
+        internal const string ARG_RESCORE_PAIRS_OUT = @"--rescore-pairs-out";
+        internal const string ARG_RESCORE_LIBRARY_FROM = @"--rescore-library-from";
         internal const string PEAKS_OSPREY = @"osprey";
         internal const string PEAKS_RUN = @"run";
         internal const string SEARCH_RAW = @"raw";
@@ -106,7 +108,7 @@ namespace pwiz.Quasar
             ARG_RESCORE_FASTA, ARG_RESCORE_MODEL, ARG_RESCORE_OSPREY, ARG_RESCORE_CACHE, ARG_RESCORE_CACHE_SEED,
             ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K, ARG_SEARCH, ARG_RESCORE_MAX_HITS, ARG_RESCORE_FILTER_Q,
             ARG_RESCORE_PEAK_WIDTH, ARG_RESCORE_PERSISTENT_PEAKS, ARG_RESCORE_DUMP_PRELIMINARY,
-            ARG_RESCORE_PEAKS
+            ARG_RESCORE_PEAKS, ARG_RESCORE_PAIRS_OUT, ARG_RESCORE_LIBRARY_FROM
         };
 
         public static int Main(string[] args)
@@ -335,6 +337,15 @@ namespace pwiz.Quasar
                         rescore.PersistRequired = required;
                         rescore.PersistSpan = span;
                         break;
+                    case ARG_RESCORE_PAIRS_OUT:
+                        valid = value.Length > 0;
+                        rescore.PairsOutPath = value;
+                        break;
+                    case ARG_RESCORE_LIBRARY_FROM:
+                        // Comma-separated pair TSVs; with -o the library to write, and no -i.
+                        rescore.LibraryFromPairs = Array.FindAll(value.Split(','), p => p.Length > 0);
+                        valid = rescore.LibraryFromPairs.Count > 0;
+                        break;
                     case ARG_RESCORE_PEAKS:
                         valid = value == PEAKS_OSPREY || value == PEAKS_RUN;
                         rescore.OspreyPeaks = value == PEAKS_OSPREY;
@@ -350,6 +361,23 @@ namespace pwiz.Quasar
                     error.WriteLine(QuasarResources.Program_Invalid_value_for__0____1_, arg, value);
                     return null;
                 }
+            }
+
+            // Building a library from pair files reads no run: it needs only -o and the predictor.
+            if (rescore.LibraryFromPairs != null)
+            {
+                if (string.IsNullOrEmpty(settings.OutputPath))
+                {
+                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OUTPUT);
+                    return null;
+                }
+                if (rescore.ModelPath == null || rescore.OspreyExe == null)
+                {
+                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, rescore.ModelPath == null ? ARG_RESCORE_MODEL : ARG_RESCORE_OSPREY);
+                    return null;
+                }
+                settings.Rescore = rescore;
+                return settings;
             }
 
             if (string.IsNullOrEmpty(settings.InputPath))
