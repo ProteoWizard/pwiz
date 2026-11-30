@@ -105,7 +105,7 @@ namespace pwiz.Skyline.Model.Results
         /// data (a partial cache .raw.skyd, an archive, a converted copy) is ever read. A source that is a
         /// file is read together with the .wiff.scan file beside a Sciex .wiff. A source that is a
         /// directory is read only when it is a Waters .raw or an Agilent or Bruker .d; any other directory
-        /// gets no prefetch. Of the files found, the largest are kept.
+        /// gets no prefetch, nor does a Mobilion .mbi. Of the files found, the largest are kept.
         /// </summary>
         /// <param name="dataPath">The data source</param>
         /// <param name="centroidedMs1">Whether vendor centroided MS1 spectra are read, or null if MS1 spectra are not read</param>
@@ -114,6 +114,14 @@ namespace pwiz.Skyline.Model.Results
         {
             IEnumerable<FileInfo> candidates;
             string extension = Path.GetExtension(dataPath);
+            // A Mobilion .mbi is an HDF5 file, which does not benefit. Opening it walks HDF5's internal
+            // index and reads the data in small pieces (a 107 MB file took about 41,000 reads averaging 2.5 KB),
+            // and the open costs as much time as reading all the spectra afterward. The prefetch starts only
+            // after the reader has opened the file, so that a reader that does not share its files simply
+            // gets no prefetch, which leaves it too late to help here: measured on a hard drive, an NVMe drive
+            // and a network share, it saved nothing while reading every file a second time.
+            if (IsExtension(extension, DataSourceUtil.EXT_MOBILION_MBI))
+                return Array.Empty<string>();
             if (File.Exists(dataPath))
             {
                 var fileList = new List<FileInfo> { new FileInfo(dataPath) };

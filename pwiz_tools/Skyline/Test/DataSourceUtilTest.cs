@@ -60,6 +60,9 @@ namespace pwiz.SkylineTest
             CreateSizedFile(wiff + @".skyd", 8000);
             AssertPrefetchFiles(wiff, wiffScan, wiff);
 
+            // A Mobilion .mbi is read mostly while the reader opens it, so it gets no prefetch
+            AssertPrefetchFiles(CreateSizedFile(Path.Combine(root, @"Mobilion", @"Run.mbi"), 4000));
+
             // A .wiff2 keeps its own, even with a .wiff.scan of the same name beside it
             var wiff2 = CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff2"), 2000);
             CreateSizedFile(Path.Combine(root, @"Sciex2", @"Sample.wiff.scan"), 4000);
