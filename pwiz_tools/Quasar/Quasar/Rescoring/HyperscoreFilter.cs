@@ -21,67 +21,85 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using pwiz.Quasar.Search;
 
 namespace pwiz.Quasar.Rescoring
 {
     /// <summary>
     /// The candidate filter of the raw-scan mode: a target-decoy competition on the index-step
-    /// hyperscore over every candidate PSM of the run, separately for each precursor charge. The q
-    /// at a score is the decoys over the targets scoring at or above it (ties share it), made
-    /// monotone (the lowest q at that score or below), so the PSMs with q at most the cut are
-    /// exactly those scoring at or above one threshold per charge, the same for targets and decoys.
-    /// Only the hyperscores are held (4 bytes and a label per PSM).
+    /// hyperscore over every candidate PSM of the run, separately for each precursor charge and
+    /// <see cref="Specificity"/> of peptide (one group per charge when the search does not split by
+    /// specificity, since every PSM is then added as fully specific). A decoy carries its target's
+    /// specificity, so each group is a fair competition of its own, and a fully specific peptide is
+    /// not held to the threshold the far more numerous semi-specific ones set. The q at a score is
+    /// the decoys over the targets scoring at or above it (ties share it), made monotone (the lowest
+    /// q at that score or below), so the PSMs with q at most the cut are exactly those scoring at or
+    /// above one threshold per group, the same for targets and decoys. Only the hyperscores are
+    /// held (4 bytes and a label per PSM).
     /// </summary>
     public sealed class HyperscoreFilter
     {
         /// <summary>The default q cut.</summary>
         public const double DEFAULT_Q = 0.7;
 
-        private readonly Dictionary<int, (List<float> Scores, List<bool> Decoys)> _byCharge =
-            new Dictionary<int, (List<float> Scores, List<bool> Decoys)>();
+        private readonly Dictionary<(int Charge, Specificity Specificity), (List<float> Scores, List<bool> Decoys)> _byGroup =
+            new Dictionary<(int Charge, Specificity Specificity), (List<float> Scores, List<bool> Decoys)>();
 
-        private Dictionary<int, float> _thresholds;
+        private Dictionary<(int Charge, Specificity Specificity), float> _thresholds;
 
-        /// <summary>Adds a PSM.</summary>
+        /// <summary>Adds a PSM of a fully specific peptide (or of a search not split by specificity).</summary>
         public void Add(int charge, float hyperscore, bool decoy)
         {
-            if (!_byCharge.TryGetValue(charge, out var list))
+            Add(charge, Specificity.full, hyperscore, decoy);
+        }
+
+        /// <summary>Adds a PSM of a peptide of <paramref name="specificity"/>.</summary>
+        public void Add(int charge, Specificity specificity, float hyperscore, bool decoy)
+        {
+            if (!_byGroup.TryGetValue((charge, specificity), out var list))
             {
                 list = (new List<float>(), new List<bool>());
-                _byCharge.Add(charge, list);
+                _byGroup.Add((charge, specificity), list);
             }
             list.Scores.Add(hyperscore);
             list.Decoys.Add(decoy);
         }
 
         /// <summary>
-        /// Works out each charge's threshold for <paramref name="q"/> and releases the scores;
-        /// <see cref="Summary"/> then tells what each charge keeps.
+        /// Works out each group's threshold for <paramref name="q"/> and releases the scores;
+        /// <see cref="Summary"/> then tells what each group keeps.
         /// </summary>
         public void Compute(double q)
         {
-            _thresholds = new Dictionary<int, float>();
+            _thresholds = new Dictionary<(int Charge, Specificity Specificity), float>();
             Summary = new List<ChargeSummary>();
-            foreach (var charge in _byCharge.Keys.OrderBy(z => z))
+            foreach (var group in _byGroup.Keys.OrderBy(g => g.Charge).ThenBy(g => g.Specificity))
             {
-                var (scores, decoys) = _byCharge[charge];
+                var (scores, decoys) = _byGroup[group];
                 var keys = scores.ToArray();
                 var labels = decoys.ToArray();
                 var summary = Compete(keys, labels, q);
-                summary.Charge = charge;
-                _thresholds[charge] = summary.Threshold;
+                summary.Charge = group.Charge;
+                summary.Specificity = group.Specificity;
+                _thresholds[group] = summary.Threshold;
                 Summary.Add(summary);
             }
-            _byCharge.Clear();
+            _byGroup.Clear();
         }
 
-        /// <summary>What each charge kept, after <see cref="Compute"/>.</summary>
+        /// <summary>What each group (charge, then specificity) kept, after <see cref="Compute"/>.</summary>
         public List<ChargeSummary> Summary { get; private set; }
 
-        /// <summary>True for a PSM of this charge and score that the filter keeps (after <see cref="Compute"/>).</summary>
+        /// <summary>True for a fully specific PSM of this charge and score that the filter keeps (after <see cref="Compute"/>).</summary>
         public bool Passes(int charge, float hyperscore)
         {
-            return _thresholds.TryGetValue(charge, out float threshold) && hyperscore >= threshold;
+            return Passes(charge, Specificity.full, hyperscore);
+        }
+
+        /// <summary>True for a PSM of this charge, specificity and score that the filter keeps (after <see cref="Compute"/>).</summary>
+        public bool Passes(int charge, Specificity specificity, float hyperscore)
+        {
+            return _thresholds.TryGetValue((charge, specificity), out float threshold) && hyperscore >= threshold;
         }
 
         /// <summary>
@@ -117,10 +135,11 @@ namespace pwiz.Quasar.Rescoring
             return summary;
         }
 
-        /// <summary>One charge's competition.</summary>
+        /// <summary>One group's competition: a charge and a specificity.</summary>
         public sealed class ChargeSummary
         {
             public int Charge { get; set; }
+            public Specificity Specificity { get; set; }
             public long Psms { get; set; }
             public long Decoys { get; set; }
             public long KeptTargets { get; set; }

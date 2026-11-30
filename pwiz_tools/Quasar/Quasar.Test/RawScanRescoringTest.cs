@@ -73,6 +73,23 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(filter.Passes(2, 20f) && filter.Passes(2, 25f) && !filter.Passes(2, 19.9f));
             Assert.IsFalse(filter.Passes(3, 50f));
             Assert.IsFalse(filter.Passes(4, 50f));
+
+            // Per specificity: semi-specific decoys at charge 2 leave the fully specific threshold
+            // where it was and keep nothing of their own group.
+            var split = new HyperscoreFilter();
+            for (int i = 0; i < scores.Length; i++)
+            {
+                split.Add(2, scores[i], decoys[i]);
+                split.Add(2, Search.Specificity.c_term_only, scores[i] + 1f, true);
+            }
+            split.Compute(0.5);
+            Assert.AreEqual(2, split.Summary.Count);
+            Assert.AreEqual(Search.Specificity.full, split.Summary[0].Specificity);
+            Assert.AreEqual(20f, split.Summary[0].Threshold);
+            Assert.AreEqual(Search.Specificity.c_term_only, split.Summary[1].Specificity);
+            Assert.IsTrue(split.Passes(2, Search.Specificity.full, 20f));
+            Assert.IsFalse(split.Passes(2, Search.Specificity.c_term_only, 60f));
+            Assert.IsFalse(split.Passes(2, Search.Specificity.n_term_only, 60f));
         }
 
         /// <summary>
@@ -188,6 +205,17 @@ namespace pwiz.Quasar.Test
                 Program.ARG_SEARCH, Program.SEARCH_RAW, Program.ARG_RESCORE_PERSISTENT_PEAKS, @"3/2" }, error));
             Assert.AreEqual(64, parsed.Rescore.MaxPreliminaryHits);
             Assert.AreEqual(0.5, parsed.Rescore.FilterQ);
+            Assert.IsNull(parsed.Rescore.SplitBySpecificity);
+            foreach (string value in new[] { Program.VALUE_ON, Program.VALUE_OFF })
+            {
+                var split = Program.ParseSettings(new[] { Program.ARG_INPUT, @"run.raw", Program.ARG_RESCORE, @"search.json",
+                    Program.ARG_RESCORE_MODEL, @"model.zip", Program.ARG_RESCORE_OSPREY, @"Osprey.exe",
+                    Program.ARG_SEARCH, Program.SEARCH_RAW, Program.ARG_RESCORE_SPECIFICITY_SPLIT, value }, error);
+                Assert.AreEqual(value == Program.VALUE_ON, split.Rescore.SplitBySpecificity);
+            }
+            Assert.IsNull(Program.ParseSettings(new[] { Program.ARG_INPUT, @"run.raw", Program.ARG_RESCORE, @"search.json",
+                Program.ARG_RESCORE_MODEL, @"model.zip", Program.ARG_RESCORE_OSPREY, @"Osprey.exe",
+                Program.ARG_SEARCH, Program.SEARCH_RAW, Program.ARG_RESCORE_SPECIFICITY_SPLIT, @"yes" }, error));
             Assert.AreEqual(0.2, parsed.Rescore.PeakWidth);
 
             foreach (bool prefilter in new[] { false, true })
@@ -276,6 +304,61 @@ namespace pwiz.Quasar.Test
                 Assert.IsTrue(results[0].SetEquals(results[1]),
                     string.Join(Environment.NewLine, results[0].Except(results[1]).Take(5)) + Environment.NewLine + @"--" + Environment.NewLine +
                     string.Join(Environment.NewLine, results[1].Except(results[0]).Take(5)));
+            }
+        }
+
+        /// <summary>
+        /// Split by specificity, a semi-specific search keeps at most its preliminary-hit cap of each
+        /// specificity per scan (TestPreliminaryHitsPerSpecificity shows a second class getting its
+        /// own slot; this synthetic run has fully specific candidates only), its filter groups carry
+        /// their specificity, and the chunked search still finds what the whole-database search
+        /// finds. Only a semi-specific digest is split by default.
+        /// </summary>
+        [TestMethod]
+        public void TestRawScanSpecificitySplit()
+        {
+            using (var folder = new FileIoTempDir())
+            {
+                var synthetic = RescoringTest.SyntheticRun();
+                string input = folder.File(@"synthetic.mzML");
+                synthetic.Write(input);
+                string fasta = folder.File(@"synthetic.fasta");
+                File.WriteAllText(fasta, ">sp|SYN1|SYN1_HUMAN\nMKAEFVEVTKYLYEIARDLGEEHFK\n>sp|SYN2|SYN2_HUMAN\nQTALVELLKGGGSSSWWWPPPK\n" +
+                                         ">sp|SYN3|SYN3_HUMAN\nMGGRAEFVEVTKQTALVELLK\n");
+                var run = IO.RunReader.Read(input);
+                const int cap = 1;
+                var results = new List<HashSet<string>>();
+                foreach (bool prefilter in new[] { false, true })
+                {
+                    string config = folder.File(prefilter ? @"chunked.json" : @"whole.json");
+                    File.WriteAllText(config, RescoringTest.SearchConfig(fasta, prefilter)
+                        .Replace(@"""c_terminal"": true", @"""c_terminal"": true, ""semi_enzymatic"": true"));
+                    var settings = Search.SearchSettings.Read(config);
+                    Assert.IsTrue(RawScanSearch.IsSemiSpecific(settings));
+                    var log = new StringWriter(CultureInfo.InvariantCulture);
+                    var search = new RawScanSearch(settings, 2, s => log.WriteLine(s))
+                    {
+                        FilterQ = 1.0, MaxPreliminaryHits = cap, SplitBySpecificity = true
+                    };
+                    var candidates = search.Run(run, folder.File(@"work"));
+                    Assert.AreNotEqual(0, candidates.Count, log.ToString());
+                    foreach (var scan in candidates.GroupBy(c => c.Spectrum))
+                    {
+                        foreach (var group in scan.GroupBy(c => search.Peptides[c.Peptide].Specificity))
+                            Assert.IsTrue(group.Count() <= cap, @"more than the cap of one specificity in a scan");
+                    }
+                    Assert.IsTrue(search.Filter.Summary.Any(g => g.Specificity == Search.Specificity.full));
+                    results.Add(new HashSet<string>(candidates.Select(c => string.Join(@"|", c.Spectrum,
+                        search.Peptides[c.Peptide].ToString(search.Modifications), search.Peptides[c.Peptide].Specificity, c.Charge,
+                        c.Decoy, c.Hyperscore.ToString(@"R", CultureInfo.InvariantCulture)))));
+                }
+                Assert.IsTrue(results[0].SetEquals(results[1]),
+                    string.Join(Environment.NewLine, results[0].Except(results[1]).Take(5)) + Environment.NewLine + @"--" + Environment.NewLine +
+                    string.Join(Environment.NewLine, results[1].Except(results[0]).Take(5)));
+
+                string tryptic = folder.File(@"tryptic.json");
+                File.WriteAllText(tryptic, RescoringTest.SearchConfig(fasta));
+                Assert.IsFalse(RawScanSearch.IsSemiSpecific(Search.SearchSettings.Read(tryptic)));
             }
         }
 

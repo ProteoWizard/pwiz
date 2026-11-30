@@ -118,6 +118,13 @@ namespace pwiz.Quasar.Rescoring
         public double FilterQ { get; set; } = HyperscoreFilter.DEFAULT_Q;
 
         /// <summary>
+        /// Raw-scan mode: give each peptide specificity its own preliminary hits per scan and its own
+        /// filter competition (<see cref="RawScanSearch.SplitBySpecificity"/>); null for on with a
+        /// semi-specific digest only.
+        /// </summary>
+        public bool? SplitBySpecificity { get; set; }
+
+        /// <summary>
         /// Raw-scan mode: Osprey finds and picks each entry's peak itself (median CWT peak detection
         /// in the calibrated RT window around its predicted RT, then Osprey's peak choice), as a
         /// normal Osprey search does, instead of scoring at the candidate's run of scans. This is
@@ -252,11 +259,14 @@ namespace pwiz.Quasar.Rescoring
                 {
                     MaxPreliminaryHits = _settings.MaxPreliminaryHits,
                     FilterQ = _settings.FilterQ,
+                    SplitBySpecificity = _settings.SplitBySpecificity ?? RawScanSearch.IsSemiSpecific(searchSettings),
                     PersistRequired = _settings.PersistRequired,
                     PersistSpan = _settings.PersistSpan,
                     DumpPrefix = _settings.DumpPrefix,
                     StepDone = step => Lap(clock, step)
                 };
+                if (search.SplitBySpecificity)
+                    _log(string.Format(QuasarResources.RawScan_Specificity_split, search.MaxPreliminaryHits));
                 string outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? string.Empty;
                 var candidates = search.Run(run, outputDirectory);
                 if (candidates == null)
@@ -267,10 +277,18 @@ namespace pwiz.Quasar.Rescoring
                 _log(string.Format(QuasarResources.RawScan_Search, search.Scans.Count, search.Ms2Scans, search.ProcessSeconds,
                     search.Peptides.Length, search.DatabasePeptides, search.PrefilterChunks, search.DatabaseSeconds,
                     search.Candidates, search.MaxPreliminaryHits, search.SearchSeconds));
-                foreach (var charge in search.Filter.Summary)
+                foreach (var group in search.Filter.Summary)
                 {
-                    _log(string.Format(QuasarResources.RawScan_Filter_charge, charge.Charge, charge.Psms, charge.Decoys,
-                        charge.KeptTargets, charge.KeptDecoys, charge.Threshold));
+                    if (search.SplitBySpecificity)
+                    {
+                        _log(string.Format(QuasarResources.RawScan_Filter_group, group.Charge, group.Specificity, group.Psms,
+                            group.Decoys, group.KeptTargets, group.KeptDecoys, group.Threshold));
+                    }
+                    else
+                    {
+                        _log(string.Format(QuasarResources.RawScan_Filter_charge, group.Charge, group.Psms, group.Decoys,
+                            group.KeptTargets, group.KeptDecoys, group.Threshold));
+                    }
                 }
                 _log(string.Format(QuasarResources.RawScan_Filter, search.FilterQ, candidates.Count, search.Candidates, search.FilterSeconds));
 

@@ -74,6 +74,7 @@ namespace pwiz.Quasar
         internal const string ARG_SEARCH = @"--search";
         internal const string ARG_RESCORE_MAX_HITS = @"--rescore-max-hits";
         internal const string ARG_RESCORE_FILTER_Q = @"--rescore-filter-q";
+        internal const string ARG_RESCORE_SPECIFICITY_SPLIT = @"--rescore-specificity-split";
         internal const string ARG_RESCORE_PEAK_WIDTH = @"--rescore-peak-width";
         internal const string ARG_RESCORE_PERSISTENT_PEAKS = @"--rescore-persistent-peaks";
         internal const string ARG_RESCORE_DUMP_PRELIMINARY = @"--rescore-dump-preliminary";
@@ -108,7 +109,7 @@ namespace pwiz.Quasar
             ARG_RESCORE_FASTA, ARG_RESCORE_MODEL, ARG_RESCORE_OSPREY, ARG_RESCORE_CACHE, ARG_RESCORE_CACHE_SEED,
             ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K, ARG_SEARCH, ARG_RESCORE_MAX_HITS, ARG_RESCORE_FILTER_Q,
             ARG_RESCORE_PEAK_WIDTH, ARG_RESCORE_PERSISTENT_PEAKS, ARG_RESCORE_DUMP_PRELIMINARY,
-            ARG_RESCORE_PEAKS, ARG_RESCORE_PAIRS_OUT, ARG_RESCORE_LIBRARY_FROM
+            ARG_RESCORE_PEAKS, ARG_RESCORE_PAIRS_OUT, ARG_RESCORE_LIBRARY_FROM, ARG_RESCORE_SPECIFICITY_SPLIT
         };
 
         public static int Main(string[] args)
@@ -329,6 +330,10 @@ namespace pwiz.Quasar
                         valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double peakWidth) &&
                                 peakWidth >= 0.0 && double.IsFinite(peakWidth);
                         rescore.PeakWidth = peakWidth;
+                        break;
+                    case ARG_RESCORE_SPECIFICITY_SPLIT:
+                        valid = value == VALUE_ON || value == VALUE_OFF;
+                        rescore.SplitBySpecificity = value == VALUE_ON;
                         break;
                     case ARG_RESCORE_PERSISTENT_PEAKS:
                         // k/n: a peak is kept when k of some n consecutive scans of its window have it.

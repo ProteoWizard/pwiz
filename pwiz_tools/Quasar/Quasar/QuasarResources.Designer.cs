@@ -499,6 +499,24 @@ namespace pwiz.Quasar {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Raw-scan filter, charge {0}, {1}: {2} PSMs ({3} decoy), kept {4} target and {5} decoy, hyperscore &gt;= {6:F3}.
+        /// </summary>
+        public static string RawScan_Filter_group {
+            get {
+                return ResourceManager.GetString("RawScan_Filter_group", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--rescore-specificity-split off pools them).
+        /// </summary>
+        public static string RawScan_Specificity_split {
+            get {
+                return ResourceManager.GetString("RawScan_Specificity_split", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Raw-scan filter: per-charge hyperscore target-decoy q &lt;= {0}: kept {1} of {2} PSMs ({3:F1} s).
         /// </summary>
         public static string RawScan_Filter {

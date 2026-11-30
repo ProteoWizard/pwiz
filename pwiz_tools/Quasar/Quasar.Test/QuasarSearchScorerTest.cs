@@ -163,6 +163,34 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(2, features[1].Rank);
         }
 
+        /// <summary>
+        /// With <see cref="Scorer.PreliminaryHitsPerSpecificity"/>, <see cref="Scorer.MaxPreliminaryHits"/>
+        /// applies to each <see cref="Specificity"/> on its own: a semi-specific partial match keeps a
+        /// slot of its own beside the best, fully specific match, where pooled the cap of 1 keeps
+        /// only the best; with both fully specific, the split changes nothing.
+        /// </summary>
+        [TestMethod]
+        public void TestPreliminaryHitsPerSpecificity()
+        {
+            var db = ThreePeptideDatabase();
+            var spectrum = BestAndPartialSpectrum(db);
+            string[] Preliminary(bool split)
+            {
+                var scorer = CreateScorer(db, 1);
+                scorer.MaxPreliminaryHits = 1;
+                scorer.PreliminaryHitsPerSpecificity = split;
+                return scorer.PreliminaryCandidates(spectrum).Select(h => db[h.Peptide].SequenceString).ToArray();
+            }
+
+            foreach (var peptide in db.Peptides)
+                peptide.Specificity = peptide.SequenceString == PARTIAL ? Specificity.c_term_only : Specificity.full;
+            CollectionAssert.AreEqual(new[] { BEST }, Preliminary(false));
+            CollectionAssert.AreEquivalent(new[] { BEST, PARTIAL }, Preliminary(true));
+            foreach (var peptide in db.Peptides)
+                peptide.Specificity = Specificity.full;
+            CollectionAssert.AreEqual(new[] { BEST }, Preliminary(true));
+        }
+
         [TestMethod]
         public void TestScoreAllCandidates()
         {

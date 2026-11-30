@@ -331,6 +331,8 @@ namespace pwiz.Quasar.Test
                     {
                         keep.Proteins = keep.Proteins.Concat(peptide.Proteins).ToArray();
                         keep.Decoy &= peptide.Decoy;
+                        if (peptide.Specificity < keep.Specificity)
+                            keep.Specificity = peptide.Specificity;
                         continue;
                     }
                 }
@@ -349,7 +351,7 @@ namespace pwiz.Quasar.Test
             return string.Join(@" | ", peptide.ToString(registry), peptide.Decoy ? @"decoy" : @"target", string.Join(@";", peptide.Proteins),
                 BitConverter.SingleToUInt32Bits(peptide.Monoisotopic).ToString(@"x8", CultureInfo.InvariantCulture),
                 peptide.MissedCleavages.ToString(CultureInfo.InvariantCulture), peptide.SemiEnzymatic ? @"semi" : @"full",
-                peptide.Position.ToString());
+                peptide.Position.ToString(), peptide.Specificity.ToString());
         }
 
         /// <summary>Fragments in an order that does not depend on how ties were broken: mass, peptide, then bits (-0 and +0).</summary>

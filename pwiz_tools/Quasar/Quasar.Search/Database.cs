@@ -344,6 +344,9 @@ namespace pwiz.Quasar.Search
                         keep.Proteins = keep.Proteins.Concat(peptide.Proteins).ToArray();
                         // Merging databases, a decoy in one may be a target in another.
                         keep.Decoy &= peptide.Decoy;
+                        // The same residues in another place (position) of a protein: the most specific counts.
+                        if (peptide.Specificity < keep.Specificity)
+                            keep.Specificity = peptide.Specificity;
                         merged = true;
                         continue;
                     }
@@ -484,6 +487,13 @@ namespace pwiz.Quasar.Search
             peptide.Position = reference.Position;
             peptide.MissedCleavages = reference.MissedCleavages;
             peptide.SemiEnzymatic = reference.SemiEnzymatic;
+            var specificity = reference.Specificity;
+            for (int i = start + 1; i < end; i++)
+            {
+                if (records[i].Specificity < specificity)
+                    specificity = records[i].Specificity;
+            }
+            peptide.Specificity = specificity;
             peptide.Proteins = accessions;
             return peptide;
         }

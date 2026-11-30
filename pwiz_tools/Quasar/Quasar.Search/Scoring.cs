@@ -211,6 +211,13 @@ namespace pwiz.Quasar.Search
         public int? MaxPreliminaryHits { get; set; }
 
         /// <summary>
+        /// Apply <see cref="MaxPreliminaryHits"/> to each <see cref="Specificity"/> of peptide on its
+        /// own (not in Sage): fully specific peptides keep their own top hits however many
+        /// semi-specific ones a large semi-specific database brings. Only with <see cref="MaxPreliminaryHits"/> set.
+        /// </summary>
+        public bool PreliminaryHitsPerSpecificity { get; set; }
+
+        /// <summary>
         /// Take the precursor tolerance from the isolation window (times the charge) instead of
         /// <see cref="PrecursorTol"/>: Sage's wide-window (DIA) mode.
         /// </summary>
@@ -463,11 +470,18 @@ namespace pwiz.Quasar.Search
         private void TrimHits(InitialHits hits)
         {
             int count = hits.Count;
-            int k = MaxPreliminaryHits.HasValue
-                ? Math.Min(MaxPreliminaryHits.Value, count)
-                : Math.Clamp(50, Math.Min(ReportPsms * 2, count), count);
-            Heap.BoundedMinHeapify(hits.Preliminary, k, PreScoreComparer.INSTANCE);
-            hits.Truncate(k);
+            if (PreliminaryHitsPerSpecificity && MaxPreliminaryHits.HasValue)
+            {
+                TrimHitsPerSpecificity(hits, MaxPreliminaryHits.Value);
+            }
+            else
+            {
+                int k = MaxPreliminaryHits.HasValue
+                    ? Math.Min(MaxPreliminaryHits.Value, count)
+                    : Math.Clamp(50, Math.Min(ReportPsms * 2, count), count);
+                Heap.BoundedMinHeapify(hits.Preliminary, k, PreScoreComparer.INSTANCE);
+                hits.Truncate(k);
+            }
             if (MinPreliminaryMatched > 0)
             {
                 // Too few index matches: not a candidate (skipped as an empty slot is).
@@ -477,6 +491,54 @@ namespace pwiz.Quasar.Search
                     if (preliminary[i].Matched < MinPreliminaryMatched)
                         preliminary[i] = PreScore.EMPTY;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Keeps the top <paramref name="cap"/> hits of each <see cref="Specificity"/>, as
+        /// <see cref="TrimHits"/> keeps the top hits of all, grouped by specificity (most specific
+        /// first); empty slots are dropped.
+        /// </summary>
+        private void TrimHitsPerSpecificity(InitialHits hits, int cap)
+        {
+            int classes = (int)Specificity.nonspecific + 1;
+            var preliminary = hits.Preliminary;
+            Span<int> counts = stackalloc int[classes];
+            foreach (var pre in preliminary)
+            {
+                if (pre.Peptide != PreScore.NO_PEPTIDE)
+                    counts[(int)Db[pre.Peptide].Specificity]++;
+            }
+            Span<int> next = stackalloc int[classes];
+            int total = 0;
+            for (int c = 0; c < classes; c++)
+            {
+                next[c] = total;
+                total += counts[c];
+            }
+            var grouped = ArrayPool<PreScore>.Shared.Rent(Math.Max(total, 1));
+            try
+            {
+                foreach (var pre in preliminary)
+                {
+                    if (pre.Peptide != PreScore.NO_PEPTIDE)
+                        grouped[next[(int)Db[pre.Peptide].Specificity]++] = pre;
+                }
+                int kept = 0, start = 0;
+                for (int c = 0; c < classes; c++)
+                {
+                    var group = grouped.AsSpan(start, counts[c]);
+                    int k = Math.Min(cap, group.Length);
+                    Heap.BoundedMinHeapify(group, k, PreScoreComparer.INSTANCE);
+                    group.Slice(0, k).CopyTo(preliminary.Slice(kept));
+                    kept += k;
+                    start += counts[c];
+                }
+                hits.Truncate(kept);
+            }
+            finally
+            {
+                ArrayPool<PreScore>.Shared.Return(grouped);
             }
         }
 

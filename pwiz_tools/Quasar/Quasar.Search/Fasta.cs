@@ -154,7 +154,7 @@ namespace pwiz.Quasar.Search
                 for (int s = 0; s < records.Length; s++)
                 {
                     records[s] = new DigestRecord(i, sites[s], EnzymeParameters.PositionOf(sites[s], target.Sequence.Length),
-                        decoy);
+                        decoy, enzyme.SpecificityOf(target.Sequence, sites[s]));
                 }
 
                 perProtein[i] = records;

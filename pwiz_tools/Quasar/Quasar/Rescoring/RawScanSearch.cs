@@ -127,6 +127,15 @@ namespace pwiz.Quasar.Rescoring
         public double FilterQ { get; set; } = HyperscoreFilter.DEFAULT_Q;
 
         /// <summary>
+        /// Give each <see cref="Specificity"/> of peptide its own <see cref="MaxPreliminaryHits"/>
+        /// per scan (and charge) and its own filter competition per charge. In a semi-specific
+        /// database the fully specific peptides are a few percent of the forms, so pooled they get
+        /// few of a scan's slots and a filter threshold the semi-specific ones set, though most
+        /// peptides found are fully specific. <see cref="IsSemiSpecific"/> tells when it matters.
+        /// </summary>
+        public bool SplitBySpecificity { get; set; }
+
+        /// <summary>
         /// Persistent peaks (<see cref="PersistentPeaks"/>): a peak is kept when at least this many
         /// of some <see cref="PersistSpan"/> consecutive scans of its window have it; 0 keeps every peak.
         /// </summary>
@@ -258,6 +267,15 @@ namespace pwiz.Quasar.Rescoring
             return true;
         }
 
+        /// <summary>True for a semi-specific digest, whose peptides differ in <see cref="Specificity"/>.</summary>
+        public static bool IsSemiSpecific(SearchSettings settings)
+        {
+            var enzyme = settings.Database.Enzyme ?? EnzymeBuilder.Default();
+            string cleave = enzyme.CleaveAt ?? @"KR";
+            // No enzyme (non-specific) and an end-only "$" enzyme are never semi-specific.
+            return (enzyme.SemiEnzymatic ?? false) && cleave.Length > 0 && cleave != @"$";
+        }
+
         /// <summary>
         /// A raw MS2 scan as Quasar Search reads it from an mzML (<c>SageMzml</c>): float m/z and
         /// intensity, one precursor at the isolation target with the isolation window, no charge.
@@ -370,7 +388,7 @@ namespace pwiz.Quasar.Rescoring
                 buildSeconds += chunkClock.Elapsed.TotalSeconds;
                 var scorer = CreateScorer(chunkDb);
                 Parallel.For(0, spectra.Count, options, i => held[i] = Append(held[i], scorer.ScoreAllCandidates(spectra[i])));
-                forms.Merge(held, chunkDb.Peptides, MaxPreliminaryHits, options);
+                forms.Merge(held, chunkDb.Peptides, MaxPreliminaryHits, SplitBySpecificity, options);
                 PrefilterChunks++;
                 DatabasePeptides += chunkDb.Peptides.Length;
                 _log(string.Format(QuasarResources.RawScan_Prefilter_chunk, PrefilterChunks, chunk.Targets.Count,
@@ -388,7 +406,7 @@ namespace pwiz.Quasar.Rescoring
                     continue;
                 foreach (var hit in hits)
                 {
-                    Filter.Add(hit.Charge, hit.Hyperscore, forms.IsDecoy(hit.Peptide));
+                    Filter.Add(hit.Charge, GroupOf(forms.Form(hit.Peptide)), hit.Hyperscore, forms.IsDecoy(hit.Peptide));
                     Candidates++;
                 }
             }
@@ -400,7 +418,7 @@ namespace pwiz.Quasar.Rescoring
                     continue;
                 foreach (var hit in held[s])
                 {
-                    if (Filter.Passes(hit.Charge, hit.Hyperscore))
+                    if (Filter.Passes(hit.Charge, GroupOf(forms.Form(hit.Peptide)), hit.Hyperscore))
                         kept.Add(new RawCandidate(s, hit.Peptide, hit.Charge, forms.IsDecoy(hit.Peptide), hit.Hyperscore));
                 }
                 held[s] = null;
@@ -439,7 +457,14 @@ namespace pwiz.Quasar.Rescoring
         {
             var scorer = _settings.CreateScorer(db);
             scorer.MaxPreliminaryHits = MaxPreliminaryHits;
+            scorer.PreliminaryHitsPerSpecificity = SplitBySpecificity;
             return scorer;
+        }
+
+        /// <summary>The filter group of a form: its specificity when split by it, else every form alike.</summary>
+        private Specificity GroupOf(Peptide form)
+        {
+            return SplitBySpecificity ? form.Specificity : Specificity.full;
         }
 
         /// <summary>A scan's candidate held across prefilter chunks.</summary>
@@ -466,12 +491,15 @@ namespace pwiz.Quasar.Rescoring
 
             public bool IsDecoy(uint form) => _forms[(int)form].Decoy;
 
+            public Peptide Form(uint form) => _forms[(int)form];
+
             /// <summary>
             /// Gives each scan's fresh hits (from <paramref name="chunkPeptides"/>) their form index,
             /// keeps one hit per form and charge, then the best <paramref name="cap"/> in the
-            /// whole-database order (<see cref="Best"/>), and drops the forms no scan holds any more.
+            /// whole-database order (<see cref="Best"/>; of each specificity with
+            /// <paramref name="perSpecificity"/>), and drops the forms no scan holds any more.
             /// </summary>
-            public void Merge(HeldHit[][] held, Peptide[] chunkPeptides, int cap, ParallelOptions options)
+            public void Merge(HeldHit[][] held, Peptide[] chunkPeptides, int cap, bool perSpecificity, ParallelOptions options)
             {
                 var used = new bool[chunkPeptides.Length];
                 Parallel.For(0, held.Length, options, s =>
@@ -505,7 +533,7 @@ namespace pwiz.Quasar.Rescoring
                             hits[i].Fresh = false;
                         }
                     }
-                    held[s] = Best(hits, cap);
+                    held[s] = Best(hits, cap, perSpecificity);
                 });
 
                 var referenced = new bool[_forms.Count];
@@ -554,9 +582,13 @@ namespace pwiz.Quasar.Rescoring
             {
                 if (_index.TryGetValue(peptide, out uint form))
                 {
-                    // As the whole database merges forms: a target anywhere is a target.
+                    // As the whole database merges forms: a target anywhere is a target, and the
+                    // most specific occurrence counts.
+                    var known = _forms[(int)form];
                     if (!peptide.Decoy)
-                        _forms[(int)form].Decoy = false;
+                        known.Decoy = false;
+                    if (peptide.Specificity < known.Specificity)
+                        known.Specificity = peptide.Specificity;
                     return form;
                 }
                 form = (uint)_forms.Count;
@@ -589,9 +621,10 @@ namespace pwiz.Quasar.Rescoring
             /// search ranks its preliminary hits: fragments matched, then at ties the later peptide
             /// in the database's order (mass, then residues and modifications), then the higher
             /// charge. Preliminary counts are small integers, so ties at the cap are common, and
-            /// breaking them otherwise changes which charges are kept.
+            /// breaking them otherwise changes which charges are kept. With
+            /// <paramref name="perSpecificity"/>, the best <paramref name="cap"/> of each specificity.
             /// </summary>
-            private HeldHit[] Best(HeldHit[] hits, int cap)
+            private HeldHit[] Best(HeldHit[] hits, int cap, bool perSpecificity)
             {
                 var seen = new HashSet<(uint, byte)>();
                 var order = new List<int>(hits.Length);
@@ -616,6 +649,21 @@ namespace pwiz.Quasar.Rescoring
                     c = hits[b].Charge.CompareTo(hits[a].Charge);
                     return c != 0 ? c : a.CompareTo(b);
                 });
+                if (perSpecificity)
+                {
+                    var taken = new int[(int)Specificity.nonspecific + 1];
+                    var kept = new List<HeldHit>(Math.Min(order.Count, cap * taken.Length));
+                    foreach (int i in order)
+                    {
+                        int specificity = (int)_forms[(int)hits[i].Peptide].Specificity;
+                        if (taken[specificity] < cap)
+                        {
+                            taken[specificity]++;
+                            kept.Add(hits[i]);
+                        }
+                    }
+                    return kept.ToArray();
+                }
                 int count = Math.Min(cap, order.Count);
                 var best = new HeldHit[count];
                 for (int i = 0; i < count; i++)
@@ -735,7 +783,7 @@ namespace pwiz.Quasar.Rescoring
                             writer.Write((byte)feature.Charge);
                             writer.Write(decoy);
                             writer.Write(hyperscore);
-                            Filter.Add(feature.Charge, hyperscore, decoy);
+                            Filter.Add(feature.Charge, GroupOf(database.Peptides[feature.PeptideIdx]), hyperscore, decoy);
                             Candidates++;
                         }
                         batch[i] = null;
@@ -758,7 +806,7 @@ namespace pwiz.Quasar.Rescoring
                     byte charge = reader.ReadByte();
                     bool decoy = reader.ReadBoolean();
                     float hyperscore = reader.ReadSingle();
-                    if (Filter.Passes(charge, hyperscore))
+                    if (Filter.Passes(charge, GroupOf(Peptides[peptide]), hyperscore))
                         kept.Add(new RawCandidate(spectrum, peptide, charge, decoy, hyperscore));
                 }
             }

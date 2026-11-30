@@ -248,6 +248,58 @@ namespace pwiz.Quasar.Test
             Assert.IsNull(Peptide.FromDigest(new Digest("PEP\u0141IDEK")));
         }
 
+        /// <summary>
+        /// A terminus is specific when trypsin cuts there (not before P), at the protein's own
+        /// terminus, or right after its initial Met; a group of digests, and the peptide made of it,
+        /// takes the most specific; a decoy keeps its target's; no enzyme makes nothing specific.
+        /// </summary>
+        [TestMethod]
+        public void TestDigestSpecificity()
+        {
+            var trypsin = new EnzymeParameters(Enzyme.Create(@"KR", @"P", true, true), 0, 1, 50);
+            // M0 A1 G2 K3 P4 E5 P6 T7 I8 D9 E10 R11 L12 L13 K14 A15 A16
+            const string protein = @"MAGKPEPTIDERLLKAA";
+            var cases = new (int Start, int End, Specificity Expected)[]
+            {
+                (12, 15, Specificity.full),        // LLK: after R, ends in K before A
+                (1, 4, Specificity.n_term_only),   // AGK: after the initial Met, but K before P is no cut
+                (0, 3, Specificity.n_term_only),   // MAG: the protein N-terminus
+                (4, 12, Specificity.c_term_only),  // PEPTIDER: after K but before P, ends in R before L
+                (13, 17, Specificity.c_term_only), // LKAA: the protein C-terminus
+                (5, 9, Specificity.nonspecific)    // EPTI
+            };
+            foreach (var c in cases)
+                Assert.AreEqual(c.Expected, trypsin.SpecificityOf(protein, new DigestSite(c.Start, c.End, 0, true)), protein.Substring(c.Start, c.End - c.Start));
+            // Only a Met before it makes position 1 specific.
+            Assert.AreEqual(Specificity.c_term_only, trypsin.SpecificityOf(@"GAKLR", new DigestSite(1, 3, 0, true)));
+            Assert.IsTrue(trypsin.Enzyme.CutsAt(protein, 12));
+            Assert.IsFalse(trypsin.Enzyme.CutsAt(protein, 4));
+            Assert.IsFalse(trypsin.Enzyme.CutsAt(protein, 0));
+            Assert.IsFalse(trypsin.Enzyme.CutsAt(protein, protein.Length));
+            var nonSpecific = new EnzymeParameters(null, 0, 1, 50);
+            Assert.AreEqual(Specificity.nonspecific, nonSpecific.SpecificityOf(protein, new DigestSite(12, 15, 0, false)));
+
+            // The semi-specific digest carries each piece's specificity.
+            var digests = trypsin.Digest(protein, @"P1");
+            Assert.AreEqual(Specificity.full, digests.Single(d => d.Sequence == @"LLK").Specificity);
+            Assert.AreEqual(Specificity.c_term_only, digests.Single(d => d.Sequence == @"PEPTIDER").Specificity);
+            // Each semi-specific piece keeps one end of a fully cleaved site.
+            Assert.IsFalse(digests.Any(d => d.Specificity == Specificity.nonspecific));
+
+            // Semi in P1, fully specific in P2: the group (and its peptide) is fully specific, its decoy too.
+            var group = DigestGroup.GroupDigests(new List<Digest>
+            {
+                new Digest(@"PEPTIDEK", @"P1", Position.@internal, 0, true, false, Specificity.n_term_only),
+                new Digest(@"PEPTIDEK", @"P2")
+            }).Single();
+            Assert.AreEqual(@"P1", group.Reference.Protein);
+            Assert.AreEqual(Specificity.full, group.Specificity);
+            var peptide = Peptide.FromDigestGroup(group);
+            Assert.AreEqual(Specificity.full, peptide.Specificity);
+            Assert.AreEqual(Specificity.full, peptide.Reverse().Specificity);
+            Assert.AreEqual(Specificity.n_term_only, group.Reference.Reverse().Specificity);
+        }
+
         [TestMethod]
         public void TestTerminalModificationPeptides()
         {

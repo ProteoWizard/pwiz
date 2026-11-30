@@ -39,13 +39,35 @@ namespace pwiz.Quasar.Search
     }
 
     /// <summary>
+    /// Which of a peptide's termini the enzyme explains (not in Sage). A terminus is specific when
+    /// the enzyme cuts there or it is the protein's own terminus; an N-terminus right after the
+    /// protein's initial Met is specific too. A peptide in several proteins (or places) takes its
+    /// most specific occurrence, and a decoy its target's. The order is from most to least
+    /// specific; a non-specific digest (no enzyme) makes every peptide <see cref="nonspecific"/>.
+    /// </summary>
+    public enum Specificity : byte
+    {
+        /// <summary>Both termini specific: a fully enzymatic peptide.</summary>
+        full,
+
+        /// <summary>The C-terminus specific, the N-terminus not (a semi-specific peptide).</summary>
+        c_term_only,
+
+        /// <summary>The N-terminus specific, the C-terminus not (a semi-specific peptide).</summary>
+        n_term_only,
+
+        /// <summary>Neither terminus specific.</summary>
+        nonspecific
+    }
+
+    /// <summary>
     /// One enzymatic peptide of one protein. Two digests are equal when their sequences and
     /// positions are, whatever their decoy status, as in Sage.
     /// </summary>
     public sealed class Digest : IEquatable<Digest>
     {
         public Digest(string sequence, string protein = @"", Position position = Position.@internal,
-            int missedCleavages = 0, bool semiEnzymatic = false, bool decoy = false)
+            int missedCleavages = 0, bool semiEnzymatic = false, bool decoy = false, Specificity specificity = Specificity.full)
         {
             Sequence = sequence;
             Protein = protein;
@@ -53,10 +75,12 @@ namespace pwiz.Quasar.Search
             MissedCleavages = missedCleavages;
             SemiEnzymatic = semiEnzymatic;
             Decoy = decoy;
+            Specificity = specificity;
         }
 
         public bool Decoy { get; set; }
         public bool SemiEnzymatic { get; }
+        public Specificity Specificity { get; }
         public string Sequence { get; }
         public string Protein { get; }
         public int MissedCleavages { get; }
@@ -74,7 +98,7 @@ namespace pwiz.Quasar.Search
             Array.Reverse(sequence);
             int n = Math.Max(sequence.Length - 1, 0);
             (sequence[0], sequence[n]) = (sequence[n], sequence[0]);
-            return new Digest(new string(sequence), Protein, Position, MissedCleavages, SemiEnzymatic, true);
+            return new Digest(new string(sequence), Protein, Position, MissedCleavages, SemiEnzymatic, true, Specificity);
         }
 
         public bool Equals(Digest other)
@@ -105,10 +129,14 @@ namespace pwiz.Quasar.Search
         {
             Reference = reference;
             Proteins = proteins;
+            Specificity = reference.Specificity;
         }
 
         public Digest Reference { get; }
         public List<string> Proteins { get; }
+
+        /// <summary>The most specific of the group's digests (not only the reference's).</summary>
+        public Specificity Specificity { get; private set; }
 
         /// <summary>
         /// Groups digests by (position, decoy, sequence). Sage sorts with an unstable sort, so its
@@ -133,6 +161,8 @@ namespace pwiz.Quasar.Search
                     digest.Sequence == current.Reference.Sequence)
                 {
                     current.Proteins.Add(digest.Protein);
+                    if (digest.Specificity < current.Specificity)
+                        current.Specificity = digest.Specificity;
                 }
                 else
                 {
@@ -256,6 +286,19 @@ namespace pwiz.Quasar.Search
             return sites;
         }
 
+        /// <summary>
+        /// True when the enzyme cuts <paramref name="sequence"/> between residues
+        /// <paramref name="boundary"/> - 1 and <paramref name="boundary"/>, as
+        /// <see cref="CleavageSites"/> cuts; never at either end of the sequence.
+        /// </summary>
+        public bool CutsAt(string sequence, int boundary)
+        {
+            if (_endOnly || boundary <= 0 || boundary >= sequence.Length)
+                return false;
+            int residue = CTerminal ? boundary - 1 : boundary;
+            return IsCleaveResidue(sequence[residue]) && !IsSkipResidue(sequence[boundary]);
+        }
+
         private bool IsCleaveResidue(char aa)
         {
             return aa >= 'A' && aa <= 'Z' && _cleave[aa - 'A'];
@@ -340,7 +383,8 @@ namespace pwiz.Quasar.Search
             foreach (var site in PeptideSites(sequence))
             {
                 digests.Add(new Digest(sequence.Substring(site.Start, site.End - site.Start), protein,
-                    PositionOf(site, sequence.Length), site.MissedCleavages, site.SemiEnzymatic));
+                    PositionOf(site, sequence.Length), site.MissedCleavages, site.SemiEnzymatic, false,
+                    SpecificityOf(sequence, site)));
             }
 
             return digests;
@@ -378,6 +422,18 @@ namespace pwiz.Quasar.Search
             }
 
             return peptides;
+        }
+
+        /// <summary>Which termini of <paramref name="site"/> the enzyme explains (<see cref="Specificity"/>).</summary>
+        public Specificity SpecificityOf(string sequence, DigestSite site)
+        {
+            if (Enzyme == null)
+                return Specificity.nonspecific;
+            bool nTerm = site.Start == 0 || (site.Start == 1 && sequence[0] == 'M') || Enzyme.CutsAt(sequence, site.Start);
+            bool cTerm = site.End == sequence.Length || Enzyme.CutsAt(sequence, site.End);
+            if (nTerm)
+                return cTerm ? Specificity.full : Specificity.n_term_only;
+            return cTerm ? Specificity.c_term_only : Specificity.nonspecific;
         }
 
         /// <summary>Where a site of a sequence of <paramref name="length"/> residues sits in it.</summary>
@@ -455,7 +511,7 @@ namespace pwiz.Quasar.Search
     {
         private readonly byte _position;
 
-        public DigestRecord(int protein, DigestSite site, Position position, bool decoy)
+        public DigestRecord(int protein, DigestSite site, Position position, bool decoy, Specificity specificity)
         {
             Protein = protein;
             Start = site.Start;
@@ -464,6 +520,7 @@ namespace pwiz.Quasar.Search
             _position = (byte)position;
             SemiEnzymatic = site.SemiEnzymatic;
             Decoy = decoy;
+            Specificity = specificity;
         }
 
         /// <summary>The protein's index in the FASTA.</summary>
@@ -477,5 +534,6 @@ namespace pwiz.Quasar.Search
         public Position Position => (Position)_position;
         public bool SemiEnzymatic { get; }
         public bool Decoy { get; }
+        public Specificity Specificity { get; }
     }
 }

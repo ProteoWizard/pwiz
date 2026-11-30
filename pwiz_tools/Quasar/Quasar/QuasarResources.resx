@@ -224,7 +224,10 @@ Osprey .calibration.json instead of the calibration Quasar builds from the candi
 envelopes, clusters or mzML. Every scan, its isolation window as the precursor and deisotoped, gets
 Quasar Search's candidates from its top --rescore-max-hits n preliminary hits (default 128; the
 configuration's prefilter builds the database in chunks); a target-decoy competition on hyperscore,
-per precursor charge, keeps those with q &lt;= --rescore-filter-q q (default 0.7); runs of consecutive
+per precursor charge, keeps those with q &lt;= --rescore-filter-q q (default 0.7). With a semi-specific
+digest, --rescore-specificity-split on|off (default on there) gives fully specific, C-terminus-only and
+N-terminus-only specific peptides (a peptide's most specific occurrence; a decoy its target's) each
+their own preliminary hits per scan and their own competition per charge; runs of consecutive
 candidate scans of a form give its apex and bounds, and each pair is scored at its members' best run
 (label-blind) widened to at least its apex +- half the peak width, which is measured on the
 calibration peptides unless --rescore-peak-width w gives it in minutes; the predicted RT is the
@@ -316,6 +319,12 @@ rescores the pseudo-spectra.</value>
   </data>
   <data name="RawScan_Filter_charge" xml:space="preserve">
     <value>Raw-scan filter, charge {0}: {1} PSMs ({2} decoy), kept {3} target and {4} decoy, hyperscore &gt;= {5:F3}</value>
+  </data>
+  <data name="RawScan_Filter_group" xml:space="preserve">
+    <value>Raw-scan filter, charge {0}, {1}: {2} PSMs ({3} decoy), kept {4} target and {5} decoy, hyperscore &gt;= {6:F3}</value>
+  </data>
+  <data name="RawScan_Specificity_split" xml:space="preserve">
+    <value>Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--rescore-specificity-split off pools them)</value>
   </data>
   <data name="RawScan_Filter" xml:space="preserve">
     <value>Raw-scan filter: per-charge hyperscore target-decoy q &lt;= {0}: kept {1} of {2} PSMs ({3:F1} s)</value>

@@ -97,6 +97,7 @@ namespace pwiz.Quasar.Search
             peptide.Position = digest.Position;
             peptide.MissedCleavages = digest.MissedCleavages;
             peptide.SemiEnzymatic = digest.SemiEnzymatic;
+            peptide.Specificity = digest.Specificity;
             peptide.Proteins = new[] { digest.Protein };
             return peptide;
         }
@@ -133,7 +134,10 @@ namespace pwiz.Quasar.Search
         {
             var peptide = FromDigest(group.Reference);
             if (peptide != null)
+            {
                 peptide.Proteins = group.Proteins.ToArray();
+                peptide.Specificity = group.Specificity;
+            }
             return peptide;
         }
 
@@ -156,6 +160,12 @@ namespace pwiz.Quasar.Search
 
         public int MissedCleavages { get; set; }
         public bool SemiEnzymatic { get; set; }
+
+        /// <summary>
+        /// Which termini the enzyme explains, from the peptide's most specific occurrence (not in
+        /// Sage); a decoy carries its target's.
+        /// </summary>
+        public Specificity Specificity { get; set; }
         public Position Position { get; set; }
         public string[] Proteins { get; set; }
 
