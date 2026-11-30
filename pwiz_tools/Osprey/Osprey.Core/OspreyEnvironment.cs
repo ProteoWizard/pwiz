@@ -279,6 +279,71 @@ namespace pwiz.Osprey.Core
             @"the configured size.")
             { ValueExample = @"<N>" };
 
+        private static readonly EnvVar ENV_MS2_CAL_MEAN = new EnvVar(@"OSPREY_MS2_CAL_MEAN", EnvVarGroup.behavior,
+            @"Calibrate unit-resolution MS2 m/z by one mean offset, as Rust osprey does, instead of the " +
+            @"m/z-dependent offset curve. For cross-implementation parity runs.");
+
+        /// <summary>
+        /// OSPREY_MS2_CAL_MEAN: calibrate unit-resolution (Th) MS2 m/z as Rust osprey does - the mean
+        /// of each top fragment's closest peak within the fragment tolerance, one offset for every
+        /// m/z - instead of the default, the m/z-dependent curve of the shift that matches the most
+        /// fragments (<c>Ms2OffsetCurve</c>), at any offset. For cross-implementation parity runs:
+        /// the mean cannot see an offset as wide as the tolerance, which some Stellar runs' MS2 have.
+        /// It also overrides OSPREY_MS2_CAL_CURVE_PPM, so ppm calibration is the mean too. Part of
+        /// the validity key (<see cref="Ms2CalValidityKeySuffix"/>).
+        /// </summary>
+        /// <remarks>
+        /// Read on each access, so an in-process test can set it (<see cref="EnvVar.OverrideVariables"/>);
+        /// the calibrator reads it once per file.
+        /// </remarks>
+        public static bool Ms2CalMean => IsSetAndNotZero(ENV_MS2_CAL_MEAN);
+
+        private static readonly EnvVar ENV_MS2_CAL_CURVE_PPM = new EnvVar(@"OSPREY_MS2_CAL_CURVE_PPM", EnvVarGroup.behavior,
+            @"Experimental, opt-in: calibrate MS2 m/z searched with a ppm fragment tolerance by an m/z-dependent " +
+            @"offset curve, centered on the bulk of the fragment errors, instead of one mean offset. HRAM data " +
+            @"(TOF, Orbitrap) only; OSPREY_MS2_CAL_MEAN overrides it. Gave 5.7% more precursors on one " +
+            @"demultiplexed ZenoTOF 8600 ZT Scan run. See docs/04-calibration.md.");
+
+        /// <summary>
+        /// OSPREY_MS2_CAL_CURVE_PPM: experimental. Calibrate MS2 m/z searched in ppm by the
+        /// m/z-dependent offset curve (<c>Ms2OffsetCurve</c> with its ppm widths) in place of the
+        /// mean, whatever the offset; off by default, where ppm calibration is the mean as before.
+        /// OSPREY_MS2_CAL_MEAN overrides it. Part of the validity key (<see cref="Ms2CalValidityKeySuffix"/>).
+        /// </summary>
+        public static bool Ms2CalCurvePpm => IsSetAndNotZero(ENV_MS2_CAL_CURVE_PPM);
+
+        /// <summary>
+        /// Whether a search may calibrate its MS2 m/z by the m/z offset curve (<c>Ms2OffsetCurve</c>):
+        /// unit-resolution data with a Th fragment tolerance, or a ppm tolerance with
+        /// <paramref name="ms2CalCurvePpm"/> (experimental), and <paramref name="ms2CalMean"/> not set.
+        /// Every other search calibrates by the mean, as before.
+        /// </summary>
+        public static bool UsesMs2OffsetCurve(ResolutionMode resolution, ToleranceUnit fragmentUnit, bool ms2CalMean,
+            bool ms2CalCurvePpm)
+        {
+            if (ms2CalMean)
+                return false;
+            if (fragmentUnit == ToleranceUnit.Ppm)
+                return ms2CalCurvePpm;
+            return resolution == ResolutionMode.UnitResolution;
+        }
+
+        /// <summary>
+        /// The validity-key term for the MS2 m/z calibration: empty where the calibration did not
+        /// change (ppm, and HRAM data with a Th tolerance), and the method for unit-resolution Th
+        /// searches, whose default moved from the mean to the curve, so a run never adopts outputs
+        /// scored under the other (<see cref="Ms2CalMean"/>).
+        /// </summary>
+        public static string Ms2CalValidityKeySuffix(ResolutionMode resolution, ToleranceUnit fragmentUnit)
+        {
+            // Experimental ppm curve: its own term; off, ppm searches key exactly as before.
+            if (fragmentUnit == ToleranceUnit.Ppm)
+                return Ms2CalCurvePpm && !Ms2CalMean ? @";ms2cal=curveppm" : string.Empty;
+            if (resolution != ResolutionMode.UnitResolution)
+                return string.Empty;
+            return Ms2CalMean ? @";ms2cal=mean" : @";ms2cal=curve";
+        }
+
         /// <summary>
         /// OSPREY_CAL_SAMPLE_SIZE: override the calibration library sample size (targets
         /// sampled per attempt). Default 0 = use the configured CalibrationSampleSize
@@ -379,17 +444,47 @@ namespace pwiz.Osprey.Core
         public static bool SerialReadsProcessWide { get; set; } =
             string.Equals(ENV_SERIAL_READ_SCOPE.Value?.Trim(), @"process", StringComparison.OrdinalIgnoreCase);
 
+        private static readonly EnvVar ENV_READ_AHEAD = new EnvVar(@"OSPREY_READ_AHEAD", EnvVarGroup.performance,
+            @"How many files' spectra the reader of input files without a .spectra.bin may hold beyond one per " +
+            @"file lane, measured in the first file's size. 0 reads each file only when its lane asks for it.")
+            { DefaultValue = @"0" };
+
+        /// <summary>
+        /// The reader of input files with no <c>.spectra.bin</c> (<c>SpectraPrefetcher</c>) reads them in
+        /// order ahead of the lanes that score them, holding back while the resident spectra would exceed
+        /// (lanes + this) times the first file's. Scoring frees each window as it scores it. The default
+        /// of 0 reads a file only when its lane asks for it, because the per-run first-pass model already
+        /// makes scoring the most memory-hungry stage; 1 reads the next file while the current one scores,
+        /// a little faster for up to one more file's spectra resident.
+        /// </summary>
+        public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
+
+        private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
+            @"How many input files without a .spectra.bin are read at once.")
+            { DefaultValue = @"2" };
+
+        /// <summary>
+        /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
+        /// its own thread.
+        /// </summary>
+        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 2;
+
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
         /// which arm it was; null at the defaults, leaving a default run's log unchanged.
         /// </summary>
         public static string DescribeWindowReads()
         {
-            if (SerialWindowReads && !SerialReadsProcessWide)
+            string readAhead = ReadAhead != 1 || ReadThreads != 2
+                ? string.Format(CultureInfo.InvariantCulture,
+                    @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
+                    ReadAhead, ReadThreads)
+                : string.Empty;
+            if (SerialWindowReads && !SerialReadsProcessWide && readAhead.Length == 0)
                 return null;
             return string.Format(@"Window reads (DIAGNOSTIC): calibration and Stage 6 {0}; serial read lock {1}",
                 SerialWindowReads ? @"serial" : @"parallel (OSPREY_SERIAL_WINDOW_READS=0)",
-                SerialReadsProcessWide ? @"process-wide (OSPREY_SERIAL_READ_SCOPE=process)" : @"per file");
+                SerialReadsProcessWide ? @"process-wide (OSPREY_SERIAL_READ_SCOPE=process)" : @"per file") + readAhead;
         }
 
         private static readonly EnvVar ENV_PICK_DUMP_CANDIDATES = new EnvVar(@"OSPREY_PICK_DUMP_CANDIDATES", EnvVarGroup.diagnostic,
@@ -516,7 +611,7 @@ namespace pwiz.Osprey.Core
                 string.Join(@", ", off));
         }
 
-        /// <summary>The <see cref="FdrModel"/> spelling of the linear SVM, the unit-resolution default. Accepted so a
+        /// <summary>The <see cref="FdrModel"/> spelling of the linear SVM, the legacy default. Accepted so a
         /// sweep script can name both arms explicitly rather than unsetting the variable for
         /// one of them.</summary>
         public const string FDR_MODEL_SVM = @"svm";
@@ -526,11 +621,11 @@ namespace pwiz.Osprey.Core
 
         private static readonly EnvVar ENV_FDR_MODEL = new EnvVar(@"OSPREY_FDR_MODEL", EnvVarGroup.behavior,
             @"The first-pass classifier: the linear SVM, or gradient-boosted trees (C# only).")
-            { Values = new[] { @"svm", @"gbdt" }, DefaultValue = @"gbdt for HRAM data, svm at unit resolution" };
+            { Values = new[] { @"svm", @"gbdt" }, DefaultValue = @"gbdt" };
 
         /// <summary>
         /// OSPREY_FDR_MODEL: the classifier first-pass Percolator trains, in place of the
-        /// resolution's default (gbdt for HRAM data, the SVM at unit resolution).
+        /// resolution's default (gbdt at both resolutions).
         /// <see cref="FDR_MODEL_SVM"/> selects the linear SVM;
         /// <see cref="FDR_MODEL_GBDT"/> selects gradient-boosted trees. Case-insensitive and
         /// trimmed, like the other OSPREY_* selectors. An unrecognized value is a startup ERROR
@@ -538,7 +633,9 @@ namespace pwiz.Osprey.Core
         /// silently trained the SVM is the #4491 failure over again.
         ///
         /// <para>GBDT is the HRAM default since the #4950 features, some of which a linear SVM
-        /// cannot use well: with them it found more precursors on SEA-AD Astral than the SVM.</para>
+        /// cannot use well: with them it found more precursors on SEA-AD Astral than the SVM. It is
+        /// the unit-resolution default too since the regression Stellar entrapment data showed the
+        /// same, with protein-best and the default feature set.</para>
         ///
         /// <para>An environment variable rather than a command-line argument because it is a
         /// developer lever, not a product setting: it replaced <c>--fdr-method</c>, which was
@@ -592,8 +689,8 @@ namespace pwiz.Osprey.Core
                 return null;
             return string.Format(
                 @"OSPREY_FDR_MODEL='{0}' is not a recognized classifier. Recognized: '{1}' (the " +
-                @"linear SVM, the default at unit resolution) and '{2}' (gradient-boosted trees, " +
-                @"the default for HRAM data). Unset it for the resolution's default.",
+                @"linear SVM) and '{2}' (gradient-boosted trees, " +
+                @"the default). Unset it for the default.",
                 raw, FDR_MODEL_SVM, FDR_MODEL_GBDT);
         }
 
@@ -628,7 +725,8 @@ namespace pwiz.Osprey.Core
         /// hit the shared cap of 10 -- i.e. the cap was binding on the trees, so their
         /// reported discrimination may understate the model rather than measure it. Raising
         /// it costs nothing when it is not binding: the existing
-        /// stop-after-2-non-improving-iterations rule still ends training on convergence.
+        /// stop-after-N-non-improving-iterations rule (<see cref="GbtPatience"/>, 2 by default)
+        /// still ends training on convergence.
         /// </summary>
         public static readonly int GbtMaxIterations = ResolveGbtMaxIterations();
 
@@ -839,7 +937,7 @@ namespace pwiz.Osprey.Core
             @"Research switch: the PIN features hidden from the FDR classifier, as comma-separated " +
             @"feature names, or none to mask nothing. Set, it overrides " +
             OspreyArgNames.Text(OspreyArgNames.FEATURE_SET) + @"; unset, the " +
-            @"feature set decides (default for HRAM data, core at unit resolution). An unknown name " +
+            @"feature set decides (default unless the command line chose another). An unknown name " +
             @"stops the search at startup.")
             { ValueExample = @"none|<name>,<name>..." };
 
@@ -1344,28 +1442,9 @@ namespace pwiz.Osprey.Core
             {
                 return string.Format(@"{0} reaches the model through round 2 of the two-round training: " +
                                      @"OSPREY_GBT_PREFILTER_SIZE=0 turns that off. Unset it, or use {1}.",
-                    argText, OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.compact.ToString()));
+                    argText, OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.off.ToString()));
             }
             return null;
-        }
-
-        /// <summary>
-        /// Why <paramref name="config"/>'s <c>--protein-boost best</c> and second-pass mode cannot run
-        /// together, or null when they can. The protein-best column and the protein-compact competition
-        /// both credit a precursor for its protein's other detections, so together they count that
-        /// evidence twice: on 3 SEA-AD files a reported q of 1% read 1.47% true FDP, where protein-best
-        /// with the transfer read 0.91%. Checked once the resolution is known, because HRAM data turns
-        /// the column on by default.
-        /// </summary>
-        public static string ValidatePass2WithProteinBest(OspreyConfig config)
-        {
-            if (!config.ProteinBest || !config.Pass2ProteinCompact)
-                return null;
-            return string.Format(@"{0} cannot be used with OSPREY_PASS2_QVALUE={1}: both credit a precursor for its " +
-                                 @"protein's other detections, and together report more false discoveries than their " +
-                                 @"q-values claim. Unset OSPREY_PASS2_QVALUE, or use {2}.",
-                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.best.ToString()), PASS2_QVALUE_PROTEIN_COMPACT,
-                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.compact.ToString()));
         }
 
         private static string DescribeProteinBestTopN(int topN)
@@ -1449,6 +1528,41 @@ namespace pwiz.Osprey.Core
         /// in-sample-vs-held-out A/B runs without a code revert. Tree-only.</summary>
         public static readonly int GbtInnerFolds = ParseIntOrNull(ENV_GBT_INNER_FOLDS) ?? 5;
 
+        private static readonly EnvVar ENV_FIRST_PASS_TRAIN_SIZE = new EnvVar(@"OSPREY_FIRST_PASS_TRAIN_SIZE", EnvVarGroup.behavior,
+            @"The rows each run's own first-pass model trains its round 1 on; round 2 " +
+            @"takes two thirds of it, at most the global round-2 size, unless OSPREY_FIRST_PASS_ROUND2_SIZE " +
+            @"is set. Changes the validity key.")
+            { ValueExample = @"<N>", DefaultValue = @"300000" };
+
+        /// <summary>OSPREY_FIRST_PASS_TRAIN_SIZE: each run's own model's round-1 training rows (a
+        /// cost lever), or null for the default <c>MaxTrainSize</c>.</summary>
+        public static readonly int? FirstPassTrainSize =
+            ParseIntOrNull(ENV_FIRST_PASS_TRAIN_SIZE) is { } size && size > 0 ? size : null;
+
+        private static readonly EnvVar ENV_FIRST_PASS_ROUND2_SIZE = new EnvVar(@"OSPREY_FIRST_PASS_ROUND2_SIZE", EnvVarGroup.behavior,
+            @"The rows each run's own first-pass model trains its round 2 on, in place " +
+            @"of the size OSPREY_FIRST_PASS_TRAIN_SIZE implies. Changes the validity key.")
+            { ValueExample = @"<N>", DefaultValue = @"the global round-2 size, or 2/3 of OSPREY_FIRST_PASS_TRAIN_SIZE" };
+
+        /// <summary>OSPREY_FIRST_PASS_ROUND2_SIZE: each run's own model's round-2 training rows, or
+        /// null for the size <see cref="FirstPassTrainSize"/> implies.</summary>
+        public static readonly int? FirstPassRound2Size =
+            ParseIntOrNull(ENV_FIRST_PASS_ROUND2_SIZE) is { } size2 && size2 > 0 ? size2 : null;
+
+        private static readonly EnvVar ENV_GBT_PATIENCE = new EnvVar(@"OSPREY_GBT_PATIENCE", EnvVarGroup.behavior,
+            @"Gradient-boosted trees: semi-supervised iterations without a held-out improvement before a fold " +
+            @"stops. Changes the validity key.")
+            { ValueExample = @"<N>", DefaultValue = @"2" };
+
+        /// <summary>Default for <see cref="GbtPatience"/>: the measured behavior.</summary>
+        public const int GBT_PATIENCE_DEFAULT = 2;
+
+        /// <summary>OSPREY_GBT_PATIENCE: how many iterations without a held-out improvement end a tree
+        /// fold's semi-supervised loop (default <see cref="GBT_PATIENCE_DEFAULT"/>). Read by the
+        /// trainer directly, so the global and per-file models share it.</summary>
+        public static readonly int GbtPatience =
+            ParseIntOrNull(ENV_GBT_PATIENCE) is { } patience && patience > 0 ? patience : GBT_PATIENCE_DEFAULT;
+
         private static readonly EnvVar ENV_MZML_DECODE_THREADS = new EnvVar(@"OSPREY_MZML_DECODE_THREADS", EnvVarGroup.performance,
             @"Threads that decode mzML binary arrays. 1 is the serial decode, the A/B arm.")
             { ValueExample = @"<N>", DefaultValue = @"8" };
@@ -1470,31 +1584,11 @@ namespace pwiz.Osprey.Core
         /// and map it to a q via the full pre-compaction 1st-pass score-&gt;q table.</summary>
         public const string PASS2_QVALUE_TRANSFER = @"transfer";
 
-        /// <summary>The <see cref="OspreyConfig.Pass2QValue"/> protein-anchored constrained mode: the FROZEN
-        /// 1st-pass model (no retrain), with the target-decoy competition CONSTRAINED to the
-        /// peptides of proteins
-        /// detected in the 1st pass -- included as target+decoy PAIRS so the stratum's null
-        /// stays fair. Removing off-stratum decoys from the null lowers q for stratum
-        /// members (reduced multiple testing / independent filtering; Bourgon 2010), which
-        /// recovers marginal peptides of already-detected proteins. The stratum's COMPLEMENT
-        /// is competed the same way, against its own paired decoys, rather than keeping its
-        /// 1st-pass q: the stratum takes most of the high-scoring targets and few of the
-        /// high-scoring decoys, so the decoys it excludes must still count against the
-        /// complement's targets (issue #4581). The frozen model avoids the two-pass
-        /// retrain's over-separation.</summary>
-        public const string PASS2_QVALUE_PROTEIN_COMPACT = @"protein-compact";
-
-        /// <summary>The <see cref="Pass2StrataValidityKeySuffix"/> term under protein-compact.</summary>
-        public const string PASS2_STRATA_TERM = @";pass2strata=2";
-
         /// <summary>
         /// OSPREY_PASS2_QVALUE: selects how the SecondPassFDR 2nd pass assigns the reported
         /// precursor/peptide q-values AFTER Stage 6 reconciliation. The 2nd-pass peak
         /// RE-SCORING (better peak choices against the consensus) is kept in ALL modes;
-        /// only the q-value step changes.
-        ///   <see cref="PASS2_QVALUE_PROTEIN_COMPACT"/>: frozen 1st-pass model, with
-        ///     the target-decoy competition stratified - the protein stratum and its complement
-        ///     each compete against their own paired decoys.
+        /// only the q-value step changes. One mode is left:
         ///   <see cref="PASS2_QVALUE_TRANSFER"/>: carry the pass-1 q through and recompute ONLY
         ///     the per-run q of the peaks reconciliation MOVED, scoring each with the FROZEN
         ///     1st-pass model and mapping it through THAT FILE'S OWN on-disk
@@ -1504,12 +1598,12 @@ namespace pwiz.Osprey.Core
         ///     NOTE: the per-run-only redesign (#4438) REPLACED the earlier full pre-compaction
         ///     score-&gt;q table, which is why transfer no longer needs the O(files) resident
         ///     pool. Re-adding a resident pool for it is the #4446 regression.
-        /// Null when unset, and <see cref="OspreyConfig.Pass2QValue"/> then follows <c>--protein-boost</c>:
-        /// protein-compact under compact, the transfer otherwise. An unrecognized value is a startup ERROR (see
+        /// Null when unset, and <see cref="OspreyConfig.Pass2QValue"/> is then the transfer too.
+        /// An unrecognized value is a startup ERROR (see
         /// <see cref="Pass2QValueUnrecognized"/>). Re-read on each access, so a command-line
         /// test can set it (<see cref="OverrideVariables"/>).
         ///
-        /// SECOND-PASS RETRAINING IS GONE, and these two modes are what remain. The former
+        /// SECOND-PASS RETRAINING IS GONE, and so is every second-pass competition. The former
         /// default <c>percolator</c> - retrain the 2nd-pass Percolator SVM and recompute a
         /// target/decoy null on the reconciled + COMPACTED pool - was REMOVED, not merely
         /// demoted. Compaction strips most decoys from that pool, so the retrained null is thin
@@ -1521,8 +1615,12 @@ namespace pwiz.Osprey.Core
         /// by base_id pairing - which strips decoys that WON the 1st-pass competition and so
         /// improves pass-2 q with no added evidence. Measured 1.96% true FDP at a nominal 1% on
         /// 82-file SEA-AD against 1.53% for the default, with fewer ids: dominated on both axes.
-        /// See issues #4484 (closed) and #4581 (open, the same bias in the surviving default), and
-        /// docs/12-second-pass-fdr.md, "Why a second-pass null is a problem".
+        /// Last went <c>protein-compact</c>, that default: a competition constrained to the
+        /// precursors of proteins the first pass detected, which read 1.29% true FDP at a nominal
+        /// 1% on the same cohort once entrapment peptides were filed under target proteins, and
+        /// which needs one first-pass model for the analysis where each run now trains its own.
+        /// See issues #4484 and #4581, and docs/12-second-pass-fdr.md, "Why a second-pass null is
+        /// a problem".
         ///
         /// The consequence worth naming, because it simplifies everything downstream: THERE IS
         /// NO SECOND-PASS MODEL. The linear model the 1st-pass SVM trained is the model for
@@ -1538,15 +1636,16 @@ namespace pwiz.Osprey.Core
         /// this variable acquired a non-percolator default.
         /// </summary>
         public static string Pass2QValueOverride =>
-            string.IsNullOrWhiteSpace(Pass2QValueSetting) ? null : NormalizePass2QValue(Pass2QValueSetting);
+            // An unrecognized token reads as the transfer only so the other statics are well-formed;
+            // the run does not get here, because Program aborts at startup on Pass2QValueUnrecognized.
+            string.IsNullOrWhiteSpace(Pass2QValueSetting) ? null : PASS2_QVALUE_TRANSFER;
 
         private static readonly EnvVar ENV_PASS2_QVALUE = new EnvVar(@"OSPREY_PASS2_QVALUE", EnvVarGroup.behavior,
-            @"How the second pass assigns reported q-values, in place of the one " + OspreyArgNames.PREFIX +
-            OspreyArgNames.PROTEIN_BOOST + @" implies: transfer carries the first-pass q through and re-scores " +
-            @"only moved peaks; protein-compact constrains the competition to detected proteins.")
+            @"How the second pass assigns reported q-values: transfer, the only mode, carries the first-pass q through and " +
+            @"re-scores only moved peaks.")
             {
-                Values = new[] { @"transfer", @"protein-compact" },
-                DefaultValue = @"protein-compact with " + OspreyArgNames.PREFIX + OspreyArgNames.PROTEIN_BOOST + @" compact, transfer otherwise"
+                Values = new[] { @"transfer" },
+                DefaultValue = @"transfer"
             };
 
         /// <summary>OSPREY_PASS2_QVALUE exactly as set, for a message that must quote what the
@@ -1556,34 +1655,38 @@ namespace pwiz.Osprey.Core
         /// <summary>True when OSPREY_PASS2_QVALUE was set to a value that is not one of the
         /// recognized modes. Program startup ABORTS on this rather than falling back: silently
         /// substituting the default would report numbers the caller did not ask for, and the
-        /// removed <c>percolator</c> token in particular is one that existing sweep scripts
-        /// still pass. Checked at startup, not at SecondPassFDR, so the run fails in seconds
+        /// removed <c>percolator</c> and <c>protein-compact</c> tokens are ones that existing
+        /// sweep scripts still pass. Checked at startup, not at SecondPassFDR, so the run fails in seconds
         /// instead of after Stage 1-5.</summary>
         public static bool Pass2QValueUnrecognized => IsUnrecognizedPass2QValue(Pass2QValueSetting);
 
         private static readonly EnvVar ENV_PASS2_VERIFY_WORKER = new EnvVar(@"OSPREY_PASS2_VERIFY_WORKER", EnvVarGroup.diagnostic,
-            @"Re-run the per-file second-pass competition in SecondPassFDR and assert it against the " +
-            @"rescore worker's answer. A test instrument: it re-reads every first-pass file.");
+            @"Recompute each run's second-pass answer in SecondPassFDR and assert it against the " +
+            @"rescore worker's. A test instrument: it re-reads every run's model, features and " +
+            @"first-pass scores, and needs the features a run saves only on request.");
 
         /// <summary>
-        /// OSPREY_PASS2_VERIFY_WORKER: re-run the per-file second-pass competition inside Stage 7
-        /// and assert it against the answer the rescore worker wrote (issue #4486). A TEST
+        /// OSPREY_PASS2_VERIFY_WORKER: recompute each run's second-pass answer inside Stage 7 and
+        /// assert it against the answer the rescore worker wrote (issue #4486). A TEST
         /// INSTRUMENT, off by default.
         ///
-        /// <para><b>Why it is not always on.</b> The recompute re-reads each file's 1st-pass
-        /// sidecar and re-runs the frozen rescore - measured at 82 files as 9.2 GB of re-reads
-        /// against the 2.8 GB the join actually needs, inside an 860.8 s Stage 7. That is
-        /// precisely the cost #4486 exists to remove, so leaving it on would hide the whole gain
-        /// behind a check of the code that produces it.</para>
+        /// <para>It re-scores each run's moved, gap-filled and CWT rows
+        /// from <c>&lt;stem&gt;.features-reconciled.parquet</c> with the run's own
+        /// <c>&lt;stem&gt;.1st-pass.model.json</c>, checks every other row kept its first-pass
+        /// score from the run's stub, re-runs the transfer through the run's first-pass table,
+        /// and asserts score and both run q-values bit for bit
+        /// (<c>Pass2FdrSidecar.VerifyTransferFile</c>). The features are written only with
+        /// <c>--keep-scores-parquet</c>, so the variable without it is refused at startup.</para>
         ///
-        /// <para><b>What it is and is not.</b> Both sides call the SAME
-        /// <c>StreamingFdr.CompeteOneFile</c>, so this verifies that the worker's inputs and the
-        /// transmission of its answer agree - it cannot see a defect INSIDE that function, where
-        /// both sides would be wrong together. It is also blind to the artifact's POPULATION: a
-        /// gap-fill never competes, so dropping one changes no competition map, which is why 594
-        /// dropped records once passed this check and surfaced only in a diagnostics golden. The
-        /// population and order are covered instead by
-        /// <c>Pass2FdrSidecar.AssertSidecarDescribesPool</c>, which is cheap and always on.</para>
+        /// <para><b>Why it is not always on.</b> The recompute re-reads each run's model,
+        /// features and first-pass scores and re-runs the rescore, which is the cost #4486 moved
+        /// out of Stage 7, so leaving it on would hide the whole gain behind a check of the code
+        /// that produces it.</para>
+        ///
+        /// <para><b>What it is and is not.</b> Both sides call the SAME transfer
+        /// (<c>Pass2FdrSidecar.TransferOneFileByScore</c>), so this verifies that the worker's
+        /// inputs and the transmission of its answer agree - it cannot see a defect INSIDE that
+        /// function, where both sides would be wrong together.</para>
         ///
         /// <para>Deliberately NOT in any validity key: it changes no output, so including it
         /// would invalidate every cached artifact the moment it was flipped, turning a
@@ -1659,8 +1762,8 @@ namespace pwiz.Osprey.Core
         /// The cache-invalidation suffix for any task whose output depends on the 2nd-pass
         /// q-value mode. UNCONDITIONAL for the same reason as
         /// <see cref="PickValidityKeySuffix(ScoringSettings)"/>: the default moved from the removed
-        /// <c>percolator</c> retrain to <see cref="PASS2_QVALUE_PROTEIN_COMPACT"/>, so an empty
-        /// suffix would let a run adopt the other mode's cached q-values.
+        /// <c>percolator</c> retrain to <c>protein-compact</c> and then to the transfer, so an
+        /// empty suffix would let a run adopt a removed mode's cached q-values.
         ///
         /// This is the tagging the <see cref="OspreyConfig.Pass2QValue"/> remarks used to defer, and it
         /// retires the "use a FRESH --output-dir per mode" limitation they carried.
@@ -1688,12 +1791,10 @@ namespace pwiz.Osprey.Core
         /// level in any run, decoys included, so FirstPassFDR, PerFileRescoring and SecondPassFDR
         /// carry it. The reported set is the blib's experiment gate, so the suffix also names
         /// <see cref="OspreyConfig.FdrLevel"/> and <see cref="OspreyConfig.ExperimentFdr"/>, which
-        /// no other key term covers. Empty under protein-compact, whose outputs are unchanged.
+        /// no other key term covers.
         /// </summary>
         public static string TransferReconciliationValidityKeySuffix(OspreyConfig config)
         {
-            if (!config.Pass2TransferQ)
-                return string.Empty;
             return string.Format(CultureInfo.InvariantCulture,
                 @";reconset=output@{0},{1:R};recondecoys=0;pepfloor=reported",
                 config.FdrLevel, config.ExperimentFdr);
@@ -1739,21 +1840,6 @@ namespace pwiz.Osprey.Core
             if (trainFdr.HasValue)
                 suffix += @";fdrtrain=" + trainFdr.Value.ToString(@"R", CultureInfo.InvariantCulture);
             return suffix;
-        }
-
-        /// <summary>
-        /// Validity-key term for the MEANING of protein-compact's 2nd-pass q (issue #4581): the
-        /// stratum's complement now competes against its own decoys instead of keeping its
-        /// 1st-pass q (an unchanged off-stratum survivor used to take run q 1.0). No byte layout
-        /// and no mode string changed, so without this term a resume or <c>-LinkFrom</c> into an
-        /// output directory written before the change finds the per-run 2nd-pass sidecars and
-        /// the .blib valid and adopts the old answers. Carried by the two tasks that write them,
-        /// PerFileRescoring and SecondPassFDR - not FirstPassFDR, whose outputs did not change.
-        /// Empty under <see cref="PASS2_QVALUE_TRANSFER"/>, which the change does not reach.
-        /// </summary>
-        public static string Pass2StrataValidityKeySuffix(OspreyConfig config)
-        {
-            return config.Pass2ProteinCompact ? PASS2_STRATA_TERM : string.Empty;
         }
 
         /// <summary>
@@ -1804,27 +1890,12 @@ namespace pwiz.Osprey.Core
             return suffix;
         }
 
-        private static string NormalizePass2QValue(string raw)
-        {
-            if (string.IsNullOrWhiteSpace(raw))
-                return PASS2_QVALUE_TRANSFER;
-            string v = raw.Trim().ToLowerInvariant();
-            if (v == PASS2_QVALUE_TRANSFER)
-                return PASS2_QVALUE_TRANSFER;
-            if (v == PASS2_QVALUE_PROTEIN_COMPACT)
-                return PASS2_QVALUE_PROTEIN_COMPACT;
-            // An unrecognized token normalizes to the default only so the other statics are
-            // well-formed; the run does not get here, because Program aborts at startup on
-            // IsUnrecognizedPass2QValue.
-            return PASS2_QVALUE_TRANSFER;
-        }
-
         private static bool IsUnrecognizedPass2QValue(string raw)
         {
             if (string.IsNullOrWhiteSpace(raw))
                 return false;
             string v = raw.Trim().ToLowerInvariant();
-            return v != PASS2_QVALUE_TRANSFER && v != PASS2_QVALUE_PROTEIN_COMPACT;
+            return v != PASS2_QVALUE_TRANSFER;
         }
 
         private static readonly EnvVar ENV_VERSION_OVERRIDE = new EnvVar(OspreyVersion.ENV_OVERRIDE, EnvVarGroup.allowance,

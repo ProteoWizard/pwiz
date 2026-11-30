@@ -37,6 +37,7 @@ namespace pwiz.Osprey.Core
         public const string OUTPUT = @"output";
         public const string OUTPUT_DIR = @"output-dir";
         public const string CACHE_DIR = @"cache-dir";
+        public const string SPECTRA_CACHE = @"spectra-cache";
         public const string DECOYS_IN_LIBRARY = @"decoys-in-library";
         public const string RESOLUTION = @"resolution";
         public const string FRAGMENT_TOLERANCE = @"fragment-tolerance";
@@ -50,6 +51,7 @@ namespace pwiz.Osprey.Core
         public const string DECOY_PAIRING_MANIFEST = @"decoy-pairing-manifest";
         public const string TASK = @"task";
         public const string MODEL_DIAGNOSTICS = @"model-diagnostics";
+        public const string KEEP_SCORES_PARQUET = @"keep-scores-parquet";
         public const string PARALLEL_FILES = @"parallel-files";
         public const string PARALLEL_FILES_CACHING = @"parallel-files-caching";
         public const string PARALLEL_FILES_SCORING = @"parallel-files-scoring";

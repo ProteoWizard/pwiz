@@ -41,7 +41,7 @@ namespace pwiz.Osprey.Test
 {
     /// <summary>
     /// Pins the two flipped defaults - the learned peak pick and the
-    /// protein-compact 2nd-pass q-value mode - into the resume validity key.
+    /// 2nd-pass q-value mode - into the resume validity key.
     ///
     /// The regression this guards against is silent by construction. With a
     /// suffix absent, a run under the NEW defaults computes the same key as a
@@ -57,8 +57,9 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// The HRAM defaults key exactly as the variables that once chose them (OSPREY_TC_HALF_WINDOW=0.4,
         /// OSPREY_CORR_FRAGMENT_TOLERANCE=7, OSPREY_REF_XIC=corr, OSPREY_LOCAL_RT_TOLERANCE=15), so the outputs of
-        /// a recipe run are adopted by a default one; unit resolution keeps the legacy key, so no output of a
-        /// unit-resolution search is invalidated. The settings are the configuration's, so two configurations
+        /// a recipe run are adopted by a default one; unit resolution keeps the legacy scoring key, so its
+        /// per-file scores are not invalidated (its classifier and protein boost are the HRAM ones, which the
+        /// FDR tasks key). The settings are the configuration's, so two configurations
         /// in one process each keep their own. Meaningful only when none of those variables is set.
         /// </summary>
         [TestMethod]
@@ -87,16 +88,16 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(unitConfig.Scoring.GbtOutOfFold);
             Assert.AreEqual(0.5, unitConfig.RtCalibration.MinRtTolerance);
             Assert.AreEqual(0.3, unitConfig.RtCalibration.LoessBandwidth);
-            // The second pass credits protein evidence once: protein-compact without the protein-best
-            // column, the transfer with it, whichever way protein-best was chosen.
-            Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT, unitConfig.Pass2QValue);
+            // The second pass is the transfer at every resolution, with or without the protein-best
+            // column.
+            Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_TRANSFER, unitConfig.Pass2QValue);
             Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_TRANSFER, hramConfig.Pass2QValue);
             var unitProteinBest = new OspreyConfig { ProteinBoost = ProteinBoost.best, ProteinBoostGiven = true };
             unitProteinBest.ApplyResolutionMode(ResolutionMode.UnitResolution);
             Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_TRANSFER, unitProteinBest.Pass2QValue);
-            var hramNoProteinBest = new OspreyConfig { ProteinBoost = ProteinBoost.compact, ProteinBoostGiven = true };
+            var hramNoProteinBest = new OspreyConfig { ProteinBoost = ProteinBoost.off, ProteinBoostGiven = true };
             hramNoProteinBest.ApplyResolutionMode(ResolutionMode.HRAM);
-            Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT, hramNoProteinBest.Pass2QValue);
+            Assert.AreEqual(OspreyEnvironment.PASS2_QVALUE_TRANSFER, hramNoProteinBest.Pass2QValue);
             using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string>
                    {
                        { @"OSPREY_PASS2_QVALUE", OspreyEnvironment.PASS2_QVALUE_TRANSFER }
@@ -113,7 +114,7 @@ namespace pwiz.Osprey.Test
             StringAssert.Contains(hramSettings, @"classifier gbdt, protein boost best, XIC fragments 12, correlation tolerance 7 ppm");
             StringAssert.Contains(hramSettings, @"tc half window 0.4 min, gbdt out-of-fold on, RT tolerance floor 1 min, LOESS bandwidth 0.1, reconciliation refit off, PEP ratio");
             string unitSettings = OspreyEnvironment.DescribeSearchSettings(unitConfig);
-            StringAssert.Contains(unitSettings, @"classifier svm, protein boost compact, XIC fragments 6, correlation tolerance off");
+            StringAssert.Contains(unitSettings, @"classifier gbdt, protein boost best, XIC fragments 6, correlation tolerance off");
             Assert.AreEqual(12, hramConfig.Scoring.XicFragments);
             Assert.IsTrue(hramConfig.Scoring.GbtOutOfFold);
             // A shallow clone (per-file scoring, the correlation re-extraction) carries the settings
@@ -149,6 +150,82 @@ namespace pwiz.Osprey.Test
             AssertFragmentMassErrorReaderKey();
             AssertTrainingExportKeyFollowsEachRunsInputs();
             AssertLibraryTermsKeyOnlyWhatChanged();
+            AssertMs2CalibrationKeysOnlyUnitResolutionTh();
+        }
+
+        /// <summary>
+        /// The MS2 m/z calibration term: a unit-resolution search with a Th fragment tolerance keys
+        /// on its method - the offset curve by default, the mean under OSPREY_MS2_CAL_MEAN - in every
+        /// task, so a run never adopts outputs calibrated by the other; ppm searches, and HRAM ones
+        /// in Th, whose calibration did not change, key exactly as before under either setting.
+        /// </summary>
+        private static void AssertMs2CalibrationKeysOnlyUnitResolutionTh()
+        {
+            var unitTh = new OspreyConfig
+            {
+                ResolutionMode = ResolutionMode.UnitResolution,
+                FragmentTolerance = FragmentToleranceConfig.UnitResolution(0.5)
+            };
+            var hramTh = new OspreyConfig { FragmentTolerance = FragmentToleranceConfig.UnitResolution(0.02) };
+            var hramPpm = new OspreyConfig();
+            Assert.AreEqual(ToleranceUnit.Mz, unitTh.FragmentTolerance.Unit);
+            Assert.AreEqual(ResolutionMode.HRAM, hramTh.ResolutionMode);
+            Assert.AreEqual(ToleranceUnit.Ppm, hramPpm.FragmentTolerance.Unit);
+
+            Assert.IsTrue(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.UnitResolution, ToleranceUnit.Mz, false, false));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.UnitResolution, ToleranceUnit.Mz, true, false));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.UnitResolution, ToleranceUnit.Ppm, false, false));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.HRAM, ToleranceUnit.Mz, false, false));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.HRAM, ToleranceUnit.Ppm, false, false));
+            // The experimental ppm curve: ppm tolerances only, and the mean still wins.
+            Assert.IsTrue(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.HRAM, ToleranceUnit.Ppm, false, true));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.HRAM, ToleranceUnit.Ppm, true, true));
+            Assert.IsFalse(OspreyEnvironment.UsesMs2OffsetCurve(ResolutionMode.HRAM, ToleranceUnit.Mz, false, true));
+
+            Dictionary<string, string> curveKeys, meanKeys, hramThCurve, hramThMean, hramPpmCurve, hramPpmMean;
+            using (OspreyEnvironment.OverrideVariables(Ms2CalVariables(@"0", @"0")))
+            {
+                curveKeys = TaskKeys(unitTh);
+                hramThCurve = TaskKeys(hramTh);
+                hramPpmCurve = TaskKeys(hramPpm);
+            }
+            using (OspreyEnvironment.OverrideVariables(Ms2CalVariables(@"1", @"0")))
+            {
+                meanKeys = TaskKeys(unitTh);
+                hramThMean = TaskKeys(hramTh);
+                hramPpmMean = TaskKeys(hramPpm);
+            }
+            Dictionary<string, string> unitThPpmCurve, hramThPpmCurve, hramPpmPpmCurve;
+            using (OspreyEnvironment.OverrideVariables(Ms2CalVariables(@"0", @"1")))
+            {
+                unitThPpmCurve = TaskKeys(unitTh);
+                hramThPpmCurve = TaskKeys(hramTh);
+                hramPpmPpmCurve = TaskKeys(hramPpm);
+            }
+            foreach (var task in curveKeys.Keys)
+            {
+                StringAssert.Contains(curveKeys[task], @";ms2cal=curve", task);
+                StringAssert.Contains(meanKeys[task], @";ms2cal=mean", task);
+                Assert.AreEqual(curveKeys[task].Replace(@";ms2cal=curve", @";ms2cal=mean"), meanKeys[task], task);
+                Assert.IsFalse(hramThCurve[task].Contains(@";ms2cal="), task);
+                Assert.IsFalse(hramPpmCurve[task].Contains(@";ms2cal="), task);
+                Assert.AreEqual(hramThCurve[task], hramThMean[task], task);
+                Assert.AreEqual(hramPpmCurve[task], hramPpmMean[task], task);
+                // OSPREY_MS2_CAL_CURVE_PPM keys ppm searches alone.
+                StringAssert.Contains(hramPpmPpmCurve[task], @";ms2cal=curveppm", task);
+                Assert.AreEqual(hramPpmCurve[task], hramPpmPpmCurve[task].Replace(@";ms2cal=curveppm", string.Empty), task);
+                Assert.AreEqual(curveKeys[task], unitThPpmCurve[task], task);
+                Assert.AreEqual(hramThCurve[task], hramThPpmCurve[task], task);
+            }
+        }
+
+        private static Dictionary<string, string> Ms2CalVariables(string mean, string curvePpm)
+        {
+            return new Dictionary<string, string>
+            {
+                [@"OSPREY_MS2_CAL_MEAN"] = mean,
+                [@"OSPREY_MS2_CAL_CURVE_PPM"] = curvePpm
+            };
         }
 
         /// <summary>
@@ -280,7 +357,7 @@ namespace pwiz.Osprey.Test
                 string current = RunKey(runA);
                 foreach (string artifact in new[]
                          {
-                             ParquetScoreCache.GetReconciledScoresPath(runA),
+                             ParquetScoreCache.GetReconciledFeaturesPath(runA),
                              FdrScoresSidecar.Pass1Path(runA),
                              CalibrationIO.CalibrationPathForInput(runA, ArtifactPaths.ResolveOutputDir(runA)),
                              SpectraCache.GetCachePath(runA),
@@ -322,11 +399,9 @@ namespace pwiz.Osprey.Test
                         ReconciledParquetWriter.BuildReconciliationMetadata(new OspreyConfig(), null), workerStamp),
                     null, @"a.mzML", null, PerFileRescoreTask.TASK_NAME, null, null, true, PinFeatureMask.Hram);
                 current = RunKey(runA);
-                Pass2CompetitionDecoys.Write(Pass2CompetitionDecoys.PathFor(runA),
-                    new Dictionary<uint, (double score, uint entryId)>(), workerStamp);
                 ReconciliationFile.Save(ReconciliationFile.PathForInput(runA),
                     new ReconciliationFile { FormatVersion = ReconciliationFile.CurrentFormatVersion }, workerStamp);
-                Assert.IsTrue(Pass2FdrSidecar.HasWorkerStamp(runA, config), @"the worker's stamp, decoys and plan are the worker's complete second pass");
+                Assert.IsTrue(Pass2FdrSidecar.HasWorkerStamp(runA), @"the worker's stamp and plan are the worker's complete second pass");
                 Assert.AreEqual(FdrScoresSidecar.Pass1Path(runA), TrainingExportWriter.RunQPath(runA, out pass),
                     @"the worker's complete second pass is still not what the export selects on");
                 Assert.AreEqual(FdrScoresSidecar.Pass.FirstPass, pass);
@@ -530,14 +605,14 @@ namespace pwiz.Osprey.Test
         {
             var tasks = OspreyTasks.Create().Pipeline;
             // The protein-best column off in both, so the classifier is the only difference.
-            var linearCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, ProteinBoost = ProteinBoost.compact }, tasks, null, null, null);
-            var treeCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, FdrClassifier = FdrClassifier.Gbdt, ProteinBoost = ProteinBoost.compact }, tasks, null, null, null);
+            var linearCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, ProteinBoost = ProteinBoost.off }, tasks, null, null, null);
+            var treeCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, FdrClassifier = FdrClassifier.Gbdt, ProteinBoost = ProteinBoost.off }, tasks, null, null, null);
             string treeTerm = PercolatorEngine.GbdtValidityKeySuffix(treeCtx.Config);
             Assert.AreNotEqual(string.Empty, treeTerm, @"gbdt must emit a term");
             // The linear SVM with the protein-best column off emits NOTHING, through both overloads
             // and whatever the tree settings say, so moving the choice from --fdr-method to
             // OSPREY_FDR_MODEL invalidates no existing SVM output directory.
-            Assert.AreEqual(string.Empty, PercolatorEngine.GbdtValidityKeySuffix(new OspreyConfig { ProteinBoost = ProteinBoost.compact }),
+            Assert.AreEqual(string.Empty, PercolatorEngine.GbdtValidityKeySuffix(new OspreyConfig { ProteinBoost = ProteinBoost.off }),
                 @"the linear SVM must emit nothing, or every existing output directory is invalidated");
             // Off is the default, so the default key is the one before the column existed.
             Assert.AreEqual(string.Empty, PercolatorEngine.GbdtValidityKeySuffix(new OspreyConfig()),
@@ -910,14 +985,14 @@ namespace pwiz.Osprey.Test
                 PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => defaultRecorded[f]));
 
             // Under the core set no task carries the term, so no core output directory is invalidated;
-            // under the HRAM default the scoring and rescoring tasks do.
+            // under the default set the scoring and rescoring tasks do.
             var tasks = OspreyTasks.Create().Pipeline;
-            var unitConfig = new OspreyConfig { ResolutionMode = ResolutionMode.UnitResolution };
-            var unitCtx = new PipelineContext(unitConfig, tasks, null, null, null);
-            Assert.AreEqual(string.Empty, PinFeatureMask.For(unitConfig).RecordedFeaturesValidityKeySuffix());
+            var unitCoreConfig = new OspreyConfig { ResolutionMode = ResolutionMode.UnitResolution, FeatureSet = OspreyFeatureSet.core };
+            var unitCoreCtx = new PipelineContext(unitCoreConfig, tasks, null, null, null);
+            Assert.AreEqual(string.Empty, PinFeatureMask.For(unitCoreConfig).RecordedFeaturesValidityKeySuffix());
             foreach (var task in tasks)
             {
-                string key = task.ValidityKey(unitCtx);
+                string key = task.ValidityKey(unitCoreCtx);
                 Assert.IsFalse(key.Contains(@";featrec=") || key.Contains(@";featcols="), task.Name);
             }
             var ctx = new PipelineContext(new OspreyConfig(), tasks, null, null, null);
@@ -1005,16 +1080,16 @@ namespace pwiz.Osprey.Test
                 @"at HRAM the unit-resolution columns are not all of them");
             Assert.AreEqual(string.Empty, PinFeatureMask.RecordedFeaturesValidityKeySuffix(f => onlySpec[f], unit));
 
-            // The mask term likewise: core keys are the old default's everywhere (the default at unit
-            // resolution), the default set lists what it uses at the resolution, all counts at HRAM,
-            // and only an HRAM mask counts.
+            // The mask term likewise: core keys are the old default's everywhere (the unit-resolution
+            // default before the default set), the default set lists what it uses at the resolution, all
+            // counts at HRAM, and only an HRAM mask counts.
             const string coreMaskKey = @";featmask=default;fdrcols=unmasked";
             Assert.AreEqual(coreMaskKey, PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.core, hram));
             Assert.AreEqual(coreMaskKey, PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.core, unit));
-            Assert.AreEqual(coreMaskKey, PinFeatureMask.ValidityKeySuffix(null, unit));
             Func<int[], string> setKey = used => @";featset=" + string.Join(@"+",
                 used.Where(f => f >= PinFeatureMask.CORE_FEATURE_COUNT).Select(f => names[f])) + @";fdrcols=unmasked";
             Assert.AreEqual(setKey(defaultHram), PinFeatureMask.ValidityKeySuffix(null, hram));
+            Assert.AreEqual(setKey(defaultUnit), PinFeatureMask.ValidityKeySuffix(null, unit));
             Assert.AreEqual(setKey(defaultHram), PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.@default, hram));
             Assert.AreEqual(setKey(defaultUnit), PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.@default, unit));
             Assert.AreEqual(setKey(efficientHram), PinFeatureMask.ValidityKeySuffix(null, OspreyFeatureSet.efficient, hram));
@@ -1059,21 +1134,10 @@ namespace pwiz.Osprey.Test
                 OspreyEnvironment.PickValidityKeySuffix(true, @"other-model.json"),
                 @"an explicit pick model replaces the default model, so it must key differently");
 
-            var modes = new[]
-            {
-                OspreyEnvironment.PASS2_QVALUE_TRANSFER,
-                OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT
-            };
-            for (int i = 0; i < modes.Length; i++)
-            {
-                for (int j = i + 1; j < modes.Length; j++)
-                {
-                    Assert.AreNotEqual(OspreyEnvironment.Pass2QValueValidityKeySuffix(modes[i]),
-                        OspreyEnvironment.Pass2QValueValidityKeySuffix(modes[j]), string.Format(
-                            @"{0} and {1} report different q-values, so they must key differently",
-                            modes[i], modes[j]));
-                }
-            }
+            // The second-pass mode stays in the key though one mode is left, in the bytes it has
+            // always had: an unchanged analysis keeps its key, and a directory written under a
+            // removed mode does not read as this one's.
+            Assert.AreEqual(@";pass2=transfer", OspreyEnvironment.Pass2QValueValidityKeySuffix(new OspreyConfig()));
         }
 
         /// <summary>
@@ -1127,34 +1191,13 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(expectTrain, key.Contains(mask), string.Format(
                     @"{0} must {1} key on the feature mask",
                     task.Name, expectTrain ? @"" : @"NOT "));
-                // The complement's q changed meaning without a byte or mode string moving (issue
-                // #4581), so the two tasks that write it must key on it and the rest must not -
-                // FirstPassFDR least of all, whose re-run costs hours at cohort scale.
-                bool expectStrata = ctx.Config.Pass2ProteinCompact &&
-                                    (task.Name == PerFileRescoreTask.TASK_NAME || task.Name == SecondPassFdrTask.TASK_NAME);
-                Assert.AreEqual(expectStrata, key.Contains(OspreyEnvironment.PASS2_STRATA_TERM), string.Format(
-                    @"{0} must {1} key on the protein-compact complement competition",
-                    task.Name, expectStrata ? @"" : @"NOT "));
-            }
-            var proteinBestConfig = new OspreyConfig { ProteinBoost = ProteinBoost.best };
-            Assert.AreEqual(string.Empty, OspreyEnvironment.Pass2StrataValidityKeySuffix(proteinBestConfig),
-                @"the transfer, the default with protein-best, does not compete a complement, so its outputs keep their key");
-            Assert.AreEqual(OspreyEnvironment.PASS2_STRATA_TERM, OspreyEnvironment.Pass2StrataValidityKeySuffix(new OspreyConfig()),
-                @"protein-compact, the default without protein-best, carries the complement term");
-            using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string>
-                   {
-                       { @"OSPREY_PASS2_QVALUE", OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT }
-                   }))
-            {
-                Assert.AreEqual(OspreyEnvironment.PASS2_STRATA_TERM, OspreyEnvironment.Pass2StrataValidityKeySuffix(proteinBestConfig),
-                    @"the protein-compact mode carries the complement term");
             }
             AssertReconRefitKeysTheTasksItReaches(tasks, ctx);
             AssertTransferReconciliationSetKeysTheBlibGate(tasks);
         }
 
         /// <summary>
-        /// Under transfer, reconciliation takes only the precursors the blib reports, and the blib
+        /// Reconciliation takes only the precursors the blib reports, and the blib
         /// gates on --fdr-level and --experiment-fdr, which no other key term covers. So
         /// FirstPassFDR (it writes the consensus), PerFileRescoring and SecondPassFDR key on both,
         /// and no other task does: resuming with a looser experiment FDR must not keep the
@@ -1162,23 +1205,10 @@ namespace pwiz.Osprey.Test
         /// </summary>
         private static void AssertTransferReconciliationSetKeysTheBlibGate(IReadOnlyList<OspreyTask> tasks)
         {
-            // With protein-best on, so the transfer is the default.
             var defaultCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, ProteinBoost = ProteinBoost.best }, tasks, null, null, null);
             var looserCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, ProteinBoost = ProteinBoost.best, ExperimentFdr = 0.05 }, tasks, null, null, null);
             var peptideCtx = new PipelineContext(new OspreyConfig { FeatureSet = OspreyFeatureSet.core, ProteinBoost = ProteinBoost.best, FdrLevel = FdrLevel.Peptide }, tasks, null, null, null);
-            using (OspreyEnvironment.OverrideVariables(new Dictionary<string, string>
-                   {
-                       { @"OSPREY_PASS2_QVALUE", OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT }
-                   }))
-            {
-                foreach (var task in tasks)
-                {
-                    Assert.AreEqual(task.ValidityKey(defaultCtx), task.ValidityKey(looserCtx),
-                        string.Format(@"{0} must not key on {1} under protein-compact", task.Name,
-                            OspreyCommandArgs.ARG_EXPERIMENT_FDR.ArgumentText));
-                }
-            }
-            // Under the transfer, the three tasks key on the reported set.
+            // The three tasks key on the reported set.
             foreach (var task in tasks)
             {
                 bool expect = task.Name == FirstPassFdrTask.TASK_NAME ||
@@ -1186,10 +1216,10 @@ namespace pwiz.Osprey.Test
                               task.Name == SecondPassFdrTask.TASK_NAME;
                 string key = task.ValidityKey(defaultCtx);
                 Assert.AreEqual(expect, key != task.ValidityKey(looserCtx), string.Format(
-                    @"{0} must {1} key on {2} under transfer", task.Name, expect ? @"" : @"NOT ",
+                    @"{0} must {1} key on {2}", task.Name, expect ? @"" : @"NOT ",
                     OspreyCommandArgs.ARG_EXPERIMENT_FDR.ArgumentText));
                 Assert.AreEqual(expect, key != task.ValidityKey(peptideCtx), string.Format(
-                    @"{0} must {1} key on {2} under transfer", task.Name, expect ? @"" : @"NOT ",
+                    @"{0} must {1} key on {2}", task.Name, expect ? @"" : @"NOT ",
                     OspreyCommandArgs.ARG_FDR_LEVEL.ArgumentText));
             }
         }
