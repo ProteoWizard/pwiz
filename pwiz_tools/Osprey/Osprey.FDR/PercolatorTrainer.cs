@@ -50,6 +50,9 @@ namespace pwiz.Osprey.FDR
         // iteration keeps the previous set rather than collapsing.
         private static readonly int MIN_POSITIVE = 50;
 
+        // Iterations in a row without improvement that stop an SVM fold.
+        private const int SVM_PATIENCE = 2;
+
         /// <summary>Fewest rows a parallel tree-scoring slice gets; fewer rows are scored serially.</summary>
         private const int MIN_ROWS_PER_SCORE_SLICE = 20000;
 
@@ -201,7 +204,7 @@ namespace pwiz.Osprey.FDR
             }
 
             // 5. Find best initial feature - or, when the caller supplies initial scores (round 2
-            //    of the two-round tree training), start from those instead.
+            //    of the two-round training), start from those instead.
             double trainFdr = config.TrainFdr;
             double[] initialScores;
             if (initialEntryScores != null)
@@ -343,8 +346,9 @@ namespace pwiz.Osprey.FDR
                         ? new List<GradientBoostedTrees>(foldGbtModels)
                         : null,
                     Standardizer = standardizer,
+                    FeatureNames = FeatureNamesOf(config),
                     IterationsPerFold = trainIterations,
-                    TrainEntryFolds = foldGbtModels != null && config.ReportTrainEntryFolds
+                    TrainEntryFolds = config.ReportTrainEntryFolds
                         ? BuildEntryFolds(n, trainSubset, foldAssignments)
                         : null,
                     TrainingAnalysis = trainingAnalysis
@@ -482,20 +486,31 @@ namespace pwiz.Osprey.FDR
                     ? new List<GradientBoostedTrees>(foldGbtModels)
                     : null,
                 Standardizer = standardizer,
+                FeatureNames = FeatureNamesOf(config),
                 IterationsPerFold = iterationsPerFold,
                 FeatureContributions = contributions,
                 TrainingAnalysis = trainingAnalysis
             };
         }
 
+        /// <summary>The trained features' names, from the config's feature metadata, or null without it.</summary>
+        private static string[] FeatureNamesOf(PercolatorConfig config)
+        {
+            return config.FeatureInfos?.Select(info => info.Name).ToArray();
+        }
+
         /// <summary>
-        /// Two-round tree training (<see cref="PercolatorConfig.PrefilterTrainSize"/>,
-        /// <c>OSPREY_GBT_PREFILTER_SIZE</c>). Round 1 is the usual train-only
+        /// Two-round training (<see cref="PercolatorConfig.PrefilterTrainSize"/>,
+        /// <c>OSPREY_GBT_PREFILTER_SIZE</c>), for either classifier. Round 1 is the usual train-only
         /// <see cref="RunPercolator"/> on the <paramref name="round1Subset"/> rows of
         /// <paramref name="candidates"/> - the random peptide-grouped subsample. Its fold models
-        /// then score EVERY candidate: a round-1 training row by the one fold model that held it
-        /// out, any other row by the mean of the fold models, which is how the score pass scores a
-        /// row the models never saw. Round 2 is the same train-only training on the
+        /// then score EVERY candidate (<see cref="PercolatorScorer.ScoreRowsWithModel"/>): a round-1
+        /// training row by the one fold model that held it out, any other row by the model the
+        /// score pass applies to a row the models never saw - the mean of the tree margins, or for
+        /// the linear SVM the averaged fold weights. Holding the training rows out is what keeps
+        /// their in-sample scores from winning them round 2; it does not depend on
+        /// <c>OSPREY_GBT_OOF</c>, which governs only the final model's score pass (tree only: the
+        /// linear score pass has no held-out scoring). Round 2 is the same train-only training on the
         /// best-scoring peptide groups (<see cref="PercolatorSampling.SelectTopScoringGroups"/>),
         /// up to <see cref="PercolatorConfig.PrefilterTrainSize"/> rows, and replaces round 1.
         ///
@@ -506,32 +521,40 @@ namespace pwiz.Osprey.FDR
         /// on that model, and on SEA-AD that collapsed the result for some seeds. Selecting the
         /// subset itself by a single feature fails the same way, which is why round 1 is
         /// required. Otherwise round 2 is the unchanged <see cref="RunPercolator"/>, with only the
-        /// subsample turned off (the subset is already the selection).</para>
+        /// subsample turned off (the subset is already the selection). When round 1 trained on every
+        /// candidate (no more than <see cref="PercolatorConfig.MaxTrainSize"/>), every round-1 score
+        /// is out of fold, from three fold models on different scales, so they select nothing: round
+        /// 2 then holds every candidate, whatever the round-2 size or cut, and starts from a single
+        /// feature, as round 1 did. So does a selection that lands exactly on round 1's rows.</para>
         ///
         /// <para>Every candidate must carry its feature vector. Deterministic and independent of
-        /// <see cref="PercolatorConfig.NThreads"/>: a tree score depends only on its own row, and
-        /// the selection orders groups by a total order.</para>
+        /// <see cref="PercolatorConfig.NThreads"/>: a tree or linear score depends only on its own
+        /// row, and the selection orders groups by a total order.</para>
         /// </summary>
         /// <param name="candidates">The best-per-precursor rows the subsampler chose from, at
         /// most one per (base_id, isDecoy).</param>
         /// <param name="round1Subset">Ascending indices into <paramref name="candidates"/>: the
         /// round-1 training rows.</param>
-        /// <param name="trainConfig">The train-only tree config.</param>
+        /// <param name="trainConfig">The train-only config, of either classifier.</param>
         /// <param name="log">Where the round-2 subset is reported.</param>
         /// <param name="passLabel">The pass label for the log lines.</param>
         /// <param name="round2Entries">The round-2 training rows, which the caller treats as the
         /// training rows from here on (the held-out folds of <c>OSPREY_GBT_OOF</c> are keyed by
         /// them).</param>
+        /// <param name="appendRound2Column">Optional: the protein-aware column
+        /// (<c>--protein-boost best</c>). Handed round 1's model, each round-1 training precursor's
+        /// held-out fold by base_id, and the round-2 rows, whose feature vectors it extends by the
+        /// column, once round 2 is selected and before it trains. Null (the default) leaves round
+        /// 2's feature vectors as they are.</param>
         internal static PercolatorResults TrainWithScorePrefilter(
             IList<PercolatorEntry> candidates,
             int[] round1Subset,
             PercolatorConfig trainConfig,
             IOspreyLog log,
             string passLabel,
-            out List<PercolatorEntry> round2Entries)
+            out List<PercolatorEntry> round2Entries,
+            Action<PercolatorResults, IReadOnlyDictionary<uint, int>, List<PercolatorEntry>> appendRound2Column = null)
         {
-            if (!trainConfig.UseGradientBoostedTrees)
-                throw new InvalidOperationException(@"TrainWithScorePrefilter trains the tree model only.");
             int prefilterSize = trainConfig.PrefilterTrainSize;
             if (prefilterSize <= 0)
                 throw new ArgumentOutOfRangeException(nameof(trainConfig), @"PrefilterTrainSize must be positive.");
@@ -545,7 +568,10 @@ namespace pwiz.Osprey.FDR
             var round1Config = trainConfig.CloneForTrainOnly();
             round1Config.ReportTrainEntryFolds = true;
             round1Config.Diagnostics = null;
+            var swRound1 = Stopwatch.StartNew();
             var round1 = RunPercolator(round1Entries, round1Config);
+            double round1Seconds = swRound1.Elapsed.TotalSeconds;
+            trainConfig.TrainingProgress?.BeginStep(TrainingStep.round_1_scoring);
 
             // Score every candidate with the round-1 models, out of fold where it trained.
             int m = candidates.Count;
@@ -558,8 +584,10 @@ namespace pwiz.Osprey.FDR
             }
             int nFeatures = candidates.Count > 0 ? candidates[0].Features.Length : 0;
             var round1Scores = new double[m];
-            PercolatorScorer.ScoreRowsGbt(m, k => candidates[k].Features, round1.FoldGbtModels,
-                round1.Standardizer, nFeatures, round1Scores, 0, trainConfig.NThreads, heldOutFold);
+            PercolatorScorer.ScoreRowsWithModel(m, k => candidates[k].Features, round1,
+                nFeatures, round1Scores, 0, trainConfig.NThreads, heldOutFold);
+            log.LogInfo(LogTag.TIMING, @"{0} two-round training: round 1 {1:F1}s on {2} rows, round-1 scoring of {3} candidates {4:F1}s",
+                passLabel, round1Seconds, round1Subset.Length, m, swRound1.Elapsed.TotalSeconds - round1Seconds);
 
             // Round 2's subset: the best-scoring peptide groups, kept whole.
             var labels = new bool[m];
@@ -571,8 +599,17 @@ namespace pwiz.Osprey.FDR
                 entryIds[k] = candidates[k].EntryId;
                 peptides[k] = candidates[k].Peptide;
             }
-            int[] selected = PercolatorSampling.SelectTopScoringGroups(
-                labels, entryIds, peptides, round1Scores, prefilterSize);
+            // Round 1 trained on every candidate when they all fit its subsample (m at most
+            // MaxTrainSize): then every round-1 score is out of fold, three fold models' scores on
+            // scales that differ severalfold pooled into one ranking. A top-N selection by that
+            // ranking keeps or drops a group by which fold held it out as much as by how it scores,
+            // and the start below would pick its first positive set by it. So such a round 2 holds
+            // every candidate - no more rows than round 1 trained on - and no cut applies.
+            bool round1HoldsAll = round1Subset.Length == m;
+            int[] selected = round1HoldsAll
+                ? round1Subset
+                : SelectRound2Rows(round1Scores, labels, entryIds, peptides, round1Subset.Length,
+                    trainConfig, log, passLabel);
             round2Entries = new List<PercolatorEntry>(selected.Length);
             var round2InitialScores = new double[selected.Length];
             int round2Targets = 0;
@@ -583,17 +620,209 @@ namespace pwiz.Osprey.FDR
                 if (!labels[k])
                     round2Targets++;
             }
-            log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter subsample (round 2): {1} precursors ({2} targets, {3} decoys) from {4} candidates by round-1 score",
-                passLabel, round2Entries.Count, round2Targets, round2Entries.Count - round2Targets, m);
+            log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter subsample (round 2): {1} precursors ({2} targets, {3} decoys) from {4} candidates {5}",
+                passLabel, round2Entries.Count, round2Targets, round2Entries.Count - round2Targets, m,
+                round1HoldsAll ? @"(all of them: round 1 trained on every candidate)"
+                    : @"by round-1 score" + (trainConfig.PrefilterTrainSample ? @", sampled from the eligible groups" : string.Empty));
+            if (round1HoldsAll && (trainConfig.PrefilterTrainQ > 0 || trainConfig.PrefilterTrainLocalFdr > 0))
+            {
+                log.LogInfo(string.Format(
+                    @"Warning: {0} round 1 trained on all {1} candidates, so their round-1 scores are all out of fold and cut nothing: round 2 takes every candidate, ignoring {2}.",
+                    passLabel, m, trainConfig.PrefilterTrainQ > 0 ? @"OSPREY_GBT_PREFILTER_Q" : @"OSPREY_GBT_PREFILTER_LFDR"));
+            }
 
             // Round 2: the same training on that subset, its first positive set chosen by the
             // round-1 scores the subset was selected by. MaxTrainSize 0 turns the subsample off:
             // the rows are already one per precursor, so the dedup keeps them all.
-            log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter round 2 initial score: round-1 model (out of fold for round-1 training rows, fold mean otherwise)",
-                passLabel);
+            //
+            // Unless round 2's rows ARE round 1's: every candidate when round 1 trained on all of
+            // them (above), or a selection that happens to land on round 1's rows. That subset is
+            // no selection, so the reason for the round-1 start does not hold, and every row's
+            // round-1 score is out of fold - three fold models' scores pooled into one ranking, on
+            // scales that differ severalfold, which picks a poor first positive set. On a
+            // 276-target library that left one run no first-pass target and the second pass none.
+            // Such a round 2 starts from a single feature, as round 1 did, and so adds only the
+            // protein-best column: without it, it is round 1's training again, to the bit.
+            if (round1HoldsAll || selected.SequenceEqual(round1Subset))
+            {
+                round2InitialScores = null;
+                log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter round 2 initial score: a single feature, as round 1 (round 2 holds round 1's {1} rows)",
+                    passLabel, round2Entries.Count);
+            }
+            else
+            {
+                log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter round 2 initial score: round-1 model (out of fold for round-1 training rows, fold mean otherwise)",
+                    passLabel);
+            }
             var round2Config = trainConfig.CloneForTrainOnly();
             round2Config.MaxTrainSize = 0;
+            if (appendRound2Column != null)
+            {
+                // Selection above stays on round 1's scores and raw features: the column is an
+                // input to round 2, not a reason a group was chosen for it. A peptide group shares
+                // one fold across its charges, its decoy and its runs, so keying by base_id also
+                // holds a precursor's rows in OTHER runs out of the models that trained on it.
+                var heldOutFoldByBaseId = new Dictionary<uint, int>(round1Subset.Length);
+                for (int s = 0; s < round1Subset.Length; s++)
+                {
+                    int fold = round1.TrainEntryFolds[s];
+                    if (fold >= 0)
+                        heldOutFoldByBaseId[candidates[round1Subset[s]].EntryId & PercolatorEntry.BASE_ID_MASK] = fold;
+                }
+                appendRound2Column(round1, heldOutFoldByBaseId, round2Entries);
+                round2Config.FeatureInfos = ProteinBestFeature.WithColumnInfo(round2Config.FeatureInfos);
+            }
+            trainConfig.TrainingProgress?.BeginStep(TrainingStep.round_2);
             return RunPercolator(round2Entries, round2Config, round2InitialScores);
+        }
+
+        /// <summary>
+        /// Round 2's rows when round 1 trained on a subsample: the best-scoring peptide groups by
+        /// round-1 score, up to <see cref="PercolatorConfig.PrefilterTrainSize"/> rows, cut at the
+        /// round-1 q or local FDR when one is requested.
+        /// </summary>
+        private static int[] SelectRound2Rows(double[] round1Scores, bool[] labels, uint[] entryIds, string[] peptides,
+            int round1Size, PercolatorConfig trainConfig, IOspreyLog log, string passLabel)
+        {
+            int prefilterSize = trainConfig.PrefilterTrainSize;
+            double minBestScore = double.NegativeInfinity;
+            if (trainConfig.PrefilterTrainQ > 0)
+            {
+                minBestScore = PrefilterScoreAtQ(round1Scores, labels, entryIds, trainConfig.PrefilterTrainQ,
+                    out int passingTargets);
+                log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter q cut: round-1 q <= {1} reached by {2} targets, at score >= {3:R}",
+                    passLabel, trainConfig.PrefilterTrainQ, passingTargets, minBestScore);
+            }
+            else if (trainConfig.PrefilterTrainLocalFdr > 0)
+            {
+                minBestScore = PrefilterScoreAtLocalFdr(round1Scores, labels, entryIds,
+                    trainConfig.PrefilterTrainLocalFdr, out int passingTargets, out double qAtCut);
+                log.LogInfo(LogTag.COUNT, @"{0} Percolator prefilter local-FDR cut: windowed decoys/targets <= {1} held for {2} targets (round-1 q {3:F4} there), at score >= {4:R}",
+                    passLabel, trainConfig.PrefilterTrainLocalFdr, passingTargets, qAtCut, minBestScore);
+            }
+            prefilterSize = Round2RowCap(prefilterSize, round1Size,
+                trainConfig.PrefilterTrainQ > 0 || trainConfig.PrefilterTrainLocalFdr > 0, minBestScore);
+            if (prefilterSize < trainConfig.PrefilterTrainSize)
+            {
+                log.LogInfo(string.Format(
+                    @"Warning: {0} no round-1 target passes the round-2 {1} cut, so round 2 trains on the best {2} rows (the round-1 size) instead.",
+                    passLabel, trainConfig.PrefilterTrainQ > 0 ? @"OSPREY_GBT_PREFILTER_Q" : @"OSPREY_GBT_PREFILTER_LFDR",
+                    prefilterSize));
+            }
+            return PercolatorSampling.SelectTopScoringGroups(
+                labels, entryIds, peptides, round1Scores, prefilterSize, minBestScore,
+                trainConfig.PrefilterTrainSample ? trainConfig.Seed : null);
+        }
+
+        /// <summary>
+        /// Round 2's row cap. A q or local-FDR cut that no round-1 target passes returns negative
+        /// infinity, which turns the cut off; the cap alone would then take every candidate up to
+        /// <paramref name="prefilterSize"/>, which cut runs set high (millions) because the cut is
+        /// meant to bound them. So an empty cut caps round 2 at the round-1 training size instead.
+        /// </summary>
+        internal static int Round2RowCap(int prefilterSize, int round1Size, bool cutRequested, double minBestScore)
+        {
+            if (cutRequested && double.IsNegativeInfinity(minBestScore))
+                return Math.Max(1, Math.Min(prefilterSize, round1Size));
+            return prefilterSize;
+        }
+
+        /// <summary>
+        /// The round-1 score at which paired target-decoy competition over every candidate reaches
+        /// <paramref name="q"/>: the lowest-scoring winning target with q at or below it (the q-values
+        /// are monotone, so every winner above it passes too). Negative infinity, which turns the cut
+        /// off, when no target passes. Used by the two-round training's OSPREY_GBT_PREFILTER_Q.
+        /// </summary>
+        internal static double PrefilterScoreAtQ(double[] scores, bool[] isDecoy, uint[] entryIds, double q,
+            out int passingTargets)
+        {
+            var all = new int[scores.Length];
+            for (int i = 0; i < all.Length; i++)
+                all[i] = i;
+            TargetDecoyCompetition.CompeteFromIndices(scores, isDecoy, entryIds, all,
+                out int[] _, out double[] winnerScores, out bool[] winnerIsDecoy);
+            var qValues = new double[winnerScores.Length];
+            PercolatorQValues.ComputeQvalues(winnerScores, winnerIsDecoy, qValues);
+
+            double threshold = double.NegativeInfinity;
+            passingTargets = 0;
+            for (int rank = 0; rank < winnerScores.Length; rank++)
+            {
+                if (qValues[rank] > q)
+                    break;
+                if (!winnerIsDecoy[rank])
+                {
+                    threshold = winnerScores[rank];
+                    passingTargets++;
+                }
+            }
+            return threshold;
+        }
+
+        /// <summary>
+        /// The round-1 score down to which the local FDR stays at or below <paramref name="localFdr"/>:
+        /// walking the paired-competition winners from the top, the score of the last winning target
+        /// before the windowed ratio of decoy winners to target winners first exceeds it. Under paired
+        /// competition the false targets at a score are expected to equal the decoy winners there, so
+        /// that ratio estimates the local FDR (the PEP of a target at that score), and it approaches 1
+        /// where targets and decoys no longer separate - wherever that falls in q. The window is
+        /// max(1,000, 0.1% of the winners) centred on each rank. The walk stops only where the ratio stays
+        /// above the cut for a full window of consecutive ranks (or to the end): a shorter excursion is
+        /// one noisy window, not the end of the separation, so the walk resumes past it and counts its
+        /// targets. Negative infinity, which turns the cut off, when no target passes. Used by the
+        /// two-round training's OSPREY_GBT_PREFILTER_LFDR.
+        /// </summary>
+        internal static double PrefilterScoreAtLocalFdr(double[] scores, bool[] isDecoy, uint[] entryIds,
+            double localFdr, out int passingTargets, out double qAtCut)
+        {
+            var all = new int[scores.Length];
+            for (int i = 0; i < all.Length; i++)
+                all[i] = i;
+            TargetDecoyCompetition.CompeteFromIndices(scores, isDecoy, entryIds, all,
+                out int[] _, out double[] winnerScores, out bool[] winnerIsDecoy);
+            int n = winnerScores.Length;
+            var qValues = new double[n];
+            PercolatorQValues.ComputeQvalues(winnerScores, winnerIsDecoy, qValues);
+            var decoysBefore = new int[n + 1];
+            for (int r = 0; r < n; r++)
+                decoysBefore[r + 1] = decoysBefore[r] + (winnerIsDecoy[r] ? 1 : 0);
+            int half = Math.Max(1000, n / 1000) / 2;
+
+            int window = 2 * half + 1;
+
+            double threshold = double.NegativeInfinity;
+            passingTargets = 0;
+            qAtCut = 0;
+            int excursionStart = -1;   // first rank of the current run above the cut, or -1
+            for (int rank = 0; rank < n; rank++)
+            {
+                int lo = Math.Max(0, rank - half);
+                int hi = Math.Min(n, rank + half + 1);
+                int decoys = decoysBefore[hi] - decoysBefore[lo];
+                int targets = hi - lo - decoys;
+                if (targets == 0 || (double)decoys / targets > localFdr)
+                {
+                    if (excursionStart < 0)
+                        excursionStart = rank;
+                    if (rank - excursionStart + 1 >= window)
+                        break;
+                    continue;
+                }
+                // The ratio came back under the cut within a window: that run was noise, so its
+                // targets pass with the ranks around it.
+                int first = excursionStart >= 0 ? excursionStart : rank;
+                excursionStart = -1;
+                for (int r = first; r <= rank; r++)
+                {
+                    if (!winnerIsDecoy[r])
+                    {
+                        threshold = winnerScores[r];
+                        passingTargets++;
+                        qAtCut = qValues[r];
+                    }
+                }
+            }
+            return threshold;
         }
 
         /// <summary>
@@ -755,7 +984,8 @@ namespace pwiz.Osprey.FDR
             int threadsPerFold = Math.Max(1, config.NThreads / Math.Max(1, config.NFolds));
 
             var swTrain = Stopwatch.StartNew();
-            var trainProgress = new TrainProgressReporter(config.NFolds, config.MaxIterations, trainFdr);
+            var trainProgress = new TrainProgressReporter(config.NFolds, config.MaxIterations, trainFdr,
+                config.TrainingProgress);
             OspreyParallel.For(0, config.NFolds, config.NFolds, fold =>
             {
                 var swFold = Stopwatch.StartNew();
@@ -783,6 +1013,7 @@ namespace pwiz.Osprey.FDR
                     foldBestC[fold] = foldC;
                 }
                 foldIterations[fold] = iters;
+                trainProgress.ReportFoldDone(fold);
                 swFold.Stop();
                 foldElapsed[fold] = swFold.Elapsed.TotalSeconds;
             });
@@ -858,15 +1089,34 @@ namespace pwiz.Osprey.FDR
             private readonly int _nFolds;
             private readonly int _maxIterations;
             private readonly double _trainFdr;
+            private readonly TrainingProgress _percent;
             private readonly object _lock = new object();
             private readonly Dictionary<int, List<FoldReport>> _rounds =
                 new Dictionary<int, List<FoldReport>>();
 
-            public TrainProgressReporter(int nFolds, int maxIterations, double trainFdr)
+            public TrainProgressReporter(int nFolds, int maxIterations, double trainFdr, TrainingProgress percent)
             {
                 _nFolds = nFolds;
                 _maxIterations = maxIterations;
                 _trainFdr = trainFdr;
+                _percent = percent;
+            }
+
+            /// <summary>
+            /// A fold's convergence after an iteration, for the training's percent when one is
+            /// reported (<see cref="PercolatorConfig.TrainingProgress"/>): <paramref name="iterationsDone"/>
+            /// iterations run, the last <paramref name="noImprove"/> of them without improvement,
+            /// and the fold stops at <paramref name="patience"/> of those.
+            /// </summary>
+            public void ReportConvergence(int foldIndex, int iterationsDone, int noImprove, int patience)
+            {
+                _percent?.ReportFoldIteration(foldIndex, _nFolds, iterationsDone, noImprove, patience, _maxIterations);
+            }
+
+            /// <summary>A fold has returned, however its loop ended: its share of the training is done.</summary>
+            public void ReportFoldDone(int foldIndex)
+            {
+                _percent?.ReportFoldDone(foldIndex, _nFolds);
             }
 
             public void ReportIteration(int foldIndex, int iteration, int nPassing, int nTargets)
@@ -1074,8 +1324,9 @@ namespace pwiz.Osprey.FDR
                 {
                     consecutiveNoImprove++;
                 }
+                progress.ReportConvergence(foldIndex, iteration + 1, consecutiveNoImprove, SVM_PATIENCE);
 
-                if (consecutiveNoImprove >= 2)
+                if (consecutiveNoImprove >= SVM_PATIENCE)
                     break;
             }
 
@@ -1277,8 +1528,9 @@ namespace pwiz.Osprey.FDR
                 {
                     consecutiveNoImprove++;
                 }
+                progress.ReportConvergence(foldIndex, iteration + 1, consecutiveNoImprove, OspreyEnvironment.GbtPatience);
 
-                if (consecutiveNoImprove >= 2)
+                if (consecutiveNoImprove >= OspreyEnvironment.GbtPatience)
                     break;
             }
 
@@ -1379,22 +1631,37 @@ namespace pwiz.Osprey.FDR
             out int bestIdx, out int bestPassing)
         {
             int n = features.Rows;
-            int p = features.Cols;
-            bestIdx = 0;
-            bestPassing = 0;
-
-            for (int feat = 0; feat < p; feat++)
+            var passing = new int[features.Cols];
+            for (int feat = 0; feat < passing.Length; feat++)
             {
                 var scores = new double[n];
                 for (int i = 0; i < n; i++)
                     scores[i] = features[i, feat];
-                int nPass = PercolatorQValues.CountPassing(scores, labels, entryIds, fdrThreshold);
-                if (nPass > bestPassing)
+                passing[feat] = PercolatorQValues.CountPassing(scores, labels, entryIds, fdrThreshold);
+            }
+            bestIdx = BestSingleFeature(passing, out bestPassing);
+        }
+
+        /// <summary>
+        /// The best single feature of <paramref name="passing"/>, each feature's count of targets
+        /// passing with its own value as the score: the feature with the most, higher-is-better
+        /// only, the lowest index on a tie, and feature 0 when none passes any. The rule that picks
+        /// the initial direction the folds train from, and the one the per-run first-pass model's
+        /// safeguard compares its model against (<see cref="PerFileFirstPassModel"/>).
+        /// </summary>
+        internal static int BestSingleFeature(int[] passing, out int bestPassing)
+        {
+            int bestIdx = 0;
+            bestPassing = 0;
+            for (int feat = 0; feat < passing.Length; feat++)
+            {
+                if (passing[feat] > bestPassing)
                 {
-                    bestPassing = nPass;
+                    bestPassing = passing[feat];
                     bestIdx = feat;
                 }
             }
+            return bestIdx;
         }
 
         // ============================================================
