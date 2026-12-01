@@ -1,19 +1,20 @@
-# 06. Quasar Search
+# 02. Quasar Search
 
-> Pipeline stage: Stage 5 (search). Spec: [Stage 5](00-spec.md#stage-5-quasar-search),
-> [5a](00-spec.md#5a-what-to-port), [5b](00-spec.md#5b-search-settings-version-1-defaults).
-> Status: the port is in the Quasar solution (`Quasar.Search`) and tested; running it on Quasar's
-> output, with the precursor tiers, is Harness, to port.
+> Used by: the candidate search ([01](01-candidate-search.md)), which builds Quasar Search's database
+> and fragment index over the FASTA digest and scores every raw MS2 scan with it.
 
-Quasar Search, part of Quasar, was called SageSharp until 2026-11-28: so much of its scoring and
-implementation has changed since the port that the Sage name no longer fits. It began as a C# port of
-the core of [Sage](https://github.com/lazear/sage) (Michael Lazear, MIT):
-FASTA digestion, modifications, the fragment index, the preliminary and full scoring, wide-window
-and chimeric search, and reversed decoys. It produces the same peptides and PSM features as Rust
-Sage, bit for bit, on the same input. What it leaves out is Sage's rescoring and FDR (its LDA,
-retention-time model, q-values and PEP): Quasar hands the PSM features to Osprey's Percolator
-instead ([09](09-percolator.md)). Being in process, Quasar Search can later search pseudo-spectra while
-Quasar is still clustering ([01](01-architecture.md#the-one-binary-target)).
+Quasar Search was called SageSharp until 2026-11-28: so much of its scoring and implementation has
+changed since the port that the Sage name no longer fits. It began as a C# port of the core of
+[Sage](https://github.com/lazear/sage) (Michael Lazear, MIT): FASTA digestion, modifications, the
+fragment index, the preliminary and full scoring, wide-window and chimeric search, and reversed
+decoys. It produces the same peptides and PSM features as Rust Sage, bit for bit, on the same input.
+What it leaves out is Sage's rescoring and FDR (its LDA, retention-time model, q-values and PEP):
+Quasar needs only the hyperscore, for its candidate filter, and Osprey does the scoring and FDR.
+
+**History.** Quasar first searched deconvoluted pseudo-spectra (co-eluting fragment clusters), and the
+validation and cost tables below were measured on them. That pipeline was removed on 2026-12-01
+(pwiz cf8cc5593c) when Quasar became a candidate generator for Osprey; the numbers still describe the
+search engine, which is unchanged.
 
 ---
 
@@ -21,10 +22,10 @@ Quasar is still clustering ([01](01-architecture.md#the-one-binary-target)).
 
 | | What | Where |
 |---|---|---|
-| Reads | A Sage JSON configuration (search keys only), the FASTA, the pseudo-spectrum mzML files | `SearchSettings`, `SageJson`, `Fasta`; the mzML reader is `Quasar.Test/SageMzml.cs` (pwiz-sharp `MSData`) |
+| Reads | A Sage JSON configuration (search keys only), the FASTA, the spectra (raw scans in production; mzML in the tests) | `SearchSettings`, `SageJson`, `Fasta`; the mzML reader is `Quasar.Test/SageMzml.cs` (pwiz-sharp `MSData`) |
 | Holds | The `IndexedDatabase` (peptides and the fragment index), the processed spectra, the PSMs (`Feature`) | `Database.cs`, `Spectrum.cs`, `Scoring.cs` |
 | Produces | Per spectrum, the top `report_psms` PSMs with Sage's features | `Scorer` |
-| Writes | Nothing in production; the harness turns PSMs into Percolator entries in memory ([09](09-percolator.md)) | |
+| Writes | Nothing: the candidate search keeps each scan's PSMs passing the hyperscore filter | |
 
 ---
 
@@ -100,7 +101,7 @@ the selected m/z times the charge and the tolerance is the isolation window time
 `<stem>.quasar.mzML` is searched through its first precursor, the isolation window. The harness reads
 the precursor candidates (listed in the one-file `<stem>.quasar.mzML`, Quasar's default since
 2026-11-29, or with `--precursor-copies on` in `<stem>.quasar.precursors.mzML`) only as a table for the
-tiered variant's support ([05](05-boundaries-areas-and-pseudo-spectra.md#precursor-candidates)); it
+tiered variant's support (the removed document 05); it
 does not use the candidates' narrow PSMs.
 
 ### Every precursor in one pass
@@ -158,7 +159,7 @@ ppm (isotope error removed), isotope error, the intensity-weighted mean fragment
 hyperscore, `DeltaNext`, `DeltaBest`, matched peaks, longest b and y and the longest y as a
 percentage, missed cleavages, matched intensity percentage, scored candidates, Poisson, and the
 matched fragments when annotated. With an m/z tolerance, `FragmentMzError` and `PrecursorMzError`
-(in Th) replace the ppm errors. How these become Percolator features is in [09](09-percolator.md#features).
+(in Th) replace the ppm errors. The pseudo-spectrum pipeline turned these into Percolator features; the candidate search uses only the hyperscore.
 
 ## Search settings used for the results
 
@@ -222,7 +223,7 @@ fragment-index query widens its neutral-mass window by that charge, full scoring
 reports `fragment_mz_error` and `precursor_mz_error` in place of the ppm errors. An `"mz"` precursor
 tolerance is rejected.
 
-**Planned** (spec [Unit resolution data](00-spec.md#unit-resolution-data-stellar)): match candidates
+**Planned** (spec Unit resolution data): match candidates
 within 0.5 Th and rank and score them by XCorr on Comet's unit bins, 1.0005079 Th wide with offset
 0.4 (Osprey's `BinConfig` and `SpectralScorer`), with Osprey's other spectrum scores as features.
 Rust Sage on Stellar run 21's pseudo-spectra (r11, 2026-11-27): with the Astral settings its LDA
