@@ -54,7 +54,24 @@ namespace pwiz.Quasar
         /// <summary>The unit-resolution linking tolerance: the scan-to-scan m/z precision measured on Stellar HeLa (spec).</summary>
         public const double DEFAULT_UNIT_MZ_TOLERANCE = 0.2;
 
-        public string InputPath { get; set; }
+        /// <summary>The run, the first of <see cref="InputPaths"/>; setting it makes it the only one.</summary>
+        public string InputPath
+        {
+            get { return InputPaths.FirstOrDefault(); }
+            set
+            {
+                InputPaths.Clear();
+                if (value != null)
+                    InputPaths.Add(value);
+            }
+        }
+
+        /// <summary>
+        /// The runs: one, or several (a GPF set) whose raw-scan candidates go into one candidate
+        /// file (<c>--search raw --rescore-pairs-out x.qsr</c>).
+        /// </summary>
+        public List<string> InputPaths { get; } = new List<string>();
+
         public string OutputPath { get; set; }
 
         /// <summary>First and last window index to process (inclusive); null for all windows.</summary>
@@ -471,31 +488,55 @@ namespace pwiz.Quasar
         private void RunRawScans()
         {
             var total = Stopwatch.StartNew();
-            Log(QuasarResources.Pipeline_Reading__0_, _settings.InputPath);
+            var rescoring = new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message));
+            if (QuasarCandidates.IsCandidateFile(_settings.Rescore.PairsOutPath))
+            {
+                // Each run's candidates in turn, then one candidate file of them all
+                var runs = new List<(string Source, IReadOnlyList<RescorePair> Pairs)>();
+                foreach (string input in _settings.InputPaths)
+                {
+                    var run = ReadRawRun(input, out double runReadSeconds);
+                    var pairs = rescoring.FindRawCandidates(run, _settings.OutputPath, runReadSeconds);
+                    if (pairs == null)
+                        return;
+                    runs.Add((input, pairs));
+                }
+                rescoring.WriteCandidates(_settings.Rescore.PairsOutPath, runs);
+            }
+            else
+            {
+                var run = ReadRawRun(_settings.InputPath, out double readSeconds);
+                rescoring.RunRawScans(run, _settings.OutputPath, readSeconds);
+            }
+            Log(QuasarResources.Rescore_Done__0_F0__s_in_all_, total.Elapsed.TotalSeconds);
+        }
+
+        /// <summary>Reads <paramref name="inputPath"/>'s MS1 and MS2 scans, only the selected windows when the settings select some.</summary>
+        private RunData ReadRawRun(string inputPath, out double readSeconds)
+        {
+            Log(QuasarResources.Pipeline_Reading__0_, inputPath);
             var read = Stopwatch.StartNew();
             RunData run;
             if (_settings.FirstWindow.HasValue)
             {
-                var scheme = RunReader.ReadWindowTargets(_settings.InputPath);
+                var scheme = RunReader.ReadWindowTargets(inputPath);
                 var selectedTargets = scheme
                     .Where((_, i) => i >= _settings.FirstWindow.Value && i <= (_settings.LastWindow ?? int.MaxValue))
                     .ToArray();
-                run = RunReader.Read(_settings.InputPath, target => selectedTargets.Any(t => Math.Abs(t - target) < SCHEME_TOLERANCE));
+                run = RunReader.Read(inputPath, target => selectedTargets.Any(t => Math.Abs(t - target) < SCHEME_TOLERANCE));
             }
             else
             {
-                run = RunReader.Read(_settings.InputPath);
+                run = RunReader.Read(inputPath);
             }
-            double readSeconds = read.Elapsed.TotalSeconds;
+            readSeconds = read.Elapsed.TotalSeconds;
             Log(QuasarResources.RawScan_Read, run.Ms1.Count, run.Windows.Sum(w => w.Scans.Count), run.Windows.Count, readSeconds);
             if (run.Windows.Count == 0)
             {
                 throw new InvalidDataException(string.Format(QuasarResources.Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___,
-                    _settings.InputPath, 0));
+                    inputPath, 0));
             }
-            new CandidateRescoring(_settings.Rescore, _settings.Threads, message => Log(@"{0}", message))
-                .RunRawScans(run, _settings.OutputPath, readSeconds);
-            Log(QuasarResources.Rescore_Done__0_F0__s_in_all_, total.Elapsed.TotalSeconds);
+            return run;
         }
 
         /// <summary>

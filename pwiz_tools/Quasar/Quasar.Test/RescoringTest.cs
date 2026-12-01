@@ -81,6 +81,30 @@ namespace pwiz.Quasar.Test
             var error = new StringWriter(CultureInfo.InvariantCulture);
             Assert.IsNull(Program.ParseSettings(new[] { Program.ARG_INPUT, @"run.raw", Program.ARG_RESCORE, @"search.json" }, error));
             StringAssert.Contains(error.ToString(), Program.ARG_RESCORE_MODEL);
+            // Writing the candidates stops before any prediction, so needs neither the model nor Osprey
+            var candidates = Program.ParseSettings(new[]
+            {
+                Program.ARG_INPUT, @"run.raw", Program.ARG_SEARCH, @"raw", Program.ARG_RESCORE, @"search.json",
+                Program.ARG_RESCORE_PAIRS_OUT, @"run" + QuasarCandidates.EXT
+            }, error);
+            Assert.IsNotNull(candidates, error.ToString());
+            Assert.IsTrue(QuasarCandidates.IsCandidateFile(candidates.Rescore.PairsOutPath));
+            // Several runs (a GPF set) make one candidate file, and only that
+            var gpf = Program.ParseSettings(new[]
+            {
+                Program.ARG_INPUT, @"gpf1.raw", Program.ARG_INPUT, @"gpf2.raw", Program.ARG_SEARCH, @"raw", Program.ARG_RESCORE, @"search.json",
+                Program.ARG_RESCORE_PAIRS_OUT, @"gpf" + QuasarCandidates.EXT
+            }, error);
+            Assert.IsNotNull(gpf, error.ToString());
+            CollectionAssert.AreEqual(new[] { @"gpf1.raw", @"gpf2.raw" }, gpf.InputPaths);
+            Assert.AreEqual(@"gpf1.raw", gpf.InputPath);
+            error = new StringWriter(CultureInfo.InvariantCulture);
+            Assert.IsNull(Program.ParseSettings(new[]
+            {
+                Program.ARG_INPUT, @"gpf1.raw", Program.ARG_INPUT, @"gpf2.raw", Program.ARG_SEARCH, @"raw", Program.ARG_RESCORE, @"search.json",
+                Program.ARG_RESCORE_PAIRS_OUT, @"pairs.tsv"
+            }, error));
+            StringAssert.Contains(error.ToString(), QuasarCandidates.EXT);
             var common = new[]
             {
                 Program.ARG_INPUT, @"run.raw", Program.ARG_RESCORE, @"search.json", Program.ARG_RESCORE_MODEL, @"model.zip",
@@ -296,6 +320,21 @@ namespace pwiz.Quasar.Test
                 Assert.AreEqual(PeptideSpecificity.full, decoy.Specificity);
                 Assert.AreEqual(PeptideSpecificity.n_term_only, candidates.Rows[2].Specificity);
                 CollectionAssert.AreEqual(new[] { false, false, false, false, true, true }, candidates.Rows.Select(r => r.Entrapment).ToArray());
+
+                // Several runs' candidates, straight from their searches, into one file: merged by
+                // target as the pair files are.
+                string runsPath = folder.File(@"runs" + QuasarCandidates.EXT);
+                var runs = new List<(string Source, IReadOnlyList<RescorePair> Pairs)>
+                {
+                    (folder.File(@"gpf1.raw"), new[] { Pair(Form(@"ELVISLIVESK", 2, (3, 15.9949)), @"P1"), Pair(Form(@"PEPTIDEK", 2), @"P2") }),
+                    (folder.File(@"gpf2.raw"), new[] { Pair(Form(@"ELVISLIVESK", 2, (3, 15.9949)), @"P3") }),
+                };
+                new CandidateRescoring(new RescoreSettings(), 2, _ => { }).WriteCandidates(runsPath, runs);
+                var fromRuns = QuasarCandidates.Read(runsPath);
+                Assert.AreEqual(4, fromRuns.Rows.Count);
+                Assert.AreEqual(@"P1;P3", fromRuns.Rows[0].Proteins);
+                Assert.AreEqual(@"PEPTIDEK", fromRuns.Rows[2].Sequence);
+                StringAssert.Contains(fromRuns.Metadata[CandidateRescoring.KEY_SOURCES], @"gpf2.raw");
             }
         }
 

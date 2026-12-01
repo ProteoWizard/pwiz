@@ -237,7 +237,9 @@ to max_peaks. For a fully tryptic digest the index holds y ions only (y3 and up)
 them to be fully scored, unless the configuration sets index_ion_kinds or min_preliminary_matched.
 --rescore-peaks osprey (the default) has Osprey detect and pick each entry's peak (median CWT in the
 calibrated RT window around its predicted RT); run scores each pair at its run of scans instead.
---rescore-pairs-out pairs.tsv writes a run's selected target-decoy pairs and stops before prediction;
+--rescore-pairs-out pairs.tsv writes a run's selected target-decoy pairs and stops before prediction
+(--rescore-pairs-out x.qsr writes them as Quasar's candidate file, for Osprey, and needs no model; with
+several -i runs, a GPF set for example, each is searched and their candidates merged into the one file);
 --rescore-library-from a.tsv,b.tsv,... with -o library.blib (and no -i) merges such pair files by
 target, predicts what the cache lacks and writes one Osprey library with its decoys, for an Osprey
 search of every run; with -o candidates.qsr it writes them unpredicted as Quasar's candidate file (each
@@ -315,6 +317,12 @@ rescores the pseudo-spectra.</value>
   </data>
   <data name="Rescore_Candidates_written" xml:space="preserve">
     <value>Rescoring: merged {0} pair files into {1} candidate pairs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) and wrote {4} ({5:F1} s)</value>
+  </data>
+  <data name="Rescore_Candidates_written_for_runs" xml:space="preserve">
+    <value>Rescoring: wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}</value>
+  </data>
+  <data name="Program_Several_inputs_need__0__raw_and__1__with_a__2__file_" xml:space="preserve">
+    <value>Several inputs need {0} raw and {1} with a {2} file: their candidates make one candidate file.</value>
   </data>
   <data name="Rescore_Library_written" xml:space="preserve">
     <value>Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s)</value>

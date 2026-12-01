@@ -200,7 +200,7 @@ namespace pwiz.Quasar
                 {
                     case ARG_INPUT:
                     case ARG_INPUT_SHORT:
-                        settings.InputPath = value;
+                        settings.InputPaths.Add(value);
                         break;
                     case ARG_OUTPUT:
                     case ARG_OUTPUT_SHORT:
@@ -392,6 +392,13 @@ namespace pwiz.Quasar
                 error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_INPUT);
                 return null;
             }
+            // Several runs make one candidate file; every other output is a run's own.
+            if (settings.InputPaths.Count > 1 && !(rescore.RawScans && QuasarCandidates.IsCandidateFile(rescore.PairsOutPath)))
+            {
+                error.WriteLine(QuasarResources.Program_Several_inputs_need__0__raw_and__1__with_a__2__file_,
+                    ARG_SEARCH, ARG_RESCORE_PAIRS_OUT, QuasarCandidates.EXT);
+                return null;
+            }
 
             // Osprey's blib means --features unassigned unless --features all says otherwise.
             bool unassigned = features == FEATURES_UNASSIGNED || (features == null && ospreyBlib != null);
@@ -411,12 +418,13 @@ namespace pwiz.Quasar
             }
             if (rescore.SearchConfigPath != null)
             {
-                if (rescore.ModelPath == null)
+                // Writing the candidates (--rescore-pairs-out) stops before any prediction.
+                if (rescore.PairsOutPath == null && rescore.ModelPath == null)
                 {
                     error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_MODEL);
                     return null;
                 }
-                if (rescore.OspreyExe == null)
+                if (rescore.PairsOutPath == null && rescore.OspreyExe == null)
                 {
                     error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_OSPREY);
                     return null;

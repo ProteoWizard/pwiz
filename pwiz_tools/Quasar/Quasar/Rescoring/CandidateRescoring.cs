@@ -261,7 +261,48 @@ namespace pwiz.Quasar.Rescoring
                 var total = Stopwatch.StartNew();
                 var clock = Stopwatch.StartNew();
                 _timings.Add((@"raw read", readSeconds));
+                var pairs = FindRawPairs(run, outputPath, clock);
+                if (pairs == null)
+                    return;
+                if (_settings.PairsOutPath != null)
+                {
+                    WritePairs(_settings.PairsOutPath, pairs);
+                    _log(string.Format(QuasarResources.Rescore_Pairs_written, pairs.Count, _settings.PairsOutPath));
+                    return;
+                }
+                RescorePairs(pairs, run, outputPath, true, total, clock);
+            }
+        }
 
+        /// <summary>
+        /// The raw-scan candidates of <paramref name="run"/> as <see cref="RunRawScans"/> selects
+        /// them, unscored, for a candidate file of one run or several (<see cref="WriteCandidates(string, IReadOnlyList{ValueTuple{string, IReadOnlyList{RescorePair}}})"/>);
+        /// null when the search only dumped its preliminary hits.
+        /// </summary>
+        public List<RescorePair> FindRawCandidates(RunData run, string outputPath, double readSeconds)
+        {
+            using (_memory = new StepMemory())
+            {
+                _timings.Add((@"raw read", readSeconds));
+                return FindRawPairs(run, outputPath, Stopwatch.StartNew());
+            }
+        }
+
+        /// <summary>
+        /// Writes the candidates of <paramref name="runs"/> as one candidate file: each run's
+        /// pairs, merged by target as pair files are (<see cref="MergePairs"/>).
+        /// </summary>
+        public void WriteCandidates(string path, IReadOnlyList<(string Source, IReadOnlyList<RescorePair> Pairs)> runs)
+        {
+            var merged = MergePairs(runs.SelectMany(r => r.Pairs.Select(p => (p.Target, p.Decoy, p.Proteins))));
+            var written = WriteCandidates(path, merged, runs.Select(r => r.Source));
+            _log(string.Format(QuasarResources.Rescore_Candidates_written_for_runs, written.Pairs, runs.Count, written.Entrapment,
+                written.Unnamed, path));
+        }
+
+        private List<RescorePair> FindRawPairs(RunData run, string outputPath, Stopwatch clock)
+        {
+            {
                 var searchSettings = ReadSearchSettings();
                 if (RawScanSearch.ApplyTrypticIndexDefaults(searchSettings))
                     _log(QuasarResources.RawScan_Tryptic_index_defaults);
@@ -282,7 +323,7 @@ namespace pwiz.Quasar.Rescoring
                 if (candidates == null)
                 {
                     _log(string.Format(QuasarResources.RawScan_Dumped, search.Candidates, search.Scans.Count, _settings.DumpPrefix));
-                    return;
+                    return null;
                 }
                 _log(string.Format(QuasarResources.RawScan_Search, search.Scans.Count, search.Ms2Scans, search.ProcessSeconds,
                     search.Peptides.Length, search.DatabasePeptides, search.PrefilterChunks, search.DatabaseSeconds,
@@ -312,13 +353,7 @@ namespace pwiz.Quasar.Rescoring
                 search = null;
                 Lap(clock, @"runs and selection");
                 LogSelection(counts);
-                if (_settings.PairsOutPath != null)
-                {
-                    WritePairs(_settings.PairsOutPath, pairs);
-                    _log(string.Format(QuasarResources.Rescore_Pairs_written, pairs.Count, _settings.PairsOutPath));
-                    return;
-                }
-                RescorePairs(pairs, run, outputPath, true, total, clock);
+                return pairs;
             }
         }
 
@@ -393,7 +428,19 @@ namespace pwiz.Quasar.Rescoring
         public void WriteCandidates(string path)
         {
             var clock = Stopwatch.StartNew();
-            var pairs = ReadPairs(_settings.LibraryFromPairs);
+            var written = WriteCandidates(path, ReadPairs(_settings.LibraryFromPairs), _settings.LibraryFromPairs);
+            _log(string.Format(QuasarResources.Rescore_Candidates_written, _settings.LibraryFromPairs.Count, written.Pairs, written.Entrapment,
+                written.Unnamed, path, clock.Elapsed.TotalSeconds));
+        }
+
+        /// <summary>
+        /// Writes <paramref name="pairs"/> as a candidate file (see <see cref="WriteCandidates(string)"/>),
+        /// recording <paramref name="sources"/>, the runs or pair files they came from; returns the
+        /// pairs written, how many of entrapment proteins, and how many left out unnamed.
+        /// </summary>
+        private static (int Pairs, int Entrapment, int Unnamed) WriteCandidates(string path,
+            IReadOnlyList<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> pairs, IEnumerable<string> sources)
+        {
             var rows = new List<QuasarCandidate>(pairs.Count * 2);
             int unnamed = 0, entrapment = 0;
             foreach (var pair in pairs)
@@ -416,49 +463,62 @@ namespace pwiz.Quasar.Rescoring
             {
                 { QuasarCandidates.KEY_DECOY_PREFIX, DECOY_PREFIX },
                 { KEY_ENTRAPMENT_PREFIX, ENTRAPMENT_PREFIX },
-                { KEY_SOURCES, string.Join(@";", _settings.LibraryFromPairs.Select(Path.GetFullPath)) }
+                { KEY_SOURCES, string.Join(@";", sources.Select(Path.GetFullPath)) }
             };
             new QuasarCandidates(Array.Empty<string>(), metadata, rows).Write(path);
-            _log(string.Format(QuasarResources.Rescore_Candidates_written, _settings.LibraryFromPairs.Count, rows.Count / 2, entrapment,
-                unnamed, path, clock.Elapsed.TotalSeconds));
+            return (rows.Count / 2, entrapment, unnamed);
         }
 
         internal static List<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> ReadPairs(IEnumerable<string> paths)
         {
+            return MergePairs(paths.SelectMany(ReadPairFile));
+        }
+
+        /// <summary>
+        /// Pairs merged by target, in the order first seen: a target found more than once keeps
+        /// every protein, and the most specific class, which its decoy shares.
+        /// </summary>
+        internal static List<(PeptideForm Target, PeptideForm Decoy, string[] Proteins)> MergePairs(
+            IEnumerable<(PeptideForm Target, PeptideForm Decoy, IReadOnlyList<string> Proteins)> pairs)
+        {
             var merged = new List<(PeptideForm Target, PeptideForm Decoy, List<string> Proteins)>();
             var byTarget = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (string path in paths)
+            foreach (var pair in pairs)
             {
-                int specificityColumn = Array.IndexOf(File.ReadLines(path).First().Split(TAB), COLUMN_SPECIFICITY);
-                foreach (string line in File.ReadLines(path).Skip(1))
+                if (byTarget.TryGetValue(pair.Target.Key, out int index))
                 {
-                    var f = line.Split('\t');
-                    int charge = int.Parse(f[2], CultureInfo.InvariantCulture);
-                    var specificity = specificityColumn >= 0
-                        ? (PeptideSpecificity)Enum.Parse(typeof(PeptideSpecificity), f[specificityColumn])
-                        : PeptideSpecificity.full;
-                    var target = new PeptideForm(f[0], ParseMasses(f[1], f[0].Length), charge) { Specificity = specificity };
-                    var proteins = f[5].Length > 0 ? f[5].Split(';') : Array.Empty<string>();
-                    if (byTarget.TryGetValue(target.Key, out int index))
+                    if (pair.Target.Specificity < merged[index].Target.Specificity)
                     {
-                        if (specificity < merged[index].Target.Specificity)
-                        {
-                            merged[index].Target.Specificity = specificity;
-                            merged[index].Decoy.Specificity = specificity;
-                        }
-                        foreach (string protein in proteins)
-                        {
-                            if (!merged[index].Proteins.Contains(protein))
-                                merged[index].Proteins.Add(protein);
-                        }
-                        continue;
+                        merged[index].Target.Specificity = pair.Target.Specificity;
+                        merged[index].Decoy.Specificity = pair.Target.Specificity;
                     }
-                    byTarget.Add(target.Key, merged.Count);
-                    merged.Add((target, new PeptideForm(f[3], ParseMasses(f[4], f[3].Length), charge) { Specificity = specificity },
-                        proteins.ToList()));
+                    foreach (string protein in pair.Proteins)
+                    {
+                        if (!merged[index].Proteins.Contains(protein))
+                            merged[index].Proteins.Add(protein);
+                    }
+                    continue;
                 }
+                byTarget.Add(pair.Target.Key, merged.Count);
+                merged.Add((pair.Target, pair.Decoy, pair.Proteins.ToList()));
             }
             return merged.Select(m => (m.Target, m.Decoy, m.Proteins.ToArray())).ToList();
+        }
+
+        private static IEnumerable<(PeptideForm Target, PeptideForm Decoy, IReadOnlyList<string> Proteins)> ReadPairFile(string path)
+        {
+            int specificityColumn = Array.IndexOf(File.ReadLines(path).First().Split(TAB), COLUMN_SPECIFICITY);
+            foreach (string line in File.ReadLines(path).Skip(1))
+            {
+                var f = line.Split(TAB);
+                int charge = int.Parse(f[2], CultureInfo.InvariantCulture);
+                var specificity = specificityColumn >= 0
+                    ? (PeptideSpecificity)Enum.Parse(typeof(PeptideSpecificity), f[specificityColumn])
+                    : PeptideSpecificity.full;
+                var target = new PeptideForm(f[0], ParseMasses(f[1], f[0].Length), charge) { Specificity = specificity };
+                var decoy = new PeptideForm(f[3], ParseMasses(f[4], f[3].Length), charge) { Specificity = specificity };
+                yield return (target, decoy, f[5].Length > 0 ? f[5].Split(';') : Array.Empty<string>());
+            }
         }
 
         private static QuasarCandidate CandidateRow(PeptideForm form, int pair, bool decoy, bool entrapment, string[] proteins)
