@@ -97,54 +97,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.3500.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="Pipeline__0__has_no_run__1__" xml:space="preserve">
-    <value>{0} has no run {1}.</value>
-  </data>
-  <data name="Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_" xml:space="preserve">
-    <value>Cannot measure the peak shape of {0}: its isolation windows need at least 2 MS2 scans at different times.</value>
-  </data>
-  <data name="Pipeline_Known_templates___0__Osprey_precursors_at_1__in_this_run__from__1__" xml:space="preserve">
-    <value>Known templates: {0} Osprey precursors at 1% in this run, from {1}.</value>
-  </data>
-  <data name="Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__" xml:space="preserve">
-    <value>MS1: {0} scans for the precursor tiers ({1:F0} s).</value>
-  </data>
-  <data name="Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___" xml:space="preserve">
-    <value>No MS2 isolation windows to process in {0} (it has {1}).</value>
-  </data>
-  <data name="Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_" xml:space="preserve">
-    <value>No peak to measure the peak width: the FWHM is taken as {0} times the time between scans.</value>
-  </data>
-  <data name="Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_" xml:space="preserve">
-    <value>Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F0} s).</value>
-  </data>
-  <data name="Pipeline_Reading__0_" xml:space="preserve">
-    <value>Reading {0}</value>
-  </data>
-  <data name="Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window" xml:space="preserve">
-    <value>Peak shape for the run: FWHM {0:F2} s, sigma {1:F4} min, tau {2:F4} min; {3:F2} s between scans of a window.</value>
-  </data>
-  <data name="Pipeline_Scans_without_injection_time__0_" xml:space="preserve">
-    <value>{0} scans had no injection time; their intensities were used as they are, without conversion to ion rates.</value>
-  </data>
-  <data name="Pipeline_Window__0____1_F2__m_z___2__scans____3__anchor_and__4__centroid_traces___5__templates___6__clusters_kept___7_F1__s_" xml:space="preserve">
-    <value>Window {0} ({1:F2} m/z, {2} scans): {3} anchor and {4} centroid traces, {5} templates, {6} clusters kept ({7:F1} s).</value>
-  </data>
-  <data name="Pipeline_Window__0__time__Hardklor__1_F1__s__traces__2_F1__s__clustering___3_" xml:space="preserve">
-    <value>Window {0} time: Hardklor {1:F1} s, traces {2:F1} s, clustering: {3}</value>
-  </data>
-  <data name="Pipeline_Post_fit_groups" xml:space="preserve">
-    <value>Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor candidates; co-elution threshold median {10:F3}.</value>
-  </data>
-  <data name="Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__" xml:space="preserve">
-    <value>Listed {0} precursor candidates in {1} pseudo-spectra: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2).</value>
-  </data>
-  <data name="Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__" xml:space="preserve">
-    <value>Wrote {0} precursor spectra to {1}: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2).</value>
-  </data>
-  <data name="Pipeline_Wrote__0__pseudo_spectra_to__1____2_F0__s_in_all_" xml:space="preserve">
-    <value>Wrote {0} pseudo-spectra to {1} ({2:F0} s in all).</value>
-  </data>
   <data name="Program_Error__0_" xml:space="preserve">
     <value>Error: {0}</value>
   </data>
@@ -161,171 +113,74 @@
     <value>Unknown argument: {0}. Run Quasar --help to see the arguments it accepts.</value>
   </data>
   <data name="Program_Usage" xml:space="preserve">
-    <value>Quasar: spectrum-centric search of the MS2 signal a peptide-centric search leaves unexplained.
+    <value>Quasar: shrinks a FASTA, with its enzyme and variable modifications, to the peptides with any chance
+of detection in a set of DIA runs, and writes them with their decoys as a candidate file (.qsr) for
+Osprey to predict a library from, fine-tune on and search.
 
 Usage:
-  Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
-         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
-         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
-         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
-         [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
-         [--template-group-linkage complete|single] [--post-groups off|apex|coelution]
-         [--post-group-form neighborhood|seeded] [--post-group-width &lt;x&gt;] [--post-group-quantile &lt;q&gt;]
-         [--precursor-copies on|off]
+  Quasar -i|--input &lt;run&gt; [&lt;run&gt; ...] -c|--config &lt;search.json&gt; [-o|--output &lt;out.qsr&gt;]
+         [--fasta &lt;file&gt;] [--threads &lt;n&gt;] [--max-hits &lt;n&gt;] [--filter-q &lt;q&gt;]
+         [--specificity-split on|off] [--persistent-peaks &lt;k&gt;/&lt;n&gt;|off]
   Quasar --version   Show the version.
   Quasar -h|--help   Show this help.
 
-Writes one pseudo-spectrum per co-eluting cluster to mzML, for Quasar Search (all_precursors): each
-spectrum lists its precursor candidates after a precursor with only the isolation window, so one
-pass searches the window and every candidate. --precursor-copies on (off is the default) lists no
-candidates and writes instead the clusters with precursor candidates, one copy per candidate, to
-&lt;out&gt;.precursors.mzML, for a search engine such as Sage that reads only a spectrum's first precursor.
-With --osprey-blib, the precursors Osprey found in this run at 1% are known templates and only
-the signal they leave unexplained is clustered (--features unassigned); --features all clusters
-all of it.
-Unit-resolution data (an ion-trap MS2 analyzer, or --resolution unit) has no isotope envelopes:
-centroids are linked within --mz-tolerance (default 0.2 Th), templates are anchored on elution
-peaks, and no precursor candidates are written.
---hardklor-correlation is the correlation an MS2 isotope envelope needs (default 0.98769, Skyline's
-idotp 0.9). --save-traces writes each window's traces to &lt;dir&gt;; --traces-only stops after the
-traces and clusters nothing.
-Every template has the run's measured peak shape, placed at its anchors' apex between scans;
---refit-templates fits an EMG to each template's anchors instead (slower). --template-groups groups
-the templates by their whole elution before the window fit, so most groups are several anchors of
-one peptide. Two templates join when one shared profile explains both about as well as their own
-two do: the statistic must stay below the --template-group-quantile q quantile of the same
-statistic for pairs moved a peak width apart (0 &lt; q &lt;= 1, default 0.05; 1 sets no threshold from
-them) and below --template-group-cap x times the membership threshold (x &gt; 0, default 1; above 1
-joins more liberally). --template-group-linkage complete (the default) merges two groups only when
-every pair across them can join; single merges them when any pair can, while their templates stay
-within a peak width. Each of these three also turns on --template-groups.
---post-groups pools accepted clusters of a window after the window fit, each keeping its own
-profile and members, and writes each group of two or more as an extra spectrum (id group=&lt;lead
-cluster&gt;) beside the clusters' own: the union of their members, a trace in several of them once
-with its apex rates summed. apex (the default) joins two clusters whose apexes are within
---post-group-width x run FWHMs (x &gt; 0, default 1); coelution also needs their summed anchor traces
-to correlate better than all but --post-group-quantile q of the window's pairs moved a peak width
-apart (0 &lt; q &lt;= 1, default 0.05); off writes no group spectra. --post-group-form neighborhood (the
-default) gives each cluster a group of itself and every cluster it joins; seeded partitions the
-clusters, the most intense first. A group's precursor candidates are its clusters'. The form and
-width turn on apex when --post-groups is off; the quantile chooses coelution unless --post-groups
-names apex.
---rescore &lt;search.json&gt; rescores the run after the pseudo-spectra are written (off by default): every
-index-step candidate of Quasar Search with this configuration's production gate, up to rank
---rescore-top-k k per spectrum (default 10; 0 takes all; a comma-separated list rescores each cap in
-turn), enters with its decoy as a pair; each precursor is predicted with --rescore-model (Osprey's
-tuned model) through --rescore-osprey (Osprey.exe) into a library that grows across runs in
---rescore-cache (default rescore-cache beside the output), scored with Osprey's coelution scoring at
-its pair's best candidate spectrum and given run q-values by Osprey's Percolator. Writes
-&lt;stem&gt;.rescore.tsv and &lt;stem&gt;.rescore.blib. --rescore-fasta replaces the configuration's FASTA;
---rescore-cache-seed adds a library predicted by the same model; --rescore-calibration scores with an
-Osprey .calibration.json instead of the calibration Quasar builds from the candidates.
---search raw (with --rescore) rescores the raw MS2 scans instead of pseudo-spectra: no isotope
-envelopes, clusters or mzML. Every scan, its isolation window as the precursor and deisotoped, gets
-Quasar Search's candidates from its top --rescore-max-hits n preliminary hits (default 128; the
-configuration's prefilter builds the database in chunks); a target-decoy competition on hyperscore,
-per precursor charge, keeps those with q &lt;= --rescore-filter-q q (default 0.7). With a semi-specific
-digest, --rescore-specificity-split on|off (default on there) gives fully specific, C-terminus-only and
-N-terminus-only specific peptides (a peptide's most specific occurrence; a decoy its target's) each
-their own preliminary hits per scan and their own competition per charge; runs of consecutive
-candidate scans of a form give its apex and bounds, and each pair is scored at its members' best run
-(label-blind) widened to at least its apex +- half the peak width, which is measured on the
-calibration peptides unless --rescore-peak-width w gives it in minutes; the predicted RT is the
-library RT. --rescore-persistent-peaks k/n (default 2/3; off for every peak) indexes only the peaks of
-a scan seen (within the fragment tolerance) in k of some n consecutive scans of its window, then cuts
-to max_peaks. For a fully tryptic digest the index holds y ions only (y3 and up) and a hit needs 3 of
-them to be fully scored, unless the configuration sets index_ion_kinds or min_preliminary_matched.
---rescore-peaks osprey (the default) has Osprey detect and pick each entry's peak (median CWT in the
-calibrated RT window around its predicted RT); run scores each pair at its run of scans instead.
---rescore-pairs-out pairs.tsv writes a run's selected target-decoy pairs and stops before prediction
-(--rescore-pairs-out x.qsr writes them as Quasar's candidate file, for Osprey, and needs no model; with
-several -i runs, a GPF set for example, each is searched and their candidates merged into the one file);
---rescore-library-from a.tsv,b.tsv,... with -o library.blib (and no -i) merges such pair files by
-target, predicts what the cache lacks and writes one Osprey library with its decoys, for an Osprey
-search of every run; with -o candidates.qsr it writes them unpredicted as Quasar's candidate file (each
-target with its decoy, proteins, specificity and an entrapment flag for ENTRAP_ proteins), from which
-Osprey predicts the library, tunes on it if asked, and searches.
---rescore-dump-preliminary prefix (diagnostic) writes every scan's preliminary hits, without full
-scoring, to prefix.hits.bin, .scans.tsv and .forms.tsv and stops. --search cluster (the default)
-rescores the pseudo-spectra.</value>
+  -i, --input           A raw file or mzML. Give several (after one -i, or one -i each), a GPF set
+                        or a few representative runs: each is searched in turn and their candidates
+                        merged into the one file.
+  -c, --config          The search configuration, Sage-style JSON: FASTA, enzyme (missed cleavages,
+                        lengths, semi-specific), fixed and variable modifications, fragment
+                        tolerance, prefilter.
+  -o, --output          The candidate file (.qsr); default the first input's name with .qsr,
+                        beside it.
+  --fasta               The FASTA in place of the configuration's.
+  --threads             Threads (default every logical processor).
+  --max-hits            Preliminary hits per scan fully scored (default 128).
+  --filter-q            The per-charge hyperscore target-decoy q a candidate must pass (default 0.7).
+  --specificity-split   With a semi-specific digest (on by default there): fully specific,
+                        C-terminus-only and N-terminus-only specific peptides each get their own
+                        preliminary hits per scan and their own filter competition.
+  --persistent-peaks    Index only the peaks of a scan seen in k of some n consecutive scans of its
+                        window (default 2/3); off indexes every peak.
+
+Every MS2 scan, its isolation window as the precursor and deisotoped, is searched against the
+fragment index of the digest; for a fully tryptic digest the index holds y ions only (y3 and up)
+and a hit needs 3 of them, unless the configuration sets index_ion_kinds or
+min_preliminary_matched. The candidates passing the filter are collapsed into runs of consecutive
+scans, and each peptide form enters with its decoy (first and last residues kept, the rest
+reversed) when either is a candidate: the selection never looks at the label.
+
+Then search every run with Osprey:
+  Osprey -i &lt;runs&gt; --precursors out.qsr [--training-input &lt;run&gt;] -o osprey.blib</value>
   </data>
   <data name="Program_Version__0_" xml:space="preserve">
     <value>Quasar {0}</value>
   </data>
-  <data name="Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_" xml:space="preserve">
-    <value>Unit resolution (MS2 analyzer {0}): centroids linked within {1} m/z, anchors are elution peaks (width {2:F1} scans), clusters need {3} members; no precursor tiers.</value>
+  <data name="Candidates_Reading__0_" xml:space="preserve">
+    <value>Reading {0}</value>
   </data>
-  <data name="Rescore_Predicting__0__precursors_with__1_" xml:space="preserve">
-    <value>Rescoring: predicting {0} precursors with {1}</value>
+  <data name="Candidates_No_MS2_isolation_windows_in__0_" xml:space="preserve">
+    <value>No MS2 isolation windows in {0}.</value>
   </data>
-  <data name="Rescore_Prediction_failed__exit_code__0____1_" xml:space="preserve">
-    <value>Prediction failed (exit code {0}): {1}</value>
+  <data name="Candidates_Written" xml:space="preserve">
+    <value>Wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}</value>
   </data>
-  <data name="Rescore_Candidates" xml:space="preserve">
-    <value>Rescoring: {0} database peptide forms; {1} pseudo-spectra searched; {2} index-step candidates, {3} within rank {4}</value>
+  <data name="Candidates_Done__0_F0__s_in_all_" xml:space="preserve">
+    <value>Done ({0:F0} s in all).</value>
   </data>
-  <data name="Rescore_Selection" xml:space="preserve">
-    <value>Rescoring: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected</value>
+  <data name="Candidates_Step" xml:space="preserve">
+    <value>Step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB</value>
   </data>
-  <data name="Rescore_Seeded__0__predictions_from__1_" xml:space="preserve">
-    <value>Rescoring: added {0} predictions from {1} to the cache</value>
-  </data>
-  <data name="Rescore_Prediction" xml:space="preserve">
-    <value>Rescoring: predictions {0} from the library, {1} predicted, {2} missing (library read {3:F1} s, prediction {4:F1} s, library write {5:F1} s); library {6}</value>
-  </data>
-  <data name="Rescore_Calibration" xml:space="preserve">
-    <value>Rescoring: calibration from {0}: {1} points, RT MAD {2:F3} min; MS2 {3:F2} ppm, SD {4:F2} ppm (n = {5}); MS1 {6:F2} ppm, SD {7:F2} ppm (n = {8})</value>
-  </data>
-  <data name="Rescore_Scoring" xml:space="preserve">
-    <value>Rescoring: {0} library entries scored at their bounds: {1} peaks, {2} removed as double counted, {3} by the pair dedup, {4} remain; {5} windows; setup {6:F1} s, scoring {7:F1} s and dedup {8:F1} s summed over threads, {9:F1} s wall</value>
-  </data>
-  <data name="Rescore_Result" xml:space="preserve">
-    <value>Rescoring: {0} target precursors, {1} peptides at experiment precursor q &lt;= {2}; wrote {3} and {4}</value>
-  </data>
-  <data name="Rescore_Timings" xml:space="preserve">
-    <value>Rescoring wall time: {0}; {1:F1} s in all</value>
-  </data>
-  <data name="Rescore_Unit_resolution_data_is_not_rescored" xml:space="preserve">
-    <value>Rescoring: unit-resolution data is not rescored.</value>
-  </data>
-  <data name="Rescore_Done__0_F0__s_in_all_" xml:space="preserve">
-    <value>Rescoring done ({0:F0} s in all).</value>
-  </data>
-  <data name="Rescore_Step" xml:space="preserve">
-    <value>Rescoring step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB</value>
+  <data name="Candidates_Selection" xml:space="preserve">
+    <value>Pairs: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected</value>
   </data>
   <data name="RawScan_Read" xml:space="preserve">
-    <value>Raw-scan rescoring: read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s)</value>
+    <value>Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s)</value>
   </data>
   <data name="RawScan_Prefilter_chunk" xml:space="preserve">
     <value>Raw-scan prefilter chunk {0}: {1} proteins, {2} peptide forms; {3} forms among the scans' best candidates so far ({4:F1} s)</value>
   </data>
-  <data name="RawScan_Dumped" xml:space="preserve">
-    <value>Raw-scan diagnostic: wrote {0} preliminary hits of {1} scans to {2}.hits.bin, .scans.tsv and .forms.tsv</value>
-  </data>
-  <data name="RawScan_Osprey_peaks" xml:space="preserve">
-    <value>Raw-scan peaks: Osprey detects and picks each entry's peak (median CWT in the calibrated RT window around its predicted RT)</value>
-  </data>
   <data name="RawScan_Tryptic_index_defaults" xml:space="preserve">
     <value>Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change)</value>
-  </data>
-  <data name="Rescore_Pairs_written" xml:space="preserve">
-    <value>Rescoring: wrote {0} pairs to {1}; stopping before prediction</value>
-  </data>
-  <data name="Rescore_Pairs_bad_masses" xml:space="preserve">
-    <value>{0} modification masses for {1} residues</value>
-  </data>
-  <data name="Rescore_Candidates_written" xml:space="preserve">
-    <value>Rescoring: merged {0} pair files into {1} candidate pairs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) and wrote {4} ({5:F1} s)</value>
-  </data>
-  <data name="Rescore_Candidates_written_for_runs" xml:space="preserve">
-    <value>Rescoring: wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}</value>
-  </data>
-  <data name="Program_Several_inputs_need__0__raw_and__1__with_a__2__file_" xml:space="preserve">
-    <value>Several inputs need {0} raw and {1} with a {2} file: their candidates make one candidate file.</value>
-  </data>
-  <data name="Rescore_Library_written" xml:space="preserve">
-    <value>Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s)</value>
   </data>
   <data name="RawScan_Search" xml:space="preserve">
     <value>Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s)</value>
@@ -337,7 +192,7 @@ rescores the pseudo-spectra.</value>
     <value>Raw-scan filter, charge {0}, {1}: {2} PSMs ({3} decoy), kept {4} target and {5} decoy, hyperscore &gt;= {6:F3}</value>
   </data>
   <data name="RawScan_Specificity_split" xml:space="preserve">
-    <value>Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--rescore-specificity-split off pools them)</value>
+    <value>Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--specificity-split off pools them)</value>
   </data>
   <data name="RawScan_Filter" xml:space="preserve">
     <value>Raw-scan filter: per-charge hyperscore target-decoy q &lt;= {0}: kept {1} of {2} PSMs ({3:F1} s)</value>
@@ -347,14 +202,5 @@ rescores the pseudo-spectra.</value>
   </data>
   <data name="RawScan_Proteins" xml:space="preserve">
     <value>Raw-scan proteins: {0} of {1} target sequences found in the FASTA digest, {2} decoys equal to a target peptide ({3:F1} s)</value>
-  </data>
-  <data name="RawScan_Peak_width_measured" xml:space="preserve">
-    <value>Raw-scan bounds: median peak width {0:F3} min measured on {1} calibration peptides; each pair scored at its run widened to at least its apex +- {2:F3} min</value>
-  </data>
-  <data name="RawScan_Peak_width_given" xml:space="preserve">
-    <value>Raw-scan bounds: peak width {0:F3} min given; each pair scored at its run widened to at least its apex +- {1:F3} min</value>
-  </data>
-  <data name="RawScan_No_peak_width" xml:space="preserve">
-    <value>Raw-scan bounds: no peak width could be measured; the pairs are scored at their runs</value>
   </data>
 </root>

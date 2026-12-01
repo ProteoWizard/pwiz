@@ -30,7 +30,6 @@ using Pwiz.Data.MsData.Readers;
 using Pwiz.Data.MsData.Spectra;
 using Pwiz.Util.Misc;
 using pwiz.ProteowizardWrapper;
-using pwiz.Quasar.Features.Data;
 using pwiz.Quasar.IO;
 
 namespace pwiz.Quasar.Test
@@ -80,11 +79,8 @@ namespace pwiz.Quasar.Test
             Assert.AreEqual(4, run.Ms1.Count);
             CollectionAssert.AreEqual(Enumerable.Range(1, plan.Count).Select(i => (i, plan.Count)).ToArray(), progress.ToArray());
 
-            // The ion conversion follows: alpha for the Astral scans and for the Orbitrap MS1.
-            var astralScan = run.Windows[0].Scans[0].Header;
-            Assert.AreEqual(MassAnalyzer.astral, astralScan.Analyzer);
-            Assert.AreEqual(1.53, IonCalibration.Alpha(run.InstrumentModel, astralScan.Analyzer));
-            Assert.AreEqual(10.62, IonCalibration.Alpha(run.InstrumentModel, run.Ms1[0].Header.Analyzer));
+            // Each scan records its analyzer: the Astral for the MS2 scans.
+            Assert.AreEqual(MassAnalyzer.astral, run.Windows[0].Scans[0].Header.Analyzer);
 
             // One window, no MS1: only what is kept is read, numbered among what is kept.
             var one = RunReader.Read(path, target => Math.Abs(target - 460.25) < 0.01, false);
@@ -135,7 +131,6 @@ namespace pwiz.Quasar.Test
             var header = run.Windows[0].Scans[0].Header;
             Assert.AreEqual(MassAnalyzer.ion_trap, header.Analyzer);
             Assert.IsTrue(header.HasInjectionTime);
-            Assert.AreEqual(0.97, IonCalibration.Alpha(run.InstrumentModel, header.Analyzer));
         }
 
         /// <summary>Analyzer names as ProteoWizard gives them, one per component joined by '/'.</summary>

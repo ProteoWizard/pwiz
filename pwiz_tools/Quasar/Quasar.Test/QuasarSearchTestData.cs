@@ -35,7 +35,7 @@ namespace pwiz.Quasar.Test
     {
         public static string DataPath(string name)
         {
-            return SmallRaw.TestDataPath(@"QuasarSearch", name);
+            return Path.Combine(AppContext.BaseDirectory, @"TestData", @"QuasarSearch", name);
         }
 
         /// <summary>

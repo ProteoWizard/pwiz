@@ -441,11 +441,11 @@ namespace pwiz.Quasar.Test
         /// <summary>The 14 Quasar pseudo-spectra of QuasarSearchGoldenTest, processed, with the production settings and database.</summary>
         private static List<ProcessedSpectrum> ReadPseudoSpectra(out SearchSettings settings, out IndexedDatabase db)
         {
-            settings = SearchSettings.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"tryptic-wide.json"));
-            settings.Database.Fasta = SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.fasta");
+            settings = SearchSettings.Read(QuasarSearchTestData.DataPath(@"tryptic-wide.json"));
+            settings.Database.Fasta = QuasarSearchTestData.DataPath(@"quasar-slice.fasta");
             var parameters = settings.Database.MakeParameters();
             var processor = settings.CreateSpectrumProcessor();
-            var spectra = SageMzml.Read(SmallRaw.TestDataPath(@"QuasarSearch", @"quasar-slice.mzML"))
+            var spectra = SageMzml.Read(QuasarSearchTestData.DataPath(@"quasar-slice.mzML"))
                 .Where(s => s.MsLevel != 1).Select(processor.Process).Where(settings.IsSearchable).ToList();
             db = parameters.Build(Fasta.Read(parameters.Fasta, parameters.DecoyTag, parameters.GenerateDecoys));
             return spectra;

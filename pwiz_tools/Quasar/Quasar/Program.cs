@@ -22,14 +22,14 @@ using System;
 using System.Globalization;
 using System.IO;
 using pwiz.Osprey.IO;
-using pwiz.Quasar.Core.Clustering;
-using pwiz.Quasar.Rescoring;
+using pwiz.Quasar.Candidates;
 
 namespace pwiz.Quasar
 {
     /// <summary>
-    /// Command-line entry point for Quasar: Stages 1 to 4 of the spec, from a raw file or mzML
-    /// to a pseudo-spectrum mzML.
+    /// Command-line entry point for Quasar: searches one or more DIA runs against a FASTA with its
+    /// enzyme and variable modifications, and writes the peptides with any chance of detection, with
+    /// their decoys, as a candidate file (<c>.qsr</c>) for Osprey.
     /// </summary>
     public static class Program
     {
@@ -45,72 +45,22 @@ namespace pwiz.Quasar
         internal const string ARG_INPUT_SHORT = @"-i";
         internal const string ARG_OUTPUT = @"--output";
         internal const string ARG_OUTPUT_SHORT = @"-o";
-        internal const string ARG_WINDOWS = @"--windows";
+        internal const string ARG_CONFIG = @"--config";
+        internal const string ARG_CONFIG_SHORT = @"-c";
+        internal const string ARG_FASTA = @"--fasta";
         internal const string ARG_THREADS = @"--threads";
-        internal const string ARG_SAVE_TRACES = @"--save-traces";
-        internal const string ARG_TRACES_ONLY = @"--traces-only";
-        internal const string ARG_FEATURES = @"--features";
-        internal const string ARG_OSPREY_BLIB = @"--osprey-blib";
-        internal const string ARG_RESOLUTION = @"--resolution";
-        internal const string ARG_MZ_TOLERANCE = @"--mz-tolerance";
-        internal const string ARG_HARDKLOR_CORRELATION = @"--hardklor-correlation";
-        internal const string ARG_REFIT_TEMPLATES = @"--refit-templates";
-        internal const string ARG_TEMPLATE_GROUPS = @"--template-groups";
-        internal const string ARG_TEMPLATE_GROUP_QUANTILE = @"--template-group-quantile";
-        internal const string ARG_TEMPLATE_GROUP_CAP = @"--template-group-cap";
-        internal const string ARG_TEMPLATE_GROUP_LINKAGE = @"--template-group-linkage";
-        internal const string ARG_POST_GROUPS = @"--post-groups";
-        internal const string ARG_POST_GROUP_FORM = @"--post-group-form";
-        internal const string ARG_POST_GROUP_WIDTH = @"--post-group-width";
-        internal const string ARG_POST_GROUP_QUANTILE = @"--post-group-quantile";
-        internal const string ARG_PRECURSOR_COPIES = @"--precursor-copies";
-        internal const string ARG_RESCORE = @"--rescore";
-        internal const string ARG_RESCORE_FASTA = @"--rescore-fasta";
-        internal const string ARG_RESCORE_MODEL = @"--rescore-model";
-        internal const string ARG_RESCORE_OSPREY = @"--rescore-osprey";
-        internal const string ARG_RESCORE_CACHE = @"--rescore-cache";
-        internal const string ARG_RESCORE_CACHE_SEED = @"--rescore-cache-seed";
-        internal const string ARG_RESCORE_CALIBRATION = @"--rescore-calibration";
-        internal const string ARG_RESCORE_TOP_K = @"--rescore-top-k";
-        internal const string ARG_SEARCH = @"--search";
-        internal const string ARG_RESCORE_MAX_HITS = @"--rescore-max-hits";
-        internal const string ARG_RESCORE_FILTER_Q = @"--rescore-filter-q";
-        internal const string ARG_RESCORE_SPECIFICITY_SPLIT = @"--rescore-specificity-split";
-        internal const string ARG_RESCORE_PEAK_WIDTH = @"--rescore-peak-width";
-        internal const string ARG_RESCORE_PERSISTENT_PEAKS = @"--rescore-persistent-peaks";
-        internal const string ARG_RESCORE_DUMP_PRELIMINARY = @"--rescore-dump-preliminary";
-        internal const string ARG_RESCORE_PEAKS = @"--rescore-peaks";
-        internal const string ARG_RESCORE_PAIRS_OUT = @"--rescore-pairs-out";
-        internal const string ARG_RESCORE_LIBRARY_FROM = @"--rescore-library-from";
-        internal const string PEAKS_OSPREY = @"osprey";
-        internal const string PEAKS_RUN = @"run";
-        internal const string SEARCH_RAW = @"raw";
-        internal const string SEARCH_CLUSTER = @"cluster";
+        internal const string ARG_MAX_HITS = @"--max-hits";
+        internal const string ARG_FILTER_Q = @"--filter-q";
+        internal const string ARG_SPECIFICITY_SPLIT = @"--specificity-split";
+        internal const string ARG_PERSISTENT_PEAKS = @"--persistent-peaks";
         internal const string VALUE_ON = @"on";
         internal const string VALUE_OFF = @"off";
-        internal const string FEATURES_ALL = @"all";
-        internal const string FEATURES_UNASSIGNED = @"unassigned";
 
-        /// <summary>The output extension when no output is named.</summary>
-        internal const string EXT_OUTPUT = @".quasar.mzML";
-
-        /// <summary>
-        /// The arguments followed by a value; <see cref="ARG_TRACES_ONLY"/>, <see cref="ARG_REFIT_TEMPLATES"/> and
-        /// <see cref="ARG_TEMPLATE_GROUPS"/> are the switches without one. The three template-group settings each
-        /// also turn on <see cref="ARG_TEMPLATE_GROUPS"/>. The post-group form and width turn on the apex rule when
-        /// <see cref="ARG_POST_GROUPS"/> is off; the quantile chooses the co-elution rule unless
-        /// <see cref="ARG_POST_GROUPS"/> names apex.
-        /// </summary>
+        /// <summary>The arguments followed by a value; <see cref="ARG_INPUT"/> may be followed by several.</summary>
         internal static readonly string[] VALUE_ARGUMENTS =
         {
-            ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_WINDOWS, ARG_THREADS, ARG_SAVE_TRACES,
-            ARG_FEATURES, ARG_OSPREY_BLIB, ARG_RESOLUTION, ARG_MZ_TOLERANCE, ARG_HARDKLOR_CORRELATION,
-            ARG_TEMPLATE_GROUP_QUANTILE, ARG_TEMPLATE_GROUP_CAP, ARG_TEMPLATE_GROUP_LINKAGE, ARG_POST_GROUPS,
-            ARG_POST_GROUP_FORM, ARG_POST_GROUP_WIDTH, ARG_POST_GROUP_QUANTILE, ARG_PRECURSOR_COPIES, ARG_RESCORE,
-            ARG_RESCORE_FASTA, ARG_RESCORE_MODEL, ARG_RESCORE_OSPREY, ARG_RESCORE_CACHE, ARG_RESCORE_CACHE_SEED,
-            ARG_RESCORE_CALIBRATION, ARG_RESCORE_TOP_K, ARG_SEARCH, ARG_RESCORE_MAX_HITS, ARG_RESCORE_FILTER_Q,
-            ARG_RESCORE_PEAK_WIDTH, ARG_RESCORE_PERSISTENT_PEAKS, ARG_RESCORE_DUMP_PRELIMINARY,
-            ARG_RESCORE_PEAKS, ARG_RESCORE_PAIRS_OUT, ARG_RESCORE_LIBRARY_FROM, ARG_RESCORE_SPECIFICITY_SPLIT
+            ARG_INPUT, ARG_INPUT_SHORT, ARG_OUTPUT, ARG_OUTPUT_SHORT, ARG_CONFIG, ARG_CONFIG_SHORT, ARG_FASTA, ARG_THREADS,
+            ARG_MAX_HITS, ARG_FILTER_Q, ARG_SPECIFICITY_SPLIT, ARG_PERSISTENT_PEAKS
         };
 
         public static int Main(string[] args)
@@ -138,7 +88,8 @@ namespace pwiz.Quasar
                 return EXIT_CODE_FAILURE_TO_START;
             try
             {
-                new QuasarPipeline(settings, error).Run();
+                error.WriteLine(QuasarResources.Program_Version__0_, Version);
+                new CandidateFinder(settings.Candidates, settings.Threads, error.WriteLine).Run(settings.InputPaths, settings.OutputPath);
                 return EXIT_CODE_SUCCESS;
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is NotSupportedException ||
@@ -150,290 +101,97 @@ namespace pwiz.Quasar
         }
 
         /// <summary>
-        /// The pipeline settings <paramref name="args"/> give, with the output beside the input when
-        /// none is named; null when an argument is unknown, lacks its value or has a value it cannot
-        /// take, or a required one is missing, each reported on <paramref name="error"/>.
+        /// The settings <paramref name="args"/> give, with the candidate file beside the first
+        /// input when none is named; null when an argument is unknown, lacks its value or has a
+        /// value it cannot take, or a required one is missing, each reported on <paramref name="error"/>.
         /// </summary>
-        internal static PipelineSettings ParseSettings(string[] args, TextWriter error)
+        internal static QuasarSettings ParseSettings(string[] args, TextWriter error)
         {
-            var settings = new PipelineSettings { CommandLine = string.Join(@" ", args) };
-            string features = null;
-            string ospreyBlib = null;
-            bool postGroupRuleGiven = false;
-            var rescore = new RescoreSettings();
+            var settings = new QuasarSettings();
+            var candidates = settings.Candidates;
             for (int i = 0; i < args.Length; i++)
             {
                 string arg = args[i];
-                if (arg == ARG_TRACES_ONLY)
-                {
-                    settings.TracesOnly = true;
-                    continue;
-                }
-
-                if (arg == ARG_REFIT_TEMPLATES)
-                {
-                    settings.RefitTemplates = true;
-                    continue;
-                }
-
-                if (arg == ARG_TEMPLATE_GROUPS)
-                {
-                    settings.TemplateGroups = true;
-                    continue;
-                }
-
                 if (Array.IndexOf(VALUE_ARGUMENTS, arg) < 0)
                 {
                     error.WriteLine(QuasarResources.Program_Unknown_argument__0_, arg);
                     return null;
                 }
-
-                if (i + 1 == args.Length)
+                if (i + 1 >= args.Length || IsArgument(args[i + 1]))
                 {
                     error.WriteLine(QuasarResources.Program_Missing_the_value_of__0_, arg);
                     return null;
                 }
-
                 string value = args[++i];
-                bool valid = true;
                 switch (arg)
                 {
                     case ARG_INPUT:
                     case ARG_INPUT_SHORT:
+                        // -i a.raw b.raw c.raw, as Osprey takes its runs, or -i once per run
                         settings.InputPaths.Add(value);
+                        while (i + 1 < args.Length && !IsArgument(args[i + 1]))
+                            settings.InputPaths.Add(args[++i]);
                         break;
                     case ARG_OUTPUT:
                     case ARG_OUTPUT_SHORT:
+                        if (!QuasarCandidates.IsCandidateFile(value))
+                            return Invalid(error, arg, value);
                         settings.OutputPath = value;
                         break;
-                    case ARG_WINDOWS:
-                        valid = TryParseRange(value, out int first, out int last);
-                        settings.FirstWindow = first;
-                        settings.LastWindow = last;
+                    case ARG_CONFIG:
+                    case ARG_CONFIG_SHORT:
+                        candidates.SearchConfigPath = value;
+                        break;
+                    case ARG_FASTA:
+                        candidates.FastaPath = value;
                         break;
                     case ARG_THREADS:
-                        valid = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int threads) &&
-                                threads > 0;
+                        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int threads) || threads < 1)
+                            return Invalid(error, arg, value);
                         settings.Threads = threads;
                         break;
-                    case ARG_SAVE_TRACES:
-                        settings.SaveTracesDirectory = value;
+                    case ARG_MAX_HITS:
+                        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int hits) || hits < 1)
+                            return Invalid(error, arg, value);
+                        candidates.MaxPreliminaryHits = hits;
                         break;
-                    case ARG_FEATURES:
-                        valid = value == FEATURES_ALL || value == FEATURES_UNASSIGNED;
-                        features = value;
+                    case ARG_FILTER_Q:
+                        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double q) || q <= 0 || q > 1)
+                            return Invalid(error, arg, value);
+                        candidates.FilterQ = q;
                         break;
-                    case ARG_OSPREY_BLIB:
-                        ospreyBlib = value;
+                    case ARG_SPECIFICITY_SPLIT:
+                        if (value != VALUE_ON && value != VALUE_OFF)
+                            return Invalid(error, arg, value);
+                        candidates.SplitBySpecificity = value == VALUE_ON;
                         break;
-                    case ARG_RESOLUTION:
-                        // Only the names: Enum.TryParse also takes numbers, and "1" is not a resolution.
-                        valid = Enum.TryParse(value, false, out InstrumentResolution resolution) &&
-                                Enum.GetName(resolution) == value;
-                        settings.Resolution = resolution;
+                    case ARG_PERSISTENT_PEAKS:
+                        if (value == VALUE_OFF)
+                        {
+                            candidates.PersistRequired = 0;
+                            break;
+                        }
+                        if (!TryParsePersistence(value, out int required, out int span))
+                            return Invalid(error, arg, value);
+                        candidates.PersistRequired = required;
+                        candidates.PersistSpan = span;
                         break;
-                    case ARG_MZ_TOLERANCE:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double mzTolerance) &&
-                                mzTolerance > 0.0 && double.IsFinite(mzTolerance);
-                        settings.UnitMzTolerance = mzTolerance;
-                        break;
-                    case ARG_HARDKLOR_CORRELATION:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double correlation) &&
-                                correlation > 0.0 && correlation <= 1.0;
-                        settings.HardklorCorrelation = correlation;
-                        break;
-                    // Each grouping setting turns grouping on, which would otherwise ignore it.
-                    case ARG_TEMPLATE_GROUP_QUANTILE:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double quantile) &&
-                                quantile > 0.0 && quantile <= 1.0;
-                        settings.TemplateGroupQuantile = quantile;
-                        settings.TemplateGroups = true;
-                        break;
-                    case ARG_TEMPLATE_GROUP_CAP:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double cap) &&
-                                cap > 0.0 && double.IsFinite(cap);
-                        settings.TemplateGroupCap = cap;
-                        settings.TemplateGroups = true;
-                        break;
-                    case ARG_TEMPLATE_GROUP_LINKAGE:
-                        valid = Enum.TryParse(value, false, out TemplateLinkage linkage) && Enum.GetName(linkage) == value;
-                        settings.TemplateGroupLinkage = linkage;
-                        settings.TemplateGroups = true;
-                        break;
-                    case ARG_POST_GROUPS:
-                        valid = Enum.TryParse(value, false, out PostGroupRule rule) && Enum.GetName(rule) == value;
-                        settings.PostGroups.Rule = rule;
-                        postGroupRuleGiven = true;
-                        break;
-                    // The form and width need a rule (apex unless one is on), the quantile the co-elution rule: it
-                    // replaces the default apex rule, but not one --post-groups gives.
-                    case ARG_POST_GROUP_FORM:
-                        valid = Enum.TryParse(value, false, out PostGroupForm form) && Enum.GetName(form) == value;
-                        settings.PostGroups.Form = form;
-                        TurnOnPostGroups(settings, PostGroupRule.apex, false);
-                        break;
-                    case ARG_POST_GROUP_WIDTH:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double width) &&
-                                width > 0.0 && double.IsFinite(width);
-                        settings.PostGroups.Width = width;
-                        TurnOnPostGroups(settings, PostGroupRule.apex, false);
-                        break;
-                    case ARG_POST_GROUP_QUANTILE:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double groupQuantile) &&
-                                groupQuantile > 0.0 && groupQuantile <= 1.0;
-                        settings.PostGroups.NullQuantile = groupQuantile;
-                        TurnOnPostGroups(settings, PostGroupRule.coelution, !postGroupRuleGiven);
-                        break;
-                    case ARG_PRECURSOR_COPIES:
-                        valid = value == VALUE_ON || value == VALUE_OFF;
-                        settings.PrecursorCopies = value == VALUE_ON;
-                        break;
-                    case ARG_RESCORE:
-                        rescore.SearchConfigPath = value;
-                        break;
-                    case ARG_RESCORE_FASTA:
-                        rescore.FastaPath = value;
-                        break;
-                    case ARG_RESCORE_MODEL:
-                        rescore.ModelPath = value;
-                        break;
-                    case ARG_RESCORE_OSPREY:
-                        rescore.OspreyExe = value;
-                        break;
-                    case ARG_RESCORE_CACHE:
-                        rescore.CacheDirectory = value;
-                        break;
-                    case ARG_RESCORE_CACHE_SEED:
-                        rescore.CacheSeedPath = value;
-                        break;
-                    case ARG_RESCORE_CALIBRATION:
-                        rescore.CalibrationPath = value;
-                        break;
-                    case ARG_RESCORE_TOP_K:
-                        // 0 takes every candidate; several caps, comma-separated, are rescored in turn.
-                        valid = TryParseCaps(value, out int[] caps);
-                        rescore.TopKVariants = caps;
-                        break;
-                    case ARG_SEARCH:
-                        valid = value == SEARCH_RAW || value == SEARCH_CLUSTER;
-                        rescore.RawScans = value == SEARCH_RAW;
-                        break;
-                    case ARG_RESCORE_MAX_HITS:
-                        valid = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int maxHits) && maxHits > 0;
-                        rescore.MaxPreliminaryHits = maxHits;
-                        break;
-                    case ARG_RESCORE_FILTER_Q:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double filterQ) &&
-                                filterQ > 0.0 && filterQ <= 1.0;
-                        rescore.FilterQ = filterQ;
-                        break;
-                    case ARG_RESCORE_PEAK_WIDTH:
-                        valid = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double peakWidth) &&
-                                peakWidth >= 0.0 && double.IsFinite(peakWidth);
-                        rescore.PeakWidth = peakWidth;
-                        break;
-                    case ARG_RESCORE_SPECIFICITY_SPLIT:
-                        valid = value == VALUE_ON || value == VALUE_OFF;
-                        rescore.SplitBySpecificity = value == VALUE_ON;
-                        break;
-                    case ARG_RESCORE_PERSISTENT_PEAKS:
-                        // k/n: a peak is kept when k of some n consecutive scans of its window have it.
-                        int required = 0, span = 0;
-                        valid = value == VALUE_OFF || TryParsePersistence(value, out required, out span);
-                        rescore.PersistRequired = required;
-                        rescore.PersistSpan = span;
-                        break;
-                    case ARG_RESCORE_PAIRS_OUT:
-                        valid = value.Length > 0;
-                        rescore.PairsOutPath = value;
-                        break;
-                    case ARG_RESCORE_LIBRARY_FROM:
-                        // Comma-separated pair TSVs; with -o the library to write, and no -i.
-                        rescore.LibraryFromPairs = Array.FindAll(value.Split(','), p => p.Length > 0);
-                        valid = rescore.LibraryFromPairs.Count > 0;
-                        break;
-                    case ARG_RESCORE_PEAKS:
-                        valid = value == PEAKS_OSPREY || value == PEAKS_RUN;
-                        rescore.OspreyPeaks = value == PEAKS_OSPREY;
-                        break;
-                    case ARG_RESCORE_DUMP_PRELIMINARY:
-                        valid = value.Length > 0;
-                        rescore.DumpPrefix = value;
-                        break;
-                }
-
-                if (!valid)
-                {
-                    error.WriteLine(QuasarResources.Program_Invalid_value_for__0____1_, arg, value);
-                    return null;
                 }
             }
 
-            // Building a library from pair files reads no run: it needs only -o and the predictor.
-            if (rescore.LibraryFromPairs != null)
-            {
-                if (string.IsNullOrEmpty(settings.OutputPath))
-                {
-                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OUTPUT);
-                    return null;
-                }
-                // A candidate file is written unpredicted.
-                if (!QuasarCandidates.IsCandidateFile(settings.OutputPath) && (rescore.ModelPath == null || rescore.OspreyExe == null))
-                {
-                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, rescore.ModelPath == null ? ARG_RESCORE_MODEL : ARG_RESCORE_OSPREY);
-                    return null;
-                }
-                settings.Rescore = rescore;
-                return settings;
-            }
-
-            if (string.IsNullOrEmpty(settings.InputPath))
+            if (settings.InputPaths.Count == 0)
             {
                 error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_INPUT);
                 return null;
             }
-            // Several runs make one candidate file; every other output is a run's own.
-            if (settings.InputPaths.Count > 1 && !(rescore.RawScans && QuasarCandidates.IsCandidateFile(rescore.PairsOutPath)))
+            if (candidates.SearchConfigPath == null)
             {
-                error.WriteLine(QuasarResources.Program_Several_inputs_need__0__raw_and__1__with_a__2__file_,
-                    ARG_SEARCH, ARG_RESCORE_PAIRS_OUT, QuasarCandidates.EXT);
+                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_CONFIG);
                 return null;
             }
-
-            // Osprey's blib means --features unassigned unless --features all says otherwise.
-            bool unassigned = features == FEATURES_UNASSIGNED || (features == null && ospreyBlib != null);
-            if (unassigned && ospreyBlib == null)
-            {
-                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_OSPREY_BLIB);
-                return null;
-            }
-            settings.OspreyBlibPath = unassigned ? ospreyBlib : null;
-
-            // Rescoring needs its search configuration, and the model and Osprey to predict with; the
-            // raw-scan search is a rescoring.
-            if (rescore.RawScans && rescore.SearchConfigPath == null)
-            {
-                error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE);
-                return null;
-            }
-            if (rescore.SearchConfigPath != null)
-            {
-                // Writing the candidates (--rescore-pairs-out) stops before any prediction.
-                if (rescore.PairsOutPath == null && rescore.ModelPath == null)
-                {
-                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_MODEL);
-                    return null;
-                }
-                if (rescore.PairsOutPath == null && rescore.OspreyExe == null)
-                {
-                    error.WriteLine(QuasarResources.Program_Missing_argument__0_, ARG_RESCORE_OSPREY);
-                    return null;
-                }
-                settings.Rescore = rescore;
-            }
-
-            settings.OutputPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.InputPath)) ?? string.Empty,
-                Path.GetFileNameWithoutExtension(settings.InputPath) + EXT_OUTPUT);
+            string first = settings.InputPaths[0];
+            settings.OutputPath ??= Path.Combine(Path.GetDirectoryName(Path.GetFullPath(first)) ?? string.Empty,
+                Path.GetFileNameWithoutExtension(first) + QuasarCandidates.EXT);
             return settings;
         }
 
@@ -447,17 +205,17 @@ namespace pwiz.Quasar
             }
         }
 
-        /// <summary>
-        /// Sets the post-group rule to <paramref name="rule"/> when it is off, or whatever it is when
-        /// <paramref name="replace"/> is true.
-        /// </summary>
-        private static void TurnOnPostGroups(PipelineSettings settings, PostGroupRule rule, bool replace)
+        private static bool IsArgument(string text)
         {
-            if (replace || !settings.PostGroups.IsOn)
-                settings.PostGroups.Rule = rule;
+            return text.Length > 1 && text[0] == '-';
         }
 
-        /// <summary>Parses "12" or "12-20" as an inclusive window index range; the last may not precede the first.</summary>
+        private static QuasarSettings Invalid(TextWriter error, string arg, string value)
+        {
+            error.WriteLine(QuasarResources.Program_Invalid_value_for__0____1_, arg, value);
+            return null;
+        }
+
         /// <summary>Parses k/n (k of n consecutive scans), 1 &lt;= k &lt;= n.</summary>
         private static bool TryParsePersistence(string text, out int required, out int span)
         {
@@ -467,33 +225,6 @@ namespace pwiz.Quasar
                    int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out required) &&
                    int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out span) &&
                    required >= 1 && required <= span;
-        }
-
-        private static bool TryParseCaps(string text, out int[] caps)
-        {
-            caps = null;
-            var parts = text.Split(',');
-            var values = new int[parts.Length];
-            for (int i = 0; i < parts.Length; i++)
-            {
-                if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out values[i]))
-                    return false;
-            }
-            caps = values;
-            return true;
-        }
-
-        private static bool TryParseRange(string text, out int first, out int last)
-        {
-            first = last = 0;
-            if (string.IsNullOrEmpty(text))
-                return false;
-            var parts = text.Split('-');
-            if (parts.Length > 2 || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out first))
-                return false;
-            last = first;
-            return parts.Length == 1 ||
-                   (int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out last) && last >= first);
         }
     }
 }

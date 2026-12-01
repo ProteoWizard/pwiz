@@ -1,14 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>pwiz.Quasar</RootNamespace>
     <AssemblyName>Quasar</AssemblyName>
   </PropertyGroup>
-
   <!-- A runtime-specific publish (package.ps1) makes one self-contained Quasar.exe: Quasar,
-       Quasar Search, Osprey's Percolator and the pwiz readers. Set here, not as global properties, so
-       the single-file analyzer runs on this project only and not on pwiz-sharp's libraries.
+       Quasar Search and the pwiz readers. Set here, not as global properties, so the single-file
+       analyzer runs on this project only and not on pwiz-sharp's libraries.
        IncludeAllContentForSelfExtract unpacks the whole bundle, managed and native, on first run,
        so the vendor readers find their native libraries beside their assemblies as they do in a
        folder install. -->
@@ -17,21 +15,15 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
   </PropertyGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="Quasar.Test" />
   </ItemGroup>
-
   <ItemGroup>
-    <ProjectReference Include="..\Quasar.Core\Quasar.Core.csproj" />
+    <!-- Raw files and mzML through ProteoWizard, read the way Osprey reads them. -->
     <ProjectReference Include="..\Quasar.IO\Quasar.IO.csproj" />
-    <!-- The search and its FDR: Quasar Search, and Osprey's Percolator in place of Sage's LDA. -->
+    <!-- The FASTA digest, fragment index and hyperscore. -->
     <ProjectReference Include="..\Quasar.Search\Quasar.Search.csproj" />
-    <ProjectReference Include="..\..\Osprey\Osprey.FDR\Osprey.FDR.csproj" />
-    <!-- Candidate rescoring: Osprey's coelution scoring at caller-supplied bounds (doc 13). -->
-    <ProjectReference Include="..\..\Osprey\Osprey.Scoring\Osprey.Scoring.csproj" />
   </ItemGroup>
-
   <ItemGroup>
     <!-- User-facing text. The Designer is checked in; VS regenerates it when the .resx is saved. -->
     <Compile Update="QuasarResources.Designer.cs">
@@ -44,5 +36,4 @@
       <LastGenOutput>QuasarResources.Designer.cs</LastGenOutput>
     </EmbeddedResource>
   </ItemGroup>
-
 </Project>

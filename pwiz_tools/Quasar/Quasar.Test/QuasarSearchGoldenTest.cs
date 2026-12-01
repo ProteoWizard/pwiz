@@ -64,7 +64,7 @@ namespace pwiz.Quasar.Test
 
         private static string DataPath(string name)
         {
-            return SmallRaw.TestDataPath(@"QuasarSearch", name);
+            return QuasarSearchTestData.DataPath(name);
         }
 
         private static void RunGoldenCase(string name, string fastaName, string mzmlName, bool asMzTolerance = false)

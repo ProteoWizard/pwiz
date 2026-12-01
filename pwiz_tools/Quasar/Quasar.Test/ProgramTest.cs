@@ -23,36 +23,30 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using pwiz.Quasar.Core.Clustering;
+using pwiz.Osprey.IO;
+using pwiz.Quasar.Candidates;
 
 namespace pwiz.Quasar.Test
 {
     /// <summary>
     /// The command line: help, version and the usage listing every argument; each argument's
-    /// effect on the <see cref="PipelineSettings"/>; and the errors, with their exit codes, for
-    /// an unknown argument, a missing or invalid value, a missing required argument and a run
-    /// that fails.
+    /// effect on the <see cref="QuasarSettings"/>; and the errors, with their exit codes, for an
+    /// unknown argument, a missing or invalid value, a missing required argument and a run that
+    /// fails.
     /// </summary>
     [TestClass]
     public class ProgramTest
     {
-        private const string INPUT = @"run.mzML";
+        private const string INPUT = @"run.raw";
+        private const string CONFIG = @"search.json";
 
         [TestMethod]
         public void TestCommandLine()
         {
             HelpAndVersion();
             UsageListsEveryArgument();
-            InputAndOutput();
-            Windows();
-            Threads();
-            Traces();
-            TemplateGroupSettings();
-            PostGroupArguments();
-            Features();
-            Resolution();
-            MzTolerance();
-            HardklorCorrelation();
+            InputsAndOutput();
+            SearchSettings();
             UnknownAndMissingArguments();
             ARunThatFailsRanWithErrors();
         }
@@ -92,9 +86,8 @@ namespace pwiz.Quasar.Test
         }
 
         /// <summary>
-        /// Every argument the command line defines is parsed (it takes a value or is one of the
-        /// four that do not) and is listed in the usage, as are the values of --features and
-        /// --resolution.
+        /// Every argument the command line defines takes a value or is one of the three that do
+        /// not, and is listed in the usage.
         /// </summary>
         private static void UsageListsEveryArgument()
         {
@@ -102,287 +95,128 @@ namespace pwiz.Quasar.Test
                 .Where(f => f.IsLiteral && f.Name.StartsWith(@"ARG_", StringComparison.Ordinal))
                 .Select(f => (string)f.GetRawConstantValue())
                 .ToList();
-            Assert.AreEqual(44, arguments.Count);
-            var withoutValue = new[]
-            {
-                Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION, Program.ARG_TRACES_ONLY, Program.ARG_REFIT_TEMPLATES,
-                Program.ARG_TEMPLATE_GROUPS
-            };
+            var withoutValue = new[] { Program.ARG_HELP, Program.ARG_HELP_SHORT, Program.ARG_VERSION };
             CollectionAssert.AreEquivalent(arguments, Program.VALUE_ARGUMENTS.Concat(withoutValue).ToList());
 
-            var tokens = QuasarResources.Program_Usage.Split(new[] { ' ', '\r', '\n', '[', ']', '|', '<', '>' },
+            var tokens = QuasarResources.Program_Usage.Split(new[] { ' ', ',', '\r', '\n', '[', ']', '|', '<', '>' },
                 StringSplitOptions.RemoveEmptyEntries);
-            var expected = arguments.Concat(new[] { Program.FEATURES_ALL, Program.FEATURES_UNASSIGNED })
-                .Concat(Enum.GetNames<InstrumentResolution>()).Concat(Enum.GetNames<TemplateLinkage>());
-            foreach (string token in expected)
+            foreach (string token in arguments.Concat(new[] { Program.VALUE_ON, Program.VALUE_OFF }))
                 Assert.IsTrue(tokens.Contains(token), token);
         }
 
-        private static void InputAndOutput()
+        private static void InputsAndOutput()
         {
-            // Only an input: every other setting at its default, the output beside the input.
-            var settings = Parse(Program.ARG_INPUT_SHORT, INPUT);
-            Assert.AreEqual(INPUT, settings.InputPath);
-            Assert.AreEqual(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(INPUT)) ?? string.Empty, @"run" + Program.EXT_OUTPUT),
+            // One input: every other setting at its default, the candidate file beside the input.
+            var settings = Parse(Program.ARG_INPUT_SHORT, INPUT, Program.ARG_CONFIG_SHORT, CONFIG);
+            CollectionAssert.AreEqual(new[] { INPUT }, settings.InputPaths);
+            Assert.AreEqual(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(INPUT)) ?? string.Empty, @"run" + QuasarCandidates.EXT),
                 settings.OutputPath);
-            Assert.IsNull(settings.FirstWindow);
-            Assert.IsNull(settings.LastWindow);
             Assert.AreEqual(Environment.ProcessorCount, settings.Threads);
-            Assert.IsNull(settings.SaveTracesDirectory);
-            Assert.IsFalse(settings.TracesOnly);
-            Assert.IsFalse(settings.RefitTemplates);
-            Assert.IsFalse(settings.TemplateGroups);
-            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_NULL_QUANTILE, settings.TemplateGroupQuantile);
-            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_THRESHOLD_FACTOR, settings.TemplateGroupCap);
-            Assert.AreEqual(TemplateLinkage.complete, settings.TemplateGroupLinkage);
-            Assert.IsNull(settings.OspreyBlibPath);
-            Assert.AreEqual(InstrumentResolution.auto, settings.Resolution);
-            Assert.AreEqual(PipelineSettings.DEFAULT_UNIT_MZ_TOLERANCE, settings.UnitMzTolerance);
-            Assert.IsNull(settings.HardklorCorrelation);
+            Assert.AreEqual(CONFIG, settings.Candidates.SearchConfigPath);
+            Assert.IsNull(settings.Candidates.FastaPath);
 
-            string input = Path.Combine(@"data", @"run.raw");
-            Assert.AreEqual(Path.Combine(Path.GetFullPath(@"data"), @"run" + Program.EXT_OUTPUT),
-                Parse(Program.ARG_INPUT, input).OutputPath);
-            foreach (string outputArg in new[] { Program.ARG_OUTPUT, Program.ARG_OUTPUT_SHORT })
-            {
-                settings = Parse(Program.ARG_INPUT, input, outputArg, @"out.mzML");
-                Assert.AreEqual(input, settings.InputPath);
-                Assert.AreEqual(@"out.mzML", settings.OutputPath);
-            }
+            // Several inputs, a GPF set: after one -i, or one -i each, in order.
+            settings = Parse(Program.ARG_INPUT, @"gpf1.raw", @"gpf2.raw", Program.ARG_CONFIG, CONFIG, Program.ARG_INPUT_SHORT, @"gpf3.raw",
+                Program.ARG_OUTPUT_SHORT, @"gpf" + QuasarCandidates.EXT);
+            CollectionAssert.AreEqual(new[] { @"gpf1.raw", @"gpf2.raw", @"gpf3.raw" }, settings.InputPaths);
+            Assert.AreEqual(@"gpf" + QuasarCandidates.EXT, settings.OutputPath);
+
+            // The output is a candidate file.
+            AssertInvalidValue(Program.ARG_OUTPUT, @"candidates.blib");
         }
 
-        private static void Windows()
+        private static void SearchSettings()
         {
-            foreach (var (value, first, last) in new[] { (@"3", 3, 3), (@"2-5", 2, 5), (@"0-0", 0, 0) })
-            {
-                var settings = Parse(Program.ARG_INPUT, INPUT, Program.ARG_WINDOWS, value);
-                Assert.AreEqual(first, settings.FirstWindow);
-                Assert.AreEqual(last, settings.LastWindow);
-            }
+            var defaults = Parse(Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG).Candidates;
+            Assert.AreEqual(RawScanSearch.DEFAULT_MAX_PRELIMINARY_HITS, defaults.MaxPreliminaryHits);
+            Assert.AreEqual(HyperscoreFilter.DEFAULT_Q, defaults.FilterQ);
+            Assert.IsNull(defaults.SplitBySpecificity);
+            Assert.AreEqual(CandidateSettings.DEFAULT_PERSIST_REQUIRED, defaults.PersistRequired);
+            Assert.AreEqual(CandidateSettings.DEFAULT_PERSIST_SPAN, defaults.PersistSpan);
 
-            foreach (string value in new[] { @"a", @"2-", @"-2", @"2-5-7", @"5-2", @"+3", @"1.5", @" 3", string.Empty })
-                AssertInvalidValue(Program.ARG_WINDOWS, value);
-        }
+            var settings = Parse(Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG, Program.ARG_FASTA, @"other.fasta",
+                Program.ARG_THREADS, @"6", Program.ARG_MAX_HITS, @"512", Program.ARG_FILTER_Q, @"0.9",
+                Program.ARG_SPECIFICITY_SPLIT, Program.VALUE_OFF, Program.ARG_PERSISTENT_PEAKS, @"3/5");
+            Assert.AreEqual(@"other.fasta", settings.Candidates.FastaPath);
+            Assert.AreEqual(6, settings.Threads);
+            Assert.AreEqual(512, settings.Candidates.MaxPreliminaryHits);
+            Assert.AreEqual(0.9, settings.Candidates.FilterQ);
+            Assert.AreEqual(false, settings.Candidates.SplitBySpecificity);
+            Assert.AreEqual(3, settings.Candidates.PersistRequired);
+            Assert.AreEqual(5, settings.Candidates.PersistSpan);
+            Assert.AreEqual(true, Parse(Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG, Program.ARG_SPECIFICITY_SPLIT, Program.VALUE_ON)
+                .Candidates.SplitBySpecificity);
+            Assert.AreEqual(0, Parse(Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG, Program.ARG_PERSISTENT_PEAKS, Program.VALUE_OFF)
+                .Candidates.PersistRequired);
 
-        private static void Threads()
-        {
-            Assert.AreEqual(4, Parse(Program.ARG_INPUT, INPUT, Program.ARG_THREADS, @"4").Threads);
-            foreach (string value in new[] { @"0", @"-1", @"x", @"2.5" })
+            foreach (string value in new[] { @"0", @"many", @"1.5" })
                 AssertInvalidValue(Program.ARG_THREADS, value);
-        }
-
-        private static void Traces()
-        {
-            var settings = Parse(Program.ARG_TRACES_ONLY, Program.ARG_INPUT, INPUT, Program.ARG_SAVE_TRACES, @"traces");
-            Assert.IsTrue(settings.TracesOnly);
-            Assert.AreEqual(@"traces", settings.SaveTracesDirectory);
-            Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT, Program.ARG_SAVE_TRACES, @"traces").TracesOnly);
-            Assert.IsTrue(Parse(Program.ARG_REFIT_TEMPLATES, Program.ARG_INPUT, INPUT).RefitTemplates);
-            var grouped = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUPS);
-            Assert.IsTrue(grouped.TemplateGroups);
-            Assert.IsFalse(grouped.RefitTemplates);
-        }
-
-        /// <summary>
-        /// The grouping's strictness: the null quantile in (0, 1], the cap as a positive multiple of the
-        /// membership threshold, and the linkage; each turns grouping on.
-        /// </summary>
-        private static void TemplateGroupSettings()
-        {
-            var quantile = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_QUANTILE, @"0.25");
-            Assert.AreEqual(0.25, quantile.TemplateGroupQuantile);
-            Assert.IsTrue(quantile.TemplateGroups);
-            Assert.AreEqual(WindowClusterSettings.DEFAULT_GROUP_THRESHOLD_FACTOR, quantile.TemplateGroupCap);
-            Assert.AreEqual(1.0, Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_QUANTILE, @"1").TemplateGroupQuantile);
-            foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
-                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_QUANTILE, value);
-
-            var cap = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_CAP, @"4", Program.ARG_TEMPLATE_GROUP_QUANTILE, @"1");
-            Assert.AreEqual(4.0, cap.TemplateGroupCap);
-            Assert.AreEqual(1.0, cap.TemplateGroupQuantile);
-            Assert.IsTrue(cap.TemplateGroups);
-            Assert.AreEqual(0.5, Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_CAP, @"0.5").TemplateGroupCap);
-            foreach (string value in new[] { @"0", @"-1", @"Infinity", @"NaN", @"x" })
-                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_CAP, value);
-
-            foreach (var linkage in Enum.GetValues<TemplateLinkage>())
-            {
-                var settings = Parse(Program.ARG_INPUT, INPUT, Program.ARG_TEMPLATE_GROUP_LINKAGE, linkage.ToString());
-                Assert.AreEqual(linkage, settings.TemplateGroupLinkage);
-                Assert.IsTrue(settings.TemplateGroups);
-            }
-
-            foreach (string value in new[] { @"Single", @"1", @"average" })
-                AssertInvalidValue(Program.ARG_TEMPLATE_GROUP_LINKAGE, value);
-        }
-
-        /// <summary>
-        /// Post-fit groups use the apex rule by default; --post-groups names the rule, the form and width turn on
-        /// the apex rule when it is off, and the quantile chooses the co-elution rule unless --post-groups names
-        /// apex. The precursor copies are off by default.
-        /// </summary>
-        private static void PostGroupArguments()
-        {
-            var defaults = Parse(Program.ARG_INPUT, INPUT).PostGroups;
-            Assert.IsTrue(defaults.IsOn);
-            Assert.AreEqual(PostGroupRule.apex, defaults.Rule);
-            Assert.AreEqual(PostGroupSettings.DEFAULT_RULE, defaults.Rule);
-            Assert.AreEqual(PostGroupForm.neighborhood, defaults.Form);
-            Assert.AreEqual(PostGroupSettings.DEFAULT_WIDTH, defaults.Width);
-            Assert.AreEqual(PostGroupSettings.DEFAULT_NULL_QUANTILE, defaults.NullQuantile);
-            foreach (var rule in Enum.GetValues<PostGroupRule>())
-                Assert.AreEqual(rule, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, rule.ToString()).PostGroups.Rule);
-            foreach (string value in new[] { @"Apex", @"1", @"on" })
-                AssertInvalidValue(Program.ARG_POST_GROUPS, value);
-
-            var seeded = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_FORM, @"seeded").PostGroups;
-            Assert.AreEqual(PostGroupForm.seeded, seeded.Form);
-            Assert.AreEqual(PostGroupRule.apex, seeded.Rule);
-            foreach (string value in new[] { @"Seeded", @"0", @"pairs" })
-                AssertInvalidValue(Program.ARG_POST_GROUP_FORM, value);
-
-            var width = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"coelution", Program.ARG_POST_GROUP_WIDTH, @"0.5").PostGroups;
-            Assert.AreEqual(0.5, width.Width);
-            Assert.AreEqual(PostGroupRule.coelution, width.Rule);
-            Assert.AreEqual(PostGroupRule.apex, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
-            Assert.AreEqual(PostGroupRule.apex,
-                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"off", Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
-            foreach (string value in new[] { @"0", @"-1", @"Infinity", @"NaN", @"x" })
-                AssertInvalidValue(Program.ARG_POST_GROUP_WIDTH, value);
-
-            var quantile = Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups;
-            Assert.AreEqual(0.1, quantile.NullQuantile);
-            Assert.AreEqual(PostGroupRule.coelution, quantile.Rule);
-            // The quantile replaces the default apex rule, wherever the width is given, and turns on a rule given off.
-            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_WIDTH, @"2",
-                Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups.Rule);
-            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"0.1",
-                Program.ARG_POST_GROUP_WIDTH, @"2").PostGroups.Rule);
-            Assert.AreEqual(PostGroupRule.coelution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"off",
-                Program.ARG_POST_GROUP_QUANTILE, @"0.1").PostGroups.Rule);
-            // A rule --post-groups names keeps its own, before or after the quantile.
-            Assert.AreEqual(PostGroupRule.apex,
-                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUP_QUANTILE, @"1", Program.ARG_POST_GROUPS, @"apex").PostGroups.Rule);
-            Assert.AreEqual(PostGroupRule.apex,
-                Parse(Program.ARG_INPUT, INPUT, Program.ARG_POST_GROUPS, @"apex", Program.ARG_POST_GROUP_QUANTILE, @"1").PostGroups.Rule);
-            foreach (string value in new[] { @"0", @"1.5", @"-0.1", @"NaN", @"x" })
-                AssertInvalidValue(Program.ARG_POST_GROUP_QUANTILE, value);
-
-            // The precursor copies: off by default, listing the candidates in the clusters' own spectra; on writes
-            // the copies.
-            Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT).PrecursorCopies);
-            Assert.IsTrue(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_ON).PrecursorCopies);
-            Assert.IsFalse(Parse(Program.ARG_INPUT, INPUT, Program.ARG_PRECURSOR_COPIES, Program.VALUE_OFF).PrecursorCopies);
-            foreach (string value in new[] { @"true", @"OFF", @"" })
-                AssertInvalidValue(Program.ARG_PRECURSOR_COPIES, value);
-        }
-
-        /// <summary>Osprey's blib means --features unassigned, unless --features all says otherwise; unassigned needs the blib.</summary>
-        private static void Features()
-        {
-            const string blib = @"osprey.blib";
-            Assert.AreEqual(blib, Parse(Program.ARG_INPUT, INPUT, Program.ARG_OSPREY_BLIB, blib).OspreyBlibPath);
-            Assert.AreEqual(blib, Parse(Program.ARG_INPUT, INPUT, Program.ARG_FEATURES, Program.FEATURES_UNASSIGNED,
-                Program.ARG_OSPREY_BLIB, blib).OspreyBlibPath);
-            Assert.IsNull(Parse(Program.ARG_INPUT, INPUT, Program.ARG_OSPREY_BLIB, blib, Program.ARG_FEATURES,
-                Program.FEATURES_ALL).OspreyBlibPath);
-            Assert.IsNull(Parse(Program.ARG_INPUT, INPUT, Program.ARG_FEATURES, Program.FEATURES_ALL).OspreyBlibPath);
-            AssertRefused(string.Format(QuasarResources.Program_Missing_argument__0_, Program.ARG_OSPREY_BLIB),
-                Program.ARG_INPUT, INPUT, Program.ARG_FEATURES, Program.FEATURES_UNASSIGNED);
-            foreach (string value in new[] { @"none", @"All" })
-                AssertInvalidValue(Program.ARG_FEATURES, value);
-        }
-
-        private static void Resolution()
-        {
-            foreach (var resolution in Enum.GetValues<InstrumentResolution>())
-                Assert.AreEqual(resolution, Parse(Program.ARG_INPUT, INPUT, Program.ARG_RESOLUTION, resolution.ToString()).Resolution);
-            foreach (string value in new[] { @"Unit", @"1", @"fast" })
-                AssertInvalidValue(Program.ARG_RESOLUTION, value);
-        }
-
-        private static void MzTolerance()
-        {
-            Assert.AreEqual(0.5, Parse(Program.ARG_INPUT, INPUT, Program.ARG_MZ_TOLERANCE, @"0.5").UnitMzTolerance);
-            Assert.AreEqual(0.1, Parse(Program.ARG_INPUT, INPUT, Program.ARG_MZ_TOLERANCE, @"1e-1").UnitMzTolerance);
-            foreach (string value in new[] { @"0", @"-0.2", @"NaN", @"Infinity", @"x", @"0,5" })
-                AssertInvalidValue(Program.ARG_MZ_TOLERANCE, value);
-        }
-
-        private static void HardklorCorrelation()
-        {
-            Assert.AreEqual(0.95, Parse(Program.ARG_INPUT, INPUT, Program.ARG_HARDKLOR_CORRELATION, @"0.95").HardklorCorrelation);
-            Assert.AreEqual(1.0, Parse(Program.ARG_INPUT, INPUT, Program.ARG_HARDKLOR_CORRELATION, @"1").HardklorCorrelation);
-            foreach (string value in new[] { @"0", @"1.5", @"-0.5", @"NaN", @"x" })
-                AssertInvalidValue(Program.ARG_HARDKLOR_CORRELATION, value);
+            foreach (string value in new[] { @"0", @"lots" })
+                AssertInvalidValue(Program.ARG_MAX_HITS, value);
+            foreach (string value in new[] { @"0", @"1.5", @"most" })
+                AssertInvalidValue(Program.ARG_FILTER_Q, value);
+            AssertInvalidValue(Program.ARG_SPECIFICITY_SPLIT, @"yes");
+            foreach (string value in new[] { @"3/2", @"0/3", @"2", @"a/b" })
+                AssertInvalidValue(Program.ARG_PERSISTENT_PEAKS, value);
         }
 
         private static void UnknownAndMissingArguments()
         {
-            foreach (string unknown in new[] { @"--not-an-argument", @"extra", @"-I" })
+            foreach (string unknown in new[] { @"--not-an-argument", @"-I", @"--rescore" })
             {
                 AssertRefused(string.Format(QuasarResources.Program_Unknown_argument__0_, unknown),
-                    Program.ARG_INPUT, INPUT, unknown);
+                    Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG, unknown);
             }
+            // A value where an argument belongs, after an argument that takes one value.
+            AssertRefused(string.Format(QuasarResources.Program_Unknown_argument__0_, @"extra"),
+                Program.ARG_CONFIG, CONFIG, @"extra", Program.ARG_INPUT, INPUT);
 
             // An argument with no value after it.
             foreach (string arg in Program.VALUE_ARGUMENTS)
-            {
-                var args = arg == Program.ARG_INPUT || arg == Program.ARG_INPUT_SHORT
-                    ? new[] { arg }
-                    : new[] { Program.ARG_INPUT, INPUT, arg };
-                AssertRefused(string.Format(QuasarResources.Program_Missing_the_value_of__0_, arg), args);
-            }
+                AssertRefused(string.Format(QuasarResources.Program_Missing_the_value_of__0_, arg), Program.ARG_CONFIG, CONFIG, arg);
 
-            // No input.
-            AssertRefused(string.Format(QuasarResources.Program_Missing_argument__0_, Program.ARG_INPUT),
-                Program.ARG_THREADS, @"2");
+            // No input, no configuration.
+            AssertRefused(string.Format(QuasarResources.Program_Missing_argument__0_, Program.ARG_INPUT), Program.ARG_CONFIG, CONFIG);
+            AssertRefused(string.Format(QuasarResources.Program_Missing_argument__0_, Program.ARG_CONFIG), Program.ARG_INPUT, INPUT);
         }
 
-        /// <summary>A run that cannot read its input ran with errors, reported after the error prefix.</summary>
+        /// <summary>A run that cannot read its configuration ran with errors, reported after the error prefix, and writes nothing.</summary>
         private static void ARunThatFailsRanWithErrors()
         {
-            string missing = Path.Combine(Path.GetTempPath(), @"quasar-missing-" + Guid.NewGuid().ToString(@"N") + @".mzML");
-            var (exitCode, output, error) = Run(new[] { Program.ARG_INPUT, missing });
+            string folder = Path.Combine(Path.GetTempPath(), @"quasar-missing-" + Guid.NewGuid().ToString(@"N"));
+            string input = Path.Combine(folder, @"run.mzML");
+            var (exitCode, output, error) = Run(new[] { Program.ARG_INPUT, input, Program.ARG_CONFIG, Path.Combine(folder, CONFIG) });
             Assert.AreEqual(Program.EXIT_CODE_RAN_WITH_ERRORS, exitCode, error);
             Assert.AreEqual(string.Empty, output);
             string prefix = QuasarResources.Program_Error__0_.Substring(0, QuasarResources.Program_Error__0_.IndexOf('{'));
             var lines = error.Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
-            Assert.AreEqual(string.Format(QuasarResources.Pipeline_Reading__0_, missing), lines.First());
             Assert.IsTrue(lines.Last().StartsWith(prefix, StringComparison.Ordinal), error);
-            Assert.IsFalse(File.Exists(Path.ChangeExtension(missing, Program.EXT_OUTPUT)));
+            Assert.IsFalse(File.Exists(Path.Combine(folder, @"run" + QuasarCandidates.EXT)));
         }
 
-        /// <summary>The settings <paramref name="args"/> give, with no error and the command line recorded.</summary>
-        private static PipelineSettings Parse(params string[] args)
+        /// <summary>The settings <paramref name="args"/> give, with no error.</summary>
+        private static QuasarSettings Parse(params string[] args)
         {
             var error = new StringWriter();
             var settings = Program.ParseSettings(args, error);
             Assert.AreEqual(string.Empty, error.ToString());
             Assert.IsNotNull(settings);
-            Assert.AreEqual(string.Join(@" ", args), settings.CommandLine);
             return settings;
         }
 
         private static void AssertInvalidValue(string arg, string value)
         {
             AssertRefused(string.Format(QuasarResources.Program_Invalid_value_for__0____1_, arg, value),
-                Program.ARG_INPUT, INPUT, arg, value);
+                Program.ARG_INPUT, INPUT, Program.ARG_CONFIG, CONFIG, arg, value);
         }
 
-        /// <summary>
-        /// <paramref name="args"/> give no settings and report <paramref name="expectedError"/>;
-        /// the command line reports it too and fails to start.
-        /// </summary>
+        /// <summary>The arguments are refused before anything runs: the given error and exit code 1.</summary>
         private static void AssertRefused(string expectedError, params string[] args)
         {
-            var error = new StringWriter();
-            Assert.IsNull(Program.ParseSettings(args, error));
-            Assert.AreEqual(expectedError + Environment.NewLine, error.ToString());
-            var run = Run(args);
-            Assert.AreEqual(Program.EXIT_CODE_FAILURE_TO_START, run.ExitCode);
-            Assert.AreEqual(string.Empty, run.Output);
-            Assert.AreEqual(expectedError + Environment.NewLine, run.Error);
+            var (exitCode, output, error) = Run(args);
+            Assert.AreEqual(Program.EXIT_CODE_FAILURE_TO_START, exitCode, error);
+            Assert.AreEqual(string.Empty, output);
+            Assert.AreEqual(expectedError + Environment.NewLine, error);
         }
 
         private static (int ExitCode, string Output, string Error) Run(string[] args)

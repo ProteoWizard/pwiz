@@ -24,7 +24,6 @@ using System.Globalization;
 using System.Linq;
 using pwiz.Osprey.IO;
 using pwiz.ProteowizardWrapper;
-using pwiz.Quasar.Features.Data;
 
 namespace pwiz.Quasar.IO
 {

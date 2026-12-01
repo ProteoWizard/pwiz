@@ -61,150 +61,6 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to {0} has no run {1}..
-        /// </summary>
-        public static string Pipeline__0__has_no_run__1__ {
-            get {
-                return ResourceManager.GetString("Pipeline__0__has_no_run__1__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Cannot measure the peak shape of {0}: its isolation windows need at least 2 MS2 scans at different times..
-        /// </summary>
-        public static string Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Cannot_measure_the_peak_shape_of__0___its_isolation_windows_need_at_least_2_MS2_scans_at_different_times_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Known templates: {0} Osprey precursors at 1% in this run, from {1}..
-        /// </summary>
-        public static string Pipeline_Known_templates___0__Osprey_precursors_at_1__in_this_run__from__1__ {
-            get {
-                return ResourceManager.GetString("Pipeline_Known_templates___0__Osprey_precursors_at_1__in_this_run__from__1__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Listed {0} precursor candidates in {1} pseudo-spectra: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2)..
-        /// </summary>
-        public static string Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__ {
-            get {
-                return ResourceManager.GetString("Pipeline_Listed__0__precursor_candidates_in__1__pseudo_spectra___2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to MS1: {0} scans for the precursor tiers ({1:F0} s)..
-        /// </summary>
-        public static string Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__ {
-            get {
-                return ResourceManager.GetString("Pipeline_MS1___0__scans_for_the_precursor_tiers___1_F0__s__", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to No MS2 isolation windows to process in {0} (it has {1})..
-        /// </summary>
-        public static string Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___ {
-            get {
-                return ResourceManager.GetString("Pipeline_No_MS2_isolation_windows_to_process_in__0___it_has__1___", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to No peak to measure the peak width: the FWHM is taken as {0} times the time between scans..
-        /// </summary>
-        public static string Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_ {
-            get {
-                return ResourceManager.GetString("Pipeline_No_peak_to_measure_the_peak_width__the_FWHM_is_taken_as__0__times_the_time_between_scans_", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Post-fit groups ({0}, {1}, within {2} FWHM): {3} group spectra of {4} in all; parts per group mean {5:F2}, median {6}, max {7}; peaks median {8}; {9} group precursor candidates; co-elution threshold median {10:F3}..
-        /// </summary>
-        public static string Pipeline_Post_fit_groups {
-            get {
-                return ResourceManager.GetString("Pipeline_Post_fit_groups", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F0} s)..
-        /// </summary>
-        public static string Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Read__0__MS1_and__1__MS2_spectra_in__2__isolation_windows___3_F0__s_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reading {0}.
-        /// </summary>
-        public static string Pipeline_Reading__0_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Reading__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Peak shape for the run: FWHM {0:F2} s, sigma {1:F4} min, tau {2:F4} min; {3:F2} s between scans of a window..
-        /// </summary>
-        public static string Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window {
-            get {
-                return ResourceManager.GetString("Pipeline_Run_shape__FWHM__0_F2__s__sigma__1_F4__min__tau__2_F4__min___3_F2__s_between_scans_of_a_window", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} scans had no injection time; their intensities were used as they are, without conversion to ion rates..
-        /// </summary>
-        public static string Pipeline_Scans_without_injection_time__0_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Scans_without_injection_time__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Window {0} ({1:F2} m/z, {2} scans): {3} anchor and {4} centroid traces, {5} templates, {6} clusters kept ({7:F1} s)..
-        /// </summary>
-        public static string Pipeline_Window__0____1_F2__m_z___2__scans____3__anchor_and__4__centroid_traces___5__templates___6__clusters_kept___7_F1__s_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Window__0____1_F2__m_z___2__scans____3__anchor_and__4__centroid_traces___5__templates___6__clusters_kept___7_F1__s_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Window {0} time: Hardklor {1:F1} s, traces {2:F1} s, clustering: {3}.
-        /// </summary>
-        public static string Pipeline_Window__0__time__Hardklor__1_F1__s__traces__2_F1__s__clustering___3_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Window__0__time__Hardklor__1_F1__s__traces__2_F1__s__clustering___3_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Wrote {0} precursor spectra to {1}: {2} of {3} clusters have a candidate ({4} tier 1, {5} tier 2)..
-        /// </summary>
-        public static string Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__ {
-            get {
-                return ResourceManager.GetString("Pipeline_Wrote__0__precursor_spectra_to__1____2__of__3__clusters_have_a_candidate___4__tier_1___5__tier_2__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Wrote {0} pseudo-spectra to {1} ({2:F0} s in all)..
-        /// </summary>
-        public static string Pipeline_Wrote__0__pseudo_spectra_to__1____2_F0__s_in_all_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Wrote__0__pseudo_spectra_to__1____2_F0__s_in_all_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Error: {0}.
         /// </summary>
         public static string Program_Error__0_ {
@@ -212,7 +68,7 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Program_Error__0_", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Invalid value for {0}: {1}. Run Quasar --help to see the arguments it accepts..
         /// </summary>
@@ -248,40 +104,16 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Program_Unknown_argument__0_", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Unit resolution (MS2 analyzer {0}): centroids linked within {1} m/z, anchors are elution peaks (width {2:F1} scans), clusters need {3} members; no precursor tiers..
-        /// </summary>
-        public static string Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_ {
-            get {
-                return ResourceManager.GetString("Pipeline_Unit_resolution__MS2_analyzer__0____centroids_linked_within__1__m_z__anchors_are_elution_peaks__width__2_F1__scans___clusters_need__3__members__no_precursor_tiers_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Quasar: spectrum-centric search of the MS2 signal a peptide-centric search leaves unexplained.
-        ///
-        ///Usage:
-        ///  Quasar -i|--input &lt;run.raw|run.mzML&gt; [-o|--output &lt;out.quasar.mzML&gt;] [--windows &lt;first&gt;[-&lt;last&gt;]]
-        ///         [--threads &lt;n&gt;] [--osprey-blib &lt;osprey.blib&gt;] [--features unassigned|all]
-        ///         [--resolution auto|hram|unit] [--mz-tolerance &lt;Th&gt;] [--hardklor-correlation &lt;r&gt;]
-        ///         [--save-traces &lt;dir&gt;] [--traces-only] [--refit-templates] [--template-groups]
-        ///         [--template-group-quantile &lt;q&gt;] [--template-group-cap &lt;x&gt;]
-        ///         [--template-group-linkage complete|single] [--post-groups off|apex|coelution]
-        ///         [--post-group-form neighborhood|seeded] [--post-group-width &lt;x&gt;] [--post-group-quantile &lt;q&gt;]
-        ///         [--precursor-copies on|off]
-        ///  Quasar --version   Show the version.
-        ///  Quasar -h|--help   Show this help.
-        ///
-        ///Writes one pseudo-spectrum per co-eluting cluster to mzML, for Quasar Search (all_precursors): each
-        ///spectrum lists its precursor candidates after a precursor with only the isolation window, so one [rest of string was truncated]&quot;;.
+        ///   Looks up a localized string similar to Quasar: shrinks a FASTA, with its enzyme and variable modifications, to the peptides with any chance ....
         /// </summary>
         public static string Program_Usage {
             get {
                 return ResourceManager.GetString("Program_Usage", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Quasar {0}.
         /// </summary>
@@ -290,211 +122,67 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("Program_Version__0_", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: predicting {0} precursors with {1}.
+        ///   Looks up a localized string similar to Reading {0}.
         /// </summary>
-        public static string Rescore_Predicting__0__precursors_with__1_ {
+        public static string Candidates_Reading__0_ {
             get {
-                return ResourceManager.GetString("Rescore_Predicting__0__precursors_with__1_", resourceCulture);
+                return ResourceManager.GetString("Candidates_Reading__0_", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Prediction failed (exit code {0}): {1}.
+        ///   Looks up a localized string similar to No MS2 isolation windows in {0}..
         /// </summary>
-        public static string Rescore_Prediction_failed__exit_code__0____1_ {
+        public static string Candidates_No_MS2_isolation_windows_in__0_ {
             get {
-                return ResourceManager.GetString("Rescore_Prediction_failed__exit_code__0____1_", resourceCulture);
+                return ResourceManager.GetString("Candidates_No_MS2_isolation_windows_in__0_", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: {0} database peptide forms; {1} pseudo-spectra searched; {2} index-step candidates, {3} within rank {4}.
+        ///   Looks up a localized string similar to Wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}.
         /// </summary>
-        public static string Rescore_Candidates {
+        public static string Candidates_Written {
             get {
-                return ResourceManager.GetString("Rescore_Candidates", resourceCulture);
+                return ResourceManager.GetString("Candidates_Written", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected.
+        ///   Looks up a localized string similar to Done ({0:F0} s in all)..
         /// </summary>
-        public static string Rescore_Selection {
+        public static string Candidates_Done__0_F0__s_in_all_ {
             get {
-                return ResourceManager.GetString("Rescore_Selection", resourceCulture);
+                return ResourceManager.GetString("Candidates_Done__0_F0__s_in_all_", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: added {0} predictions from {1} to the cache.
+        ///   Looks up a localized string similar to Step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB.
         /// </summary>
-        public static string Rescore_Seeded__0__predictions_from__1_ {
+        public static string Candidates_Step {
             get {
-                return ResourceManager.GetString("Rescore_Seeded__0__predictions_from__1_", resourceCulture);
+                return ResourceManager.GetString("Candidates_Step", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: predictions {0} from the library, {1} predicted, {2} missing (library read {3:F1} s, prediction {4:F1} s, library write {5:F1} s); library {6}.
+        ///   Looks up a localized string similar to Pairs: candidate forms {0} target, {1} decoy; {2} pairs (target only {3}, decoy only {4}, both {5}); dropped {6} without a protein and {7} whose decoy is a target peptide; {8} pairs selected.
         /// </summary>
-        public static string Rescore_Prediction {
+        public static string Candidates_Selection {
             get {
-                return ResourceManager.GetString("Rescore_Prediction", resourceCulture);
+                return ResourceManager.GetString("Candidates_Selection", resourceCulture);
             }
         }
-        
+
         /// <summary>
-        ///   Looks up a localized string similar to Rescoring: calibration from {0}: {1} points, RT MAD {2:F3} min; MS2 {3:F2} ppm, SD {4:F2} ppm (n = {5}); MS1 {6:F2} ppm, SD {7:F2} ppm (n = {8}).
-        /// </summary>
-        public static string Rescore_Calibration {
-            get {
-                return ResourceManager.GetString("Rescore_Calibration", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: {0} library entries scored at their bounds: {1} peaks, {2} removed as double counted, {3} by the pair dedup, {4} remain; {5} windows; setup {6:F1} s, scoring {7:F1} s and dedup {8:F1} s summed over threads, {9:F1} s wall.
-        /// </summary>
-        public static string Rescore_Scoring {
-            get {
-                return ResourceManager.GetString("Rescore_Scoring", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: {0} target precursors, {1} peptides at experiment precursor q &lt;= {2}; wrote {3} and {4}.
-        /// </summary>
-        public static string Rescore_Result {
-            get {
-                return ResourceManager.GetString("Rescore_Result", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring wall time: {0}; {1:F1} s in all.
-        /// </summary>
-        public static string Rescore_Timings {
-            get {
-                return ResourceManager.GetString("Rescore_Timings", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: unit-resolution data is not rescored..
-        /// </summary>
-        public static string Rescore_Unit_resolution_data_is_not_rescored {
-            get {
-                return ResourceManager.GetString("Rescore_Unit_resolution_data_is_not_rescored", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring done ({0:F0} s in all)..
-        /// </summary>
-        public static string Rescore_Done__0_F0__s_in_all_ {
-            get {
-                return ResourceManager.GetString("Rescore_Done__0_F0__s_in_all_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring step {0}: {1:F1} s; working set {2:F1} GB, peak in the step {3:F1} GB, process peak {4:F1} GB.
-        /// </summary>
-        public static string Rescore_Step {
-            get {
-                return ResourceManager.GetString("Rescore_Step", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan rescoring: read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s).
+        ///   Looks up a localized string similar to Read {0} MS1 and {1} MS2 spectra in {2} isolation windows ({3:F1} s).
         /// </summary>
         public static string RawScan_Read {
             get {
                 return ResourceManager.GetString("RawScan_Read", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan diagnostic: wrote {0} preliminary hits of {1} scans to {2}.hits.bin, .scans.tsv and .forms.tsv.
-        /// </summary>
-        public static string RawScan_Dumped {
-            get {
-                return ResourceManager.GetString("RawScan_Dumped", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan peaks: Osprey detects and picks each entry&apos;s peak (median CWT in the calibrated RT window around its predicted RT).
-        /// </summary>
-        public static string RawScan_Osprey_peaks {
-            get {
-                return ResourceManager.GetString("RawScan_Osprey_peaks", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change).
-        /// </summary>
-        public static string RawScan_Tryptic_index_defaults {
-            get {
-                return ResourceManager.GetString("RawScan_Tryptic_index_defaults", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: wrote {0} pairs to {1}; stopping before prediction.
-        /// </summary>
-        public static string Rescore_Pairs_written {
-            get {
-                return ResourceManager.GetString("Rescore_Pairs_written", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to {0} modification masses for {1} residues.
-        /// </summary>
-        public static string Rescore_Pairs_bad_masses {
-            get {
-                return ResourceManager.GetString("Rescore_Pairs_bad_masses", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: merged {0} pair files into {1} candidate pairs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) and wrote {4} ({5:F1} s).
-        /// </summary>
-        public static string Rescore_Candidates_written {
-            get {
-                return ResourceManager.GetString("Rescore_Candidates_written", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: wrote {0} candidate pairs of {1} runs ({2} of entrapment proteins; {3} left out with a modification the prediction cannot name) to {4}.
-        /// </summary>
-        public static string Rescore_Candidates_written_for_runs {
-            get {
-                return ResourceManager.GetString("Rescore_Candidates_written_for_runs", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Several inputs need {0} raw and {1} with a {2} file: their candidates make one candidate file..
-        /// </summary>
-        public static string Program_Several_inputs_need__0__raw_and__1__with_a__2__file_ {
-            get {
-                return ResourceManager.GetString("Program_Several_inputs_need__0__raw_and__1__with_a__2__file_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Rescoring: merged {0} pair files into {1} pairs; wrote {2} pairs (targets and decoys) to {3} ({4:F1} s).
-        /// </summary>
-        public static string Rescore_Library_written {
-            get {
-                return ResourceManager.GetString("Rescore_Library_written", resourceCulture);
             }
         }
 
@@ -506,7 +194,16 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("RawScan_Prefilter_chunk", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change).
+        /// </summary>
+        public static string RawScan_Tryptic_index_defaults {
+            get {
+                return ResourceManager.GetString("RawScan_Tryptic_index_defaults", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s).
         /// </summary>
@@ -515,7 +212,7 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("RawScan_Search", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Raw-scan filter, charge {0}: {1} PSMs ({2} decoy), kept {3} target and {4} decoy, hyperscore &gt;= {5:F3}.
         /// </summary>
@@ -524,7 +221,7 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("RawScan_Filter_charge", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Raw-scan filter, charge {0}, {1}: {2} PSMs ({3} decoy), kept {4} target and {5} decoy, hyperscore &gt;= {6:F3}.
         /// </summary>
@@ -535,7 +232,7 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--rescore-specificity-split off pools them).
+        ///   Looks up a localized string similar to Raw-scan candidates: each peptide specificity (full, c_term_only, n_term_only) gets its own {0} preliminary hits per scan and its own filter competition per charge (--specificity-split off pools them).
         /// </summary>
         public static string RawScan_Specificity_split {
             get {
@@ -551,7 +248,7 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("RawScan_Filter", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Raw-scan runs: {0} runs of consecutive scans (at most {1} apart), {2} of a single scan; best runs of {3} target and {4} decoy forms.
         /// </summary>
@@ -560,40 +257,13 @@ namespace pwiz.Quasar {
                 return ResourceManager.GetString("RawScan_Runs", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Raw-scan proteins: {0} of {1} target sequences found in the FASTA digest, {2} decoys equal to a target peptide ({3:F1} s).
         /// </summary>
         public static string RawScan_Proteins {
             get {
                 return ResourceManager.GetString("RawScan_Proteins", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan bounds: median peak width {0:F3} min measured on {1} calibration peptides; each pair scored at its run widened to at least its apex +- {2:F3} min.
-        /// </summary>
-        public static string RawScan_Peak_width_measured {
-            get {
-                return ResourceManager.GetString("RawScan_Peak_width_measured", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan bounds: peak width {0:F3} min given; each pair scored at its run widened to at least its apex +- {1:F3} min.
-        /// </summary>
-        public static string RawScan_Peak_width_given {
-            get {
-                return ResourceManager.GetString("RawScan_Peak_width_given", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Raw-scan bounds: no peak width could be measured; the pairs are scored at their runs.
-        /// </summary>
-        public static string RawScan_No_peak_width {
-            get {
-                return ResourceManager.GetString("RawScan_No_peak_width", resourceCulture);
             }
         }
     }
