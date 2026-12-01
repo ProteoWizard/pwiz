@@ -24,6 +24,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Quantification;
 
 namespace pwiz.Skyline.Model.Databinding.Entities
 {
@@ -33,6 +34,56 @@ namespace pwiz.Skyline.Model.Databinding.Entities
     [InvariantDisplayName("CalibrationCurve")]
     public class CalibrationCurveMetrics : Immutable, IComparable
     {
+        public static CalibrationCurveMetrics FromCurve(CalibrationCurve curve, IList<WeightedPoint> points)
+        {
+            var metrics = FromCurveParameters(curve);
+            if (points.Count != 0)
+            {
+                metrics = metrics.ChangePointCount(points.Count);
+                double? rSquared = curve.CalculateRSquared(points);
+                if (rSquared.HasValue)
+                {
+                    metrics = metrics.ChangeRSquared(rSquared);
+                }
+            }
+            return metrics;
+        }
+
+        private static CalibrationCurveMetrics FromCurveParameters(CalibrationCurve curve)
+        {
+            var metrics = new CalibrationCurveMetrics();
+            switch (curve)
+            {
+                case CalibrationCurve.Linear linear:
+                    return metrics.ChangeSlope(linear.Slope).ChangeIntercept(linear.Intercept);
+                case CalibrationCurve.Quadratic quadratic:
+                    return metrics.ChangeIntercept(quadratic.Intercept).ChangeSlope(quadratic.Slope)
+                        .ChangeQuadraticCoefficient(quadratic.QuadraticCoefficient);
+                case CalibrationCurve.LinearInLogSpace linearInLogSpace:
+                    return metrics.ChangeSlope(linearInLogSpace.Slope).ChangeIntercept(linearInLogSpace.Intercept);
+                case CalibrationCurve.Bilinear bilinear:
+                    return metrics.ChangeSlope(bilinear.Slope).ChangeIntercept(bilinear.Intercept)
+                        .ChangeTurningPoint(bilinear.TurningPoint);
+                case CalibrationCurve.Simple simple:
+                    return metrics.ChangeSlope(simple.Slope).ChangePointCount(0);
+                case CalibrationCurve.Error error:
+                    return metrics.ChangeErrorMessage(GetErrorMessage(error));
+                default:
+                    throw new ArgumentException(curve.GetType().FullName);
+            }
+        }
+
+        private static string GetErrorMessage(CalibrationCurve.Error error)
+        {
+            switch (error.Code)
+            {
+                case CalibrationCurve.ErrorCode.non_positive_point_in_log_space:
+                    return AbsoluteQuantificationResources.LinearInLogSpace_FitPoints_Unable_to_do_a_regression_in_log_space_because_one_or_more_points_are_non_positive_;
+                default:
+                    return error.Message;
+            }
+        }
+
         [Format(Formats.CalibrationCurve, NullValue = TextUtil.EXCEL_NA)]
         public double? Slope { get; private set; }
         public CalibrationCurveMetrics ChangeSlope(double? slope)

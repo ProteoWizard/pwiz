@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SkylineAlgorithms - Skyline's algorithms (calibration curves and limits of detection so
+       far, later readers for Skyline's binary formats), shared by Skyline and by callers outside
+       .NET. SkylineCore references this as an ordinary assembly; SkylineAlgorithmsNative
+       publishes the same code with Native AOT as a C library for LabKey (Java), Python and others.
+
+       So that the Native AOT build always works, this project may not use reflection, dynamic
+       code or anything else trimming removes (IsAotCompatible turns on the analyzers, and
+       warnings are errors), and it holds no UI, no document model and no localized text:
+       errors are codes, and SkylineCore supplies the text. -->
+  <PropertyGroup>
+    <ProjectGuid>{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}</ProjectGuid>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineAlgorithms</RootNamespace>
+    <AssemblyName>SkylineAlgorithms</AssemblyName>
+    <Company>University of Washington</Company>
+    <Product>Skyline</Product>
+    <AssemblyTitle>SkylineAlgorithms</AssemblyTitle>
+    <Copyright>Copyright (c) University of Washington 2026</Copyright>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The same version as Common and SkylineCore, so the fits give the same numbers -->
+    <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
+  </ItemGroup>
+
+</Project>

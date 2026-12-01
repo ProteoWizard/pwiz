@@ -35,6 +35,7 @@ using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Quantification;
 using ZedGraph;
 using Array = System.Array;
 

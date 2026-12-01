@@ -27,6 +27,7 @@ using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Quantification;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs.Calibration

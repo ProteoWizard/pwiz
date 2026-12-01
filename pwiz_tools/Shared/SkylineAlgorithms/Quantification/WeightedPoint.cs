@@ -16,7 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
+namespace pwiz.SkylineAlgorithms.Quantification
 {
     public struct WeightedPoint
     {

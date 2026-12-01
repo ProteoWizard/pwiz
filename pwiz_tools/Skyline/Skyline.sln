@@ -76,6 +76,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineCmd", "SkylineCmd\Sk
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineCore", "SkylineCore\SkylineCore.csproj", "{3FA0DF58-9256-4ED1-8638-B577D4965887}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineAlgorithms", "..\Shared\SkylineAlgorithms\SkylineAlgorithms.csproj", "{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineAlgorithmsNative", "..\Shared\SkylineAlgorithmsNative\SkylineAlgorithmsNative.csproj", "{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineNightlyShim", "SkylineNightlyShim\SkylineNightlyShim.csproj", "{3C7F5209-6507-42C5-80CE-472AE6A51CD1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PanoramaClient", "..\Shared\PanoramaClient\PanoramaClient.csproj", "{BF849CF8-25D7-4619-B001-9ED8E3771C44}"
@@ -294,6 +298,22 @@ Global
 		{3FA0DF58-9256-4ED1-8638-B577D4965887}.Release|x64.Build.0 = Release|x64
 		{3FA0DF58-9256-4ED1-8638-B577D4965887}.Release|x86.ActiveCfg = Release|x86
 		{3FA0DF58-9256-4ED1-8638-B577D4965887}.Release|x86.Build.0 = Release|x86
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Debug|x64.ActiveCfg = Debug|x64
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Debug|x64.Build.0 = Debug|x64
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Debug|x86.ActiveCfg = Debug|x86
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Debug|x86.Build.0 = Debug|x86
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Release|x64.ActiveCfg = Release|x64
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Release|x64.Build.0 = Release|x64
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Release|x86.ActiveCfg = Release|x86
+		{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}.Release|x86.Build.0 = Release|x86
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Debug|x64.ActiveCfg = Debug|x64
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Debug|x64.Build.0 = Debug|x64
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Debug|x86.ActiveCfg = Debug|x86
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Debug|x86.Build.0 = Debug|x86
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Release|x64.ActiveCfg = Release|x64
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Release|x64.Build.0 = Release|x64
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Release|x86.ActiveCfg = Release|x86
+		{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}.Release|x86.Build.0 = Release|x86
 		{3C7F5209-6507-42C5-80CE-472AE6A51CD1}.Debug|x64.ActiveCfg = Debug|x64
 		{3C7F5209-6507-42C5-80CE-472AE6A51CD1}.Debug|x64.Build.0 = Debug|x64
 		{3C7F5209-6507-42C5-80CE-472AE6A51CD1}.Debug|x86.ActiveCfg = Debug|x86

@@ -99,6 +99,7 @@
     <ProjectReference Include="..\..\Shared\PanoramaClient\PanoramaClient.csproj" />
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
+    <ProjectReference Include="..\..\Shared\SkylineAlgorithms\SkylineAlgorithms.csproj" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <!-- AlphaPeptDeep library prediction runs in Osprey; Skyline keeps only CarafeSharp's
          TorchSharp-free code in process: the .model.zip reader (Proteome) and the CUDA

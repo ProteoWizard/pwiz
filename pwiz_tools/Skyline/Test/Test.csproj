@@ -157,6 +157,7 @@
     <ProjectReference Include="..\..\Shared\PanoramaClientUI\PanoramaClientUI.csproj" />
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
+    <ProjectReference Include="..\..\Shared\SkylineAlgorithmsNative\SkylineAlgorithmsNative.csproj" />
     <ProjectReference Include="..\..\Shared\zedgraph\ZedGraph.csproj" />
     <ProjectReference Include="..\CommonTest\CommonTest.csproj" />
     <ProjectReference Include="..\Skyline.csproj" />
