@@ -2,7 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
+using System.Text;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Win32;
@@ -67,6 +69,33 @@ public class InstallerTests
         "Pwiz.Vendor.Common.dll",
     };
 
+    // The executables scripts/installer/build.ps1 signs in a signing build. Inno's uninstaller
+    // and the Setup.exe are signed too, by Setup.iss's SignTool.
+    private static readonly string[] SignedFiles = new[]
+    {
+        "MSConvertGUI-sharp.exe",
+        "msconvert.exe",
+        "seems-sharp.exe",
+        "msdiff.exe",
+    };
+
+    /// <summary>
+    /// The public certificate a release's installers are signed with, set by the monthly release
+    /// job. Setting it makes the run a release check: the signatures are verified, and anything
+    /// these tests would otherwise skip fails instead, since a release must not pass untested.
+    /// </summary>
+    private static readonly string? SigningCertPath = Environment.GetEnvironmentVariable("PWIZ_INSTALLER_SIGNING_CERT");
+
+    private static bool IsReleaseCheck => !string.IsNullOrEmpty(SigningCertPath);
+
+    /// <summary>Skips a test with Inconclusive, or fails it in a release check.</summary>
+    private static void Skip(string reason)
+    {
+        if (IsReleaseCheck)
+            Assert.Fail("Release check (PWIZ_INSTALLER_SIGNING_CERT is set) cannot skip: " + reason);
+        Assert.Inconclusive(reason);
+    }
+
     [TestMethod]
     public void Install_PerUser_DeploysAndConvertsVendorFile()
     {
@@ -76,6 +105,8 @@ public class InstallerTests
     [TestMethod]
     public void Install_PerMachine_DeploysAndConvertsVendorFile()
     {
+        // Inconclusive even in a release check: the signing agent does not run elevated, so the
+        // release job runs only the per-user test, which covers the same files and signatures
         if (!IsElevated())
         {
             Assert.Inconclusive(
@@ -99,7 +130,7 @@ public class InstallerTests
     {
         if (!TryFindSetup(out string setupPath, out string skipReason))
         {
-            Assert.Inconclusive(skipReason);
+            Skip(skipReason);
             return;
         }
         string version = ReadInstallerVersion(setupPath);
@@ -107,9 +138,8 @@ public class InstallerTests
         var versioned = new InstallKey(perMachine, version);
         if (IsInstalledInEitherScope(versioned, out string versionedScope))
         {
-            Assert.Inconclusive(
-                $"Version {version} of pwiz-sharp is already installed {versionedScope} as a " +
-                "version-specific install; uninstall it (or bump the installer version) before running this test.");
+            Skip($"Version {version} of pwiz-sharp is already installed {versionedScope} as a " +
+                 "version-specific install; uninstall it (or bump the installer version) before running this test.");
             return;
         }
         InstallVerifyUninstall(setupPath, versioned, smoke: true);
@@ -117,10 +147,9 @@ public class InstallerTests
         var standard = new InstallKey(perMachine, null);
         if (IsInstalledInEitherScope(standard, out string standardScope))
         {
-            Assert.Inconclusive(
-                $"A standard {standardScope} install of pwiz-sharp already exists; the standard-install " +
-                "leg would upgrade it in place or be marked as a second copy of it. " +
-                "Uninstall it before running this test (the version-specific leg passed).");
+            Skip($"A standard {standardScope} install of pwiz-sharp already exists; the standard-install " +
+                 "leg would upgrade it in place or be marked as a second copy of it. " +
+                 "Uninstall it before running this test (the version-specific leg passed).");
             return;
         }
         InstallVerifyUninstall(setupPath, standard, smoke: false);
@@ -137,6 +166,12 @@ public class InstallerTests
             Assert.AreEqual(key.ExpectedDisplayName, ReadDisplayName(key),
                 $"Unexpected Programs and Features name for a {key.InstallType} install.");
             AssertRequiredFiles(installDir);
+            if (IsReleaseCheck)
+            {
+                string uninstaller = ReadUninstallValue(key, "UninstallString").Trim('"');
+                AssertSignedWithReleaseCertificate(
+                    SignedFiles.Select(f => Path.Combine(installDir, f)).Append(uninstaller).Append(setupPath));
+            }
             if (smoke)
                 AssertMsconvertSmokes(installDir);
         }
@@ -377,6 +412,71 @@ public class InstallerTests
         Assert.Fail($"Uninstaller did not complete within 3 minutes; install dir still at {installDir}.");
     }
 
+    /// <summary>
+    /// Asserts each file has a valid Authenticode signature by the release certificate
+    /// (<see cref="SigningCertPath"/>), with a timestamp, so it stays valid after the certificate
+    /// expires. .NET has no API that verifies a file's signature (WinVerifyTrust), so this asks
+    /// Windows PowerShell's Get-AuthenticodeSignature, which checks the file hash and the chain.
+    /// </summary>
+    private static void AssertSignedWithReleaseCertificate(IEnumerable<string> files)
+    {
+        string expected = X509CertificateLoader.LoadCertificateFromFile(SigningCertPath!).Thumbprint;
+        List<string> paths = files.ToList();
+        // One line per file: status|signer thumbprint|timestamped. Paths go in as single-quoted
+        // literals; the script is passed encoded so no quoting survives the command line.
+        string script = "foreach ($f in @(" +
+                        string.Join(",", paths.Select(p => "'" + p.Replace("'", "''") + "'")) +
+                        ")) { $s = Get-AuthenticodeSignature -LiteralPath $f; " +
+                        "'{0}|{1}|{2}' -f $s.Status, $s.SignerCertificate.Thumbprint, [bool]$s.TimeStamperCertificate }";
+        var psi = new ProcessStartInfo("powershell.exe")
+        {
+            Arguments = "-NoProfile -NonInteractive -EncodedCommand " +
+                        Convert.ToBase64String(Encoding.Unicode.GetBytes(script)),
+            UseShellExecute = false,
+            // Windows PowerShell waits for its input to end when stdin is an inherited pipe (as
+            // under the test host), so give it a stdin of its own and close it
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        // A PSModulePath inherited from PowerShell 7 (a dotnet test started from pwsh) points
+        // Windows PowerShell at modules it cannot load, Get-AuthenticodeSignature's among them;
+        // without it, Windows PowerShell uses its own
+        psi.Environment.Remove("PSModulePath");
+        using var proc = Process.Start(psi)
+            ?? throw new InvalidOperationException("Failed to start powershell.exe");
+        proc.StandardInput.Close();
+        // Both streams at once, so neither can fill and block the other
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
+        bool exited = proc.WaitForExit(milliseconds: 60_000);
+        if (!exited)
+        {
+            try { proc.Kill(entireProcessTree: true); } catch { /* best-effort */ }
+        }
+        string stdout = stdoutTask.Result;
+        string stderr = stderrTask.Result;
+        Assert.IsTrue(exited, $"Get-AuthenticodeSignature did not finish within a minute. stdout=<{stdout}> stderr=<{stderr}>");
+        Assert.AreEqual(0, proc.ExitCode, $"Get-AuthenticodeSignature failed: {stderr}");
+
+        string[] results = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.AreEqual(paths.Count, results.Length, $"Expected one signature result per file. stdout=<{stdout}> stderr=<{stderr}>");
+        var problems = new List<string>();
+        for (int i = 0; i < paths.Count; i++)
+        {
+            string[] parts = results[i].Split('|');
+            string name = Path.GetFileName(paths[i]);
+            if (parts[0] != "Valid")
+                problems.Add($"{name}: signature status {parts[0]}");
+            else if (!string.Equals(parts[1], expected, StringComparison.OrdinalIgnoreCase))
+                problems.Add($"{name}: signed by certificate {parts[1]}, not the release certificate {expected}");
+            else if (parts[2] != "True")
+                problems.Add($"{name}: signed but not timestamped");
+        }
+        Assert.AreEqual(0, problems.Count, "Installed files not signed for release:\n  " + string.Join("\n  ", problems));
+    }
+
     private static void AssertRequiredFiles(string installDir)
     {
         Assert.IsTrue(Directory.Exists(installDir),
@@ -469,7 +569,10 @@ public class InstallerTests
         // Inconclusive only when nothing at all could run. Skipping an individual vendor whose
         // data is not checked out must not silently pass off the others as unverified.
         if (converted == 0 && failures.Count == 0)
-            Assert.Inconclusive("No vendor fixtures available:\n  " + string.Join("\n  ", skipped));
+            Skip("No vendor fixtures available:\n  " + string.Join("\n  ", skipped));
+        // A release is checked against every vendor: a missing fixture is a failure there
+        if (IsReleaseCheck)
+            failures.AddRange(skipped);
 
         if (failures.Count > 0)
             Assert.Fail($"{failures.Count} of {failures.Count + converted} vendor fixtures failed " +

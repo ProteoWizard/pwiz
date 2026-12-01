@@ -16,6 +16,8 @@
     <param name="prositconfig_production_xml" value="credentialsJSON:51c86fd5-8d26-42c8-bfe9-8cf0025f9b7a" spec="password readOnly='true' display='hidden'" />
     <param name="release.metadata.aws.access.key.id" value="AKIA6RINVLEH5YQMMNPP" />
     <param name="release.metadata.aws.secret.access.key" value="credentialsJSON:695d4ca4-e2cd-43b7-b748-b9788778eabe" spec="password display='hidden'" />
+    <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
+    <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias the release configurations sign with' validationMode='not_empty' display='normal'" />
     <param name="teamcity.activeBuildBranch.age.hours" value="0" />
     <param name="teamcity.activeVcsBranch.age.days" value="3" />
   </parameters>
