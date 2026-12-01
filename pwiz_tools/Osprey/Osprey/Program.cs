@@ -1262,7 +1262,7 @@ namespace pwiz.Osprey
                     notWithTable.Add(OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText);
                 if (build.EntrapmentFastaPath != null)
                     notWithTable.Add(OspreyCommandArgs.ARG_ENTRAPMENT_FASTA.ArgumentText);
-                if (build.TrainingSearch)
+                if (build.TrainingSearch && !candidates)
                     notWithTable.Add(OspreyCommandArgs.ARG_TRAINING_SEARCH.ArgumentText);
                 if (notWithTable.Count > 0)
                 {

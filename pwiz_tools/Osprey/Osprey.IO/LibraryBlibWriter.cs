@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 
@@ -65,11 +66,13 @@ namespace pwiz.Osprey.IO
         /// given. With <paramref name="prefixDecoyAccessions"/> a decoy no prefix marks gets one,
         /// so a search of the export recognizes it; the derived library passes false and keeps
         /// every accession as loaded, since its <c>DecoyPairs</c> table marks the decoys and a
-        /// later run must read the entries the parse made. Returns the number of spectra written.
+        /// later run must read the entries the parse made. <paramref name="stamp"/> is the pipeline
+        /// stamp a library task embeds (<see cref="ArtifactStamp"/>), so a re-run finds it current.
+        /// Returns the number of spectra written.
         /// </summary>
         public static int Write(string path, IReadOnlyList<LibraryEntry> entries, string librarySource,
             int nThreads = 0, IList<string> decoyPrefixes = null, string commandLine = null, string libraryHash = null,
-            bool prefixDecoyAccessions = true)
+            bool prefixDecoyAccessions = true, ArtifactStamp stamp = null)
         {
             var parallelOptions = new ParallelOptions
             {
@@ -123,6 +126,8 @@ namespace pwiz.Osprey.IO
                     writer.AddMetadata(OspreyBlibWriter.KEY_COMMAND, commandLine);
                 if (libraryHash != null)
                     writer.AddMetadata(OspreyBlibWriter.KEY_LIBRARY_HASH, libraryHash);
+                if (stamp != null)
+                    writer.AddMetadata(ArtifactStamp.PARQUET_KEY, stamp.ToString());
                 writer.Complete();
             }
             return entries.Count;
