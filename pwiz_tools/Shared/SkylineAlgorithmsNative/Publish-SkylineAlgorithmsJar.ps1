@@ -53,11 +53,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-# The JNA version compiled against: the API the binding uses is in every JNA 5
-$jnaVersion = '5.18.1'
-$jnaSha256 = '260C4B1E22B1DB9E110EE441C4F13CE115F841FA48C41D78750986214B395557'
-# The oldest Java the classes run on
-$javaRelease = '17'
+# java/pom.xml (the IDE project) says which JNA to compile against and the oldest Java the classes run on
+$pomProperties = ([xml](Get-Content (Join-Path $PSScriptRoot 'java/pom.xml') -Raw)).project.properties
+$jnaVersion = $pomProperties.'jna.version'
+$javaRelease = $pomProperties.'maven.compiler.release'
+# Checked when the JNA jar is downloaded; change it with jna.version
+$jnaSha256 = @{ '5.18.1' = '260C4B1E22B1DB9E110EE441C4F13CE115F841FA48C41D78750986214B395557' }[$jnaVersion]
+if (-not $jnaSha256) {
+    throw "No SHA-256 recorded for JNA $jnaVersion"
+}
 
 $groupId = 'org.proteowizard'
 $artifactId = 'SkylineAlgorithms'
