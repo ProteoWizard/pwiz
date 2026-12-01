@@ -26,8 +26,19 @@
 .PARAMETER JnaJar
     The JNA jar to compile against, instead of downloading it.
 
+.PARAMETER RepositoryDirectory
+    Also adds the jar to a Maven repository in this directory, as org.proteowizard:SkylineAlgorithms:<Version>
+    with its POM, checksums and maven-metadata.xml, for copying to a web server as it is. A version
+    already in the repository is not replaced: Maven tools cache a version forever.
+
+.PARAMETER Version
+    The version to publish to the repository.
+
 .EXAMPLE
     pwsh -File Publish-SkylineAlgorithmsJar.ps1 -WindowsLibrary win/SkylineAlgorithmsNative.dll -LinuxLibrary linux/SkylineAlgorithmsNative.so
+
+.EXAMPLE
+    pwsh -File Publish-SkylineAlgorithmsJar.ps1 -WindowsLibrary win/SkylineAlgorithmsNative.dll -LinuxLibrary linux/SkylineAlgorithmsNative.so -RepositoryDirectory maven -Version 0.1.0
 #>
 param(
     [Parameter(Mandatory)]
@@ -35,7 +46,9 @@ param(
     [Parameter(Mandatory)]
     [string]$LinuxLibrary,
     [string]$OutputPath,
-    [string]$JnaJar
+    [string]$JnaJar,
+    [string]$RepositoryDirectory,
+    [string]$Version
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +58,18 @@ $jnaVersion = '5.18.1'
 $jnaSha256 = '260C4B1E22B1DB9E110EE441C4F13CE115F841FA48C41D78750986214B395557'
 # The oldest Java the classes run on
 $javaRelease = '17'
+
+$groupId = 'org.proteowizard'
+$artifactId = 'SkylineAlgorithms'
+if ($RepositoryDirectory) {
+    if ($Version -notmatch '^\d+(\.\d+)*(-[A-Za-z0-9.]+)?$') {
+        throw "A repository needs -Version, such as 0.1.0"
+    }
+    $versionDirectory = Join-Path $RepositoryDirectory "$($groupId.Replace('.', '/'))/$artifactId/$Version"
+    if (Test-Path $versionDirectory) {
+        throw "Version $Version is already in $RepositoryDirectory; publish a new version"
+    }
+}
 
 foreach ($library in $WindowsLibrary, $LinuxLibrary) {
     if (-not (Test-Path $library -PathType Leaf)) {
@@ -97,3 +122,78 @@ if ($LASTEXITCODE -ne 0) {
     throw "jar failed with exit code $LASTEXITCODE"
 }
 '{0,12:N0}  {1}' -f (Get-Item $OutputPath).Length, $OutputPath
+
+if (-not $RepositoryDirectory) {
+    return
+}
+
+# Writes a file with the .md5, .sha1 and .sha256 files Maven tools check downloads against
+function Write-WithChecksums([string]$path) {
+    foreach ($algorithm in 'MD5', 'SHA1', 'SHA256') {
+        $hash = (Get-FileHash $path -Algorithm $algorithm).Hash.ToLowerInvariant()
+        [System.IO.File]::WriteAllText("$path.$($algorithm.ToLowerInvariant())", $hash)
+    }
+}
+
+New-Item -ItemType Directory -Force $versionDirectory | Out-Null
+$baseName = Join-Path $versionDirectory "$artifactId-$Version"
+Copy-Item $OutputPath "$baseName.jar"
+Write-WithChecksums "$baseName.jar"
+
+$pom = @"
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>$groupId</groupId>
+  <artifactId>$artifactId</artifactId>
+  <version>$Version</version>
+  <packaging>jar</packaging>
+  <name>SkylineAlgorithms</name>
+  <description>Skyline's calibration curves, limits of detection and .skyd file reading, called through JNA. Includes the Windows and Linux x64 native libraries.</description>
+  <url>https://github.com/ProteoWizard/pwiz/tree/master/pwiz_tools/Shared/SkylineAlgorithmsNative</url>
+  <licenses>
+    <license>
+      <name>The Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+  <scm>
+    <url>https://github.com/ProteoWizard/pwiz</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna</artifactId>
+      <version>$jnaVersion</version>
+    </dependency>
+  </dependencies>
+</project>
+"@
+[System.IO.File]::WriteAllText("$baseName.pom", $pom.Replace("`r`n", "`n"))
+Write-WithChecksums "$baseName.pom"
+
+# maven-metadata.xml lists every version in the repository
+$artifactDirectory = Split-Path $versionDirectory
+$versions = @(Get-ChildItem $artifactDirectory -Directory | ForEach-Object Name |
+    Sort-Object { [version](($_ -replace '-.*$', '') + '.0') }, { $_ })
+$versionElements = ($versions | ForEach-Object { "      <version>$_</version>" }) -join "`n"
+$metadata = @"
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>$groupId</groupId>
+  <artifactId>$artifactId</artifactId>
+  <versioning>
+    <latest>$($versions[-1])</latest>
+    <release>$($versions[-1])</release>
+    <versions>
+$versionElements
+    </versions>
+    <lastUpdated>$([DateTime]::UtcNow.ToString('yyyyMMddHHmmss'))</lastUpdated>
+  </versioning>
+</metadata>
+"@
+$metadataPath = Join-Path $artifactDirectory 'maven-metadata.xml'
+[System.IO.File]::WriteAllText($metadataPath, $metadata.Replace("`r`n", "`n"))
+Write-WithChecksums $metadataPath
+Get-ChildItem $RepositoryDirectory -Recurse -File | ForEach-Object { $_.FullName }
