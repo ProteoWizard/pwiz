@@ -629,7 +629,8 @@ internal sealed class Wiff2Experiment : AbstractWiffExperiment
     public override bool[]? GetCyclesHavePrecursorInfo()
     {
         EnsureCyclesLoaded();
-        if (_cyclesCache is not { RetentionTimes: { Length: > 0 } retentionTimes })
+        if (_cyclesCache is not { RetentionTimes: { Length: > 0 } retentionTimes } cycles
+            || cycles.Cycles.Length != retentionTimes.Length)
             return null;
         try
         {
