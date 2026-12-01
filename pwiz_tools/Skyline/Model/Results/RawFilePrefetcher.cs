@@ -47,7 +47,7 @@ namespace pwiz.Skyline.Model.Results
     public sealed class RawFilePrefetcher : IDisposable
     {
         private const int CHUNK_SIZE = 1024 * 1024;
-        private const long WINDOW_BYTES = 256L * 1024 * 1024;   // How far ahead of the reader to read
+        public const long WINDOW_BYTES = 256L * 1024 * 1024;   // How far ahead of the reader to read
         private const int WAIT_TIMEOUT_MS = 200;
         private const int DISPOSE_JOIN_TIMEOUT_MS = 1000;
         private const int MIN_FRACTION_OF_LARGEST = 4;  // Other files at least 1/4 the size of the largest
@@ -87,6 +87,7 @@ namespace pwiz.Skyline.Model.Results
         private int _spectrumIndex = -1;
         private int _waiting;
         private bool _stopped;
+        private long _bytesRead;
 
         /// <summary>
         /// Starts a prefetch of a data source, or returns null when there is nothing to do or it cannot start.
@@ -267,6 +268,14 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
+        /// The number of bytes the prefetch has read so far.
+        /// </summary>
+        public long BytesRead
+        {
+            get { return Interlocked.Read(ref _bytesRead); }
+        }
+
+        /// <summary>
         /// Stops the prefetch and waits up to a second for its thread to finish the read in progress and
         /// close the files, so that a caller that moves or deletes the data right after the import normally
         /// finds no handles left open. A single read that takes longer, as on a very slow network share,
@@ -319,7 +328,9 @@ namespace pwiz.Skyline.Model.Results
                         long target = Math.Min(file.Length, readerOffset + WINDOW_BYTES);
                         if (file.Position < target)
                         {
-                            file.Read(buffer, (int)Math.Min(CHUNK_SIZE, target - file.Position));
+                            int count = (int)Math.Min(CHUNK_SIZE, target - file.Position);
+                            file.Read(buffer, count);
+                            Interlocked.Add(ref _bytesRead, count);
                             readAny = true;
                         }
                     }

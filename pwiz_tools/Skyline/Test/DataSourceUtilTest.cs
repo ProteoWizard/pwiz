@@ -18,8 +18,10 @@
  * limitations under the License.
  */
 
+using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
@@ -133,13 +135,30 @@ namespace pwiz.SkylineTest
             AssertPrefetchFiles(folder);
             AssertPrefetchFiles(Path.Combine(root, @"Missing.raw"));
 
-            // Once stopped, the prefetch holds no file open, so the data can be deleted at once
-            using (var prefetcher = RawFilePrefetcher.Create(watersRaw, 10, false, false))
+            // Once stopped, the prefetch holds no file open. A file larger than the window keeps the prefetch
+            // waiting with the file open, since the reader never moves, until it is stopped. Extending the
+            // file's length writes nothing, and reading past what was written returns zeros without disk reads.
+            var largeRaw = Path.Combine(root, @"Large.raw");
+            using (var stream = File.Create(largeRaw))
+            {
+                stream.SetLength(RawFilePrefetcher.WINDOW_BYTES + 1024 * 1024);
+            }
+            using (var prefetcher = RawFilePrefetcher.Create(largeRaw, 10, false, false))
             {
                 Assert.IsNotNull(prefetcher);
-                prefetcher.ReadingSpectrum(5);
+                var waitStart = DateTime.UtcNow;
+                while (prefetcher.BytesRead == 0)
+                {
+                    Assert.IsTrue(DateTime.UtcNow - waitStart < TimeSpan.FromSeconds(10),
+                        @"The prefetch read nothing");
+                    Thread.Sleep(10);
+                }
             }
-            Directory.Delete(watersRaw, true);
+            // Any handle still open, whatever it shares, makes an exclusive open fail
+            using (new FileStream(largeRaw, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+            }
+            File.Delete(largeRaw);
         }
 
         private static void AssertPrefetchFiles(string dataPath, params string[] expectedPaths)
