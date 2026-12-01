@@ -235,8 +235,10 @@ namespace pwiz.Skyline.Model.Results
 
         private void Start()
         {
-            // Background and low priority from the start, so it never holds the process open or competes
-            // with the import's own threads
+            // Background from the start, so it never holds the process open, and below normal priority, so
+            // it yields the CPU to the import's own threads. Thread priority does not lower I/O priority: its
+            // reads share the disk with the reader's, which is the point, and the measured imports were
+            // never slower for it.
             _thread = new Thread(() => CommonActionUtil.RunNow(Run, @"Raw file prefetch"))
             {
                 IsBackground = true,
@@ -265,8 +267,10 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// Stops the prefetch and waits briefly for its thread to close the files, so a caller that moves
-        /// or deletes the data right after the import finds no handles left open.
+        /// Stops the prefetch and waits up to a second for its thread to finish the read in progress and
+        /// close the files, so that a caller that moves or deletes the data right after the import normally
+        /// finds no handles left open. A single read that takes longer, as on a very slow network share,
+        /// can leave the files open a little past the return.
         /// </summary>
         public void Dispose()
         {

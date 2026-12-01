@@ -934,9 +934,10 @@ namespace pwiz.Skyline.Model.Results
                 // a single sample, since the position estimate assumes the files hold just this one.
                 if (singleSample)
                 {
-                    // The MS levels ReadSpectrum reads, and whether each is read centroided. SRM spectra are
-                    // read whatever the full-scan filtering.
-                    bool readsMs1 = _filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse;
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided. With SRM spectra,
+                    // only those are read, whatever the full-scan filtering.
+                    bool readsMs1 = !HasSrmSpectra &&
+                                    (_filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse);
                     bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
                     _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
                         readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,

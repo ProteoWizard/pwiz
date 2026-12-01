@@ -136,7 +136,8 @@ namespace pwiz.SkylineTest
             // Once stopped, the prefetch holds no file open, so the data can be deleted at once
             using (var prefetcher = RawFilePrefetcher.Create(watersRaw, 10, false, false))
             {
-                prefetcher?.ReadingSpectrum(5);
+                Assert.IsNotNull(prefetcher);
+                prefetcher.ReadingSpectrum(5);
             }
             Directory.Delete(watersRaw, true);
         }
