@@ -230,6 +230,28 @@ namespace pwiz.SkylineAlgorithmsNative
             });
         }
 
+        [UnmanagedCallersOnly(EntryPoint = "skyline_chromatograms_uncompressed_size")]
+        public static int GetUncompressedSize(int numPoints, int numTransitions, int flags, int* uncompressedSize,
+            NativeError** error)
+        {
+            return NativeCall.Run(error, () =>
+            {
+                NativeCall.CheckNotNull(uncompressedSize, @"uncompressedSize");
+                *uncompressedSize = -1;
+                if (numPoints < 0 || numTransitions < 0)
+                {
+                    throw NativeErrorException.InvalidArgument(@"A count is negative");
+                }
+                var groupFlags = (ChromGroupHeader.FlagValues) flags;
+                if ((groupFlags & ChromGroupHeader.FlagValues.raw_chromatograms) != 0)
+                {
+                    return NativeStatus.NO_VALUE;
+                }
+                *uncompressedSize = SkydChromatogramGroup.GetArraysByteCount(numPoints, numTransitions, groupFlags);
+                return NativeStatus.OK;
+            });
+        }
+
         [UnmanagedCallersOnly(EntryPoint = "skyline_chromatograms_get_info")]
         public static int GetChromatogramsInfo(void* chromatograms, NativeChromatogramsInfo* info, NativeError** error)
         {

@@ -309,8 +309,8 @@ int32_t skyline_skyd_read_chromatograms(skyline_skyd* skyd, int32_t group_index,
 /*
  * Decodes a group's chromatogram data given its compressed bytes (compressed_size bytes at
  * location_points) and the values of its header. uncompressed_size -1 means unknown: all the
- * data is uncompressed and nothing checks its size (pass the header's value, computed from the
- * counts and flags before version 11, when you have it). sources (skyline_chrom_source per
+ * data is uncompressed and nothing checks its size (pass the header's value, or before version 11
+ * the one skyline_chromatograms_uncompressed_size gives). sources (skyline_chrom_source per
  * transition, or NULL for unknown) matter only without SKYLINE_GROUP_RAW_CHROMATOGRAMS.
  * Release with skyline_chromatograms_free.
  */
@@ -318,6 +318,14 @@ int32_t skyline_decode_chromatograms(const uint8_t* compressed, int32_t length, 
                                      int32_t num_points, int32_t num_transitions, int32_t flags,
                                      const int32_t* sources, skyline_chromatograms** chromatograms,
                                      skyline_error** error);
+
+/*
+ * The uncompressed size of a group's chromatogram data, from the header values that determine it.
+ * For files before version 11, whose headers have uncompressed_size -1. SKYLINE_NO_VALUE (size -1)
+ * with SKYLINE_GROUP_RAW_CHROMATOGRAMS, whose size the header values do not determine.
+ */
+int32_t skyline_chromatograms_uncompressed_size(int32_t num_points, int32_t num_transitions, int32_t flags,
+                                                int32_t* uncompressed_size, skyline_error** error);
 
 int32_t skyline_chromatograms_get_info(const skyline_chromatograms* chromatograms,
                                        skyline_chromatograms_info* info, skyline_error** error);
