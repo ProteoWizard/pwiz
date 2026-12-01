@@ -39,7 +39,7 @@ using Transition = pwiz.Skyline.Model.Transition;
 
 namespace pwiz.Skyline.Controls.SeqNode
 {
-    public class TransitionGroupTreeNode : SrmTreeNodeParent
+    public class TransitionGroupTreeNode : SrmTreeNodeParent, ISiteDeterminingIonPicker
     {
         public static TransitionGroupTreeNode CreateInstance(SequenceTree tree, DocNode nodeDoc)
         {
@@ -383,16 +383,29 @@ namespace pwiz.Skyline.Controls.SeqNode
             return analyzer != null && choice is TransitionDocNode nodeTran && analyzer.IsUniqueToPrecursor(nodeTran);
         }
 
+        #region ISiteDeterminingIonPicker Members
+
+        public bool CanShowSiteDeterminingIons
+        {
+            get
+            {
+                var analyzer = SiteDeterminingAnalyzer;
+                return analyzer != null && analyzer.CanLocalize;
+            }
+        }
+
         /// <summary>
         /// The number of positional isomers the given choice narrows the modification placement
-        /// to, which sets the fill of its pick list badge, or 0 when it narrows nothing; see
-        /// <see cref="TransitionTreeNode.LocalizingSetSize"/>.
+        /// to, which sets the fill of its pick list badge and its place under the localizing
+        /// ions toggle, or 0 when it narrows nothing; see <see cref="TransitionTreeNode.LocalizingSetSize"/>.
         /// </summary>
         public long GetLocalizingSetSize(DocNode choice)
         {
             var analyzer = SiteDeterminingAnalyzer;
             return analyzer != null && choice is TransitionDocNode nodeTran ? analyzer.GetLocalizingSetSize(nodeTran) : 0;
         }
+
+        #endregion
 
         #region ITipProvider Members
 

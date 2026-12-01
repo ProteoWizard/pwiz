@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -38,17 +39,20 @@ using pwiz.SkylineTestUtil;
 namespace pwiz.SkylineTestFunctional
 {
     /// <summary>
-    /// End-to-end test of uniquely localizing ion support in the Targets tree, the
-    /// <see cref="PopupPickList"/> icons, the UniquelyLocalizing report column and the
-    /// Transition Settings - Filter setting. Rather than checking against the analyzer (which
-    /// would be circular), it uses three peptides with hand-computed expectations:
+    /// End-to-end test of localizing ion support in the Targets tree, the
+    /// <see cref="PopupPickList"/> icons and its localizing ions toggle, the UniquelyLocalizing
+    /// report column and the Transition Settings - Filter setting. Rather than checking against
+    /// the analyzer (which would be circular), it uses four peptides with hand-computed expectations:
     ///  - a RESOLVABLE peptide (two well-separated candidates, one modified) where a specific
     ///    short prefix ion is uniquely localizing and a specific ion spanning both candidates is
     ///    not - the unique set must be a strict, non-empty subset containing the former and not
     ///    the latter;
     ///  - an UNRESOLVABLE peptide (modified serine inside a contiguous run of candidate serines)
     ///    where no ion is unique, though some narrow the placement to two of the three serines;
-    ///  - a NON-LOCALIZABLE peptide (no candidate residue) where nothing is unique.
+    ///  - a SORTABLE peptide (three candidates, the modified one apart from the other two) with
+    ///    both unique and partially narrowing ions, so the toggle has an order to get right;
+    ///  - a NON-LOCALIZABLE peptide (no candidate residue) where nothing is unique and the
+    ///    toggle is not offered.
     ///
     /// Assertions are made on transition identities (ion type + ordinal) and booleans/counts,
     /// never on localized labels, so the test is translation-proof.
@@ -67,6 +71,14 @@ namespace pwiz.SkylineTestFunctional
         // Unresolvable: A0 A1 S2 S3 S4 A5 K6 - a run of three candidate serines; phospho on the middle one.
         private const string SERINE_RUN_SEQ = "AASSSAK";
         private const int SERINE_RUN_PHOSPHO_INDEX = 3;
+
+        // Sortable: S0 A1 A2 S3 S4 A5 K6 - three candidate serines; phospho on S0. The modified b3
+        // [S0 A1 A2] is produced by the S0 isomer alone, while the unmodified y3 [S4 A5 K6] is
+        // produced by the S0 and S3 isomers, so the toggle must list b3 before y3.
+        private const string SORTABLE_SEQ = "SAASSAK";
+        private const int SORTABLE_PHOSPHO_INDEX = 0;
+        private const int SORTABLE_UNIQUE_B_ORDINAL = 3;
+        private const int SORTABLE_PARTIAL_Y_ORDINAL = 3;
 
         private const string UNMODIFIED_SEQ = "ELVIK"; // No candidate residue -> not localizable
 
@@ -106,11 +118,13 @@ namespace pwiz.SkylineTestFunctional
             var docStart = SkylineWindow.Document;
             var docResolvable = AddPhosphoPeptide(docStart, RESOLVABLE_SEQ, RESOLVABLE_PHOSPHO_INDEX);
             var docRun = AddPhosphoPeptide(docResolvable, SERINE_RUN_SEQ, SERINE_RUN_PHOSPHO_INDEX);
+            var docSortable = AddPhosphoPeptide(docRun, SORTABLE_SEQ, SORTABLE_PHOSPHO_INDEX);
             RunUI(() => SkylineWindow.Paste(UNMODIFIED_SEQ));
-            WaitForDocumentChange(docRun);
+            WaitForDocumentChange(docSortable);
 
             TestResolvablePeptide();
             TestUnresolvablePeptide();
+            TestSortablePeptide();
             TestNonLocalizablePeptide();
             TestUniquelyLocalizingColumn();
             TestIncludeLocalizingIonsSetting();
@@ -343,7 +357,9 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// Resolvable peptide: the hand-picked uniquely-localizing b-ion (b3) is badged in the
-        /// pick list and the hand-picked shared b-ion (b7) is not.
+        /// pick list and the hand-picked shared b-ion (b7) is not. With two candidates every
+        /// narrowing ion is unique, so the toggle shows a strict, non-empty subset of unique ions
+        /// that includes b3 and excludes b7.
         /// </summary>
         private void TestResolvablePeptide()
         {
@@ -351,6 +367,8 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 var tgNode = (TransitionGroupTreeNode) SkylineWindow.SequenceTree.SelectedNode;
+                Assert.IsTrue(tgNode.CanShowSiteDeterminingIons,
+                    "Picker should offer localizing ions for the resolvable precursor");
                 var choices = tgNode.GetChoices(false).ToArray();
                 Assert.IsTrue(choices.All(c => c.Id is Transition),
                     "All transition-group children should carry a Transition identity");
@@ -371,26 +389,147 @@ namespace pwiz.SkylineTestFunctional
                 AssertSameImage(imageList.Images[(int) SequenceTree.ImageId.fragment],
                     tgNode.GetPickTypeImage(choiceShared));
             });
+
+            RunDlg<PopupPickList>(SkylineWindow.ShowPickChildrenInTest, dlg =>
+            {
+                dlg.ApplyFilter(false);
+                Assert.IsTrue(dlg.SiteDeterminingButtonVisible,
+                    "Localizing ions button should be visible for a localizable precursor");
+                var fullChoices = dlg.VisibleChoices.ToArray();
+                Assert.IsTrue(HasIon(fullChoices, IonType.b, UNIQUE_B_ORDINAL), "Full set should contain b3");
+                Assert.IsTrue(HasIon(fullChoices, IonType.b, SHARED_B_ORDINAL), "Full set should contain b7");
+
+                var tgNode = (TransitionGroupTreeNode) SkylineWindow.SequenceTree.SelectedNode;
+                var filteredChoices = ShowLocalizingIons(dlg, tgNode, fullChoices);
+                Assert.IsTrue(HasIon(filteredChoices, IonType.b, UNIQUE_B_ORDINAL),
+                    "Filtered set should contain the uniquely-localizing b3 ion");
+                Assert.IsFalse(HasIon(filteredChoices, IonType.b, SHARED_B_ORDINAL),
+                    "Filtered set should not contain the shared b7 ion (spans both candidates)");
+                Assert.IsTrue(filteredChoices.All(tgNode.IsUniquelyLocalizing),
+                    "With two candidates every narrowing ion is unique");
+
+                dlg.SiteDeterminingFilter = false;
+                Assert.AreEqual(fullChoices.Length, dlg.VisibleChoices.Count(),
+                    "Turning the toggle off should restore the full list");
+                dlg.OnCancel();
+            });
         }
 
         /// <summary>
         /// Unresolvable peptide: the modified serine sits inside a contiguous run of candidate
         /// serines, so no ion uniquely localizes it and none carries the full bar, but the ions
-        /// that leave two of the three placements possible carry a partial bar.
+        /// that leave two of the three placements possible carry a partial bar, and the toggle
+        /// shows exactly those.
         /// </summary>
         private void TestUnresolvablePeptide()
         {
             SelectPrecursor(SERINE_RUN_SEQ);
             AssertNoUniquelyLocalizingIons("No ion uniquely localizes a serine inside a run", true);
+
+            RunDlg<PopupPickList>(SkylineWindow.ShowPickChildrenInTest, dlg =>
+            {
+                dlg.ApplyFilter(false);
+                Assert.IsTrue(dlg.SiteDeterminingButtonVisible,
+                    "Serine-run peptide is still localizable, so the toggle should be offered");
+                var tgNode = (TransitionGroupTreeNode) SkylineWindow.SequenceTree.SelectedNode;
+                var filteredChoices = ShowLocalizingIons(dlg, tgNode, dlg.VisibleChoices.ToArray());
+                // Any ion covering one or two of three adjacent serines leaves two placements possible
+                Assert.IsTrue(filteredChoices.All(choice => tgNode.GetLocalizingSetSize(choice) == 2),
+                    "Every narrowing ion of a three-serine run leaves two placements possible");
+                dlg.OnCancel();
+            });
         }
 
         /// <summary>
-        /// Non-localizable peptide: no candidate residue, so nothing is badged.
+        /// Sortable peptide: the toggle lists the unique ions before the partially narrowing ones,
+        /// and nothing else. b3 (unique to the modified S0) must precede y3 (produced by the S0
+        /// and S3 isomers).
+        /// </summary>
+        private void TestSortablePeptide()
+        {
+            SelectPrecursor(SORTABLE_SEQ);
+            RunDlg<PopupPickList>(SkylineWindow.ShowPickChildrenInTest, dlg =>
+            {
+                dlg.ApplyFilter(false);
+                Assert.IsTrue(dlg.SiteDeterminingButtonVisible);
+                var tgNode = (TransitionGroupTreeNode) SkylineWindow.SequenceTree.SelectedNode;
+                var fullChoices = dlg.VisibleChoices.ToArray();
+                var filteredChoices = ShowLocalizingIons(dlg, tgNode, fullChoices);
+
+                var sizes = filteredChoices.Select(tgNode.GetLocalizingSetSize).ToArray();
+                Assert.AreEqual(1, sizes.First(), "The toggle should list a unique ion first");
+                Assert.AreEqual(2, sizes.Last(), "The toggle should list the least specific ion last");
+                for (int i = 1; i < sizes.Length; i++)
+                    Assert.IsTrue(sizes[i - 1] <= sizes[i], "Ions should be in ascending order of isomers producing them");
+
+                int indexUnique = IndexOfIon(filteredChoices, IonType.b, SORTABLE_UNIQUE_B_ORDINAL);
+                int indexPartial = IndexOfIon(filteredChoices, IonType.y, SORTABLE_PARTIAL_Y_ORDINAL);
+                Assert.AreEqual(1, sizes[indexUnique], "b3 is produced by the S0 isomer alone");
+                Assert.AreEqual(2, sizes[indexPartial], "Unmodified y3 is produced by the S0 and S3 isomers");
+                Assert.IsTrue(indexUnique < indexPartial, "b3 should be listed before y3");
+
+                // Ions narrowing to the same number of isomers keep their unfiltered order
+                var orderUnique = filteredChoices.Where(c => tgNode.GetLocalizingSetSize(c) == 1).ToArray();
+                var orderFull = fullChoices.Where(c => tgNode.GetLocalizingSetSize(c) == 1).ToArray();
+                Assert.IsTrue(orderUnique.SequenceEqual(orderFull), "The sort should be stable within unique ions");
+                dlg.OnCancel();
+            });
+        }
+
+        /// <summary>
+        /// Non-localizable peptide: no candidate residue, so nothing is badged and the toggle
+        /// is not offered.
         /// </summary>
         private void TestNonLocalizablePeptide()
         {
             SelectPrecursor(UNMODIFIED_SEQ);
             AssertNoUniquelyLocalizingIons("Unmodified peptide should not be localizable", false);
+            RunUI(() =>
+            {
+                var tgNode = (TransitionGroupTreeNode) SkylineWindow.SequenceTree.SelectedNode;
+                Assert.IsFalse(tgNode.CanShowSiteDeterminingIons, "Unmodified peptide should not be localizable");
+            });
+            RunDlg<PopupPickList>(SkylineWindow.ShowPickChildrenInTest, dlg =>
+            {
+                Assert.IsFalse(dlg.SiteDeterminingButtonVisible,
+                    "Localizing ions button should be hidden for a non-localizable peptide");
+                dlg.OnCancel();
+            });
+        }
+
+        /// <summary>
+        /// Turns the localizing ions toggle on and returns the visible choices, after checking
+        /// that they are a strict, non-empty subset of the full list holding exactly the badged
+        /// ions, with the empty-state hint hidden.
+        /// </summary>
+        private static DocNode[] ShowLocalizingIons(PopupPickList dlg, TransitionGroupTreeNode tgNode, DocNode[] fullChoices)
+        {
+            dlg.SiteDeterminingFilter = true;
+            var filteredChoices = dlg.VisibleChoices.ToArray();
+            Assert.IsTrue(filteredChoices.Length > 0, "Expected at least one narrowing ion");
+            Assert.IsTrue(filteredChoices.Length < fullChoices.Length,
+                "Narrowing ions should be a strict subset of all ions");
+            var fullSet = new HashSet<DocNode>(fullChoices);
+            Assert.IsTrue(filteredChoices.All(fullSet.Contains), "Narrowing ions should come from the full list");
+            Assert.AreEqual(fullChoices.Count(c => tgNode.GetLocalizingSetSize(c) > 0), filteredChoices.Length,
+                "The toggle should show every badged ion and nothing else");
+            Assert.IsTrue(filteredChoices.All(c => tgNode.GetLocalizingSetSize(c) > 0),
+                "Every ion under the toggle should be badged");
+            Assert.IsFalse(dlg.SiteDeterminingEmptyHintVisible,
+                "Empty-state hint should be hidden when the filtered set is non-empty");
+            return filteredChoices;
+        }
+
+        private static bool HasIon(IEnumerable<DocNode> choices, IonType type, int ordinal)
+        {
+            return choices.Any(c => c is TransitionDocNode nodeTran && IsIon(nodeTran, type, ordinal));
+        }
+
+        private static int IndexOfIon(DocNode[] choices, IonType type, int ordinal)
+        {
+            int index = Array.FindIndex(choices, c => c is TransitionDocNode nodeTran && IsIon(nodeTran, type, ordinal));
+            Assert.AreNotEqual(-1, index, "Choices did not contain {0}{1}", type, ordinal);
+            return index;
         }
 
         /// <summary>

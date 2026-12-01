@@ -154,7 +154,7 @@ namespace pwiz.Skyline.Controls
         /// the peak and clear of the library glyph. It scales with the icon and is set pixel by
         /// pixel so it stays crisp at any DPI.
         /// </summary>
-        private static Image AddLocalizingBadge(Image imageFragment, double fraction)
+        public static Image AddLocalizingBadge(Image imageFragment, double fraction)
         {
             var bitmap = new Bitmap(imageFragment);
             var color = Color.FromArgb(0, 90, 200);
