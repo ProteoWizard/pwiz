@@ -18,6 +18,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using pwiz.SkylineAlgorithms.Quantification;
 
@@ -62,65 +63,60 @@ namespace pwiz.SkylineAlgorithmsNative
             return ABI_VERSION;
         }
 
-        [UnmanagedCallersOnly(EntryPoint = "skyline_get_last_error_message")]
-        public static int GetLastErrorMessage(byte* buffer, int bufferSize)
+        [UnmanagedCallersOnly(EntryPoint = "skyline_error_free")]
+        public static void ErrorFree(NativeError* error)
         {
             try
             {
-                return LastError.CopyTo(buffer, bufferSize);
+                NativeError.Free(error);
             }
             catch (Exception)
             {
-                return 0;
+                // Nothing a caller could do about it, and it must not leave this method
             }
         }
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_fit_calibration_curve")]
         public static int FitCalibrationCurve(byte* fitName, double* x, double* y, double* weights, int count,
-            NativeCalibrationCurve* curve)
+            NativeCalibrationCurve* curve, NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
                 if (curve == null)
                 {
-                    return InvalidArgument(@"curve is NULL");
+                    throw NativeErrorException.InvalidArgument(@"curve is NULL");
                 }
+                *curve = NativeCalibrationCurve.NONE;
                 string name = Marshal.PtrToStringUTF8((IntPtr) fitName);
                 if (name == null || !FITS.TryGetValue(name, out var fit))
                 {
-                    return InvalidArgument(@"Unknown fit name: " + name);
+                    throw NativeErrorException.InvalidArgument(@"Unknown fit name: " + name);
                 }
-                if (!TryGetPoints(x, y, weights, count, out var points, out int status))
-                {
-                    return status;
-                }
+                var points = GetPoints(x, y, weights, count);
                 var calibrationCurve = fit(points);
                 if (calibrationCurve == null)
                 {
-                    *curve = default;
                     return NativeStatus.NO_VALUE;
                 }
-                *curve = NativeCalibrationCurve.FromCurve(calibrationCurve, points);
-                if (calibrationCurve is CalibrationCurve.Error error)
+                if (calibrationCurve is CalibrationCurve.Error fitError)
                 {
-                    return LastError.Set(NativeStatus.FIT_FAILED, error.Message);
+                    throw new NativeErrorException(NativeStatus.FIT_FAILED, ToNativeErrorCode(fitError.Code),
+                        fitError.GetMessage(CultureInfo.InvariantCulture));
                 }
+                *curve = NativeCalibrationCurve.FromCurve(calibrationCurve, points);
                 return NativeStatus.OK;
             });
         }
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_calibration_curve_get_y")]
-        public static int GetY(NativeCalibrationCurve* curve, double x, double* y)
+        public static int GetY(NativeCalibrationCurve* curve, double x, double* y, NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
-                if (!TryGetCurve(curve, out var calibrationCurve, out int status))
-                {
-                    return status;
-                }
+                var calibrationCurve = GetCurve(curve);
                 if (y == null)
                 {
-                    return InvalidArgument(@"y is NULL");
+                    throw NativeErrorException.InvalidArgument(@"y is NULL");
                 }
                 *y = calibrationCurve.GetY(x);
                 return NativeStatus.OK;
@@ -128,52 +124,45 @@ namespace pwiz.SkylineAlgorithmsNative
         }
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_calibration_curve_get_x")]
-        public static int GetX(NativeCalibrationCurve* curve, double y, double* x)
+        public static int GetX(NativeCalibrationCurve* curve, double y, double* x, NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
-                if (!TryGetCurve(curve, out var calibrationCurve, out int status))
-                {
-                    return status;
-                }
+                var calibrationCurve = GetCurve(curve);
                 if (x == null)
                 {
-                    return InvalidArgument(@"x is NULL");
+                    throw NativeErrorException.InvalidArgument(@"x is NULL");
                 }
                 return SetResult(calibrationCurve.GetX(y), x);
             });
         }
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_lod_turning_point")]
-        public static int LodTurningPoint(NativeCalibrationCurve* curve, double* standardX, int count, double* lod)
+        public static int LodTurningPoint(NativeCalibrationCurve* curve, double* standardX, int count, double* lod,
+            NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
-                if (!TryGetCurve(curve, out var calibrationCurve, out int status) ||
-                    !TryGetPoints(standardX, standardX, null, count, out var standards, out status))
-                {
-                    return status;
-                }
+                var calibrationCurve = GetCurve(curve);
+                var standards = GetPoints(standardX, standardX, null, count);
                 if (lod == null)
                 {
-                    return InvalidArgument(@"lod is NULL");
+                    throw NativeErrorException.InvalidArgument(@"lod is NULL");
                 }
                 return SetResult(LimitOfDetection.FromTurningPoint(calibrationCurve, standards), lod);
             });
         }
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_lod_turning_point_std_err")]
-        public static int LodTurningPointStdErr(double* x, double* y, double* weights, int count, double* lod)
+        public static int LodTurningPointStdErr(double* x, double* y, double* weights, int count, double* lod,
+            NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
-                if (!TryGetPoints(x, y, weights, count, out var standards, out int status))
-                {
-                    return status;
-                }
+                var standards = GetPoints(x, y, weights, count);
                 if (lod == null)
                 {
-                    return InvalidArgument(@"lod is NULL");
+                    throw NativeErrorException.InvalidArgument(@"lod is NULL");
                 }
                 return SetResult(LimitOfDetection.FromTurningPointWithStdErr(standards), lod);
             });
@@ -181,17 +170,14 @@ namespace pwiz.SkylineAlgorithmsNative
 
         [UnmanagedCallersOnly(EntryPoint = "skyline_lod_blank_plus_sd_multiple")]
         public static int LodBlankPlusSdMultiple(NativeCalibrationCurve* curve, double* blanks, int count,
-            double sdMultiple, double* lod)
+            double sdMultiple, double* lod, NativeError** error)
         {
-            return Run(() =>
+            return NativeCall.Run(error, () =>
             {
-                if (!TryGetCurve(curve, out var calibrationCurve, out int status))
-                {
-                    return status;
-                }
+                var calibrationCurve = GetCurve(curve);
                 if (count < 0 || (count > 0 && blanks == null) || lod == null)
                 {
-                    return InvalidArgument(@"blanks or lod is NULL, or count is negative");
+                    throw NativeErrorException.InvalidArgument(@"blanks or lod is NULL, or count is negative");
                 }
                 var blankValues = new ReadOnlySpan<double>(blanks, count).ToArray();
                 return SetResult(LimitOfDetection.FromBlankPlusSdMultiple(calibrationCurve, blankValues, sdMultiple),
@@ -199,22 +185,15 @@ namespace pwiz.SkylineAlgorithmsNative
             });
         }
 
-        private static int Run(Func<int> body)
+        private static int ToNativeErrorCode(CalibrationCurve.ErrorCode code)
         {
-            LastError.Clear();
-            try
+            switch (code)
             {
-                return body();
+                case CalibrationCurve.ErrorCode.non_positive_point_in_log_space:
+                    return NativeErrorCode.NON_POSITIVE_POINT_IN_LOG_SPACE;
+                default:
+                    return NativeErrorCode.NONE;
             }
-            catch (Exception e)
-            {
-                return LastError.Set(NativeStatus.UNEXPECTED_ERROR, e.ToString());
-            }
-        }
-
-        private static int InvalidArgument(string message)
-        {
-            return LastError.Set(NativeStatus.INVALID_ARGUMENT, message);
         }
 
         private static int SetResult(double? value, double* result)
@@ -223,39 +202,31 @@ namespace pwiz.SkylineAlgorithmsNative
             return value.HasValue ? NativeStatus.OK : NativeStatus.NO_VALUE;
         }
 
-        private static bool TryGetCurve(NativeCalibrationCurve* curve, out CalibrationCurve calibrationCurve,
-            out int status)
+        private static CalibrationCurve GetCurve(NativeCalibrationCurve* curve)
         {
-            calibrationCurve = curve == null ? null : curve->ToCurve();
+            var calibrationCurve = curve == null ? null : curve->ToCurve();
             if (calibrationCurve == null)
             {
-                status = InvalidArgument(@"curve is NULL, or is not a fitted curve");
-                return false;
+                throw NativeErrorException.InvalidArgument(@"curve is NULL, or is not a fitted curve");
             }
-            status = NativeStatus.OK;
-            return true;
+            return calibrationCurve;
         }
 
         /// <summary>
         /// Reads count points; weights may be NULL, which weights every point 1.
         /// </summary>
-        private static bool TryGetPoints(double* x, double* y, double* weights, int count,
-            out IList<WeightedPoint> points, out int status)
+        private static IList<WeightedPoint> GetPoints(double* x, double* y, double* weights, int count)
         {
-            points = null;
             if (count < 0 || (count > 0 && (x == null || y == null)))
             {
-                status = InvalidArgument(@"x or y is NULL, or count is negative");
-                return false;
+                throw NativeErrorException.InvalidArgument(@"x or y is NULL, or count is negative");
             }
-            var list = new WeightedPoint[count];
+            var points = new WeightedPoint[count];
             for (int i = 0; i < count; i++)
             {
-                list[i] = new WeightedPoint(x[i], y[i], weights == null ? 1 : weights[i]);
+                points[i] = new WeightedPoint(x[i], y[i], weights == null ? 1 : weights[i]);
             }
-            points = list;
-            status = NativeStatus.OK;
-            return true;
+            return points;
         }
     }
 }

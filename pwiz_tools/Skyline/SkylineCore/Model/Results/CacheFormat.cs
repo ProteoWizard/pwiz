@@ -91,21 +91,6 @@ namespace pwiz.Skyline.Model.Results
             return Marshal.SizeOf<CacheHeaderStruct>() - (int) Marshal.OffsetOf<CacheHeaderStruct>(@"formatVersion");
         }
 
-        public static CacheHeaderStruct Read(Stream stream)
-        {
-            StructSerializer<CacheHeaderStruct> minimumStructSerializer = GetStructSerializer(CacheFormatVersion.Two);
-            stream.Seek(-minimumStructSerializer.ItemSizeOnDisk, SeekOrigin.End);
-            CacheHeaderStruct minimumStruct = minimumStructSerializer.ReadArray(stream, 1)[0];
-            StructSerializer<CacheHeaderStruct> actualStructSerializer =
-                GetStructSerializer(minimumStruct.formatVersion);
-            if (actualStructSerializer.ItemSizeOnDisk == minimumStructSerializer.ItemSizeOnDisk)
-            {
-                return minimumStruct;
-            }
-            stream.Seek(-actualStructSerializer.ItemSizeOnDisk, SeekOrigin.End);
-            return actualStructSerializer.ReadArray(stream, 1)[0];
-        }
-
         public void Write(Stream stream)
         {
             GetStructSerializer(formatVersion).WriteItems(stream, new []{this});

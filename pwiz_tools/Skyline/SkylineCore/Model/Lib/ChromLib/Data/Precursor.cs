@@ -27,6 +27,7 @@ using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 // ReSharper disable VirtualMemberCallInConstructor
 
 namespace pwiz.Skyline.Model.Lib.ChromLib.Data
@@ -75,17 +76,17 @@ namespace pwiz.Skyline.Model.Lib.ChromLib.Data
                 switch (GetChromatogramFormat())
                 {
                     case 0:
-                        float[] times;
-                        float[][] intensities;
-
-                        short[][] massErrors; // dummy variable
-                        int[][] scanIds; // dummy variable
-                        ChromatogramCache.BytesToTimeIntensities(uncompressedBytes, NumPoints, NumTransitions,
-                            false, false, false, false, // for now, no mass errors or scan IDs (TODO: what about chromatogram libraries for DIA?)
-                            out times, out intensities, out massErrors, out scanIds);
-                        return new ChromatogramTimeIntensities(times, intensities, massErrors, scanIds);
+                        // for now, no mass errors or scan IDs (TODO: what about chromatogram libraries for DIA?)
+                        var chromatograms = Skyd.SkydChromatogramGroup.FromUncompressed(uncompressedBytes, NumPoints,
+                            NumTransitions, 0, Enumerable.Repeat(Skyd.ChromSource.unknown, NumTransitions).ToArray());
+                        var times = chromatograms.Chromatograms.FirstOrDefault()?.Times ?? Array.Empty<float>();
+                        return new ChromatogramTimeIntensities(times,
+                            chromatograms.Chromatograms.Select(chromatogram => chromatogram.Intensities).ToArray(),
+                            null, null);
                     case 1:
-                        var rawTimeIntensities = RawTimeIntensities.ReadFromStream(new MemoryStream(uncompressedBytes));
+                        var rawTimeIntensities = RawTimeIntensities.FromSkyd(Skyd.SkydChromatogramGroup.FromUncompressed(
+                            uncompressedBytes, NumPoints, NumTransitions, Skyd.ChromGroupHeader.FlagValues.raw_chromatograms,
+                            Array.Empty<Skyd.ChromSource>()));
                         var interpolatedTimeIntensities = rawTimeIntensities.Interpolate(Enumerable.Repeat(ChromSource.unknown,
                             rawTimeIntensities.TransitionTimeIntensities.Count));
                         return new ChromatogramTimeIntensities(interpolatedTimeIntensities.InterpolatedTimes.ToArray(),

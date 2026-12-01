@@ -24,7 +24,8 @@ using System.Linq;
 using Google.Protobuf;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model.Results.ProtoBuf;
+using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -45,6 +46,21 @@ namespace pwiz.Skyline.Model.Results
             TransitionTimeIntensities = ImmutableList<TimeIntensities>.ValueOf(timeIntensities);
         }
         public ImmutableList<TimeIntensities> TransitionTimeIntensities { get; private set; }
+
+        /// <summary>
+        /// A group's chromatograms as SkylineAlgorithms decodes them from a .skyd file.
+        /// </summary>
+        public static TimeIntensitiesGroup FromSkyd(Skyd.SkydChromatogramGroup chromatograms,
+            IEnumerable<ChromSource> sources)
+        {
+            if (chromatograms.HasRawTimes)
+            {
+                return RawTimeIntensities.FromSkyd(chromatograms);
+            }
+            return new InterpolatedTimeIntensities(chromatograms.Chromatograms.Select(chromatogram =>
+                new TimeIntensities(chromatogram.Times, chromatogram.Intensities, chromatogram.MassErrors,
+                    chromatogram.ScanIds)), sources);
+        }
 
         public bool HasMassErrors
         {
@@ -203,57 +219,6 @@ namespace pwiz.Skyline.Model.Results
             PrimitiveArrays.Write(stream, values.Select(value => ChromPeak.To10x(value)).ToArray());
         }
 
-        private static float[] ReadMassErrors(Stream stream, int count)
-        {
-            return PrimitiveArrays.Read<short>(stream, count).Select(value => value / 10f).ToArray();
-        }
-
-
-        public static InterpolatedTimeIntensities ReadFromStream(Stream stream, ChromGroupHeaderInfo chromGroupHeaderInfo, ChromTransition[] chromTransitions)
-        {
-            Dictionary<ChromSource, int[]> scanIds = new Dictionary<ChromSource, int[]>();
-            int numTrans = chromTransitions.Length;
-            Assume.IsTrue(numTrans == chromGroupHeaderInfo.NumTransitions);
-            int numPoints = chromGroupHeaderInfo.NumPoints;
-            var sharedTimes = PrimitiveArrays.Read<float>(stream, numPoints);
-            var transitionIntensities = new IList<float>[numTrans];
-            for (int i = 0; i < numTrans; i++)
-            {
-                transitionIntensities[i] = PrimitiveArrays.Read<float>(stream, numPoints);
-            }
-            IList<float>[] transitionMassErrors = new IList<float>[numTrans];
-            if (chromGroupHeaderInfo.HasMassErrors)
-            {
-                for (int i = 0; i < numTrans; i++)
-                {
-                    transitionMassErrors[i] = ReadMassErrors(stream, numPoints);
-                }
-            }
-            if (chromGroupHeaderInfo.HasFragmentScanIds)
-            {
-                scanIds.Add(ChromSource.fragment, PrimitiveArrays.Read<int>(stream, numPoints));
-            }
-            if (chromGroupHeaderInfo.HasSimScanIds)
-            {
-                scanIds.Add(ChromSource.sim, PrimitiveArrays.Read<int>(stream, numPoints));
-            }
-            if (chromGroupHeaderInfo.HasMs1ScanIds)
-            {
-                scanIds.Add(ChromSource.ms1, PrimitiveArrays.Read<int>(stream, numPoints));
-            }
-            List<TimeIntensities> listOfTimeIntensities = new List<TimeIntensities>();
-            for (int i = 0; i < numTrans; i++)
-            {
-                var chromSource = chromTransitions[i].Source;
-                int[] transitionScanIds;
-                scanIds.TryGetValue(chromSource, out transitionScanIds);
-
-                var timeIntensities = new TimeIntensities(sharedTimes, transitionIntensities[i], transitionMassErrors[i], transitionScanIds);
-                listOfTimeIntensities.Add(timeIntensities);
-            }
-            return new InterpolatedTimeIntensities(listOfTimeIntensities, chromTransitions.Select(chromTransition=>chromTransition.Source));
-        }
-
         public override TimeIntensitiesGroup Truncate(float newStartTime, float newEndTime)
         {
             return new InterpolatedTimeIntensities(TransitionTimeIntensities
@@ -364,58 +329,32 @@ namespace pwiz.Skyline.Model.Results
             return chromatogramGroupData;
         }
 
-        public static RawTimeIntensities FromChromatogramGroupData(ChromatogramGroupData chromatogramGroupData)
+        /// <summary>
+        /// Chromatograms with their own times, as SkylineAlgorithms decodes them.
+        /// </summary>
+        public static RawTimeIntensities FromSkyd(Skyd.SkydChromatogramGroup chromatograms)
         {
-            var timeIntensitiesList = new List<TimeIntensities>();
-            var timeLists = chromatogramGroupData.TimeLists.Select(timeList => ImmutableList.ValueOf(timeList.Times)).ToArray();
-            var scanIdLists = chromatogramGroupData.ScanIdLists
-                .Select(scanIdList => ImmutableList.ValueOf(scanIdList.ScanIds)).ToArray();
-            foreach (var chromatogram in chromatogramGroupData.Chromatograms)
+            var timeIntensitiesList = chromatograms.Chromatograms.Select(chromatogram =>
+                new TimeIntensities(chromatogram.Times, chromatogram.Intensities, chromatogram.MassErrors,
+                    chromatogram.ScanIds));
+            InterpolationParams interpolationParams = null;
+            if (chromatograms.InterpolatedNumPoints != 0)
             {
-                IEnumerable<float> massErrors = null;
-                if (chromatogram.MassErrors100X.Count > 0)
-                {
-                    massErrors = chromatogram.MassErrors100X.Select(error => error/100.0f);
-                }
-                else if (chromatogram.MassErrorsDeprecated.Count > 0)
-                {
-                    massErrors = chromatogram.MassErrorsDeprecated;
-                }
-                var timeIntensities = new TimeIntensities(timeLists[chromatogram.TimeListIndex - 1],
-                    chromatogram.Intensities,
-                    massErrors,
-                    chromatogram.ScanIdListIndex == 0 ? null : scanIdLists[chromatogram.ScanIdListIndex - 1]);
-                timeIntensitiesList.Add(timeIntensities);
-            }
-            InterpolationParams interpolationParams;
-            if (chromatogramGroupData.InterpolatedNumPoints == 0)
-            {
-                interpolationParams = null;
-            }
-            else
-            {
-                interpolationParams = new InterpolationParams(chromatogramGroupData.InterpolatedStartTime, chromatogramGroupData.InterpolatedEndTime, chromatogramGroupData.InterpolatedNumPoints, chromatogramGroupData.InterpolatedDelta)
-                    .ChangeInferZeroes(chromatogramGroupData.InferZeroes);
+                interpolationParams = new InterpolationParams(chromatograms.InterpolatedStartTime,
+                        chromatograms.InterpolatedEndTime, chromatograms.InterpolatedNumPoints,
+                        chromatograms.InterpolatedDelta)
+                    .ChangeInferZeroes(chromatograms.InferZeroes);
             }
             var rawTimeIntensities = new RawTimeIntensities(timeIntensitiesList, interpolationParams);
-            if (chromatogramGroupData.TimeIntervals != null)
+            var startTimes = chromatograms.TimeIntervalStartTimes;
+            if (startTimes != null)
             {
-                var startTimes = chromatogramGroupData.TimeIntervals.StartTimes;
-                var endTimes = chromatogramGroupData.TimeIntervals.EndTimes;
-
-                var timeIntervals = TimeIntervals.FromIntervals(Enumerable.Range(0, startTimes.Count)
+                var endTimes = chromatograms.TimeIntervalEndTimes;
+                var timeIntervals = TimeIntervals.FromIntervals(Enumerable.Range(0, startTimes.Length)
                     .Select(i => new KeyValuePair<float, float>(startTimes[i], endTimes[i])));
                 rawTimeIntensities = rawTimeIntensities.ChangeTimeIntervals(timeIntervals);
             }
-
             return rawTimeIntensities;
-        }
-
-        public static RawTimeIntensities ReadFromStream(Stream stream)
-        {
-            var chromatogramGroupData = new ChromatogramGroupData();
-            chromatogramGroupData.MergeFrom(new CodedInputStream(stream));
-            return FromChromatogramGroupData(chromatogramGroupData);
         }
 
         public override TimeIntensitiesGroup Truncate(float newStartTime, float newEndTime)

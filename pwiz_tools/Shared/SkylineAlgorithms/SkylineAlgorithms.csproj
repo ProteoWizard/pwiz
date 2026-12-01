@@ -7,8 +7,9 @@
 
        So that the Native AOT build always works, this project may not use reflection, dynamic
        code or anything else trimming removes (IsAotCompatible turns on the analyzers, and
-       warnings are errors), and it holds no UI, no document model and no localized text:
-       errors are codes, and SkylineCore supplies the text. -->
+       warnings are errors), and it holds no UI and no document model. Its text is in .resx
+       files translated with Skyline's (English, Japanese, Chinese); errors also carry a code
+       for callers that act on them. -->
   <PropertyGroup>
     <ProjectGuid>{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}</ProjectGuid>
     <TargetFramework>net10.0</TargetFramework>
@@ -29,6 +30,19 @@
   <ItemGroup>
     <!-- The same version as Common and SkylineCore, so the fits give the same numbers -->
     <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
+    <!-- The same runtime as SkylineCore. Grpc.Tools generates the C# from the .proto files at
+         build time on Windows, Linux and macOS alike (the Native AOT library is built on each);
+         2.65 bundles protoc 27, the generator that matches runtime 3.27. -->
+    <PackageReference Include="Google.Protobuf" Version="3.27.3" />
+    <PackageReference Include="Grpc.Tools" Version="2.65.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- LabKey's targetedms module keeps a copy of this file (java_package) -->
+    <Protobuf Include="Formats\Skyd\ChromatogramGroupData.proto" GrpcServices="None" Access="Public" />
   </ItemGroup>
 
 </Project>

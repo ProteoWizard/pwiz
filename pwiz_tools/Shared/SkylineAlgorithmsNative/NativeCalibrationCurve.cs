@@ -26,23 +26,30 @@ namespace pwiz.SkylineAlgorithmsNative
     /// <summary>
     /// A <see cref="CalibrationCurve"/> as the plain struct skyline_calibration_curve in
     /// skyline_algorithms.h. A parameter the curve does not have is NaN.
-    /// The field order and the kind and error numbers are the C interface, so they never change.
+    /// The field order and the kind numbers are the C interface, so they never change.
     /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct NativeCalibrationCurve
     {
+        public const int KIND_NONE = 0;
         public const int KIND_LINEAR = 1;
         public const int KIND_QUADRATIC = 2;
         public const int KIND_LINEAR_IN_LOG_SPACE = 3;
         public const int KIND_BILINEAR = 4;
         public const int KIND_SIMPLE = 5;
-        public const int KIND_ERROR = 6;
 
-        public const int ERROR_MESSAGE = 0;
-        public const int ERROR_NON_POSITIVE_POINT_IN_LOG_SPACE = 1;
+        /// <summary>No curve: kind none, every parameter NaN</summary>
+        public static readonly NativeCalibrationCurve NONE = new NativeCalibrationCurve
+        {
+            Kind = KIND_NONE,
+            Slope = double.NaN,
+            Intercept = double.NaN,
+            QuadraticCoefficient = double.NaN,
+            TurningPoint = double.NaN,
+            RSquared = double.NaN
+        };
 
         public int Kind;
-        public int ErrorCode;
         public double Slope;
         public double Intercept;
         public double QuadraticCoefficient;
@@ -51,14 +58,7 @@ namespace pwiz.SkylineAlgorithmsNative
 
         public static NativeCalibrationCurve FromCurve(CalibrationCurve curve, IList<WeightedPoint> points)
         {
-            var result = new NativeCalibrationCurve
-            {
-                Slope = double.NaN,
-                Intercept = double.NaN,
-                QuadraticCoefficient = double.NaN,
-                TurningPoint = double.NaN,
-                RSquared = double.NaN
-            };
+            var result = NONE;
             switch (curve)
             {
                 case CalibrationCurve.Linear linear:
@@ -87,10 +87,6 @@ namespace pwiz.SkylineAlgorithmsNative
                     result.Kind = KIND_SIMPLE;
                     result.Slope = simple.Slope;
                     break;
-                case CalibrationCurve.Error error:
-                    result.Kind = KIND_ERROR;
-                    result.ErrorCode = ToNativeErrorCode(error.Code);
-                    return result;
                 default:
                     throw new ArgumentException(@"Unknown calibration curve type " + curve.GetType());
             }
@@ -102,7 +98,7 @@ namespace pwiz.SkylineAlgorithmsNative
         }
 
         /// <summary>
-        /// The curve this struct describes, or null if it is an error or not a curve at all.
+        /// The curve this struct describes, or null if it is not a curve.
         /// </summary>
         public CalibrationCurve ToCurve()
         {
@@ -120,17 +116,6 @@ namespace pwiz.SkylineAlgorithmsNative
                     return new CalibrationCurve.Simple(Slope);
                 default:
                     return null;
-            }
-        }
-
-        private static int ToNativeErrorCode(CalibrationCurve.ErrorCode code)
-        {
-            switch (code)
-            {
-                case CalibrationCurve.ErrorCode.non_positive_point_in_log_space:
-                    return ERROR_NON_POSITIVE_POINT_IN_LOG_SPACE;
-                default:
-                    return ERROR_MESSAGE;
             }
         }
     }

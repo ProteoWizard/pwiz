@@ -25,10 +25,11 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.Legacy;
-using pwiz.Skyline.Model.Results.ProtoBuf;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -240,31 +241,16 @@ namespace pwiz.Skyline.Model.Results
             return index;
         }
 
-        public IEnumerable<ChromGroupHeaderInfo> ConvertFromTextIdBytes(byte[] textIdBytes,
-            IEnumerable<ChromGroupHeaderInfo16> chromGroupHeaderInfos)
+        /// <summary>
+        /// The id of a group in a .skyd file before version 18, which stored it as text.
+        /// </summary>
+        public static ChromatogramGroupId FromLegacyTextId(Skyd.LegacyTextId textId)
         {
-            foreach (var chromGroupHeaderInfo in chromGroupHeaderInfos)
+            if (textId.IsQcTrace)
             {
-                if (chromGroupHeaderInfo._textIdIndex == -1)
-                {
-                    yield return new ChromGroupHeaderInfo(chromGroupHeaderInfo, -1);
-                    continue;
-                }
-
-                var textId = Encoding.UTF8.GetString(textIdBytes,
-                    chromGroupHeaderInfo._textIdIndex, chromGroupHeaderInfo._textIdLen);
-                ChromatogramGroupId chromatogramGroupId;
-                if (0 != (chromGroupHeaderInfo._flagBits & ChromGroupHeaderInfo16.FlagValues.extracted_qc_trace))
-                {
-                    chromatogramGroupId = ChromatogramGroupId.ForQcTraceName(textId, null);
-                }
-                else
-                {
-                    chromatogramGroupId = new ChromatogramGroupId(Target.FromSerializableString(textId), default);
-                }
-                int index = AddId(chromatogramGroupId);
-                yield return new ChromGroupHeaderInfo(chromGroupHeaderInfo, index);
+                return ChromatogramGroupId.ForQcTraceName(textId.Text, null);
             }
+            return new ChromatogramGroupId(Target.FromSerializableString(textId.Text), default);
         }
 
         public ChromGroupHeaderInfo SetId(ChromGroupHeaderInfo chromGroupHeaderInfo, ChromatogramGroupId id)

@@ -1,6 +1,6 @@
 syntax = "proto3";
 import "google/protobuf/wrappers.proto";
-option csharp_namespace = "pwiz.Skyline.Model.Results.ProtoBuf";
+option csharp_namespace = "pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf";
 option java_package = "org.labkey.targetedms.parser.proto";
 message ChromatogramGroupData {
 	message TimeList {

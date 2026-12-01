@@ -40,6 +40,7 @@ using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using static pwiz.Skyline.Util.ValueChecking;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -244,58 +245,30 @@ namespace pwiz.Skyline.Model.Results
             }
         }
         
-        public ChromGroupHeaderInfo(ChromGroupHeaderInfo16 headerInfo16, int textIdIndex) : this()
+        /// <summary>
+        /// A header as SkylineAlgorithms reads it from a .skyd file of any version.
+        /// </summary>
+        public ChromGroupHeaderInfo(Skyd.ChromGroupHeader header) : this()
         {
-            _textIdIndex = textIdIndex;
-            _startTransitionIndex = headerInfo16._startTransitionIndex;
-            _startPeakIndex = headerInfo16._startPeakIndex;
-            _startScoreIndex = headerInfo16._startScoreIndex;
-            _numPoints = headerInfo16._numPoints;
-            _compressedSize = headerInfo16._compressedSize;
-            _ionMobilityUnits = headerInfo16.IonMobilityUnits;
-            if (headerInfo16.HasMassErrors)
-            {
-                _flagBits |= FlagValues.has_mass_errors;
-            }
-            if (headerInfo16.HasMs1ScanIds)
-            {
-                _flagBits |= FlagValues.has_ms1_scan_ids;
-            }
-            if (headerInfo16.HasSimScanIds)
-            {
-                _flagBits |= FlagValues.has_sim_scan_ids;
-            }
-            if (headerInfo16.HasFragScanIds)
-            {
-                _flagBits |= FlagValues.has_frag_scan_ids;
-            }
-            if (headerInfo16.RawChromatograms)
-            {
-                _flagBits |= FlagValues.raw_chromatograms;
-                Assume.AreNotEqual(-1, headerInfo16._uncompressedSize);
-            }
-            if (headerInfo16.IsDda)
-            {
-                _flagBits |= FlagValues.dda_acquisition_method;
-            }
-            if (headerInfo16.ExtractedBasePeak)
-            {
-                _flagBits |= FlagValues.extracted_base_peak;
-            }
-            if (headerInfo16.ExtractedQcTrace)
-            {
-                _flagBits |= FlagValues.extracted_qc_trace;
-            }
-            _fileIndex = headerInfo16._fileIndex;
-            _numTransitions = headerInfo16._numTransitions;
-            _numPeaks = headerInfo16._numPeaks;
-            _maxPeakIndex = headerInfo16._maxPeakIndex;
-            _precursor = headerInfo16.Precursor;
-            _locationPoints = headerInfo16._locationPoints;
-            _uncompressedSize = headerInfo16._uncompressedSize;
-            _startTime = headerInfo16._startTime;
-            _endTime = headerInfo16._endTime;
-            _collisionalCrossSection = headerInfo16._collisionalCrossSection;
+            _precursor = new SignedMz(header.Precursor);
+            _locationPoints = header.LocationPoints;
+            _uncompressedSize = header.UncompressedSize;
+            _startTransitionIndex = header.StartTransitionIndex;
+            _textIdIndex = header.TextIdIndex;
+            _startPeakIndex = header.StartPeakIndex;
+            _startScoreIndex = header.StartScoreIndex;
+            _numPoints = header.NumPoints;
+            _compressedSize = header.CompressedSize;
+            _startTime = header.StartTime;
+            _endTime = header.EndTime;
+            _collisionalCrossSection = header.CollisionalCrossSection;
+            _numTransitions = header.NumTransitions;
+            _flagBits = (FlagValues) header.Flags;
+            _fileIndex = header.FileIndex;
+            _ionMobilityUnits = (eIonMobilityUnits) header.IonMobilityUnits;
+            _numPeaks = header.NumPeaks;
+            _maxPeakIndex = header.MaxPeakIndex;
+            _maxPeakScore = header.MaxPeakScore;
         }
 
         public int TextIdIndex { get { return _textIdIndex; } }
@@ -826,6 +799,19 @@ namespace pwiz.Skyline.Model.Results
         {
         }
 
+        /// <summary>
+        /// A transition as SkylineAlgorithms reads it from a .skyd file of any version.
+        /// </summary>
+        public ChromTransition(Skyd.ChromTransition transition) : this()
+        {
+            _product = transition.Product;
+            _extractionWidth = transition.ExtractionWidth;
+            _ionMobilityValue = transition.IonMobilityValue;
+            _ionMobilityExtractionWidth = transition.IonMobilityExtractionWidth;
+            _flagBits = (ushort) transition.Flags;
+            _optimizationStep = transition.OptimizationStep;
+        }
+
         public double Product { get { return _product; } }
         public float ExtractionWidth { get { return _extractionWidth; }}  // In m/z
         public float IonMobilityValue { get { return _ionMobilityValue; } } // Units depend on ion mobility type
@@ -1027,6 +1013,27 @@ namespace pwiz.Skyline.Model.Results
         public static int SizeOf
         {
             get { unsafe { return sizeof (ChromPeak); } }
+        }
+
+        /// <summary>
+        /// A peak as SkylineAlgorithms reads it from a .skyd file of any version.
+        /// </summary>
+        public ChromPeak(Skyd.ChromPeak peak)
+        {
+            _retentionTime = peak.RetentionTime;
+            _startTime = peak.StartTime;
+            _endTime = peak.EndTime;
+            _area = peak.Area;
+            _backgroundArea = peak.BackgroundArea;
+            _height = peak.Height;
+            _fwhm = peak.Fwhm;
+            _flagValues = (FlagValues) peak.Flags;
+            _massError = peak.MassError10X;
+            _pointsAcross = peak.PointsAcross;
+            _stdDev = peak.StdDev;
+            _skewness = peak.Skewness;
+            _kurtosis = peak.Kurtosis;
+            _shapeCorrelation = peak.ShapeCorrelation;
         }
 
         public static short To10x(double f)

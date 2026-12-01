@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace pwiz.SkylineAlgorithms.Quantification
@@ -289,12 +290,14 @@ namespace pwiz.SkylineAlgorithms.Quantification
         }
 
         /// <summary>
-        /// A fit that failed. <see cref="Code"/> says why, for the caller to show in its own
-        /// language; <see cref="Message"/> is the text a caller supplied, or that of the
-        /// exception that stopped the fit.
+        /// A fit that failed. <see cref="Code"/> says why, for a caller that acts on it;
+        /// <see cref="Message"/> says why in the current UI language.
         /// </summary>
         public class Error : CalibrationCurve
         {
+            private readonly string _message;
+
+            /// <param name="message">Text that needs no translating, such as an exception's message</param>
             public Error(string message) : this(ErrorCode.message, message)
             {
             }
@@ -302,11 +305,31 @@ namespace pwiz.SkylineAlgorithms.Quantification
             public Error(ErrorCode code, string message = null)
             {
                 Code = code;
-                Message = message;
+                _message = message;
             }
 
             public ErrorCode Code { get; }
-            public string Message { get; }
+
+            public string Message
+            {
+                get { return GetMessage(null); }
+            }
+
+            /// <summary>
+            /// The message in the given language; null for the current UI language.
+            /// </summary>
+            public string GetMessage(CultureInfo culture)
+            {
+                switch (Code)
+                {
+                    case ErrorCode.non_positive_point_in_log_space:
+                        return QuantificationResources.ResourceManager.GetString(
+                            nameof(QuantificationResources.LinearInLogSpace_FitPoints_Unable_to_do_a_regression_in_log_space_because_one_or_more_points_are_non_positive_),
+                            culture);
+                    default:
+                        return _message;
+                }
+            }
 
             public override double GetY(double x)
             {

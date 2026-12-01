@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 using System;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace pwiz.SkylineAlgorithmsNative
@@ -30,44 +31,78 @@ namespace pwiz.SkylineAlgorithmsNative
         public const int OK = 0;
         /// <summary>The calculation ran but has no answer (no curve, no limit of detection)</summary>
         public const int NO_VALUE = 1;
-        /// <summary>The fit failed; the curve says why</summary>
         public const int FIT_FAILED = 2;
         public const int INVALID_ARGUMENT = -1;
         public const int UNEXPECTED_ERROR = -2;
+        /// <summary>The read callback failed</summary>
+        public const int IO_ERROR = -3;
+        /// <summary>The data is not what the format says it should be</summary>
+        public const int INVALID_DATA = -4;
     }
 
     /// <summary>
-    /// The text that skyline_get_last_error_message returns, kept per thread like errno.
+    /// skyline_error_code in skyline_algorithms.h: what went wrong, for a caller that acts on it
+    /// rather than showing the message. The numbers are the C interface, so they never change.
     /// </summary>
-    public static class LastError
+    public static class NativeErrorCode
     {
-        [ThreadStatic] private static string _message;
+        public const int NONE = 0;
+        public const int NON_POSITIVE_POINT_IN_LOG_SPACE = 1;
+    }
 
-        public static void Clear()
+    /// <summary>
+    /// skyline_error in skyline_algorithms.h. A failing export allocates one for the caller,
+    /// who releases it with skyline_error_free, so nothing about a failure is kept in the
+    /// library: the error stays valid however the caller schedules its threads.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct NativeError
+    {
+        public int Status;
+        public int Code;
+        public byte* Message;
+
+        public static NativeError* Allocate(int status, int code, string message)
         {
-            _message = null;
+            var error = (NativeError*) NativeMemory.Alloc((nuint) sizeof(NativeError));
+            error->Status = status;
+            error->Code = code;
+            var bytes = Encoding.UTF8.GetBytes(message ?? string.Empty);
+            error->Message = (byte*) NativeMemory.Alloc((nuint) bytes.Length + 1);
+            bytes.AsSpan().CopyTo(new Span<byte>(error->Message, bytes.Length));
+            error->Message[bytes.Length] = 0;
+            return error;
         }
 
-        public static int Set(int status, string message)
+        public static void Free(NativeError* error)
         {
-            _message = message;
-            return status;
-        }
-
-        /// <summary>
-        /// Copies the message as NUL-terminated UTF-8 when it fits, and returns the number of
-        /// bytes it needs including the NUL, so a caller can size a buffer and ask again.
-        /// </summary>
-        public static unsafe int CopyTo(byte* buffer, int bufferSize)
-        {
-            var bytes = Encoding.UTF8.GetBytes(_message ?? string.Empty);
-            int needed = bytes.Length + 1;
-            if (buffer != null && bufferSize >= needed)
+            if (error == null)
             {
-                bytes.AsSpan().CopyTo(new Span<byte>(buffer, bufferSize));
-                buffer[bytes.Length] = 0;
+                return;
             }
-            return needed;
+            NativeMemory.Free(error->Message);
+            NativeMemory.Free(error);
+        }
+    }
+
+    /// <summary>
+    /// Thrown inside an export to fail it with a status other than
+    /// <see cref="NativeStatus.UNEXPECTED_ERROR"/>; the export turns it into a skyline_error.
+    /// </summary>
+    public class NativeErrorException : Exception
+    {
+        public NativeErrorException(int status, int code, string message) : base(message)
+        {
+            Status = status;
+            Code = code;
+        }
+
+        public int Status { get; }
+        public int Code { get; }
+
+        public static NativeErrorException InvalidArgument(string message)
+        {
+            return new NativeErrorException(NativeStatus.INVALID_ARGUMENT, NativeErrorCode.NONE, message);
         }
     }
 }

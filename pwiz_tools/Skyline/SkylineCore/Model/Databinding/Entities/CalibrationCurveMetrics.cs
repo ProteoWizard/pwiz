@@ -67,20 +67,9 @@ namespace pwiz.Skyline.Model.Databinding.Entities
                 case CalibrationCurve.Simple simple:
                     return metrics.ChangeSlope(simple.Slope).ChangePointCount(0);
                 case CalibrationCurve.Error error:
-                    return metrics.ChangeErrorMessage(GetErrorMessage(error));
+                    return metrics.ChangeErrorMessage(error.Message);
                 default:
                     throw new ArgumentException(curve.GetType().FullName);
-            }
-        }
-
-        private static string GetErrorMessage(CalibrationCurve.Error error)
-        {
-            switch (error.Code)
-            {
-                case CalibrationCurve.ErrorCode.non_positive_point_in_log_space:
-                    return AbsoluteQuantificationResources.LinearInLogSpace_FitPoints_Unable_to_do_a_regression_in_log_space_because_one_or_more_points_are_non_positive_;
-                default:
-                    return error.Message;
             }
         }
 
