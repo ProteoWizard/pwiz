@@ -190,7 +190,6 @@ namespace pwiz.Skyline.Controls.Graphs
         private string _nameChromatogramSet;
         private readonly IDocumentUIContainer _documentContainer;
         private readonly IStateProvider _stateProvider;
-        private PointF _fullScanTrackingPointLocation;
 
         // Active graph state
         private readonly GraphHelper _graphHelper;
@@ -203,7 +202,6 @@ namespace pwiz.Skyline.Controls.Graphs
         private int _chromIndex;
         private bool _showPeptideTotals;
         private bool _enableTrackingDot;
-        private bool _showingTrackingDot;
 
         private const int MaxPeptidesDisplayed = 100;
         private const int FullScanPointSize = 12;
@@ -340,22 +338,23 @@ namespace pwiz.Skyline.Controls.Graphs
         public event EventHandler<ClickedChromatogramEventArgs> ClickedChromatogram;
 
         /// <summary>
-        /// User clicked on a chromatogram.
+        /// User clicked on a chromatogram. Returns false when the point cannot show a spectrum.
         /// </summary>
-        public void FireClickedChromatogram(GraphPane graphPane)
+        private bool FireClickedChromatogram(FullScanPoint fullScanPoint)
         {
-            if (ClickedChromatogram == null || _closestCurve == null)
-                return;
+            if (ClickedChromatogram == null)
+                return false;
 
-            var clickedItem = (ChromGraphItem) _closestCurve.Tag;
+            var graphPane = fullScanPoint.GraphPane;
+            var clickedCurve = fullScanPoint.Curve;
+            var clickedItem = (ChromGraphItem) clickedCurve.Tag;
             if (clickedItem.TransitionNode == null)
-                return;
+                return false;
             var chromatogramInfo = clickedItem.Chromatogram;
 
-            double displayTime = graphPane.CurveList[FULLSCAN_TRACKING_INDEX][0].X;
-            var retentionTime = clickedItem.GetValidPeakBoundaryTime(displayTime);
+            var retentionTime = clickedItem.GetValidPeakBoundaryTime(fullScanPoint.DisplayTime);
             if (retentionTime.IsZero)
-                return;
+                return false;
             IList<CurveItem> curveList;
             if (_nodeGroups.Length == 1)
             {
@@ -371,7 +370,7 @@ namespace pwiz.Skyline.Controls.Graphs
             int? transitionIndex = null;
             foreach (var curve in curveList)
             {
-                var isClosestCurve = ReferenceEquals(curve, _closestCurve);
+                var isClosestCurve = ReferenceEquals(curve, clickedCurve);
                 if (isClosestCurve)
                     transitionIndex = transitions.Count;
 
@@ -385,13 +384,13 @@ namespace pwiz.Skyline.Controls.Graphs
             if (!transitionIndex.HasValue)
             {
                 // Curve that they clicked on is no longer in CurveList
-                return;
+                return false;
             }
 
             if (clickedItem.OptimizationStep.HasValue)
             {
                 // Add infos for other transitions with the same optimization step.
-                transitions.AddRange(GetOtherOptimizationTransitions(_closestCurve));
+                transitions.AddRange(GetOtherOptimizationTransitions(clickedCurve));
             }
 
             var measuredResults = DocumentUI.Settings.MeasuredResults;
@@ -403,11 +402,12 @@ namespace pwiz.Skyline.Controls.Graphs
                 MsDataFileScanHelper.FindScanIndex(chromatogramInfo, retentionTime.MeasuredTime),
                 clickedItem.OptimizationStep);
             ClickedChromatogram?.Invoke(this, e);
+            return true;
         }
 
         private IEnumerable<TransitionFullScanInfo> GetOtherOptimizationTransitions(CurveItem clickedCurve)
         {
-            var clickedItem = _closestCurve.Tag as ChromGraphItem;
+            var clickedItem = clickedCurve.Tag as ChromGraphItem;
             if (clickedItem?.OptimizationStep == null)
                 yield break;
 
@@ -1683,11 +1683,6 @@ namespace pwiz.Skyline.Controls.Graphs
                 _enableTrackingDot = false;
             if (_enableTrackingDot)
             {
-                // The recreated tracking point is invisible and at the origin, so the graph is no
-                // longer showing a dot the user can click, no matter what it was showing before.
-                // Without this the click is accepted and then silently discarded, because it reads
-                // its time from the point that was just reset.
-                _showingTrackingDot = false;
                 graphPane.CurveList.Insert(FULLSCAN_TRACKING_INDEX, CreateScanPoint(Color.Black));
                 graphPane.CurveList.Insert(FULLSCAN_SELECTED_INDEX, CreateScanPoint(Color.Red));
             }
@@ -2469,13 +2464,11 @@ namespace pwiz.Skyline.Controls.Graphs
                 if (Settings.Default.ShowPeptideIdTimes)
                 {
                     var listTimes = new List<double>();
-                    for (int iGroup = 0; iGroup < nodeGroups.Count;iGroup++)
+                    var listLabels = new List<string>();
+                    foreach (var nodePep in nodePeps.Distinct())
                     {
-                        double[] retentionTimes;
-                        if (settings.TryGetRetentionTimes(nodePeps[iGroup], nodeGroups[iGroup].PrecursorAdduct, FilePath, out _, out retentionTimes))
-                        {
-                            listTimes.AddRange(retentionTimes);
-                        }
+                        var nodeGroupsPep = nodeGroups.Where((_, iGroup) => ReferenceEquals(nodePeps[iGroup], nodePep)).ToList();
+                        AddIdTimes(settings, nodePep, nodeGroupsPep, listTimes, listLabels);
                     }
                     var selectedSpectrum = _stateProvider.SelectedSpectrum;
                     if (selectedSpectrum != null && Equals(FilePath, selectedSpectrum.FilePath))
@@ -2483,7 +2476,10 @@ namespace pwiz.Skyline.Controls.Graphs
                         chromGraphPrimary.SelectedRetentionMsMs = selectedSpectrum.RetentionTime;
                     }
                     if (listTimes.Count > 0)
+                    {
                         chromGraphPrimary.RetentionMsMs = listTimes.ToArray();
+                        chromGraphPrimary.RetentionMsMsLabels = listLabels.ToArray();
+                    }
 
                     if (settings.PeptideSettings.Libraries.HasMidasLibrary && _stateProvider.SelectedNode != null)
                     {
@@ -2535,6 +2531,53 @@ namespace pwiz.Skyline.Controls.Graphs
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Adds the IDs of every library precursor of a peptide, since all are pooled as evidence for each
+        /// of its precursors, labeling those that are not one of its displayed precursors. Small molecules
+        /// show only the IDs of the displayed precursors, whose adducts may share a charge.
+        /// </summary>
+        private void AddIdTimes(SrmSettings settings, PeptideDocNode nodePep, IList<TransitionGroupDocNode> nodeGroups,
+            List<double> listTimes, List<string> listLabels)
+        {
+            if (!nodePep.IsProteomic)
+            {
+                foreach (var nodeGroup in nodeGroups)
+                {
+                    if (settings.TryGetRetentionTimes(nodePep, nodeGroup.PrecursorAdduct, FilePath, out _, out var retentionTimes))
+                    {
+                        listTimes.AddRange(retentionTimes);
+                        listLabels.AddRange(retentionTimes.Select(_ => GraphsResources.ChromGraphItem_AddAnnotations_ID));
+                    }
+                }
+                return;
+            }
+
+            foreach (var precursorIdTimes in settings.GetPrecursorIdTimes(nodePep, FilePath))
+            {
+                string label = GetIdLabel(precursorIdTimes.Precursor, nodeGroups);
+                listTimes.AddRange(precursorIdTimes.Times);
+                listLabels.AddRange(precursorIdTimes.Times.Select(_ => label));
+            }
+        }
+
+        /// <summary>
+        /// Returns "ID" for the IDs of a displayed precursor, and otherwise adds the charge and,
+        /// when it is not displayed, the label type of the precursor that was identified,
+        /// e.g. "ID +++" or "ID ++ (light)".
+        /// </summary>
+        private static string GetIdLabel(LibraryPrecursor precursor, IList<TransitionGroupDocNode> nodeGroups)
+        {
+            string idText = GraphsResources.ChromGraphItem_AddAnnotations_ID;
+            if (nodeGroups.Any(precursor.IsPrecursor))
+                return idText;
+
+            string chargeText = Transition.GetChargeIndicator(precursor.Adduct);
+            var labelType = precursor.LabelType;
+            if (nodeGroups.Any(nodeGroup => Equals(labelType, nodeGroup.LabelType)))
+                return TextUtil.SpaceSeparate(idText, chargeText);
+            return TextUtil.SpaceSeparate(idText, chargeText, string.Format(@"({0})", labelType));
         }
 
         private static bool IntersectPeaks(ChromPeak peak, TransitionChromInfo chromInfo)
@@ -3162,6 +3205,23 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private PeakBoundsDragInfo[] _peakBoundDragInfos;
 
+        /// <summary>
+        /// Where the left button went down, when what the press does depends on whether it is
+        /// released without dragging.
+        /// </summary>
+        private PointF? _mouseDownClickPoint;
+
+        /// <summary>
+        /// True if moving the mouse from <paramref name="start"/> to <paramref name="pt"/> is far
+        /// enough to begin a drag, by the system drag size.
+        /// </summary>
+        private static bool IsDrag(PointF start, PointF pt)
+        {
+            var dragSize = SystemInformation.DragSize;
+            return Math.Abs(pt.X - start.X) >= dragSize.Width ||
+                   Math.Abs(pt.Y - start.Y) >= dragSize.Height;
+        }
+
         private bool graphControl_MouseMoveEvent(ZedGraphControl sender, MouseEventArgs e)
         {
             HideFullScanTrackingPoint();
@@ -3245,9 +3305,10 @@ namespace pwiz.Skyline.Controls.Graphs
             }
 
             // Show full scan tracking dot.
-            ShowHighlightPoint(pt, doFullScanTracking);
-            if (IsOverHighlightPoint(pt))
+            var fullScanPoint = doFullScanTracking ? FindFullScanPoint(pt) : null;
+            if (fullScanPoint != null)
             {
+                ShowTrackingDot(fullScanPoint);
                 graphControl.Cursor = Cursors.Hand;
                 return true;
             }
@@ -3264,7 +3325,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void HideFullScanTrackingPoint()
         {
-            _showingTrackingDot = false;
             if (!_enableTrackingDot)
                 return;
             foreach (var graphPane in GraphPanes)
@@ -3274,54 +3334,87 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
-        private bool IsOverHighlightPoint(PointF pt)
+        /// <summary>
+        /// Finds the point on a chromatogram curve, within 20 pixels of <paramref name="pt"/>, which
+        /// clicking at <paramref name="pt"/> would show the spectrum for. Returns null if there is none.
+        /// </summary>
+        private FullScanPoint FindFullScanPoint(PointF pt)
         {
             if (!_enableTrackingDot)
-                return false;
+                return null;
             var graphPane = GraphPaneFromPoint(pt) as MSGraphPane;
-            return graphPane != null && _showingTrackingDot;
+            if (graphPane == null)
+                return null;
+            graphPane.FindClosestCurve(GetCurves(graphPane), pt, DpiUtil.Scale(this, 20), out var closestCurve, out var closestPoint);
+            if (closestCurve == null)
+                return null;
+            graphPane.ReverseTransform(closestPoint, out var displayTime, out var intensity);
+            return new FullScanPoint(graphPane, closestCurve, displayTime, intensity);
         }
 
-        private CurveItem _closestCurve;
-
         /// <summary>
-        /// Display the closest curve point to the cursor.
+        /// Shows the spectrum at <paramref name="retentionTime"/> (a measured time), as clicking that point would.
+        /// The point is on the chromatogram of <paramref name="transitionId"/>, or, when that is null, of the
+        /// transition most intense at that time. Returns false when no displayed transition chromatogram spans
+        /// the time and can show a spectrum.
         /// </summary>
-        /// <param name="pt">Cursor coordinates</param>
-        /// <param name="showPoint">True to display tracking point.</param>
-        private void ShowHighlightPoint(PointF pt, bool showPoint)
+        public bool ShowFullScan(double retentionTime, Identity transitionId)
         {
-            var graphPane = GraphPaneFromPoint(pt) as MSGraphPane;
-
-            if (graphPane != null && showPoint)
+            if (!_enableTrackingDot || _showPeptideTotals)
+                return false;
+            FullScanPoint mostIntense = null;
+            foreach (var graphPane in GraphPanes)
             {
-                // Find the closest curve point to the cursor.
-                graphPane.FindClosestCurve(GetCurves(graphPane), pt, 20, out _closestCurve, out _fullScanTrackingPointLocation);
-
-                // Display the highlight point.
-                if (_closestCurve != null && graphPane.CurveList.Count > FULLSCAN_TRACKING_INDEX)
+                foreach (var curve in GetCurves(graphPane))
                 {
-                    double x, y;
-                    graphPane.ReverseTransform(_fullScanTrackingPointLocation, out x, out y);
-                    var lineItem = (LineItem)graphPane.CurveList[FULLSCAN_TRACKING_INDEX];
-                    lineItem[0].X = x;
-                    lineItem[0].Y = y;
-                    lineItem.Symbol.Fill.Color = Color.FromArgb(150, _closestCurve.Color);
-                    lineItem.Symbol.Border.Color = Color.FromArgb(
-                        (int)(_closestCurve.Color.R * 0.6),
-                        (int)(_closestCurve.Color.G * 0.6),
-                        (int)(_closestCurve.Color.B * 0.6));
-                    lineItem.IsVisible = true;
-                    _showingTrackingDot = true;
-
-                    graphControl.Invalidate(graphControl.Region);
-                    graphControl.Update();
+                    var graphItem = (ChromGraphItem) curve.Tag;
+                    if (graphItem.TransitionNode == null)
+                        continue;
+                    if (transitionId != null && !ReferenceEquals(graphItem.TransitionNode.Id, transitionId))
+                        continue;
+                    // The item's own points, one per measured time: the curve's are binned to the screen width
+                    var points = graphItem.Points;
+                    if (points.Count == 0)
+                        continue;
+                    double displayTime = graphItem.MeasuredTimeToDisplayTime(retentionTime);
+                    if (displayTime < points[0].X || displayTime > points[points.Count - 1].X)
+                        continue;
+                    var point = points[graphItem.GetNearestMeasuredIndex(retentionTime)];
+                    if (mostIntense == null || point.Y > mostIntense.Intensity)
+                        mostIntense = new FullScanPoint(graphPane, curve, point.X, point.Y);
                 }
             }
+            if (mostIntense == null)
+                return false;
+            return FireClickedChromatogram(mostIntense);
+        }
+
+        /// <summary>
+        /// Display the tracking dot at a point on a chromatogram curve.
+        /// </summary>
+        private void ShowTrackingDot(FullScanPoint fullScanPoint)
+        {
+            var curveList = fullScanPoint.GraphPane.CurveList;
+            if (curveList.Count <= FULLSCAN_TRACKING_INDEX)
+                return;
+            var color = fullScanPoint.Curve.Color;
+            var lineItem = (LineItem)curveList[FULLSCAN_TRACKING_INDEX];
+            lineItem[0].X = fullScanPoint.DisplayTime;
+            lineItem[0].Y = fullScanPoint.Intensity;
+            lineItem.Symbol.Fill.Color = Color.FromArgb(150, color);
+            lineItem.Symbol.Border.Color = Color.FromArgb(
+                (int)(color.R * 0.6),
+                (int)(color.G * 0.6),
+                (int)(color.B * 0.6));
+            lineItem.IsVisible = true;
+
+            graphControl.Invalidate(graphControl.Region);
+            graphControl.Update();
         }
 
         private bool graphControl_MouseDownEvent(ZedGraphControl sender, MouseEventArgs e)
         {
+            _mouseDownClickPoint = null;
             if (ModifierKeys != Keys.None)
             {
                 return false;
@@ -3329,21 +3422,7 @@ namespace pwiz.Skyline.Controls.Graphs
             if (e.Button == MouseButtons.Left)
             {
                 PointF pt = new PointF(e.X, e.Y);
-                if (!_showPeptideTotals && IsOverHighlightPoint(pt))
-                {
-                    var graphPane = GraphPaneFromPoint(pt);
-                    if (graphPane != null)
-                    {
-                        // Uncomment to get coordinates for tests
-//                        double xScaled, yScaled;
-//                        graphPane.ReverseTransform(pt, out xScaled, out yScaled);
-//                        Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled); 
-
-                        FireClickedChromatogram(graphPane);
-                    }
-                    return true;
-                }
-
+                bool overLabel = false;
                 using (Graphics g = CreateGraphics())
                 {
                     GraphPane nearestGraphPane;
@@ -3354,6 +3433,7 @@ namespace pwiz.Skyline.Controls.Graphs
                         var label = nearest as TextObj;
                         if (label != null)
                         {
+                            overLabel = true;
                             // Select corresponding peptide.
                             if (_showPeptideTotals)
                             {
@@ -3448,6 +3528,15 @@ namespace pwiz.Skyline.Controls.Graphs
                         }
                     }
                 }
+
+                // A press on a full-scan point shows the spectrum only if it is released without
+                // moving. Leave the press unhandled so that ZedGraph can zoom if the mouse is dragged.
+                // A label hides the tracking dot, so the press does nothing on one.
+                if (!_showPeptideTotals && !overLabel && FindFullScanPoint(pt) != null)
+                {
+                    _mouseDownClickPoint = pt;
+                    graphControl.Cursor = Cursors.Hand;
+                }
             }
             else if (_peakBoundDragInfos != null)
             {
@@ -3469,6 +3558,24 @@ namespace pwiz.Skyline.Controls.Graphs
                     DoDrag(_peakBoundDragInfos.First().GraphPane, pt);
                     EndDrag(true);
                     return true;
+                }
+
+                var clickPoint = _mouseDownClickPoint;
+                _mouseDownClickPoint = null;
+                if (clickPoint.HasValue && !IsDrag(clickPoint.Value, pt))
+                {
+                    // Uncomment to get coordinates for tests
+//                    double xScaled, yScaled;
+//                    GraphPaneFromPoint(clickPoint.Value).ReverseTransform(clickPoint.Value, out xScaled, out yScaled);
+//                    Console.WriteLine(@"Clicked x={0}, y={1}", xScaled, yScaled);
+
+                    // A click is not a zoom, even when the mouse moved more than ZedGraph requires to zoom.
+                    graphControl.CancelZoom();
+                    var fullScanPoint = FindFullScanPoint(clickPoint.Value);
+                    if (fullScanPoint != null)
+                        FireClickedChromatogram(fullScanPoint);
+                    // Leave the release unhandled, so that ZedGraph clears the rest of its drag state.
+                    return false;
                 }
             }
             else if (_peakBoundDragInfos != null)
@@ -3700,6 +3807,25 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
+        /// <summary>
+        /// A point on a chromatogram curve, where clicking shows the spectrum at that time.
+        /// </summary>
+        private class FullScanPoint
+        {
+            public FullScanPoint(GraphPane graphPane, CurveItem curve, double displayTime, double intensity)
+            {
+                GraphPane = graphPane;
+                Curve = curve;
+                DisplayTime = displayTime;
+                Intensity = intensity;
+            }
+
+            public GraphPane GraphPane { get; }
+            public CurveItem Curve { get; }
+            public double DisplayTime { get; }
+            public double Intensity { get; }
+        }
+
         private ImputedPeak ProduceImputedPeak(ProductionMonitor productionMonitor, ImputedBoundsParameter imputedBoundsParameter)
         {
             PeakBoundaryImputer peakBoundaryImputer = new PeakBoundaryImputer(imputedBoundsParameter.Document);
@@ -3717,10 +3843,20 @@ namespace pwiz.Skyline.Controls.Graphs
             graphControl.PerformMouseMove(new MouseEventArgs(MouseButtons.None, 0, (int)Math.Round(mouse.X), (int)Math.Round(mouse.Y), 0));
         }
 
-        public bool IsOverHighlightPoint(double x, double y, PaneKey? paneKey)
+        public bool IsOverFullScanPoint(double x, double y, PaneKey? paneKey)
         {
             var mouse = TransformCoordinates(x, y, paneKey);
-            return IsOverHighlightPoint(mouse);
+            return FindFullScanPoint(mouse) != null;
+        }
+
+        /// <summary>
+        /// True if the point is on a label, where a press does not select a full scan.
+        /// </summary>
+        public bool IsOverLabel(double x, double y, PaneKey? paneKey)
+        {
+            var mouse = TransformCoordinates(x, y, paneKey);
+            using var g = CreateGraphics();
+            return FindNearestObject(mouse, g, out _, out var nearest) && nearest is TextObj;
         }
 
         public void TestMouseDown(double x, double y, PaneKey? paneKey)
@@ -3738,12 +3874,14 @@ namespace pwiz.Skyline.Controls.Graphs
         public string TestFullScanSelection(double x, double y, PaneKey? paneKey)
         {
             var graphPane = GetGraphPane(paneKey);
+            if (graphPane.CurveList.Count <= FULLSCAN_SELECTED_INDEX || graphPane.CurveList[FULLSCAN_SELECTED_INDEX].Points.Count == 0)
+                return @"selection dot does not exist";
             var selectionDot = graphPane.CurveList[FULLSCAN_SELECTED_INDEX];
             var mouse = TransformCoordinates(x, y, paneKey);
             var dot = TransformCoordinates(selectionDot[0].X, selectionDot[0].Y, paneKey);
             if (!selectionDot.IsVisible)
                 return @"selection dot is not visible";
-            const int pixelTolerance = 10;
+            int pixelTolerance = DpiUtil.Scale(this, 10);
             if (Math.Abs(mouse.X - dot.X) > pixelTolerance || Math.Abs(mouse.Y - dot.Y) > pixelTolerance)
                 return $@"mouse coordinates ({x}->{mouse.X}, {y}->{mouse.Y}) and selection dot coordinates ({selectionDot[0].X}->{dot.X}, {selectionDot[0].Y}->{dot.Y}) are too far apart";
             return string.Empty;

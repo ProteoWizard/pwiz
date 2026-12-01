@@ -138,6 +138,15 @@ namespace pwiz.Osprey
             return Path.Combine(BaseDirectory(config), OutputStem(config) + PREDICTED_SUFFIX + LibrarySource.EXT_BLIB);
         }
 
+        /// <summary>
+        /// The library a precursor table's prediction writes: the <c>-o</c> path itself, which is
+        /// what Skyline's Build Library asked for.
+        /// </summary>
+        public static string TableLibraryPath(OspreyConfig config)
+        {
+            return Path.GetFullPath(config.OutputBlib);
+        }
+
         /// <summary>The model the tuning writes: <c>&lt;out&gt;.model.zip</c>.</summary>
         public static string ModelPath(OspreyConfig config)
         {
@@ -172,7 +181,7 @@ namespace pwiz.Osprey
                 case TRAIN_MODEL_TASK:
                     return ModelPath(config);
                 default:
-                    return LibraryPath(config);
+                    return config.LibraryBuild.PrecursorTablePath != null ? TableLibraryPath(config) : LibraryPath(config);
             }
         }
 
@@ -200,7 +209,7 @@ namespace pwiz.Osprey
         /// training library, into a folder of their own, writing each run's training export. Not
         /// the one command's analysis, whose result was not searched with tuned models, so its
         /// library build is off; and what the user asked of the run's result (FDRBench input,
-        /// diagnostics) is the output's search's.
+        /// diagnostics, the experiment-level FDR it reports at) is the output's search's.
         /// </summary>
         private static OspreyConfig TrainingSearchConfig(OspreyConfig config)
         {
@@ -212,6 +221,10 @@ namespace pwiz.Osprey
             search.OutputBlib = Path.Combine(trainingDirectory, TRAINING_OUTPUT_FILE_NAME);
             search.OutputDir = trainingDirectory;
             search.OutputFdrBench = null;
+            // The output's reporting threshold is the output's too: under the transfer second pass the
+            // reported set is also what reconciliation re-scores, so --experiment-fdr would otherwise
+            // change the tuning runs' search, their exports and the tuned models.
+            search.ExperimentFdr = new OspreyConfig().ExperimentFdr;
             search.ModelDiagnostics = false;
             search.LibraryBuild = new LibraryBuildConfig();
             search.TrainingExport = new TrainingExportConfig
@@ -284,6 +297,10 @@ namespace pwiz.Osprey
                         return Program.EXIT_CODE_FAILURE_TO_START;
                     }
                 }
+
+                // A precursor table's prediction is the whole run: the phase alone, no pairing, no search.
+                if (_config.LibraryBuild.PrecursorTablePath != null)
+                    return RunPhase(PhaseTask(PREDICT_LIBRARY_TASK));
 
                 var predict = (PredictLibraryTask)PhaseTask(PREDICT_LIBRARY_TASK);
                 int predictExit = RunPhase(predict);
@@ -363,12 +380,19 @@ namespace pwiz.Osprey
                 default:
                 {
                     var library = _outputLibrary;
-                    PrepareLibrary(library, LibraryPath(_config), workDirectory);
                     if (training != null)
                     {
                         library.ModelDirectory = Path.Combine(workDirectory, MODEL_FOLDER);
                         library.PreferSafetensors = true;
                     }
+                    if (_config.LibraryBuild.PrecursorTablePath != null)
+                    {
+                        // Exactly the table's precursors, as the .blib the output names; no working
+                        // folder of its own (a saved model unpacks into a temporary folder, and after
+                        // a tuning the models are read from the tuning's model folder)
+                        return new PredictPrecursorTableTask(library, _config.LibraryBuild.PrecursorTablePath, TableLibraryPath(_config));
+                    }
+                    PrepareLibrary(library, LibraryPath(_config), workDirectory);
                     return new PredictLibraryTask(library, DigestSettings(library, _config.LibraryBuild.Entrapment));
                 }
             }
@@ -580,6 +604,7 @@ namespace pwiz.Osprey
                 MinMz = library.MinPrecursorMz,
                 MaxMz = library.MaxPrecursorMz,
                 EntrapmentRatio = build.EntrapmentRatio ?? 1.0,
+                EntrapmentInTargetsRatio = entrapment ? build.EntrapmentInTargetsRatio ?? 0.0 : 0.0,
                 EntrapmentSourceFasta = entrapment ? build.EntrapmentFastaPath : null,
                 DecoyPrefix = library.DecoyPrefix,
                 Digest = library.Digest,
@@ -625,6 +650,7 @@ namespace pwiz.Osprey
             protected override void OnDone(PipelineTask task, TaskContext ctx, TimeSpan elapsed)
             {
                 Program.LogInfo(LogTag.TASK, @"{0}:done ({1:F1}s)", task.Name, elapsed.TotalSeconds);
+                DiskStamper.SampleCurrent();
                 TaskBudget.TaskDone(task.Name, ctx.ExitCode);
             }
         }

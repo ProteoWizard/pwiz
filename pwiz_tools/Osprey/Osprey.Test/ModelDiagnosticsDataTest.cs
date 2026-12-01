@@ -49,6 +49,8 @@ namespace pwiz.Osprey.Test
             TestFdpMatchesFdrBenchFormula();
             TestPairedEstimator();
             TestPairedSuppressedForPartialEntrapment();
+            TestFdpViewPlacementSplit();
+            TestProteinEntrapmentView();
             TestClassCountsAndDegrade();
             TestWinFractionCoinVsSignal();
             TestFeatureTableContributions();
@@ -70,6 +72,72 @@ namespace pwiz.Osprey.Test
             TestCoAssignmentRefusesAMisorderedStream();
             TestPeakCoAssignment();
             TestCompletenessStatesTheRightReason();
+            TestFragmentMassErrorHistogram();
+        }
+
+        /// <summary>
+        /// The fragment mass-error summary: a Gaussian core on a uniform floor of unrelated
+        /// peaks, as the wide window measures it. The robust and core statistics recover the
+        /// core rather than the floor, the low-intensity class is the wide one, and an error
+        /// outside the window is dropped.
+        /// </summary>
+        private static void TestFragmentMassErrorHistogram()
+        {
+            const double halfWidth = 25;
+            const int binCount = 200;
+            var random = new Random(17);
+            var errors = new List<double>();
+            var intensities = new List<double>();
+            // Three intensity levels, the weak ions three times as wide as the strong ones.
+            foreach (var (log10Intensity, sd) in new[] { (3.0, 4.5), (4.0, 2.5), (5.0, 1.5) })
+            {
+                for (int i = 0; i < 20000; i++)
+                {
+                    errors.Add(0.4 + sd * Gaussian(random));
+                    intensities.Add(log10Intensity + 0.1 * random.NextDouble());
+                }
+            }
+            // The floor: nearest unrelated peaks anywhere in the window, and a few outside it.
+            for (int i = 0; i < 3000; i++)
+            {
+                errors.Add(-halfWidth + 2 * halfWidth * random.NextDouble());
+                intensities.Add(3 + 2 * random.NextDouble());
+            }
+            errors.Add(halfWidth);
+            intensities.Add(4);
+            ModelDiagnosticsData.FragmentMassErrorRun NewRun(string file) => new ModelDiagnosticsData.FragmentMassErrorRun
+            {
+                File = file, Unit = @"ppm", HalfWidth = halfWidth, BinCount = binCount, ConfiguredTolerance = 10,
+                SearchTolerance = 4.5, MaxQ = 0.01, Precursors = 100,
+            };
+            var run = ModelDiagnosticsData.BuildFragmentMassErrorRun(NewRun(@"a"), errors, intensities);
+
+            Assert.AreEqual(ModelDiagnosticsData.MASS_ERROR_CLASSES.Length, run.Classes.Count);
+            var all = run.Classes.Single(c => c.Name == @"all");
+            Assert.AreEqual(errors.Count - 1, all.Total);
+            Assert.AreEqual(all.Total, run.Classes.Where(c => c.Name != @"all").Sum(c => c.Total));
+            Assert.AreEqual(all.Total, all.Counts.Sum());
+            Assert.AreEqual(0.4, all.Mean, 0.1);
+            Assert.AreEqual(0.4, all.Median, 0.2);
+            var low = run.Classes.Single(c => c.Name == @"low");
+            var high = run.Classes.Single(c => c.Name == @"high");
+            Assert.IsTrue(low.Sd > 2 * high.Sd, @"low SD " + low.Sd + @" vs high SD " + high.Sd);
+            Assert.AreEqual(1.5, high.RobustSd, 0.3);
+            // The core statistics recover each class's own width despite the floor.
+            Assert.AreEqual(4.5, low.Sd, 0.6);
+            Assert.AreEqual(1.5, high.Sd, 0.2);
+
+            Assert.AreEqual(-1, ModelDiagnosticsData.MassErrorBin(halfWidth, halfWidth, binCount));
+            Assert.AreEqual(0, ModelDiagnosticsData.MassErrorBin(-halfWidth, halfWidth, binCount));
+            Assert.AreEqual(binCount / 2, ModelDiagnosticsData.MassErrorBin(0, halfWidth, binCount));
+        }
+
+        /// <summary>A standard normal deviate (Box-Muller).</summary>
+        private static double Gaussian(Random random)
+        {
+            double u1 = 1.0 - random.NextDouble();
+            double u2 = random.NextDouble();
+            return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2);
         }
 
         /// <summary>
@@ -301,7 +369,6 @@ namespace pwiz.Osprey.Test
             TestCoAssignmentAggregateStubDoesNotOutrankRealScore();
             TestCoAssignmentExactTieGoesToTheDecoy();
             TestCoAssignmentReportsInheritedQDivergence();
-            TestCoAssignmentDecoysUseTheirOwnStratumBoundary();
             TestCoAssignmentRunScopeGrowsGeometrically();
             TestCoAssignmentRunScopeForgetsThePreviousFile();
         }
@@ -490,9 +557,9 @@ namespace pwiz.Osprey.Test
         // ranked on, so the worst accepted score IS the crossing. They can only separate when the
         // q-values were computed over a DIFFERENT population than the pool being counted.
         //
-        // That makes the gap a misconfiguration detector, and #4573 is the proof. Under
-        // OSPREY_PASS2_QVALUE=protein-compact only in-stratum base_ids recompete; everything else
-        // keeps its pass-1 experiment q AND pass-1 aggregate. On stellar-gendecoy-entrap the
+        // That makes the gap a misconfiguration detector, and #4573 is the proof. Under the
+        // since-removed protein-compact second pass only in-stratum base_ids recompeted; everything
+        // else kept its pass-1 experiment q AND pass-1 aggregate. On stellar-gendecoy-entrap the
         // stratum had collapsed to 23 base_ids (7 proteins with >=2 detected peptides, from a
         // library whose accessions were per-peptide pseudo-proteins), so nothing recompeted, the
         // cutoff stayed bit-identical to pass 1's 0.2106 against a crossing of -1.9960, and the
@@ -510,79 +577,6 @@ namespace pwiz.Osprey.Test
         {
             TestCoAssignmentInheritedQIsReportedNotHidden();
             TestCoAssignmentOwnQAgreesWithItsCrossing();
-        }
-
-        // A DECOY IS ADMITTED AGAINST THE BOUNDARY OF ITS OWN q SYSTEM (issue #4573).
-        //
-        // Under OSPREY_PASS2_QVALUE=protein-compact the reported pool carries two q systems:
-        // in-stratum entries had q AND aggregate recomputed by the pass-2 stratified
-        // competition, off-stratum entries carry both forward from pass 1 untouched. Decoys have
-        // no q of their own and are admitted on SCORE, so a single pooled minimum over the
-        // accepted set is a pass-1 quantity for in-stratum decoys or a pass-2 quantity for
-        // off-stratum ones - whichever side happened to produce the lower score. On a healthy
-        // stratum most reported peptides are in-stratum, so the pooled bar is usually the WRONG
-        // one for the majority.
-        //
-        // The fixture puts the two systems at clearly different boundaries and a decoy just
-        // inside each, so a pooled minimum admits one decoy it should not:
-        //
-        //   base_id  entry            aggregate  q       stratum
-        //      1     T1  target          8.0     0.001   IN     <- in-stratum boundary = 8.0
-        //      2     T2  target          2.0     0.001   OFF    <- off-stratum boundary = 2.0
-        //      3     D3  decoy           5.0     n/a     IN     above 2.0, BELOW 8.0
-        //      4     D4  decoy           3.0     n/a     OFF    above 2.0
-        //
-        // Pooled minimum = 2.0, which admits BOTH decoys. Per-system: D3 is in-stratum and must
-        // clear 8.0, so it is correctly excluded; D4 is off-stratum and clears 2.0. The decoy row
-        // is therefore 1, not 2 - and a build that reverts to the pooled bar reports 2.
-        private static void TestCoAssignmentDecoysUseTheirOwnStratumBoundary()
-        {
-            const double runFdr = 0.25;
-            var mz = new Dictionary<uint, double>
-            {
-                { 1, 500.0 }, { 2, 501.0 }, { 3 | DECOY_BIT, 502.0 }, { 4 | DECOY_BIT, 503.0 },
-            };
-            var cls = new Dictionary<uint, EntrapmentClass>
-            {
-                { 1, EntrapmentClass.Target }, { 2, EntrapmentClass.Target },
-            };
-            var rows = new List<FdrEntry>
-            {
-                CoEntry(1, false, 8.0, 0.001, @"T1", 2, 10.0, 8.0),
-                CoEntry(2, false, 2.0, 0.001, @"T2", 2, 11.0, 2.0),
-                // Paired targets 3 and 4 are absent, so both decoys won by default.
-                CoEntry(3 | DECOY_BIT, true, 5.0, 0.900, @"D3", 2, 12.0, 5.0),
-                CoEntry(4 | DECOY_BIT, true, 3.0, 0.900, @"D4", 2, 13.0, 3.0),
-            };
-            var stratum = new HashSet<uint> { 1, 3 };   // base_ids 1 and 3 are in-stratum
-
-            var data = ModelDiagnosticsData.BuildCoAssignment(
-                WrapFiles(rows), cls, id => mz.TryGetValue(id, out double v) ? v : double.NaN,
-                runFdr, FdrLevel.Precursor, 2, true, stratum);
-            Assert.IsNotNull(data);
-
-            // Both boundaries are reported, and the pooled one still shows the mixed minimum so
-            // the divergence between the systems stays visible on the page.
-            Assert.AreEqual(8.0, data.ExperimentCutoffInStratum, 1e-12);
-            Assert.AreEqual(2.0, data.ExperimentCutoffOffStratum, 1e-12);
-            Assert.AreEqual(2.0, data.ExperimentCutoff, 1e-12);
-            Assert.AreEqual(1, data.AcceptedInStratum);
-            Assert.AreEqual(1, data.AcceptedOffStratum);
-
-            Assert.IsNotNull(data.Experiment.Decoy);
-            Assert.AreEqual(1, data.Experiment.Decoy.N,
-                @"an in-stratum decoy below its own recomputed boundary was admitted on the off-stratum (pass-1) minimum");
-
-            // Without a stratum the builder must behave exactly as before - one boundary, both
-            // decoys admitted - so nothing outside protein-compact moves.
-            var pooled = ModelDiagnosticsData.BuildCoAssignment(
-                WrapFiles(rows), cls, id => mz.TryGetValue(id, out double v) ? v : double.NaN,
-                runFdr, FdrLevel.Precursor, 2, true);
-            Assert.IsNotNull(pooled);
-            Assert.AreEqual(2, pooled.Experiment.Decoy.N,
-                @"the no-stratum path must keep the single pooled boundary");
-            Assert.IsTrue(double.IsNaN(pooled.ExperimentCutoffInStratum));
-            Assert.IsTrue(double.IsNaN(pooled.ExperimentCutoffOffStratum));
         }
 
         // ARM 1 - inherited q: the boundaries MUST diverge, and the class table must stay on the
@@ -821,7 +815,7 @@ namespace pwiz.Osprey.Test
                 {
                     acc.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
                         new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
-                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0));
+                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
             }
             var streamed = acc.Build(contrib);
@@ -857,7 +851,7 @@ namespace pwiz.Osprey.Test
                 foreach (var e in perFileEntries[fi].Value)
                     accNM.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
                         new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
-                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0));
+                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
             Assert.AreEqual(
                 JsonConvert.SerializeObject(batchNM, settings),
                 JsonConvert.SerializeObject(accNM.Build(contrib), settings),
@@ -944,7 +938,7 @@ namespace pwiz.Osprey.Test
                 {
                     acc.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
                         new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
-                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0));
+                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
                 ModelDiagnosticsData.ObserveCoAssignmentRun(coAssign, fi,
                     perFileEntries[fi].Value, cls, runFdr, level);
@@ -952,6 +946,10 @@ namespace pwiz.Osprey.Test
             var panel = ModelDiagnosticsData.BuildCoAssignmentDetection(coAssign, runNames,
                 perFileEntries, cls, mzLookup, runFdr, level);
             var streamed = acc.BuildPass2(contrib, panel);
+            // Gap-fill breaks the decoy/target run-count symmetry in pass 2, so neither build
+            // carries the decoy-based per-k FDP there (#4489).
+            Assert.IsNull(batch.CrossRun.PerRun.DecoyFdpByRunCount);
+            Assert.IsNull(streamed.CrossRun.Experiment.DecoyRunCountHistogram);
 
             var settings = new JsonSerializerSettings
             {
@@ -991,7 +989,7 @@ namespace pwiz.Osprey.Test
                 {
                     accT.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
                         new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
-                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0));
+                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
                 ModelDiagnosticsData.ObserveCoAssignmentRun(coAssignT, fi,
                     perFileEntries[fi].Value, cls, runFdr, level);
@@ -1004,47 +1002,6 @@ namespace pwiz.Osprey.Test
                 @"streamed pass-2 accumulator must byte-match the batch build with no contributions");
             Assert.IsNull(batchT.Model, @"no retrained second pass -> structural half null");
             Assert.IsNull(batchT.WinFraction);
-
-            // STRATIFIED, which is the only shape the streamed arm ever runs in production:
-            // CanStreamStage7Join requires protein-compact, and under it SecondPassFdrTask always
-            // passes the ProteinCompactStratum to the panel. A non-null stratum SPLITS the
-            // experiment acceptance boundary in two (issue #4573), which is the most state- and
-            // position-sensitive part of the panel and the part the phase split newly drives -
-            // so comparing only the pooled-boundary path would leave the production
-            // configuration with no equivalence coverage at all. An EMPTY stratum is a real
-            // (degenerate) configuration and deliberately NOT the same as no stratum, so this
-            // uses a populated one.
-            var stratum = new HashSet<uint>();
-            for (int i = 0; i < 4; i++)
-                stratum.Add((uint)(100 + i));   // half the targets in, half out
-            var batchS = ModelDiagnosticsData.BuildPass2(perFileEntries, contrib, cls, pair, r,
-                runFdr, level, mzLookup, stratum);
-            var accS = new ModelDiagnosticsData.Accumulator(runNames, cls, pair, r, runFdr, level, 2);
-            var coAssignS = new ModelDiagnosticsData.CoAssignmentPassBuilder(runNames, 2, true, stratum);
-            for (int fi = 0; fi < perFileEntries.Count; fi++)
-            {
-                foreach (var e in perFileEntries[fi].Value)
-                {
-                    accS.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                        new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
-                            e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0));
-                }
-                ModelDiagnosticsData.ObserveCoAssignmentRun(coAssignS, fi,
-                    perFileEntries[fi].Value, cls, runFdr, level);
-            }
-            var panelS = ModelDiagnosticsData.BuildCoAssignmentDetection(coAssignS, runNames,
-                perFileEntries, cls, mzLookup, runFdr, level);
-            Assert.AreEqual(
-                JsonConvert.SerializeObject(batchS, settings),
-                JsonConvert.SerializeObject(accS.BuildPass2(contrib, panelS), settings),
-                @"streamed pass-2 accumulator must byte-match the batch build under a protein-compact stratum");
-            // The stratum has to have actually split the boundary, or this arm passes vacuously
-            // by reproducing the pooled result twice.
-            Assert.IsNotNull(batchS.CoAssignment);
-            Assert.AreNotEqual(
-                JsonConvert.SerializeObject(batch.CoAssignment, settings),
-                JsonConvert.SerializeObject(batchS.CoAssignment, settings),
-                @"a populated stratum must move the panel, or this arm proves nothing");
         }
 
         // The accumulator folds different state for each pass, so building it for the pass it was
@@ -1316,6 +1273,33 @@ namespace pwiz.Osprey.Test
             CollectionAssert.AreEqual(pr.PerRunCount, cr.Experiment.PerRunCount);
             CollectionAssert.AreEqual(pr.RunCountHistogram, cr.Experiment.RunCountHistogram);
 
+            // Decoy-based per-k FDP (#4489): the decoy kept out of the target counts above gets
+            // its own run-count histogram, here DEC in exactly 1 run. FDP(k) = N_D(k) / N_T(k)
+            // over the target histogram [1, 1, 1]; the at-least form sums both from k up.
+            CollectionAssert.AreEqual(new[] { 1, 0, 0 }, pr.DecoyRunCountHistogram);
+            Assert.AreEqual(1.0, pr.DecoyFdpByRunCount[0], 1e-9);
+            Assert.AreEqual(0.0, pr.DecoyFdpByRunCount[1], 1e-9);
+            Assert.AreEqual(0.0, pr.DecoyFdpByRunCount[2], 1e-9);
+            Assert.AreEqual(1.0 / 3.0, pr.DecoyFdpAtLeastRunCount[0], 1e-9);
+            Assert.AreEqual(0.0, pr.DecoyFdpAtLeastRunCount[1], 1e-9);
+            Assert.AreEqual(0.0, pr.DecoyFdpAtLeastRunCount[2], 1e-9);
+            CollectionAssert.AreEqual(new[] { 1, 0, 0 }, cr.Experiment.DecoyRunCountHistogram);
+
+            // A decoy's run count is its OWN, as winner-only run q makes it: T wins run 1, its
+            // decoy D2 wins runs 2 and 3 (where T's run q is 1.0). So D2 sits at k=2, not at T's
+            // k=1, and the k=2 slice, holding no target, has no FDP (NaN). A slice with targets and
+            // no decoy reads 0, and the at-least tail from k=1 is 1 decoy over 1 target.
+            var d1 = new List<FdrEntry> { Entry(7, false, 5, 0.001, "T", 2), Entry(7 | DECOY_BIT, true, 5, 1.0, "D2", 2) };
+            var d2 = new List<FdrEntry> { Entry(7, false, 5, 1.0, "T", 2), Entry(7 | DECOY_BIT, true, 5, 0.001, "D2", 2) };
+            var d3 = new List<FdrEntry> { Entry(7, false, 5, 1.0, "T", 2), Entry(7 | DECOY_BIT, true, 5, 0.001, "D2", 2) };
+            var dcr = ModelDiagnosticsData.Build(WrapFiles(d1, d2, d3), null, null, null, 1.0, 0.01, FdrLevel.Peptide).CrossRun.PerRun;
+            CollectionAssert.AreEqual(new[] { 1, 0, 0 }, dcr.RunCountHistogram);
+            CollectionAssert.AreEqual(new[] { 0, 1, 0 }, dcr.DecoyRunCountHistogram);
+            Assert.AreEqual(0.0, dcr.DecoyFdpByRunCount[0], 1e-9);
+            Assert.IsTrue(double.IsNaN(dcr.DecoyFdpByRunCount[1]));
+            Assert.AreEqual(1.0, dcr.DecoyFdpAtLeastRunCount[0], 1e-9);
+            Assert.IsTrue(double.IsNaN(dcr.DecoyFdpAtLeastRunCount[1]));
+
             // Experiment-wide gate drops a precursor whose run q passes but experiment q
             // does not: max(run q, exp q) <= FDR. G has run q 0.001 in both runs (would be
             // k=2 under per-run) but experiment q 0.20 -> excluded entirely from the
@@ -1351,6 +1335,17 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(2.0, ecr.EntrapmentFdpByRunCount[0], 1e-9);
             Assert.AreEqual(0.0, ecr.EntrapmentFdpByRunCount[1], 1e-9);
             Assert.IsNotNull(ecrFull.Experiment.EntrapmentRunCountHistogram);
+
+            // With entrapment, the decoy FDP's denominator is the whole TARGET side - real targets
+            // plus entrapment - because the decoys are drawn against both. A decoy in run 1 only:
+            // the k=1 slice holds ENT alone, so FDP(1) = 1 / (0 + 1); both lines are present.
+            var ef1Dec = new List<FdrEntry>(ef1) { Entry(80 | DECOY_BIT, true, 5, 0.001, "DEC", 2) };
+            var edcr = ModelDiagnosticsData.Build(WrapFiles(ef1Dec, ef2), null, ecls, null, 1.0, 0.01, FdrLevel.Peptide)
+                .CrossRun.PerRun;
+            CollectionAssert.AreEqual(new[] { 1, 0 }, edcr.DecoyRunCountHistogram);
+            Assert.AreEqual(1.0, edcr.DecoyFdpByRunCount[0], 1e-9);
+            Assert.AreEqual(0.0, edcr.DecoyFdpByRunCount[1], 1e-9);
+            Assert.IsNotNull(edcr.EntrapmentFdpByRunCount);
 
             // Phase C: union FDP vs number of runs. Real union = {A} at both prefixes;
             // entrapment union = {ENT} from run 1 on. UnionFdp[i] = (1 + 1/r) * npU /
@@ -1891,6 +1886,201 @@ namespace pwiz.Osprey.Test
             int last = fdp.Combined.Length - 1;
             Assert.AreEqual((1.0 + 1.0 / r) * 2.0 / 6.0, fdp.Combined[last], 1e-9);
             Assert.AreEqual(2.0 / (r * 6.0), fdp.LowerBound[last], 1e-9);
+        }
+
+        // The protein-placement split of the FDP views: entrapment on real target proteins
+        // (the protein-aware audit) and entrapment on its own proteins are counted apart at
+        // every threshold, each half's combined estimate scaled by its own ratio, and the
+        // accepted entrapment count is read against what a calibrated q would let through.
+        // 8 targets (q 0.001..0.008), 4 entrapment (q 0.0015 / 0.0025 / 0.0045 / 0.0055), the
+        // 1st and 3rd on target proteins, so r = 0.5 and each half is 0.25.
+        private static void TestFdpViewPlacementSplit()
+        {
+            var entries = new List<FdrEntry>();
+            var cls = new Dictionary<uint, EntrapmentClass>();
+            for (int i = 0; i < 8; i++)
+            {
+                entries.Add(Entry((uint)(100 + i), false, 8 - i, 0.001 * (i + 1), "T" + i, 2));
+                cls[(uint)(100 + i)] = EntrapmentClass.Target;
+            }
+            for (int i = 0; i < 4; i++)
+                AddEntrap(entries, cls, (uint)(200 + i), 5.5 - i, 0.0015 + 0.001 * i + (i >= 2 ? 0.001 : 0), "P" + i);
+            const double r = 0.5, rOnTarget = 0.25, rOnOwn = 0.25;
+            var placement = new EntrapmentPlacement
+            {
+                RatioOnTargetProteins = rOnTarget,
+                RatioOnEntrapmentProteins = rOnOwn,
+            };
+            placement.OnTargetProteinBaseIds.Add(200);
+            placement.OnTargetProteinBaseIds.Add(202);
+            Assert.IsTrue(placement.HasEntrapmentOnTargetProteins);
+            Assert.IsTrue(placement.IsOnTargetProtein(202));
+            Assert.IsFalse(placement.IsOnTargetProtein(201));
+
+            var data = ModelDiagnosticsData.Build(Wrap(entries), null, cls, null, r, 0.01, FdrLevel.Peptide,
+                null, placement);
+            Assert.AreEqual(2, data.FdpViews.Count);
+            foreach (var view in data.FdpViews)
+                AssertPlacementSplit(view, r, rOnTarget, rOnOwn);
+            var exp = data.FdpViews.Single(v => v.Scope == "experiment");
+            int last = exp.Q.Length - 1;
+            Assert.AreEqual(8, exp.NTargetAccepted[last]);
+            Assert.AreEqual(4, exp.NEntrapmentAccepted[last]);
+            Assert.AreEqual(2, exp.NEntrapmentOnTargetProteins[last]);
+            Assert.AreEqual(2, exp.NEntrapmentOnEntrapmentProteins[last]);
+            Assert.AreEqual(1.0, exp.Combined[last], 1e-9);                 // (1 + 1/0.5) * 4 / 12
+            Assert.AreEqual(1.0, exp.CombinedOnTargetProteins[last], 1e-9); // (1 + 1/0.25) * 2 / 10
+            Assert.AreEqual(1.0, exp.CombinedOnEntrapmentProteins[last], 1e-9);
+            Assert.AreEqual(0.008 * 12 * r / (1 + r), exp.ExpectedEntrapment[last], 1e-12);
+            // The first target (q 0.001) admits no entrapment: every count and estimate is zero.
+            Assert.AreEqual(0, exp.NEntrapmentAccepted[0]);
+            Assert.AreEqual(0, exp.NEntrapmentOnTargetProteins[0]);
+            Assert.AreEqual(0.0, exp.Combined[0]);
+            Assert.AreEqual(0.0, exp.CombinedOnTargetProteins[0]);
+            // The halves differ along the sweep (the on-target entrapment ranks 1st and 3rd), so
+            // the split is not a vacuous copy of the pooled count.
+            Assert.IsTrue(Enumerable.Range(0, exp.Q.Length).Any(i =>
+                exp.NEntrapmentOnTargetProteins[i] != exp.NEntrapmentOnEntrapmentProteins[i]));
+
+            // Pass 2 carries the same split.
+            var pass2 = ModelDiagnosticsData.BuildPass2FdpViews(Wrap(entries), cls, null, r, placement);
+            Assert.AreEqual(2, pass2.Count);
+            foreach (var view in pass2)
+                AssertPlacementSplit(view, r, rOnTarget, rOnOwn);
+            Assert.AreEqual(2, pass2.Single(v => v.Scope == "experiment").NEntrapmentOnTargetProteins.Last());
+
+            // No placement, or one with nothing on a target protein: no split, the arrays null,
+            // and the pooled count and expectation still present.
+            foreach (var noSplit in new[] { null, new EntrapmentPlacement { RatioOnEntrapmentProteins = r } })
+            {
+                var plain = ModelDiagnosticsData.Build(Wrap(entries), null, cls, null, r, 0.01, FdrLevel.Peptide,
+                    null, noSplit);
+                foreach (var view in plain.FdpViews)
+                {
+                    Assert.IsFalse(view.HasPlacementSplit, view.Label);
+                    Assert.IsNull(view.NEntrapmentOnTargetProteins, view.Label);
+                    Assert.IsNull(view.NEntrapmentOnEntrapmentProteins, view.Label);
+                    Assert.IsNull(view.CombinedOnTargetProteins, view.Label);
+                    Assert.IsNull(view.CombinedOnEntrapmentProteins, view.Label);
+                    Assert.AreEqual(0.0, view.RatioOnTargetProteins, view.Label);
+                    Assert.AreEqual(0.0, view.RatioOnEntrapmentProteins, view.Label);
+                    Assert.AreEqual(view.Q.Length, view.NEntrapmentAccepted.Length, view.Label);
+                    Assert.AreEqual(view.Q.Length, view.ExpectedEntrapment.Length, view.Label);
+                }
+                CollectionAssert.AreEqual(exp.NEntrapmentAccepted,
+                    plain.FdpViews.Single(v => v.Scope == "experiment").NEntrapmentAccepted);
+            }
+
+            // The streamed accumulator agrees with the batch build on the new fields, in both
+            // passes (the batch-vs-accumulator pattern of TestStreamingAccumulatorMatchesBatch).
+            var settings = new JsonSerializerSettings
+            {
+                ContractResolver = new CamelCasePropertyNamesContractResolver(),
+                FloatFormatHandling = FloatFormatHandling.Symbol,
+                FloatParseHandling = FloatParseHandling.Double,
+            };
+            var perFileEntries = Wrap(entries);
+            var runNames = perFileEntries.Select(kv => kv.Key).ToArray();
+            var acc = new ModelDiagnosticsData.Accumulator(runNames, cls, null, r, 0.01, FdrLevel.Peptide, 1, placement);
+            foreach (var e in entries)
+            {
+                acc.Add(0, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
+                    new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
+            }
+            Assert.AreEqual(JsonConvert.SerializeObject(data, settings),
+                JsonConvert.SerializeObject(acc.Build(null), settings),
+                @"streaming accumulator must byte-match the batch build with a placement split");
+            var batch2 = ModelDiagnosticsData.BuildPass2(perFileEntries, null, cls, null, r, 0.01, FdrLevel.Peptide,
+                null, placement);
+            var acc2 = new ModelDiagnosticsData.Accumulator(runNames, cls, null, r, 0.01, FdrLevel.Peptide, 2, placement);
+            foreach (var e in entries)
+            {
+                acc2.Add(0, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
+                    new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
+            }
+            // No precursor m/z lookup, so neither arm builds the co-assignment panel.
+            Assert.AreEqual(JsonConvert.SerializeObject(batch2, settings),
+                JsonConvert.SerializeObject(acc2.BuildPass2(null, null), settings),
+                @"streamed pass-2 accumulator must byte-match the batch build with a placement split");
+            Assert.IsTrue(batch2.FdpViews.All(v => v.HasPlacementSplit));
+        }
+
+        /// <summary>
+        /// The split's invariants at every threshold of <paramref name="view"/>: the two halves
+        /// sum to the entrapment accepted, each half's combined estimate follows the FDRBench
+        /// formula at its own ratio, and the expectation is the combined estimator at FDP = q
+        /// solved for the entrapment count.
+        /// </summary>
+        private static void AssertPlacementSplit(ModelDiagnosticsData.FdpView view, double r, double rOnTarget, double rOnOwn)
+        {
+            Assert.IsTrue(view.HasPlacementSplit, view.Label);
+            Assert.AreEqual(rOnTarget, view.RatioOnTargetProteins, 1e-12, view.Label);
+            Assert.AreEqual(rOnOwn, view.RatioOnEntrapmentProteins, 1e-12, view.Label);
+            int n = view.Q.Length;
+            Assert.IsTrue(n > 0, view.Label);
+            foreach (var array in new Array[]
+                     {
+                         view.NTargetAccepted, view.NEntrapmentAccepted, view.ExpectedEntrapment, view.Combined,
+                         view.NEntrapmentOnTargetProteins, view.NEntrapmentOnEntrapmentProteins,
+                         view.CombinedOnTargetProteins, view.CombinedOnEntrapmentProteins
+                     })
+            {
+                Assert.AreEqual(n, array.Length, view.Label);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                string at = string.Format(@"{0} [{1}] q={2}", view.Label, i, view.Q[i]);
+                int nT = view.NTargetAccepted[i];
+                int nP = view.NEntrapmentAccepted[i];
+                int nOnTarget = view.NEntrapmentOnTargetProteins[i];
+                int nOnOwn = view.NEntrapmentOnEntrapmentProteins[i];
+                Assert.AreEqual(nP, nOnTarget + nOnOwn, at);
+                Assert.AreEqual((1.0 + 1.0 / r) * nP / (nT + nP), view.Combined[i], 1e-12, at);
+                Assert.AreEqual((1.0 + 1.0 / rOnTarget) * nOnTarget / (nT + nOnTarget), view.CombinedOnTargetProteins[i], 1e-12, at);
+                Assert.AreEqual((1.0 + 1.0 / rOnOwn) * nOnOwn / (nT + nOnOwn), view.CombinedOnEntrapmentProteins[i], 1e-12, at);
+                Assert.AreEqual(view.Q[i] * (nT + nP) * r / (1.0 + r), view.ExpectedEntrapment[i], 1e-12, at);
+            }
+        }
+
+        // The protein-group analogue: the reported groups' q swept up the target groups' q, the
+        // groups made only of entrapment proteins counted against them at the library's
+        // entrapment-protein to target-protein ratio.
+        private static void TestProteinEntrapmentView()
+        {
+            var groups = new List<KeyValuePair<bool, double>>
+            {
+                new KeyValuePair<bool, double>(false, 0.005),
+                new KeyValuePair<bool, double>(true, 0.0015),
+                new KeyValuePair<bool, double>(false, 0.001),
+                new KeyValuePair<bool, double>(true, 0.004),
+                new KeyValuePair<bool, double>(false, 0.002),
+                new KeyValuePair<bool, double>(true, 0.01),    // past every target group: never counted
+            };
+            var view = ModelDiagnosticsData.BuildProteinEntrapmentView(groups, 100, 10);
+            Assert.IsNotNull(view);
+            const double r = 0.1;
+            Assert.AreEqual(r, view.EntrapmentRatio, 1e-12);
+            Assert.AreEqual(100, view.NLibraryTargetProteins);
+            Assert.AreEqual(10, view.NLibraryEntrapmentProteins);
+            CollectionAssert.AreEqual(new[] { 0.001, 0.002, 0.005 }, view.Q);
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, view.NTargetGroups);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, view.NEntrapmentGroups);
+            for (int i = 0; i < view.Q.Length; i++)
+            {
+                int nT = view.NTargetGroups[i], nE = view.NEntrapmentGroups[i];
+                Assert.AreEqual((1.0 + 1.0 / r) * nE / (nT + nE), view.Combined[i], 1e-12);
+                Assert.AreEqual(view.Q[i] * (nT + nE) * r / (1.0 + r), view.ExpectedEntrapment[i], 1e-12);
+            }
+            Assert.AreEqual(11.0 * 2 / 5, view.Combined[2], 1e-12);
+
+            // Nothing to estimate from: no entrapment protein in the library, no target
+            // protein, or no target group to sweep.
+            Assert.IsNull(ModelDiagnosticsData.BuildProteinEntrapmentView(groups, 100, 0));
+            Assert.IsNull(ModelDiagnosticsData.BuildProteinEntrapmentView(groups, 0, 10));
+            Assert.IsNull(ModelDiagnosticsData.BuildProteinEntrapmentView(
+                groups.Where(kv => kv.Key).ToList(), 100, 10));
         }
 
         // combined = (1 + 1/r) * n_p / (n_t + n_p); lower = n_p / (r*(n_t+n_p)).

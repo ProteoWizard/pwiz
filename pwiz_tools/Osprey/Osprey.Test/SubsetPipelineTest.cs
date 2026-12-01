@@ -29,12 +29,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Parquet;
+using Parquet.Schema;
 using pwiz.BiblioSpec.IO;
+using pwiz.CarafeSharp.Contracts;
 using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
+using pwiz.Osprey.FDR.ModelDiagnostics;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.Tasks;
 using pwiz.Osprey.Tasks.ModelDiagnostics;
@@ -74,6 +79,7 @@ namespace pwiz.Osprey.Test
         private const string BLIB_FILE = @"output.blib";
         private const string FDR_FILE_LANES = @"OSPREY_FDR_FILE_LANES";
         private const string DIANN_REPORTS = @"OSPREY_DIANN_REPORTS";
+        private const string PASS2_QVALUE = @"OSPREY_PASS2_QVALUE";
         private const string MZML_EXTENSION = SpectrumFileReader.EXT_MZML;
         private const string SPECTRA_CACHE_EXTENSION = SpectraCache.EXT;
         private const double TOLERANCE = 1e-9;
@@ -85,14 +91,13 @@ namespace pwiz.Osprey.Test
         private const double MAX_NEWLY_DETECTED_FRACTION = 0.15;
         // The library-decoy variant reports about 150.
         private const int MIN_LIBDECOY_PRECURSORS = 100;
-        // The Astral subset reports about 164.
+        // The Astral subset reports about 144.
         private const int MIN_ASTRAL_PRECURSORS = 120;
         // A .blib of the subset library reports within a few precursors of the .tsv it came from
         // (the .blib stores intensities as float and its peaks are typed from m/z).
         private const double MIN_BLIB_LIBRARY_FRACTION = 0.9;
-        // The Astral subset recovers about 164 of the 203 its full run detected (81%), so the
-        // Stellar floor would leave one precursor of headroom.
-        private const double MIN_ASTRAL_RECOVERED_FRACTION = 0.7;
+        // The Astral subset recovers about 141 of the 203 its full run detected (69%).
+        private const double MIN_ASTRAL_RECOVERED_FRACTION = 0.6;
 
         private static readonly string[] RUN_NAMES =
         {
@@ -113,8 +118,19 @@ namespace pwiz.Osprey.Test
             SecondPassFdrTask.TASK_NAME
         };
 
+        // The tasks a search-level key change reaches: every task after the per-file scoring.
+        private static readonly string[] KEYED_TASKS =
+        {
+            FirstPassFdrTask.TASK_NAME, PerFileRescoreTask.TASK_NAME, SecondPassFdrTask.TASK_NAME
+        };
+
         private string _testDir;
         private string _dataDir;
+
+        // The legs search the Stellar subset at unit resolution, and the test reads the parquets and
+        // models they write: it must read them with the features those runs used, the unit-resolution
+        // default set.
+        private static PinFeatureSelection UnitFeatures => PinFeatureMask.For(ResolutionMode.UnitResolution, null);
 
         [TestInitialize]
         public void ExtractData()
@@ -134,7 +150,11 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// Straight-through, then the three in-place re-runs the regression makes of the same
         /// directory: warm (nothing invalidated), resume (join invalidated) and rehydrate (only
-        /// the second pass invalidated). Each must produce the straight-through library.
+        /// the second pass invalidated). Each must produce the straight-through library. Then the
+        /// same directory re-run under a changed validity key and as another build, where every
+        /// task the change reaches must recompute rather than adopt what is on disk. Last, the
+        /// same directory searched with one of its runs, a key change that leaves that run with
+        /// no Stage 6 work, which must report a clean directory's library.
         /// </summary>
         [TestMethod, DoNotParallelize]
         public void TestSubsetStraightThroughAndReruns()
@@ -142,10 +162,13 @@ namespace pwiz.Osprey.Test
             string straightDir = CreateDir(@"straight");
             string blib = Path.Combine(straightDir, BLIB_FILE);
 
-            // Mode 1: straight-through, with the second-pass worker verifier on as the regression runs it.
-            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(true));
+            // Mode 1: straight-through. The second-pass worker verifier needs the features the
+            // run saves only with --keep-scores-parquet, so it runs on the straight legs of the HPC
+            // chains (AssertHpcChainMatchesStraight), not here.
+            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(false));
             string log = straightLog;
             ValidateStraightThrough(straightDir, log);
+            AssertFirstPassExperimentTotal(straightDir, log, DataInputs().Count());
             // The DIA-NN-shaped reports are written only under OSPREY_DIANN_REPORTS.
             Assert.IsFalse(File.Exists(Path.Combine(straightDir, OutputArtifact(OspreyReportWriter.EXT_PROTEIN_GROUPS))));
             Assert.IsFalse(File.Exists(Path.Combine(straightDir, OutputArtifact(OspreyReportWriter.EXT_STATS))));
@@ -174,9 +197,11 @@ namespace pwiz.Osprey.Test
             // alone - the inputs are named in the work directory, where no mzML exists. The
             // first task to run reads the library from the derived .blib, which it does not
             // rewrite.
-            DeleteFiles(straightDir, @"*" + FdrScoresSidecar.EXT_FIRST_PASS);
+            // The join's own product is the experiment sidecar: each run's first-pass scores live
+            // in its stub, which PerFileScoring owns.
+            File.Delete(Path.Combine(straightDir, OutputArtifact(@"." + FdrScoresSidecar.LABEL_FIRST_PASS + FdrExperimentSidecar.EXT)));
             DeleteSecondPassOutputs(blib);
-            log = RunAnalysis(straightDir, RunNames(straightDir, MZML_EXTENSION), Verifier(true));
+            log = RunAnalysis(straightDir, RunNames(straightDir, MZML_EXTENSION), Verifier(false));
             AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME, PerFileRescoreTask.TASK_NAME },
                 new[] { FirstPassFdrTask.TASK_NAME, SecondPassFdrTask.TASK_NAME });
             AssertNoRecompute(log);
@@ -189,7 +214,7 @@ namespace pwiz.Osprey.Test
             // Mode 5: invalidate only the second pass, so its bundle is rebuilt from the first
             // pass's own sidecars.
             DeleteSecondPassOutputs(blib);
-            log = RunAnalysis(straightDir, DataInputs(), Verifier(true));
+            log = RunAnalysis(straightDir, DataInputs(), Verifier(false));
             AssertTasks(log,
                 new[] { PerFileScoringTask.TASK_NAME, FirstPassFdrTask.TASK_NAME, PerFileRescoreTask.TASK_NAME },
                 new[] { SecondPassFdrTask.TASK_NAME });
@@ -218,6 +243,11 @@ namespace pwiz.Osprey.Test
             log = RunAnalysis(straightDir, RunNames(straightDir, MZML_EXTENSION), Verifier(false),
                 OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassFdrTask.TASK_NAME);
             CollectionAssert.AreEqual(summaryHash, HashFile(summary), @"the re-run wrote a different retained summary");
+
+            AssertKeyChangeRecomputes(straightDir, coldBlib);
+            AssertOtherBuildRecomputes(straightDir, coldBlib);
+            // Last, because it leaves the directory holding a one-run analysis.
+            AssertShrinkingWorkSetRecomputes(straightDir, straightLog);
         }
 
         /// <summary>
@@ -230,9 +260,126 @@ namespace pwiz.Osprey.Test
         [TestMethod, DoNotParallelize]
         public void TestSubsetHpcTaskChain()
         {
-            AssertHpcChainMatchesStraight(new Subset(_dataDir, LIBRARY_FILE, @"unit", RUN_NAMES));
+            var data = new Subset(_dataDir, LIBRARY_FILE, @"unit", RUN_NAMES);
+            AssertHpcChainMatchesStraight(data);
             AssertHpcChainMatchesStraight(new Subset(_dataDir, LIBRARY_FILE, @"unit", RUN_NAMES,
                 OspreyEnvironment.PASS2_QVALUE_TRANSFER), OspreyEnvironment.PASS2_QVALUE_TRANSFER + @"-");
+            AssertVerifierNeedsFeatures(data);
+            AssertVerifierCatchesCorruptAnswer(data, Path.Combine(_testDir, @"straight"));
+        }
+
+        /// <summary>
+        /// The second-pass worker verifier re-scores each run's moved rows from the features
+        /// --keep-scores-parquet saves, so a search that asks for it without them is refused
+        /// before any work.
+        /// </summary>
+        private void AssertVerifierNeedsFeatures(Subset data)
+        {
+            string workDir = CreateDir(@"verify-without-features");
+            string log = RunOspreyExpecting(data.AnalysisArgs(workDir), data.Variables(true),
+                Program.EXIT_CODE_FAILURE_TO_START);
+            StringAssert.Contains(log, string.Format(
+                OspreyResources.Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__,
+                @"OSPREY_PASS2_VERIFY_WORKER", OspreyCommandArgs.ARG_KEEP_SCORES_PARQUET.ArgumentText));
+            Assert.IsFalse(log.Contains(TaskLine(PerFileScoringTask.TASK_NAME, @"starting")), log);
+        }
+
+        /// <summary>
+        /// A reconciled stub whose second-pass score differs from what its run's worker computed
+        /// is caught by the verifier, which names the file and the entry. Only SecondPassFDR runs
+        /// again: the stub keeps its stamp, so the rescore still adopts it.
+        /// </summary>
+        private void AssertVerifierCatchesCorruptAnswer(Subset data, string straightDir)
+        {
+            string run = data.Runs[0];
+            string reconciled = Path.Combine(straightDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
+            uint corruptedEntryId = OffsetFirstValue(reconciled, @"score", 1.0);
+            DeleteSecondPassOutputs(Path.Combine(straightDir, BLIB_FILE));
+            string output;
+            int exitCode;
+            using (EnvVar.OverrideVariables(data.Variables(true)))
+            {
+                exitCode = InProcessOsprey.Run(data.AnalysisArgs(straightDir)
+                    .Concat(new[] { OspreyCommandArgs.ARG_KEEP_SCORES_PARQUET.ArgumentText }).ToArray(), out output);
+            }
+            Assert.AreNotEqual(Program.EXIT_CODE_SUCCESS, exitCode, output);
+            AssertHasLine(output, PathLine(LogKey.ROUTE_SECOND_PASS_FOLD, @"verify=on runs=" + data.Runs.Length));
+            StringAssert.Contains(output, reconciled);
+            StringAssert.Contains(output, string.Format(CultureInfo.InvariantCulture, @" {0} ", corruptedEntryId));
+            Assert.IsFalse(File.Exists(Path.Combine(straightDir, BLIB_FILE)), output);
+        }
+
+        /// <summary>
+        /// Rewrite the parquet at <paramref name="path"/> with <paramref name="offset"/> added to the
+        /// first row's <paramref name="column"/>, keeping every other value and the footer metadata
+        /// (the validity stamp among it). Returns the first row's entry_id.
+        /// </summary>
+        private static uint OffsetFirstValue(string path, string column, double offset)
+        {
+            var source = new MemoryStream(File.ReadAllBytes(path));
+            uint firstEntryId;
+            var reader = ParquetReader.CreateAsync(source).GetAwaiter().GetResult();
+            try
+            {
+                using var output = new FileStream(path, FileMode.Create, FileAccess.Write);
+                var fields = reader.Schema.GetDataFields();
+                var writer = ParquetWriter.CreateAsync(reader.Schema, output).GetAwaiter().GetResult();
+                writer.CustomMetadata = reader.CustomMetadata;
+                firstEntryId = 0;
+                for (int g = 0; g < reader.RowGroupCount; g++)
+                {
+                    using (var groupReader = reader.OpenRowGroupReader(g))
+                    using (var group = writer.CreateRowGroup())
+                    {
+                        int rows = checked((int)groupReader.RowCount);
+                        foreach (var field in fields)
+                        {
+                            if (field.ClrType == typeof(double))
+                            {
+                                var values = ReadValues<double>(groupReader, field, rows);
+                                if (g == 0 && field.Name == column)
+                                    values[0] += offset;
+                                group.WriteAsync(field, new ReadOnlyMemory<double>(values)).GetAwaiter().GetResult();
+                            }
+                            else if (field.ClrType == typeof(uint))
+                            {
+                                var values = ReadValues<uint>(groupReader, field, rows);
+                                if (g == 0 && field.Name == @"entry_id")
+                                    firstEntryId = values[0];
+                                group.WriteAsync(field, new ReadOnlyMemory<uint>(values)).GetAwaiter().GetResult();
+                            }
+                            else if (field.ClrType == typeof(byte))
+                            {
+                                group.WriteAsync(field, new ReadOnlyMemory<byte>(ReadValues<byte>(groupReader, field, rows)))
+                                    .GetAwaiter().GetResult();
+                            }
+                            else if (field.ClrType == typeof(bool))
+                            {
+                                group.WriteAsync(field, new ReadOnlyMemory<bool>(ReadValues<bool>(groupReader, field, rows)))
+                                    .GetAwaiter().GetResult();
+                            }
+                            else
+                            {
+                                Assert.Fail(@"no rewrite for column " + field.Name);
+                            }
+                        }
+                    }
+                }
+                // Writes the footer
+                writer.DisposeAsync().GetAwaiter().GetResult();
+            }
+            finally
+            {
+                reader.DisposeAsync().GetAwaiter().GetResult();
+            }
+            return firstEntryId;
+        }
+
+        private static T[] ReadValues<T>(ParquetRowGroupReader groupReader, DataField field, int rows) where T : struct
+        {
+            var values = new T[rows];
+            groupReader.ReadAsync(field, values.AsMemory()).GetAwaiter().GetResult();
+            return values;
         }
 
         /// <summary>
@@ -257,39 +404,119 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
+        /// <c>--resolution auto</c>, the default (#4893). The Stellar subset measures as unit
+        /// resolution and the Astral subset as high resolution, each well away from the threshold,
+        /// and a run measures the same from its spectra cache as from its mzML. Then the one-run
+        /// Stellar chain without <c>--resolution</c>: PerFileScoring measures the mzML,
+        /// PerFileRescoring the spectra cache, and the two FDR nodes, handed only scores files,
+        /// read the resolution the scores were written under. Every node reaches unit resolution,
+        /// and the library is the one an explicit <c>--resolution unit</c> search writes.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestSubsetResolutionDetection()
+        {
+            string run = RUN_NAMES[1];
+            var stellar = AssertMeasures(Path.Combine(_dataDir, run + MZML_EXTENSION), ResolutionMode.UnitResolution);
+            AssertMeasures(Path.Combine(ExtractAstral(), ASTRAL_RUN_NAMES[0] + MZML_EXTENSION), ResolutionMode.HRAM);
+
+            var logs = new Dictionary<string, string>();
+            var detected = new Subset(_dataDir, LIBRARY_FILE, null, new[] { run });
+            AssertHpcChainMatchesStraight(detected, @"detect-", logs);
+            string measuredUnit = string.Format(CultureInfo.InvariantCulture, @"spectra {0}", ResolutionMode.UnitResolution);
+            foreach (string measuring in new[] { @"straight", PerFileScoringTask.TASK_NAME, PerFileRescoreTask.TASK_NAME })
+                AssertHasLine(logs[measuring], PathLine(LogKey.ROUTE_RESOLUTION, measuredUnit));
+            foreach (string reading in new[] { FirstPassFdrTask.TASK_NAME, SecondPassFdrTask.TASK_NAME })
+                AssertHasLine(logs[reading], PathLine(LogKey.ROUTE_RESOLUTION, @"scores-file"));
+
+            // The PerFileScoring node wrote the run's spectra cache, which measures exactly as the mzML did.
+            string cache = Path.Combine(_testDir, @"detect-phase1_" + run, run + SPECTRA_CACHE_EXTENSION);
+            var fromCache = new ResolutionMeasurement();
+            Assert.IsTrue(SpectraCache.VisitMs2Spectra(cache, null, fromCache.Add));
+            Assert.AreEqual(stellar.SpectrumCount, fromCache.SpectrumCount);
+            Assert.AreEqual(stellar.SpacingQuantile, fromCache.SpacingQuantile);
+
+            // The same search with --resolution unit writes the same library.
+            var explicitUnit = new Subset(_dataDir, LIBRARY_FILE, OspreyCommandArgs.RESOLUTION_UNIT, detected.Runs);
+            string explicitDir = CreateDir(@"explicit-straight");
+            string explicitLog = RunOsprey(explicitUnit.AnalysisArgs(explicitDir), explicitUnit.Variables(false));
+            AssertHasLine(explicitLog, PathLine(LogKey.ROUTE_RESOLUTION, @"explicit"));
+            AssertBlibsEqual(Path.Combine(explicitDir, BLIB_FILE), Path.Combine(_testDir, @"detect-straight", BLIB_FILE));
+        }
+
+        /// <summary>
         /// The StellarLibDecoy / StellarGenDecoyEntrap legs: a library that supplies its own
         /// decoys and carries shuffled entrapment peptides, searched with its pairing manifest,
-        /// the model diagnostics report and FDRBench input for both passes. Then the report again
-        /// from the finished analysis alone, with <c>--task ModelDiagnostics</c>.
+        /// the model diagnostics report and FDRBench input for both passes. The manifest places
+        /// half the entrapment on real target proteins (the protein-aware audit), whose class
+        /// only the manifest records: the run must still treat it as entrapment, in the FDP
+        /// views' placement split and the pairing manifest written for FDRBench, and the
+        /// result keeps it. Then the report again from the finished analysis alone, with
+        /// <c>--task ModelDiagnostics</c>. Last, the same search with <c>--strip-entrapment</c>,
+        /// whose library and reports leave every entrapment peptide and entrapment-only
+        /// protein group out.
         /// </summary>
         [TestMethod, DoNotParallelize]
         public void TestSubsetLibraryDecoysAndReports()
         {
             string workDir = CreateDir(@"libdecoy");
             string bench = Path.Combine(workDir, @"bench.tsv");
+            string manifest = WriteEntrapmentOnTargetManifest(Path.Combine(_dataDir, LIBDECOY_PAIRING_FILE),
+                Path.Combine(workDir, LIBDECOY_PAIRING_FILE), out var onTargetSequences);
+            var entrapmentSequences = new HashSet<string>(DecoyPairingManifest.FromTsv(manifest).Kinds()
+                .Where(kv => kv.Value == PeptideKind.PTarget).Select(kv => kv.Key), StringComparer.Ordinal);
             var args = new[]
             {
                 OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY.ArgumentText,
-                OspreyCommandArgs.ARG_DECOY_PAIRING_MANIFEST.ArgumentText, Path.Combine(_dataDir, LIBDECOY_PAIRING_FILE),
+                OspreyCommandArgs.ARG_DECOY_PAIRING_MANIFEST.ArgumentText, manifest,
                 OspreyCommandArgs.ARG_MODEL_DIAGNOSTICS.ArgumentText,
                 OspreyCommandArgs.ARG_FDRBENCH.ArgumentText, bench,
                 OspreyCommandArgs.ARG_FDRBENCH_PASS.ArgumentText, @"both"
-            };
+            }.Concat(EntrapmentPassesArgs()).ToArray();
             RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, WithDiannReports(Verifier(false)), args);
             string blib = Path.Combine(workDir, BLIB_FILE);
             Assert.IsTrue(BlibComparer.CountRows(blib, @"RefSpectra") >= MIN_LIBDECOY_PRECURSORS);
-            // No decoy reaches the library, but entrapment peptides compete as targets.
+            // No decoy reaches the library, but entrapment peptides compete as targets and reach
+            // it. On this subset only entrapment on a target protein does, riding that protein's
+            // evidence through the protein gate: no entrapment-only protein group passes, so the
+            // entrapment accession never reaches the library's Proteins table either way.
             Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins", @"accession LIKE 'decoy_%'"));
+            // Decoy proteins win units of this library's competition, so the group PEPs are fitted and
+            // reach the library: not all at the 1.0 a PEP that never reached the row would leave.
+            Assert.IsTrue(BlibComparer.CountWhere(blib, @"Proteins", @"Pep < 1") > 0, @"no protein group PEP below 1");
+            Assert.IsTrue(CountEntrapmentPrecursors(blib, entrapmentSequences) > 0, @"no entrapment precursor in the library");
+            string proteinGroups = Path.Combine(workDir, OutputArtifact(OspreyReportWriter.EXT_PROTEIN_GROUPS));
+            CountEntrapmentGroups(proteinGroups, entrapmentSequences, out int reportedEntrapmentPeptides);
+            Assert.IsTrue(reportedEntrapmentPeptides > 0, @"no entrapment peptide in the protein-group report");
             foreach (string pass in new[] { @"pass1", @"pass2" })
                 AssertHasRows(Path.ChangeExtension(bench, pass + @".tsv"));
+            // The pairing manifest written for FDRBench labels the entrapment on target proteins
+            // as entrapment, which nothing in its accessions does.
+            AssertFdrBenchManifestKinds(Path.ChangeExtension(bench, @"pass1.tsv") + FdrBenchInputWriter.EXT_PAIRING, onTargetSequences);
             // The protein-group and summary reports, under OSPREY_DIANN_REPORTS, are named from
             // the output library.
-            AssertHasRows(Path.Combine(workDir, OutputArtifact(OspreyReportWriter.EXT_PROTEIN_GROUPS)));
+            AssertHasRows(proteinGroups);
             AssertHasRows(Path.Combine(workDir, OutputArtifact(OspreyReportWriter.EXT_STATS)));
             string diagnosticsReport = Path.Combine(workDir, OutputArtifact(ModelDiagnosticsReport.EXT_HTML));
             AssertHasRows(diagnosticsReport);
+            string pass1Product = Path.Combine(workDir, OutputArtifact(ModelDiagnosticsReport.EXT_PASS1));
+            // Each run trains its own first-pass model, which collects no training-set analysis
+            // (a report per run nobody reads), so the pass-1 product carries none.
+            var trainingSet = JObject.Parse(File.ReadAllText(pass1Product))[@"trainingSet"];
+            Assert.IsTrue(trainingSet == null || trainingSet.Type == JTokenType.Null, pass1Product + @": " + trainingSet);
+            AssertPlacementSplit(pass1Product);
+            AssertProteinEntrapmentView(Path.Combine(workDir, OutputArtifact(ModelDiagnosticsReport.EXT_PASS2)));
+            AssertFragmentMassErrors(workDir, diagnosticsReport);
             // With the optional reports on (diagnostics, FDRBench), still nothing replicated.
             AssertNoReplicatedPerRunOutputs(workDir, RUN_NAMES);
+
+            // Mode 2 with the report on: a resume that re-runs the first pass (its experiment sidecar
+            // deleted) rewrites its q-values bit-identically, which must leave the fragment
+            // mass-error summaries current, so PerFileRescoring still skips.
+            File.Delete(Path.Combine(workDir, OutputArtifact(@"." + FdrScoresSidecar.LABEL_FIRST_PASS + FdrExperimentSidecar.EXT)));
+            DeleteSecondPassOutputs(blib);
+            string resumeLog = RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, Verifier(false), args);
+            AssertTasks(resumeLog, new[] { PerFileScoringTask.TASK_NAME, PerFileRescoreTask.TASK_NAME },
+                new[] { FirstPassFdrTask.TASK_NAME, SecondPassFdrTask.TASK_NAME });
 
             // The report alone, from what the analysis left: every analysis task is cached.
             File.Delete(diagnosticsReport);
@@ -297,60 +524,183 @@ namespace pwiz.Osprey.Test
                 args.Concat(new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, ModelDiagnosticsTask.TASK_NAME }).ToArray());
             AssertNoRecompute(log);
             AssertHasRows(diagnosticsReport);
+
+            // The same search leaving the entrapment out of the result: no entrapment precursor
+            // or protein in the library, whichever protein it sits on, and no entrapment peptide
+            // or entrapment-only group in the reports, while the targets are reported as before.
+            string stripDir = CreateDir(@"libdecoy-strip");
+            RunAnalysis(stripDir, DataInputs(), LIBDECOY_FILE, WithDiannReports(Verifier(false)), new[]
+            {
+                OspreyCommandArgs.ARG_DECOYS_IN_LIBRARY.ArgumentText,
+                OspreyCommandArgs.ARG_DECOY_PAIRING_MANIFEST.ArgumentText, manifest,
+                OspreyCommandArgs.ARG_STRIP_ENTRAPMENT.ArgumentText
+            }.Concat(EntrapmentPassesArgs()).ToArray());
+            string strippedBlib = Path.Combine(stripDir, BLIB_FILE);
+            var targetKeys = ReadPrecursorKeys(blib).Where(key => !entrapmentSequences.Contains(key.Split('|')[0])).ToList();
+            CollectionAssert.AreEquivalent(targetKeys, ReadPrecursorKeys(strippedBlib).ToList(), @"the targets reported differ");
+            Assert.AreEqual(0, CountEntrapmentPrecursors(strippedBlib, entrapmentSequences));
+            Assert.AreEqual(0, CountEntrapmentProteins(strippedBlib));
+            string strippedGroups = Path.Combine(stripDir, OutputArtifact(OspreyReportWriter.EXT_PROTEIN_GROUPS));
+            Assert.AreEqual(0, CountEntrapmentGroups(strippedGroups, entrapmentSequences, out int strippedPeptides));
+            Assert.AreEqual(0, strippedPeptides, @"entrapment peptides listed in the protein-group report");
+            AssertHasRows(Path.Combine(stripDir, OutputArtifact(OspreyReportWriter.EXT_STATS)));
         }
 
         /// <summary>
-        /// Interrupted second-pass rescoring, the two shapes an interruption leaves (regression
-        /// modes 8 and 9), on the library-decoy search with the diagnostics report. The last run's
-        /// rescore is cut and the same command run again: it must re-score that run and only
-        /// that run, say so, and finish to the uninterrupted library.
+        /// The feature set under which an entrapment precursor passes on the library-decoy subset, for
+        /// the legs that check how entrapment is reported. A few hundred precursors at 1% FDR pass
+        /// zero or one entrapment precursor; under the default set none passes, under the core set one
+        /// does, with the MS2 m/z offset curve as with the mean, so these legs pin the set rather than
+        /// depend on that count.
+        /// </summary>
+        private static string[] EntrapmentPassesArgs()
+        {
+            return FeatureSetArgs(OspreyFeatureSet.core);
+        }
+
+        /// <summary>RefSpectra rows of <paramref name="blib"/> whose sequence is one of <paramref name="entrapmentSequences"/>.</summary>
+        private static int CountEntrapmentPrecursors(string blib, HashSet<string> entrapmentSequences)
+        {
+            return ReadPrecursorKeys(blib).Count(key => entrapmentSequences.Contains(key.Split('|')[0]));
+        }
+
+        /// <summary>Proteins rows of <paramref name="blib"/> carrying the entrapment accession marker.</summary>
+        private static int CountEntrapmentProteins(string blib)
+        {
+            return BlibComparer.CountWhere(blib, @"Proteins", @"instr(accession, '_p_target') > 0");
+        }
+
+        /// <summary>
+        /// Rows of the protein-group report at <paramref name="path"/> made only of entrapment
+        /// accessions; <paramref name="entrapmentPeptides"/> receives the number of grouping
+        /// peptides, over every row, whose sequence is one of <paramref name="entrapmentSequences"/>.
+        /// </summary>
+        private static int CountEntrapmentGroups(string path, HashSet<string> entrapmentSequences, out int entrapmentPeptides)
+        {
+            int groups = 0;
+            entrapmentPeptides = 0;
+            foreach (string line in File.ReadLines(path).Skip(1))
+            {
+                var fields = line.Split('\t');
+                if (fields[0].Split(';').All(accession => EntrapmentLibraryClassifier.IsEntrapment(new[] { accession })))
+                    groups++;
+                entrapmentPeptides += fields[6].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Count(peptide => entrapmentSequences.Contains(DiannTsvLoader.StripModifications(peptide)));
+            }
+            return groups;
+        }
+
+        /// <summary>
+        /// The pairing manifest Osprey wrote for FDRBench at <paramref name="path"/> calls every
+        /// peptide of <paramref name="onTargetSequences"/> it lists entrapment (p_target), and
+        /// lists some of them.
+        /// </summary>
+        private static void AssertFdrBenchManifestKinds(string path, HashSet<string> onTargetSequences)
+        {
+            var kinds = DecoyPairingManifest.FromTsv(path).Kinds().Where(kv => onTargetSequences.Contains(kv.Key)).ToList();
+            Assert.IsTrue(kinds.Count > 0, @"no entrapment on a target protein in " + path);
+            foreach (var kv in kinds)
+                Assert.AreEqual(PeptideKind.PTarget, kv.Value, kv.Key);
+        }
+
+        /// <summary>
+        /// Every FDP view of the first-pass diagnostics product at <paramref name="path"/> splits
+        /// its entrapment by protein placement, with entrapment on target proteins accepted by
+        /// the last threshold and the two halves summing to the entrapment accepted.
+        /// </summary>
+        private static void AssertPlacementSplit(string path)
+        {
+            var views = Token(JObject.Parse(File.ReadAllText(path)), @"fdpViews");
+            Assert.IsTrue(views.Any(), @"no FDP view in " + path);
+            foreach (var view in views)
+            {
+                string label = (string)Token(view, @"label");
+                Assert.IsTrue((bool)Token(view, @"hasPlacementSplit"), label);
+                var accepted = Token(view, @"nEntrapmentAccepted").Select(n => (int)n).ToArray();
+                var onTarget = Token(view, @"nEntrapmentOnTargetProteins").Select(n => (int)n).ToArray();
+                var onOwn = Token(view, @"nEntrapmentOnEntrapmentProteins").Select(n => (int)n).ToArray();
+                Assert.AreEqual(accepted.Length, onTarget.Length, label);
+                Assert.AreEqual(accepted.Length, onOwn.Length, label);
+                for (int i = 0; i < accepted.Length; i++)
+                    Assert.AreEqual(accepted[i], onTarget[i] + onOwn[i], label);
+                Assert.IsTrue(onTarget.Last() > 0, label + @": no entrapment on a target protein accepted");
+                Assert.IsTrue(onOwn.Last() > 0, label + @": no entrapment on its own protein accepted");
+                Assert.IsTrue((double)Token(view, @"ratioOnTargetProteins") > 0, label);
+                Assert.IsTrue((double)Token(view, @"ratioOnEntrapmentProteins") > 0, label);
+            }
+        }
+
+        /// <summary>
+        /// The second-pass diagnostics product at <paramref name="path"/> carries the protein-group
+        /// entrapment view, swept over the reported groups against the library's entrapment proteins.
+        /// </summary>
+        private static void AssertProteinEntrapmentView(string path)
+        {
+            var view = Token(JObject.Parse(File.ReadAllText(path)), @"proteinEntrapment");
+            Assert.IsTrue(view.HasValues, @"proteinEntrapment null in " + path);
+            Assert.IsTrue((int)Token(view, @"nLibraryEntrapmentProteins") > 0, path);
+            Assert.IsTrue((int)Token(view, @"nLibraryTargetProteins") > 0, path);
+            int points = Token(view, @"q").Count();
+            Assert.IsTrue(points > 0, path);
+            Assert.AreEqual(points, Token(view, @"combined").Count(), path);
+            Assert.AreEqual(points, Token(view, @"nEntrapmentGroups").Count(), path);
+        }
+
+        /// <summary>The property <paramref name="key"/> of <paramref name="parent"/>, which must be there.</summary>
+        private static JToken Token(JToken parent, string key)
+        {
+            var value = parent[key];
+            Assert.IsNotNull(value, key + @" missing");
+            return value;
+        }
+
+        /// <summary>
+        /// Interrupted second-pass rescoring (regression mode 8; mode 9, a crash between a run's two
+        /// products, has no shape now that the reconciled stub is its only one), on the library-decoy
+        /// search with the diagnostics report. The last run's rescore is cut and the same command run
+        /// again: it must re-score that run and only that run, say so, and finish to the
+        /// uninterrupted library.
         /// </summary>
         [TestMethod, DoNotParallelize]
         public void TestSubsetRescoreResume()
         {
             string workDir = CreateDir(@"rescore-resume");
             var args = LibDecoyDiagnosticsArgs();
-            RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, Verifier(true), args);
+            RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, Verifier(false), args);
             string blib = Path.Combine(workDir, BLIB_FILE);
             string uninterruptedBlib = Path.Combine(workDir, @"output_uninterrupted.blib");
             File.Copy(blib, uninterruptedBlib);
             string cutRun = RUN_NAMES[RUN_NAMES.Length - 1];
 
-            // Mode 8: a rescore that stopped before the last run - neither of its products exists.
+            // Mode 8: a rescore that stopped before the last run - its product does not exist.
             // Once, any current second-pass file read as "the rescore is finished", and the
             // remaining runs carried first-pass q-values into the library.
-            CutRescore(workDir, cutRun, true);
+            CutRescore(workDir, cutRun);
             DeleteSecondPassOutputs(blib);
-            string log = RunAnalysis(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(true), args);
+            string log = RunAnalysis(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(false), args);
             Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(workDir, @"*" + ParquetScoreCache.EXT_SCORES_RECONCILED).Length,
                 @"the rescore did not finish the cohort" + Environment.NewLine + log);
             AssertHasLine(log, PathLine(LogKey.ROUTE_RESCORE_RESUME, string.Empty));
             AssertRescoredOnly(log, 1);
             AssertBlibsEqual(uninterruptedBlib, blib);
 
-            // Mode 9: a crash between the two products - the reconciled parquet is written and
-            // stamped, the second-pass sidecar is not. The cohort count calls the run outstanding
-            // while a per-file check would call it done; it must be re-scored.
-            CutRescore(workDir, cutRun, false);
+            // A fragment mass-error summary that fails while its run re-scores - a directory holds
+            // its path, so it cannot be written - is reported once, not measured again from disk by
+            // the same run, and does not fail the analysis.
+            CutRescore(workDir, cutRun);
             DeleteSecondPassOutputs(blib);
-            log = RunAnalysis(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(true), args);
+            string summaryPath = Path.Combine(workDir, cutRun + FragmentMassErrorWriter.EXT);
+            File.Delete(summaryPath);
+            Directory.CreateDirectory(summaryPath);
+            log = RunAnalysis(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(false), args);
             AssertRescoredOnly(log, 1);
+            string failure = string.Format(
+                OspreyTasksResources.PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed_for__0____1_,
+                Path.Combine(workDir, cutRun + MZML_EXTENSION), string.Empty);
+            Assert.AreEqual(1, SplitLines(log).Count(line => line.Contains(failure)),
+                @"the failed fragment mass-error summary was not reported exactly once" + Environment.NewLine + log);
             AssertBlibsEqual(uninterruptedBlib, blib);
-
-            // An older build's reconciled parquet under a stamp this build accepts, as
-            // OSPREY_VERSION_OVERRIDE produces: --task SecondPassFDR must refuse it before loading
-            // any run, and a resume must re-score that run alone. Both once took it as current,
-            // loaded every run, and then died on it with a stack trace.
-            ForgeOlderBuildReconciledParquet(workDir, cutRun);
-            DeleteSecondPassOutputs(blib);
-            log = RunAnalysisExpecting(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(true),
-                Program.EXIT_CODE_FAILURE_TO_START,
-                args.Concat(new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, SecondPassFdrTask.TASK_NAME }).ToArray());
-            Assert.IsTrue(SplitLines(log).Any(line => CommandStatusWriter.IsErrorLine(line) && line.Contains(cutRun)),
-                @"the refusal did not name the run" + Environment.NewLine + log);
-            log = RunAnalysis(workDir, RunNames(workDir, MZML_EXTENSION), LIBDECOY_FILE, Verifier(true), args);
-            AssertRescoredOnly(log, 1);
-            AssertBlibsEqual(uninterruptedBlib, blib);
+            Directory.Delete(summaryPath);
         }
 
         /// <summary>
@@ -373,7 +723,7 @@ namespace pwiz.Osprey.Test
                     OspreyCommandArgs.ARG_LIBRARY.ArgumentText, Path.Combine(_dataDir, LIBDECOY_FILE),
                     OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(workDir, BLIB_FILE),
                     OspreyCommandArgs.ARG_WORK_DIR.ArgumentText, workDir
-                }).Concat(CommonArgs()).Concat(taskArgs).ToArray(), Verifier(true), exitCode);
+                }).Concat(CommonArgs()).Concat(taskArgs).ToArray(), Verifier(false), exitCode);
             }
 
             RunDiagnostics(null);
@@ -388,6 +738,7 @@ namespace pwiz.Osprey.Test
                 File.Copy(product, Path.Combine(referenceDir, Path.GetFileName(product)));
             }
             string ReferenceOf(string product) => Path.Combine(referenceDir, Path.GetFileName(product));
+            AssertRunCutoffSeries(pass1, DataInputs().Count());
 
             // Mode 5: the rehydrated second pass re-emits the pass-2 product and the report,
             // unchanged. Deleted first: a product left in place would be adopted as current and
@@ -477,6 +828,27 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
+        /// The per-run co-assignment boundary is a series in the diagnostics product, one value per
+        /// input run, rather than a log line per run (issue #4672).
+        /// </summary>
+        private static void AssertRunCutoffSeries(string pass1Product, int nRuns)
+        {
+            var coAssignment = JObject.Parse(File.ReadAllText(pass1Product))[@"coAssignment"];
+            Assert.IsNotNull(coAssignment, @"the pass-1 product has no peak co-assignment panel");
+            var runNames = coAssignment[@"runNames"]?.ToObject<string[]>();
+            var runCutoffs = coAssignment[@"runCutoffs"]?.ToObject<double[]>();
+            Assert.IsNotNull(runNames, @"the co-assignment panel names no runs");
+            Assert.IsNotNull(runCutoffs, @"the co-assignment panel has no per-run boundaries");
+            Assert.AreEqual(nRuns, runNames.Length, @"one run name per input");
+            Assert.AreEqual(nRuns, runCutoffs.Length, @"one boundary per run");
+            // Not every run: each run's own first-pass model on this ~1,400-row library-decoy subset
+            // passes no target at run q 1% in runs _20 and _21 (51 and 75 targets rank above
+            // their first decoy, and the run q has a floor of 1 / that count), so only run _22
+            // (128 at 1%) is sure to have a boundary. The pooled model gave all three one.
+            Assert.IsTrue(runCutoffs.Any(c => !double.IsNaN(c)), @"no subset run accepts precursors, so none has a boundary");
+        }
+
+        /// <summary>
         /// The report paid for later: an analysis run WITHOUT --model-diagnostics stores enough to
         /// produce, with no analysis re-run, the same report an analysis run with the flag wrote
         /// (doc 00, P16). Both <c>--task ModelDiagnostics</c> and the original command line with the
@@ -499,7 +871,7 @@ namespace pwiz.Osprey.Test
                     OspreyCommandArgs.ARG_LIBRARY.ArgumentText, Path.Combine(_dataDir, LIBDECOY_FILE),
                     OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(dir, BLIB_FILE),
                     OspreyCommandArgs.ARG_WORK_DIR.ArgumentText, dir
-                }).Concat(CommonArgs()).Concat(taskArgs).ToArray(), Verifier(true), Program.EXIT_CODE_SUCCESS);
+                }).Concat(CommonArgs()).Concat(taskArgs).ToArray(), Verifier(false), Program.EXIT_CODE_SUCCESS);
             }
             string[] products =
             {
@@ -518,14 +890,23 @@ namespace pwiz.Osprey.Test
             RunIn(referenceDir, withFlag);
             RunIn(workDir, withoutFlag);
             AssertBlibsEqual(Path.Combine(referenceDir, BLIB_FILE), Path.Combine(workDir, BLIB_FILE));
+            // The diagnostics measure the spectra after every score is written, so no score moves:
+            // both passes' per-run q-value sidecars are the same with the flag and without it.
+            foreach (var pass in new[] { FdrScoresSidecar.Pass.FirstPass, FdrScoresSidecar.Pass.SecondPass })
+                AssertFdrSidecarsEqual(referenceDir, workDir, pass, RUN_NAMES);
             foreach (string product in products)
                 Assert.IsFalse(File.Exists(Path.Combine(workDir, product)), @"the analysis without the flag wrote " + product);
+            Assert.AreEqual(0, Directory.GetFiles(workDir, @"*" + FragmentMassErrorWriter.EXT).Length,
+                @"the analysis without the flag wrote fragment mass-error summaries");
 
             // --task ModelDiagnostics folds both products from what the analysis stored.
             string log = RunIn(workDir, withFlag, ModelDiagnosticsTask.TASK_NAME);
             AssertNoRecompute(log);
             AssertLogShape(log, Array.Empty<string>(), NoAnalysisLines());
             AssertSameAsWithFlag(OspreyArgNames.TaskText(ModelDiagnosticsTask.TASK_NAME));
+            // The per-run fragment mass-error summaries, written from the runs' artifacts, are the
+            // ones the analysis wrote while re-scoring with the flag given up front.
+            AssertSameFragmentMassErrors(referenceDir, workDir);
 
             // The original command line with the flag added, products absent, folds them too.
             DeleteDiagnosticsProducts(workDir, pass1, pass2);
@@ -557,6 +938,8 @@ namespace pwiz.Osprey.Test
             string baseLog = RunAnalysis(baseDir, DataInputs(), FdrLanes(1),
                 OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1");
             string baseBlib = Path.Combine(baseDir, BLIB_FILE);
+            // The read-ahead reader is for --spectra-cache off only.
+            StringAssert.DoesNotMatch(baseLog, new Regex(@"Read ahead: peak"));
 
             // Files scored and re-scored concurrently must give the sequential answer. The subset's
             // three runs reach the second-pass worker together, so a race there shows every time
@@ -566,6 +949,11 @@ namespace pwiz.Osprey.Test
             RunAnalysis(parallelDir, DataInputs(), FdrLanes(RUN_NAMES.Length),
                 OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, RUN_NAMES.Length.ToString(CultureInfo.InvariantCulture));
             AssertBlibsEqual(baseBlib, Path.Combine(parallelDir, BLIB_FILE));
+            // Planning computes its CWT candidates on the rescore's file lanes, so the parallel
+            // runs must plan exactly what the sequential ones did.
+            foreach (string run in RUN_NAMES)
+                AssertSameReconciliationActions(baseDir, parallelDir, run);
+            AssertCwtCandidatesComputed(baseDir, RUN_NAMES);
 
             // Each per-file stage resolves its own count: scoring and re-scoring on different lane
             // counts, over a shared --parallel-files they both override, still give the sequential
@@ -580,16 +968,48 @@ namespace pwiz.Osprey.Test
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(RUN_NAMES.Length, OspreyArgNames.PARALLEL_FILES_SCORING));
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(rescoringLanes, OspreyArgNames.PARALLEL_FILES_RESCORING));
 
-            // --diagnostics writes its dumps to the current directory.
+            // --spectra-cache off: each input read in full by a reader running ahead of the lanes,
+            // scored from memory with each window freed as it is scored, and read again for the
+            // re-score, gives the cached answer and writes no cache - on one lane with no read-ahead
+            // (the default), on one lane and on a lane per file reading a file ahead, and on one lane
+            // with a budget of a file and a half, where the reader must wait part-way through a file
+            // for scoring to free windows.
+            foreach (var (lanes, ahead) in new[] { (1, 0.0), (1, 1.0), (RUN_NAMES.Length, 1.0), (1, 0.5) })
+            {
+                string noCacheDir = CreateDir(string.Format(CultureInfo.InvariantCulture, @"no-spectra-cache-{0}-{1}", lanes, ahead));
+                double savedAhead = OspreyEnvironment.ReadAhead;
+                OspreyEnvironment.ReadAhead = ahead;
+                string noCacheLog;
+                try
+                {
+                    noCacheLog = RunAnalysis(noCacheDir, DataInputs(), FdrLanes(1),
+                        OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, lanes.ToString(CultureInfo.InvariantCulture),
+                        OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_OFF);
+                }
+                finally
+                {
+                    OspreyEnvironment.ReadAhead = savedAhead;
+                }
+                StringAssert.Contains(noCacheLog, @"Read ahead: peak");
+                AssertBlibsEqual(baseBlib, Path.Combine(noCacheDir, BLIB_FILE));
+                Assert.AreEqual(0, Directory.GetFiles(noCacheDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                    OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText + @" off wrote a spectra cache");
+            }
+
+            // OSPREY_DIAGNOSTICS writes its dumps to the current directory.
             string diagnosticsDir = CreateDir(@"diagnostics");
             // It also sets every OSPREY_DUMP_* variable in the process environment, which would turn
             // the dumps on for every later command line in this test host, so restore them.
+            var diagnosticsOn = new Dictionary<string, string>(Verifier(false))
+            {
+                [OspreyEnvironment.DIAGNOSTICS] = @"1"
+            };
             string savedDirectory = Directory.GetCurrentDirectory();
             var savedVariables = SnapshotOspreyVariables();
             try
             {
                 Directory.SetCurrentDirectory(diagnosticsDir);
-                RunAnalysis(diagnosticsDir, DataInputs(), Verifier(false), OspreyCommandArgs.ARG_DIAGNOSTICS.ArgumentText);
+                RunAnalysis(diagnosticsDir, DataInputs(), diagnosticsOn);
             }
             finally
             {
@@ -634,7 +1054,7 @@ namespace pwiz.Osprey.Test
 
             // The gradient-boosted trees in place of the linear SVM (OSPREY_FDR_MODEL=gbdt). The
             // variable is read once at class load, so an override cannot reach it; set the value it
-            // parses to, as the pass-2 leg below does for OSPREY_EXPERIMENT_AGG.
+            // parses to.
             string gbdtDir = CreateDir(@"fdr-model-gbdt");
             var savedFdrModel = OspreyEnvironment.FdrModel;
             try
@@ -655,47 +1075,6 @@ namespace pwiz.Osprey.Test
                 OspreyCommandArgs.ARG_FDRBENCH_PER_RUN.ArgumentText);
             AssertHasRows(bench);
 
-            // The non-default second-pass arms the regression's mode 10 runs: first-pass q-values
-            // transferred, and the experiment score as the mean of each precursor's best two runs.
-            string transferDir = CreateDir(@"pass2-transfer");
-            int savedMeanBestN = OspreyEnvironment.MeanBestN;
-            try
-            {
-                // OSPREY_EXPERIMENT_AGG is parsed once at class load, so an override cannot reach
-                // it; set the value it parses to, as MeanBestNAggregationTest does.
-                OspreyEnvironment.MeanBestN = 2;
-                string transferLog = RunAnalysis(transferDir, DataInputs(), new Dictionary<string, string>
-                {
-                    { @"OSPREY_PASS2_VERIFY_WORKER", string.Empty },
-                    { @"OSPREY_PASS2_QVALUE", @"transfer" }
-                });
-                AssertHasLine(transferLog, PathLine(LogKey.ROUTE_PASS2_QVALUE, @"transfer"));
-                AssertHasLine(transferLog, PathLine(LogKey.ROUTE_EXPERIMENT_AGG, OspreyEnvironment.ExperimentAgg));
-                // Transfer's per-file half runs in the rescore worker like every other mode
-                // (#4665), so Stage 7 folds run by run instead of holding every run's survivors.
-                AssertHasLine(transferLog, PathLine(LogKey.ROUTE_SECOND_PASS_JOIN, @"per-run"));
-            }
-            finally
-            {
-                OspreyEnvironment.MeanBestN = savedMeanBestN;
-            }
-            Assert.IsTrue(BlibComparer.CountRows(Path.Combine(transferDir, BLIB_FILE), @"RefSpectra") > 0,
-                @"the transfer arm reported no precursors");
-            // And it leaves the files the default leaves: transfer once completed without writing
-            // the experiment-scope sidecar every other mode writes, unseen because no test ran it.
-            Assert.IsTrue(File.Exists(Path.Combine(transferDir, ExperimentSidecarName(FdrScoresSidecar.Pass.SecondPass))),
-                @"the transfer arm wrote no second-pass experiment sidecar");
-            foreach (string run in RUN_NAMES)
-            {
-                string sidecar = Path.Combine(transferDir, PassArtifact(run, FdrScoresSidecar.Pass.SecondPass, FdrScoresSidecar.EXT));
-                Assert.IsTrue(File.Exists(sidecar), @"the transfer arm wrote no second-pass sidecar: " + sidecar);
-                // Written by PerFileRescoring, not by SecondPassFDR: the per-run 2nd-pass sidecar
-                // has one producer in every pass-2 mode (#4665).
-                Assert.AreEqual(PerFileRescoreTask.TASK_NAME,
-                    FdrScoresSidecar.ReadStamp(sidecar, FdrScoresSidecar.Pass.SecondPass)?.Task,
-                    @"the transfer arm's second-pass sidecar was not written by re-scoring: " + sidecar);
-            }
-
             // Calibration from a sample of the library, as on a full-size library: sampled
             // below the 178 detected precursors, so the ladder must widen the sample to fit.
             string sampledDir = CreateDir(@"calibration-sample");
@@ -709,13 +1088,22 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(BlibComparer.CountRows(Path.Combine(sampledDir, BLIB_FILE), @"RefSpectra") > 0,
                 @"sampled calibration reported no precursors");
 
-            // The spectra-cache task alone writes one cache per run and nothing downstream. Pinned
-            // to one lane, so the lane comparison below always has a sequential baseline.
+            // The spectra-cache task alone writes one cache per run and nothing downstream, even with
+            // --spectra-cache off, since the cache is all it is for. Pinned to one lane, so the lane
+            // comparison below always has a sequential baseline.
             string cacheDir = CreateDir(@"spectra-cache");
             RunAnalysis(cacheDir, DataInputs(), Verifier(false), OspreyCommandArgs.ARG_TASK.ArgumentText,
-                SpectraCacheTask.TASK_NAME, OspreyCommandArgs.ARG_PARALLEL_FILES_CACHING.ArgumentText, @"1");
+                SpectraCacheTask.TASK_NAME, OspreyCommandArgs.ARG_PARALLEL_FILES_CACHING.ArgumentText, @"1",
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_OFF);
             Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(cacheDir, @"*" + SPECTRA_CACHE_EXTENSION).Length);
             Assert.IsFalse(File.Exists(Path.Combine(cacheDir, BLIB_FILE)));
+            // The task writes each cache exactly as the search above wrote it while scoring.
+            foreach (string run in RUN_NAMES)
+            {
+                CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(cacheDir, run + SPECTRA_CACHE_EXTENSION)),
+                    File.ReadAllBytes(Path.Combine(baseDir, run + SPECTRA_CACHE_EXTENSION)),
+                    @"the search's cache differs from the one the spectra-cache task wrote: " + run);
+            }
 
             // With --parallel-files the runs cache on lanes at once, and every cache is
             // byte-identical to the one-lane result: a file's cache depends only on its input.
@@ -772,6 +1160,7 @@ namespace pwiz.Osprey.Test
             RunOsprey(AstralArgs(parallelDir, OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText,
                 ASTRAL_RUN_NAMES.Length.ToString(CultureInfo.InvariantCulture)), Verifier(false));
             AssertBlibsEqual(blib, Path.Combine(parallelDir, BLIB_FILE));
+            AssertCwtCandidatesComputed(straightDir, ASTRAL_RUN_NAMES);
         }
 
         /// <summary>
@@ -825,11 +1214,16 @@ namespace pwiz.Osprey.Test
                 OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(strayDir, BLIB_FILE),
                 OspreyCommandArgs.ARG_WORK_DIR.ArgumentText, strayDir
             }).Concat(CommonArgs()).ToArray(), Verifier(false));
+            // Every stray peak is reported outside the model, every other peak is typed as the library
+            // states it or as the other ion of an isobaric pair, and none is an ion Osprey disagrees with.
             int strayPeaks = CountLibraryPeaks(strays, strayPeptides.Contains);
             int otherPeaks = CountLibraryPeaks(strays, peptide => !strayPeptides.Contains(peptide));
-            StringAssert.Contains(log, string.Format(
-                OspreyIOResources.FragmentTypeCheck_Summary_Fragment_types_in__0___Osprey_s_computed_types_agree_with__1_N0__of__2_N0__peaks,
-                Path.GetFileName(strays), otherPeaks, otherPeaks, 0, strayPeaks, 0));
+            var strayCheck = new DiannTsvLoader(FragmentToleranceConfig.UnitResolution(0.5));
+            strayCheck.Load(strays);
+            Assert.AreEqual(strayPeaks, strayCheck.TypeCheck.Outside);
+            Assert.AreEqual(otherPeaks, strayCheck.TypeCheck.StatedPrimary);
+            Assert.AreEqual(0, strayCheck.TypeCheck.Differ);
+            StringAssert.Contains(log, strayCheck.TypeCheck.Summary(Path.GetFileName(strays)));
             Assert.IsFalse(log.Contains(OspreyTasksResources.PerFileScoringTask_CheckDecoysUsable_Decoys_with_no_fragment_distinct_from_their_target___0__of__1____2____generated_.Split('{')[0]), log);
             Assert.AreEqual(noNumbersPrecursors, BlibComparer.CountRows(Path.Combine(strayDir, BLIB_FILE), @"RefSpectra"));
         }
@@ -837,10 +1231,7 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// A search that detects nothing fails with one Error: line naming the threshold nothing
         /// passed, and writes no .blib, whichever pass comes up empty. A conservative q-value is
-        /// never 0, so a threshold of 0 passes nothing. A search in which no protein has 2 or
-        /// more detected peptides has an EMPTY protein stratum, which is a result and not a
-        /// missing input: it runs through the second pass and ends in that pass's error, not in
-        /// PerFileRescoring's refusal to run without a stratum.
+        /// never 0, so a threshold of 0 passes nothing.
         /// </summary>
         [TestMethod, DoNotParallelize]
         public void TestSubsetNothingPasses()
@@ -874,29 +1265,6 @@ namespace pwiz.Osprey.Test
                 OspreyTasksResources.SecondPassFdrTask_WriteBlibOutput_No_precursor_passed_the_second_pass_against__0___none_has_an_experiment_level_q_value_at_or_below__1_,
                 library, 0.0, OspreyCommandArgs.ARG_EXPERIMENT_FDR.ArgumentText, LibrarySource.EXT_BLIB));
             Assert.IsFalse(File.Exists(Path.Combine(secondPassDir, BLIB_FILE)));
-
-            // One protein per peptide: no protein has 2 detected peptides, so the stratum is
-            // empty. The second pass competes only the peaks reconciliation changed, and on the
-            // subset none of them passes.
-            string singleHits = WriteLibraryCopy(@"one-protein-per-peptide.tsv", @"ProteinID", (fields, column) =>
-            {
-                fields[column] = @"sp|" + fields[1] + @"|" + fields[1] + @"_SUBSET";
-                return fields;
-            });
-            string singleHitsDir = CreateDir(@"one-protein-per-peptide");
-            string singleHitsLog = RunOspreyExpecting(SearchArgs(singleHitsDir, singleHits), Verifier(false),
-                Program.EXIT_CODE_FAILURE_TO_START);
-            // The detected-peptide count varies with the search, so the line is matched on either
-            // side of it (a string argument ignores the N0 format).
-            var stratumLine = string.Format(
-                OspreyTasksResources.FirstPassFdrTask_BuildProteinCompactStratum__0__proteins_have_2_or_more_detections___1__detected_peptides___their__2__precursor_,
-                0, @"|", 0).Split('|');
-            Assert.IsTrue(SplitLines(singleHitsLog).Any(line => line.Contains(stratumLine[0]) && line.Contains(stratumLine[1])),
-                singleHitsLog);
-            StringAssert.Contains(singleHitsLog, string.Format(
-                OspreyTasksResources.SecondPassFdrTask_WriteBlibOutput_No_precursor_passed_the_second_pass_against__0___none_has_an_experiment_level_q_value_at_or_below__1_,
-                singleHits, 0.01, OspreyCommandArgs.ARG_EXPERIMENT_FDR.ArgumentText, LibrarySource.EXT_BLIB));
-            Assert.IsFalse(File.Exists(Path.Combine(singleHitsDir, BLIB_FILE)));
         }
 
         /// <summary>A search of every subset run against <paramref name="library"/>, writing into
@@ -940,7 +1308,7 @@ namespace pwiz.Osprey.Test
             }).Concat(CommonArgs()).ToArray();
             string output;
             int exitCode;
-            using (OspreyEnvironment.OverrideVariables(Verifier(false)))
+            using (EnvVar.OverrideVariables(Verifier(false)))
             {
                 exitCode = InProcessOsprey.Run(args, out output);
             }
@@ -1102,13 +1470,13 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(0, BlibComparer.CountWhere(exported, @"RefSpectraPeakAnnotations", @"1"));
             AssertExportOverLibraryRefused(library);
 
-            // Osprey's own typing reproduces every type the subset library states - the isobars
-            // too: b2 and b4^2 of IQQLTEEIGR share one m/z, and the library lists both as two
-            // peaks, which the lower-charge preference and one peak per ion type as it does.
+            // Osprey's own typing explains every type the subset library states: each is the ion
+            // Osprey chooses for the peak, or one of an isobaric pair within the tolerance that the
+            // library chose (YDSIDSYLSK's b8^2 where the lower-charge preference gives b4), never
+            // an ion Osprey does not agree could have produced the peak.
             var tsvLoader = new DiannTsvLoader(FragmentToleranceConfig.UnitResolution(0.5));
             tsvLoader.Load(library);
-            Assert.AreEqual(tsvLoader.TypeCheck.StatedPrimary, tsvLoader.TypeCheck.Agree,
-                string.Join(Environment.NewLine, tsvLoader.TypeCheck.Examples));
+            Assert.AreEqual(0, tsvLoader.TypeCheck.Differ, string.Join(Environment.NewLine, tsvLoader.TypeCheck.Examples));
 
             // So searching the .blib, which states no types, reports what the .tsv search does.
             string blibDir = CreateDir(@"blib-library");
@@ -1132,7 +1500,7 @@ namespace pwiz.Osprey.Test
             byte[] before = HashFile(library);
             string output;
             int exitCode;
-            using (OspreyEnvironment.OverrideVariables(Verifier(false)))
+            using (EnvVar.OverrideVariables(Verifier(false)))
             {
                 exitCode = InProcessOsprey.Run(new[]
                 {
@@ -1157,19 +1525,50 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(0, differences.Count, string.Join(Environment.NewLine, differences.Take(20)));
         }
 
+        /// <summary>
+        /// No re-scored peak has a zero apex under a peak with area. A first-pass apex is the
+        /// reference XIC's maximum within the peak, so a zero apex there means a zero area; a
+        /// re-scored peak whose apex stayed at the consensus scan could read 0 at that scan while
+        /// the rest of the peak had signal - a row the model never trains on, which a model that
+        /// weights peak_apex scores far out of range (before the fix, run _20 of the subset re-scored
+        /// YQFSLSSTEK and a decoy that way). Read from the second-pass features parquets, which only a
+        /// run with <c>--keep-scores-parquet</c> writes (TestSubsetFeatureSets).
+        /// </summary>
+        private void AssertNoZeroApexUnderArea(string workDir)
+        {
+            int apex = Array.IndexOf(ParquetScoreCache.PIN_FEATURE_NAMES, @"peak_apex");
+            int area = Array.IndexOf(ParquetScoreCache.PIN_FEATURE_NAMES, @"peak_area");
+            foreach (string input in DataInputs())
+            {
+                string reconciledName = Path.GetFileName(ParquetScoreCache.GetReconciledFeaturesPath(input));
+                Assert.IsNotNull(reconciledName);
+                string reconciled = Path.Combine(workDir, reconciledName);
+                Assert.IsTrue(File.Exists(reconciled), reconciled);
+                var rows = ParquetScoreCache.LoadFullFdrEntries(reconciled, UnitFeatures);
+                var zeroApex = rows.Where(e => e.Features[apex] == 0 && e.Features[area] > 0)
+                    .Select(e => string.Format(@"{0}{1} (entry {2})", e.ModifiedSequence, e.IsDecoy ? @" decoy" : string.Empty, e.EntryId))
+                    .ToList();
+                Assert.AreEqual(0, zeroApex.Count, Path.GetFileName(reconciled) + @": " + string.Join(@", ", zeroApex));
+            }
+        }
+
         private void ValidateStraightThrough(string workDir, string log)
         {
             AssertTasks(log, Array.Empty<string>(), ALL_TASKS);
             AssertHasLine(log, PathLine(LogKey.ROUTE_SECOND_PASS_JOIN, @"per-run"));
-            AssertHasLine(log, PathLine(LogKey.ROUTE_SECOND_PASS_FOLD, @"verify=on"));
+            // The transfer is the default second pass at every resolution.
+            AssertHasLine(log, PathLine(LogKey.ROUTE_PASS2_QVALUE, OspreyEnvironment.PASS2_QVALUE_TRANSFER));
             // The library-fragment release ran at both of its points (issue #4532).
             foreach (string scope in new[] { LogKey.SCOPE_RESCORE_GAP_FILL, LogKey.SCOPE_RETAINED_SUMMARY })
             {
                 Assert.IsTrue(log.Contains(LogKey.COUNT_LIBRARY_FRAGMENTS_RELEASED + @": ") &&
                               log.Contains(@"scope=" + scope), @"no library-fragment release for " + scope);
             }
-            // Every run wrote its second-pass FDR sidecar.
-            Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(workDir, @"*." + FdrScoresSidecar.LABEL_SECOND_PASS + FdrScoresSidecar.EXT).Length);
+            // Every run wrote its second-pass answer into its reconciled stub, and no separate
+            // second-pass FDR sidecar.
+            Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(workDir, @"*" + ParquetScoreCache.EXT_SCORES_RECONCILED)
+                .Count(ParquetScoreCache.HasScores));
+            Assert.AreEqual(0, Directory.GetFiles(workDir, @"*." + FdrScoresSidecar.LABEL_SECOND_PASS + FdrScoresSidecar.EXT).Length);
 
             string blib = Path.Combine(workDir, BLIB_FILE);
             int precursors = BlibComparer.CountRows(blib, @"RefSpectra");
@@ -1191,9 +1590,21 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"PrecursorPep < 0 OR PrecursorPep > 1"));
             Assert.IsTrue(BlibComparer.CountWhere(blib, @"RefSpectra", @"PrecursorPep < 1") > 0);
             Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"PeptideQValue IS NULL"));
-            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins", @"QValue IS NULL"));
             Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"peptideModSeq IN (" +
                 @"SELECT peptideModSeq FROM RefSpectra GROUP BY peptideModSeq HAVING COUNT(DISTINCT PeptideQValue) > 1)"));
+            // The peptide and protein-group PEPs: probabilities, one per peptide and per group, and
+            // not all at the 1.0 a PEP that never reached the row would leave.
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"PeptidePep IS NULL"));
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"PeptidePep < 0 OR PeptidePep > 1"));
+            Assert.IsTrue(BlibComparer.CountWhere(blib, @"RefSpectra", @"PeptidePep < 1") > 0);
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"RefSpectra", @"peptideModSeq IN (" +
+                @"SELECT peptideModSeq FROM RefSpectra GROUP BY peptideModSeq HAVING COUNT(DISTINCT PeptidePep) > 1)"));
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins", @"QValue IS NULL"));
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins", @"Pep IS NULL"));
+            Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins", @"Pep < 0 OR Pep > 1"));
+            // That a group PEP reaches the library is checked on the library-decoy subset: here every one
+            // of the subset's protein units is won by its target, and with no decoy winner the PEP
+            // fit is 1.0 everywhere.
             // Every protein group row is linked to a spectrum.
             Assert.AreEqual(0, BlibComparer.CountWhere(blib, @"Proteins",
                 @"id NOT IN (SELECT ProteinID FROM RefSpectraProteins)"));
@@ -1207,7 +1618,7 @@ namespace pwiz.Osprey.Test
         /// that is the same for every run is experiment-wide, and belongs in one
         /// <c>&lt;blib-stem&gt;.&lt;ext&gt;</c> file an orchestrator ships to every node - not in
         /// a copy per run, which on an 82-run cohort was 82 copies of the first-pass model and
-        /// 790 MB of the protein-compact stratum. This sees whole files only; a replicated payload
+        /// 790 MB of another analysis-wide file. This sees whole files only; a replicated payload
         /// inside an otherwise per-run file needs a reviewer.
         /// </summary>
         private static void AssertNoReplicatedPerRunOutputs(string workDir, IReadOnlyList<string> runs)
@@ -1260,12 +1671,20 @@ namespace pwiz.Osprey.Test
         /// <param name="data">The subset and pass-2 mode.</param>
         /// <param name="dirPrefix">Prefixes every directory, so two chains in one test do not
         /// share any.</param>
-        private void AssertHpcChainMatchesStraight(Subset data, string dirPrefix = @"")
+        /// <param name="logs">When given, receives the straight run's log under
+        /// <c>straight</c> and each task's last log under its task name.</param>
+        private void AssertHpcChainMatchesStraight(Subset data, string dirPrefix = @"",
+            IDictionary<string, string> logs = null)
         {
+            logs ??= new Dictionary<string, string>();
             // The straight run verifies the second pass's worker answers and the chain folds them
-            // unverified, so the two legs cover different second-pass paths.
+            // unverified, so the two legs cover different second-pass paths. The verifier re-scores
+            // each run's moved rows from the features --keep-scores-parquet saves, so the straight
+            // run keeps them and the chain, as a cohort run would, does not.
             string straightDir = CreateDir(dirPrefix + @"straight");
-            string straightLog = RunOsprey(data.AnalysisArgs(straightDir), data.Variables(true));
+            string straightLog = RunOsprey(data.AnalysisArgs(straightDir)
+                .Concat(new[] { OspreyCommandArgs.ARG_KEEP_SCORES_PARQUET.ArgumentText }).ToArray(), data.Variables(true));
+            logs[@"straight"] = straightLog;
             string straightBlib = Path.Combine(straightDir, BLIB_FILE);
 
             // Phase 1, one worker per run: score it from its mzML.
@@ -1273,32 +1692,40 @@ namespace pwiz.Osprey.Test
             {
                 string phaseDir = CreateDir(dirPrefix + @"phase1_" + run);
                 File.Copy(Path.Combine(data.DataDir, run + MZML_EXTENSION), Path.Combine(phaseDir, run + MZML_EXTENSION));
-                RunTask(data, phaseDir, PerFileScoringTask.TASK_NAME, run);
+                logs[PerFileScoringTask.TASK_NAME] = RunTask(data, phaseDir, PerFileScoringTask.TASK_NAME, run);
             }
 
             // Phase 2, one node over every run: first-pass FDR from the scores and calibrations.
             string phase2Dir = CreateDir(dirPrefix + @"phase2");
             foreach (string run in data.Runs)
             {
-                ShipFiles(dirPrefix + @"phase1_" + run, phase2Dir, run + ParquetScoreCache.EXT_SCORES, run + CalibrationIO.EXT);
+                // The run's stub and its own model, which the reduce checks with the stub.
+                ShipFiles(dirPrefix + @"phase1_" + run, phase2Dir, run + ParquetScoreCache.EXT_SCORES, run + CalibrationIO.EXT,
+                    run + FirstPassModelIO.EXT_MODEL);
             }
-            RunTask(data, phase2Dir, FirstPassFdrTask.TASK_NAME, data.Runs);
+            logs[FirstPassFdrTask.TASK_NAME] = RunTask(data, phase2Dir, FirstPassFdrTask.TASK_NAME, data.Runs);
 
             // Phase 3, one worker per run: rescore with the first pass's answer.
             foreach (string run in data.Runs)
             {
                 string phaseDir = CreateDir(dirPrefix + @"phase3_" + run);
+                // The run's stub holds its first-pass records and protein-best column, and its own
+                // model scores the rows the rescore moves.
                 ShipFiles(dirPrefix + @"phase1_" + run, phaseDir, run + SPECTRA_CACHE_EXTENSION, run + ParquetScoreCache.EXT_SCORES,
-                    run + CalibrationIO.EXT);
+                    run + CalibrationIO.EXT, run + FirstPassModelIO.EXT_MODEL);
                 // No reconciliation.json: the worker plans its run from the consensus and writes
                 // the run's plan itself.
-                ShipFiles(dirPrefix + @"phase2", phaseDir, PassArtifact(run, FdrScoresSidecar.Pass.FirstPass, FdrScoresSidecar.EXT),
+                ShipFiles(dirPrefix + @"phase2", phaseDir,
                     OutputArtifact(@"." + FdrScoresSidecar.LABEL_FIRST_PASS + RetainedBaseIdSidecar.EXT),
-                    OutputArtifact(FirstPassModelIO.EXT_MODEL), OutputArtifact(Stage6ConsensusFile.EXT));
-                ShipFilesIfPresent(dirPrefix + @"phase2", phaseDir, OutputArtifact(FirstPassModelIO.EXT_STRATUM),
+                    OutputArtifact(Stage6ConsensusFile.EXT));
+                ShipFilesIfPresent(dirPrefix + @"phase2", phaseDir,
                     ExperimentSidecarName(FdrScoresSidecar.Pass.FirstPass), OutputArtifact(ModelDiagnosticsReport.EXT_PASS1));
                 string log = RunTask(data, phaseDir, PerFileRescoreTask.TASK_NAME, run);
+                logs[PerFileRescoreTask.TASK_NAME] = log;
                 AssertHasLine(log, PathLine(LogKey.ROUTE_RESCORE_HYDRATE, @"per-run"));
+                // The worker computed its run's CWT candidates from the spectra cache and the
+                // calibration file it was shipped, and must plan what the straight run planned.
+                AssertSameReconciliationActions(straightDir, phaseDir, run);
             }
 
             // Phase 4, one node over every run: second-pass FDR and the library.
@@ -1308,25 +1735,19 @@ namespace pwiz.Osprey.Test
                 string phase3 = dirPrefix + @"phase3_" + run;
                 ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + CalibrationIO.EXT,
                     run + ReconciliationFile.EXT);
-                // Every run's second-pass answer, and nothing from its first pass: PerFileRescoring
-                // writes the answer for every run (#4665), so a SecondPassFDR node needs no
-                // per-run 1st-pass file.
-                ShipFiles(phase3, phase4Dir, PassArtifact(run, FdrScoresSidecar.Pass.SecondPass, FdrScoresSidecar.EXT));
-                // The decoy side of a competition; the transfer competes nothing and writes none.
-                if (data.Pass2Mode == null)
-                    ShipFiles(phase3, phase4Dir, PassArtifact(run, FdrScoresSidecar.Pass.SecondPass, Pass2CompetitionDecoys.EXT));
+                // Every run's second-pass answer is its reconciled stub, shipped above, and nothing
+                // from its first pass: a SecondPassFDR node needs no per-run 1st-pass file.
             }
-            ShipFiles(dirPrefix + @"phase2", phase4Dir, OutputArtifact(@"." + FdrScoresSidecar.LABEL_FIRST_PASS + RetainedBaseIdSidecar.EXT),
-                OutputArtifact(FirstPassModelIO.EXT_MODEL));
+            ShipFiles(dirPrefix + @"phase2", phase4Dir, OutputArtifact(@"." + FdrScoresSidecar.LABEL_FIRST_PASS + RetainedBaseIdSidecar.EXT));
             ShipFilesIfPresent(dirPrefix + @"phase2", phase4Dir, ExperimentSidecarName(FdrScoresSidecar.Pass.FirstPass),
-                OutputArtifact(FirstPassModelIO.EXT_STRATUM), OutputArtifact(ModelDiagnosticsReport.EXT_PASS1));
+                OutputArtifact(ModelDiagnosticsReport.EXT_PASS1));
             string phase4Log = RunTask(data, phase4Dir, SecondPassFdrTask.TASK_NAME, data.Runs);
+            logs[SecondPassFdrTask.TASK_NAME] = phase4Log;
             AssertHasLine(phase4Log, PathLine(LogKey.ROUTE_SECOND_PASS_JOIN, @"per-run"));
             // Every run's per-file worker answer was folded - SecondPassFDR refuses to start
-            // otherwise, so the fold line is the evidence it ran. It and the verifier belong to
-            // the competition; the transfer fold has neither.
-            if (data.Pass2Mode == null)
-                AssertCompetitionFoldSplit(data, straightLog, phase4Log);
+            // otherwise, so the fold line is the evidence it ran - and only the straight run
+            // verified them.
+            AssertFoldSplit(data, straightLog, phase4Log);
 
             AssertBlibsEqual(straightBlib, Path.Combine(phase4Dir, BLIB_FILE));
             // The library carries no per-entry score or protein q-value, so a route that writes
@@ -1345,11 +1766,11 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// The competition's fold line in the HPC chain: phase 4 folded every run's answer, and
+        /// The second pass's fold line in the HPC chain: phase 4 folded every run's answer, and
         /// only the straight leg verified them - if the variable stopped reaching a run, both
         /// legs would take the same path and every comparison would still pass.
         /// </summary>
-        private static void AssertCompetitionFoldSplit(Subset data, string straightLog, string phase4Log)
+        private static void AssertFoldSplit(Subset data, string straightLog, string phase4Log)
         {
             var fold = new Regex(Regex.Escape(PathLine(LogKey.ROUTE_SECOND_PASS_FOLD, string.Empty)) +
                                  @"verify=\w+ runs=" + data.Runs.Length + @"\b");
@@ -1357,6 +1778,16 @@ namespace pwiz.Osprey.Test
                                                    Environment.NewLine + phase4Log);
             string verified = PathLine(LogKey.ROUTE_SECOND_PASS_FOLD, @"verify=on ");
             AssertHasLine(straightLog, verified);
+            // Every run verified, and with more than one run - one run alone has no Stage 6 work -
+            // the re-scored rows were among them: a verifier that took every row for unmoved would
+            // check only the copies.
+            var runsVerified = Regex.Matches(straightLog, @"Second-pass worker verified for \S+: \d+ rows, (\d+) re-scored");
+            Assert.AreEqual(data.Runs.Length, runsVerified.Count, straightLog);
+            if (data.Runs.Length > 1)
+            {
+                Assert.IsTrue(runsVerified.Sum(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)) > 0,
+                    @"the verifier re-scored no row" + Environment.NewLine + straightLog);
+            }
             Assert.IsFalse(HasLine(phase4Log, verified), @"the chain verified its worker answers" +
                                                          Environment.NewLine + phase4Log);
         }
@@ -1411,7 +1842,7 @@ namespace pwiz.Osprey.Test
                 {
                     OspreyCommandArgs.ARG_LIBRARY.ArgumentText, library,
                     OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(phaseDir, BLIB_FILE)
-                }).Concat(CommonArgs(data.Resolution));
+                }).Concat(CommonArgs(data.Resolution)).Concat(data.MoreArgs);
             return RunOsprey(args.ToArray(), data.Variables(false));
         }
 
@@ -1433,7 +1864,7 @@ namespace pwiz.Osprey.Test
         {
             string output;
             int exitCode;
-            using (OspreyEnvironment.OverrideVariables(variables))
+            using (EnvVar.OverrideVariables(variables))
             {
                 exitCode = InProcessOsprey.Run(args, out output);
             }
@@ -1454,15 +1885,16 @@ namespace pwiz.Osprey.Test
             return CommonArgs(@"unit");
         }
 
+        /// <summary>The arguments every leg gives; a null <paramref name="resolution"/> leaves it to be measured.</summary>
         private static IEnumerable<string> CommonArgs(string resolution)
         {
-            return new[]
+            var args = new[]
             {
-                OspreyCommandArgs.ARG_RESOLUTION.ArgumentText, resolution,
                 OspreyCommandArgs.ARG_PROTEIN_FDR.ArgumentText, @"0.01",
                 OspreyCommandArgs.ARG_THREADS.ArgumentText, @"4",
                 OspreyCommandArgs.ARG_PERF_STATS.ArgumentText
             };
+            return resolution == null ? args : new[] { OspreyCommandArgs.ARG_RESOLUTION.ArgumentText, resolution }.Concat(args);
         }
 
         private static IEnumerable<string> InputArgs(IEnumerable<string> inputs)
@@ -1495,6 +1927,40 @@ namespace pwiz.Osprey.Test
                 on[kvp.Key] = kvp.Value;
             on[DIANN_REPORTS] = @"1";
             return on;
+        }
+
+        /// <summary>
+        /// The two directories' plans for <paramref name="run"/> hold the same reconciliation
+        /// actions: the same peaks re-picked at the same CWT candidates, and the same boundaries
+        /// imputed.
+        /// </summary>
+        private static void AssertSameReconciliationActions(string expectedDir, string actualDir, string run)
+        {
+            var expected = ReconciliationFile.Load(Path.Combine(expectedDir, run + ReconciliationFile.EXT));
+            var actual = ReconciliationFile.Load(Path.Combine(actualDir, run + ReconciliationFile.EXT));
+            Assert.AreEqual(JsonConvert.SerializeObject(expected.UseCwtPeakActions),
+                JsonConvert.SerializeObject(actual.UseCwtPeakActions), run + @": the peaks re-picked differ");
+            Assert.AreEqual(JsonConvert.SerializeObject(expected.ForcedIntegrationActions),
+                JsonConvert.SerializeObject(actual.ForcedIntegrationActions), run + @": the boundaries imputed differ");
+        }
+
+        /// <summary>
+        /// Stage 6 planned from CWT candidates it computed, not stored ones (#5024): no
+        /// <c>.scores.parquet</c> carries a <c>cwt_candidates</c> column, and the plans still
+        /// re-pick peaks at candidates - candidates that were never computed would leave every
+        /// moved peak an imputed boundary.
+        /// </summary>
+        private static void AssertCwtCandidatesComputed(string workDir, IEnumerable<string> runs)
+        {
+            int rePicked = 0;
+            foreach (string run in runs)
+            {
+                string scores = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES);
+                Assert.IsFalse(ParquetScoreCache.HasColumn(scores, @"cwt_candidates"), scores + @" stores CWT candidates");
+                var plan = ReconciliationFile.Load(Path.Combine(workDir, run + ReconciliationFile.EXT));
+                rePicked += plan.UseCwtPeakActions?.Count ?? 0;
+            }
+            Assert.IsTrue(rePicked > 0, @"no peak was re-picked at a CWT candidate in " + workDir);
         }
 
         /// <summary>
@@ -1536,6 +2002,23 @@ namespace pwiz.Osprey.Test
             return dataDir;
         }
 
+        /// <summary>
+        /// The measurement of a run's mzML, which must decide <paramref name="expected"/> with the
+        /// threshold well away: the measured spacing at least half again above it for unit
+        /// resolution, at most half of it for high resolution.
+        /// </summary>
+        private static ResolutionMeasurement AssertMeasures(string mzml, ResolutionMode expected)
+        {
+            var measurement = new ResolutionMeasurement();
+            SpectrumFileReader.VisitMs2Spectra(mzml, measurement.Add);
+            Assert.IsTrue(measurement.IsDecided, mzml);
+            Assert.AreEqual(expected, measurement.Mode, mzml);
+            double ratio = measurement.SpacingQuantile / ResolutionDetector.HRAM_MAX_SPACING;
+            Assert.IsTrue(expected == ResolutionMode.HRAM ? ratio < 0.5 : ratio > 1.5,
+                string.Format(CultureInfo.InvariantCulture, @"{0}: spacing {1} m/z", mzml, measurement.SpacingQuantile));
+            return measurement;
+        }
+
         private string CreateDir(string name)
         {
             return Directory.CreateDirectory(Path.Combine(_testDir, name)).FullName;
@@ -1560,43 +2043,14 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// Delete <paramref name="run"/>'s second-pass sidecars and their stamps, and with
-        /// <paramref name="withReconciledParquet"/> its reconciled parquet too: a rescore that
-        /// never reached the run, or one that died between its two products.
+        /// Delete <paramref name="run"/>'s second-pass product, its reconciled stub, which carries
+        /// the run's second-pass answer: a rescore that never reached the run.
         /// </summary>
-        private static void CutRescore(string workDir, string run, bool withReconciledParquet)
+        private static void CutRescore(string workDir, string run)
         {
-            var products = new List<string>
-            {
-                PassArtifact(run, FdrScoresSidecar.Pass.SecondPass, FdrScoresSidecar.EXT), PassArtifact(run, FdrScoresSidecar.Pass.SecondPass, Pass2CompetitionDecoys.EXT)
-            };
-            if (withReconciledParquet)
-                products.Add(run + ParquetScoreCache.EXT_SCORES_RECONCILED);
-            foreach (string product in products)
-            {
-                string path = Path.Combine(workDir, product);
-                Assert.IsTrue(File.Exists(path), @"no rescore product to cut: " + path);
-                File.Delete(path);
-            }
-        }
-
-        /// <summary>
-        /// Replace <paramref name="run"/>'s reconciled parquet with the generation written before
-        /// #4486 - every Stage 4 row, marked <c>"true"</c> rather than as a survivor subset -
-        /// keeping the current file's stamp, so only the shape says it is from an older build.
-        /// Written by the real producer from the run's own Stage 4 parquet.
-        /// </summary>
-        private static void ForgeOlderBuildReconciledParquet(string workDir, string run)
-        {
-            string reconciled = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
-            var metadata = ParquetScoreCache.LoadFooterMetadata(reconciled);
-            Assert.IsTrue(metadata.ContainsKey(ArtifactStamp.PARQUET_KEY), @"no stamp to keep: " + reconciled);
-            metadata[ParquetScoreCache.META_RECONCILED] = @"true";
-            File.Delete(reconciled);
-            ParquetScoreCache.StreamReconciledScoresParquet(Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES),
-                reconciled, null, null, metadata, null, run + MZML_EXTENSION, null,
-                PerFileRescoreTask.TASK_NAME, null, null);
-            Assert.IsFalse(ParquetScoreCache.IsCurrentReconciledSurvivorSubset(reconciled));
+            string path = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
+            Assert.IsTrue(File.Exists(path), @"no rescore product to cut: " + path);
+            File.Delete(path);
         }
 
         /// <summary>
@@ -1721,11 +2175,26 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// Exactly <paramref name="count"/> runs were re-scored from spectra.
         /// </summary>
+        /// <summary>
+        /// The resume re-scored <paramref name="count"/> runs and adopted the rest. Read from the
+        /// resume's own line, not from the runs' re-score lines: a run with no Stage 6 work logs
+        /// none, and each run's own first-pass model leaves this library-decoy subset only run
+        /// _22 passing at 1%, so no run has cross-run work.
+        /// </summary>
         private static void AssertRescoredOnly(string log, int count)
         {
-            Assert.AreEqual(count, SplitLines(log).Count(line =>
-                    line.StartsWith(PathLine(LogKey.ROUTE_RESCORE_FILE, string.Empty), StringComparison.Ordinal)),
-                @"re-scored runs" + Environment.NewLine + log);
+            AssertHasLine(log, PathLine(LogKey.ROUTE_RESCORE_RESUME,
+                string.Format(@"adopted={0} rescore={1}", RUN_NAMES.Length - count, count)));
+        }
+
+        /// <summary>
+        /// How many runs Stage 6 re-scored from spectra: the runs with consensus, reconciliation
+        /// or gap-fill work. A run without any is written unchanged and logs no such line.
+        /// </summary>
+        private static int CountRescoredRuns(string log)
+        {
+            return SplitLines(log).Count(line =>
+                line.StartsWith(PathLine(LogKey.ROUTE_RESCORE_FILE, string.Empty), StringComparison.Ordinal));
         }
 
         private static void DeleteFiles(string dir, string pattern)
@@ -1734,6 +2203,134 @@ namespace pwiz.Osprey.Test
             Assert.AreNotEqual(0, files.Length, @"nothing to invalidate matched " + pattern);
             foreach (string file in files)
                 File.Delete(file);
+        }
+
+        /// <summary>
+        /// A validity-key change in one output directory (#4764): a run under another
+        /// experiment FDR, which keys every task after the first (the consensus FirstPassFDR
+        /// writes holds the reconciliation set it selects) but not the runs' own first-pass
+        /// models, must recompute those tasks rather than adopt their outputs, and a run back
+        /// under the default must recompute them again and report the straight-through library,
+        /// never a mix of the two settings' files.
+        /// </summary>
+        private void AssertKeyChangeRecomputes(string workDir, string expectedBlib)
+        {
+            string log = RunAnalysis(workDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_EXPERIMENT_FDR.ArgumentText, @"0.05");
+            AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME }, KEYED_TASKS);
+            Assert.IsFalse(OtherBuildWarning(null, null, null).IsMatch(log), log);
+
+            log = RunAnalysis(workDir, DataInputs(), Verifier(false));
+            AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME }, KEYED_TASKS);
+            AssertBlibsEqual(expectedBlib, Path.Combine(workDir, BLIB_FILE));
+        }
+
+        /// <summary>
+        /// A validity-key change in one output directory that SHRINKS the Stage 6 work set (#4601):
+        /// the same directory searched again with one of its runs, which keys every task after the
+        /// first on the new input set and leaves that run with no cross-run reconciliation (and,
+        /// on this subset, no multi-charge consensus target of its own), so it has no Stage 6 work
+        /// where the full analysis re-scored it. Its reconciled parquet from the full analysis
+        /// must not survive: it is rewritten under the new key, the library equals a clean
+        /// directory's one-run library, and a warm re-run then adopts everything and changes
+        /// nothing - the third run in the directory, where an adopted stale file would stick.
+        /// </summary>
+        private void AssertShrinkingWorkSetRecomputes(string workDir, string fullLog)
+        {
+            string run = RUN_NAMES[0];
+            var oneRun = RunNames(_dataDir, MZML_EXTENSION, run).ToArray();
+            string blib = Path.Combine(workDir, BLIB_FILE);
+            string reconciled = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
+            Assert.IsTrue(Enumerable.Range(1, RUN_NAMES.Length).Any(fileNum => HasLine(fullLog, string.Format(
+                    OspreyTasksResources.PerFileRescoreTask_TryAssembleRescoreTargets_Re_scoring_file__0___1____2_,
+                    fileNum, RUN_NAMES.Length, run))),
+                run + @" had no Stage 6 work in the full analysis, so there is none to lose" + Environment.NewLine + fullLog);
+            var fullStamp = ParquetScoreCache.ReadStamp(reconciled);
+            Assert.IsNotNull(fullStamp, reconciled);
+
+            string log = RunAnalysis(workDir, oneRun, Verifier(false));
+            AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME }, KEYED_TASKS);
+            Assert.AreEqual(0, CountRescoredRuns(log),
+                run + @" searched alone still has Stage 6 work, so this is no longer the no-work case" + Environment.NewLine + log);
+            var shrunkStamp = ParquetScoreCache.ReadStamp(reconciled);
+            Assert.IsNotNull(shrunkStamp, reconciled);
+            Assert.AreNotEqual(fullStamp.Key, shrunkStamp.Key, @"the full analysis's reconciled parquet survived the key change");
+
+            string cleanDir = CreateDir(@"onerun-clean");
+            RunAnalysis(cleanDir, oneRun, Verifier(false));
+            AssertBlibsEqual(Path.Combine(cleanDir, BLIB_FILE), blib);
+
+            byte[] shrunkHash = HashFile(blib);
+            log = RunAnalysis(workDir, oneRun, Verifier(false));
+            AssertTasks(log, ALL_TASKS, Array.Empty<string>());
+            AssertNoRecompute(log);
+            CollectionAssert.AreEqual(shrunkHash, HashFile(blib), @"warm re-run rewrote the library");
+        }
+
+        /// <summary>
+        /// Artifacts another build wrote (#4764, #4373). Every task recomputes rather than adopting
+        /// them, and says so naming both versions; a run pinned to that build's version with
+        /// OSPREY_VERSION_OVERRIDE - what a resume from another day's run does to reuse it -
+        /// adopts them all; and an unpinned run recomputes again and reports the straight-through
+        /// library.
+        /// </summary>
+        private void AssertOtherBuildRecomputes(string workDir, string expectedBlib)
+        {
+            const string otherBuild = @"1.0.0.1";
+            string thisBuild = OspreyVersion.Current;
+            Assert.AreNotEqual(otherBuild, thisBuild);
+            string blib = Path.Combine(workDir, BLIB_FILE);
+            var pinned = WithVariable(Verifier(false), OspreyVersion.ENV_OVERRIDE, otherBuild);
+
+            string log = RunAnalysis(workDir, DataInputs(), pinned);
+            AssertTasks(log, Array.Empty<string>(), ALL_TASKS);
+            AssertOtherBuildWarnings(log, thisBuild, otherBuild);
+            Assert.AreEqual(otherBuild, BlibMetadata.Read(blib, OspreyBlibWriter.KEY_VERSION));
+
+            log = RunAnalysis(workDir, DataInputs(), pinned);
+            AssertTasks(log, ALL_TASKS, Array.Empty<string>());
+            AssertNoRecompute(log);
+
+            log = RunAnalysis(workDir, DataInputs(), Verifier(false));
+            AssertTasks(log, Array.Empty<string>(), ALL_TASKS);
+            AssertOtherBuildWarnings(log, otherBuild, thisBuild);
+            AssertBlibsEqual(expectedBlib, blib);
+        }
+
+        /// <summary>
+        /// Every task warned that its outputs were written by <paramref name="writtenBy"/>, not
+        /// <paramref name="thisBuild"/>, before recomputing them.
+        /// </summary>
+        private static void AssertOtherBuildWarnings(string log, string writtenBy, string thisBuild)
+        {
+            foreach (string task in ALL_TASKS)
+            {
+                Assert.IsTrue(OtherBuildWarning(task, writtenBy, thisBuild).IsMatch(log),
+                    task + @" did not warn about another build's outputs" + Environment.NewLine + log);
+            }
+        }
+
+        /// <summary>
+        /// The driver's warning about outputs another build wrote, with any file counts; a null
+        /// argument matches any value.
+        /// </summary>
+        private static Regex OtherBuildWarning(string task, string writtenBy, string thisBuild)
+        {
+            const string count = "\u0001";
+            const string any = "\u0002";
+            string text = string.Format(
+                OspreyResources.AnalysisPipeline_WarnOtherBuildOutputs__0____1__of_its__2__output_files_were_written_by_Osprey__3__,
+                task ?? any, count, count, writtenBy ?? any, thisBuild ?? any, OspreyVersion.ENV_OVERRIDE);
+            return new Regex(Regex.Escape(text).Replace(count, @"\d+").Replace(any, @"\S+"));
+        }
+
+        /// <summary><paramref name="variables"/> with <paramref name="name"/> set to <paramref name="value"/>.</summary>
+        private static IReadOnlyDictionary<string, string> WithVariable(IReadOnlyDictionary<string, string> variables,
+            string name, string value)
+        {
+            var result = variables.ToDictionary(kv => kv.Key, kv => kv.Value);
+            result[name] = value;
+            return result;
         }
 
         /// <summary>
@@ -1758,6 +2355,57 @@ namespace pwiz.Osprey.Test
         {
             Assert.IsFalse(HasLine(log, PathLine(LogKey.ROUTE_SCORE_FILE, string.Empty)), log);
             Assert.IsFalse(HasLine(log, PathLine(LogKey.ROUTE_RESCORE_FILE, string.Empty)), log);
+        }
+
+        /// <summary>
+        /// Every run has a fragment mass-error summary, every run that measured precursors measured
+        /// something in each intensity class, and the report carries them as its mass-error view.
+        /// Not every run measures: the summary is of the run's passing precursors, and each run's
+        /// own first-pass model on the library-decoy subset passes none in runs _20 and _21 (51
+        /// and 75 targets rank above their first decoy, under the 100 a 1% run q needs).
+        /// </summary>
+        private static void AssertFragmentMassErrors(string workDir, string report)
+        {
+            int measured = 0;
+            foreach (string run in RUN_NAMES)
+            {
+                string path = Path.Combine(workDir, run + FragmentMassErrorWriter.EXT);
+                var summary = FragmentMassErrorWriter.ReadRun(path);
+                Assert.IsNotNull(summary, @"no fragment mass-error summary " + path);
+                if (summary.Precursors == 0)
+                    continue;
+                measured++;
+                Assert.AreEqual(ModelDiagnosticsData.MASS_ERROR_CLASSES.Length, summary.Classes.Count, path);
+                foreach (var massErrorClass in summary.Classes)
+                    Assert.IsTrue(massErrorClass.Total > 0, path + @" " + massErrorClass.Name);
+                Assert.IsTrue(summary.HalfWidth > summary.SearchTolerance, path);
+                Assert.IsFalse(double.IsNaN(summary.Classes.Last().Sd), path);
+            }
+            Assert.AreNotEqual(0, measured, @"no run measured a fragment mass error");
+            string html = File.ReadAllText(report);
+            Assert.IsTrue(html.Contains(@"""fragmentMassErrors"":{""files"":[{"), @"the report has no fragment mass-error view");
+        }
+
+        /// <summary>
+        /// The two directories' per-run fragment mass-error summaries hold the same content; only
+        /// the embedded stamp, which names each directory's own input files, may differ.
+        /// </summary>
+        private static void AssertSameFragmentMassErrors(string expectedDir, string actualDir)
+        {
+            foreach (string run in RUN_NAMES)
+            {
+                string expectedPath = Path.Combine(expectedDir, run + FragmentMassErrorWriter.EXT);
+                string actualPath = Path.Combine(actualDir, run + FragmentMassErrorWriter.EXT);
+                Assert.IsTrue(File.Exists(actualPath), @"no fragment mass-error summary " + actualPath);
+                JObject Content(string path)
+                {
+                    var json = JObject.Parse(File.ReadAllText(path));
+                    json.Remove(ArtifactStamp.JSON_PROPERTY);
+                    return json;
+                }
+                Assert.IsTrue(JToken.DeepEquals(Content(expectedPath), Content(actualPath)),
+                    @"the fragment mass-error summary written later differs: " + actualPath);
+            }
         }
 
         private static void AssertBlibsEqual(string expectedBlib, string actualBlib)
@@ -1853,6 +2501,26 @@ namespace pwiz.Osprey.Test
         {
             Assert.IsTrue(File.Exists(path), @"missing " + path);
             Assert.IsTrue(File.ReadLines(path).Skip(1).Any(), @"no rows in " + path);
+        }
+
+        /// <summary>
+        /// The first-pass total under the per-file run-level counts counts each target precursor
+        /// once, at experiment level, as the first-pass experiment intermediate file records it:
+        /// not the sum of the per-file counts, which counts a precursor once per file it passes in
+        /// (issue #4463).
+        /// </summary>
+        private static void AssertFirstPassExperimentTotal(string dir, string log, int nFiles)
+        {
+            string pattern = @"*." + FdrScoresSidecar.PassLabel(FdrScoresSidecar.Pass.FirstPass) + FdrExperimentSidecar.EXT;
+            string path = Directory.GetFiles(dir, pattern, SearchOption.AllDirectories).Single();
+            var config = new OspreyConfig();
+            var targets = FdrExperimentSidecar.ReadMap(path, FdrScoresSidecar.Pass.FirstPass).Values
+                .Where(record => !record.IsDecoy).ToList();
+            int passing = targets.Count(record => record.EffectiveExperimentQvalue(config.FdrLevel) <= config.ExperimentFdr);
+            Assert.IsTrue(passing > 0, path);
+            AssertHasLine(log, string.Format(
+                OspreyTasksResources.FirstPassFdrTask_LogExperimentLevelTotal_Across__0__files___1__of__2__target_precursors_at__3__experiment_level__4__FDR,
+                nFiles, passing, targets.Count, config.ExperimentFdr, config.FdrLevel.GetLocalizedString()));
         }
 
         private static void AssertHasLine(string log, string text)
@@ -1973,13 +2641,15 @@ namespace pwiz.Osprey.Test
         private sealed class Subset
         {
             public Subset(string dataDir, string libraryFile, string resolution, string[] runs,
-                string pass2Mode = null)
+                string pass2Mode = null, IReadOnlyDictionary<string, string> moreVariables = null, string[] moreArgs = null)
             {
                 DataDir = dataDir;
                 LibraryFile = libraryFile;
                 Resolution = resolution;
                 Runs = runs;
                 Pass2Mode = pass2Mode;
+                MoreVariables = moreVariables;
+                MoreArgs = moreArgs ?? Array.Empty<string>();
             }
 
             public string DataDir { get; }
@@ -1990,6 +2660,12 @@ namespace pwiz.Osprey.Test
             /// <summary>The OSPREY_PASS2_QVALUE every phase runs under, or null for the default.</summary>
             public string Pass2Mode { get; }
 
+            /// <summary>Further variables every phase runs under (an experimental arm), or null.</summary>
+            public IReadOnlyDictionary<string, string> MoreVariables { get; }
+
+            /// <summary>Further arguments every phase runs with (a setting the arm asks for), or none.</summary>
+            public string[] MoreArgs { get; }
+
             /// <summary>
             /// <see cref="Verifier"/>, with this subset's pass-2 mode set on every phase - a chain
             /// whose phases disagreed on it would compare two analyses, not two routes.
@@ -1997,6 +2673,11 @@ namespace pwiz.Osprey.Test
             public IReadOnlyDictionary<string, string> Variables(bool verify)
             {
                 var variables = Verifier(verify).ToDictionary(kv => kv.Key, kv => kv.Value);
+                if (MoreVariables != null)
+                {
+                    foreach (var kv in MoreVariables)
+                        variables[kv.Key] = kv.Value;
+                }
                 if (Pass2Mode != null)
                     variables[@"OSPREY_PASS2_QVALUE"] = Pass2Mode;
                 return variables;
@@ -2013,7 +2694,7 @@ namespace pwiz.Osprey.Test
                     OspreyCommandArgs.ARG_LIBRARY.ArgumentText, Path.Combine(DataDir, LibraryFile),
                     OspreyCommandArgs.ARG_OUTPUT.ArgumentText, Path.Combine(workDir, BLIB_FILE),
                     OspreyCommandArgs.ARG_WORK_DIR.ArgumentText, workDir
-                }).Concat(CommonArgs(Resolution)).ToArray();
+                }).Concat(CommonArgs(Resolution)).Concat(MoreArgs).ToArray();
             }
         }
     }

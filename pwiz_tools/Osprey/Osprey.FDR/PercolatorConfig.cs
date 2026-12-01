@@ -66,6 +66,61 @@ namespace pwiz.Osprey.FDR
         public int MaxTrainSize { get; set; }
 
         /// <summary>
+        /// Rows in the round-2 training subset of the two-round training
+        /// (<c>OSPREY_GBT_PREFILTER_SIZE</c>), or 0 (the default) for the usual single round.
+        /// Read only by the streamed first pass, for either classifier: there round 1
+        /// trains on the random <see cref="MaxTrainSize"/> subsample as usual, its fold models
+        /// score every best-per-precursor candidate, and round 2 retrains on the best-scoring
+        /// peptide groups up to this many rows. See <see cref="PercolatorTrainer.TrainWithScorePrefilter"/>.
+        /// </summary>
+        public int PrefilterTrainSize { get; set; }
+
+        /// <summary>
+        /// The round-1 q-value that sets round 2's selection (<c>OSPREY_GBT_PREFILTER_Q</c>), or 0
+        /// (the default) for the fixed <see cref="PrefilterTrainSize"/> row count. When set, round 2
+        /// keeps every peptide group whose best round-1 score reaches the score at which paired
+        /// target-decoy competition on the round-1 scores reaches this q, with
+        /// <see cref="PrefilterTrainSize"/> as the row cap.
+        /// </summary>
+        public double PrefilterTrainQ { get; set; }
+
+        /// <summary>
+        /// The local FDR that sets round 2's selection (<c>OSPREY_GBT_PREFILTER_LFDR</c>), or 0 (the
+        /// default): every peptide group down to the round-1 score where the windowed ratio of decoy to
+        /// target competition winners first exceeds it, with <see cref="PrefilterTrainSize"/> as the row
+        /// cap. Ignored when <see cref="PrefilterTrainQ"/> is set (startup refuses both).
+        /// </summary>
+        public double PrefilterTrainLocalFdr { get; set; }
+
+        /// <summary>
+        /// Round 2 takes a seeded random sample of the eligible peptide groups, up to
+        /// <see cref="PrefilterTrainSize"/> rows, instead of the best-scoring ones
+        /// (<c>OSPREY_GBT_PREFILTER_SAMPLE</c>). Only matters when the eligible groups hold more rows than the cap.
+        /// </summary>
+        public bool PrefilterTrainSample { get; set; }
+
+        /// <summary>
+        /// The protein-aware column (<c>--protein-boost best</c>), or null (the default) for none. Read
+        /// only by the streamed first pass, whose two-round training computes it from round 1's
+        /// scores for round 2 and the score pass. Deliberately not copied by
+        /// <see cref="CloneForTrainOnly"/>: the trainer sees the column as an already appended
+        /// feature, and round 1 must not see it.
+        /// </summary>
+        public ProteinBestRequest ProteinBest { get; set; }
+
+        /// <summary>
+        /// Report <see cref="PercolatorResults.TrainEntryFolds"/> from a train-only run, so the
+        /// caller can score each training row with only the fold model that held it out. Either
+        /// classifier reports them; the score passes apply them to the tree model only, since the
+        /// linear score pass scores every row with the averaged weights.
+        /// Set from <c>OSPREY_GBT_OOF</c> by the Tasks-layer config build, so the trainer reads no
+        /// environment; round 1 of the two-round training also sets it on its own copy, because
+        /// it scores its training rows out of fold either way. Copied by
+        /// <see cref="CloneForTrainOnly"/>.
+        /// </summary>
+        public bool ReportTrainEntryFolds { get; set; }
+
+        /// <summary>
         /// Optional per-feature metadata (machine name, display label, expected
         /// direction) in PIN-index order -- a single vector of
         /// <see cref="OspreyFeatureInfo"/> populated by the Tasks layer from the
@@ -85,6 +140,16 @@ namespace pwiz.Osprey.FDR
         /// the production scoring path so it adds no work. Never used for scoring.
         /// </summary>
         public bool CollectFeatureHistograms { get; set; }
+
+        /// <summary>
+        /// If true, <see cref="PercolatorTrainer.RunPercolator"/> measures what each fold did with
+        /// each feature on its training subset (<see cref="TrainingSetAnalysis"/>) before
+        /// returning. Set on every production run, not only under <c>--model-diagnostics</c>: the
+        /// per-fold training sets exist only inside the trainer, so a report written later from
+        /// the persisted model could not otherwise show them (doc 00, P16). Its cost is bounded
+        /// by <see cref="MaxTrainSize"/>, not by the cohort. Never used for scoring.
+        /// </summary>
+        public bool CollectTrainingAnalysis { get; set; }
 
         /// <summary>
         /// If true, <see cref="PercolatorTrainer.RunPercolator"/> trains the fold
@@ -109,6 +174,15 @@ namespace pwiz.Osprey.FDR
         public PercolatorDiagnosticsConfig Diagnostics { get; set; }
 
         /// <summary>
+        /// Where the training reports its steps and fold iterations as a percent, or null (the
+        /// default) for no report. Set only by <see cref="PerFileFirstPassModel"/>, on its own copy
+        /// for one run, so one run's training is never reported into another's. Copied by
+        /// <see cref="CloneForTrainOnly"/>, so both rounds of a two-round training report into it.
+        /// The trainer only reports to it: it never changes what is trained.
+        /// </summary>
+        internal TrainingProgress TrainingProgress { get; set; }
+
+        /// <summary>
         /// Train gradient-boosted decision trees (<c>OSPREY_FDR_MODEL=gbdt</c>) instead
         /// of the linear SVM. Everything else about the run is unchanged: the same
         /// best-per-precursor dedup, the same peptide-grouped CV folds, the same
@@ -127,8 +201,9 @@ namespace pwiz.Osprey.FDR
         public GbtParams GbtParams { get; set; }
 
         /// <summary>
-        /// Worker threads for the gradient-boosted-trees full-population score pass
-        /// (from <c>--threads</c>). Used ONLY there: the linear score pass stays serial
+        /// Worker threads for the gradient-boosted trees (from <c>--threads</c>): the full-population
+        /// score pass, and tree training, where each concurrently training fold gets
+        /// <c>NThreads / NFolds</c> of them. The linear score pass stays serial
         /// because its feature-contribution accumulator is a running float sum whose
         /// order is byte-parity-locked, whereas a tree score is a pure per-row function
         /// that accumulates nothing. Defaults to the machine's processor count.
@@ -141,7 +216,7 @@ namespace pwiz.Osprey.FDR
             TestFdr = 0.01;
             MaxIterations = 10;
             NFolds = 3;
-            Seed = 42;
+            Seed = OspreyEnvironment.FdrSeed ?? 42;
             CValues = new[] { 0.001, 0.01, 0.1, 1.0, 10.0, 100.0 };
             CSelectionTolerance = OspreyEnvironment.DEFAULT_SVM_C_SELECTION_TOLERANCE;
             MaxTrainSize = 300000;
@@ -179,12 +254,19 @@ namespace pwiz.Osprey.FDR
                 CValues = CValues,
                 CSelectionTolerance = CSelectionTolerance,
                 MaxTrainSize = MaxTrainSize,
+                PrefilterTrainSize = PrefilterTrainSize,
+                PrefilterTrainQ = PrefilterTrainQ,
+                PrefilterTrainLocalFdr = PrefilterTrainLocalFdr,
+                PrefilterTrainSample = PrefilterTrainSample,
+                ReportTrainEntryFolds = ReportTrainEntryFolds,
                 FeatureInfos = FeatureInfos,
                 UseGradientBoostedTrees = UseGradientBoostedTrees,
                 GbtParams = GbtParams,
                 NThreads = NThreads,
+                CollectTrainingAnalysis = CollectTrainingAnalysis,
                 TrainOnly = true,
-                Diagnostics = Diagnostics
+                Diagnostics = Diagnostics,
+                TrainingProgress = TrainingProgress
             };
         }
     }

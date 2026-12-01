@@ -70,6 +70,42 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Spectra cache folder.
+        /// </summary>
+        public static string _cache_dir_property {
+            get {
+                return ResourceManager.GetString("_cache_dir_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file (default: on). With {1}, nothing is written and each data file is read again where its spectra are needed: slower, and needing more memory, since each file&apos;s spectra are held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files&apos; size. A cache that already exists is read either way. See also {2}..
+        /// </summary>
+        public static string _spectra_cache {
+            get {
+                return ResourceManager.GetString("_spectra_cache", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Write spectra caches.
+        /// </summary>
+        public static string _spectra_cache_property {
+            get {
+                return ResourceManager.GetString("_spectra_cache_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Write the messages in the named language (en, ja, zh-Hans) instead of the operating system's. Number [rest of string was truncated]";.
+        /// </summary>
+        public static string _culture {
+            get {
+                return ResourceManager.GetString("_culture", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to FDRBench 5-column pairing manifest (TSV), used with {0}.
         /// </summary>
         public static string _decoy_pairing_manifest {
@@ -88,6 +124,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Use the library's decoys.
+        /// </summary>
+        public static string _decoys_in_library_property {
+            get {
+                return ResourceManager.GetString("_decoys_in_library_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Demultiplex overlapping-window (staggered) DIA to its narrow bins before searching (default: {0}).
         /// </summary>
         public static string _demux {
@@ -95,7 +140,15 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_demux", resourceCulture);
             }
         }
-
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Demultiplex staggered windows.
+        /// </summary>
+        public static string _demux_property {
+            get {
+                return ResourceManager.GetString("_demux_property", resourceCulture);
+            }
+        }
         /// <summary>
         ///   Looks up a localized string similar to With {0}: where the library is predicted, {1} (default: the GPU when this computer has an NVIDIA GPU that can use the CUDA runtime and the runtime is installed, see {4}, else the CPU), {2} (the GPU; a run that cannot use it fails before it starts, saying why) or {3}. The log names the device every library phase ran on..
         /// </summary>
@@ -106,14 +159,23 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Write developer diagnostic dump files, for comparison with the Rust implementation.
+        ///   Looks up a localized string similar to Prediction device.
         /// </summary>
-        public static string _diagnostics {
+        public static string _device_property {
             get {
-                return ResourceManager.GetString("_diagnostics", resourceCulture);
+                return ResourceManager.GetString("_device_property", resourceCulture);
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Write a {0} line with the change in used space, since the run started, on the volume holding the run&apos;s per-file outputs (the output directory, else the first input file&apos;s folder), and the volume&apos;s free space: at the start, every {1} seconds, at each task boundary and at the end, for monitoring disk use during long runs.
+        /// </summary>
+        public static string _diskstamp {
+            get {
+                return ResourceManager.GetString("_diskstamp", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to With {0}: add an entrapment peptide to every target (or to this fraction of the targets, {1} to 1 [rest of string was truncated]";.
         /// </summary>
@@ -131,13 +193,31 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_entrapment_fasta", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to With {0}: also add, for this fraction of the targets (up to 1), an entrapment peptide placed on a random target protein, so the protein evidence a protein-aware step gives false targets reaches entrapment too; only the pairing manifest&apos;s peptide_type marks these as entrapment. Added to the entrapment of {0} ({0} 0.1 {1} 0.1 is 20% entrapment); together at most 1 and at least {2}..
+        /// </summary>
+        public static string _entrapment_in_targets {
+            get {
+                return ResourceManager.GetString("_entrapment_in_targets", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Experiment-level FDR threshold (default: 0.01).
         /// </summary>
         public static string _experiment_fdr {
             get {
                 return ResourceManager.GetString("_experiment_fdr", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Experiment FDR.
+        /// </summary>
+        public static string _experiment_fdr_property {
+            get {
+                return ResourceManager.GetString("_experiment_fdr_property", resourceCulture);
             }
         }
         
@@ -169,6 +249,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Experiment FDR level.
+        /// </summary>
+        public static string _fdr_level_property {
+            get {
+                return ResourceManager.GetString("_fdr_level_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Write an FDRBench-compatible input TSV to this path. The level is taken from {0} ({2}; {3} and {4} emit precursor-level). Includes every reported target, i.e. the peptides actually written to the output, regardless of q-value, with the raw SVM discriminant as &apos;{1}&apos;, so FDRBench can compute true FDR via entrapment counting without truncation at Osprey&apos;s threshold..
         /// </summary>
         public static string _fdrbench {
@@ -187,6 +276,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to FDRBench pass.
+        /// </summary>
+        public static string _fdrbench_pass_property {
+            get {
+                return ResourceManager.GetString("_fdrbench_pass_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to With {0}: emit one row per (precursor, run) using run-level q-values (adds a &apos;{1}&apos; column). Default is one row per precursor using experiment-level q-values..
         /// </summary>
         public static string _fdrbench_per_run {
@@ -196,11 +294,56 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to FDRBench row per run.
+        /// </summary>
+        public static string _fdrbench_per_run_property {
+            get {
+                return ResourceManager.GetString("_fdrbench_per_run_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to FDRBench output file.
+        /// </summary>
+        public static string _fdrbench_property {
+            get {
+                return ResourceManager.GetString("_fdrbench_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The PIN features the FDR classifier trains on, each set within the next: {0} (the original 21 core features), {5} (the core and fewer family features: fewer feature columns for a small detection cost), {1} (the closest to {2} at HRAM) [rest of string was truncated]&quot;;.
+        /// </summary>
+        public static string _feature_set {
+            get {
+                return ResourceManager.GetString("_feature_set", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to FDR feature set.
+        /// </summary>
+        public static string _feature_set_property {
+            get {
+                return ResourceManager.GetString("_feature_set_property", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Fragment m/z tolerance (default: 10).
         /// </summary>
         public static string _fragment_tolerance {
             get {
                 return ResourceManager.GetString("_fragment_tolerance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fragment tolerance.
+        /// </summary>
+        public static string _fragment_tolerance_property {
+            get {
+                return ResourceManager.GetString("_fragment_tolerance_property", resourceCulture);
             }
         }
         
@@ -214,6 +357,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Fragment tolerance unit.
+        /// </summary>
+        public static string _fragment_unit_property {
+            get {
+                return ResourceManager.GetString("_fragment_unit_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Show this help message ({0}).
         /// </summary>
         public static string _help {
@@ -221,7 +373,16 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_help", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show the developer switches Osprey reads from environment variables, grouped by what they change.
+        /// </summary>
+        public static string _help_env {
+            get {
+                return ResourceManager.GetString("_help_env", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Input mzML files.
         /// </summary>
@@ -259,6 +420,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Also write each run&apos;s features, every feature column, to {0} in the first pass and {1} in the second, beside the {2} that holds only the run&apos;s scores, so a later run can train the run&apos;s model again without scoring the run again.
+        /// </summary>
+        public static string _keep_scores_parquet {
+            get {
+                return ResourceManager.GetString("_keep_scores_parquet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Write all output to this file instead of stderr.
         /// </summary>
         public static string _log_file {
@@ -268,7 +438,7 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Prefix each output line with managed and private memory in MB (pair with {0} for perfviz).
+        ///   Looks up a localized string similar to Prefix each output line with two memory usage values, managed and process private bytes in MB, for monitoring memory use during long runs.
         /// </summary>
         public static string _memstamp {
             get {
@@ -295,11 +465,29 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Write model diagnostics report.
+        /// </summary>
+        public static string _model_diagnostics_property {
+            get {
+                return ResourceManager.GetString("_model_diagnostics_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Disable coelution signal pre-filter.
         /// </summary>
         public static string _no_prefilter {
             get {
                 return ResourceManager.GetString("_no_prefilter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Score without prefilter.
+        /// </summary>
+        public static string _no_prefilter_property {
+            get {
+                return ResourceManager.GetString("_no_prefilter_property", resourceCulture);
             }
         }
         
@@ -338,7 +526,24 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_parallel_files_caching", resourceCulture);
             }
         }
-
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Parallel files (caching).
+        /// </summary>
+        public static string _parallel_files_caching_property {
+            get {
+                return ResourceManager.GetString("_parallel_files_caching_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Parallel files.
+        /// </summary>
+        public static string _parallel_files_property {
+            get {
+                return ResourceManager.GetString("_parallel_files_property", resourceCulture);
+            }
+        }
         /// <summary>
         ///   Looks up a localized string similar to Files re-scored concurrently ({1}, and the second-pass per-file phases), overriding {0} for that stage only, in the same forms..
         /// </summary>
@@ -347,7 +552,15 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_parallel_files_rescoring", resourceCulture);
             }
         }
-
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Parallel files (re-scoring).
+        /// </summary>
+        public static string _parallel_files_rescoring_property {
+            get {
+                return ResourceManager.GetString("_parallel_files_rescoring_property", resourceCulture);
+            }
+        }
         /// <summary>
         ///   Looks up a localized string similar to Files scored concurrently ({1}), overriding {0} for that stage only, in the same forms..
         /// </summary>
@@ -356,13 +569,39 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_parallel_files_scoring", resourceCulture);
             }
         }
-
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Parallel files (scoring).
+        /// </summary>
+        public static string _parallel_files_scoring_property {
+            get {
+                return ResourceManager.GetString("_parallel_files_scoring_property", resourceCulture);
+            }
+        }
         /// <summary>
         ///   Looks up a localized string similar to Emit the machine-parseable {0} lines that scripts and performance tools read (off by default).
         /// </summary>
         public static string _perf_stats {
             get {
                 return ResourceManager.GetString("_perf_stats", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to How a detection is boosted by the other detections of its protein: {0} trains the first pass with a protein-aware column (for each candidate, the best first-round score among the other peptides of its protein in the same run, which turns on the two-round first-pass training); {1} competes the precursors of the proteins the first pass detected apart from the rest in the second pass, and will be removed; {2} boosts nothing. The default is {0} for {3} data and {1} at {4} resolution.
+        /// </summary>
+        public static string _protein_boost {
+            get {
+                return ResourceManager.GetString("_protein_boost", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Protein boost.
+        /// </summary>
+        public static string _protein_boost_property {
+            get {
+                return ResourceManager.GetString("_protein_boost_property", resourceCulture);
             }
         }
         
@@ -376,11 +615,29 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Protein FDR.
+        /// </summary>
+        public static string _protein_fdr_property {
+            get {
+                return ResourceManager.GetString("_protein_fdr_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Peptide q-value threshold for keeping first-pass peptides for cross-run reconciliation and the second pass (default: 0.01 = {0}; loosen e.g. to 0.05 to broaden the reconciliation pool).
         /// </summary>
         public static string _reconciliation_compaction_fdr {
             get {
                 return ResourceManager.GetString("_reconciliation_compaction_fdr", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reconciliation FDR.
+        /// </summary>
+        public static string _reconciliation_compaction_fdr_property {
+            get {
+                return ResourceManager.GetString("_reconciliation_compaction_fdr_property", resourceCulture);
             }
         }
         
@@ -394,11 +651,29 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Resolution.
+        /// </summary>
+        public static string _resolution_property {
+            get {
+                return ResourceManager.GetString("_resolution_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Run-level FDR threshold (default: 0.01).
         /// </summary>
         public static string _run_fdr {
             get {
                 return ResourceManager.GetString("_run_fdr", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Run FDR.
+        /// </summary>
+        public static string _run_fdr_property {
+            get {
+                return ResourceManager.GetString("_run_fdr_property", resourceCulture);
             }
         }
         
@@ -411,6 +686,33 @@ namespace pwiz.Osprey {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Shared peptides.
+        /// </summary>
+        public static string _shared_peptides_property {
+            get {
+                return ResourceManager.GetString("_shared_peptides_property", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Leave the entrapment peptides and the protein groups made only of them out of the result (the {0} and the reports); the {1} report still measures them. Default: they are reported like targets..
+        /// </summary>
+        public static string _strip_entrapment {
+            get {
+                return ResourceManager.GetString("_strip_entrapment", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Leave entrapment out of the result.
+        /// </summary>
+        public static string _strip_entrapment_property {
+            get {
+                return ResourceManager.GetString("_strip_entrapment_property", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to HPC: run exactly one pipeline task (one node = one task). Omit for the full pipeline. {0} stages the {1} caches; {4} writes the {5} parquets, and on a COMPLETED run only the missing ones; {2} regenerates only the {3} report for a COMPLETED run, writing no other output..
         /// </summary>
@@ -426,6 +728,15 @@ namespace pwiz.Osprey {
         public static string _threads {
             get {
                 return ResourceManager.GetString("_threads", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Threads.
+        /// </summary>
+        public static string _threads_property {
+            get {
+                return ResourceManager.GetString("_threads_property", resourceCulture);
             }
         }
         
@@ -475,6 +786,15 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Training export maximum q-value.
+        /// </summary>
+        public static string _training_export_max_q_property {
+            get {
+                return ResourceManager.GetString("_training_export_max_q_property", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to With {0}: also write each precursor&apos;s per-ion XIC matrix over its final peak boundaries.
         /// </summary>
         public static string _training_export_xics {
@@ -516,6 +836,15 @@ namespace pwiz.Osprey {
         public static string _verbose {
             get {
                 return ResourceManager.GetString("_verbose", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Verbose output.
+        /// </summary>
+        public static string _verbose_property {
+            get {
+                return ResourceManager.GetString("_verbose_property", resourceCulture);
             }
         }
         

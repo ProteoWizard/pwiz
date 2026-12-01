@@ -145,6 +145,42 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to (row {0}) Invalid {1} &apos;{2}&apos;.
+        /// </summary>
+        public static string DiannParquetLoader_AddRow___row__0___Invalid__1____2__ {
+            get {
+                return ResourceManager.GetString("DiannParquetLoader_AddRow___row__0___Invalid__1____2__", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to (row {0}) Missing {1}.
+        /// </summary>
+        public static string DiannParquetLoader_AddRow___row__0___Missing__1_ {
+            get {
+                return ResourceManager.GetString("DiannParquetLoader_AddRow___row__0___Missing__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0:N0} library rows have errors. Fix the library and load it again:.
+        /// </summary>
+        public static string DiannParquetLoader_Load__0__library_rows_have_errors__Fix_the_library_and_load_it_again_ {
+            get {
+                return ResourceManager.GetString("DiannParquetLoader_Load__0__library_rows_have_errors__Fix_the_library_and_load_it_again_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The DIA-NN library {0} has no rows: DIA-NN writes an empty library when its search identifies nothing..
+        /// </summary>
+        public static string DiannParquetLoader_Load_The_DIA_NN_library__0__has_no_rows__DIA_NN_writes_an_empty_library_when_its_search_identifies_nothing_ {
+            get {
+                return ResourceManager.GetString("DiannParquetLoader_Load_The_DIA_NN_library__0__has_no_rows__DIA_NN_writes_an_empty_library_when_its_search_identifies_nothing_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to (line {0}, column {1}) Invalid {2} &apos;{3}&apos;.
         /// </summary>
         public static string DiannTsvLoader_LineReader___line__0___column__1___Invalid__2____3__ {
@@ -693,13 +729,20 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}: the stored peak candidates in row group {1} have an unexpected type ({2}). The file is damaged or was written by a different version of Osprey..
+        ///   Looks up a localized string similar to {0} has no reference XIC, which the training export reads. It was written by a run that did not request the export. Run the analysis again with the export requested..
         /// </summary>
-        public static string ParquetScoreCache_LoadCwtCandidatesFromParquet__0___the_stored_peak_candidates_in_row_group__1__have_an_unexpected_type___2____The_file_is_damaged_or_was_written_by_a_different_version_of_Osprey_ {
+        public static string ParquetScoreCache_LoadTrainingExportRows__0__has_no_reference_XIC__which_the_training_export_reads__It_was_written_by_a_run_that_did_not_request_the_export__Run_the_analysis_again_with_the_export_requested_ {
             get {
-                return ResourceManager.GetString("ParquetScoreCache_LoadCwtCandidatesFromParquet__0___the_stored_peak_candidates_in" +
-                        "_row_group__1__have_an_unexpected_type___2____The_file_is_damaged_or_was_written" +
-                        "_by_a_different_version_of_Osprey_", resourceCulture);
+                return ResourceManager.GetString("ParquetScoreCache_LoadTrainingExportRows__0__has_no_reference_XIC__which_the_training_export_reads__It_was_written_by_a_run_that_did_not_request_the_export__Run_the_analysis_again_with_the_export_requested_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has no reference XIC, which the training export needs: it was scored without the export requested. Score the runs again with the export requested..
+        /// </summary>
+        public static string ParquetScoreCache_StreamReconciledScoresParquet__0__has_no_reference_XIC__which_the_training_export_needs__Score_the_runs_again_with_the_export_requested_ {
+            get {
+                return ResourceManager.GetString("ParquetScoreCache_StreamReconciledScoresParquet__0__has_no_reference_XIC__which_the_training_export_needs__Score_the_runs_again_with_the_export_requested_", resourceCulture);
             }
         }
         
@@ -714,21 +757,20 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} has no {1} column: the run that scored it did not record that feature, which this run needs. Score the file again with this run&apos;s {2}, or set {3}=1 when scoring to record every feature..
+        /// </summary>
+        public static string ParquetScoreCache_RequireFeatureColumn__0__has_no__1__column {
+            get {
+                return ResourceManager.GetString("ParquetScoreCache_RequireFeatureColumn__0__has_no__1__column", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Writing precursor candidate peaks.
         /// </summary>
         public static string ParquetScoreCache_static_Writing_precursor_candidate_peaks {
             get {
                 return ResourceManager.GetString("ParquetScoreCache_static_Writing_precursor_candidate_peaks", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The scores file &apos;{0}&apos; is damaged: row group {1} has no readable {2} column, so its row order cannot be established. Delete it and score the file again..
-        /// </summary>
-        public static string ParquetScoreCache_StreamEntryIds_The_scores_file___0___is_damaged__row_group__1__has_no_readable_entry_id_column__so_its_ {
-            get {
-                return ResourceManager.GetString("ParquetScoreCache_StreamEntryIds_The_scores_file___0___is_damaged__row_group__1__" +
-                        "has_no_readable_entry_id_column__so_its_", resourceCulture);
             }
         }
         
@@ -754,6 +796,15 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} was scored with {1} XIC fragments, but this run uses {2} ({3}). Score the files again with this setting, or set {3} to match them..
+        /// </summary>
+        public static string ParquetScoreCache_ValidateScoresParquetGroup__0__was_scored_with__1__XIC_fragments__but_this_run_uses__2____3__ {
+            get {
+                return ResourceManager.GetString("ParquetScoreCache_ValidateScoresParquetGroup__0__was_scored_with__1__XIC_fragments__but_this_run_uses__2____3__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Could not read the scores file {0}: {1}.
         /// </summary>
         public static string ParquetScoreCache_ValidateScoresParquetGroup_Could_not_read_the_scores_file__0____1_ {
@@ -769,72 +820,6 @@ namespace pwiz.Osprey.IO {
         public static string ParquetScoreCache_WriteChunkedParquet_Writing__0__precursor_candidate_peaks {
             get {
                 return ResourceManager.GetString("ParquetScoreCache_WriteChunkedParquet_Writing__0__precursor_candidate_peaks", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The file is not an Osprey intermediate file: {0}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_file_is_not_an_Osprey_intermediate_file__ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_file_is_not_an_Osprey_intermediate_file__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file belongs to the other FDR pass (pass {0}, expected {1}): {2}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_belongs_to_the_other_FDR_pass__pass__0___expected__1_____2_ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_belongs_to_the_other_FDR_pass__pass__0___e" +
-                        "xpected__1_____2_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file is damaged ({0:N0} bytes of records is not a whole number of {1}-byte records): {2}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_is_damaged___0__bytes_of_records_is_not_a_whole_number_of__1__byte_ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_is_damaged___0__bytes_of_records_is_not_a_" +
-                        "whole_number_of__1__byte_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file is damaged (cut short at record {0:N0}): {1}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_is_damaged__cut_short_at_record__0_____1_ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_is_damaged__cut_short_at_record__0_____1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file is damaged (its header is cut short): {0}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_is_damaged__its_header_is_cut_short___ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_is_damaged__its_header_is_cut_short___", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file is damaged (only {0:N0} bytes): {1}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_is_damaged__only__0__bytes____1_ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_is_damaged__only__0__bytes____1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The intermediate file was written by a different Osprey version (format {0}, expected {1}): {2}.
-        /// </summary>
-        public static string Pass_ReadScalars_The_intermediate_file_was_written_by_a_different_Osprey_version__format__0___expected__1__ {
-            get {
-                return ResourceManager.GetString("Pass_ReadScalars_The_intermediate_file_was_written_by_a_different_Osprey_version_" +
-                        "_format__0___expected__1__", resourceCulture);
             }
         }
         
@@ -1102,12 +1087,12 @@ namespace pwiz.Osprey.IO {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cannot read &apos;{0}&apos;: this build of Osprey has no vendor instrument support. Rebuild with {1} on {2}, or with &apos;{3}&apos;. Otherwise convert the file to mzML with {4} and read that instead..
+        ///   Looks up a localized string similar to Cannot read &apos;{0}&apos;: this copy of Osprey has no reader for this instrument vendor format. Convert the file to mzML with {1} and search that instead..
         /// </summary>
-        public static string SpectrumFileReader_LoadAllSpectra_Cannot_read___0____this_build_of_Osprey_has_no_vendor_instrument_support__Rebuild_with__p_ {
+        public static string SpectrumFileReader_LoadAllSpectra_Cannot_read___0____this_copy_of_Osprey_has_no_reader_for_this_instrument_vendor_format_ {
             get {
-                return ResourceManager.GetString("SpectrumFileReader_LoadAllSpectra_Cannot_read___0____this_build_of_Osprey_has_no_" +
-                        "vendor_instrument_support__Rebuild_with__p_", resourceCulture);
+                return ResourceManager.GetString("SpectrumFileReader_LoadAllSpectra_Cannot_read___0____this_copy_of_Osprey_has_no_r" +
+                        "eader_for_this_instrument_vendor_format_", resourceCulture);
             }
         }
         

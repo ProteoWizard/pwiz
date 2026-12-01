@@ -48,7 +48,8 @@ namespace pwiz.Osprey.Test
         // The startup-checked variables the cases below set.
         private static readonly string[] STARTUP_VARIABLES =
         {
-            @"OSPREY_PASS2_QVALUE"
+            @"OSPREY_PASS2_QVALUE", @"OSPREY_SERIAL_READ_SCOPE",
+            @"OSPREY_STUB_IDENTITY", @"OSPREY_BLOCK_READ_MB"
         };
 
         // OSPREY_* names this build does not read: switches retired by name, a Rust-only dump and
@@ -58,6 +59,8 @@ namespace pwiz.Osprey.Test
             @"OSPREY_STAGE7_STREAM", @"OSPREY_STAGE6_STREAM_SURVIVORS", @"OSPREY_FDR_PROJECTION",
             @"OSPREY_ALLOW_UNFIXED_RESIDENT",
             @"OSPREY_DUMP_PERCOLATOR", @"OSPREY_PERCOLATOR_ONLY", @"OSPREY_DUMP_RESCORED",
+            @"OSPREY_EXPERIMENT_AGG", @"OSPREY_MEANBEST2_FLOOR_MEAN", @"OSPREY_MEANBEST2_FLOOR_PCT",
+            @"OSPREY_MIN_FRAGMENT_TOLERANCE", @"OSPREY_LOAD_CALIBRATION", @"OSPREY_PROTEIN_BEST_DECOY",
             @"OSPREY_PASS2_QVALUES"
         };
 
@@ -151,12 +154,30 @@ namespace pwiz.Osprey.Test
                 InputLibraryOutput(input, library));
             StringAssert.Contains(output, @"OSPREY_PASS2_QVALUE");
             StringAssert.Contains(output, @"bogus");
-            foreach (string name in UNRECOGNIZED_VARIABLES)
+            // A retired 0 arm is refused, not run as the default under its name.
+            foreach (string name in new[] { @"OSPREY_STUB_IDENTITY", @"OSPREY_BLOCK_READ_MB" })
             {
-                Assert.IsFalse(OspreyEnvironment.KnownVariables.Contains(name), name);
-                output = RunCommandAndValidateError(Variable(name, @"1"), InputLibraryOutput(input, library));
+                output = RunCommandAndValidateError(Variable(name, @"0"), InputLibraryOutput(input, library));
                 StringAssert.Contains(output, name);
             }
+            foreach (string name in UNRECOGNIZED_VARIABLES)
+            {
+                Assert.IsFalse(EnvVarUsage.Catalog.Any(e => e.Name == name), name);
+                output = RunCommandAndValidateError(Variable(name, @"1"), InputLibraryOutput(input, library));
+                StringAssert.Contains(output, name);
+                StringAssert.Contains(output, OspreyCommandArgs.ARG_HELP_ENV.ArgumentText);
+            }
+            // A misspelling is answered with the name it is closest to.
+            output = RunCommandAndValidateError(Variable(@"OSPREY_PASS2_QVALUES", @"transfer"),
+                InputLibraryOutput(input, library));
+            StringAssert.Contains(output, @"OSPREY_PASS2_QVALUE?");
+            // A switch with listed values refuses any other value even without a message of its
+            // own, as OSPREY_PASS2_QVALUE does with one: the default arm would run under the name
+            // of the one asked for.
+            const string serialReadScope = @"OSPREY_SERIAL_READ_SCOPE";
+            output = RunCommandAndValidateError(Variable(serialReadScope, @"bogus"), InputLibraryOutput(input, library));
+            StringAssert.Contains(output, serialReadScope);
+            StringAssert.Contains(output, @"bogus");
             // Empty is unset, for an unknown name as for a known one: the run goes on, here to the
             // ModelDiagnostics error above, which stays the only error line.
             output = RunCommandAndValidateError(Variable(UNRECOGNIZED_VARIABLES[0], string.Empty), modelDiagnostics);
@@ -239,7 +260,7 @@ namespace pwiz.Osprey.Test
             var isolated = STARTUP_VARIABLES.ToDictionary(name => name, name => string.Empty);
             foreach (var pair in variables)
                 isolated[pair.Key] = pair.Value;
-            using (OspreyEnvironment.OverrideVariables(isolated))
+            using (EnvVar.OverrideVariables(isolated))
             {
                 exitCode = InProcessOsprey.Run(args, writer);
             }

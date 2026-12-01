@@ -20,6 +20,7 @@
 using System;
 using System.Drawing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.GUI;
 using pwiz.SkylineTestUtil;
 using System.IO;
 using System.Linq;
@@ -170,7 +171,7 @@ namespace TestPerf
             
             RunUI(() => SkylineWindow.ImportFastaFile(GetTestPath(Path.Combine(PRM_DATA_DIR, "PROCAL.FASTA"))));
             
-            RunUIForScreenShot(() => SkylineWindow.Size = new Size(940, 635));
+            RunUIForScreenShot(() => SkylineWindow.Size = ScaledSize(SkylineWindow, 940, 635));
             RestoreViewOnScreen(4);
             PauseForScreenShot("Main window with PROCAL targets and Library Match");
             
@@ -287,12 +288,12 @@ namespace TestPerf
 
             WaitForConditionUI(() => SkylineWindow.GraphSpectrum.KoinaNCE == 31);
             RunUI(() => SkylineWindow.GraphSpectrum.KoinaNCE = 18);
-            WaitForGraphs();
+            WaitForKoinaPrediction(18);
             PauseForScreenShot<GraphSpectrum>("Library Match with PROCAL v Koina mirror and 18 NCE");
 
             RunUI(() => SkylineWindow.GraphSpectrum.KoinaNCE = 39);
             RunUI(SkylineWindow.UpdateGraphPanes);
-            WaitForGraphs();
+            WaitForKoinaPrediction(39);
             PauseForScreenShot<GraphSpectrum>("Library Match with PROCAL v Koina mirror and 39 NCE");
 
             RunUI(() =>
@@ -301,6 +302,18 @@ namespace TestPerf
                 Settings.Default.LibMatchMirror = false;
                 SkylineWindow.UpdateGraphPanes();
             });
+        }
+
+        /// <summary>
+        /// Waits for the Koina prediction at the given NCE to replace the "Making predictions..." display,
+        /// which keeps showing the previous mirror spectrum and which WaitForGraphs() does not wait out.
+        /// </summary>
+        private static void WaitForKoinaPrediction(int nce)
+        {
+            WaitForGraphs();
+            WaitForConditionUI(() => SkylineWindow.GraphSpectrum.KoinaSpectrum?.SpectrumInfo is SpectrumInfoKoina info &&
+                                     info.NCE == nce);
+            WaitForGraphs();
         }
 
         private void ProcessPrmData()
@@ -342,7 +355,7 @@ namespace TestPerf
             
             RunUI(() =>
             {
-                SkylineWindow.Size = new Size(1470, 905);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1470, 905);
                 SkylineWindow.ShowPeakAreaReplicateComparison();
                 SkylineWindow.ShowRTReplicateGraph();
                 SkylineWindow.ArrangeGraphsTiled();
@@ -631,7 +644,7 @@ namespace TestPerf
 
             RunUI(() =>
             {
-                chromControl.ContextMenuStrip.Show(graphChrom.PointToScreen(new Point(60, 20)));
+                chromControl.ContextMenuStrip.Show(graphChrom.PointToScreen(new Point(Scaled(60), Scaled(20))));
                 var peptideIdTimesMenuItem = chromControl.ContextMenuStrip.Items.OfType<ToolStripMenuItem>()
                     .First(i => Equals(i.Name, @"peptideIDTimesContextMenuItem"));
                 peptideIdTimesMenuItem.ShowDropDown();

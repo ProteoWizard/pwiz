@@ -362,7 +362,16 @@ namespace pwiz.Osprey
                 // directory is created and before anything is checked on disk - a node's files are
                 // what a harness asks about before the node has them.
                 if (config.PrintTaskFiles)
+                {
+                    // Refused as the run is, below: a list for a mode the run will not start
+                    // under would have a harness stage files for nodes that then abort.
+                    if (OspreyEnvironment.Pass2QValueUnrecognized)
+                    {
+                        LogError(Pass2QValueUnrecognizedMessage());
+                        return EXIT_CODE_FAILURE_TO_START;
+                    }
                     return PrintTaskFiles(config, pipeline, librarySettings);
+                }
 
                 // --device gpu is a requirement, not a wish: a run that cannot predict on the GPU fails
                 // here, before anything is written, saying what to do - a slow run on the CPU would
@@ -530,6 +539,18 @@ namespace pwiz.Osprey
                     return EXIT_CODE_FAILURE_TO_START;
                 }
 
+                // --resolution auto: measured here, before anything reads the resolution (the
+                // settings lines below, the search settings hash, scoring), and applied through the
+                // same ApplyResolutionMode an explicit value takes, so the two configure identical
+                // searches. A library phase reads no input and scores nothing, so measures nothing.
+                bool resolutionDetected = config.DetectResolution && config.LibraryBuild.Phase == null;
+                ResolutionDetection resolutionDetection = null;
+                if (resolutionDetected)
+                {
+                    resolutionDetection = ResolutionDetector.Detect(config);
+                    config.ApplyResolutionMode(resolutionDetection?.Mode ?? ResolutionMode.HRAM);
+                }
+
                 // Log startup info
                 LogInfo(string.Format(OspreyResources.Program_Run_Osprey_v_0_, OspreyVersion.DisplayVersion));
                 LogInfo(string.Format(OspreyResources.Program_Run_Command___0_, string.Join(@" ", args)));
@@ -538,12 +559,21 @@ namespace pwiz.Osprey
                 {
                     // The one command: the library is predicted before the search, so the banner
                     // names what it is predicted from and where it will be.
-                    LogInfo(string.Format(OspreyResources.Program_Run_Library__predicted_from__0__with__1_, config.LibraryBuild.FastaPath,
+                    LogInfo(string.Format(OspreyResources.Program_Run_Library__predicted_from__0__with__1_,
+                        config.LibraryBuild.PrecursorTablePath ?? config.LibraryBuild.FastaPath,
                         config.LibraryBuild.ModelPath != null
                             ? string.Format(OspreyResources.Program_Run_the_saved_model__0_, config.LibraryBuild.ModelPath)
                             : OspreyResources.Program_Run_the_pretrained_models));
-                    LogInfo(string.Format(OspreyResources.Program_Run_Library_build___0___working_files_in__1_,
-                        LibraryBuildWorkflow.LibraryPath(config), LibraryBuildWorkflow.WorkDirectory(config)));
+                    // A precursor table's prediction alone has no working folder: the Output line
+                    // names its library. With the tuning, the folder holds the training library and the model.
+                    if (config.LibraryBuild.PrecursorTablePath == null || config.LibraryBuild.Tuning)
+                    {
+                        LogInfo(string.Format(OspreyResources.Program_Run_Library_build___0___working_files_in__1_,
+                            config.LibraryBuild.PrecursorTablePath != null
+                                ? LibraryBuildWorkflow.TableLibraryPath(config)
+                                : LibraryBuildWorkflow.LibraryPath(config),
+                            LibraryBuildWorkflow.WorkDirectory(config)));
+                    }
                     if (config.LibraryBuild.Tuning)
                     {
                         LogInfo(string.Format(OspreyResources.Program_Run_Tuning__the_models_are_tuned_on__0__first__and_saved_as__1_,
@@ -583,7 +613,8 @@ namespace pwiz.Osprey
                     config.LibraryBuild.Phase != null
                         ? LibraryBuildWorkflow.PhaseOutput(config)
                         : config.SelectedTask?.DescribeOutput(config) ?? config.OutputBlib));
-                LogInfo(string.Format(OspreyResources.Program_Run_Resolution___0_, config.ResolutionMode.GetLocalizedString()));
+                LogResolution(config, resolutionDetected, resolutionDetection);
+                LogInfo(OspreyEnvironment.DescribeSearchSettings(config));
                 LogInfo(string.Format(OspreyResources.Program_Run_Fragment_tolerance___0___1_,
                     config.FragmentTolerance.Tolerance,
                     config.FragmentTolerance.Unit.GetLocalizedString()));
@@ -602,24 +633,13 @@ namespace pwiz.Osprey
                 string scanMajorSwitches = OspreyEnvironment.DescribeScanMajorSwitches();
                 if (scanMajorSwitches != null)
                     LogInfo(scanMajorSwitches);
-                // Always print which experiment-wide aggregation is in force, active or not.
-                // Reported HERE and not from Stage 5 because FirstPassFdrTask.Run is skipped on
-                // --task SecondPassFDR, on a Rehydrate, and on any warm resume - exactly the runs
-                // whose q-values an operator is most likely to attribute to the wrong arm.
-                LogInfo(OspreyEnvironment.DescribeExperimentAgg());
-                if (OspreyEnvironment.ExperimentAggUnrecognized)
-                {
-                    LogWarning(string.Format(
-                        @"OSPREY_EXPERIMENT_AGG was set to an unrecognized value; using the default " +
-                        @"'{0}'. Recognized values: '{0}', or '{1}<N>' with N in [2, {2}] (e.g. '{1}2').",
-                        OspreyEnvironment.EXPERIMENT_AGG_MAX,
-                        OspreyEnvironment.EXPERIMENT_AGG_MEAN_BEST_PREFIX,
-                        OspreyEnvironment.MEAN_BEST_N_MAX));
-                }
+                // Always printed, on or off: the default changed, so a log that did not name it could
+                // not tell which first pass trained, and a warm resume skips the stage that would.
+                LogInfo(OspreyEnvironment.DescribeProteinBest(config));
                 // OSPREY_FDR_MODEL: abort on an unrecognized value, do not fall back. A run that
                 // asked for trees and trained the linear SVM is the #4491 defect, and its output
-                // reads exactly like a tree result. The classifier is named only when it is not
-                // the default, so the linear SVM's log is unchanged; here rather than at Stage 5
+                // reads exactly like a tree result. The classifier is named only when it is the
+                // trees, so the linear SVM's log is unchanged; here rather than at Stage 5
                 // for the same reason as the aggregation line above.
                 if (OspreyEnvironment.FdrModelError != null)
                 {
@@ -636,14 +656,7 @@ namespace pwiz.Osprey
                 // instead of a full Stage 1-5.
                 if (OspreyEnvironment.Pass2QValueUnrecognized)
                 {
-                    // Why 'percolator' and 'transfer-compete' were removed, with the entrapment
-                    // numbers, is in docs/12-second-pass-fdr.md and on OspreyEnvironment.Pass2QValue.
-                    LogError(string.Format(
-                        @"OSPREY_PASS2_QVALUE='{2}' is not recognized. Use '{0}' or '{1}', or unset it " +
-                        @"for the default ('{1}'). The 'percolator' and 'transfer-compete' modes were removed.",
-                        OspreyEnvironment.PASS2_QVALUE_TRANSFER,
-                        OspreyEnvironment.PASS2_QVALUE_PROTEIN_COMPACT,
-                        OspreyEnvironment.Pass2QValueSetting));
+                    LogError(Pass2QValueUnrecognizedMessage());
                     return EXIT_CODE_FAILURE_TO_START;
                 }
                 // Abort for the same reason: a tolerance that does not parse would train under
@@ -659,36 +672,142 @@ namespace pwiz.Osprey
                         OspreyEnvironment.DEFAULT_SVM_C_SELECTION_TOLERANCE.ToString(CultureInfo.InvariantCulture)));
                     return 1;
                 }
+                // Abort for the same reason: an unparseable or out-of-range training q-value
+                // would train under the default and key its directories as the default.
+                if (OspreyEnvironment.FdrTrainFdrUnrecognized)
+                {
+                    LogError(string.Format(
+                        @"OSPREY_FDR_TRAIN_FDR must be a number in (0, 1] such as '0.05', not '{0}'. " +
+                        @"Unset it for the default (the run FDR).", OspreyEnvironment.FdrTrainFdrSetting));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Abort for the same reason: an unparseable round-2 q cut would train on the fixed
+                // row count and key its directories as such.
+                if (OspreyEnvironment.GbtPrefilterQUnrecognized)
+                {
+                    LogError(string.Format(
+                        @"OSPREY_GBT_PREFILTER_Q must be a number in (0, 1] such as '0.1', not '{0}'. " +
+                        @"Unset it for the fixed OSPREY_GBT_PREFILTER_SIZE row count.", OspreyEnvironment.GbtPrefilterQSetting));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                if (OspreyEnvironment.GbtPrefilterLocalFdrUnrecognized)
+                {
+                    LogError(string.Format(
+                        @"OSPREY_GBT_PREFILTER_LFDR must be a number in (0, 1] such as '0.9', not '{0}', " +
+                        @"and cannot be set together with OSPREY_GBT_PREFILTER_Q.", OspreyEnvironment.GbtPrefilterLocalFdrSetting));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Abort for the same reason: without a size (or --protein-boost best's default one) there is no round 2, so the switches
+                // would do nothing while the run kept the one-round baseline's key.
+                if (OspreyEnvironment.PrefilterSwitchesWithoutSize(OspreyEnvironment.GbtPrefilterQSetting,
+                        OspreyEnvironment.GbtPrefilterLocalFdrSetting, OspreyEnvironment.GbtPrefilterSample,
+                        OspreyEnvironment.PrefilterSizeFor(config.ProteinBest)))
+                {
+                    LogError(string.Format(@"OSPREY_GBT_PREFILTER_Q, OSPREY_GBT_PREFILTER_LFDR and OSPREY_GBT_PREFILTER_SAMPLE shape round 2 " +
+                             @"of the two-round training and need it on: {0}, or OSPREY_GBT_PREFILTER_SIZE (the row cap) above 0.",
+                             OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.best.ToString())));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Abort for the same reason: the mask is resolved when the FDR stage first loads
+                // features, so a mistyped name would otherwise surface only after Stages 1-4.
+                string unknownMaskedFeature = PinFeatureMask.UnknownFeatureName();
+                if (unknownMaskedFeature != null)
+                {
+                    LogError(string.Format(
+                        OspreyResources.Program_Run__0__names_an_unknown_feature___1____Use_PIN_feature_names_separated_by_commas__or___2___to_mask_nothing_,
+                        @"OSPREY_FEATURE_MASK", unknownMaskedFeature, OspreyEnvironment.FEATURE_MASK_NONE));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // The efficient and default feature sets are hand-kept lists of names, resolved when the FDR
+                // stage first loads features: a stale name would otherwise surface only after Stages 1-4.
+                string invalidNamedSet = PinFeatureMask.UnknownNamedSetFeature();
+                if (invalidNamedSet != null)
+                {
+                    LogError(invalidNamedSet);
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Always printed: the default set depends on the resolution, and a warm resume skips
+                // the FDR stage that would show which features trained.
+                var featureSelection = PinFeatureMask.For(config);
+                LogInfo(featureSelection.DescribeFeatures());
+                // A masked feature is absent from the classifier's vectors, so a mask with nothing
+                // left would hand it vectors of no features at all.
+                if (featureSelection.FdrFeatureIndices.Length == 0)
+                {
+                    LogError(@"OSPREY_FEATURE_MASK masks every PIN feature, which leaves the FDR classifier nothing to train on.");
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Abort for the same reason: the transfer's verifier re-scores each run's moved rows
+                // from their saved features, so without them it would fail at SecondPassFDR.
+                string verifyErr = VerifyWorkerError(config);
+                if (verifyErr != null)
+                {
+                    LogError(verifyErr);
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Not an error: OSPREY_FEATURE_MASK=none is the same request on any data, but say what it did not get.
+                if (featureSelection.LeavesUnavailableFeaturesUnmasked())
+                {
+                    LogInfo(@"OSPREY_FEATURE_MASK leaves HRAM-only features unmasked; at unit resolution they are not computed or used: " +
+                            string.Join(@", ", PinFeatureMask.HRAM_ONLY_FAMILIES));
+                }
+                // Abort for the same reason: a mistyped value would train with the default arm
+                // and key its directories as the default, so a System.Math timing or parity arm
+                // would report the deterministic arm's numbers under its own name.
+                if (OspreyEnvironment.DeterministicMathUnrecognized)
+                {
+                    LogError(string.Format(
+                        @"OSPREY_DETERMINISTIC_MATH must be '0' (System.Math Exp/Log) or '1' (the default, " +
+                        @"platform-independent fdlibm Exp/Log), not '{0}'. Unset it for the default.",
+                        OspreyEnvironment.DeterministicMathSetting));
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                if (!OspreyEnvironment.UseDeterministicMath)
+                {
+                    LogInfo(@"Exp/Log: System.Math (OSPREY_DETERMINISTIC_MATH=0) - gbdt training is not " +
+                            @"bit-identical across operating systems");
+                }
                 if (!string.IsNullOrEmpty(OspreyEnvironment.SvmCSelectionToleranceSetting))
                 {
                     LogInfo(string.Format(@"First-pass SVM C selection: OSPREY_SVM_C_TOLERANCE = {0}",
                         OspreyEnvironment.SvmCSelectionTolerance.ToString(CultureInfo.InvariantCulture)));
                 }
                 // An OSPREY_* variable this build does not read is refused, as an unrecognized
-                // argument is (OspreyEnvironment.KnownVariables). Silence was the bad outcome
-                // for every kind of name this catches: a retired switch (OSPREY_STAGE7_STREAM,
-                // OSPREY_FDR_PROJECTION and the rest) would have the default arm's numbers filed
-                // under the arm it used to select; a Rust-only dump left in a bisection shell
-                // would produce a run with no dump; and a misspelling would change nothing while
-                // its caller believed it had. Checked at startup, so it costs seconds rather
-                // than Stages 1-5.
-                var unrecognizedVariables = OspreyEnvironment.UnrecognizedVariables();
-                if (unrecognizedVariables.Count > 0)
+                // argument is (EnvVarUsage.Catalog). Silence was the bad outcome for every kind of
+                // name this catches: a retired switch (OSPREY_STAGE7_STREAM, OSPREY_FDR_PROJECTION and
+                // the rest) would have the default arm's numbers filed under the arm it used to
+                // select; a Rust-only dump left in a bisection shell would produce a run with no dump;
+                // and a misspelling would change nothing while its caller believed it had. Checked at
+                // startup, so it costs seconds rather than Stages 1-5. An error, not a warning, since
+                // #4825; the message names the closest catalogued name.
+                string unrecognizedVariables = EnvVarUsage.DescribeUnrecognizedVariables(OspreyCommandArgs.ARG_HELP_ENV.ArgumentText);
+                if (unrecognizedVariables != null)
                 {
-                    LogError(string.Format(
-                        @"Osprey does not recognize the environment variable(s) {0}. Unset them. A variable that " +
-                        @"was removed no longer has any effect, and one that only Rust osprey reads is never " +
-                        @"honored here.",
-                        string.Join(@", ", unrecognizedVariables)));
+                    LogError(unrecognizedVariables);
                     return EXIT_CODE_FAILURE_TO_START;
                 }
+                // Every other switch with listed values: a value it does not list would run the
+                // default arm under the name of the one asked for. The switches above give their own
+                // fuller message first.
+                var valueErrors = EnvVarCatalog.ValueErrors(EnvVarUsage.Catalog);
+                if (valueErrors.Count > 0)
+                {
+                    foreach (string valueError in valueErrors)
+                        LogError(valueError);
+                    return EXIT_CODE_FAILURE_TO_START;
+                }
+                // Provenance: every switch that is set, so a log names its arm without inference.
+                string setVariables = EnvVarUsage.DescribeSetVariables();
+                if (setVariables != null)
+                    LogInfo(setVariables);
                 LogInfo(string.Format(OspreyResources.Program_Run_Protein_FDR___0_, config.EffectiveProteinFdr));
                 LogInfo(string.Format(OspreyResources.Program_Run_Threads___0_, config.NThreads));
-                // Machine twins of the banner: the liveness anchor a route assertion needs
-                // before it can trust an absence, and the aggregation arm, which the prose
-                // above states for a person.
-                LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_EXPERIMENT_AGG, OspreyEnvironment.ExperimentAgg));
+                // Machine twin of the banner: the liveness anchor a route assertion needs before
+                // it can trust an absence.
                 LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_STARTUP, @"threads={0}", config.NThreads));
+                // --diskstamp: the start line, then a timer line every few minutes until the try block
+                // ends and disposal writes the end line (before RunCommand closes a --log-file writer).
+                using var diskStamper = StartDiskStamper(config);
                 LogInfo(string.Empty);
 
                 // --task ModelDiagnostics is a RENDER over completed analysis state, not a run.
@@ -750,6 +869,20 @@ namespace pwiz.Osprey
         /// its CarafeSharp task. The declarations read the configuration and nothing on disk, so a
         /// harness asks before it stages the node.
         /// </summary>
+        /// <summary>
+        /// The startup error for an OSPREY_PASS2_QVALUE that is not a mode. Why 'percolator',
+        /// 'transfer-compete' and 'protein-compact' were removed, with the entrapment numbers, is in
+        /// docs/12-second-pass-fdr.md and on <see cref="OspreyEnvironment.Pass2QValueOverride"/>.
+        /// </summary>
+        private static string Pass2QValueUnrecognizedMessage()
+        {
+            return string.Format(
+                @"OSPREY_PASS2_QVALUE='{1}' is not recognized. Use '{0}', or unset it for the same. " +
+                @"The 'percolator', 'transfer-compete' and 'protein-compact' modes were removed.",
+                OspreyEnvironment.PASS2_QVALUE_TRANSFER,
+                OspreyEnvironment.Pass2QValueSetting);
+        }
+
         private static int PrintTaskFiles(OspreyConfig config, IReadOnlyList<OspreyTask> pipeline, LibraryBuildSettings librarySettings)
         {
             void Print(string kind, string task, IEnumerable<string> paths)
@@ -1006,7 +1139,7 @@ namespace pwiz.Osprey
                 }
                 // The loader has closed the library by the time the export replaces its output,
                 // so the same path would silently overwrite the library with the export.
-                if (IsSamePath(config.ExportLibraryBlib, config.LibrarySource.Path))
+                if (PathComparison.IsSamePath(config.ExportLibraryBlib, config.LibrarySource.Path))
                 {
                     return string.Format(OspreyResources.Program_ValidateArgs_The__0__path_is_the_library_it_reads___1_,
                         OspreyCommandArgs.ARG_EXPORT_LIBRARY.ArgumentText, config.LibrarySource.Path);
@@ -1017,7 +1150,7 @@ namespace pwiz.Osprey
             // The search replaces its output blib at the end, after the library was read, so the
             // library's own path would silently replace the library with this run's results.
             if (config.LibrarySource != null && !string.IsNullOrWhiteSpace(config.OutputBlib) &&
-                IsSamePath(config.OutputBlib, config.LibrarySource.Path))
+                PathComparison.IsSamePath(config.OutputBlib, config.LibrarySource.Path))
             {
                 return string.Format(OspreyResources.Program_ValidateArgs_The__0__path_is_the_library_the_search_reads___1_,
                     OspreyCommandArgs.ARG_OUTPUT.ArgumentText, config.LibrarySource.Path);
@@ -1025,14 +1158,9 @@ namespace pwiz.Osprey
 
             bool hasInputFiles = config.HasInputFiles;
 
-            // OSPREY_EXPERIMENT_AGG family, before any I/O. Checked here rather than at the
-            // Stage-5 consuming site so a bad combination costs a second instead of the hours a
-            // large run spends reaching FirstPassFDR, and so a warm resume - which skips
-            // FirstPassFdrTask.Run entirely - is still checked.
-            string aggErr = OspreyEnvironment.ValidateExperimentAggSettings(
-                ExperimentAggFileCount(config, hasInputFiles));
-            if (aggErr != null)
-                return aggErr;
+            string proteinBestErr = OspreyEnvironment.ValidateProteinBestSettings(config);
+            if (proteinBestErr != null)
+                return proteinBestErr;
 
             // Every run is keyed on its input STEM - the per-file artifacts are
             // <stem>.<suffix>, and every per-run map in the pipeline is keyed the same way -
@@ -1066,7 +1194,10 @@ namespace pwiz.Osprey
             // No --task: the full pipeline. A cold run scores from Stage 1; a resume over a
             // directory that already holds each run's artifacts skips to whichever stage is
             // outstanding, which the artifacts' embedded validity stamps decide - not the input kind.
-            if (!hasInputFiles)
+            // A precursor table tuned on runs searches the tuning runs alone and predicts the table:
+            // it has no output search, so no inputs.
+            bool predictsTable = config.LibraryBuild.PrecursorTablePath != null;
+            if (!hasInputFiles && !predictsTable)
                 return string.Format(OspreyResources.Program_ValidateArgs_No_input_files_specified__Use__0_, OspreyCommandArgs.UsageInput);
             if (config.LibrarySource == null && !config.LibraryBuild.Enabled)
             {
@@ -1110,6 +1241,52 @@ namespace pwiz.Osprey
                 return null;
             }
             string fastaArg = OspreyCommandArgs.ARG_FASTA.ArgumentText;
+            if (build.PrecursorTablePath != null)
+            {
+                // A precursor table is predicted, never searched: on its own it is the PredictLibrary
+                // phase alone, and with the tuning runs a FASTA names the training library they are
+                // searched against, after which the tuned models predict the table. Nothing of the
+                // output library's entrapment applies to it, and without the FASTA nothing digests.
+                string precursorsArg = OspreyCommandArgs.ARG_PRECURSORS.ArgumentText;
+                if (build.FastaPath != null && !build.Tuning)
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__and__1__both_name_what_to_predict__give_one_or_the_other_,
+                        fastaArg, precursorsArg);
+                }
+                if (!build.Tuning && build.Phase != LibraryBuildConfig.PREDICT_LIBRARY)
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__needs__1__,
+                        precursorsArg, OspreyArgNames.TaskText(LibraryBuildConfig.PREDICT_LIBRARY));
+                }
+                // Nothing of the table is searched: not the inputs, not with entrapment, not as a
+                // stage of a search
+                var notWithTable = new List<string>();
+                if (config.InputFiles.Count > 0)
+                    notWithTable.Add(OspreyCommandArgs.ARG_INPUT.ShortArgumentText);
+                if (build.Entrapment)
+                    notWithTable.Add(OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText);
+                if (build.EntrapmentFastaPath != null)
+                    notWithTable.Add(OspreyCommandArgs.ARG_ENTRAPMENT_FASTA.ArgumentText);
+                if (build.TrainingSearch)
+                    notWithTable.Add(OspreyCommandArgs.ARG_TRAINING_SEARCH.ArgumentText);
+                if (notWithTable.Count > 0)
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__predicts_a_library_and_searches_nothing__so__1__cannot_be_given_with_it_,
+                        precursorsArg, string.Join(@", ", notWithTable));
+                }
+                // The tuning runs and the digest options need the FASTA they describe
+                var fastaOnly = new List<string>();
+                if (build.Tuning && build.FastaPath == null)
+                    fastaOnly.Add(OspreyCommandArgs.ARG_TRAINING_INPUT.ArgumentText);
+                fastaOnly.AddRange(build.DigestOptionsWithPrecursors);
+                if (fastaOnly.Count > 0)
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__can_be_used_only_with__1__,
+                        string.Join(@", ", fastaOnly), fastaArg);
+                }
+                if (build.FastaPath == null)
+                    fastaArg = precursorsArg;
+            }
             if (config.LibrarySource != null)
             {
                 return string.Format(OspreyResources.Program_LibraryBuildError__0__builds_the_library_and__1__names_one__give_one_or_the_other_,
@@ -1148,8 +1325,10 @@ namespace pwiz.Osprey
                                                        build.Phase == LibraryBuildConfig.PREDICT_LIBRARY);
             bool tunes = !config.PrintTaskFiles && (whole || build.Phase == LibraryBuildConfig.TRAIN_MODEL);
             bool predictsOutputLibrary = !config.PrintTaskFiles && (whole || build.Phase == LibraryBuildConfig.PREDICT_LIBRARY);
-            if (predicts && !File.Exists(build.FastaPath))
+            if (predicts && build.FastaPath != null && !File.Exists(build.FastaPath))
                 return string.Format(OspreyResources.Program_LibraryBuildError_FASTA_file_not_found___0_, build.FastaPath);
+            if (predicts && build.PrecursorTablePath != null && !File.Exists(build.PrecursorTablePath))
+                return string.Format(OspreyResources.Program_LibraryBuildError_Precursor_table_not_found___0_, build.PrecursorTablePath);
             if ((predicts || tunes) && build.ModelPath != null && !File.Exists(build.ModelPath))
                 return string.Format(OspreyResources.Program_LibraryBuildError_Model_file_not_found___0_, build.ModelPath);
             if (build.EntrapmentFastaPath != null)
@@ -1162,16 +1341,38 @@ namespace pwiz.Osprey
                 if (predictsOutputLibrary && !File.Exists(build.EntrapmentFastaPath))
                     return string.Format(OspreyResources.Program_LibraryBuildError_FASTA_file_not_found___0_, build.EntrapmentFastaPath);
             }
-            if (build.EntrapmentRatio.HasValue &&
-                !(build.EntrapmentRatio.Value >= EntrapmentFastaSettings.MIN_ENTRAPMENT_RATIO && build.EntrapmentRatio.Value <= 1))
+            if (build.EntrapmentInTargetsRatio.HasValue)
             {
-                return string.Format(OspreyResources.Program_LibraryBuildError__0__must_be_in___1____2__,
-                    OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText, EntrapmentFastaSettings.MIN_ENTRAPMENT_RATIO, 1);
+                if (!build.Entrapment)
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__needs__1__,
+                        OspreyCommandArgs.ARG_ENTRAPMENT_IN_TARGETS.ArgumentText, OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText);
+                }
+                if (!(build.EntrapmentInTargetsRatio.Value >= 0 && build.EntrapmentInTargetsRatio.Value <= 1))
+                {
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__must_be_in___1____2__,
+                        OspreyCommandArgs.ARG_ENTRAPMENT_IN_TARGETS.ArgumentText, 0, 1);
+                }
+            }
+            // The limits on the entrapment ratio apply to the total: --entrapment's ratio plus the
+            // entrapment placed on target proteins, when any is asked for.
+            if (build.EntrapmentRatio.HasValue || build.EntrapmentInTargetsRatio.HasValue)
+            {
+                double ratio = build.EntrapmentRatio ?? 1.0;
+                double total = ratio + (build.EntrapmentInTargetsRatio ?? 0.0);
+                if (ratio < 0 || !(total >= EntrapmentFastaSettings.MIN_ENTRAPMENT_RATIO && total <= 1))
+                {
+                    var ratioArgs = new List<string> { OspreyCommandArgs.ARG_ENTRAPMENT.ArgumentText };
+                    if (ratio >= 0 && build.EntrapmentInTargetsRatio.HasValue)
+                        ratioArgs.Add(OspreyCommandArgs.ARG_ENTRAPMENT_IN_TARGETS.ArgumentText);
+                    return string.Format(OspreyResources.Program_LibraryBuildError__0__must_be_in___1____2__,
+                        string.Join(@", ", ratioArgs), EntrapmentFastaSettings.MIN_ENTRAPMENT_RATIO, 1);
+                }
             }
             // The tuning writes <out>.model.zip, so tuning from it would overwrite its own input,
             // and a re-run would tune again from the last result instead of finding it current.
             if (build.Tuning && build.ModelPath != null && !string.IsNullOrEmpty(config.OutputBlib) &&
-                IsSamePath(build.ModelPath, LibraryBuildWorkflow.ModelPath(config)))
+                PathComparison.IsSamePath(build.ModelPath, LibraryBuildWorkflow.ModelPath(config)))
             {
                 return string.Format(OspreyResources.Program_LibraryBuildError__0__names_the_model_this_run_writes___1___Copy_it__or_choose_another__2__,
                     OspreyCommandArgs.ARG_MODEL.ArgumentText, build.ModelPath, OspreyCommandArgs.ARG_OUTPUT.ShortArgumentText);
@@ -1187,7 +1388,7 @@ namespace pwiz.Osprey
                 // cache may stand in for it; one searched for the tuning only is read here (a file,
                 // or a folder-format run such as a Bruker .d). A task of the one command reads them
                 // as its analysis reads its inputs, if at all: a node is given only what its task reads.
-                var heldOut = build.TrainingInputs.Where(run => !config.InputFiles.Any(input => IsSamePath(input, run))).ToList();
+                var heldOut = build.TrainingInputs.Where(run => !config.InputFiles.Any(input => PathComparison.IsSamePath(input, run))).ToList();
                 bool runsWhole = config.SelectedTask == null && build.Phase == null;
                 foreach (string run in runsWhole ? heldOut : new List<string>())
                 {
@@ -1206,13 +1407,53 @@ namespace pwiz.Osprey
         }
 
         /// <summary>
-        /// Whether two paths name the same file once made absolute: ignoring case except on
-        /// Linux, whose file systems are case-sensitive.
+        /// The resolution settings line and, when it was detected, the evidence: the measurement
+        /// and the threshold it was compared with, or the scores file it was read from, and every
+        /// input whose own spectra measure as the other resolution.
         /// </summary>
-        private static bool IsSamePath(string path1, string path2)
+        private static void LogResolution(OspreyConfig config, bool detected, ResolutionDetection detection)
         {
-            return string.Equals(Path.GetFullPath(path1), Path.GetFullPath(path2),
-                OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            LogInfo(string.Format(OspreyResources.Program_Run_Resolution___0_, config.ResolutionMode.GetLocalizedString()));
+            if (!detected)
+            {
+                // A library phase scores nothing, so an auto resolution there is never resolved.
+                LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_RESOLUTION, config.DetectResolution ? @"unused" : @"explicit"));
+                return;
+            }
+            string choose = OspreyCommandArgs.ARG_RESOLUTION.ArgumentText + @" " +
+                            OspreyCommandArgs.RESOLUTION_HRAM + @"|" + OspreyCommandArgs.RESOLUTION_UNIT;
+            string modeText = config.ResolutionMode.GetLocalizedString();
+            if (detection?.Mode == null)
+            {
+                var measurement = detection?.Measurement;
+                LogWarning(measurement == null
+                    ? string.Format(OspreyResources.Program_LogResolution_No_spectra_or_scores_file_of_the_inputs_shows_the_resolution__searching_at__0___Give__1__to_choose_it_yourself_,
+                        modeText, choose)
+                    : string.Format(OspreyResources.Program_LogResolution_The_MS2_spectra_of__0__hold_too_few_peaks_to_measure_the_resolution___1__adjacent_peaks_in__2__spectra___searching_at__3___Give__4__to_choose_it_yourself_,
+                        detection.InputFile, measurement.SpacingCount, measurement.SpectrumCount, modeText, choose));
+                LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_RESOLUTION, @"undecided"));
+                return;
+            }
+            if (detection.Measurement == null)
+            {
+                LogInfo(string.Format(OspreyResources.Program_LogResolution_Read_from_the_search_settings_recorded_in__0___since_no_spectra_of_the_inputs_are_at_hand_to_measure__Give__1__to_choose_it_yourself_,
+                    detection.ScoresPath, choose));
+                LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_RESOLUTION, @"scores-file"));
+                return;
+            }
+            var evidence = detection.Measurement;
+            LogInfo(string.Format(config.ResolutionMode == ResolutionMode.HRAM
+                    ? OspreyResources.Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1____2__of_adjacent_peaks_are_within__3__m_z_of_each_other__closer_than_the__4__m_z_a_unit_resolution_analyzer_separates__Give__5__to_choose_it_yourself_
+                    : OspreyResources.Program_LogResolution_Measured_from_the_first__0__MS2_spectra_of__1___the_closest__2__of_adjacent_peaks_are__3__m_z_apart__no_closer_than__4__m_z__as_at_unit_resolution__Give__5__to_choose_it_yourself_,
+                evidence.SpectrumCount, detection.InputFile, ResolutionDetector.SPACING_QUANTILE.ToString(@"0.#%"),
+                evidence.SpacingQuantile, ResolutionDetector.HRAM_MAX_SPACING, choose));
+            LogInfo(LogTag.PATH, LogKey.Format(LogKey.ROUTE_RESOLUTION, @"spectra {0}", config.ResolutionMode));
+            foreach (var disagreement in detection.Disagreements)
+            {
+                LogWarning(string.Format(OspreyResources.Program_LogResolution__0__measures_as__1____2__m_z___unlike__3___it_is_searched_at__4__with_the_other_inputs__Search_runs_of_different_resolution_separately_,
+                    disagreement.Key, disagreement.Value.Mode.GetLocalizedString(), disagreement.Value.SpacingQuantile,
+                    detection.InputFile, modeText));
+            }
         }
 
         /// <summary>
@@ -1234,6 +1475,25 @@ namespace pwiz.Osprey
                 @"<stem>" + TrainingExportParquet.EXT, config.TrainingExport.EffectiveMaxQ(config.RunFdr),
                 config.TrainingExport.EffectiveClaimantQ,
                 config.TrainingExport.WriteXics ? OspreyResources.Program_DescribeTrainingExport_on : OspreyResources.Program_DescribeTrainingExport_off);
+        }
+
+        /// <summary>
+        /// Why OSPREY_PASS2_VERIFY_WORKER cannot run, or null when it can or is off. Under the
+        /// q-value transfer it re-scores each run's moved rows from their second-pass features
+        /// (<c>Pass2FdrSidecar.VerifyTransferFile</c>), which are saved only with
+        /// <c>--keep-scores-parquet</c>; a run that goes on to SecondPassFDR without them would
+        /// fail there, after every other stage.
+        /// </summary>
+        internal static string VerifyWorkerError(OspreyConfig config)
+        {
+            if (!OspreyEnvironment.Pass2VerifyWorker ||
+                !ScoringTaskShared.RunsStage7Join(config) || PerFileScoringTask.WritesFeaturesCheckpoint(config))
+            {
+                return null;
+            }
+            return string.Format(
+                OspreyResources.Program_VerifyWorkerError__0__checks_the_second_pass_against_the_features_it_was_scored_from__which_are_saved_with__1___Add__1__or_unset__0__,
+                @"OSPREY_PASS2_VERIFY_WORKER", OspreyCommandArgs.ARG_KEEP_SCORES_PARQUET.ArgumentText);
         }
 
         /// <summary>
@@ -1292,21 +1552,6 @@ namespace pwiz.Osprey
             foreach (var kv in collisions)
                 sb.Append('\n').AppendFormat(@"  '{0}': {1}", kv.Key, string.Join(@", ", kv.Value));
             return sb.ToString();
-        }
-
-        /// <summary>
-        /// How many runs this invocation will aggregate across for the experiment-wide
-        /// competition, or 0 when that is not a property of this invocation. The per-file HPC
-        /// workers (SpectraCache / PerFileScoring / PerFileRescoring) each see ONE input and
-        /// never compute an experiment-wide score, so reporting their input count would refuse
-        /// every worker of a legitimate distributed mean(best-N) run. Which tasks those are
-        /// is the task's own fact (<see cref="ISelectableTask.IsPerFileWorker"/>).
-        /// </summary>
-        private static int ExperimentAggFileCount(OspreyConfig config, bool hasInputFiles)
-        {
-            if (config.SelectedTask?.IsPerFileWorker == true)
-                return 0;
-            return hasInputFiles ? config.InputFiles.Count : 0;
         }
 
         /// <summary>
@@ -1408,6 +1653,39 @@ namespace pwiz.Osprey
             config.OutputDir = FullPathOrEmpty(config.OutputDir);
             config.CacheDir = FullPathOrEmpty(config.CacheDir);
             config.OutputBlib = FullPathOrEmpty(config.OutputBlib);
+        }
+
+        /// <summary>
+        /// The <c>--diskstamp</c> stamper for this run, or null when it was not asked for. It writes to
+        /// <see cref="_out"/> itself, not <see cref="CommandOutput.Out"/>: the timer thread must not
+        /// land in whatever per-file block is open on another thread. <see cref="_out"/> is the
+        /// writer the pipeline's lines end up in too, and a <see cref="CommandStatusWriter"/>
+        /// synchronizes its sink, so the timer's lines and the pipeline's serialize on one lock.
+        /// </summary>
+        private static DiskStamper StartDiskStamper(OspreyConfig config)
+        {
+            if (!config.IsDiskStamped)
+                return null;
+            return DiskStamper.Start(GetDiskStampDirectory(config, ArtifactPaths.ResolveOutputDir),
+                OspreyLog.FromDelegate(line => _out.WriteLine(line)));
+        }
+
+        /// <summary>
+        /// The directory whose volume <c>--diskstamp</c> measures: where the run writes its per-file
+        /// artifacts (the scores parquets and sidecars), as <paramref name="resolveOutputDir"/>
+        /// (<see cref="ArtifactPaths.ResolveOutputDir"/>) resolves it for the first input -
+        /// <c>--output-dir</c> when given, else that input's own folder. With no inputs (a library
+        /// phase), <c>--output-dir</c>, else the folder of <c>-o</c>, else the current directory
+        /// (empty). One volume only: a run that spreads its artifacts over several is measured on
+        /// the first.
+        /// </summary>
+        internal static string GetDiskStampDirectory(OspreyConfig config, Func<string, string> resolveOutputDir)
+        {
+            if (config.InputFiles.Count > 0)
+                return resolveOutputDir(config.InputFiles[0]);
+            if (!string.IsNullOrEmpty(config.OutputDir))
+                return config.OutputDir;
+            return string.IsNullOrEmpty(config.OutputBlib) ? string.Empty : Path.GetDirectoryName(config.OutputBlib);
         }
 
         private static string FullPathOrEmpty(string path)

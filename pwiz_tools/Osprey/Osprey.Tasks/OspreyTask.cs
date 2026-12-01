@@ -23,6 +23,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using pwiz.Common.Pipeline;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
@@ -72,8 +73,17 @@ namespace pwiz.Osprey.Tasks
         /// The TSV counterpart of <see cref="BLIB_READER_TERM"/>: what the reader makes of a .tsv
         /// (peaks merged, typed, the modified sequence's text) changes with its version too, so
         /// outputs scored under an earlier reader are not adopted by a search under this one.
+        /// It is <see cref="DiannTsvLoader.READER_VERSION"/>, which a test holds it to.
         /// </summary>
-        public const string TSV_READER_TERM = @";tsvreader=4";
+        public const string TSV_READER_TERM = @";tsvreader=5";
+
+        /// <summary>
+        /// The .parquet counterpart: a DIA-NN .parquet is read by its own column mapping
+        /// (<see cref="DiannParquetLoader.READER_VERSION"/>) into the .tsv reader's row assembly,
+        /// so both versions are in it, held to the loaders' constants by a test as
+        /// <see cref="TSV_READER_TERM"/> is.
+        /// </summary>
+        public const string PARQUET_READER_TERM = TSV_READER_TERM + @";parquetreader=1";
 
         // ---- The selection contract (ISelectableTask) ------------------------------------
         // What a task IS, answered by the task; the two facts default to FAIL CLOSED, so a
@@ -206,14 +216,26 @@ namespace pwiz.Osprey.Tasks
         /// The demultiplexing settings are here for the same reason: they
         /// decide the spectra every task's output is computed from. See
         /// <see cref="DemuxCache.ValidityKeySuffix(OspreyConfig)"/>.
+        ///
+        /// The MS2 m/z calibration method is here for the same reason: it moves every MS2 m/z the
+        /// search scores (<see cref="OspreyEnvironment.Ms2CalValidityKeySuffix"/>).
+        ///
+        /// So is the XIC fragment count (OSPREY_XIC_FRAGMENTS): it decides the
+        /// peaks Stage 4 finds and the features it writes for them. It is
+        /// emitted for every count, the default 6 included, because scores
+        /// written before it was keyed carry no term and were computed under a
+        /// count nothing recorded - and under the feature mask, which scoring
+        /// applied then and no longer does (see <c>PinFeatureMask</c>).
         /// </summary>
         public virtual string ValidityKey(PipelineContext ctx) => string.Format(
-            @"search={0};library={1}{2}{3}{4}",
+            @"search={0};library={1}{2}{3}{4}{5};xic={6}",
             ctx.Config.Identity.SearchParameterHash(),
             ctx.Config.Identity.LibraryIdentityHash(),
-            OspreyEnvironment.PickValidityKeySuffix(),
+            OspreyEnvironment.PickValidityKeySuffix(ctx.Config.Scoring),
             ReaderTerm(ctx.Config.LibrarySource?.Format),
-            DemuxCache.ValidityKeySuffix(ctx.Config));
+            DemuxCache.ValidityKeySuffix(ctx.Config),
+            OspreyEnvironment.Ms2CalValidityKeySuffix(ctx.Config.ResolutionMode, ctx.Config.FragmentTolerance.Unit),
+            ctx.Config.Scoring.XicFragments.ToString(CultureInfo.InvariantCulture));
 
         /// <summary>The reader-version term of the validity key for a library of <paramref name="format"/>.</summary>
         private static string ReaderTerm(LibraryFormat? format)
@@ -224,6 +246,8 @@ namespace pwiz.Osprey.Tasks
                     return BLIB_READER_TERM;
                 case LibraryFormat.DiannTsv:
                     return TSV_READER_TERM;
+                case LibraryFormat.DiannParquet:
+                    return PARQUET_READER_TERM;
                 default:
                     return string.Empty;
             }

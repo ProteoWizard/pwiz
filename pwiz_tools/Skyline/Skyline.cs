@@ -142,7 +142,17 @@ namespace pwiz.Skyline
         /// </summary>
         public SkylineWindow(string[] args = null)
         {
+            // Get placement values before changing anything. At high DPI the form auto-scales
+            // in InitializeComponent, and the Resize handler it has already wired would overwrite
+            // the saved size and maximized state. The persisted size is in 96-DPI logical units
+            // (see DpiUtil); the location is physical screen coordinates, clamped by
+            // ForceOnScreen below.
+            bool maximize = Settings.Default.MainWindowMaximized || Program.DemoMode;
+            Size size = Settings.Default.MainWindowSize;
+            Point location = Settings.Default.MainWindowLocation;
+
             InitializeComponent();
+            statusStrip.Renderer = new ClassicSizingGripRenderer();
             InitializeMenus();
             // Osprey is unreleased: the wizard and its test are complete, but the menu item shows only
             // in a developer build until Osprey's release is decided.
@@ -223,14 +233,9 @@ namespace pwiz.Skyline
                 }, @"Check for tool updates");
             }
 
-            // Get placement values before changing anything.
-            bool maximize = Settings.Default.MainWindowMaximized || Program.DemoMode;
-            Size size = Settings.Default.MainWindowSize;
-            if (!size.IsEmpty)
-                Size = size;
-
             // Restore window placement.
-            Point location = Settings.Default.MainWindowLocation;
+            if (!size.IsEmpty)
+                Size = DpiUtil.ScaleSize(this, size);
             if (!location.IsEmpty)
             {
                 StartPosition = FormStartPosition.Manual;
@@ -377,26 +382,12 @@ namespace pwiz.Skyline
             // ReSharper disable LocalizableElement
             string pathOpen = Uri.UnescapeDataString(uri.AbsolutePath).Replace("/", @"\");
             // ReSharper restore LocalizableElement
-            
-            // If the file chosen was the cache file, open its associated document.)
-            if (Equals(Path.GetExtension(pathOpen), ChromatogramCache.EXT))
-                pathOpen = Path.ChangeExtension(pathOpen, SrmDocument.EXT);
+
             // Handle direct open from UNC path names
             if (!string.IsNullOrEmpty(uri.Host))
                 pathOpen = @"//" + uri.Host + pathOpen;
 
-            if (pathOpen.EndsWith(SrmDocumentSharing.EXT))
-            {
-                return OpenSharedFile(pathOpen, parentWindow);
-            }
-            else if (pathOpen.EndsWith(SkypFile.EXT))
-            {
-                return OpenSkypFile(pathOpen, parentWindow);
-            }
-            else
-            {
-                return OpenFile(pathOpen, parentWindow);
-            }
+            return OpenDocumentFilePath(pathOpen, parentWindow);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -4173,6 +4164,8 @@ namespace pwiz.Skyline
             }
         }
 
+        public Rectangle StatusPeptidesScreenBounds => statusStrip.RectangleToScreen(statusPeptides.Bounds);
+
         #endregion
 
         private void SkylineWindow_Move(object sender, EventArgs e)
@@ -4186,7 +4179,7 @@ namespace pwiz.Skyline
         private void SkylineWindow_Resize(object sender, EventArgs e)
         {
             if (WindowState == FormWindowState.Normal)
-                Settings.Default.MainWindowSize = Size;
+                Settings.Default.MainWindowSize = DpiUtil.ScaleToLogical(this, Size);
             Settings.Default.MainWindowMaximized =
                 (WindowState == FormWindowState.Maximized);
         }

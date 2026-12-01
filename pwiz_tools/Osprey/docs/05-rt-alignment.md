@@ -31,9 +31,9 @@ Both the initial (Stage 3) and refined (Stage 6) calibrations are fitted by the 
 
 Cross-impl determinism details that are load-bearing for bit-identity: the outer sort in `RTCalibrator.Fit` is a stable `OrderBy(x).ThenBy(y)` (`RTCalibration.cs:126`) rather than an unstable `Array.Sort`, so duplicate library RTs (multi-charge peptides share a library RT) do not scramble the paired y-values; the bisquare weight is computed as `t*t` not `Math.Pow(t,2)` (`LoessRegression.cs:315`) to match Rust `powi(2)` at the last ULP; and `PercentileValue` rounds half-away-from-zero (`LoessRegression.cs:377`) to match Rust `f64::round`.
 
-### Robustness-iteration mode flag
+### Robustness iterations
 
-`RTCalibratorConfig.ClassicalRobustIterations` (`RTCalibration.cs:63`) selects between two robustness behaviors: when `true` (the shipped default), absolute residuals are recomputed from the current fit each iteration (classical Cleveland 1979); when `false`, residuals from the initial fit are reused. Both the initial calibration (`Calibrator.cs:508`) and the refit (`CalibrationRefit.cs:97`) read `OspreyEnvironment.LoessClassicalRobust` for this flag so the two calibrations use the same mode. Default is `true`, matching Rust `calibration_ml.rs` v26.3.1+; override with `OSPREY_LOESS_CLASSICAL_ROBUST=0` on both tools together.
+Every LOESS fit recomputes the absolute residuals from the current fit at each robustness iteration (classical Cleveland 1979), so the initial calibration and the refit use the same mode, matching Rust `calibration_ml.rs` v26.3.1+. The legacy arm that reused the initial fit's residuals (`OSPREY_LOESS_CLASSICAL_ROBUST=0`) was retired.
 
 ## Step 1 — Initial calibration (Stage 3)
 
@@ -101,14 +101,14 @@ When `OSPREY_DUMP_INV_PREDICT` is set, the consensus build (`ConsensusRts.Accumu
 During reconciliation the per-file calibration is **refit** from FDR-controlled consensus peptides by `CalibrationRefit.Refit` (`Osprey.FDR/Reconciliation/CalibrationRefit.cs:48`), called per file from `RunReconciliationPlanner.PlanRun` (`Osprey.Tasks/RunReconciliationPlanner.cs`). That runs in PerFileRescoring, on the node that rescores the run, just before the rescore. `PlanRun` refits over a canonically sorted copy of the run's survivors, because the LOESS input is built in entry order. The refit is saved as the `refined_rt_calibration` of the run's `<stem>.reconciliation.json`.
 
 - **Points**: `(consensus_library_rt -> measured_apex_rt)` for target peptides in this run whose `EffectiveExperimentQvalue(FdrLevel.Both) <= consensusFdr` and that have a consensus RT (`CalibrationRefit.cs:69`-`79`). Note this refit gate is **experiment-level** (`EffectiveExperimentQvalue`), distinct from the run-level precursor hard gate used to *select* consensus peptides in Step 3.
-- **LOESS config** (`CalibrationRefit.cs:92`): `Bandwidth = 0.3`, `OutlierRetention = 1.0` (no outlier removal — all points are FDR-controlled; LOESS robustness iterations still downweight stragglers), `MinPoints = MIN_CONSENSUS_POINTS = 20` (`CalibrationRefit.cs:39`), `ClassicalRobustIterations = OspreyEnvironment.LoessClassicalRobust`.
+- **LOESS config** (`CalibrationRefit.cs:92`): `Bandwidth = 0.3`, `OutlierRetention = 1.0` (no outlier removal — all points are FDR-controlled; LOESS robustness iterations still downweight stragglers), `MinPoints = MIN_CONSENSUS_POINTS = 20` (`CalibrationRefit.cs:39`).
 - **Fallback**: fewer than 20 usable points, or a fit exception, returns `null` (`CalibrationRefit.cs:81`,`104`) and the original first-pass calibration is used downstream.
 
 This produces a tighter calibration because all points are high-confidence FDR-controlled detections and the consensus library RTs are more consistent than first-pass library RTs.
 
 ## Step 5 — Predicting expected measured RT and the reconciliation tolerance
 
-Reconciliation planning (`ReconciliationPlanner.FilePlanner.PlanFile`, `Osprey.FDR/Reconciliation/ReconciliationPlanner.cs`, called one run at a time from `RunReconciliationPlanner.PlanRun`) uses the consensus RTs and refined calibrations to decide, per (file, entry), whether to keep the current peak, switch to a stored CWT candidate, or force an integration window.
+Reconciliation planning (`ReconciliationPlanner.FilePlanner.PlanFile`, `Osprey.FDR/Reconciliation/ReconciliationPlanner.cs`, called one run at a time from `RunReconciliationPlanner.PlanRun`) uses the consensus RTs and refined calibrations to decide, per (file, entry), whether to keep the current peak, switch to one of its first-pass CWT candidates, or force an integration window.
 
 ### Expected measured RT
 
@@ -129,7 +129,7 @@ Rationale (from the Rust docstring the C# comments cite): after cross-run alignm
 `ReconciliationPlanner.DetermineAction` (`ReconciliationPlanner.cs:248`), a port of Rust `determine_reconcile_action`, uses **apex proximity** (not boundary containment):
 
 - If `|apexRt - expectedMeasuredRt| <= rtTolerance` -> `ReconcileAction.Keep` (implicit; not stored).
-- Else pick the stored CWT candidate whose apex is closest to `expectedMeasuredRt` and within tolerance -> `ReconcileAction.UseCwtPeak` (`ReconciliationPlanner.cs:280`).
+- Else pick the CWT candidate whose apex is closest to `expectedMeasuredRt` and within tolerance -> `ReconcileAction.UseCwtPeak`. The candidates are computed only for the entries that reach this step (`ReconciliationPlanner.IsAtExpectedRt` decides Keep first; see 10-cross-run-reconciliation.md).
 - Else -> `ReconcileAction.ForcedIntegration(expectedRt, halfWidth)` where `halfWidth = consensusEntry.MedianPeakWidth / 2.0` (`ReconciliationPlanner.cs:225`,`288`).
 
 ## Step 6 — Peak width for imputation
@@ -151,7 +151,7 @@ The per-run steps used to run in FirstPassFDR as a second pass over every run. S
 |------------------------|---------|----------------------|
 | `ReconciliationConfig.ConsensusFdr` (config field) | `0.01` (`ReconciliationConfig.cs:39`) | FDR threshold for selecting consensus peptides (Step 3) and for the refit experiment-FDR gate (Step 4). Not exposed as a dedicated CLI flag; uses the default. |
 | `ReconciliationConfig.Enabled` | `true` (`ReconciliationConfig.cs:33`) | Enables inter-replicate reconciliation for multi-file runs. |
-| `ReconciliationConfig.TopNPeaks` | `5` (`ReconciliationConfig.cs:36`) | CWT candidate peaks stored per precursor for reconciliation planning. |
+| `ReconciliationConfig.TopNPeaks` | `5` (`ReconciliationConfig.cs:36`) | CWT candidate peaks computed per consulted precursor for reconciliation planning. |
 | `--protein-fdr <t>` -> `OspreyConfig.EffectiveProteinFdr` | `0.01` (default threshold; machinery always runs) | When passed as `proteinFdrThreshold` to the `ConsensusRts.Accumulator` (`Stage6Planner.ScanFiles`), enables protein-FDR rescue of borderline peptide-level detections in consensus selection. |
 | `--experiment-fdr <t>` | `0.01` | Sets the experiment-level FDR threshold; passing precursors (any q-level) are the ones reconciliation includes per file. |
 | `RTCalibrationConfig.LoessBandwidth` | `0.3` (`RTCalibrationConfig.cs:38`) | LOESS bandwidth for both initial and refined RT calibration. |
@@ -161,7 +161,6 @@ The per-run steps used to run in FirstPassFDR as a second pass over every run. S
 | `ReconciliationPlanner.FALLBACK_GLOBAL_MAD_LIB` (const) | `0.05` min (`ReconciliationPlanner.cs:44`) | Within-peptide MAD fallback when no peptide has `>= 3` detections. |
 | `ReconciliationPlanner.MIN_RT_TOLERANCE` (const) | `0.1` min (`ReconciliationPlanner.cs:40`) | Floor on the reconciliation RT tolerance. |
 | `ReconciliationPlanner.SIGMA_CLIP_MIN_SURVIVORS` (const) | `20` (`ReconciliationPlanner.cs:54`) | Minimum survivors before the sigma-clipped ceiling falls back to the unclipped median. |
-| `OSPREY_LOESS_CLASSICAL_ROBUST` (env) | `1`/true (`OspreyEnvironment.cs:72`) | Robustness-iteration mode for all LOESS fits. Set to `0` on both tools together to validate legacy behavior. |
 | `OSPREY_DUMP_INV_PREDICT` (`+ _ONLY`) (env) | off | Dumps the per-detection `(apex_rt, library_rt, weight)` inverse-prediction trace (`Stage6Planner.BuildConsensus`). `_ONLY` exits after the dump. |
 | `OSPREY_DUMP_CONSENSUS` (`+ _ONLY`) | off | Dumps the consensus RT table (`Stage6Planner.BuildConsensus`). |
 | `OSPREY_DUMP_REFIT` / `OSPREY_DUMP_LOESS_FIT` (`+ _ONLY`) | - | Removed from C# on 2026-10-16 (each wrote every run's refit at once, and the refit now runs per run in PerFileRescoring). Each run's refit is in its own `<stem>.reconciliation.json` as `refined_rt_calibration`. Setting either name now fails at startup like any unknown `OSPREY_*` name. |

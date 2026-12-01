@@ -112,10 +112,24 @@ namespace pwiz.Osprey.Core
         public string CacheDir { get; set; }
 
         /// <summary>
-        /// Resolution mode for binning. HRAM unless the command line says unit: there is no
-        /// detection from the data yet, so the default is the instruments most searches use.
+        /// Resolution mode for binning. Set through <see cref="ApplyResolutionMode"/>, from an
+        /// explicit <c>--resolution</c> or, when <see cref="DetectResolution"/> is set, from the
+        /// data before the analysis starts. HRAM until then.
         /// </summary>
         public ResolutionMode ResolutionMode { get; set; } = ResolutionMode.HRAM;
+
+        /// <summary>
+        /// True when the command line did not choose the resolution (<c>--resolution auto</c>,
+        /// the default): the host measures it from the data and passes the result to
+        /// <see cref="ApplyResolutionMode"/> before anything reads <see cref="ResolutionMode"/>.
+        /// </summary>
+        public bool DetectResolution { get; set; }
+
+        /// <summary>True when the command line gave <c>--fragment-tolerance</c>, which the resolution's default does not replace.</summary>
+        public bool FragmentToleranceGiven { get; set; }
+
+        /// <summary>True when the command line gave <c>--fragment-unit</c>, which the resolution's default does not replace.</summary>
+        public bool FragmentUnitGiven { get; set; }
 
         /// <summary>Fragment tolerance for LibCosine scoring.</summary>
         public FragmentToleranceConfig FragmentTolerance { get; set; } = FragmentToleranceConfig.Default();
@@ -204,10 +218,64 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public string DecoyPairingManifestPath { get; set; }
 
-        /// <summary>The classifier first-pass Percolator trains: the linear SVM (default) or
-        /// gradient-boosted trees. Set from <see cref="OspreyEnvironment.FdrModel"/> when the
-        /// command line is parsed; nothing else reads OSPREY_FDR_MODEL.</summary>
+        /// <summary>The classifier first-pass Percolator trains: the linear SVM or gradient-boosted
+        /// trees. Set from <see cref="OspreyEnvironment.FdrModel"/> when the command line is parsed,
+        /// and otherwise by <see cref="ApplyResolutionMode"/> from the resolution's
+        /// <see cref="ResolutionDefaults"/>; nothing else reads OSPREY_FDR_MODEL.</summary>
         public FdrClassifier FdrClassifier { get; set; } = FdrClassifier.LinearSvm;
+
+        /// <summary>True when OSPREY_FDR_MODEL chose <see cref="FdrClassifier"/>, which the resolution's default does not replace.</summary>
+        public bool FdrClassifierGiven { get; set; }
+
+        /// <summary>
+        /// How a precursor's detection is boosted by the other detections of its protein
+        /// (<c>--protein-boost</c>). Unless the command line gives it, <see cref="ApplyResolutionMode"/>
+        /// sets it from the resolution's <see cref="ResolutionDefaults"/>; a configuration that never
+        /// learns its resolution keeps the legacy <see cref="ProteinBoost.off"/>: no protein-best column,
+        /// as before the choice.
+        /// </summary>
+        public ProteinBoost ProteinBoost { get; set; } = ResolutionDefaults.LEGACY.ProteinBoost;
+
+        /// <summary>
+        /// True under <see cref="ProteinBoost.best"/>: the first pass trains with the protein-best column
+        /// (issue #4580). Round 2 of the two-round first-pass training and every score pass after it read,
+        /// for each candidate, the best round-1 score among the other peptides of its protein in that run
+        /// (a paired decoy reads its target's value; the floor is the run's decoy median). It needs the
+        /// two-round training, so with <c>OSPREY_GBT_PREFILTER_SIZE</c> unset the first pass trains two
+        /// rounds at <see cref="OspreyEnvironment.PROTEIN_BEST_PREFILTER_SIZE"/> rows. Without it the first
+        /// pass is the one-round training that preceded it, bit for bit. Keyed in every FDR validity key
+        /// when true.
+        /// </summary>
+        public bool ProteinBest => ProteinBoost == ProteinBoost.best;
+
+        /// <summary>True when the command line gave <c>--protein-boost</c>, which the resolution's default does not replace.</summary>
+        public bool ProteinBoostGiven { get; set; }
+
+        /// <summary>
+        /// How the second pass assigns reported q-values: <see cref="OspreyEnvironment.PASS2_QVALUE_TRANSFER"/>,
+        /// for every <see cref="ProteinBoost"/> and resolution. The only mode left; the name stays in the
+        /// validity keys and the log, and the developer variable OSPREY_PASS2_QVALUE accepts no other value.
+        /// </summary>
+        public string Pass2QValue => OspreyEnvironment.Pass2QValueOverride ?? OspreyEnvironment.PASS2_QVALUE_TRANSFER;
+
+        /// <summary>
+        /// The scoring settings that default by resolution and have no command-line option: the XIC
+        /// count, the correlation re-extraction tolerance, the reference XIC, the local RT tolerance,
+        /// the tc_* window and out-of-fold gbdt scoring. <see cref="ApplyResolutionMode"/> sets them
+        /// from the resolution's <see cref="ResolutionDefaults"/>; until then they are the legacy
+        /// ones. Either way a developer variable that sets one replaces its default
+        /// (<see cref="OspreyEnvironment.OverrideScoringSettings"/>).
+        /// </summary>
+        public ScoringSettings Scoring { get; set; } =
+            OspreyEnvironment.OverrideScoringSettings(ResolutionDefaults.LEGACY.Scoring);
+
+        /// <summary>
+        /// The PIN features the FDR classifier trains on (<c>--feature-set</c>): the 21 core features,
+        /// the chosen default set, or every feature. Null when the command line did not say, which means
+        /// <see cref="OspreyFeatureSet.@default"/> at either resolution (<c>PinFeatureMask.FeatureSetFor</c>).
+        /// OSPREY_FEATURE_MASK, when set, overrides it.
+        /// </summary>
+        public OspreyFeatureSet? FeatureSet { get; set; }
 
         /// <summary>
         /// Write the protein-group report (<c>&lt;output&gt;.protein_groups.tsv</c>) at the
@@ -236,23 +304,34 @@ namespace pwiz.Osprey.Core
 
 
         /// <summary>
-        /// -d / --diagnostics: master switch that turns on the cross-impl
-        /// bisection dump bundle (see <c>OspreyDiagnostics.Initialize</c>).
-        /// Runtime toggle only -- intentionally NOT part of any identity hash.
-        /// </summary>
-        public bool Diagnostics { get; set; }
-
-        /// <summary>
         /// --model-diagnostics: emit a single self-contained interactive HTML
         /// report of the trained scoring model + FDR calibration (feature
         /// contributions, target/decoy/entrapment score densities, q-value to
         /// FDP calibration, paired decoy-win fraction) when first-pass FDR
-        /// completes. A user-facing deliverable, distinct from the -d bisection
+        /// completes. A user-facing deliverable, distinct from the OSPREY_DIAGNOSTICS bisection
         /// dumps; opt-in and off the default output path (writes only its own
         /// HTML file), so it does not affect any other output. Runtime toggle
         /// only -- intentionally NOT part of any identity hash.
         /// </summary>
         public bool ModelDiagnostics { get; set; }
+
+        /// <summary>
+        /// --keep-scores-parquet: also write each run's features - every scalar and feature
+        /// column - beside its stub scores parquet, <c>&lt;stem&gt;.features.parquet</c> from the
+        /// first pass and <c>&lt;stem&gt;.features-reconciled.parquet</c> from the second, so a
+        /// later run can train the run's model again without scoring it again. Not part of any
+        /// identity hash: it adds files and changes none.
+        /// </summary>
+        public bool KeepScoresParquet { get; set; }
+
+        /// <summary>
+        /// Leave the entrapment peptides, and the protein groups made only of entrapment
+        /// proteins, out of the result (<c>--strip-entrapment</c>): the .blib and the reports.
+        /// They still run through every stage as targets and are read by the FDRBench input and
+        /// the model diagnostics, so the audited run is the reported run. Output-only, so not
+        /// part of any identity hash.
+        /// </summary>
+        public bool StripEntrapment { get; set; }
 
         /// <summary>
         /// --timestamp: prefix each output line with [yyyy/MM/dd HH:mm:ss]. Runtime
@@ -265,6 +344,13 @@ namespace pwiz.Osprey.Core
         /// Pairs with <see cref="IsTimeStamped"/> for perfviz. Runtime-only.
         /// </summary>
         public bool IsMemStamped { get; set; }
+
+        /// <summary>
+        /// --diskstamp: write a [DISK] line with the used-space change on the volume holding the
+        /// run's artifact directory since the run started, at start, every minute, at each task boundary and at the
+        /// end (<see cref="DiskStamper"/>). Runtime-only.
+        /// </summary>
+        public bool IsDiskStamped { get; set; }
 
         /// <summary>
         /// --log-file: redirect all output to this file instead of stderr. Null leaves
@@ -318,7 +404,7 @@ namespace pwiz.Osprey.Core
         public LibraryBuildConfig LibraryBuild { get; set; } = new LibraryBuildConfig();
 
         /// <summary>Enable the coelution signal pre-filter.</summary>
-        public bool PrefilterEnabled { get; set; } = true;
+        public bool PrefilterEnabled { get; set; } = !OspreyEnvironment.NoPrefilter;
 
         /// <summary>
         /// Demultiplex overlapping-window DIA into its narrow bins before searching
@@ -326,6 +412,15 @@ namespace pwiz.Osprey.Core
         /// caches and goldens are unaffected while it is off.
         /// </summary>
         public DemuxMode DemuxMode { get; set; } = DemuxMode.off;
+
+        /// <summary>
+        /// Write each input's <c>.spectra.bin</c> the first time it is read, for the second-pass
+        /// re-score and later searches to read (<c>--spectra-cache on</c>, the default). Off, no cache
+        /// is written: per-file scoring and the re-score each read the input itself, trading run time
+        /// for disk. A cache that already exists is read either way. Not in the search hash: the
+        /// output is the same.
+        /// </summary>
+        public bool SpectraCache { get; set; } = true;
 
         /// <summary>
         /// Protein-level FDR threshold. Optional on the command line
@@ -539,6 +634,42 @@ namespace pwiz.Osprey.Core
         }
 
         /// <summary>
+        /// Sets the resolution mode and the settings it implies. The one route by which both an
+        /// explicit <c>--resolution</c> and a detected one reach the configuration, so the two
+        /// produce the same search settings and the same <see cref="SearchIdentity"/>. The
+        /// classifier and <c>--protein-boost</c> take the resolution's <see cref="ResolutionDefaults"/>
+        /// unless OSPREY_FDR_MODEL or the command line chose them, and <see cref="Scoring"/> takes
+        /// its defaults under the developer variables that set any of them. Unit
+        /// resolution matches fragments within 0.5 m/z unless <c>--fragment-unit</c> or
+        /// <c>--fragment-tolerance</c> said otherwise, and precursors within 1.0 m/z. The
+        /// tolerances are replaced, never changed in place, because a shallow clone shares them.
+        /// </summary>
+        public void ApplyResolutionMode(ResolutionMode mode)
+        {
+            ResolutionMode = mode;
+            DetectResolution = false;
+            var defaults = ResolutionDefaults.For(mode);
+            if (!FdrClassifierGiven)
+                FdrClassifier = defaults.FdrClassifier;
+            if (!ProteinBoostGiven)
+                ProteinBoost = defaults.ProteinBoost;
+            Scoring = OspreyEnvironment.OverrideScoringSettings(defaults.Scoring);
+            RtCalibration.MinRtTolerance = OspreyEnvironment.MinRtTolerance ?? defaults.MinRtTolerance;
+            RtCalibration.LoessBandwidth = OspreyEnvironment.LoessBandwidth ?? defaults.LoessBandwidth;
+            if (mode != ResolutionMode.UnitResolution)
+                return;
+            if (!FragmentUnitGiven)
+            {
+                FragmentTolerance = new FragmentToleranceConfig
+                {
+                    Tolerance = FragmentToleranceGiven ? FragmentTolerance.Tolerance : 0.5,
+                    Unit = ToleranceUnit.Mz
+                };
+            }
+            PrecursorTolerance = FragmentToleranceConfig.UnitResolution(1.0);
+        }
+
+        /// <summary>
         /// The bit-parity-critical identity hashing for this run. Split out
         /// of <see cref="OspreyConfig"/> into <see cref="SearchIdentity"/>
         /// so this type is only the configuration bag and the SHA hashing is
@@ -659,6 +790,36 @@ namespace pwiz.Osprey.Core
     {
         UnitResolution,
         HRAM
+    }
+
+    /// <summary>
+    /// How a precursor's detection is boosted by the other detections of its protein
+    /// (<c>--protein-boost</c>). The member names are the command-line values.
+    /// </summary>
+    public enum ProteinBoost
+    {
+        /// <summary>The protein-best training column in the first pass, with the transfer second pass. The default at both resolutions.</summary>
+        best,
+        /// <summary>No protein boost: the transfer second pass alone. The legacy value, kept by a configuration that never learns its resolution.</summary>
+        off
+    }
+
+    /// <summary>
+    /// The named PIN feature sets the FDR classifier can train on (<c>--feature-set</c>), nested:
+    /// <see cref="core"/> within <see cref="efficient"/> within <see cref="@default"/> within <see cref="all"/>.
+    /// The member names are
+    /// the command-line values. Osprey-only; there is no Rust counterpart.
+    /// </summary>
+    public enum OspreyFeatureSet
+    {
+        /// <summary>The 21 core features, PIN 0 to 20: the features Osprey had before the families.</summary>
+        core,
+        /// <summary>The core features and fewer family features than the default's, for fewer columns at a small detection cost (<c>PinFeatureMask.EFFICIENT_FEATURES</c>).</summary>
+        efficient,
+        /// <summary>The core features and the family features chosen for the default search (<c>PinFeatureMask.DEFAULT_FEATURES</c>).</summary>
+        @default,
+        /// <summary>Every PIN feature the resolution can use.</summary>
+        all
     }
 
     /// <summary>

@@ -151,11 +151,26 @@ namespace pwiz.Osprey.Tasks
         private readonly ConcurrentDictionary<string, string> _trainingExportErrors =
             new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
 
+        // Fragment mass-error summaries that failed this run, by input: one that failed while
+        // its run re-scored was already reported, and WriteFragmentMassErrors does not measure it
+        // again - that reloads the library and the run's spectra to log the same warning twice.
+        // The next run of the command retries it.
+        private readonly ConcurrentDictionary<string, string> _fragmentMassErrorErrors =
+            new ConcurrentDictionary<string, string>(StringComparer.Ordinal);
+
+        // The first pass's retained base_ids, read once for every run's fragment mass-error
+        // summary rather than once per run; null inside when the summary is unreadable.
+        private readonly object _retainedBaseIdsLock = new object();
+        private Tuple<HashSet<uint>> _retainedBaseIds;
+
         /// <summary>
         /// This task's name, as a constant so the CLI selector, the validity stamp another
         /// task looks for, and the tests all spell it from here rather than duplicating it (#4486).
         /// </summary>
         public const string TASK_NAME = OspreyTaskNames.PER_FILE_RESCORING;
+
+        // The key term of a reconciled stub, with its layout version.
+        private const string RECONCILED_STUB_KEY_TERM = @";reconciled=stub1";
 
         public override string Name => TASK_NAME;
 
@@ -207,13 +222,14 @@ namespace pwiz.Osprey.Tasks
         //
         // Inputs are what a node rescoring its runs must be given, doc 00's "Boundary 2 -> 3"
         // made checkable. Per run: the spectra cache Stage 6 streams its MS2 from (no data file -
-        // there is no mzML fallback), the Stage 4 parquet the run is rehydrated from, the
-        // calibration (mass calibration is required; the RT calibration plans the run), and the
-        // run's 1st-pass FDR sidecar. Analysis-wide, the four files FirstPassFDR wrote for every
-        // node: the experiment sidecar (Stage 6's compaction reads its q-values), the retained
-        // base_id summary (fatal when absent), the frozen 1st-pass model the pass-2 worker scores
-        // with (both pass-2 modes are frozen, so it is unconditional), and under protein-compact
-        // the stratum it competes within.
+        // there is no mzML fallback), the run's stub scores parquet (its first-pass records and
+        // protein-best column, which the run is rehydrated from), the calibration (mass
+        // calibration is required; the RT calibration plans the run), the run's own
+        // <stem>.1st-pass.model.json (the frozen model its moved rows are scored with) and, with
+        // feature writing on, its <stem>.features.parquet (read for its unmoved rows).
+        // Analysis-wide, the files FirstPassFDR wrote for every node: the experiment sidecar
+        // (Stage 6's compaction reads its q-values), the retained base_id summary (fatal when
+        // absent) and the cross-run consensus. There is no analysis-wide model.
         //
         // Under --demux a multiplexed run streams <stem>.demux.spectra.bin instead of the plain
         // cache, which the configuration alone cannot tell; the plain cache is what is declared.
@@ -228,7 +244,9 @@ namespace pwiz.Osprey.Tasks
                 yield return SpectraCache.GetCachePath(input);
                 yield return ParquetScoreCache.GetScoresPath(input);
                 yield return CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input));
-                yield return FdrScoresSidecar.Pass1Path(input);
+                yield return FirstPassModelIO.RunModelPathFor(input);
+                if (PerFileScoringTask.WritesFeaturesCheckpoint(config))
+                    yield return ParquetScoreCache.GetFeaturesPath(input);
             }
             string siblingPath = ScoringTaskShared.ArtifactSiblingPath(config);
             string experimentPath = FdrExperimentSidecar.PathFor(config.OutputBlib, siblingPath,
@@ -238,15 +256,6 @@ namespace pwiz.Osprey.Tasks
             string retainedSummary = RetainedBaseIdSidecar.PathFor(config.OutputBlib, siblingPath);
             if (!string.IsNullOrEmpty(retainedSummary))
                 yield return retainedSummary;
-            string modelPath = FirstPassModelIO.PathFor(config);
-            if (!string.IsNullOrEmpty(modelPath))
-                yield return modelPath;
-            if (OspreyEnvironment.Pass2ProteinCompact)
-            {
-                string stratumPath = FirstPassModelIO.StratumPathFor(config);
-                if (!string.IsNullOrEmpty(stratumPath))
-                    yield return stratumPath;
-            }
             if (config.Reconciliation != null && config.Reconciliation.Enabled)
             {
                 string consensusPath = Stage6ConsensusFile.PathFor(ctx.Config);
@@ -270,6 +279,14 @@ namespace pwiz.Osprey.Tasks
             foreach (var input in ctx.Config.InputFiles)
                 yield return ParquetScoreCache.GetReconciledScoresPath(input);
 
+            // Under per-run first-pass models with feature writing on, the second pass's features,
+            // which the reconciled stub beside them leaves out.
+            if (PerFileScoringTask.WritesFeaturesCheckpoint(ctx.Config))
+            {
+                foreach (var input in ctx.Config.InputFiles)
+                    yield return ParquetScoreCache.GetReconciledFeaturesPath(input);
+            }
+
             // Each run's Stage 6 plan, written by this task as it plans the run just before
             // rescoring it, under the stamp its reconciled parquet carries.
             foreach (var input in ctx.Config.InputFiles)
@@ -286,6 +303,15 @@ namespace pwiz.Osprey.Tasks
                     yield return TrainingExportWriter.PathFor(input);
             }
 
+            // The fragment mass-error summaries the --model-diagnostics report draws its mass-error
+            // view from. They measure the run's calibrated spectra at the targets the first pass
+            // accepted, and only this task holds a run's spectra after the first pass (P17).
+            if (WritesFragmentMassErrors(ctx.Config))
+            {
+                foreach (var input in ctx.Config.InputFiles)
+                    yield return FragmentMassErrorWriter.PathFor(input);
+            }
+
             // The per-run 2nd-pass FDR sidecar is THIS task's output (#4486): the per-file half
             // of the second pass runs in the rescore worker, so the file is produced here and
             // merely READ by SecondPassFDR. Declaring it matters beyond provenance - the driver
@@ -295,28 +321,14 @@ namespace pwiz.Osprey.Tasks
             // In EVERY pass-2 mode and for every run (#4665). Both modes have a per-file half
             // the worker runs, and a run with no Stage 6 work gets its answer written like any
             // other, so there is no run whose sidecar some other task owes.
-            foreach (var input in ctx.Config.InputFiles)
-            {
-                yield return FdrScoresSidecar.Pass2Path(input);
-                // The decoy side of this file's competition, written by the same worker in the
-                // same call (#4486). Declared for the same reason the sidecar is: it is an
-                // output of THIS task, its validity is this task's validity, and a resume that
-                // found the pool image but not this file would fold an empty null. Two declared
-                // outputs make that state fail the task rather than be discovered downstream.
-                // Only where there IS a competition: the transfer competes nothing.
-                if (OspreyEnvironment.Pass2ProteinCompact)
-                    yield return Pass2CompetitionDecoys.PathFor(input);
-            }
+            // No per-run second-pass sidecar: the reconciled stub, declared above, holds each run's
+            // second-pass records.
         }
 
         public override string ValidityKey(PipelineContext ctx)
         {
-            // Stage 6 rescore + reconciliation gate on the experiment precursor q-value, which
-            // the experiment-wide aggregation changes, so the reconciled parquets this task
-            // writes differ across arms and must be invalidated alongside FirstPassFdrTask's Stage-5
-            // outputs. Same shared suffix, so the two cannot disagree.
-            // Same shared suffix for the 2nd-pass mode, for the same reason: this task writes the
-            // per-file 2nd-pass sidecar, whose q-values ARE the mode's output.
+            // The 2nd-pass mode, by the same shared suffix FirstPassFdrTask uses: this task writes
+            // the per-file 2nd-pass sidecar, whose q-values ARE the mode's output.
             // The sidecar format version belongs here too, not only in FirstPassFdrTask: this
             // task WRITES the 2nd-pass sidecar, so a record-layout change (v3 -> v4) invalidates
             // its output exactly as it invalidates the 1st-pass one. Without it, FirstPassFDR
@@ -330,24 +342,47 @@ namespace pwiz.Osprey.Tasks
                 // version. A term here would invalidate this task for a format that did not move,
                 // and invalidating FirstPassFDR costs a 5-hour Stage 5 re-run at 446 files.
                 + @";reconciliation=" + ctx.Config.Identity.ReconciliationParameterHash()
-                + OspreyEnvironment.ExperimentAggValidityKeySuffix()
-                + OspreyEnvironment.Pass2QValueValidityKeySuffix()
+                + OspreyEnvironment.Pass2QValueValidityKeySuffix(ctx.Config)
+                + OspreyEnvironment.TransferReconciliationValidityKeySuffix(ctx.Config)
                 + OspreyEnvironment.TrainSampleValidityKeySuffix()
-                + LibraryFragmentRelease.ValidityKeySuffix(ctx)
-                // The Stage 6 competition and the 2nd-pass sidecar score with the first-pass
+                + PinFeatureMask.For(ctx.Config).ValidityKeySuffix()
+                + PinFeatureMask.For(ctx.Config).RescoreValidityKeySuffix()
+                // The reconciled parquet copies the scores parquet's recorded feature columns and
+                // writes the rescored rows' features beside them, so it records what scoring did.
+                + PinFeatureMask.For(ctx.Config).RecordedFeaturesValidityKeySuffix()
+                + OspreyEnvironment.FdrExperimentValidityKeySuffix()
+                // OSPREY_RECON_REFIT=off plans reconciliation on the first-pass calibrations; empty when unset.
+                + OspreyEnvironment.ReconRefitValidityKeySuffix()
+                // The reconciled parquet is a stub that carries the second-pass answer. Ahead of
+                // the classifier term, so a tree key is the linear key with that term appended.
+                + RECONCILED_STUB_KEY_TERM
+                // The run model's safeguard, which can score a run with one feature in its place.
+                // Ahead of the classifier term, for the reason the stub term is.
+                + PercolatorEngine.RUN_MODEL_SAFEGUARD_KEY_TERM
+                // The Stage 6 competition and the 2nd-pass answer score with the first-pass
                 // model, so the classifier that trained it keys this task too (empty for the SVM).
-                + PercolatorEngine.GbdtValidityKeySuffix(ctx.Config);
+                + PercolatorEngine.GbdtValidityKeySuffix(ctx.Config)
+                // The reconciled parquet carries the reference XIC only for the training export.
+                + ParquetScoreCache.ReferenceXicValidityKeySuffix(ctx.Config);
+                // Planning recomputes Stage 4's CWT peak candidates (#5024); the settings that
+                // change them are in the base key already (search hash, pick, fcorr, refxic,
+                // rtlocal, xic).
         }
 
         /// <summary>
         /// A training export's key: this task's key, the export settings, and the identities of
         /// the run's own files the export reads (<see cref="TrainingExportWriter.RunInputIdentities"/>).
         /// Changing an export setting or rewriting one run's inputs therefore redoes those
-        /// exports and never re-scores; every other output keys on the task key alone, so
-        /// adding the flag leaves them valid.
+        /// exports and never re-scores; every other output keys on the task key alone. The flag
+        /// itself does move the task key (<see cref="ParquetScoreCache.ReferenceXicValidityKeySuffix"/>),
+        /// so adding it to an analysis that ran without it re-scores, writing the reference XIC
+        /// the export reads.
         /// </summary>
         public override string OutputValidityKey(PipelineContext ctx, string taskKey, string output)
         {
+            string massErrorInput = FragmentMassErrorInputFor(ctx.Config, output);
+            if (massErrorInput != null)
+                return taskKey + FragmentMassErrorWriter.RunInputIdentities(massErrorInput);
             string input = TrainingExportInputFor(ctx.Config, output);
             return input == null
                 ? taskKey
@@ -356,23 +391,29 @@ namespace pwiz.Osprey.Tasks
 
         public override bool Run(PipelineContext ctx)
         {
-            // The export added to a finished analysis: nothing else of this task is outstanding,
-            // so write the exports from each run's own artifacts and re-score nothing - P16's
-            // pay-later path, the counterpart of FirstPassFdrTask.FoldDiagnosticsOnly. Taken
+            // Only the exports are outstanding (an analysis that ran with the flag, missing some
+            // exports): write them from each run's own artifacts and re-score nothing, the
+            // counterpart of FirstPassFdrTask.FoldDiagnosticsOnly. The flag added to an analysis
+            // that ran without it does not land here: the reference XIC is missing, the task key
+            // differs, and the task re-scores (#5023). Taken
             // before anything below demands FirstPassFDR's buffer, which would load it.
-            if (OnlyTrainingExportsOutstanding(ctx))
+            if (OnlyOptionalProductsOutstanding(ctx))
             {
                 // A SecondPassFDR that still has to run loads the library anyway, so the
                 // exports take that one load rather than a private second one.
                 bool secondPassWillRun = SecondPassFdrWillRun(ctx);
                 if (!WriteTrainingExports(ctx, secondPassWillRun))
                     return false;
+                WriteFragmentMassErrors(ctx, secondPassWillRun);
                 // The driver marks this task done after Run, so a SecondPassFDR that still has
                 // to run would find RescoredEntries unpublished: publish it the way a skipped
                 // task does.
                 return !secondPassWillRun || Rehydrate(ctx);
             }
-            return RunRescore(ctx) && WriteTrainingExports(ctx, false);
+            if (!RunRescore(ctx) || !WriteTrainingExports(ctx, false))
+                return false;
+            WriteFragmentMassErrors(ctx, false);
+            return true;
         }
 
         /// <summary>
@@ -447,21 +488,22 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Whether the only outputs of this task not current are training exports: the flag
-        /// added to an analysis whose re-scoring is done. The counterpart of FirstPassFdrTask's
+        /// Whether the only outputs of this task not current are its optional per-run products -
+        /// training exports and fragment mass-error summaries: a flag added to an analysis whose
+        /// re-scoring is done. The counterpart of FirstPassFdrTask's
         /// OnlyDiagnosticsProductOutstanding - every other declared output must be current
         /// against its own key, so a partly re-scored analysis still takes the full path.
         /// </summary>
-        private bool OnlyTrainingExportsOutstanding(PipelineContext ctx)
+        private bool OnlyOptionalProductsOutstanding(PipelineContext ctx)
         {
-            if (!ExportsTraining(ctx.Config))
+            if (!ExportsTraining(ctx.Config) && !WritesFragmentMassErrors(ctx.Config))
                 return false;
             string key = ValidityKey(ctx);
             bool anyExportOutstanding = false;
             foreach (string output in Outputs(ctx))
             {
                 bool current = PerFileResumeDriver.IsCurrent(output, Name, OutputValidityKey(ctx, key, output));
-                if (TrainingExportInputFor(ctx.Config, output) != null)
+                if (TrainingExportInputFor(ctx.Config, output) != null || FragmentMassErrorInputFor(ctx.Config, output) != null)
                     anyExportOutstanding |= !current;
                 else if (!current)
                     return false;
@@ -493,8 +535,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>The input whose training export <paramref name="output"/> is, or null.</summary>
         private static string TrainingExportInputFor(OspreyConfig config, string output)
         {
-            // The extension first, so the task's other outputs - three of every four under
-            // protein-compact - never pay the scan of every input.
+            // The extension first, so the task's other outputs never pay the scan of every input.
             if (!ExportsTraining(config) || config.InputFiles == null ||
                 !output.EndsWith(TrainingExportParquet.EXT, StringComparison.Ordinal))
             {
@@ -518,11 +559,126 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// Writes each run's fragment mass-error summary that is not current, from the run's own
+        /// artifacts - every run the rescore did not write one for while its spectra were in
+        /// hand: resumed, with no re-scoring work, or the diagnostics-only arm. A failure is
+        /// reported and never fails the task: a diagnostics product does not stop an analysis,
+        /// and the next run of the command retries it - not this one, which already reported it.
+        ///
+        /// <para>A run whose calibration or spectra cache is not on this node is not measured:
+        /// a node shipped only the summaries, to render the report (doc 00), keeps the ones it
+        /// was given, which the report shows when they belong to this analysis
+        /// (<see cref="FragmentMassErrorWriter.IsForAnalysis"/>). Their key holds those inputs'
+        /// identities, so on such a node they never read as current, and measuring would only
+        /// fail, once per run.</para>
+        /// </summary>
+        private void WriteFragmentMassErrors(PipelineContext ctx, bool demandPipelineLibrary)
+        {
+            var config = ctx.Config;
+            if (!WritesFragmentMassErrors(config) || config.InputFiles == null)
+                return;
+            string key = ValidityKey(ctx);
+            IReadOnlyDictionary<uint, LibraryEntry> library = null;
+            var notMeasurable = new List<string>();
+            foreach (string input in config.InputFiles)
+            {
+                string output = FragmentMassErrorWriter.PathFor(input);
+                string runKey = OutputValidityKey(ctx, key, output);
+                if (_fragmentMassErrorErrors.ContainsKey(input) || PerFileResumeDriver.IsCurrent(output, Name, runKey))
+                    continue;
+                if (!FragmentMassErrorWriter.CanMeasure(input))
+                {
+                    notMeasurable.Add(Path.GetFileNameWithoutExtension(input));
+                    continue;
+                }
+                library = library ?? TrainingExportWriter.ResolveTargets(ctx, demandPipelineLibrary);
+                if (library == null)
+                    return;
+                WriteFragmentMassError(input, output, runKey, library, ctx, config.NThreads, null, null);
+            }
+            if (notMeasurable.Count > 0)
+            {
+                ctx.LogInfo(LogTag.MODEL_DIAGNOSTICS, string.Format(
+                    OspreyTasksResources.PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spectra,
+                    notMeasurable.Count, string.Join(@", ", notMeasurable)));
+            }
+        }
+
+        /// <summary>
+        /// One run's fragment mass-error summary, its stamp embedded as it lands. Reads only the
+        /// run's durable artifacts and the spectra it is handed, and writes only the summary, so
+        /// no score depends on whether the report was asked for. A failure is logged as a
+        /// warning, never thrown; an out-of-memory propagates as it does everywhere (#4615).
+        /// </summary>
+        private void WriteFragmentMassError(string input, string output, string runKey,
+            IReadOnlyDictionary<uint, LibraryEntry> library, PipelineContext ctx, int maxThreads,
+            SpectraWindowIndex spectra, MzCalibrationResult ms2Cal)
+        {
+            try
+            {
+                FragmentMassErrorWriter.WriteRun(input, output, library, RetainedBaseIds(ctx.Config), ctx, maxThreads,
+                    OspreyVersion.Stamp(Name, runKey), spectra, ms2Cal);
+            }
+            catch (Exception ex) when (!IsOutOfMemory(ex))
+            {
+                var reported = CommonExceptionUtil.UnwrapUserException(ex);
+                string reason = !CommonExceptionUtil.IsProgrammingDefect(reported) && !string.IsNullOrEmpty(reported.Message)
+                    ? reported.Message
+                    : ex.ToString();
+                _fragmentMassErrorErrors[input] = reason;
+                ctx.LogWarning(string.Format(
+                    OspreyTasksResources.PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed_for__0____1_,
+                    input, reason));
+            }
+        }
+
+        /// <summary>The first pass's retained base_ids, read on first use; null when unreadable.</summary>
+        private HashSet<uint> RetainedBaseIds(OspreyConfig config)
+        {
+            lock (_retainedBaseIdsLock)
+            {
+                if (_retainedBaseIds == null)
+                    _retainedBaseIds = Tuple.Create(ScoringTaskShared.ReadRetainedBaseIds(config, out _));
+                return _retainedBaseIds.Item1;
+            }
+        }
+
+        /// <summary>
+        /// Asked for with --model-diagnostics, including under --task ModelDiagnostics: the
+        /// summaries are products of the report, which that task exists to complete (P16).
+        /// </summary>
+        private static bool WritesFragmentMassErrors(OspreyConfig config)
+        {
+            return config.ModelDiagnostics;
+        }
+
+        /// <summary>The input whose fragment mass-error summary <paramref name="output"/> is, or null.</summary>
+        private static string FragmentMassErrorInputFor(OspreyConfig config, string output)
+        {
+            if (!WritesFragmentMassErrors(config) || config.InputFiles == null ||
+                !output.EndsWith(FragmentMassErrorWriter.EXT, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            foreach (string input in config.InputFiles)
+            {
+                if (string.Equals(FragmentMassErrorWriter.PathFor(input), output, StringComparison.Ordinal))
+                    return input;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Stage 6: re-score each run against the consensus and reconciliation boundaries and
-        /// write its reconciled parquet (and, under protein-compact, its per-run second pass).
+        /// write its reconciled parquet, which carries its per-run second pass.
         /// </summary>
         private bool RunRescore(PipelineContext ctx)
         {
+            // Under per-run first-pass models, saving the second pass's features takes the unmoved
+            // rows' features from each run's first-pass checkpoint, the only file that has them,
+            // so a run without one stops here rather than after hours of re-scoring.
+            if (!RequireFeaturesCheckpoints(ctx))
+                return false;
             // Compute path (Stage 6 rescore): re-score each file's entries
             // against the consensus + reconciliation boundaries and write the
             // reconciled parquets. Used by the straight-through pipeline and
@@ -562,7 +718,7 @@ namespace pwiz.Osprey.Tasks
             // here said this leg could not have
             // one because MaterializeRescoredFile is ONE-SHOT - it overlays the reconciled
             // parquet and appends gap-fill rows, so a second call for one run duplicates them,
-            // which once exited a straight-through Stellar run 1 on AssertSidecarDescribesPool.
+            // which once failed a straight-through Stellar run.
             // True, and true of a NON-EMPTY list only: given an empty one it takes its
             // rebuild-from-the-reconciled-parquet branch, where the gap-fill rows are already
             // merged and no overlay runs, and that branch repeats identically. So the condition
@@ -642,7 +798,7 @@ namespace pwiz.Osprey.Tasks
                     // sidecar left by a build before the v3 -> v4 record change satisfied this
                     // gate and made the WHOLE Stage 6 rescore a no-op - the run then finished
                     // green carrying 1st-pass q-values into the picked-protein FDR and the .blib.
-                    if (IsFileRescored(inputFile, ParquetScoreCache.GetReconciledScoresPath(inputFile), pass2Key))
+                    if (IsFileRescored(inputFile, ParquetScoreCache.GetReconciledScoresPath(inputFile), pass2Key, ctx.Config))
                         pass2Present++;
                 }
             }
@@ -997,14 +1153,13 @@ namespace pwiz.Osprey.Tasks
                 TaskValidityKey = ValidityKey(ctx),
                 JoinFileStems = joinFileStems,
             };
-            inputs.Pass2Worker = CreatePass2Worker(config, ctx, Name, inputs.TaskValidityKey);
-            var runPlanner = CreateRunPlanner(perFileCalibrations, perFileParquetPaths, fullLibrary, config, ctx);
+            inputs.Pass2Worker = CreatePass2Worker(config, ctx);
+            var runPlanner = CreateRunPlanner(perFileCalibrations, fullLibrary, config, ctx);
             inputs.HydrateRun = BuildPerRunHydrate(perFileParquetPaths, config, ctx);
             var planStamp = OspreyVersion.Stamp(Name, inputs.TaskValidityKey);
             var sequencePool = ctx.Get<SequencePool>().Value;
-            inputs.PlanRun = run => RescoreHydration.ApplyPlan(run,
-                PlanAndWriteRun(runPlanner, run.FileName, run.InputPath, run.Survivors, planStamp),
-                sequencePool);
+            inputs.PlanRun = run => PlanOneRun(runPlanner, run, planStamp, sequencePool);
+            inputs.SavePlan = (run, actions) => SaveRunPlan(runPlanner, run, actions, planStamp);
 
             // Clean PERSISTENT floor entering reconciliation (post-GC, before the
             // rescore loop repopulates the heavy per-entry arrays) -- fires early,
@@ -1028,41 +1183,59 @@ namespace pwiz.Osprey.Tasks
             // parallel body so the actionable message survives (see RescoreOneFileStreamed).
             var loadErrors = new string[nTotalFiles];
 
-            if (nTotalFiles == 1 || parallelism == 1)
+            // With --spectra-cache off, read the files ahead of the lanes that rescore them.
+            var prefetchInputs = new List<string>(nTotalFiles);
+            foreach (var perFile in perFileEntries)
             {
-                for (int fileNum = 0; fileNum < nTotalFiles; fileNum++)
-                    counts[fileNum] = RescoreOneFileStreamed(
-                        fileNum, nTotalFiles, perFileEntries[fileNum],
-                        inputs, ctx, out loadErrors[fileNum]);
+                string prefetchInput = InputFileOf(perFile.Key, inputs);
+                if (prefetchInput != null)
+                    prefetchInputs.Add(prefetchInput);
             }
-            else
+            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx);
+            try
             {
-                // Legend mapping each aggregate-line slot to its file, then the
-                // concurrent rescore collapsed onto the throttled "[i] p%" line +
-                // per-file buffered blocks (same MultiProgressReporter as scoring).
-                ctx.LogInfo(string.Format(OspreyTasksResources.PerFileRescoreTask_ExecuteRescore_Re_scoring__0__files_in_parallel_, nTotalFiles));
-                for (int i = 0; i < nTotalFiles; i++)
+                if (nTotalFiles == 1 || parallelism == 1)
                 {
-                    string key = perFileEntries[i].Key;
-                    string label =
-                        inputs.FileNameToIdx.TryGetValue(key, out int inputIdx)
-                        && inputIdx < inputs.Config.InputFiles.Count
-                            ? inputs.Config.InputFiles[inputIdx]
-                            : key;
-                    ctx.LogInfo(TextUtil.GetIndentation(1) + string.Format(@"{0}. {1}", i + 1, label));
-                }
-                // One file at a time from a shared queue, in input order, so a lane that finishes
-                // takes the next file rather than working through a block dealt to it up front.
-                var multi = new MultiProgressReporter();
-                OrderedFileLanes.For(nTotalFiles, parallelism, fileNum =>
-                {
-                    using (multi.BeginFile(fileNum, RESCORE_FILE_SEGMENTS))
+                    for (int fileNum = 0; fileNum < nTotalFiles; fileNum++)
                     {
-                        counts[fileNum] = RescoreOneFileStreamed(
+                        counts[fileNum] = RescoreAndRelease(
                             fileNum, nTotalFiles, perFileEntries[fileNum],
                             inputs, ctx, out loadErrors[fileNum]);
                     }
-                });
+                }
+                else
+                {
+                    // Legend mapping each aggregate-line slot to its file, then the
+                    // concurrent rescore collapsed onto the throttled "[i] p%" line +
+                    // per-file buffered blocks (same MultiProgressReporter as scoring).
+                    ctx.LogInfo(string.Format(OspreyTasksResources.PerFileRescoreTask_ExecuteRescore_Re_scoring__0__files_in_parallel_, nTotalFiles));
+                    for (int i = 0; i < nTotalFiles; i++)
+                    {
+                        string key = perFileEntries[i].Key;
+                        string label =
+                            inputs.FileNameToIdx.TryGetValue(key, out int inputIdx)
+                            && inputIdx < inputs.Config.InputFiles.Count
+                                ? inputs.Config.InputFiles[inputIdx]
+                                : key;
+                        ctx.LogInfo(TextUtil.GetIndentation(1) + string.Format(@"{0}. {1}", i + 1, label));
+                    }
+                    // One file at a time from a shared queue, in input order, so a lane that finishes
+                    // takes the next file rather than working through a block dealt to it up front.
+                    var multi = new MultiProgressReporter();
+                    OrderedFileLanes.For(nTotalFiles, parallelism, fileNum =>
+                    {
+                        using (multi.BeginFile(fileNum, RESCORE_FILE_SEGMENTS))
+                        {
+                            counts[fileNum] = RescoreAndRelease(
+                                fileNum, nTotalFiles, perFileEntries[fileNum],
+                                inputs, ctx, out loadErrors[fileNum]);
+                        }
+                    });
+                }
+            }
+            finally
+            {
+                ScoringTaskShared.EndPrefetch(ctx);
             }
 
             // Fail the rescore on any per-file refill failure, HERE rather than inside the
@@ -1105,7 +1278,6 @@ namespace pwiz.Osprey.Tasks
             // on disk, because a byproduct cannot cross the process boundary an HPC chain puts
             // between Stage 6 and Stage 7.
             inputs.Pass2Worker.LogSummary(ctx);
-            inputs.Pass2Worker.Dispose();
             runPlanner.LogSummary();
 
             return new RescoreStats
@@ -1118,90 +1290,17 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Build the per-file second-pass worker for this run.
-        ///
-        /// <para>Every pass-2 mode has one (#4665), and there is no Stage 7 fallback for a run
-        /// without it: SecondPassFDR folds the per-run sidecars this worker writes and computes
-        /// none of its own. So a 1st-pass model sidecar that cannot be read, or a model with no
-        /// usable model/standardizer, stops the run HERE, where the remedy is a re-run of the
-        /// first pass, rather than at the top of Stage 7 after every run has been re-scored.
-        /// Both used to leave the run to Stage 7, which answered it from the whole pool.</para>
-        ///
-        /// <para>The three whole-run constants it needs come from the analysis's
-        /// <c>.1st-pass.model.json</c> and <c>.1st-pass.stratum.json</c>, which
-        /// <c>FirstPassFdrTask</c> already writes - the frozen model, the experiment-agg arm and
-        /// the protein stratum. The fourth input is the analysis-wide 1st-pass experiment
-        /// sidecar (issue #4486).</para>
+        /// Build the per-file second-pass worker for this run: the transfer, which each run's
+        /// reconciled write runs in memory on its survivors (<see cref="WriteRunModelReconciled"/>),
+        /// with the analysis-wide 1st-pass experiment records it carries forward (issue #4486).
         /// </summary>
-        private static Pass2PerFileWorker CreatePass2Worker(OspreyConfig config,
-            PipelineContext ctx, string taskName, string taskValidityKey)
+        private static Pass2PerFileWorker CreatePass2Worker(OspreyConfig config, PipelineContext ctx)
         {
-            var sidecar = FirstPassModelIO.LoadForAnalysis(config);
-            var scorer = sidecar?.Model != null ? FrozenModelScorer.TryCreate(sidecar.Model) : null;
-            if (scorer == null)
-            {
-                throw new InvalidOperationException(string.Format(
-                    OspreyTasksResources.Pass2FdrSidecar_ComputePass2FrozenCompetition_Second_pass_FDR_cannot_run__the_saved_first_pass_model__a_first_pass_intermediate_file__,
-                    OspreyArgNames.Text(OspreyArgNames.TASK)));
-            }
-            var inputByName = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (config.InputFiles != null)
-            {
-                foreach (string inputFile in config.InputFiles)
-                    inputByName[Path.GetFileNameWithoutExtension(inputFile)] = inputFile;
-            }
-            void WriteAnswer(string fileName, IReadOnlyList<FdrScoreRecord> records,
-                IReadOnlyDictionary<uint, (double score, uint entryId)> bestDecoy)
-            {
-                // --task ModelDiagnostics touches no artifact but the report, exactly as the
-                // Stage 7 writer this replaces.
-                if (config.DiagnosticsOnly)
-                    return;
-                if (!inputByName.TryGetValue(fileName, out string inputFile))
-                {
-                    throw new InvalidOperationException(string.Format(
-                        @"Second-pass per-file competition wrote records for '{0}', which matches " +
-                        @"no configured input file, so its sidecar has nowhere to go. See issue #4486.",
-                        fileName));
-                }
-                // Every artifact embeds the PRODUCER's stamp: they belong to PerFileRescoring, so
-                // whatever invalidates PerFileRescoring invalidates them. Stamping SecondPassFDR's
-                // key here would leave a file that outlives the inputs it was computed from. Each
-                // commits atomically with its stamp, and a file is this run's answer only when
-                // every artifact carries the stamp of the reconciled parquet beside it
-                // (Pass2FdrSidecar.HasWorkerStamp), so an interruption between the two writes
-                // leaves a file that is re-scored on resume rather than one Stage 7 folds against
-                // a missing or stale decoy artifact. The decoys are written only where there was
-                // a competition to produce them - the transfer passes none.
-                var stamp = OspreyVersion.Stamp(taskName, taskValidityKey);
-                if (bestDecoy != null)
-                    Pass2CompetitionDecoys.Write(Pass2CompetitionDecoys.PathFor(inputFile), bestDecoy, stamp);
-                FdrScoresSidecar.Write(FdrScoresSidecar.Pass2Path(inputFile), records,
-                    FdrScoresSidecar.Pass.SecondPass, stamp);
-            }
-            bool transfer = !OspreyEnvironment.Pass2ProteinCompact;
-            // The competition is constrained to the stratum, and competing without one would be
-            // the full-population form that was removed (#4581), not a smaller version of this.
-            // An EMPTY stratum is not a missing one: no protein had 2 or more detected peptides.
-            // The competition then admits only the peaks reconciliation changed, and a run that
-            // reports nothing ends in SecondPassFDR's error saying so.
-            if (!transfer && sidecar.StratumBaseIds == null)
-            {
-                throw new InvalidOperationException(string.Format(
-                    OspreyTasksResources.PerFileRescoreTask_CreatePass2Worker_The_saved_first_pass_model_carries_no_list_of_precursor_candidates_from_proteins_with_2_or_more_detections__,
-                    OspreyArgNames.TaskText(FirstPassFdrTask.TASK_NAME)));
-            }
             // The transfer carries each precursor's pass-1 experiment values, and the loader reads
             // an absent sidecar as an empty map - every run would be written at q = 1.0.
-            if (transfer)
-                Pass2FdrSidecar.RequireTransferExperimentSidecar(config);
-            return new Pass2PerFileWorker(
-                scorer,
-                transfer,
-                transfer ? null : sidecar.StratumBaseIds,
-                Pass2FdrSidecar.LoadPass1ExperimentRecords(config),
-                WriteAnswer,
-                ctx.LogWarning);
+            Pass2FdrSidecar.RequireTransferExperimentSidecar(config);
+            // The transfer writes no per-run file of its own: the reconciled stub carries its answer.
+            return new Pass2PerFileWorker(Pass2FdrSidecar.LoadPass1ExperimentRecords(config), ctx.LogWarning);
         }
 
         /// <summary>
@@ -1222,14 +1321,12 @@ namespace pwiz.Osprey.Tasks
             public IReadOnlyList<string> JoinFileStems;
 
             /// <summary>
-            /// The per-file half of the second pass, which every pass-2 mode runs HERE rather
+            /// The per-file half of the second pass, which runs HERE rather
             /// than in Stage 7 (issues #4486, #4665).
             ///
             /// <para>Built ONCE for the pass and shared across the parallel file loop. It is
-            /// safe to share: the stratum and the experiment records are read-only, the transfer
-            /// tallies are summed under a lock, and the rest of its mutable state - the seeders
-            /// and the frozen scorer's standardization buffer - is per thread. The scorer was
-            /// once called read-only while its Score wrote a shared buffer (#4706).
+            /// safe to share: the experiment records are read-only and the transfer
+            /// tallies are summed under a lock.
             /// See <see cref="Pass2PerFileWorker"/>.</para>
             /// </summary>
             public Pass2PerFileWorker Pass2Worker;
@@ -1248,13 +1345,39 @@ namespace pwiz.Osprey.Tasks
             public Func<string, RunRescoreInputs> HydrateRun;
 
             /// <summary>
-            /// Plan ONE hydrated run from its survivors and the analysis-wide consensus, write its
-            /// <c>.reconciliation.json</c>, and apply the plan to it. Called from the file lanes
-            /// OUTSIDE <c>_survivorLoadLock</c> - planning holds only the run's survivors and its
-            /// CWT candidates, and serializing it would put the per-run planning this task took
-            /// over from the join back in a single file. Thread-safe.
+            /// Plan ONE hydrated run from its survivors and the analysis-wide consensus and apply
+            /// the plan to it. A run whose plan moves no survivor has its
+            /// <c>.reconciliation.json</c> written here; the moved survivors' new peaks are chosen
+            /// in the run's rescore, from the spectra it loads (<see cref="CwtCandidateRecompute"/>),
+            /// and <see cref="SavePlan"/> writes the plan then. Called from the file lanes OUTSIDE
+            /// <c>_survivorLoadLock</c> - serializing it would put the per-run planning this task
+            /// took over from the join back in a single file. Thread-safe.
             /// </summary>
             public Action<RunRescoreInputs> PlanRun;
+
+            /// <summary>
+            /// Write a run's <c>.reconciliation.json</c> once its moved survivors' actions, keyed by
+            /// entry_id, are known. Throws <see cref="InvalidDataException"/> when the write fails.
+            /// Thread-safe.
+            /// </summary>
+            public Action<RunRescoreInputs, IReadOnlyDictionary<uint, ReconcileAction>> SavePlan;
+        }
+
+        // RescoreOneFileStreamed, then whatever the reader still holds for the file goes back to it.
+        private (int Rescored, int GapCwt, int GapForced, bool Scored) RescoreAndRelease(
+            int fileNum, int nTotalFiles, KeyValuePair<string, List<FdrEntry>> file,
+            RescorePassInputs inputs, PipelineContext ctx, out string loadError)
+        {
+            try
+            {
+                return RescoreOneFileStreamed(fileNum, nTotalFiles, file, inputs, ctx, out loadError);
+            }
+            finally
+            {
+                string inputFile = InputFileOf(file.Key, inputs);
+                if (inputFile != null)
+                    ScoringTaskShared.ReleasePrefetched(inputFile, ctx);
+            }
         }
 
         /// <summary>
@@ -1329,9 +1452,15 @@ namespace pwiz.Osprey.Tasks
                 file.Value.Clear();
                 file.Value.AddRange(run.Survivors);
             }
+            // The run's spectra and mass calibrations, loaded when the rescore first needs them.
+            var spectra = new RescoreRunSpectra(file.Key, InputFileOf(file.Key, inputs), ctx);
             try
             {
                 inputs.PlanRun(run);
+                // A moved survivor's new peak is chosen from the run's spectra, which a run that is
+                // not among this task's inputs does not have.
+                if (run.Plan != null && spectra.InputFile == null)
+                    throw CwtCandidateRecompute.NotReproduced(file.Key, run.Plan.Moves.Count, run.Plan.Moves.Count);
             }
             catch (InvalidDataException ex)
             {
@@ -1343,7 +1472,7 @@ namespace pwiz.Osprey.Tasks
             }
             try
             {
-                return RescoreOneFile(fileNum, nTotalFiles, file.Key, file.Value, inputs, ctx, run);
+                return RescoreOneFile(fileNum, nTotalFiles, file.Key, file.Value, inputs, ctx, run, spectra);
             }
             finally
             {
@@ -1372,7 +1501,7 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         private (int Rescored, int GapCwt, int GapForced, bool Scored) RescoreOneFile(
             int fileNum, int nTotalFiles, string fileName, List<FdrEntry> fdrEntries,
-            RescorePassInputs inputs, PipelineContext ctx, RunRescoreInputs run)
+            RescorePassInputs inputs, PipelineContext ctx, RunRescoreInputs run, RescoreRunSpectra spectra)
         {
             int totalRescored = 0;
             int totalGapCwt = 0;
@@ -1394,55 +1523,40 @@ namespace pwiz.Osprey.Tasks
                 // second pass (#4665): a run with no Stage 6 work is a run whose peaks did not
                 // move, which is an answer, and SecondPassFDR computes no per-run answer of its
                 // own for this one to fall back on.
-                string unchangedInput = WriteUnchangedReconciled(fileName, fdrEntries, inputs, ctx);
-                if (unchangedInput != null)
-                    WritePass2Answer(fileName, unchangedInput, fdrEntries, inputs);
+                WriteUnchangedReconciled(fileName, fdrEntries, inputs, ctx);
                 return (totalRescored, totalGapCwt, totalGapForced, false);
             }
 
             var config = inputs.Config;
             var fullLibrary = inputs.FullLibrary;
 
-            // Clone the outer config for this file's ScoringContexts.
-            // RunCoelutionScoring reassigns config.FragmentTolerance to
-            // the MS2-calibrated tolerance (AnalysisPipeline.cs ~line 3552);
-            // without a per-file clone the mutation persists on the outer
-            // config, leaks into subsequent files, AND poisons the
-            // WriteReconciledParquet hash stamp (config.Identity.SearchParameterHash()
-            // would then reflect the calibrated tolerance, not the value
-            // a fresh --task SecondPassFDR invocation recomputes from CLI
-            // defaults -- causing search_hash mismatch errors). Mirrors
-            // the per-file clone pattern in ProcessFile.
-            var fileConfig = config.ShallowClone();
+            var fileConfig = FileConfig(config, ctx);
 
-            // Divide the inner main-search thread budget across concurrently rescored
-            // files so total demand stays near core count (mirrors ProcessFile under
-            // --parallel-files). The subset rescore is light, but this still avoids
-            // thread oversubscription when several files re-score at once.
-            if (ctx.RunPlan.RescoringFileParallelism > 1)
-                fileConfig.NThreads = Math.Max(1, config.NThreads / ctx.RunPlan.RescoringFileParallelism);
+            // The moved survivors' new peaks are chosen in the rescore's own window loop, from the
+            // spectra it loads to score them, so each window is read once.
+            CwtCandidateRecompute resolver = null;
+            if (run.Plan != null)
+            {
+                inputs.PerFileCalibrations.TryGetValue(fileName, out var firstPassCalibration);
+                resolver = new CwtCandidateRecompute(run.Plan.Moves, spectra, fullLibrary, fileConfig,
+                    firstPassCalibration, ctx);
+            }
 
             // Build the per-file scoring subset: boundary_overrides keyed
             // by entry_id + the subset library RunCoelutionScoring scores.
             var (boundaryOverrides, subsetLibrary) =
-                BuildScoringSubset(combinedTargets, fdrEntries, fullLibrary);
+                BuildScoringSubset(combinedTargets, fdrEntries, fullLibrary, resolver);
 
             // Segment 1/3 (read): index this file's spectra cache -- the file's first
             // progress slice on the --parallel-files "[i] p%" aggregate line.
             MultiProgressReporter.Current?.BeginSegment();
-            // Stream this file's MS2 by isolation window from the .spectra.bin cache the
-            // original Stage 1-4 run wrote, instead of materializing the whole ~6 GB
-            // resident List<Spectrum>: build the seekable SpectraWindowIndex (MS1 + the
-            // isolation windows come from it too) and load each window on
-            // demand during the re-score. Stage 6 REQUIRES that cache; there is no mzML
-            // fallback -- a rescore without the cache is a deployment error, not a reason
-            // to re-read the 6 GB mzML (LoadSpectraForRescore throws).
-            SpectraWindowIndex spectraIndex = ScoringTaskShared.LoadSpectraForRescore(inputFile, fileName,
-                OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyScores_Re_scoring, true, ctx);
+            // This file's MS2, streamed by isolation window from the .spectra.bin cache the
+            // original Stage 1-4 run wrote (RescoreRunSpectra).
+            SpectraWindowIndex spectraIndex = spectra.Index;
             ctx.LogInfo(TextUtil.GetIndentation(1) + string.Format(
                 OspreyTasksResources.PerFileRescoreTask_LoadSpectraForRescore___Streaming__1__MS1_and__0__MS_MS_spectra_from_cache_for__2_,
                 spectraIndex.Ms2Count, spectraIndex.Ms1Spectra.Count, fileName));
-            var ms1Spectra = spectraIndex.Ms1Spectra.ToList();
+            var ms1Spectra = spectra.Ms1Spectra;
 
             // Load-boundary memory probe. With streaming this measures the small index +
             // MS1 on the reconciliation floor (library + this file's parquet stubs) -- the
@@ -1456,14 +1570,11 @@ namespace pwiz.Osprey.Tasks
             ProfilerHooks.LogManagedHeapAfterGcIfEnabled(ctx, @"perfile-rescore-loaded",
                 @"(post-GC, streaming index resident)");
 
-            // Load the sibling .calibration.json so the search uses the
-            // same MS2/MS1 mass calibrations the original Stage 1-4 run
-            // used. The file is written by the original ProcessFile call
-            // and read here -- same disk-roundtrip path the worker uses.
-            ScoringTaskShared.LoadMassCalibrations(inputFile, OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyScores_Re_scoring,
-                out MzCalibrationResult ms2Cal,
-                out MzCalibrationResult ms1Cal,
-                out double? rtMadFromCalJson);
+            // The MS2/MS1 mass calibrations the original Stage 1-4 run used, from the sibling
+            // .calibration.json.
+            var ms2Cal = spectra.Ms2Calibration;
+            var ms1Cal = spectra.Ms1Calibration;
+            double? rtMadFromCalJson = spectra.RtMadFromCalJson;
 
             // Pick the RT calibration: refined (from this run's Stage 6 plan, made in its
             // hydrate) wins; original first-pass falls back, which is this
@@ -1491,6 +1602,8 @@ namespace pwiz.Osprey.Tasks
             // peak-construction path.
             var context = new ScoringContext(fileConfig, fileName);
             context.BoundaryOverrides = boundaryOverrides;
+            context.BoundaryResolver = resolver;
+            context.OverrideRunnerUpCandidates = PinFeatureMask.For(fileConfig).UsesRunnerUpFeatures();
             context.OriginalRtMad = rtMadFromCalJson;
 
             // Isolation windows come straight from the streaming index, the same list
@@ -1535,6 +1648,17 @@ namespace pwiz.Osprey.Tasks
             }
             swRescore.Stop();
 
+            // The moved survivors' actions, as the windows holding their Stage 4 apex scans chose
+            // them, complete the run's plan; it is saved before the reconciled parquet.
+            if (resolver != null)
+            {
+                var actions = resolver.Verify(out int multiWindow);
+                ctx.LogInfo(LogTag.COUNT, string.Format(
+                    @"Moved peaks resolved in more than one isolation window: {0} of {1}",
+                    multiWindow, actions.Count));
+                inputs.SavePlan(run, actions);
+            }
+
             // Overlay the re-scored subset back onto the per-file stubs,
             // resetting discriminant fields to Rust to_fdr_entry defaults.
             HashSet<uint> resetEntryIds;
@@ -1577,22 +1701,8 @@ namespace pwiz.Osprey.Tasks
             // PHASE 3 -- reconciled parquet write-back + sidecar stamp.
             bool wroteReconciled = WriteReconciledAndStamp(fileName, inputFile, fdrEntries, inputs, ctx);
 
-            // PHASE 3b -- the per-file half of the SECOND pass (#4486).
-            //
-            // Here, and not in Stage 7, because this is the only moment all three of its inputs
-            // are simultaneously true: this file's survivors are in hand, its reconciled parquet
-            // is on disk (the frozen recompute reads it), and the heavy per-entry payload has not
-            // been dropped yet. Stage 7 could only reach the same state by holding every file's
-            // survivors resident and re-opening the 1st-pass sidecars - 52.3 GB of them at 257
-            // files - which is the whole of what this move removes.
-            //
-            // Gated on wroteReconciled for the same reason ReleaseRescoredPayload below is: when
-            // the write did not persist, the reconciled parquet this reads either does not exist
-            // or was deleted after a failed write, and competing against a stale Stage 4 parquet
-            // would produce a run q for peaks that no longer exist. Skipping leaves the file with
-            // no current answer, so the task does not complete and a resume re-scores it.
-            if (wroteReconciled)
-                WritePass2Answer(fileName, inputFile, fdrEntries, inputs);
+            // The per-file half of the SECOND pass (#4486) ran inside the write above, on these
+            // survivors, before the reconciled stub that carries it was written.
 
             // Per-file rescore high-water mark: the raw (pre-GC) working_set peak and
             // managed_heap since the last collection -- the during-scoring transient (the
@@ -1606,7 +1716,7 @@ namespace pwiz.Osprey.Tasks
             // Apex retention snapshot (dotMemory only). Once the resident MS2 is streamed,
             // the remaining per-file accumulation is the scored + reconciled entries still
             // rooted by fdrEntries here (each carries the heavy Features / CwtCandidates /
-            // Fragment* / ReferenceXic* arrays). dotMemory forces its own GC before the
+            // ReferenceXic* arrays). dotMemory forces its own GC before the
             // snapshot, so the write-back's parquet-reload transient collapses and the
             // dominators are exactly that retained entry set. Taken BEFORE the release
             // below so the snapshot still shows the pre-release apex it was written to
@@ -1617,7 +1727,7 @@ namespace pwiz.Osprey.Tasks
             // on disk. Without this the fat arrays stay rooted through every remaining
             // file, which is the O(files) Stage-6 growth term of #4472: the survivor stubs
             // themselves are lean (10 scalar columns off the parquet), but rescoring
-            // replaces them with entries carrying Features / CwtCandidates / Fragment* /
+            // replaces them with entries carrying Features / CwtCandidates /
             // ReferenceXic* at roughly 1-3 KB each, and gap fill appends more.
             //
             // MUST run AFTER WriteReconciledAndStamp above: ReconciledParquetWriter uses
@@ -1644,6 +1754,17 @@ namespace pwiz.Osprey.Tasks
             {
                 string exportPath = TrainingExportWriter.PathFor(inputFile);
                 WriteTrainingExport(inputFile, exportPath, OutputValidityKey(ctx, inputs.TaskValidityKey, exportPath),
+                    inputs.LibraryById, ctx, fileConfig.NThreads, spectraIndex, ms2Cal);
+            }
+
+            // The fragment mass-error summary, for the same reason and at the same point: the
+            // spectra index and calibration are in hand, and every score of this run is already
+            // on disk, so measuring cannot move one. WriteFragmentMassErrors writes the runs this
+            // does not reach from disk; the summary is the same either way.
+            if (wroteReconciled && WritesFragmentMassErrors(inputs.Config))
+            {
+                string massErrorPath = FragmentMassErrorWriter.PathFor(inputFile);
+                WriteFragmentMassError(inputFile, massErrorPath, OutputValidityKey(ctx, inputs.TaskValidityKey, massErrorPath),
                     inputs.LibraryById, ctx, fileConfig.NThreads, spectraIndex, ms2Cal);
             }
 
@@ -1678,45 +1799,8 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Write one file's second-pass answer - its <c>.2nd-pass.fdr_scores.bin</c>, and under
-        /// protein-compact the decoy side of its competition - from its survivors and the
-        /// reconciled parquet just written for them.
-        ///
-        /// <para>Called for EVERY run (#4665): the one Stage 6 re-scored and the one it had no
-        /// work for. There is no run whose answer SecondPassFDR computes instead.</para>
-        /// </summary>
-        private static void WritePass2Answer(string fileName, string inputFile,
-            List<FdrEntry> fdrEntries, RescorePassInputs inputs)
-        {
-            string parquetPath = inputs.ParquetPaths != null &&
-                                 inputs.ParquetPaths.TryGetValue(fileName, out string p)
-                ? p
-                : null;
-            if (parquetPath == null)
-            {
-                // Absence is a stop. A file whose parquet is unmapped here would otherwise
-                // silently get no 2nd-pass sidecar, and the join reads a missing file as a
-                // file that contributed nothing - lowering nothing, reporting nothing, and
-                // leaving its precursors to be represented by other runs alone.
-                // Exception text for internal diagnostics, not displayed to user
-                throw new InvalidOperationException(string.Format(
-                    @"Second-pass per-file competition for '{0}': no scores parquet is mapped " +
-                    @"for this file, so its reconciled parquet cannot be located. See issue #4486.",
-                    fileName));
-            }
-            inputs.Pass2Worker.ComputeStampAndWrite(
-                fileName,
-                FdrScoresSidecar.Pass1Path(inputFile),
-                // The reconciled parquet the refusal above is worded for. Derived rather than
-                // probed: this task wrote it moments ago, so its absence is a failure to
-                // report, not a reason to read Stage 4's.
-                ParquetScoreCache.ReconciledPathFromScoresPath(parquetPath),
-                fdrEntries);
-        }
-
-        /// <summary>
         /// Release the heavy per-entry payload a rescore attaches, once the file's
-        /// reconciled parquet has been written. These six arrays have no reader after
+        /// reconciled parquet has been written. These arrays have no reader after
         /// Stage 6: <see cref="ReconciledParquetWriter"/> consumes them per file during
         /// the write above, the Stage-6 planner loads CWT candidates through its own
         /// per-file loader rather than off these entries, and the resident 2nd pass
@@ -1732,7 +1816,7 @@ namespace pwiz.Osprey.Tasks
         /// Called on all three paths that end with a file's reconciled parquet on disk: the
         /// fresh rescore (gated on the write having persisted), the per-file resume skip
         /// (<see cref="TryResumeRescoredFile"/>), and the whole-task
-        /// <see cref="Rehydrate"/> - the last two re-fatten the same six arrays out of that
+        /// <see cref="Rehydrate"/> - the last two re-fatten the same arrays out of that
         /// parquet when they reload it, so without this they hold
         /// the full payload for every file at once. All three therefore leave the identical
         /// buffer shape.
@@ -1744,9 +1828,6 @@ namespace pwiz.Osprey.Tasks
             foreach (var entry in fdrEntries)
             {
                 entry.Features = null;
-                entry.CwtCandidates = null;
-                entry.FragmentMzs = null;
-                entry.FragmentIntensities = null;
                 entry.ReferenceXicRts = null;
                 entry.ReferenceXicIntensities = null;
             }
@@ -1771,10 +1852,21 @@ namespace pwiz.Osprey.Tasks
         /// subject, and a kill between the parquet and the answer reads as not done for every
         /// run alike.</para>
         /// </summary>
-        private bool IsFileRescored(string inputFile, string reconciledPath, string validityKey)
+        private bool IsFileRescored(string inputFile, string reconciledPath, string validityKey, OspreyConfig config)
         {
             return PerFileResumeDriver.IsCurrent(reconciledPath, Name, validityKey) &&
+                   ReconciledFeaturesCurrent(inputFile, validityKey, config) &&
                    Pass2FdrSidecar.HasWorkerStamp(inputFile);
+        }
+
+        /// <summary>
+        /// Whether the run's second-pass features file is current, when this run writes one
+        /// (<see cref="WriteRunModelReconciled"/>); true when it does not.
+        /// </summary>
+        private bool ReconciledFeaturesCurrent(string inputFile, string validityKey, OspreyConfig config)
+        {
+            return !PerFileScoringTask.WritesFeaturesCheckpoint(config) ||
+                   PerFileResumeDriver.IsCurrent(ParquetScoreCache.GetReconciledFeaturesPath(inputFile), Name, validityKey);
         }
 
         /// <summary>
@@ -1821,7 +1913,7 @@ namespace pwiz.Osprey.Tasks
                         inputs.FileNameToIdx.TryGetValue(fileName, out int inputIdx) &&
                         inputs.Config.InputFiles != null &&
                         inputIdx < inputs.Config.InputFiles.Count &&
-                        IsFileRescored(inputs.Config.InputFiles[inputIdx], reconciledPath, inputs.TaskValidityKey);
+                        IsFileRescored(inputs.Config.InputFiles[inputIdx], reconciledPath, inputs.TaskValidityKey, inputs.Config);
             if (done)
             {
                 ctx.LogInfo(string.Format(
@@ -1889,6 +1981,8 @@ namespace pwiz.Osprey.Tasks
             // pure waste.
             var consensusTargets = MultiChargeConsensus.SelectRescoreTargets(
                 run.Survivors, inputs.Config.RunFdr);
+            consensusTargets = MultiChargeConsensus.ReportedOnly(consensusTargets, run.Survivors,
+                inputs.Config.FdrLevel, inputs.Config.ExperimentFdr);
             var reconTargets = ReconTargetsForRun(run);
             gapFillTargets = run.GapFill ?? new List<GapFillTarget>();
 
@@ -1897,6 +1991,16 @@ namespace pwiz.Osprey.Tasks
                 combinedTargets[t.Index] = (t.Apex, t.Start, t.End);
             foreach (var t in reconTargets)
                 combinedTargets[t.Index] = (t.Apex, t.Start, t.End);
+            // The moved survivors, whose boundaries each window that scores them chooses from its
+            // own spectra (CwtCandidateRecompute): targets with no fixed boundaries.
+            if (run.Plan != null)
+            {
+                var idxById = new Dictionary<uint, int>(run.Survivors.Count);
+                for (int i = 0; i < run.Survivors.Count; i++)
+                    idxById[run.Survivors[i].EntryId] = i;
+                foreach (var move in run.Plan.Moves)
+                    combinedTargets[idxById[move.Survivor.EntryId]] = default;
+            }
 
             // Skip files with no work to do.
             if (combinedTargets.Count == 0 && gapFillTargets.Count == 0)
@@ -1919,6 +2023,7 @@ namespace pwiz.Osprey.Tasks
                 gapFillTargets.Count));
             return true;
         }
+
 
         /// <summary>
         /// PHASE 3 -- reconciled parquet write-back. Reads the original Stage 4
@@ -1950,9 +2055,8 @@ namespace pwiz.Osprey.Tasks
 
             string reconciledOutPath = ParquetScoreCache.ReconciledPathFromScoresPath(parquetPath);
             // The parquet embeds this task's stamp in its footer, in the same commit as its rows.
-            bool wrote = ReconciledParquetWriter.Write(parquetPath, reconciledOutPath, fdrEntries, fileName,
-                inputs.LibraryById, config, inputs.JoinFileStems,
-                OspreyVersion.Stamp(Name, inputs.TaskValidityKey), ctx.LogInfo, ctx.LogWarning);
+            bool wrote = WriteRunModelReconciled(fileName, inputFile, parquetPath, reconciledOutPath, fdrEntries,
+                inputs, ctx);
             if (wrote)
                 return true;
 
@@ -1973,6 +2077,96 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// The reconciled write under per-run first-pass models.
+        /// Every row the rescore re-scored holds its features in memory; each is scored with the
+        /// run's own frozen model and calibrated (<see cref="RunModelScorer"/>), and the reconciled
+        /// parquet is written in the stub layout from the run's stub: scalars, each row's score
+        /// and run q-values, and the protein-best column, with no feature beyond the coelution
+        /// sum. An unmoved row carries its first-pass score from the stub. The moved rows'
+        /// features are kept only with feature writing on, in
+        /// <c>&lt;stem&gt;.features-reconciled.parquet</c>, which takes every unmoved row's
+        /// features from the run's <c>&lt;stem&gt;.features.parquet</c>; it is written first, and
+        /// the gap-fill rows' ordinals it assigns are cleared so the stub write numbers them the
+        /// same way. Returns whether every file was written.
+        /// </summary>
+        private bool WriteRunModelReconciled(string fileName, string inputFile, string scoresPath,
+            string reconciledOutPath, List<FdrEntry> fdrEntries, RescorePassInputs inputs, PipelineContext ctx)
+        {
+            var config = inputs.Config;
+            var runScorer = RunModelScorer.Load(FirstPassModelIO.RunModelPathFor(inputFile), scoresPath,
+                PinFeatureMask.For(config));
+            runScorer.ScoreRescoredRows(fdrEntries);
+            // Every other row keeps its first-pass score, from the stub row it streams from.
+            var unmovedRows = new HashSet<uint>();
+            foreach (var entry in fdrEntries)
+            {
+                if (entry.Features == null && entry.ParquetIndex.HasValue)
+                    unmovedRows.Add(entry.ParquetIndex.Value);
+            }
+            var stubScores = ParquetScoreCache.LoadScoresByScoreIndex(scoresPath, unmovedRows.Contains);
+            if (stubScores == null)
+                throw new InvalidDataException(RunModelScorer.MissingMessage(scoresPath));
+            foreach (var entry in fdrEntries)
+            {
+                if (entry.Features == null && entry.ParquetIndex.HasValue &&
+                    stubScores.TryGetValue(entry.ParquetIndex.Value, out double score))
+                {
+                    entry.Score = score;
+                }
+            }
+            // The run's second-pass answer, computed before the write so the reconciled stub
+            // carries it: there is no per-run second-pass sidecar under the mode.
+            inputs.Pass2Worker.TransferInMemory(fileName, FdrScoresSidecar.Pass1Path(inputFile), fdrEntries);
+            // A second-pass sidecar an earlier run left beside it is removed first: its readers
+            // prefer it to the reconciled stub.
+            FileEx.SafeDelete(FdrScoresSidecar.Pass2Path(inputFile));
+            var stamp = OspreyVersion.Stamp(Name, inputs.TaskValidityKey);
+            if (PerFileScoringTask.WritesFeaturesCheckpoint(config))
+            {
+                var gapFill = fdrEntries.Where(e => !e.ParquetIndex.HasValue).ToList();
+                string featuresOutPath = ParquetScoreCache.GetReconciledFeaturesPath(inputFile);
+                bool wroteFeatures = ReconciledParquetWriter.Write(ParquetScoreCache.GetFeaturesPath(inputFile),
+                    featuresOutPath, fdrEntries, fileName, inputs.LibraryById, config, inputs.JoinFileStems, stamp,
+                    ctx.LogInfo, ctx.LogWarning);
+                foreach (var entry in gapFill)
+                    entry.ParquetIndex = null;
+                if (!wroteFeatures)
+                {
+                    FileEx.SafeDelete(featuresOutPath);
+                    return false;
+                }
+            }
+            return ReconciledParquetWriter.Write(scoresPath, reconciledOutPath, fdrEntries, fileName,
+                inputs.LibraryById, config, inputs.JoinFileStems, stamp, ctx.LogInfo, ctx.LogWarning,
+                true, runScorer.ProteinBestOf);
+        }
+
+        /// <summary>
+        /// Whether every run has the first-pass features checkpoint the second pass's features
+        /// need (<see cref="WriteRunModelReconciled"/>); true whenever they are not saved. A run
+        /// without one stops the task, naming the file and how to write it.
+        /// </summary>
+        private static bool RequireFeaturesCheckpoints(PipelineContext ctx)
+        {
+            var config = ctx.Config;
+            if (!PerFileScoringTask.WritesFeaturesCheckpoint(config) || config.InputFiles == null)
+                return true;
+            foreach (string input in config.InputFiles)
+            {
+                string featuresPath = ParquetScoreCache.GetFeaturesPath(input);
+                if (File.Exists(featuresPath))
+                    continue;
+                ctx.LogError(string.Format(
+                    OspreyTasksResources.PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing_on___2___,
+                    featuresPath, OspreyArgNames.TaskText(PerFileScoringTask.TASK_NAME),
+                    OspreyArgNames.Text(OspreyArgNames.KEEP_SCORES_PARQUET)));
+                ctx.ExitCode = 1;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Write the reconciled parquet for a file that had no rescore work, so that EVERY
         /// input has one on disk.
         ///
@@ -1990,18 +2184,14 @@ namespace pwiz.Osprey.Tasks
         /// <para>Silent when the file has no <c>input_files</c> entry: that is the other
         /// reason <see cref="TryAssembleRescoreTargets"/> bails, it already warned, and
         /// there is no input path to stamp the resume record against.</para>
-        ///
-        /// <para>Returns the run's input file when its reconciled parquet is current on disk -
-        /// written here or already there - so the caller can answer its second pass from it, and
-        /// null when there is no such parquet to answer from.</para>
         /// </summary>
-        private string WriteUnchangedReconciled(
+        private void WriteUnchangedReconciled(
             string fileName, List<FdrEntry> fdrEntries, RescorePassInputs inputs, PipelineContext ctx)
         {
             if (inputs.FileNameToIdx == null ||
                 !inputs.FileNameToIdx.TryGetValue(fileName, out int inputIdx))
             {
-                return null;
+                return;
             }
             string inputFile = inputs.Config.InputFiles[inputIdx];
             // A current copy is left as it is. This file's resume arm can still decline it -
@@ -2011,13 +2201,12 @@ namespace pwiz.Osprey.Tasks
             // re-run landed in a later second (#4729).
             if (inputs.ParquetPaths.TryGetValue(fileName, out string parquetPath) &&
                 PerFileResumeDriver.IsCurrent(ParquetScoreCache.ReconciledPathFromScoresPath(parquetPath),
-                    Name, inputs.TaskValidityKey))
+                    Name, inputs.TaskValidityKey) &&
+                ReconciledFeaturesCurrent(inputFile, inputs.TaskValidityKey, inputs.Config))
             {
-                return inputFile;
+                return;
             }
-            return WriteReconciledAndStamp(fileName, inputFile, fdrEntries, inputs, ctx)
-                ? inputFile
-                : null;
+            WriteReconciledAndStamp(fileName, inputFile, fdrEntries, inputs, ctx);
         }
 
         /// <summary>
@@ -2040,25 +2229,11 @@ namespace pwiz.Osprey.Tasks
             {
                 var fileName = kvp.Key.FileName;
                 var idx = kvp.Key.Index;
-                double apex, start, end;
-                if (kvp.Value is ReconcileAction.UseCwtPeak useCwt)
-                {
-                    apex = useCwt.ApexRt;
-                    start = useCwt.StartRt;
-                    end = useCwt.EndRt;
-                }
-                else if (kvp.Value is ReconcileAction.ForcedIntegration forced)
-                {
-                    apex = forced.ExpectedRt;
-                    start = forced.ExpectedRt - forced.HalfWidth;
-                    end = forced.ExpectedRt + forced.HalfWidth;
-                }
-                else
-                {
-                    // Keep: planner omits these from the map by design,
-                    // but stay defensive -- skip rather than crash.
+                // Keep: planner omits these from the map by design,
+                // but stay defensive -- skip rather than crash.
+                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration))
                     continue;
-                }
+                var (apex, start, end) = CwtCandidateRecompute.OverrideBounds(kvp.Value);
                 if (!perFileReconTargets.TryGetValue(fileName, out var list))
                 {
                     list = new List<(int, double, double, double)>();
@@ -2132,7 +2307,8 @@ namespace pwiz.Osprey.Tasks
                 // per file (LoadJoinOnlyScoresForFile), one run at a time.
                 return RescoreHydration.HydrateOneRun(parquetPath, retainedBaseIds,
                     experimentRecords,
-                    (name, path) => ParquetScoreCache.LoadFdrStubsFromParquet(path, null, sequencePool));
+                    (name, path) => ParquetScoreCache.LoadFdrStubsFromParquet(path, null, sequencePool,
+                        ScoringTaskShared.StubIdentityFor(ctx)));
             };
         }
 
@@ -2146,7 +2322,6 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         private static RunReconciliationPlanner CreateRunPlanner(
             IReadOnlyDictionary<string, RTCalibration> perFileCalibrations,
-            IReadOnlyDictionary<string, string> perFileParquetPaths,
             List<LibraryEntry> fullLibrary,
             OspreyConfig config,
             PipelineContext ctx)
@@ -2155,26 +2330,51 @@ namespace pwiz.Osprey.Tasks
                 ? () => Stage6ConsensusFile.Load(config)
                 : () => null;
             return new RunReconciliationPlanner(loadConsensus, perFileCalibrations,
-                ctx.Get<PerFileIsolationMz>().Value, fullLibrary, perFileParquetPaths, config, ctx);
+                ctx.Get<PerFileIsolationMz>().Value, fullLibrary, config, ctx);
         }
 
         /// <summary>
-        /// Plan one run and write its plan to its <c>.reconciliation.json</c>, stamped with the
-        /// stamp its reconciled parquet will carry, so the run's outputs are current together
-        /// (<see cref="IsFileRescored"/>). Written before the rescore that executes it, so a
-        /// kill mid-rescore leaves a plan whose parquet is missing - a run that is not done.
-        /// A write failure is reported as <see cref="InvalidDataException"/>, which the loop
-        /// collects per run.
+        /// Plan one run and apply the plan to it: its refined calibration and gap-fill targets now,
+        /// and its moved survivors as <see cref="RunRescoreInputs.Plan"/>, whose new peaks the
+        /// rescore chooses. A plan that moves no survivor is complete, and is saved here.
         /// </summary>
-        private static ReconciliationFile PlanAndWriteRun(RunReconciliationPlanner runPlanner,
-            string fileName, string syntheticInput, List<FdrEntry> survivors, ArtifactStamp stamp)
+        private static void PlanOneRun(RunReconciliationPlanner runPlanner, RunRescoreInputs run,
+            ArtifactStamp stamp, LibraryStringInterner sequencePool)
         {
             // Never reached under --task ModelDiagnostics, which writes nothing but its report:
             // that task does not rescore (see willRescoreHere in RunRescore).
-            var plan = runPlanner.PlanRun(fileName, survivors);
+            var plan = runPlanner.PlanRun(run.FileName, run.Survivors);
+            RescoreHydration.ApplyPlan(run, RunReconciliationPlanner.PartialRun(plan), sequencePool);
+            if (plan.Moves.Count > 0)
+                run.Plan = plan;
+            else
+                SaveRunPlan(runPlanner, run.FileName, run.InputPath, plan, new Dictionary<uint, ReconcileAction>(), stamp);
+        }
+
+        /// <summary>
+        /// Save a run's plan once its moved survivors' <paramref name="actions"/> are known.
+        /// </summary>
+        private static void SaveRunPlan(RunReconciliationPlanner runPlanner, RunRescoreInputs run,
+            IReadOnlyDictionary<uint, ReconcileAction> actions, ArtifactStamp stamp)
+        {
+            SaveRunPlan(runPlanner, run.FileName, run.InputPath, run.Plan, actions, stamp);
+        }
+
+        /// <summary>
+        /// Write a run's plan to its <c>.reconciliation.json</c>, stamped with the stamp its
+        /// reconciled parquet will carry, so the run's outputs are current together
+        /// (<see cref="IsFileRescored"/>). Written before that parquet, so a kill mid-rescore
+        /// leaves at most a plan whose parquet is missing - a run that is not done. A write
+        /// failure is reported as <see cref="InvalidDataException"/>, which the loop collects
+        /// per run.
+        /// </summary>
+        private static void SaveRunPlan(RunReconciliationPlanner runPlanner, string fileName, string syntheticInput,
+            RescorePlan plan, IReadOnlyDictionary<uint, ReconcileAction> actions, ArtifactStamp stamp)
+        {
+            var file = runPlanner.CompleteRun(fileName, plan, actions);
             try
             {
-                ReconciliationFile.Save(ReconciliationFile.PathForInput(syntheticInput), plan, stamp);
+                ReconciliationFile.Save(ReconciliationFile.PathForInput(syntheticInput), file, stamp);
             }
             catch (Exception ex)
             {
@@ -2182,7 +2382,33 @@ namespace pwiz.Osprey.Tasks
                     OspreyTasksResources.FirstPassFdrTask_WriteReconciliationFile_Could_not_write_the_cross_run_reconciliation_file_for__0____1_,
                     fileName, ex.Message), ex);
             }
-            return plan;
+        }
+
+        /// <summary>
+        /// The configuration one run is rescored with: a clone of the outer one, because
+        /// RunCoelutionScoring reassigns <see cref="OspreyConfig.FragmentTolerance"/> to the
+        /// MS2-calibrated tolerance; without a per-file clone the mutation persists on the outer
+        /// config, leaks into subsequent files, AND poisons the WriteReconciledParquet hash stamp
+        /// (config.Identity.SearchParameterHash() would then reflect the calibrated tolerance,
+        /// not the value a fresh --task SecondPassFDR invocation recomputes from CLI defaults --
+        /// causing search_hash mismatch errors). Mirrors the per-file clone pattern in
+        /// ProcessFile. The inner thread budget is divided across concurrently rescored files so
+        /// total demand stays near core count.
+        /// </summary>
+        private static OspreyConfig FileConfig(OspreyConfig config, PipelineContext ctx)
+        {
+            var fileConfig = config.ShallowClone();
+            if (ctx.RunPlan.RescoringFileParallelism > 1)
+                fileConfig.NThreads = Math.Max(1, config.NThreads / ctx.RunPlan.RescoringFileParallelism);
+            return fileConfig;
+        }
+
+        /// <summary>The run's input, or null when it is not among this task's inputs.</summary>
+        private static string InputFileOf(string fileName, RescorePassInputs inputs)
+        {
+            return inputs.FileNameToIdx.TryGetValue(fileName, out int inputIdx)
+                ? inputs.Config.InputFiles[inputIdx]
+                : null;
         }
 
         /// <summary>
@@ -2284,7 +2510,8 @@ namespace pwiz.Osprey.Tasks
                 }
                 RescoreHydration.RefillOneRunSurvivors(fileName, parquetPath, survivors,
                     retainedBaseIds,
-                    (name, path) => ParquetScoreCache.LoadFdrStubsFromParquet(path, null, sequencePool));
+                    (name, path) => ParquetScoreCache.LoadFdrStubsFromParquet(path, null, sequencePool,
+                        ScoringTaskShared.StubIdentityFor(ctx)));
             };
         }
 
@@ -2332,13 +2559,15 @@ namespace pwiz.Osprey.Tasks
         /// <see cref="ScoringPipeline"/>.RunCoelutionScoring so it
         /// doesn't waste work on entries we're not re-scoring. The subset
         /// is the same library entries the original Stage 1-4 scoring used,
-        /// just a smaller list.
+        /// just a smaller list. A target <paramref name="resolver"/> resolves gets no override
+        /// here: each window that scores it chooses its boundaries.
         /// </summary>
         private static (Dictionary<uint, (double Apex, double Start, double End)> BoundaryOverrides,
             List<LibraryEntry> SubsetLibrary) BuildScoringSubset(
                 Dictionary<int, (double Apex, double Start, double End)> combinedTargets,
                 List<FdrEntry> fdrEntries,
-                List<LibraryEntry> fullLibrary)
+                List<LibraryEntry> fullLibrary,
+                IWindowBoundaryResolver resolver)
         {
             // Build boundary_overrides keyed by entry_id. Also collect the
             // subset of library ids the search engine needs to score.
@@ -2348,7 +2577,8 @@ namespace pwiz.Osprey.Tasks
             {
                 int idx = kvp.Key;
                 uint entryId = fdrEntries[idx].EntryId;
-                boundaryOverrides[entryId] = kvp.Value;
+                if (resolver == null || !resolver.Resolves(entryId))
+                    boundaryOverrides[entryId] = kvp.Value;
                 subsetIds.Add(entryId);
             }
 
@@ -2780,8 +3010,8 @@ namespace pwiz.Osprey.Tasks
         /// fresh run carries 1.0.</para>
         ///
         /// <para>That used to be invisible, because the retired pass-2 Percolator recomputed
-        /// q for every entry. Under the frozen-model modes that replaced it (#4528,
-        /// protein-compact now the default) an OFF-stratum survivor KEEPS its 1st-pass q,
+        /// q for every entry. Under the q-value transfer that replaced it (#4528)
+        /// a survivor reconciliation did not move KEEPS its 1st-pass q,
         /// so the difference reaches the report: without this reset the Stellar straight-
         /// through run reported 31,583 precursors against the golden 29,364.</para>
         ///
@@ -2800,7 +3030,7 @@ namespace pwiz.Osprey.Tasks
         /// <see cref="TryAssembleRescoreTargets"/> returned false because it has no
         /// <c>input_files</c> entry, returns before the reset and keeps its real 1st-pass
         /// q-values. Resetting those too would zero q-values the resident path leaves alone,
-        /// and under protein-compact an off-stratum survivor KEEPS its 1st-pass q - so they
+        /// and an unmoved survivor KEEPS its 1st-pass q - so they
         /// would drop out of the report. That is the mirror image of the over-reporting this
         /// reset exists to fix.</para>
         /// </summary>
@@ -2970,6 +3200,7 @@ namespace pwiz.Osprey.Tasks
 
                 var forcedContext = new ScoringContext(fileConfig, fileName);
                 forcedContext.BoundaryOverrides = forcedOverrides;
+                forcedContext.OverrideRunnerUpCandidates = PinFeatureMask.For(fileConfig).UsesRunnerUpFeatures();
                 forcedContext.OriginalRtMad = rtMadFromCalJson;
 
                 var swForced = Stopwatch.StartNew();

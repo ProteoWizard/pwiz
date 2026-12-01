@@ -3,10 +3,14 @@
   <PropertyGroup>
     <RootNamespace>pwiz.CarafeSharp.Models</RootNamespace>
     <AssemblyName>CarafeSharp.Models</AssemblyName>
+    <!-- LibTorchContext calls libtorch's own settings through function pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="CarafeSharp.Test" />
+    <!-- CrtEnvironment, for the libtorch settings the Osprey tests make before libtorch loads. -->
+    <InternalsVisibleTo Include="Osprey.Test" />
   </ItemGroup>
 
   <ItemGroup>

@@ -19,10 +19,10 @@
         straight-through, at full size).
       * A check that reads output a leg here already produces (a log line, a
         cache hit) is fine. A new leg that exists to exercise pipeline behavior
-        is not: write it as a subset test. The one exception is opt-in and off in
-        every gate: mode 13 (-StepwiseOneCommand), the demonstration at real scale
-        that a run stopped after any task resumes after it. Its subset twin,
-        SubsetPipelineTest.TestSubsetLibraryBuildTunedStepwise, is the gate.
+        is not: write it as a subset test. The tuned one command (--fasta
+        --training-input) is tested that way: the subset tunes on one run, and
+        SubsetPipelineTest's TunedStepwise and TunedHpcChain stop it after every task
+        and run it node by node.
 
     Acquires real DIA test data the way Skyline perf tests do (download a
     panorama zip into the shared <Downloads>\Perftests folder, extract,
@@ -100,24 +100,6 @@
               2026-09-12 (SHA-256 identical on StellarLibDecoy and Stellar, per-precursor
               and per-run) and would cost a full resident run per dataset to repeat.
 
-      mode 13 (opt-in, -StepwiseOneCommand, Stellar only) the one command with tuning
-              (--fasta hela-filtered.fasta --training-input <_21>) straight through, then
-              the same command with OSPREY_STOP_AFTER_TASKS=1 run again and again until it
-              completes: each run must skip every task finished before it and run exactly
-              the next, in the straight-through order (PredictTrainingLibrary, the tuning
-              search's four stages, TrainModel, PredictLibrary, the search's four), and the
-              stepwise result must equal the straight-through one at -Tolerance. CPU
-              prediction and a full fine-tune, twice: about 35 minutes.
-
-      mode 14 (opt-in, -HpcOneCommand, Stellar only) the tuned one command as a cluster
-              runs it: one process per --task node (PredictTrainingLibrary; the tuning
-              search's stages with --training-search, the per-file ones one node per run;
-              TrainModel; PredictLibrary; the search's stages, one node per run for the
-              per-file ones), every node the same command line. Before each node its
-              declared inputs (--task-files) must exist; after it, exactly its task ran and
-              its declared outputs exist; the result must equal the straight-through one
-              (mode 13's, run here if mode 13 is not) at -Tolerance. About 25 minutes.
-
     Which mode emits which summary line on which dataset, with what gates it and the
     seconds each leg cost on the last full run, is rendered as regression.html beside
     this script by Regression\Write-RegressionMatrix.ps1 (read it before adding a leg
@@ -193,16 +175,6 @@
     (the chain is part of the standing cadence); this switch is for fast local
     iteration when only the straight-through correctness matters.
 
-.PARAMETER StepwiseOneCommand
-    Run mode 13 on Stellar: the tuned one command straight through and stepwise
-    (OSPREY_STOP_AFTER_TASKS=1), proving at real scale that a run stopped after any task
-    resumes after it, re-running nothing. Opt-in; TeamCity does not pass it.
-
-.PARAMETER HpcOneCommand
-    Run mode 14 on Stellar: the tuned one command node by node (--task, --training-search),
-    each node checked against its declared files, against a straight-through run. Opt-in;
-    TeamCity does not pass it.
-
 .PARAMETER DownloadsPath
     Override the downloads folder (default: Windows Downloads, honoring
     SKYLINE_DOWNLOAD_PATH and a relocated Downloads).
@@ -216,6 +188,13 @@
     so mode 1 asks whether a search through the shared BiblioSpec.IO reader is byte-identical to
     one through the TSV parser; the only gate on the .blib read path, since every dataset's
     library is a .tsv. Opt-in; TeamCity does not pass it. Refused with -CreateGolden.
+.PARAMETER DetectResolution
+    Leave --resolution off every leg's command line, so Osprey measures it from the data
+    (--resolution auto, the default) instead of taking the dataset table's value. The goldens
+    are the explicit searches', so mode 1 asks whether the detected search is byte-identical to
+    the explicit one on every route the dataset runs, the HPC chain's FDR nodes (which read the
+    mode from the scores files) included. Opt-in; TeamCity does not pass it, so the goldens never
+    depend on detection. Refused with -CreateGolden.
 .PARAMETER Threads
     --threads for each run (default 16).
 
@@ -230,7 +209,13 @@
     race the same first-time extraction; everything staged is skip-if-present after.
 
 .PARAMETER NoBuild
-    Skip the Osprey build step (use the existing Release binary).
+    Skip the Osprey build step (use the existing binary of the chosen -Configuration).
+
+.PARAMETER Configuration
+    The build configuration to build (unless -NoBuild) and run the legs from: Release
+    (the default, what TeamCity runs) or Debug, for a session whose Release output is
+    in use by a long run. The goldens are configuration-independent: Debug and Release
+    produce the same bytes.
 
 .PARAMETER KeepRunDirs
     How many COMPLETED TestResults\regression-* run dirs the startup prune leaves in
@@ -312,12 +297,12 @@ param(
     [switch]$SkipResume,
     [switch]$SkipWarmRerun,
     [switch]$SkipHpcChain,
-    [switch]$StepwiseOneCommand,
-    [switch]$HpcOneCommand,
     [string]$DownloadsPath,
     [int]$Threads = 16,
     [switch]$TeamCity,
     [switch]$NoBuild,
+    [ValidateSet('Release', 'Debug')]
+    [string]$Configuration = 'Release',
     [switch]$StageOnly,
     [ValidateRange(0, [int]::MaxValue)]
     [int]$KeepRunDirs = 1,
@@ -337,12 +322,24 @@ param(
     [string]$Culture,
     # Every leg searches an exported .blib of the dataset's library instead of the .tsv; see
     # the parameter help.
-    [switch]$LibraryAsBlib
+    [switch]$LibraryAsBlib,
+    # Every leg leaves --resolution to be measured from the data; see the parameter help.
+    [switch]$DetectResolution
 )
 
 $ErrorActionPreference = 'Stop'
 if ($LibraryAsBlib -and $CreateGolden) {
     throw "-LibraryAsBlib and -CreateGolden do not mix: the goldens are the .tsv search's, and a .blib run is compared against them."
+}
+if ($DetectResolution -and $CreateGolden) {
+    throw "-DetectResolution and -CreateGolden do not mix: the goldens are the explicit --resolution searches', and a detected run is compared against them."
+}
+
+# The --resolution arguments of a leg: the dataset table's value, or none with -DetectResolution.
+function Get-ResolutionArgs {
+    param([string]$Resolution)
+    if ($DetectResolution) { return @() }
+    return @('--resolution', $Resolution)
 }
 
 # Clean BEFORE a run, not after. Stated ONCE here; every other comment on cleanup points
@@ -370,7 +367,7 @@ if (-not $retainOutput -and -not $PSBoundParameters.ContainsKey('KeepRunDirs')) 
 $scriptRoot   = Split-Path -Parent $PSCommandPath
 $regressionDir = Join-Path $scriptRoot 'Regression'
 $goldenRoot   = Join-Path $scriptRoot 'osprey-regression.data'
-$ospreyBinDir = Join-Path $scriptRoot 'Osprey\bin\x64\Release\net10.0'
+$ospreyBinDir = Join-Path $scriptRoot "Osprey\bin\x64\$Configuration\net10.0"
 $ospreyExe    = Join-Path $ospreyBinDir 'Osprey.exe'
 
 # Bit-parity version pin. The build stamps a daily Skyline-scheme version
@@ -383,7 +380,10 @@ $ospreyExe    = Join-Path $ospreyBinDir 'Osprey.exe'
 $env:OSPREY_VERSION_OVERRIDE = '26.1.1.0'
 
 # Turn ON the per-file second-pass verifier for this gate (issue #4486). Stage 7 recomputes each
-# file's competition and asserts it against the answer PerFileRescoring wrote.
+# file's answer and asserts it against the one PerFileRescoring wrote: under the q-value transfer
+# it re-scores each run's moved rows with the run's own first-pass model, checks every unmoved
+# row kept its first-pass score, and re-runs the transfer to check the run q-values. That reads
+# the second-pass features, so Invoke-OspreyRun passes --keep-scores-parquet with it.
 #
 # COSTS THIS GATE NOTHING. The recompute used to be unconditional, so switching it on here is
 # exactly today's behaviour; what changed is that it is now OFF by default, which is what lets a
@@ -394,17 +394,6 @@ $env:OSPREY_VERSION_OVERRIDE = '26.1.1.0'
 # is what covers the shipped path, and it also costs nothing, because mode 3 already compares the
 # chain's output against the straight leg's.
 $env:OSPREY_PASS2_VERIFY_WORKER = '1'
-
-# The goldens are captured under the shipped first-pass SVM C selection, so an inherited
-# OSPREY_SVM_C_TOLERANCE (for example a 0 left over from an A/B shell) would train every leg
-# under another rule and fail every dataset - or, under -CreateGolden, bless that rule as the
-# golden. Cleared, announced, and restored in the finally block.
-$script:priorSvmCTolerance = $env:OSPREY_SVM_C_TOLERANCE
-if (-not [string]::IsNullOrEmpty($env:OSPREY_SVM_C_TOLERANCE)) {
-    Write-Host (("Clearing inherited OSPREY_SVM_C_TOLERANCE='{0}' - the goldens use the default " +
-        "first-pass C selection.") -f $env:OSPREY_SVM_C_TOLERANCE) -ForegroundColor Yellow
-    Remove-Item Env:OSPREY_SVM_C_TOLERANCE -ErrorAction SilentlyContinue
-}
 
 # Every Osprey invocation in this run is timestamped and mem-stamped, so each leg's log
 # doubles as a memory-band trace: `[yyyy/MM/dd HH:mm:ss]<TAB>managedMB<TAB>privateMB<TAB>`.
@@ -644,21 +633,22 @@ if ($dupGolden.Count -gt 0) {
     exit 1
 }
 
-# OSPREY_FDR_MODEL selects the first-pass classifier from the environment (#4543), so a shell
-# exported for gbdt work would train trees in every leg. The goldens are the linear SVM's:
-# capturing them under trees would bless tree output as the SVM baseline, and SearchParameterHash
-# does not tell the two apart. A compare run is left to proceed (an A/B is a legitimate use),
-# but says why mode 1 will diverge.
+# OSPREY_FDR_MODEL overrides the first-pass classifier from the environment (#4543), so a shell
+# exported for classifier work would train that classifier in every leg. The goldens are the
+# build's defaults (gradient-boosted trees for HRAM data, the linear SVM at unit resolution):
+# capturing them under an override would bless its output as the default baseline, and
+# SearchParameterHash does not tell the two apart. A compare run is left to proceed (an A/B is a
+# legitimate use), but says why mode 1 will diverge.
 $fdrModel = if ($env:OSPREY_FDR_MODEL) { $env:OSPREY_FDR_MODEL.Trim().ToLowerInvariant() } else { '' }
-if ($fdrModel -ne '' -and $fdrModel -ne 'svm') {
+if ($fdrModel -ne '') {
     if ($CreateGolden) {
         # Extra parens: -f binds TIGHTER than +.
-        Write-Problem-Tc (("OSPREY_FDR_MODEL='{0}' is set; the goldens are the linear SVM's. " +
-            "Unset it before -CreateGolden.") -f $env:OSPREY_FDR_MODEL)
+        Write-Problem-Tc (("OSPREY_FDR_MODEL='{0}' is set; the goldens are the default classifier's " +
+            "(gbdt for HRAM, svm at unit resolution). Unset it before -CreateGolden.") -f $env:OSPREY_FDR_MODEL)
         exit 1
     }
     Write-Host (("OSPREY_FDR_MODEL='{0}' is set: every leg trains that classifier, so mode 1 " +
-        "will diverge from the linear-SVM goldens.") -f $env:OSPREY_FDR_MODEL) -ForegroundColor Yellow
+        "will diverge from the goldens of whichever resolution it is not the default for.") -f $env:OSPREY_FDR_MODEL) -ForegroundColor Yellow
 }
 
 # --- Reclaim disk: prune earlier TestResults run dirs --------------------------
@@ -760,6 +750,61 @@ function Remove-Staging([string]$Path) {
     Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+# An Osprey.exe left running by an earlier or an aborted phase holds the build output locked,
+# so the next build fails, and keeps its memory, so the next run can fail too (issue #4503).
+function Stop-LaunchedOsprey {
+    <#
+    Kill every Osprey.exe this script started that is still running, with its process tree,
+    and wait for it to exit (issue #4503). Called from the finally of every launch and from
+    the script's own finally.
+
+    A launch returns only after its Osprey.exe has exited, so on the normal path this finds
+    nothing; it is the guarantee that no abort path - present or future - returns from a phase
+    with the worker still running. Children of THIS pwsh only: regression-parallel.ps1 runs
+    other lanes on the same exe at the same time.
+    #>
+    $exeName = Split-Path -Leaf $ospreyExe
+    $running = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$PID AND Name='$exeName'" `
+        -ErrorAction SilentlyContinue)
+    Stop-OspreyTree $running 'left running by an aborted phase'
+}
+
+function Stop-OrphanedOsprey {
+    <#
+    Kill any Osprey.exe running from THIS build tree whose parent process is gone (issue #4503).
+
+    Stop-LaunchedOsprey cannot cover a run whose pwsh was itself killed - a TeamCity timeout, an
+    OOM kill, a reaped session - because no finally runs then, and Windows does not end a
+    child with its parent. The orphan keeps the build output locked, so the next run fails to
+    build, and keeps its memory, so the run after that can fail too. A run with a live parent
+    is left alone: that is another lane or a developer's own run, not an orphan. A parent PID
+    since reused by a NEWER process is still a dead parent, hence the creation-time test.
+    #>
+    $exeName = Split-Path -Leaf $ospreyExe
+    $all = @(Get-CimInstance Win32_Process -Filter "Name='$exeName'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.ExecutablePath -and
+            [string]::Equals($_.ExecutablePath, $ospreyExe, [StringComparison]::OrdinalIgnoreCase) })
+    $orphans = @(foreach ($p in $all) {
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" `
+            -ErrorAction SilentlyContinue
+        if ($null -eq $parent -or $parent.CreationDate -gt $p.CreationDate) { $p }
+    })
+    Stop-OspreyTree $orphans 'orphaned by an earlier run'
+}
+
+function Stop-OspreyTree([object[]]$Processes, [string]$Why) {
+    foreach ($o in $Processes) {
+        Write-Host ("  WARN: stopping {0} (pid {1}) {2}" -f $o.Name, $o.ProcessId, $Why) -ForegroundColor Yellow
+        & taskkill.exe /T /F /PID $o.ProcessId 2>&1 | Out-Null
+        # taskkill returns before the process is gone, and its handles - the locks on the build
+        # output - are released only at exit.
+        Wait-Process -Id $o.ProcessId -Timeout 60 -ErrorAction SilentlyContinue
+    }
+}
+
+# Before the build, because the build is what an orphan's lock breaks.
+Stop-OrphanedOsprey
+
 # --- Build (unless -NoBuild) --------------------------------------------------
 if (-not $NoBuild) {
     # Refuse -Source raw without the licence rather than building a reader that cannot
@@ -772,13 +817,13 @@ if (-not $NoBuild) {
             "NO_VENDOR_SUPPORT mode and every .raw throws.")
         exit 2
     }
-    Write-Progress-Tc 'Building Osprey (Release, net10.0)'
+    Write-Progress-Tc "Building Osprey ($Configuration, net10.0)"
     $buildPs1 = Join-Path $scriptRoot 'build.ps1'
     if ($IAgreeToVendorLicenses) {
-        & $buildPs1 -Configuration Release -NoTests -IAgreeToVendorLicenses
+        & $buildPs1 -Configuration $Configuration -NoTests -IAgreeToVendorLicenses
     }
     else {
-        & $buildPs1 -Configuration Release -NoTests
+        & $buildPs1 -Configuration $Configuration -NoTests
     }
     if ($LASTEXITCODE -ne 0) { Write-Problem-Tc "Osprey build failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 }
@@ -793,6 +838,9 @@ if (-not (Test-Path $ospreyExe)) {
 . (Join-Path $regressionDir 'DiagnosticsGolden.ps1')
 . (Join-Path $regressionDir 'FdrSidecars.ps1')
 Initialize-Sqlite -OspreyBinDir $ospreyBinDir
+# Built by Osprey.sln with Osprey.exe; it reads stub scores parquets out of process, because
+# this pwsh may run on an older .NET than Osprey's (see Initialize-OspreyStubReader).
+Initialize-OspreyStubReader -ToolDir (Join-Path $regressionDir "OspreyStubReader\bin\x64\$Configuration\net10.0")
 
 # --- Acquire data (download + unzip + skip-if-present) ------------------------
 Write-Progress-Tc 'Acquiring regression data'
@@ -871,10 +919,15 @@ function Invoke-OspreyRun {
     $logPath = Join-Path $WorkDir $LogName
     $cliArgs = @()
     foreach ($m in $Mzmls) { $cliArgs += @('-i', $m) }
-    $cliArgs += @('-l', $Library, '-o', 'output.blib',
-                  '--resolution', $Resolution, '--protein-fdr', '0.01',
-                  '--threads', $Threads.ToString(), '--work-dir', $WorkDir)
+    $cliArgs += @('-l', $Library, '-o', 'output.blib') + (Get-ResolutionArgs $Resolution) +
+                @('--protein-fdr', '0.01', '--threads', $Threads.ToString(), '--work-dir', $WorkDir)
     $cliArgs += Get-DatasetCliArgs -Spec $Spec -Manifest $Manifest
+    # The second-pass worker verifier (OSPREY_PASS2_VERIFY_WORKER, on for these legs - see where it
+    # is set) re-scores each run's moved rows from their saved second-pass features, which only
+    # --keep-scores-parquet writes, and Osprey refuses the verifier without them. The straight,
+    # warm and resume legs share one work dir and one command, so all three carry it; the HPC
+    # chain does not, as a cohort run would not.
+    $cliArgs += '--keep-scores-parquet'
     $cliArgs += $memStampArgs
     if ($FdrBench) { $cliArgs += @('--fdrbench', 'bench.tsv', '--fdrbench-pass', 'both') }
     if ($DumpProteinFdr) { $env:OSPREY_DUMP_STAGE7_PROTEIN_FDR = '1' }
@@ -889,53 +942,13 @@ function Invoke-OspreyRun {
         $exit = $LASTEXITCODE
         $sw.Stop()
     } finally {
+        Stop-LaunchedOsprey
         Pop-Location
         if ($DumpProteinFdr) { Remove-Item Env:OSPREY_DUMP_STAGE7_PROTEIN_FDR -ErrorAction SilentlyContinue }
     }
     Assert-ExitAgreesWithLog -LogPath $logPath -ExitCode $exit
     if ($exit -ne 0) { throw "Osprey exited $exit (see $logPath)" }
     return @{ Wall = $sw.Elapsed; Log = $logPath; ExitCode = $exit }
-}
-
-# --- mode 13: the one command (--fasta --training-input), optionally stopped per task ---
-function Get-OneCommandArgs {
-    param([string[]]$Mzmls, [string]$Fasta, [string[]]$TuningRuns, [string]$Resolution, [string]$WorkDir)
-    $cliArgs = @()
-    foreach ($m in $Mzmls) { $cliArgs += @('-i', $m) }
-    $cliArgs += @('--fasta', $Fasta, '--training-input') + $TuningRuns
-    $cliArgs += @('-o', (Join-Path $WorkDir 'output.blib'),
-                  '--device', 'cpu', '--resolution', $Resolution, '--protein-fdr', '0.01',
-                  '--threads', $Threads.ToString(), '--work-dir', $WorkDir,
-                  # The lab's digest and prediction (Run-CarafeSharpWorkflow.ps1 stages 1a and 2).
-                  '--enzyme', '2', '--miss-c', '1', '--min-length', '7', '--max-length', '35',
-                  '--fix-mod', '1', '--var-mod', '0', '--max-var', '1',
-                  '--min-pep-charge', '2', '--max-pep-charge', '3', '--min-pep-mz', '400', '--max-pep-mz', '900',
-                  '--lf-frag-mz-min', '200', '--lf-frag-mz-max', '1960', '--lf-top-n-frag', '20',
-                  '--lf-min-n-frag', '2', '--lf-frag-n-min', '2')
-    $cliArgs += $memStampArgs
-    return $cliArgs
-}
-
-function Invoke-OneCommandRun {
-    param([string[]]$Mzmls, [string]$Fasta, [string]$TuningRun, [string]$Resolution, [string]$WorkDir,
-          [string]$LogName, [int]$StopAfterTasks = 0)
-    New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
-    $logPath = Join-Path $WorkDir $LogName
-    $cliArgs = Get-OneCommandArgs -Mzmls $Mzmls -Fasta $Fasta -TuningRuns @($TuningRun) -Resolution $Resolution -WorkDir $WorkDir
-    if ($StopAfterTasks -gt 0) { $env:OSPREY_STOP_AFTER_TASKS = $StopAfterTasks.ToString() }
-    Push-Location $WorkDir
-    try {
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        & $ospreyExe @cliArgs 2>&1 | Tee-Object -FilePath $logPath | Out-Null
-        $exit = $LASTEXITCODE
-        $sw.Stop()
-    } finally {
-        Pop-Location
-        if ($StopAfterTasks -gt 0) { Remove-Item Env:OSPREY_STOP_AFTER_TASKS -ErrorAction SilentlyContinue }
-    }
-    Assert-ExitAgreesWithLog -LogPath $logPath -ExitCode $exit
-    if ($exit -ne 0) { throw "Osprey exited $exit (see $logPath)" }
-    return @{ Wall = $sw.Elapsed; Log = $logPath }
 }
 
 # Resolve a dataset's inputs from the extracted read-only data folder.
@@ -1171,14 +1184,21 @@ function Resolve-DatasetInputs {
         $exportDir = Join-Path $derivedDir 'export'
         $exportLog = Join-Path $derivedDir ([IO.Path]::GetFileNameWithoutExtension($library) + '.export.log')
         Remove-Item $blib, $blibTmp -Force -ErrorAction SilentlyContinue
+        # Always the table's --resolution, even with -DetectResolution: the export reads no
+        # inputs, so it has nothing to measure, and the library must be typed as the search's is.
         $exportArgs = @('-l', $library, '--export-library', $blibTmp, '--resolution', $Spec.Resolution,
                         '--threads', $Threads.ToString(), '--work-dir', $exportDir)
         if ($Spec.DecoysInLibrary) { $exportArgs += '--decoys-in-library' }
         if ($manifest) { $exportArgs += @('--decoy-pairing-manifest', $manifest) }
         Write-Host "  exporting the library as a .blib for the legs to search..."
-        & $ospreyExe @exportArgs 2>&1 | Tee-Object -FilePath $exportLog | Out-Null
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $blibTmp)) {
-            throw "Exporting $library as a .blib failed (exit $LASTEXITCODE); see $exportLog"
+        try {
+            & $ospreyExe @exportArgs 2>&1 | Tee-Object -FilePath $exportLog | Out-Null
+            $exportExit = $LASTEXITCODE
+        } finally {
+            Stop-LaunchedOsprey
+        }
+        if ($exportExit -ne 0 -or -not (Test-Path $blibTmp)) {
+            throw "Exporting $library as a .blib failed (exit $exportExit); see $exportLog"
         }
         Move-Item $blibTmp $blib -Force
         $saved = Select-String -Path $exportLog -Pattern 'Saved [\d,]+ library precursors? to' | Select-Object -Last 1
@@ -1783,6 +1803,7 @@ function Invoke-OspreyTaskRun {
         & $ospreyExe @CliArgs 2>&1 | Tee-Object -FilePath $logPath | Out-Null
         $exit = $LASTEXITCODE
     } finally {
+        Stop-LaunchedOsprey
         Pop-Location
     }
     Assert-ExitAgreesWithLog -LogPath $logPath -ExitCode $exit
@@ -1870,6 +1891,7 @@ function Get-DeclaredTaskFiles {
         $lines = @(& $ospreyExe @CliArgs '--task-files' 2>&1 | ForEach-Object { "$_" })
         $exit = $LASTEXITCODE
     } finally {
+        Stop-LaunchedOsprey
         Pop-Location
     }
     if ($exit -ne 0) {
@@ -1984,9 +2006,10 @@ function Invoke-HpcChain {
           [string]$CacheSource)
     # THE SHIPPED PATH RUNS HERE, and this is the whole of what it costs to gate it.
     #
-    # The straight leg runs with OSPREY_PASS2_VERIFY_WORKER=1, so Stage 7 recomputes and asserts.
-    # This chain runs with it OFF, which is the configuration a real cohort run uses: Stage 7
-    # folds the worker's written answer and never opens a 1st-pass sidecar. Mode 3 then compares
+    # The straight leg runs with OSPREY_PASS2_VERIFY_WORKER=1 (and --keep-scores-parquet, which it
+    # needs), so Stage 7 recomputes and asserts. This chain runs with both OFF, which is the
+    # configuration a real cohort run uses: Stage 7 folds the worker's written answer and never
+    # opens a run's first-pass records, model or features. Mode 3 then compares
     # this chain's output against the straight leg's - a comparison it already made - so the
     # verified and unverified paths are proven to agree at ZERO added run time.
     #
@@ -2006,8 +2029,8 @@ function Invoke-HpcChain {
     # Stable, file-order stem list (NOT hashtable key order) so the -i
     # argument order matches the straight-through's file order deterministically.
     $stemList = @($Mzmls | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) })
-    $commonArgs = @('-l', $libName, '-o', 'output.blib', '--resolution', $Resolution,
-                    '--protein-fdr', '0.01', '--threads', $Threads.ToString()) + $extraArgs + $memStampArgs
+    $commonArgs = @('-l', $libName, '-o', 'output.blib') + (Get-ResolutionArgs $Resolution) +
+                  @('--protein-fdr', '0.01', '--threads', $Threads.ToString()) + $extraArgs + $memStampArgs
 
     # EVERY PHASE IS STAGED FROM ITS TASK'S DECLARATIONS (Invoke-HpcNode): what the node is given
     # is what `--task-files` says it reads, found in the earlier phases' dirs. Nothing here lists
@@ -2058,8 +2081,9 @@ function Invoke-HpcChain {
             -Library $Library
     }
 
-    # Phase 2: FirstPassFDR (Stage 5), from every run's phase-1 output. Writes each run's
-    # <stem>.1st-pass.fdr_scores.bin and the analysis-wide output.1st-pass.* files. -i names the
+    # Phase 2: FirstPassFDR (Stage 5), from every run's phase-1 output (each run's per-run model
+    # already scored it into its stub <stem>.scores.parquet). Writes only the analysis-wide
+    # output.1st-pass.* files: the experiment competition writes no per-run file. -i names the
     # DATA files, exactly as phase 1 was given them, though this node holds none: Osprey accepts
     # an absent input whose scores parquet is on disk, which is the state a staged join is in.
     $ph2 = Join-Path $ChainRoot 'phase2_FirstPassFDR'
@@ -2073,8 +2097,8 @@ function Invoke-HpcChain {
     # Phase 3: per-file rescore workers (Stage 6), one independent worker per file, from its own
     # phase-1 output and phase 2's. Stage 6 STREAMS its MS2 from the spectra cache (there is no
     # mzML fallback), which PerFileRescoring declares, so each worker gets its run's cache and no
-    # data file. It writes the reconciled parquet, the run's plan and the per-run 2nd-pass
-    # sidecars. NOT given the pass-1 diagnostics product: PerFileRescoring does not read it, so
+    # data file. It writes the reconciled stub (the run's second-pass records) and the
+    # run's plan. NOT given the pass-1 diagnostics product: PerFileRescoring does not read it, so
     # phase 4 takes it from phase 2 directly instead of through a relay hop here.
     #
     # Freeing each worker's staged copies as it finishes keeps at most one worker's 6 GB
@@ -2088,29 +2112,26 @@ function Invoke-HpcChain {
             -KeptLog (Join-Path $chainLogDir "phase3_$s.log") -SourceDirs @($ph1Dirs[$s], $ph2) `
             -External $external -Library $Library
     }
+    # Each run's first-pass records live in its phase-1 stub, so keep a copy for mode 3's pass-1
+    # comparison before phase 1 is freed: they are chain outputs, simply not phase 4's input.
+    $ph3Out = Join-Path $ChainRoot 'phase3_outputs'
+    New-Item -ItemType Directory -Path $ph3Out -Force | Out-Null
+    foreach ($s in $stemList) {
+        Copy-Item (Join-Path $ph1Dirs[$s] "$s.scores.parquet") (Join-Path $ph3Out "$s.scores.parquet")
+    }
     # Phase 1 is fully consumed: phase 4 reads nothing Stage 1-4 wrote.
     Remove-Staging $ph1Root
 
     # Phase 4: SecondPassFDR (Stage 7 + blib), from the phase-3 workers' outputs and phase 2's
     # analysis-wide files.
     #
-    # THE PER-FILE 1st-PASS SIDECARS ARE WITHHELD, because SecondPassFDR declares them only
-    # under OSPREY_PASS2_VERIFY_WORKER, which this chain turns off. That is the gate for issue
-    # #4486's goal, and an ENFORCEMENT rather than an assertion: if Stage 7 reaches for one, it
-    # fails on a missing file rather than passing quietly. The straight leg has them sitting in
-    # its own directory, so only this leg can show the default path is independent of them. The
-    # same holds for the per-run .calibration.json, which SecondPassFDR no longer declares, and
-    # for the model and stratum outside protein-compact.
-    #
-    # The 1st-pass sidecars are still preserved for mode 3's pass-1 comparison: they are chain
-    # outputs (phase 2 wrote them), simply not phase 4's input, and phase 2's dir is freed once
-    # phase 4 is staged, with every phase-3 worker's.
+    # THE PER-RUN FIRST-PASS STUBS ARE WITHHELD: phase 4 is staged from the phase-3 workers and
+    # phase 2, never from phase 1, so a Stage 7 that reached for a run's first-pass records would
+    # fail on a missing file rather than pass quietly. The straight leg has them sitting in its
+    # own directory, so only this leg can show the default path is independent of them. The same
+    # holds for the per-run .calibration.json and model, which SecondPassFDR does not declare.
+    # (The copies kept for mode 3 sit in phase3_outputs, which phase 4 is not given.)
     $ph4 = Join-Path $ChainRoot 'phase4_SecondPassFDR'
-    $ph3Out = Join-Path $ChainRoot 'phase3_outputs'
-    New-Item -ItemType Directory -Path $ph3Out -Force | Out-Null
-    foreach ($s in $stemList) {
-        Copy-Item (Join-Path $ph2 "$s.1st-pass.fdr_scores.bin") (Join-Path $ph3Out "$s.1st-pass.fdr_scores.bin")
-    }
     # -i again, and the RECONCILED parquet is what each run resolves to - because the TASK
     # says so (ScoringTaskShared.ReadsReconciledScores), not because it is the only file
     # here. That this directory also holds only the reconciled sibling is the enforcement
@@ -2119,7 +2140,7 @@ function Invoke-HpcChain {
     $a4 = @('--task', 'SecondPassFDR')
     foreach ($s in $stemList) { $a4 += @('-i', "$s.mzML") }
     $a4 += $commonArgs
-    # Staged copies kept: mode 3 compares the per-run 2nd-pass sidecars in this directory.
+    # Staged copies kept: mode 3 compares the per-run reconciled stubs in this directory.
     Invoke-HpcNode -WorkDir $ph4 -CliArgs $a4 -LogName 'phase4.log' `
         -KeptLog (Join-Path $chainLogDir 'phase4.log') `
         -SourceDirs (@($stemList | ForEach-Object { $ph3Dirs[$_] }) + $ph2) -External $external `
@@ -2167,6 +2188,24 @@ if ($StageOnly) {
     exit 0
 }
 
+# The goldens are captured under the shipped first-pass SVM C selection, so an inherited
+# OSPREY_SVM_C_TOLERANCE (for example a 0 left over from an A/B shell) would train every leg
+# under another rule and fail every dataset - or, under -CreateGolden, bless that rule as the
+# golden. Cleared, announced, and restored in the finally block.
+#
+# Cleared HERE, immediately before the try, and not at the top of the script: nothing before
+# this point trains an SVM (the only Osprey launch above is Resolve-DatasetInputs'
+# --export-library, which returns before the variable is read), and every exit above it (a failed build, a staging error, the golden
+# folder check, -StageOnly - which regression-parallel.ps1 calls in its own session with &)
+# would otherwise leave the caller's session without the variable, since only the finally
+# below restores it (issue #4542).
+$script:priorSvmCTolerance = $env:OSPREY_SVM_C_TOLERANCE
+if (-not [string]::IsNullOrEmpty($env:OSPREY_SVM_C_TOLERANCE)) {
+    Write-Host (("Clearing inherited OSPREY_SVM_C_TOLERANCE='{0}' - the goldens use the default " +
+        "first-pass C selection.") -f $env:OSPREY_SVM_C_TOLERANCE) -ForegroundColor Yellow
+    Remove-Item Env:OSPREY_SVM_C_TOLERANCE -ErrorAction SilentlyContinue
+}
+
 # Per-dataset and run-root cleanup below go through Remove-Scratch, i.e. they happen
 # only when the run is not retaining output (see $retainOutput).
 try {
@@ -2201,7 +2240,7 @@ foreach ($name in $selected) {
     # `both` is a bitmask (1 | 2), and for as long as the pass-1 emitter needed the
     # resident pool the gate that selected it tested that mask with ==, so `both`
     # matched nothing and silently wrote pass 2 only - every SEA-AD run for a month asked
-    # for both and got one. The pass-1 file now streams off the per-file 1st-pass sidecars,
+    # for both and got one. The pass-1 file now streams off each run's first-pass records,
     # and this is the leg that would go red if the selection ever stopped reaching it. The
     # shape check is deliberate: pass 1 is the pre-compaction pool and pass 2 the reported
     # set, so pass 1 must carry strictly more rows. (The defect this guards against wrote NO
@@ -2272,22 +2311,22 @@ foreach ($name in $selected) {
     # TeamCity exercises - no baseline, no second route. It covers the one failure a two-route
     # comparison structurally cannot see: a column both routes copy identically out of pass 1.
     # That is what issue #4559 was, and mode 3 was green on the default arm throughout.
-    # ASSERTED, not guarded. This used to skip when no 2nd-pass sidecars existed, because
-    # SecondPassFdrTask wrote them only on AnyReconciledParquet and "an arm that legitimately
-    # does no reconciliation work has nothing to assert on". That gate is gone: every input
-    # file now gets a 2nd-pass sidecar whatever Stage 6 did, because a missing file cannot be
-    # told apart from a write that failed and never committed. So the count IS the invariant,
-    # and the skip that tolerated absence was the harness half of the same ambiguity - it would
-    # have reported a run that silently wrote nothing as SKIPPED rather than red.
-    $pass2Sidecars = @(Get-ChildItem -File -Path $straightDir -Filter '*.2nd-pass.fdr_scores.bin' `
+    # ASSERTED, not guarded. Every input file gets its second-pass records - in its reconciled
+    # stub <stem>.scores-reconciled.parquet, which replaced the 2nd-pass sidecar - whatever
+    # Stage 6 did, because a missing file cannot be told apart from a write that failed and
+    # never committed. So the count IS the invariant, and a skip that tolerated absence would
+    # report a run that silently wrote nothing as SKIPPED rather than red.
+    $pass2Candidates = @(Get-ChildItem -File -Path $straightDir -Filter '*.scores-reconciled.parquet' `
         -ErrorAction SilentlyContinue)
-    if ($pass2Sidecars.Count -ne $inputs.Mzmls.Count) {
+    $pass2Info = Get-OspreyStubInfo -Path ($pass2Candidates | ForEach-Object { $_.FullName })
+    $pass2Stubs = @($pass2Candidates | Where-Object { $pass2Info[$_.FullName].HasScores })
+    if ($pass2Stubs.Count -ne $inputs.Mzmls.Count) {
         $overallFail = $true
         Write-Problem-Tc ("$name mode1c (2nd-pass protein q is pass-2): FAIL -- " +
-            "$($pass2Sidecars.Count) 2nd-pass sidecar(s) for $($inputs.Mzmls.Count) input file(s); " +
+            "$($pass2Stubs.Count) reconciled stub(s) with scores for $($inputs.Mzmls.Count) input file(s); " +
             "every input file must have one")
         $summaryLines.Add(("$name mode1c (2nd-pass protein q is pass-2): FAIL " +
-            "($($pass2Sidecars.Count) sidecars for $($inputs.Mzmls.Count) inputs)"))
+            "($($pass2Stubs.Count) reconciled stubs for $($inputs.Mzmls.Count) inputs)"))
     }
     else {
     Write-Progress-Tc "${name}: 2nd-pass protein q liveness (mode 1c)"
@@ -2357,8 +2396,9 @@ foreach ($name in $selected) {
         $sw3.Stop()
         Write-Host ("  HPC chain wall {0:mm\:ss}; blib {1:N0} bytes" -f $sw3.Elapsed, (Get-Item $chainBlib).Length)
         # Per-file sidecar comparison, alongside the blib. The blib carries no protein
-        # q-value and no per-entry SVM score, so a route that writes different values into
-        # every <stem>.2nd-pass.fdr_scores.bin passed this leg green (#4553). Peptide counts,
+        # q-value and no per-entry SVM score, so a route that writes different run-scope values
+        # for every run (then <stem>.2nd-pass.fdr_scores.bin, now its reconciled stub) passed
+        # this leg green (#4553). Peptide counts,
         # protein-group counts and the blib are all identical while it happens, so this is
         # the only assertion that can see it. The straight-through run's own sidecars are the
         # oracle - same inputs, same library, so the distributed tasks must reproduce them
@@ -2372,16 +2412,15 @@ foreach ($name in $selected) {
         $chainPhase3Dir = Join-Path (Split-Path $chainDir -Parent) 'phase3_outputs'
         $m3sIssues = [System.Collections.Generic.List[string]]::new()
         $m3sCompared = 0
-        # The 1st-pass sidecars are compared where the chain actually PRODUCES them - the phase-3
-        # rescore workers - not in phase 4. Phase 4 is deliberately not given them on the default
-        # path (see the withholding in Invoke-HpcChain), because a SecondPassFDR node must run
-        # without per-file first-pass input. Looking for them there would turn that contract into
-        # a mode-3 failure, and "the file we refused to stage is missing" is not a divergence.
+        # The first-pass records are compared where the chain PRODUCES them - the phase-1
+        # PerFileScoring stubs, copied to phase3_outputs before phase 1 is freed - not in phase 4.
+        # Phase 4 is deliberately not given them (see the withholding in Invoke-HpcChain), because
+        # a SecondPassFDR node must run without per-file first-pass input. Looking for them there
+        # would turn that contract into a mode-3 failure, and "the file we refused to stage is
+        # missing" is not a divergence.
         foreach ($sidecarPass in 1, 2) {
-            # Pass 1 is compared against the phase-3 workers' outputs, ALWAYS: Invoke-HpcChain
-            # runs its phases with the verifier off whatever the caller set, so phase 4 never
-            # receives these files. Reading the ambient flag here asked the caller's value, not
-            # the chain's, and sent the comparison to a directory the contract keeps empty.
+            # Pass 1 is compared against the copies in phase3_outputs, ALWAYS: phase 4 never
+            # receives these files.
             $actualDir = if ($sidecarPass -eq 1) { $chainPhase3Dir } else { $chainDir }
             $cmp = Compare-FdrSidecars -ExpectedDir $straightDir -ActualDir $actualDir `
                 -Pass $sidecarPass -Tolerance $Tolerance
@@ -2481,20 +2520,20 @@ foreach ($name in $selected) {
         # measurement did for hours while reporting the shipped path (2026-08-31). Since #4665 it
         # refuses instead, because SecondPassFDR computes no per-run answer in any mode, so this
         # asserts the two things that make the fold real: every 2nd-pass sidecar phase 4 read
-        # names PerFileRescoring as its producer, and phase 4 reported the fold.
-        $chainSidecars = @(Get-ChildItem -File -Path $chainDir -Filter '*.2nd-pass.fdr_scores.bin' -ErrorAction SilentlyContinue)
-        $chainWorkerSidecars = @($chainSidecars | Where-Object { Test-ProducedBy $_.FullName 'PerFileRescoring' })
-        # The fold line is the competition's (it carries the verifier state); the transfer fold
-        # emits none, so it is demanded only where the straight leg emitted one too.
+        # names PerFileRescoring as its producer, and phase 4 reported the fold. A run's
+        # second-pass records are its reconciled stub, stamped by the task that wrote it.
+        $chainSidecars = @(Get-ChildItem -File -Path $chainDir -Filter '*.scores-reconciled.parquet' -ErrorAction SilentlyContinue)
+        $chainInfo = Get-OspreyStubInfo -Path ($chainSidecars | ForEach-Object { $_.FullName })
+        $chainWorkerSidecars = @($chainSidecars | Where-Object { $chainInfo[$_.FullName].ProducedBy -eq 'PerFileRescoring' })
+        # The fold line carries the verifier state. Both second-pass folds write it (the
+        # competition and the q-value transfer), so it is demanded unconditionally.
         $chainFolded = Select-String -Path (Join-Path (Join-Path $chainRoot 'logs') 'phase4.log') `
             -Pattern ([regex]::Escape($secondPassFoldMarker) + 'verify=\w+ runs=\d+\b') -Quiet
-        $foldLineExpected = Select-String -Path (Join-Path $straightDir 'straight.log') `
-            -Pattern $secondPassFoldMarker -SimpleMatch -Quiet
         if ($chainSidecars.Count -eq 0 -or $chainWorkerSidecars.Count -ne $chainSidecars.Count -or
-            ($foldLineExpected -and -not $chainFolded)) {
+            -not $chainFolded) {
             $overallFail = $true
             Write-Problem-Tc ("$name mode3 (shipped fold): FAIL - $($chainWorkerSidecars.Count) of " +
-                "$($chainSidecars.Count) 2nd-pass sidecars were written by PerFileRescoring, and phase 4 " +
+                "$($chainSidecars.Count) reconciled stubs were written by PerFileRescoring, and phase 4 " +
                 "reported the fold: $([bool]$chainFolded).")
             $summaryLines.Add("$name mode3 (shipped fold): FAIL")
         } else {
@@ -2515,8 +2554,8 @@ foreach ($name in $selected) {
         # the suite green. That term is gone from the predicate (the pass-2 report is folded run
         # by run through ModelDiagnosticsData.Accumulator), so the scoping goes with it.
         #
-        # Nothing else in the predicate varies across these datasets: protein-compact is the
-        # default pass-2 mode, so every mode-3 chain meets the remaining conditions
+        # Nothing else in the predicate varies across these datasets: every mode-3 chain runs the
+        # default pass-2 mode (the q-value transfer), so it meets the remaining conditions
         # structurally. A dataset that ever needs a narrower rule should name the condition
         # rather than restore a blanket skip.
         $chainStreamed = Select-String -Path (Join-Path (Join-Path $chainRoot 'logs') 'phase4.log') `
@@ -2531,15 +2570,11 @@ foreach ($name in $selected) {
             $summaryLines.Add("$name mode3 (streamed join): PASS (per-run fold, no all-runs pool)")
         }
 
-        # Scoped to the competition: the verifier only exists on the protein-compact fold, so
-        # OSPREY_PASS2_QVALUE=transfer emits NEITHER fold line and there is no split to assert.
-        # Detected from the straight leg having emitted a fold line at all, rather than from the
-        # mode flag.
-        $straightUsedFrozenPath = Select-String -Path (Join-Path $straightDir 'straight.log') `
-            -Pattern $secondPassFoldMarker -SimpleMatch -Quiet
-        if (-not $straightUsedFrozenPath) {
-            $summaryLines.Add("$name mode3 (verifier split): SKIP (mode has no per-file half)")
-        } elseif (-not $straightFold -or $chainFold) {
+        # Demanded in every pass-2 mode: both second-pass folds verify and write the fold line -
+        # the competition re-competes each file, the q-value transfer re-scores and re-transfers
+        # it. It used to SKIP when the straight leg wrote no fold line, which was every transfer
+        # run until the transfer gained its verifier; a straight leg without one is now a FAIL.
+        if (-not $straightFold -or $chainFold) {
             $overallFail = $true
             Write-Problem-Tc ("$name mode3 (verifier split): FAIL - straight leg verified=" +
                 "$([bool]$straightFold) (expected True), HPC chain verified=$([bool]$chainFold) " +
@@ -2626,6 +2661,31 @@ foreach ($name in $selected) {
                         "report covers the first pass only, so the pass-1 diagnostics product did " +
                         "not reach the SecondPassFDR node")
                     $summaryLines.Add("$name mode3 (chain report is two-pass): FAIL (pass-1 only)")
+                }
+
+                # The chain's entrapment FDP curves must be the straight-through ones (issue
+                # #4645). The blib and sidecar compares above cannot see them: the estimators
+                # read the library-derived classification and pairing, not anything those files
+                # carry. That is how the paired curve once differed by up to 9% while every other
+                # leg was green - SecondPassFDR skips decoy generation, and the classification
+                # walked straight-through's generated DECOY_ entries as targets (until #4860
+                # tested the decoy flag), giving each target its decoy's pair index.
+                #
+                # Every view of both passes, every array, within the gate tolerance; the routes
+                # are byte-identical today. No line on a dataset with no entrapment (no views on
+                # either side); whether views exist at all is pinned by the mode-1b golden.
+                $m3fdp = Compare-FdpViews -Expected (Get-DiagnosticsPayload -HtmlPath $diagHtml) `
+                    -Actual $chainDiag -Tolerance $Tolerance
+                if ($m3fdp.Pass -and $m3fdp.Views -gt 0) {
+                    # Formatted before the call: inside Add(...) the comma would end the -f list.
+                    $m3fdpLine = "$name mode3 (chain FDP curves==straight): PASS ({0} views, {1:N0} paired points)" -f
+                        $m3fdp.Views, $m3fdp.PairedPoints
+                    $summaryLines.Add($m3fdpLine)
+                } elseif (-not $m3fdp.Pass) {
+                    $overallFail = $true
+                    Write-Problem-Tc "$name mode3 (chain FDP curves==straight): FAIL - $($m3fdp.Issues.Count) issue(s)"
+                    $m3fdp.Issues | Select-Object -First 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
+                    $summaryLines.Add("$name mode3 (chain FDP curves==straight): FAIL ($($m3fdp.Issues.Count) issues)")
                 }
             }
         }
@@ -2981,137 +3041,6 @@ foreach ($name in $selected) {
         $summaryLines.Add("$name mode6 (library-fragment release engaged): FAIL ($($m6Issues.Count) issues)")
     }
 
-    # ---- mode 13 (opt-in): the tuned one command, stopped after every task ----
-    if ($StepwiseOneCommand -and $name -eq 'Stellar') {
-        Write-Progress-Tc "${name}: mode13 tuned one command, straight through"
-        $m13Fasta = Join-Path $inputs.Dir 'hela-filtered.fasta'
-        $m13Tuning = @($inputs.Mzmls | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_) -like '*_21' })[0]
-        if (-not (Test-Path $m13Fasta) -or -not $m13Tuning) { throw "mode 13 needs $m13Fasta and the _21 run in $($inputs.Dir)" }
-        $m13StraightDir = Join-Path $runRoot "$name\onecommand-straight"
-        $m13StepDir = Join-Path $runRoot "$name\onecommand-stepwise"
-        $r13 = Invoke-OneCommandRun -Mzmls $inputs.Mzmls -Fasta $m13Fasta -TuningRun $m13Tuning -Resolution $cfg.Resolution `
-            -WorkDir $m13StraightDir -LogName 'straight.log'
-        Write-Host ("  one command straight through: wall {0:hh\:mm\:ss}" -f $r13.Wall)
-
-        $m13Issues = [System.Collections.Generic.List[string]]::new()
-        $m13Expected = @('PredictTrainingLibrary', 'PerFileScoring', 'FirstPassFDR', 'PerFileRescoring', 'SecondPassFDR',
-                         'TrainModel', 'PredictLibrary', 'PerFileScoring', 'FirstPassFDR', 'PerFileRescoring', 'SecondPassFDR')
-        $m13Ran = [System.Collections.Generic.List[string]]::new()
-        $m13Wall = [TimeSpan]::Zero
-        for ($step = 0; $step -le $m13Expected.Count; $step++) {
-            Write-Progress-Tc "${name}: mode13 stepwise run $($step + 1)"
-            $rs = Invoke-OneCommandRun -Mzmls $inputs.Mzmls -Fasta $m13Fasta -TuningRun $m13Tuning -Resolution $cfg.Resolution `
-                -WorkDir $m13StepDir -LogName ('step{0:D2}.log' -f $step) -StopAfterTasks 1
-            $m13Wall += $rs.Wall
-            $text = Get-Content -Raw -LiteralPath $rs.Log
-            $started = @([regex]::Matches($text, '\[TASK\] (\w+):starting') | ForEach-Object { $_.Groups[1].Value })
-            $skipped = ([regex]::Matches($text, '\[TASK\] \w+:skipping')).Count
-            $stopped = $text.Contains('[TASK] stop:')
-            if ($skipped -ne $step) { $m13Issues.Add("run $($step + 1): $skipped task(s) skipped, expected $step ($($rs.Log))") }
-            if (-not $stopped) {
-                if ($started.Count -ne 0) { $m13Issues.Add("run $($step + 1): completed but ran $($started -join ', ') ($($rs.Log))") }
-                break
-            }
-            if ($started.Count -ne 1) { $m13Issues.Add("run $($step + 1): ran $($started.Count) task(s) ($($started -join ', ')), expected 1 ($($rs.Log))") }
-            $m13Ran.AddRange([string[]]$started)
-        }
-        if (($m13Ran -join ',') -ne ($m13Expected -join ',')) {
-            $m13Issues.Add("tasks ran in the order $($m13Ran -join ', '); expected $($m13Expected -join ', ')")
-        }
-        $m13 = Compare-BlibFull -BlibExpected (Join-Path $m13StraightDir 'output.blib') -BlibActual (Join-Path $m13StepDir 'output.blib') -Tolerance $Tolerance
-        foreach ($issue in $m13.Issues) { $m13Issues.Add($issue) }
-        Write-Host ("  one command stepwise: {0} runs, wall {1:hh\:mm\:ss}" -f ($m13Ran.Count + 1), $m13Wall)
-        if ($m13Issues.Count -eq 0) {
-            $summaryLines.Add("$name mode13 (stepwise one command==straight): PASS ($($m13Ran.Count) tasks, one per run)")
-        } else {
-            $overallFail = $true
-            Write-Problem-Tc "$name mode13 (stepwise one command==straight): FAIL - $($m13Issues.Count) issue(s)"
-            $m13Issues | Select-Object -First 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
-            $summaryLines.Add("$name mode13 (stepwise one command==straight): FAIL ($($m13Issues.Count) issues)")
-        }
-    }
-
-    # ---- mode 14 (opt-in): the tuned one command node by node, as a cluster runs it ----
-    if ($HpcOneCommand -and $name -eq 'Stellar') {
-        $m14Fasta = Join-Path $inputs.Dir 'hela-filtered.fasta'
-        $m14Tuning = @($inputs.Mzmls | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_) -like '*_21' })[0]
-        if (-not (Test-Path $m14Fasta) -or -not $m14Tuning) { throw "mode 14 needs $m14Fasta and the _21 run in $($inputs.Dir)" }
-        $m14StraightDir = Join-Path $runRoot "$name\onecommand-straight"
-        if (-not (Test-Path (Join-Path $m14StraightDir 'output.blib'))) {
-            Write-Progress-Tc "${name}: mode14 tuned one command, straight through"
-            $r14 = Invoke-OneCommandRun -Mzmls $inputs.Mzmls -Fasta $m14Fasta -TuningRun $m14Tuning -Resolution $cfg.Resolution `
-                -WorkDir $m14StraightDir -LogName 'straight.log'
-            Write-Host ("  one command straight through: wall {0:hh\:mm\:ss}" -f $r14.Wall)
-        }
-        $m14Dir = Join-Path $runRoot "$name\onecommand-hpc"
-        New-Item -ItemType Directory -Path $m14Dir -Force | Out-Null
-        $m14Issues = [System.Collections.Generic.List[string]]::new()
-        # The nodes, in order: the task, its -i runs, its tuning runs, and whether it is a stage of
-        # the tuning runs' search. A per-file stage is one node per run.
-        $m14Nodes = [System.Collections.Generic.List[object]]::new()
-        $m14Nodes.Add(@('PredictTrainingLibrary', $inputs.Mzmls, @($m14Tuning), $false))
-        foreach ($training in @($true, $false)) {
-            if (-not $training) {
-                $m14Nodes.Add(@('TrainModel', $inputs.Mzmls, @($m14Tuning), $false))
-                $m14Nodes.Add(@('PredictLibrary', $inputs.Mzmls, @($m14Tuning), $false))
-            }
-            $runs = if ($training) { @($m14Tuning) } else { $inputs.Mzmls }
-            # The same four stages for any number of runs: Stellar tunes on one, whose FirstPassFDR
-            # has no other run to reconcile against.
-            foreach ($stage in @('PerFileScoring', 'FirstPassFDR', 'PerFileRescoring', 'SecondPassFDR')) {
-                $perFile = $stage -eq 'PerFileScoring' -or $stage -eq 'PerFileRescoring'
-                # A list, not a pipeline: PowerShell unrolls a one-element array of arrays.
-                $groups = [System.Collections.Generic.List[object]]::new()
-                if ($perFile) { foreach ($run in $runs) { $groups.Add([string[]]@($run)) } }
-                else { $groups.Add([string[]]$runs) }
-                foreach ($group in $groups) {
-                    if ($training) { $m14Nodes.Add(@($stage, $inputs.Mzmls, $group, $true)) }
-                    else { $m14Nodes.Add(@($stage, $group, @($m14Tuning), $false)) }
-                }
-            }
-        }
-        $m14Wall = [TimeSpan]::Zero
-        $nodeIndex = 0
-        foreach ($node in $m14Nodes) {
-            $nodeIndex++
-            $task = $node[0]
-            Write-Progress-Tc "${name}: mode14 node $nodeIndex/$($m14Nodes.Count) $task$(if ($node[3]) { ' (training search)' })"
-            $nodeArgs = @('--task', $task) + (Get-OneCommandArgs -Mzmls $node[1] -Fasta $m14Fasta -TuningRuns $node[2] `
-                -Resolution $cfg.Resolution -WorkDir $m14Dir)
-            if ($node[3]) { $nodeArgs += '--training-search' }
-            $declared = Get-DeclaredTaskFiles -WorkDir $m14Dir -CliArgs $nodeArgs
-            # A declared data file is satisfied by its spectra cache, as on a staged node.
-            foreach ($f in @($declared | Where-Object { $_.Kind -eq 'input' })) {
-                $cache = Join-Path $m14Dir ([IO.Path]::GetFileNameWithoutExtension($f.Path) + '.spectra.bin')
-                if (-not (Test-Path -LiteralPath $f.Path) -and -not (Test-Path -LiteralPath $cache)) {
-                    $m14Issues.Add("node $nodeIndex ${task}: declared input missing before it ran: $($f.Path)")
-                }
-            }
-            $logName = 'node{0:D2}_{1}.log' -f $nodeIndex, $task
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            Invoke-OspreyTaskRun -WorkDir $m14Dir -CliArgs $nodeArgs -LogName $logName
-            $sw.Stop()
-            $m14Wall += $sw.Elapsed
-            $text = Get-Content -Raw -LiteralPath (Join-Path $m14Dir $logName)
-            $started = @([regex]::Matches($text, '\[TASK\] (\w+):starting') | ForEach-Object { $_.Groups[1].Value })
-            if (($started -join ',') -ne $task) { $m14Issues.Add("node $nodeIndex ${task}: ran [$($started -join ', ')] ($logName)") }
-            foreach ($f in @($declared | Where-Object { $_.Kind -eq 'output' })) {
-                if (-not (Test-Path -LiteralPath $f.Path)) { $m14Issues.Add("node $nodeIndex ${task}: declared output not written: $($f.Path)") }
-            }
-        }
-        $m14 = Compare-BlibFull -BlibExpected (Join-Path $m14StraightDir 'output.blib') -BlibActual (Join-Path $m14Dir 'output.blib') -Tolerance $Tolerance
-        foreach ($issue in $m14.Issues) { $m14Issues.Add($issue) }
-        Write-Host ("  one command node by node: {0} nodes, wall {1:hh\:mm\:ss}" -f $m14Nodes.Count, $m14Wall)
-        if ($m14Issues.Count -eq 0) {
-            $summaryLines.Add("$name mode14 (one command node by node==straight): PASS ($($m14Nodes.Count) nodes)")
-        } else {
-            $overallFail = $true
-            Write-Problem-Tc "$name mode14 (one command node by node==straight): FAIL - $($m14Issues.Count) issue(s)"
-            $m14Issues | Select-Object -First 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
-            $summaryLines.Add("$name mode14 (one command node by node==straight): FAIL ($($m14Issues.Count) issues)")
-        }
-    }
-
     # All legs for this dataset are done. When not retaining output, free its scratch
     # now so peak disk stays at ~one dataset (the next dataset / the perf-gate step gets
     # the space back); a retaining run keeps it (see $retainOutput).
@@ -3135,6 +3064,8 @@ catch {
     Write-Host ($_.ScriptStackTrace) -ForegroundColor DarkGray
 }
 finally {
+    # No Osprey.exe outlives the run that started it, whatever happened above.
+    Stop-LaunchedOsprey
     # Restore the operator's environment, whatever happened above.
     if (-not [string]::IsNullOrEmpty($script:priorSvmCTolerance)) {
         $env:OSPREY_SVM_C_TOLERANCE = $script:priorSvmCTolerance

@@ -47,13 +47,13 @@ namespace pwiz.Osprey.Tasks
     /// calibration and spectra cache - when the flag is added to a finished run, so the two give
     /// the same file.
     ///
-    /// <para>The q-values it selects on are the run's own, from one of two sidecars (see
-    /// <see cref="ReadRunQ"/>): the second-pass run q the per-run second pass wrote in
-    /// PerFileRescoring, or, for a run it did not write one for, the first-pass run q - which
-    /// is the final answer when nothing in the analysis was re-scored, as for a single run.
-    /// Experiment-level values exist only after SecondPassFDR and per-run files are write-once,
-    /// so the export carries none; a consumer joins <c>&lt;blib&gt;.2nd-pass.fdr_experiment.bin</c>
-    /// by entry_id.</para>
+    /// <para>The q-values it selects on are the run's own FIRST-pass run q-values (see
+    /// <see cref="ReadRunQ"/>): the competition of every target in the run against every decoy,
+    /// the undepleted, calibrated null a fine-tune should learn from. The second pass's run q is
+    /// not used: it is the first pass's, re-mapped for the peaks reconciliation moved, so it
+    /// would make the export depend on the cohort the run was searched with. Experiment-level values
+    /// exist only after SecondPassFDR and per-run files are write-once, so the export carries
+    /// none; a consumer joins <c>&lt;blib&gt;.2nd-pass.fdr_experiment.bin</c> by entry_id.</para>
     /// </summary>
     internal static class TrainingExportWriter
     {
@@ -88,7 +88,7 @@ namespace pwiz.Osprey.Tasks
             double claimantQ = settings.EffectiveClaimantQ;
             string stem = Path.GetFileNameWithoutExtension(input);
 
-            string reconciledPath = ParquetScoreCache.GetReconciledScoresPath(input);
+            string reconciledPath = ReconciledRowsPath(input);
             if (!File.Exists(reconciledPath))
             {
                 throw new FileNotFoundException(string.Format(
@@ -113,7 +113,7 @@ namespace pwiz.Osprey.Tasks
                 throw new InvalidDataException(footerError);
             // Read back from the file even when the caller has just written it, so an export
             // made while re-scoring and one made later from disk see the same rows.
-            var rows = ParquetScoreCache.LoadTrainingExportRows(reconciledPath);
+            var rows = ParquetScoreCache.LoadTrainingExportRows(reconciledPath, PinFeatureMask.For(config));
             var runQ = ReadRunQ(input, out var runQPass, out string runQPath);
             if (ms2Cal == null)
                 ScoringTaskShared.LoadMassCalibrations(input, OspreyTasksResources.TrainingExportWriter_ExportRun_The_training_export, out ms2Cal, out _, out _);
@@ -121,9 +121,7 @@ namespace pwiz.Osprey.Tasks
                 out double tolerance, out ToleranceUnit toleranceUnit);
             var searchConfig = config.ShallowClone();
             searchConfig.FragmentTolerance = new FragmentToleranceConfig { Tolerance = tolerance, Unit = toleranceUnit };
-            ScoringPipeline.DoubleCountingTolerance(ms2Cal, config, out double ddcTolerance, out ToleranceUnit ddcUnit);
             var index = spectra ?? ScoringTaskShared.LoadSpectraForRescore(input, stem, OspreyTasksResources.TrainingExportWriter_ExportRun_The_training_export, false, ctx);
-            double rtNeighborhood = ScoringPipeline.DoubleCountingRtNeighborhood(index.AllMs2Rts);
             var evidenceSettings = new TrainingEvidenceSettings
             {
                 SearchConfig = searchConfig,
@@ -150,16 +148,16 @@ namespace pwiz.Osprey.Tasks
             // data, and silence that long reads as a hang. At the I/O cadence rather than the
             // rescore's 2 s: at 2 s this loop printed ~19 percent lines per SEA-AD run.
             int nDone = 0;
-            using (var progress = new ProgressReporter(OspreyTasksResources.TrainingExportWriter_ExportRun_Exporting_isolation_windows,
-                       windows.Count, @"  ", ProgressReporter.IO_INTERVAL_SECONDS))
+            ProgressReporter.Run(OspreyTasksResources.TrainingExportWriter_ExportRun_Exporting_isolation_windows,
+                windows.Count, progress =>
             {
                 Parallel.For(0, windows.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, maxThreads) }, w =>
                 {
                     perWindow[w] = ExportWindow(windows[w], provider, targets, maxQ, claimantQ, evidenceSettings,
-                        rtNeighborhood, ddcTolerance, ddcUnit, out observed[w]);
+                        out observed[w]);
                     progress.Report(Interlocked.Increment(ref nDone));
                 });
-            }
+            }, @"  ", ProgressReporter.IO_INTERVAL_SECONDS);
 
             var records = perWindow.Where(list => list != null).SelectMany(list => list)
                 .OrderBy(r => r.EntryId).ToList();
@@ -173,7 +171,7 @@ namespace pwiz.Osprey.Tasks
 
             var source = SpectrumFileReader.TryReadSourceMetadata(input);
             var metadata = ParquetScoreCache.WithStamp(BuildMetadata(config, stem, index, observed, source,
-                runQPass, ms2Cal, tolerance, toleranceUnit, ddcTolerance, ddcUnit, rtNeighborhood, maxQ, claimantQ,
+                runQPass, ms2Cal, tolerance, toleranceUnit, maxQ, claimantQ,
                 nParity, nFittedParity, nFitted, records.Count), stamp);
             TrainingExportParquet.Write(output, records, metadata, settings.WriteXics);
             sw.Stop();
@@ -193,12 +191,6 @@ namespace pwiz.Osprey.Tasks
                 ctx.LogWarning(string.Format(
                     OspreyTasksResources.TrainingExportWriter_ExportRun__0____1_N0__of__2_N0__fitted_precursors_did_not_reproduce_the_scored_median_polish_cosine_,
                     stem, nFitted - nFittedParity, nFitted));
-            }
-            if (runQPass == FdrScoresSidecar.Pass.FirstPass)
-            {
-                ctx.LogWarning(string.Format(
-                    OspreyTasksResources.TrainingExportWriter_ExportRun__0___selected_by_the_first_pass_run_q_values__this_run_s_second_pass__if_the_analysis_computes_one__comes_from__1__,
-                    stem, SecondPassFdrTask.TASK_NAME));
             }
             if (nNoRunQ > 0)
             {
@@ -386,8 +378,9 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// The identities of the per-run artifacts one run's export reads - its reconciled
-        /// parquet, the q-value sidecar it selects on, calibration and spectra cache (name, size,
+        /// The identities of the per-run artifacts one run's export reads - its second-pass
+        /// features, the run q-values it selects on (the run's stub scores parquet, or a sidecar
+        /// an earlier build wrote), calibration and spectra cache (name, size,
         /// mtime; <c>absent</c> for a missing file) - so a rewritten input redoes that run's
         /// export and no other. Only the sidecar the export reads: for a run with no Stage 6
         /// work, or when PerFileRescoring had no readable saved first-pass model, SecondPassFDR
@@ -397,11 +390,22 @@ namespace pwiz.Osprey.Tasks
         public static string RunInputIdentities(string input)
         {
             string runQPath = RunQPath(input, out var pass);
-            return @";recon=" + IdentityOrAbsent(ParquetScoreCache.GetReconciledScoresPath(input))
-                + @";runq=" + (pass == FdrScoresSidecar.Pass.SecondPass ? @"2:" : @"1:") + IdentityOrAbsent(runQPath)
+            return @";recon=" + IdentityOrAbsent(ReconciledRowsPath(input))
+                + @";runq=" + (pass == FdrScoresSidecar.Pass.SecondPass ? @"2:" : @"1:")
+                + IdentityOrAbsent(FdrScoresSidecar.ReadablePath(runQPath, pass))
                 + @";calib=" + IdentityOrAbsent(CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input)))
                 + @";spectra=" + IdentityOrAbsent(SpectraCache.GetCachePath(input))
                 + DemuxSpectraIdentity(input);
+        }
+
+        /// <summary>
+        /// The reconciled file one run's export reads its rows from: the second-pass features
+        /// parquet beside the run's reconciled stub, which has no features, and which the export
+        /// makes PerFileRescoring write.
+        /// </summary>
+        private static string ReconciledRowsPath(string input)
+        {
+            return ParquetScoreCache.GetReconciledFeaturesPath(input);
         }
 
         /// <summary>
@@ -415,23 +419,19 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// The q-value sidecar a run's export selects on, and which pass it is. The second-pass
-        /// sidecar when the per-run second pass in PerFileRescoring wrote it; otherwise the
-        /// first-pass sidecar - a run with no Stage 6 work, or a PerFileRescoring with no
-        /// readable saved first-pass model, whose second pass SecondPassFDR computes after the
-        /// export. Deciding by who wrote the file, which never changes once it is written, makes
-        /// an export written while re-scoring and one written later from disk agree.
-        ///
-        /// <para>Who wrote it is the test SecondPassFDR folds by,
-        /// <see cref="Pass2FdrSidecar.HasWorkerStamp"/>: the sidecar AND the worker's decoys
-        /// file both carry the stamp of the reconciled parquet beside them. A worker sidecar
-        /// without its decoys is not the worker's complete answer.</para>
+        /// The q-value sidecar a run's export selects on, and which pass it is: the first-pass
+        /// sidecar, always. The first pass competes the whole run in one pool against every decoy,
+        /// the calibrated null the fine-tune should learn from; the second pass's run q, re-mapped
+        /// for the peaks cross-run reconciliation moved, is a
+        /// different statistic (see the class summary). The
+        /// first-pass sidecar is written once, before any re-scoring, so an export written while
+        /// re-scoring and one written later from disk agree; the pass is kept in the signature
+        /// for the footer and the validity key, which record it.
         /// </summary>
         internal static string RunQPath(string input, out FdrScoresSidecar.Pass pass)
         {
-            bool workerOwned = Pass2FdrSidecar.HasWorkerStamp(input);
-            pass = workerOwned ? FdrScoresSidecar.Pass.SecondPass : FdrScoresSidecar.Pass.FirstPass;
-            return workerOwned ? FdrScoresSidecar.Pass2Path(input) : FdrScoresSidecar.Pass1Path(input);
+            pass = FdrScoresSidecar.Pass.FirstPass;
+            return FdrScoresSidecar.Pass1Path(input);
         }
 
         /// <summary>
@@ -442,8 +442,7 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         private static List<TrainingRecord> ExportWindow(IsolationWindow window,
             StreamingWindowSpectraProvider provider, List<Target> targets, double maxQ, double claimantQ,
-            TrainingEvidenceSettings settings, double rtNeighborhood, double ddcTolerance, ToleranceUnit ddcUnit,
-            out double[] observedMzRange)
+            TrainingEvidenceSettings settings, out double[] observedMzRange)
         {
             var result = new List<TrainingRecord>();
             int windowKey = (int)Math.Round(window.Center * 10.0);
@@ -459,8 +458,6 @@ namespace pwiz.Osprey.Tasks
             var claimants = members.Where(t => t.RunQ <= claimantQ)
                 .Select(t => new TrainingClaimant(t.Entry, t.Row, t.RunQ, t.Score, evidenceWindow, tolerance))
                 .ToList();
-            var neighbors = members.OrderBy(t => t.Row.ApexRt).ThenBy(t => t.Row.EntryId)
-                .Select(t => (t.Entry, t.Row.ApexRt)).ToList();
             foreach (var target in members)
             {
                 if (!(target.RunQ <= maxQ))
@@ -468,8 +465,6 @@ namespace pwiz.Osprey.Tasks
                 var record = TrainingEvidence.Compute(target.Entry, target.Row, target.RunQ, target.Score,
                     evidenceWindow, claimants, windowSettings);
                 record.RunPeptideQ = target.RunPeptideQ;
-                record.DdcNeighborCount = TrainingEvidence.CountDoubleCountingNeighbors(target.Entry,
-                    target.Row.ApexRt, neighbors, rtNeighborhood, ddcTolerance, ddcUnit);
                 result.Add(record);
             }
             return result;
@@ -479,7 +474,7 @@ namespace pwiz.Osprey.Tasks
         private static void Complete(TrainingRecord record, LibraryEntry entry, string stem)
         {
             record.FileName = stem;
-            var kind = EntrapmentLibraryClassifier.Classify(entry.ProteinIds);
+            var kind = EntrapmentLibraryClassifier.Classify(entry);
             record.IsEntrapment = PeptideKinds.IsEntrapment(kind);
             record.PeptideKind = PeptideKinds.Name(kind);
         }
@@ -487,8 +482,7 @@ namespace pwiz.Osprey.Tasks
         private static Dictionary<string, string> BuildMetadata(OspreyConfig config, string stem,
             SpectraWindowIndex index, double[][] observedMzRanges, SourceRunMetadata source,
             FdrScoresSidecar.Pass runQPass, MzCalibrationResult ms2Cal, double tolerance,
-            ToleranceUnit toleranceUnit, double ddcTolerance, ToleranceUnit ddcUnit, double rtNeighborhood,
-            double maxQ, double claimantQ, int nParity, int nFittedParity, int nFitted, int nRows)
+            ToleranceUnit toleranceUnit, double maxQ, double claimantQ, int nParity, int nFittedParity, int nFitted, int nRows)
         {
             var ic = CultureInfo.InvariantCulture;
             string R(double v) => v.ToString(@"R", ic);
@@ -522,9 +516,6 @@ namespace pwiz.Osprey.Tasks
                 [TrainingExportKeys.MS2_CALIBRATION_MEAN] = R(ms2Cal.Mean),
                 [TrainingExportKeys.MS2_CALIBRATION_SD] = R(ms2Cal.SD),
                 [TrainingExportKeys.MS2_CALIBRATION_UNIT] = ms2Cal.Unit ?? string.Empty,
-                [TrainingExportKeys.DDC_TOLERANCE] = R(ddcTolerance),
-                [TrainingExportKeys.DDC_TOLERANCE_UNIT] = Unit(ddcUnit),
-                [TrainingExportKeys.DDC_RT_NEIGHBORHOOD] = R(rtNeighborhood),
                 [TrainingExportKeys.INSTRUMENT_VENDOR] = source?.InstrumentVendor ?? string.Empty,
                 [TrainingExportKeys.INSTRUMENT_MODEL] = source?.InstrumentModel ?? string.Empty,
                 [TrainingExportKeys.SOURCE_MS2_SAMPLED] = (source?.NMs2Sampled ?? 0).ToString(ic),

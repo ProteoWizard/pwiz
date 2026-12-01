@@ -141,9 +141,16 @@ namespace TestPerf
         // Full paths to the mzML the wizard searches.
         private string[] DiaSearchPaths => MZML_FILES.Select(f => Path.Combine(CacheDir, f)).ToArray();
 
+        // While this tutorial is a draft, its screenshots live under Documentation\Tutorial-Drafts.
+        protected override string TutorialDocumentationFolder => "Tutorial-Drafts";
+
         [TestMethod, NoParallelTesting(TestExclusionReason.RESOURCE_INTENSIVE)]
-        public void TestDiannSearchTutorial()
+        public void TestDiannSearchTutorialDraft()
         {
+            // Not yet translated
+            if (IsTranslationRequired)
+                return;
+
             // Name contains "Tutorial" so AbstractFunctionalTest's IsTutorial returns true,
             // which routes PauseForScreenShot output into
             // Documentation/Tutorials/<CoverShotName>/<lang>/ when -TakeScreenshots is used.
@@ -340,7 +347,11 @@ namespace TestPerf
                 () => $@"FoldChangeGrid still empty after wait. IsComplete={foldChangeGrid.DataboundGridControl.IsComplete}, RowCount={foldChangeGrid.DataboundGridControl.RowCount}");
 
             var volcanoPlot = ShowDialog<FoldChangeVolcanoPlot>(foldChangeGrid.ShowVolcanoPlot);
-            RunUI(() => volcanoPlot.Parent.Parent.Size = new Size(900, 600));
+            RunUI(() =>
+            {
+                var volcanoFloatingWindow = volcanoPlot.Parent.Parent;
+                volcanoFloatingWindow.Size = ScaledSize(volcanoFloatingWindow, 900, 600);
+            });
 
             // Color rules are already baked into GroupComparisonDef.ColorRows (see step 1),
             // so the volcano plot picks them up automatically — no dialog walk required.
