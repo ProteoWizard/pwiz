@@ -180,6 +180,8 @@ namespace pwiz.Osprey.IO
         public const string EXT = @".fdr_scores.bin";
         /// <summary>File-name ending of the first-pass FDR scores file: <c>.1st-pass.fdr_scores.bin</c>.</summary>
         public const string EXT_FIRST_PASS = @"." + LABEL_FIRST_PASS + EXT;
+        /// <summary>File-name ending of the second-pass FDR scores file: <c>.2nd-pass.fdr_scores.bin</c>.</summary>
+        public const string EXT_SECOND_PASS = @"." + LABEL_SECOND_PASS + EXT;
         /// <summary>File pattern of every first-pass artifact, for a message that tells the user to delete them.</summary>
         public const string FIRST_PASS_FILE_PATTERN = @"*." + LABEL_FIRST_PASS + @".*";
 
@@ -228,6 +230,10 @@ namespace pwiz.Osprey.IO
         /// </summary>
         public static ArtifactStamp ReadStamp(string path, Pass expectedPass)
         {
+            // A run whose second-pass records live in its reconciled stub: that file's stamp.
+            string stubPath = expectedPass == Pass.SecondPass ? StubScoresPathFor(path, expectedPass) : null;
+            if (stubPath != null)
+                return ParquetScoreCache.ReadStamp(stubPath);
             return IsCurrentFormat(path, expectedPass) ? BinarySidecarStamp.TryRead(path, RecordLength) : null;
         }
 
@@ -260,6 +266,9 @@ namespace pwiz.Osprey.IO
         /// </summary>
         public static bool IsCurrentFormat(string path, Pass expectedPass)
         {
+            // A run whose second-pass records live in its reconciled stub reads them from there.
+            if (expectedPass == Pass.SecondPass && StubScoresPathFor(path, expectedPass) != null)
+                return true;
             try
             {
                 var info = new FileInfo(path);
@@ -281,8 +290,8 @@ namespace pwiz.Osprey.IO
                 // And the length must match the header's own entry_count, exactly as TryRead,
                 // TryReadOverlay, ReadRecords and PatchProteinQvalues all require. Without it
                 // this pre-flight passed a file truncated mid-record - which is precisely what
-                // ReadScalars throws on, so the caller that added this gate to refuse BEFORE
-                // mutating any survivor would still have thrown mid-stream with the pool half
+                // a reader rejects, so a caller that asks this gate BEFORE
+                // mutating any survivor would still have failed mid-stream with the pool half
                 // written. A gate that admits what the reader rejects is not a gate.
                 return TryComputeExpectedLen(header, out _, out long expectedLen) && info.Length == expectedLen;
             }
@@ -326,102 +335,6 @@ namespace pwiz.Osprey.IO
             string parent = ArtifactPaths.ResolveOutputDir(inputPath);
             string filename = string.Format(@"{0}.{1}{2}", stem, passLabel, EXT);
             return string.IsNullOrEmpty(parent) ? filename : Path.Combine(parent, filename);
-        }
-
-        /// <summary>
-        /// Read every record's (entry_id, raw SVM score) from a scores sidecar into flat
-        /// arrays, in file (write) order, and additionally decode the FULL record for the
-        /// subset <paramref name="selectRecord"/> accepts into <paramref name="selected"/>.
-        ///
-        /// <para>entry_id is unique per file (one FdrEntry per precursor per file), so callers
-        /// can key by (file, entry_id). Validates magic, version, the
-        /// <paramref name="expectedPass"/> byte, and that the payload is a whole number of
-        /// records - the same checks every other reader here makes. The version check was
-        /// cosmetic while the record width was fixed, but <see cref="RecordLength"/> changed at
-        /// v4, so a stale v3 sidecar left in an output directory would otherwise be re-cut at
-        /// the new width and yield plausible-looking garbage instead of a rejection.</para>
-        ///
-        /// <para>One traversal serving both. The frozen second pass wants three things off each
-        /// file's 1st-pass sidecar - the whole-population (entry_id, score) arrays its
-        /// competition streams, the Score / Pep / ExperimentAggregateScore its survivors are
-        /// seeded from, and the experiment q-values its off-stratum peaks carry forward - and
-        /// read them in three separate passes over the same 68-byte records. That is ~204 MB
-        /// per file re-read twice, on the largest artifact class in the run (52.3 GB of 1st-pass
-        /// sidecars at 257 files, #4486).</para>
-        ///
-        /// <para>The subset is the caller's survivor set, not the whole file: a selector that
-        /// accepts everything makes <paramref name="selected"/> O(pre-compaction population)
-        /// and defeats the point. <paramref name="selected"/> is CLEARED first, so a caller can
-        /// reuse one list across files.</para>
-        /// </summary>
-        public static void ReadScalars(string path, Pass expectedPass, out uint[] entryIds,
-            out double[] scores, Func<uint, bool> selectRecord, List<FdrScoreRecord> selected)
-        {
-            if (path == null) throw new ArgumentNullException(nameof(path));
-            if (selectRecord != null && selected == null)
-                throw new ArgumentNullException(nameof(selected));
-            selected?.Clear();
-            using (var fs = BlockReadStream.OpenRead(path))
-            {
-                long len = fs.Length;
-                if (len < HeaderLength)
-                    throw new IOException(string.Format(
-                        OspreyIOResources.Pass_ReadScalars_The_intermediate_file_is_damaged__only__0__bytes____1_, len, path));
-                var header = new byte[HeaderLength];
-                if (!ReadFully(fs, header, HeaderLength))
-                    throw new IOException(string.Format(OspreyIOResources.Pass_ReadScalars_The_intermediate_file_is_damaged__its_header_is_cut_short___, path));
-                // Reject a payload that is not a whole number of records instead of flooring.
-                // Flooring silently drops a trailing partial record, so a truncated sidecar
-                // returns fewer scalars than it has entries and reads as a short file rather
-                // than a corrupt one. The feature sums and validity stamp after the records are
-                // not payload.
-                long payload = len - HeaderLength - BinarySidecarStamp.ReadExtensionLength(header) -
-                               BinarySidecarStamp.ReadLength(header);
-                if (payload < 0 || payload % RecordLength != 0)
-                {
-                    throw new IOException(string.Format(
-                        OspreyIOResources.Pass_ReadScalars_The_intermediate_file_is_damaged___0__bytes_of_records_is_not_a_whole_number_of__1__byte_,
-                        payload, RecordLength, path));
-                }
-                int n = (int)(payload / RecordLength);
-                entryIds = new uint[n];
-                scores = new double[n];
-                for (int i = 0; i < Magic.Length; i++)
-                {
-                    if (header[i] != Magic[i])
-                        throw new IOException(string.Format(OspreyIOResources.Pass_ReadScalars_The_file_is_not_an_Osprey_intermediate_file__, path));
-                }
-                if (header[8] != FormatVersion)
-                {
-                    throw new IOException(string.Format(
-                        OspreyIOResources.Pass_ReadScalars_The_intermediate_file_was_written_by_a_different_Osprey_version__format__0___expected__1__,
-                        header[8], FormatVersion, path));
-                }
-                // Every other reader here checks the pass byte; this one did not, so a 2nd-pass
-                // sidecar handed to the 1st-pass caller decoded cleanly and fed post-Stage-6
-                // scalars into transfer-compete, which is exactly the mix-up that silently
-                // changes q values rather than failing.
-                if (header[9] != (byte)expectedPass)
-                {
-                    throw new IOException(string.Format(
-                        OspreyIOResources.Pass_ReadScalars_The_intermediate_file_belongs_to_the_other_FDR_pass__pass__0___expected__1_____2_,
-                        header[9], (byte)expectedPass, path));
-                }
-                var rec = new byte[RecordLength];
-                for (int i = 0; i < n; i++)
-                {
-                    if (!ReadFully(fs, rec, RecordLength))
-                        throw new IOException(string.Format(
-                            OspreyIOResources.Pass_ReadScalars_The_intermediate_file_is_damaged__cut_short_at_record__0_____1_, i, path));
-                    entryIds[i] = BitConverter.ToUInt32(rec, 0);
-                    scores[i] = BitConverter.ToDouble(rec, 4);
-                    // Decoded only for the selected subset. The other ~82% of a file's records
-                    // belong to precursors compaction dropped, and decoding their seven trailing
-                    // doubles to discard them is what the separate passes used to pay for.
-                    if (selectRecord != null && selectRecord(entryIds[i]))
-                        selected.Add(DecodeRecord(rec));
-                }
-            }
         }
 
         /// <summary>
@@ -905,14 +818,17 @@ namespace pwiz.Osprey.IO
         /// result in the identical order with nothing on the large object heap.</para>
         ///
         /// <para>The per-record delegate is not a new cost of the same kind: every caller
-        /// already pays a dictionary probe per record, which dwarfs it, and
-        /// <see cref="ReadScalars"/> has always taken a per-record predicate. What was removed
+        /// already pays a dictionary probe per record, which dwarfs it. What was removed
         /// is an allocation proportional to the FILE; what was added is proportional to
         /// nothing.</para>
         /// </summary>
         private static bool TryWalkRecords(string path, Pass expectedPass,
             Func<byte[], int, bool> onRecord)
         {
+            string stubPath = StubScoresPathFor(path, expectedPass);
+            if (stubPath != null)
+                return TryWalkStubRecords(stubPath, onRecord);
+
             // How many records the caller has already been handed. Decides whether a fault
             // means "unusable file" (return false, nothing applied) or "partly applied"
             // (throw) - see the catch below.
@@ -1036,6 +952,9 @@ namespace pwiz.Osprey.IO
         {
             if (path == null) throw new ArgumentNullException(nameof(path));
             if (onRecord == null) throw new ArgumentNullException(nameof(onRecord));
+            string stubPath = StubScoresPathFor(path, expectedPass);
+            if (stubPath != null)
+                return ParquetScoreCache.ReadScoreRecords(stubPath, onRecord);
 
             try
             {
@@ -1084,6 +1003,86 @@ namespace pwiz.Osprey.IO
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {
                 return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// True when a run's first-pass records can be read from <paramref name="pass1Path"/>:
+        /// the file itself, or - for a run whose scores live in its stub scores parquet, as every
+        /// current run's do - that parquet. The existence test a reader of the
+        /// records asks instead of <c>File.Exists</c>.
+        /// </summary>
+        public static bool Pass1Available(string pass1Path)
+        {
+            return File.Exists(pass1Path) || StubScoresPathFor(pass1Path, Pass.FirstPass) != null;
+        }
+
+        /// <summary>
+        /// The file a reader of <paramref name="path"/>'s records of <paramref name="expectedPass"/>
+        /// reads them from: the stub layout parquet that holds them in its place, when there is one,
+        /// else <paramref name="path"/> itself. What a key that follows the records names.
+        /// </summary>
+        public static string ReadablePath(string path, Pass expectedPass)
+        {
+            return StubScoresPathFor(path, expectedPass) ?? path;
+        }
+
+        /// <summary>
+        /// The stub layout parquet that holds a run's records of <paramref name="expectedPass"/>
+        /// in place of <paramref name="path"/>, or null: for a first-pass path with no file, or any
+        /// second-pass path, beside a parquet that carries scores - the run's <c>.scores.parquet</c>
+        /// for the first pass, its
+        /// <c>.scores-reconciled.parquet</c> for the second. Every reader here asks it first, so
+        /// each one serves a run that writes one file per pass as it serves a run that writes two.
+        /// </summary>
+        private static string StubScoresPathFor(string path, Pass expectedPass)
+        {
+            // No second-pass sidecar is written any more, so one on disk is an earlier build's and
+            // the reconciled stub is preferred to it; the first pass removes its own (PerFileScoring).
+            string ext = expectedPass == Pass.FirstPass ? EXT_FIRST_PASS : EXT_SECOND_PASS;
+            if (path == null || (expectedPass == Pass.FirstPass && File.Exists(path)) ||
+                !path.EndsWith(ext, StringComparison.Ordinal))
+            {
+                return null;
+            }
+            string scoresPath = path.Substring(0, path.Length - ext.Length) +
+                                (expectedPass == Pass.FirstPass ? ParquetScoreCache.EXT_SCORES : ParquetScoreCache.EXT_SCORES_RECONCILED);
+            return ParquetScoreCache.HasScores(scoresPath) ? scoresPath : null;
+        }
+
+        /// <summary>
+        /// <see cref="TryWalkRecords"/> over a stub's records, each encoded in this file's own
+        /// record layout so the callback cannot tell the sources apart, with the same answer to
+        /// a rejected record: false when nothing was handed over, a throw when something was.
+        /// </summary>
+        private static bool TryWalkStubRecords(string stubPath, Func<byte[], int, bool> onRecord)
+        {
+            // Read whole before any record is handed over, so a fault reading the stub is "this
+            // file is unusable" (false) and never a partly applied file, as for the binary file.
+            var records = new List<FdrScoreRecord>();
+            try
+            {
+                if (!ParquetScoreCache.ReadScoreRecords(stubPath, records.Add))
+                    return false;
+            }
+            catch (Exception ex) when (!(ex is OutOfMemoryException))
+            {
+                return false;
+            }
+            var buffer = new byte[RecordLength];
+            long delivered = 0;
+            using (var bw = new BinaryWriter(new MemoryStream(buffer)))
+            {
+                foreach (var record in records)
+                {
+                    bw.Seek(0, SeekOrigin.Begin);
+                    WriteRecord(bw, record.EntryId, record.Score, record.RunPrecursorQvalue,
+                        record.RunPeptideQvalue, record.ApexRt);
+                    if (!onRecord(buffer, 0))
+                        return delivered == 0 ? false : ThrowPartialWalk(stubPath, delivered);
+                    delivered++;
+                }
             }
             return true;
         }

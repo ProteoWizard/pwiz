@@ -42,6 +42,7 @@ using pwiz.Common.Pipeline;
 using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
+using pwiz.Osprey.FDR;
 using pwiz.Osprey.IO;
 using pwiz.Osprey.Tasks;
 
@@ -59,8 +60,8 @@ namespace pwiz.Osprey.Test
         /// <summary>
         /// Carafe writes one synthetic accession PER PEPTIDE
         /// (<c>sp|O95139_pep00019|NDUB6_HUMAN</c>), so every peptide becomes its own protein.
-        /// Left in place that breaks protein parsimony and, worse, silently empties the
-        /// <c>protein-compact</c> stratum - "proteins with &gt;=2 detected peptides" can never
+        /// Left in place that breaks protein parsimony and every use of a protein's other
+        /// peptides - "proteins with &gt;=2 detected peptides" can never
         /// fire when each protein owns one peptide. Measured on the Stellar entrapment library:
         /// 7 proteins / 23 base_ids before stripping, 4,022 / 167,660 after.
         /// </summary>
@@ -81,8 +82,8 @@ namespace pwiz.Osprey.Test
 
             Assert.AreEqual(4, n);
             Assert.IsNotNull(warning, @"stripping the suffix must warn - it changes protein-level results");
-            // The two peptides now share ONE protein, which is the whole point: only then can a
-            // protein reach the 2-detected-peptide bar protein-compact stratifies on.
+            // The two peptides now share ONE protein, which is the whole point: only then does a
+            // peptide have a sibling on its protein.
             Assert.AreEqual(@"sp|O95139|NDUB6_HUMAN", library[0].ProteinIds[0]);
             Assert.AreEqual(@"sp|O95139|NDUB6_HUMAN", library[1].ProteinIds[0]);
             // Entrapment and decoy markers are NOT part of the suffix and must be preserved -
@@ -2272,7 +2273,203 @@ namespace pwiz.Osprey.Test
                     { "osprey.version", "2.0.0" },
                 };
                 Assert.IsFalse(ParquetScoreCache.ValidateMetadata(saver.SafeName, wrongMeta));
+                Assert.IsFalse(ParquetScoreCache.IsStubScoresParquet(saver.SafeName));
+
+                AssertStubParquetRoundTrip(metadata);
             }
+        }
+
+        /// <summary>
+        /// A stub scores parquet against the
+        /// full parquet of the same rows: marked as a stub, smaller, accepted by the resume
+        /// probes, and read back - with the library supplying each row's peptide, charge and decoy
+        /// flag - exactly as the full parquet reads. Read without the library it refuses rather
+        /// than hand every row an empty peptide.
+        /// </summary>
+        private static void AssertStubParquetRoundTrip(Dictionary<string, string> metadata)
+        {
+            var library = new List<LibraryEntry>
+            {
+                new LibraryEntry(100, @"PEPTIDE", @"PEPTIDE", 2, 400.2, 5.0),
+                new LibraryEntry(100 | LibraryEntry.DECOY_ID_BIT, @"EDITPEP", @"EDITPEP", 2, 400.2, 5.0),
+                new LibraryEntry(102, @"PEPTIDEK", @"PEPM[+16.0]TIDEK", 3, 320.5, 6.0),
+            };
+            var entries = library.Select((lib, i) =>
+            {
+                var features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+                features[0] = 0.9 + i * 0.01;
+                features[6] = 2.5 + i;
+                return new FdrEntry
+                {
+                    EntryId = lib.Id, IsDecoy = (lib.Id & LibraryEntry.DECOY_ID_BIT) != 0, Charge = lib.Charge,
+                    ModifiedSequence = lib.ModifiedSequence, ScanNumber = (uint)(1000 + i), ApexRt = 5.0 + i,
+                    StartRt = 4.5 + i, EndRt = 5.5 + i, BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
+                    Features = features
+                };
+            }).ToList();
+            var libraryById = library.ToDictionary(lib => lib.Id);
+            string tempDir = Path.GetTempPath();
+            using (var full = new SimpleFileSaver(Path.Combine(tempDir, @"osprey_full_" + Path.GetRandomFileName() + @".parquet")))
+            using (var stub = new SimpleFileSaver(Path.Combine(tempDir, @"osprey_stub_" + Path.GetRandomFileName() + @".parquet")))
+            {
+                ParquetScoreCache.WriteScoresParquet(full.SafeName, entries, metadata, libraryById, @"test", false,
+                    PinFeatureMask.Hram);
+                ParquetScoreCache.WriteScoresParquet(stub.SafeName, entries, metadata, libraryById, @"test", false,
+                    PinFeatureMask.Hram.StubColumnsOnly(), true);
+                Assert.IsFalse(ParquetScoreCache.IsStubScoresParquet(full.SafeName));
+                Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(stub.SafeName));
+                Assert.IsTrue(new FileInfo(stub.SafeName).Length < new FileInfo(full.SafeName).Length);
+                foreach (string absent in new[] { @"sequence", @"modified_sequence", @"precursor_mz", @"protein_ids", @"file_name", @"xcorr" })
+                    Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, absent), absent);
+                Assert.IsTrue(ParquetScoreCache.HasPinFeatureColumns(stub.SafeName));
+                var probe = ParquetScoreCache.ProbeResumeSchemaAndRows(stub.SafeName);
+                Assert.IsTrue(probe.HasPinFeatures);
+                Assert.AreEqual(entries.Count, (int)probe.RowCount);
+
+                var identity = new LibraryIdentity(library);
+                var fullStubs = ParquetScoreCache.LoadFdrStubsFromParquet(full.SafeName);
+                var stubStubs = ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName, null, null, identity);
+                Assert.AreEqual(fullStubs.Count, stubStubs.Count);
+                for (int i = 0; i < stubStubs.Count; i++)
+                {
+                    Assert.AreEqual(fullStubs[i].EntryId, stubStubs[i].EntryId);
+                    Assert.AreEqual(fullStubs[i].IsDecoy, stubStubs[i].IsDecoy);
+                    Assert.AreEqual(fullStubs[i].Charge, stubStubs[i].Charge);
+                    Assert.AreEqual(fullStubs[i].ModifiedSequence, stubStubs[i].ModifiedSequence);
+                    Assert.AreEqual(fullStubs[i].ApexRt, stubStubs[i].ApexRt);
+                    Assert.AreEqual(fullStubs[i].StartRt, stubStubs[i].StartRt);
+                    Assert.AreEqual(fullStubs[i].CoelutionSum, stubStubs[i].CoelutionSum);
+                    Assert.AreEqual(fullStubs[i].BoundsArea, stubStubs[i].BoundsArea);
+                }
+                var scalars = new List<string>();
+                ParquetScoreCache.ReadFdrStubScalars(stub.SafeName,
+                    (entryId, charge, isDecoy, coelutionSum, peptide, apexRt) => scalars.Add(peptide),
+                    StubColumns.ApexRt, identity);
+                CollectionAssert.AreEqual(fullStubs.Select(s => s.ModifiedSequence).ToList(), scalars);
+                Assert.ThrowsException<InvalidOperationException>(() =>
+                    ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName));
+            }
+            AssertStubCarriesFirstPassScores(entries, metadata, libraryById);
+        }
+
+        /// <summary>
+        /// A stub that carries the run's first-pass scores returns its records - score, both run
+        /// q-values and apex RT intact, and the score file's readers take them in place of the
+        /// <c>.1st-pass.fdr_scores.bin</c> no run writes any more.
+        /// </summary>
+        private static void AssertStubCarriesFirstPassScores(List<FdrEntry> entries,
+            Dictionary<string, string> metadata, Dictionary<uint, LibraryEntry> libraryById)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                entries[i].Score = 1.5 - i;
+                entries[i].RunPrecursorQvalue = 0.001 * (i + 1);
+                entries[i].RunPeptideQvalue = 0.002 * (i + 1);
+            }
+            string dir = Path.Combine(Path.GetTempPath(), @"osprey_stubscores_" + Path.GetRandomFileName());
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string stem = Path.Combine(dir, @"run1");
+                string pass1Path = stem + FdrScoresSidecar.EXT_FIRST_PASS;
+                string scoresPath = stem + ParquetScoreCache.EXT_SCORES;
+                // The run's protein-best column: one value per entry_id, the floor for the rest.
+                var proteinBest = new ProteinBestRunValues(new uint[] { 100, 102 }, new[] { 0.25, -0.5 }, -1.0);
+                ParquetScoreCache.WriteScoresParquet(scoresPath, entries, metadata, libraryById,
+                    @"run1", false, PinFeatureMask.Hram.StubColumnsOnly(), true, proteinBest.ValueFor);
+                Assert.IsTrue(ParquetScoreCache.HasScores(scoresPath));
+                var proteinBestRows = new List<(uint EntryId, double Value)>();
+                Assert.IsTrue(ParquetScoreCache.ReadProteinBestRows(scoresPath, (id, v) => proteinBestRows.Add((id, v))));
+                Assert.AreEqual(entries.Count, proteinBestRows.Count);
+                foreach (var row in proteinBestRows)
+                    Assert.AreEqual(proteinBest.ValueFor(row.EntryId), row.Value);
+                var readBack = ProteinBestRunValues.FromRows(proteinBestRows.Select(r => r.EntryId).ToList(),
+                    proteinBestRows.Select(r => r.Value).ToList(), proteinBest.Floor);
+                Assert.AreEqual(0.25, readBack.ValueFor(100));
+                Assert.AreEqual(-1.0, readBack.ValueFor(100 | LibraryEntry.DECOY_ID_BIT));
+                Assert.AreEqual(-1.0, readBack.ValueFor(999), @"an entry the run had no row for reads the floor");
+                Assert.IsTrue(FdrScoresSidecar.Pass1Available(pass1Path), @"the stub is the run's first-pass score file");
+                var viaSidecar = new List<FdrScoreRecord>();
+                Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1Path, FdrScoresSidecar.Pass.FirstPass, viaSidecar.Add));
+                Assert.AreEqual(entries.Count, viaSidecar.Count);
+                var records = new List<FdrScoreRecord>();
+                Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(scoresPath, records.Add));
+                Assert.AreEqual(entries.Count, records.Count);
+                var byId = entries.ToDictionary(e => e.EntryId);
+                foreach (var record in records)
+                {
+                    var entry = byId[record.EntryId];
+                    Assert.AreEqual(entry.Score, record.Score);
+                    Assert.AreEqual(entry.RunPrecursorQvalue, record.RunPrecursorQvalue);
+                    Assert.AreEqual(entry.RunPeptideQvalue, record.RunPeptideQvalue);
+                    Assert.AreEqual(entry.ApexRt, record.ApexRt);
+                }
+                AssertStubReconciledRoundTrip(scoresPath, stem + ParquetScoreCache.EXT_SCORES_RECONCILED,
+                    entries, libraryById, proteinBest);
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+
+        /// <summary>
+        /// A reconciled parquet streamed from a stub keeps the stub layout: the stub marker, the
+        /// scores and run q-values, the protein-best column, no peptide or feature column but the
+        /// coelution sum. An unmoved row carries its stub score; a moved row and a gap-fill row
+        /// carry the score their caller computed, and the gap-fill row reads the run's floor.
+        /// </summary>
+        private static void AssertStubReconciledRoundTrip(string stubPath, string reconciledPath,
+            List<FdrEntry> entries, Dictionary<uint, LibraryEntry> libraryById, ProteinBestRunValues proteinBest)
+        {
+            var stubScores = ParquetScoreCache.LoadScoresByScoreIndex(stubPath);
+            Assert.IsNotNull(stubScores);
+            Assert.AreEqual(entries.Count, stubScores.Count);
+            // Row 1 moved: its features in memory, its new score set by the caller.
+            var row0 = entries.Single(e => e.ParquetIndex == 0);
+            var row1 = entries.Single(e => e.ParquetIndex == 1);
+            var moved = new FdrEntry
+            {
+                EntryId = row1.EntryId, IsDecoy = row1.IsDecoy, Charge = row1.Charge,
+                ScanNumber = row1.ScanNumber, ParquetIndex = 1, ApexRt = 7.0, StartRt = 6.5, EndRt = 7.5,
+                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = 3.25,
+            };
+            var gapFill = new FdrEntry
+            {
+                EntryId = 104, Charge = 2, ScanNumber = 2000, ApexRt = 9.0, StartRt = 8.5, EndRt = 9.5,
+                Features = new double[ParquetScoreCache.NUM_PIN_FEATURES], Score = -0.75,
+            };
+            ParquetScoreCache.StreamReconciledScoresParquet(stubPath, reconciledPath,
+                new Dictionary<uint, FdrEntry> { { 1, moved } }, new List<FdrEntry> { gapFill },
+                new Dictionary<string, string>(), libraryById, @"run1", null, @"PerFileRescoring", null, null,
+                false, PinFeatureMask.Hram, proteinBest.ValueFor, true,
+                // Row 0 did not move: its score is the stub's, its run q-values the second pass's.
+                new Dictionary<(uint, byte, uint), FdrEntry>
+                {
+                    {
+                        (row0.EntryId, row0.Charge, row0.ScanNumber),
+                        new FdrEntry { Score = stubScores[0], RunPrecursorQvalue = 0.0125, RunPeptideQvalue = 0.025 }
+                    }
+                });
+            Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(reconciledPath));
+            var reconciledRecords = new List<FdrScoreRecord>();
+            Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(reconciledPath, reconciledRecords.Add));
+            var record0 = reconciledRecords.Single(r => r.EntryId == row0.EntryId);
+            Assert.AreEqual(0.0125, record0.RunPrecursorQvalue, @"an unmoved row carries the second pass's run q");
+            Assert.AreEqual(0.025, record0.RunPeptideQvalue);
+            foreach (string absent in new[] { @"modified_sequence", @"xcorr" })
+                Assert.IsFalse(ParquetScoreCache.HasColumn(reconciledPath, absent), absent);
+            var reconciledScores = ParquetScoreCache.LoadScoresByScoreIndex(reconciledPath);
+            Assert.IsNotNull(reconciledScores);
+            Assert.AreEqual(entries.Count + 1, reconciledScores.Count);
+            Assert.AreEqual(stubScores[0], reconciledScores[0], @"an unmoved row keeps its first-pass score");
+            Assert.AreEqual(stubScores[2], reconciledScores[2]);
+            Assert.AreEqual(3.25, reconciledScores[1], @"a moved row carries its new score");
+            Assert.AreEqual(-0.75, reconciledScores[(uint)entries.Count], @"gap-fill is numbered past the source rows");
+            var reconciledProteinBest = new Dictionary<uint, double>();
+            Assert.IsTrue(ParquetScoreCache.ReadProteinBestRows(reconciledPath, (id, v) => reconciledProteinBest[id] = v));
+            Assert.AreEqual(proteinBest.Floor, reconciledProteinBest[104]);
+            Assert.AreEqual(0.25, reconciledProteinBest[100]);
         }
 
         /// <summary>
@@ -2697,13 +2894,14 @@ namespace pwiz.Osprey.Test
                 }
             }
 
-            // Without --feature-set the resolution chooses: default for HRAM, core at unit resolution.
+            // Without --feature-set both resolutions use the default set.
             Assert.AreEqual(OspreyFeatureSet.@default, PinFeatureMask.For(ResolutionMode.HRAM, null).FeatureSet);
             var unit = PinFeatureMask.For(ResolutionMode.UnitResolution, null);
-            Assert.AreEqual(OspreyFeatureSet.core, unit.FeatureSet);
+            Assert.AreEqual(OspreyFeatureSet.@default, unit.FeatureSet);
             // The core set keeps the keys the core-only default had, so no core output is invalidated.
-            Assert.AreEqual(@";featmask=default;fdrcols=unmasked", unit.ValidityKeySuffix());
-            Assert.AreEqual(string.Empty, unit.RecordedFeaturesValidityKeySuffix(),
+            var unitCore = PinFeatureMask.For(ResolutionMode.UnitResolution, OspreyFeatureSet.core);
+            Assert.AreEqual(@";featmask=default;fdrcols=unmasked", unitCore.ValidityKeySuffix());
+            Assert.AreEqual(string.Empty, unitCore.RecordedFeaturesValidityKeySuffix(),
                 "the core set records the core features only, so its keys must not change");
             // A search's selection is its own: one at another resolution in the same process leaves it alone.
             Assert.AreSame(unit, PinFeatureMask.For(new OspreyConfig { ResolutionMode = ResolutionMode.UnitResolution }));
@@ -3809,109 +4007,6 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// The per-file second-pass competition decoys artifact (issue #4486) - the decoy side of
-        /// one file's pass-2 competition, which the pool-image sidecar structurally cannot carry
-        /// because the winning decoy of a base_id is routinely a non-survivor.
-        ///
-        /// <list type="bullet">
-        /// <item><b>Canonical.</b> The file is a function of its CONTENTS, not of the order the
-        /// producer's dictionary enumerated: the same pairs inserted in opposite orders must
-        /// produce byte-identical files. The straight-through and distributed routes accumulate
-        /// in different orders and the gate compares their artifacts byte for byte.</item>
-        /// <item><b>Key-checked.</b> The base_id key is not stored - it is the entry_id's low 31
-        /// bits - so a TARGET entry_id or a mis-filed key would have the reader silently
-        /// re-derive a different base_id and put a target observation into the decoy null. Both
-        /// fail the write instead.</item>
-        /// <item><b>Rejects a foreign file.</b> This shares a header shape with the per-file
-        /// scores sidecar and the analysis-wide experiment sidecar; only the magic separates
-        /// them, so a mix-up has to be a rejection rather than plausible garbage.</item>
-        /// <item><b>Unreadable is null, never empty.</b> An empty competition and an unreadable
-        /// file must be distinguishable: the second silently empties the null every experiment
-        /// q-value is computed against, and no golden or entrapment gate can see that.</item>
-        /// </list>
-        /// </summary>
-        [TestMethod]
-        public void TestPass2CompetitionDecoysArtifact()
-        {
-            // The decoy high bit, as PercolatorEntry sets it. Spelled out here because the
-            // artifact under test derives every base_id key from it.
-            const uint DECOY_BIT = 0x80000000;
-            string dir = Path.Combine(Path.GetTempPath(), "osprey_dcy_" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(dir);
-            try
-            {
-                var ascending = new Dictionary<uint, (double score, uint entryId)>();
-                var descending = new Dictionary<uint, (double score, uint entryId)>();
-                for (uint b = 1; b <= 8; b++)
-                    ascending[b] = (0.1 * b, DECOY_BIT | b);
-                for (uint b = 8; b >= 1; b--)
-                    descending[b] = (0.1 * b, DECOY_BIT | b);
-
-                string a = Path.Combine(dir, "a.bin");
-                string d = Path.Combine(dir, "d.bin");
-                Pass2CompetitionDecoys.Write(a, ascending, TestStamps.Any);
-                Pass2CompetitionDecoys.Write(d, descending, TestStamps.Any);
-                CollectionAssert.AreEqual(File.ReadAllBytes(a), File.ReadAllBytes(d),
-                    "the artifact must be a function of its contents, not of insertion order");
-
-                var map = Pass2CompetitionDecoys.ReadMap(a);
-                Assert.IsNotNull(map);
-                Assert.AreEqual(8, map.Count);
-                for (uint b = 1; b <= 8; b++)
-                {
-                    Assert.AreEqual(DECOY_BIT | b, map[b].entryId);
-                    Assert.AreEqual(0.1 * b, map[b].score);
-                }
-                Assert.IsTrue(Pass2CompetitionDecoys.IsCurrentFormat(a));
-
-                // A target entry_id has no decoy bit, so the reader would key it to its own
-                // base_id and the file would claim a target observation as a decoy best.
-                var target = new Dictionary<uint, (double score, uint entryId)> { { 3u, (0.5, 3u) } };
-                Assert.ThrowsException<InvalidOperationException>(
-                    () => Pass2CompetitionDecoys.Write(Path.Combine(dir, "t.bin"), target, TestStamps.Any));
-
-                // A key that does not match the entry_id it files means the map was assembled
-                // rather than serialized - the one error this format cannot survive.
-                var misfiled = new Dictionary<uint, (double score, uint entryId)>
-                {
-                    { 3u, (0.5, DECOY_BIT | 4u) }
-                };
-                Assert.ThrowsException<InvalidOperationException>(
-                    () => Pass2CompetitionDecoys.Write(Path.Combine(dir, "m.bin"), misfiled, TestStamps.Any));
-
-                // Empty is a real answer and round trips as one - distinct from unreadable.
-                string empty = Path.Combine(dir, "empty.bin");
-                Pass2CompetitionDecoys.Write(empty,
-                    new Dictionary<uint, (double score, uint entryId)>(), TestStamps.Any);
-                var emptyMap = Pass2CompetitionDecoys.ReadMap(empty);
-                Assert.IsNotNull(emptyMap);
-                Assert.AreEqual(0, emptyMap.Count);
-
-                // A corrupted magic byte is a rejection on both entry points, not a decode.
-                string foreign = Path.Combine(dir, "foreign.bin");
-                var bytes = File.ReadAllBytes(a);
-                bytes[5] = (byte)'X';
-                File.WriteAllBytes(foreign, bytes);
-                Assert.IsFalse(Pass2CompetitionDecoys.IsCurrentFormat(foreign));
-                Assert.IsNull(Pass2CompetitionDecoys.ReadMap(foreign));
-
-                // So is a truncated body, which is what a partial write leaves behind.
-                string truncated = Path.Combine(dir, "truncated.bin");
-                var full = File.ReadAllBytes(a);
-                File.WriteAllBytes(truncated, full.Take(full.Length - 1).ToArray());
-                Assert.IsFalse(Pass2CompetitionDecoys.IsCurrentFormat(truncated));
-                Assert.IsNull(Pass2CompetitionDecoys.ReadMap(truncated));
-
-                // And so is a missing file: null, never an empty map.
-                Assert.IsNull(Pass2CompetitionDecoys.ReadMap(Path.Combine(dir, "absent.bin")));
-            }
-            finally
-            {
-                try { Directory.Delete(dir, true); } catch (IOException) { }
-            }
-        }
-
-        /// <summary>
         /// The v5 scope split (issue #4486), covered end to end in one test because the three
         /// behaviours are one design: what the per-file sidecar keeps, what the analysis-wide
         /// experiment sidecar takes over, and the single patch that survived the split.
@@ -4824,12 +4919,6 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1, FdrScoresSidecar.Pass.FirstPass, read.Add));
             Assert.AreEqual(1, read.Count);
             Assert.AreEqual(12.5, read[0].ApexRt);
-
-            string decoys = Path.Combine(dir, "run.2nd-pass" + Pass2CompetitionDecoys.EXT);
-            Pass2CompetitionDecoys.Write(decoys,
-                new Dictionary<uint, (double score, uint entryId)> { { 7u, (2.5, 0x80000007u) } }, stamp);
-            AssertStampRead(decoys, stamp);
-            Assert.AreEqual(1, Pass2CompetitionDecoys.ReadMap(decoys).Count);
 
             string experiment = Path.Combine(dir, "out.1st-pass" + FdrExperimentSidecar.EXT);
             FdrExperimentSidecar.Write(experiment,
