@@ -14,6 +14,8 @@
     <parameters>
       <param name="release.latest" value="" spec="checkbox checkedValue='--latest' uncheckedValue='' label='Release the latest build now' description='Release the newest successful build now as a daily release (tagged release-daily-YYYY-MM-DD-sha); it stays a permanent release, and its month still gets its regular release when it ends' display='normal'" />
       <param name="release.month" value="" spec="text label='Release month' description='YYYY-MM whose last build to release; leave empty for the previous month' validationMode='any' display='normal'" />
+      <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
+      <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias the installers are signed with' validationMode='not_empty' display='normal'" />
     </parameters>
     <build-runners order="pip_upgrade_certifi, Prepare_release, Plan_release, Check_out_release_commit, Build_signed_installers, Test_signed_installers, Publish_monthly_release, Dry_run_monthly_release, Upload_monthly_release_metadata_to_S3">
       <runner id="pip_upgrade_certifi" name="" type="pip_upgrade_certifi">
