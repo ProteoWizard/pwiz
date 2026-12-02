@@ -50,6 +50,9 @@
     <SkylineBuildProject Include="TestTutorial\TestTutorial.csproj" />
     <SkylineBuildProject Include="TestPerf\TestPerf.csproj" />
     <SkylineBuildProject Include="TestRunner\TestRunner.csproj" />
+    <!-- The NuGet packages, built into the local feed (bin\nuget) that the external tools under
+         Executables\Tools restore from -->
+    <SkylineBuildProject Include="Executables\NuGet\**\*.csproj" />
   </ItemGroup>
 
   <ItemGroup>
