@@ -403,8 +403,8 @@
   <data name="FirstPassFdrTask_WriteReconciliationFile_Could_not_write_the_cross_run_reconciliation_file_for__0____1_" xml:space="preserve">
     <value>Could not write the cross-run reconciliation file for {0}: {1}</value>
   </data>
-  <data name="FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3_" xml:space="preserve">
-    <value>Cross-run reconciliation for {0}: {1:N0} peaks to re-pick, {2:N0} peak boundaries to impute, {3:N0} missing peaks.</value>
+  <data name="FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3__missing___4__to_widen" xml:space="preserve">
+    <value>Cross-run reconciliation for {0}: {1:N0} peaks to re-pick, {2:N0} peak boundaries to impute, {3:N0} missing peaks, {4:N0} kept peaks to widen.</value>
   </data>
   <data name="FirstPassFdrTask_WriteRetainedBaseIdSummary_Failed_to_write_the_analysis_wide_list_of_kept_precursor_candidates__0____1___The_next_" xml:space="preserve">
     <value>Failed to write the analysis-wide list of kept precursor candidates {0}: {1}. The next task, {2}, needs this file.</value>
@@ -1107,6 +1107,9 @@
   </data>
   <data name="Stage6Planner_BuildConsensus_Cross_run_consensus_retention_times_computed_for__0__target_and__1__decoy_peptides_" xml:space="preserve">
     <value>Cross-run consensus retention times computed for {0:N0} target and {1:N0} decoy peptides.</value>
+  </data>
+  <data name="Stage6Planner_PlanFiles_Cross_run_reconciliation___0__kept_peaks_widened_to_the_consensus_peak_width_across__1__files_" xml:space="preserve">
+    <value>Cross-run reconciliation: {0:N0} kept peaks widened to the consensus peak width across {1:N0} files.</value>
   </data>
   <data name="Stage6Planner_PlanFiles_Cross_run_reconciliation___0__peak_re_picks_and_boundary_imputations_planned_across__1__" xml:space="preserve">
     <value>Cross-run reconciliation: {0:N0} peak re-picks and boundary imputations planned across {1:N0} files.</value>
