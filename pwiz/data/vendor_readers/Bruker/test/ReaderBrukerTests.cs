@@ -250,6 +250,13 @@ public class ReaderBrukerTests
                     problems.Add($"{profile.Id} (ms{msLevel}) centroiding [{levels}]: {actual.DefaultArrayLength} points, " +
                                  $"expected {expected.DefaultArrayLength}");
                 }
+                bool actualCentroid = actual.Params.HasCVParam(CVID.MS_centroid_spectrum);
+                bool expectedCentroid = expected.Params.HasCVParam(CVID.MS_centroid_spectrum);
+                if (actualCentroid != expectedCentroid)
+                {
+                    problems.Add($"{profile.Id} (ms{msLevel}) centroiding [{levels}]: centroid term {actualCentroid}, " +
+                                 $"expected {expectedCentroid}");
+                }
             }
         }
         Assert.IsTrue(distinguishableLevels.Contains(1) && distinguishableLevels.Contains(2),

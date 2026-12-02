@@ -97,9 +97,10 @@ public interface IBrukerData : IDisposable
     /// <paramref name="includeIsolationArrays"/> is true (only meaningful for TDF whole-frame
     /// diaPASEF spectra), the two scanning-quadrupole isolation m/z arrays are emitted. Spectra
     /// whose ms level is in <paramref name="msLevelsToCentroid"/> (null for none) are read as
-    /// vendor-centroided data. The source checks the spectrum's own ms level, as cpp does
-    /// (<c>SpectrumList_Bruker.cpp:426</c>), because CompassXtract learns that level only by
-    /// reading the spectrum.
+    /// vendor-centroided data, as in cpp (<c>SpectrumList_Bruker.cpp:426</c>). The TDF, TSF and
+    /// BAF sources test <see cref="BrukerIndexEntry.MsLevel"/>, which their index already knows;
+    /// CompassXtract tests the level it reads from the spectrum, because its index does not
+    /// know it.
     /// </summary>
     void FillSpectrum(Spectrum spec, BrukerIndexEntry entry, DetailLevel detailLevel, IntegerSet? msLevelsToCentroid, bool sortAndJitter, bool includeIsolationArrays);
 
