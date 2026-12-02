@@ -7,6 +7,8 @@ for programs that need the same numbers Skyline gives:
   with Skyline's weighting, and limits of detection
 * Reading the chromatograms in a Skyline results file (`.skyd`), every format version Skyline
   has written, and interpolating them the way Skyline does
+* The ratio of two chromatograms by correlating them, as RelEx did (MacCoss et al., Anal. Chem.
+  2003, 75, 6912)
 
 Targets .NET 10. The library uses no reflection or dynamic code, so it works with trimming
 and Native AOT.
@@ -39,6 +41,17 @@ foreach (var header in skyd.GroupHeaders)
     SkydGroupId id = header.TextIdIndex >= 0 ? groupIds[header.TextIdIndex] : null;
     SkydChromatogramGroup group = skyd.ReadChromatograms(stream, header).Interpolate();
 }
+```
+
+## The ratio of a peptide to its labeled standard
+
+```csharp
+using pwiz.SkylineAlgorithms.Chromatograms;
+
+var calculator = new IonCurrentRatioCalculator { MaxShift = 3 };
+IonCurrentRatio result = calculator.Calculate(lightIntensities, heavyIntensities);
+double? ratio = result.Ratio;   // null when the peaks do not correlate
+double? r = result.Correlation?.CorrelationCoefficient;
 ```
 
 ## Versions
