@@ -9,6 +9,12 @@
        Communications, so no package of ours can be named that. -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
+    <!-- pwiz_tools\Skyline\build.bat builds these projects (SkylineBuild.proj), and a build makes
+         the package, so the external tools find it in the local feed after build.bat. -->
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <!-- build.bat passes Platform=x64 to every project it builds, which would otherwise make the
+         package's assemblies x64-only -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <Authors>MacCoss Lab, University of Washington</Authors>
     <Company>University of Washington</Company>
     <Product>Skyline</Product>
