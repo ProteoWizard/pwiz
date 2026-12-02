@@ -220,7 +220,8 @@ namespace pwiz.Skyline.Model.Results
                 _srmProductsByPrecursor = BuildSrmProductsByPrecursor(dataFile);
 
             // Create the spectra object responsible for delivering spectra for extraction
-            _spectra = new Spectra(_document, _filter, _allChromData, dataFile);
+            // A sample index is set only for a file holding several samples, such as a multi-injection .wiff
+            _spectra = new Spectra(_document, _filter, _allChromData, dataFile, FileInfo.FilePath.GetSampleIndex() < 0);
 
             // Determine what type of demultiplexer, if any, to use based on settings in the
             // IsolationScheme menu
@@ -880,6 +881,7 @@ namespace pwiz.Skyline.Model.Results
             private readonly object _dataFileLock = new object();
             private MsDataFileImpl _dataFile;
             private LookaheadContext _lookaheadContext;
+            private RawFilePrefetcher _prefetcher;
             private readonly int _countSpectra;
             private readonly int _countCycles;
             private readonly ChromatogramLoadingStatus.TransitionData _allChromData;
@@ -902,14 +904,15 @@ namespace pwiz.Skyline.Model.Results
             private QueueWorker<SpectrumInfo> _unprocessedInfoList;
             private SpectrumInfo _currentInfo;
 
-            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData, MsDataFileImpl dataFile)
+            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData,
+                MsDataFileImpl dataFile, bool singleSample)
             {
                 _document = document;
                 _filter = filter;
                 _dataFile = dataFile;
 
                 _allChromData = allChromData;
-                
+
                 _lookaheadContext = new LookaheadContext(_filter, _dataFile);
                 _countSpectra = dataFile.SpectrumCount;
 
@@ -943,6 +946,21 @@ namespace pwiz.Skyline.Model.Results
                         _allChromData.MaxRetentionTimeKnown = true;
                         _allChromData.Progressive = true;
                     }
+                }
+
+                // Last, so a failure above leaves no prefetch thread running, and the vendor reader's
+                // opening reads are over before the prefetch competes with them. Only for a source holding
+                // a single sample, since the position estimate assumes the files hold just this one.
+                if (singleSample)
+                {
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided. With SRM spectra,
+                    // only those are read, whatever the full-scan filtering.
+                    bool readsMs1 = !HasSrmSpectra &&
+                                    (_filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse);
+                    bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
+                    _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
+                        readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,
+                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null);
                 }
             }
 
@@ -995,12 +1013,17 @@ namespace pwiz.Skyline.Model.Results
             public MsDataFileImpl Detach()
             {
                 MsDataFileImpl dataFile;
+                RawFilePrefetcher prefetcher;
 
                 lock (_dataFileLock)
                 {
                     dataFile = _dataFile;
                     _dataFile = null;
+                    prefetcher = _prefetcher;
+                    _prefetcher = null;
                 }
+                // Outside the lock, since stopping waits for the prefetch thread to finish its current read
+                prefetcher?.Dispose();
 
                 if (_runningAsync)
                 {
@@ -1175,6 +1198,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 while ((i = _lookaheadContext.NextIndex(i)) < _countSpectra)
                 {
+                    _prefetcher?.ReadingSpectrum(i);
                     try
                     {
                         if (HasSrmSpectra)
