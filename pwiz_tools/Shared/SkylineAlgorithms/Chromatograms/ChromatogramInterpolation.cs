@@ -71,10 +71,9 @@ namespace pwiz.SkylineAlgorithms.Chromatograms
         /// Puts a chromatogram's points onto new times. With inferZeros, a gap of more than one
         /// interval between measured points is filled with zeros rather than a straight line.
         /// Mass errors are averaged weighted by intensity and rounded to tenths, as a .skyd file
-        /// stores them; each new time gets the scan id of the nearest measured point.
+        /// stores them; each new time gets the scan id of the nearest measured point. massErrors and
+        /// scanIds may be null.
         /// </summary>
-        /// <param name="massErrors">Null for none</param>
-        /// <param name="scanIds">Null for none</param>
         public static InterpolatedPoints Interpolate(IList<float> times, IList<float> intensities,
             IList<float> massErrors, IList<int> scanIds, IList<float> timesNew, bool inferZeros)
         {

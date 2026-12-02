@@ -9,7 +9,9 @@
        code or anything else trimming removes (IsAotCompatible turns on the analyzers, and
        warnings are errors), and it holds no UI and no document model. Its text is in .resx
        files translated with Skyline's (English, Japanese, Chinese); errors also carry a code
-       for callers that act on them. -->
+       for callers that act on them.
+
+       Also published as the ProteoWizard.SkylineAlgorithms package for .NET programs. -->
   <PropertyGroup>
     <ProjectGuid>{0CD5E9B0-16C3-45AC-A65D-6C30B78801CB}</ProjectGuid>
     <TargetFramework>net10.0</TargetFramework>
@@ -19,13 +21,15 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>pwiz.SkylineAlgorithms</RootNamespace>
     <AssemblyName>SkylineAlgorithms</AssemblyName>
-    <Company>University of Washington</Company>
-    <Product>Skyline</Product>
     <AssemblyTitle>SkylineAlgorithms</AssemblyTitle>
-    <Copyright>Copyright (c) University of Washington 2026</Copyright>
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageId>ProteoWizard.SkylineAlgorithms</PackageId>
+    <Description>Skyline's (skyline.ms) calibration curves, limits of detection and .skyd chromatogram reading, without UI or document model, for programs that need the same numbers Skyline gives.</Description>
+    <PackageTags>Skyline;proteomics;mass-spectrometry;calibration-curve;quantification;chromatogram</PackageTags>
   </PropertyGroup>
+
+  <Import Project="..\..\Skyline\Executables\NuGet\ProteoWizardNuGet.props" />
 
   <ItemGroup>
     <!-- The same version as Common and SkylineCore, so the fits give the same numbers -->

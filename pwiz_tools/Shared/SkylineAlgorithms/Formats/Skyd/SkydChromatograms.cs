@@ -84,9 +84,9 @@ namespace pwiz.SkylineAlgorithms.Formats.Skyd
 
         /// <summary>
         /// Decodes compressed chromatogram data given the values of its group header, and the
-        /// source of each transition (used only for data without raw times).
+        /// source of each transition (used only for data without raw times). uncompressedSize is -1
+        /// before version 11, where it follows from the rest.
         /// </summary>
-        /// <param name="uncompressedSize">-1 before version 11, where it follows from the rest</param>
         public static SkydChromatogramGroup Decode(byte[] compressedBytes, int uncompressedSize, int numPoints,
             int numTransitions, ChromGroupHeader.FlagValues flags, IReadOnlyList<ChromSource> sources)
         {

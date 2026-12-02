@@ -260,7 +260,7 @@ namespace pwiz.SkylineAlgorithms.Formats.Skyd
 
         /// <summary>
         /// The group's chromatogram data as stored: compressed, for
-        /// <see cref="SkydChromatogramGroup.Decode"/>.
+        /// <see cref="SkydChromatogramGroup.Decode(byte[], ChromGroupHeader, IReadOnlyList{ChromTransition})"/>.
         /// </summary>
         public byte[] ReadCompressedChromatograms(Stream stream, ChromGroupHeader header)
         {
