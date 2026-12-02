@@ -18,7 +18,10 @@
  * limitations under the License.
  */
 
+using System.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
+using pwiz.Skyline;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 
@@ -58,28 +61,36 @@ namespace pwiz.SkylineTest
             for (int i = 0; i < 4; i++)
             {
                 int share = SpillBufferBudget.ChooseBufferSize(170,
-                    SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved));
+                    SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 4, reserved));
                 Assert.AreEqual(max, share);
                 reserved += 170L * share;
             }
             // An import beyond the expected count gets what remains, 139 MB
             int extra = SpillBufferBudget.ChooseBufferSize(170,
-                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved));
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 4, reserved));
             Assert.AreEqual(max / 2, extra);
             reserved += 170L * extra;
             // Once too little remains, the floor is still granted
             Assert.AreEqual(min, SpillBufferBudget.ChooseBufferSize(1021,
-                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, reserved)));
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 4, reserved)));
             // A share smaller than one megabyte per spill file halves the size
             Assert.AreEqual(max / 2, SpillBufferBudget.ChooseBufferSize(170,
-                SpillBufferBudget.GetBudgetBytes(availableMemory, 6, 0)));   // Share of 136 MB
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 6, 0)));   // Share of 136 MB
             // A count below one is treated as one
-            Assert.AreEqual(SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 0),
-                SpillBufferBudget.GetBudgetBytes(availableMemory, 0, 0));
+            Assert.AreEqual(SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 1, 0),
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 0, 0, 0));
+
+            // Processes importing one file each share the budget as threads importing one file each do,
+            // and each process measures what remains against its own share alone
+            Assert.AreEqual(SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 4, 0),
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, 1, 0));
+            Assert.AreEqual(SpillBufferBudget.GetBudgetBytes(availableMemory, 1, 4, 0) - 170L * max,
+                SpillBufferBudget.GetBudgetBytes(availableMemory, 4, 1, 170L * max));
 
             // Reserving and releasing changes the shared total by exactly the buffers granted, measured from
             // whatever imports earlier in this process still hold
             int concurrentImportsAtStart = SpillBufferBudget.ConcurrentImports;
+            int importProcessesAtStart = SpillBufferBudget.ImportProcesses;
             long reservedAtStart = SpillBufferBudget.ReservedBytes;
             try
             {
@@ -98,10 +109,33 @@ namespace pwiz.SkylineTest
                     SpillBufferBudget.Release(170, granted);
                 }
                 Assert.AreEqual(reservedAtStart, SpillBufferBudget.ReservedBytes);
+
+                // The child process of a multi-process import learns from its parent how many processes
+                // share the budget, and its reservations are sized from its share
+                SpillBufferBudget.ConcurrentImports = 1;
+                var parseOutput = new StringWriter();
+                var commandArgs = new CommandArgs(new CommandStatusWriter(parseOutput), true);
+                Assert.IsTrue(commandArgs.ParseArgs(new[] { @"--import-concurrent-processes=16" }),
+                    parseOutput.ToString());
+                Assert.AreEqual(16, SpillBufferBudget.ImportProcesses);
+                // 5% of 16 GB is 819 MB, which spread over 16 processes leaves 51 MB, about 300 KB for each
+                // of 170 spill files, so 256 KB buffers, where a single process would get 1 MB
+                int childGranted = SpillBufferBudget.Reserve(170, availableMemory);
+                try
+                {
+                    Assert.AreEqual(max / 4, childGranted);
+                }
+                finally
+                {
+                    SpillBufferBudget.Release(170, childGranted);
+                }
+                SpillBufferBudget.ImportProcesses = 0;
+                Assert.AreEqual(1, SpillBufferBudget.ImportProcesses);
             }
             finally
             {
                 SpillBufferBudget.ConcurrentImports = concurrentImportsAtStart;
+                SpillBufferBudget.ImportProcesses = importProcessesAtStart;
             }
         }
     }

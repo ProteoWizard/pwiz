@@ -1382,6 +1382,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         private readonly double[] _correlations;
         private readonly int _maxShiftMagnitude;
         private double? _maxCorr;
+        private IDictionary<int, double> _xcorrDict;
         private int? _maxShift;
 
         public MQuestCrossCorrelation(ITransitionPeakData<IDetailedPeakData> tranPeakData1,
@@ -1433,10 +1434,14 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             get
             {
-                var xcorrDict = new Dictionary<int, double>(_correlations.Length);
-                for (int i = 0; i < _correlations.Length; i++)
-                    xcorrDict.Add(i - _maxShiftMagnitude, _correlations[i]);
-                return xcorrDict;
+                if (_xcorrDict == null)
+                {
+                    var xcorrDict = new Dictionary<int, double>(_correlations.Length);
+                    for (int i = 0; i < _correlations.Length; i++)
+                        xcorrDict.Add(i - _maxShiftMagnitude, _correlations[i]);
+                    _xcorrDict = xcorrDict;
+                }
+                return _xcorrDict;
             }
         }
 

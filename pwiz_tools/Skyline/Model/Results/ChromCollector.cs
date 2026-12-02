@@ -524,6 +524,29 @@ namespace pwiz.Skyline.Model.Results
         private static readonly object _lock = new object();
         private static long _reservedBytes;
         private static int _concurrentImports = 1;
+        private static int _importProcesses = 1;
+
+        /// <summary>
+        /// The number of processes importing at once, each with a budget of its own, as the child processes
+        /// of a multi-process import are. The budget of each process is its equal share of the total.
+        /// </summary>
+        public static int ImportProcesses
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _importProcesses;
+                }
+            }
+            set
+            {
+                lock (_lock)
+                {
+                    _importProcesses = Math.Max(1, value);
+                }
+            }
+        }
 
         /// <summary>
         /// The number of imports expected to run at once, each of which gets an equal share of the budget,
@@ -577,7 +600,7 @@ namespace pwiz.Skyline.Model.Results
         {
             lock (_lock)
             {
-                long budgetBytes = GetBudgetBytes(availableMemoryBytes, _concurrentImports, _reservedBytes);
+                long budgetBytes = GetBudgetBytes(availableMemoryBytes, _importProcesses, _concurrentImports, _reservedBytes);
                 int bufferSize = ChooseBufferSize(spillFileCount, budgetBytes);
                 _reservedBytes += (long) bufferSize * spillFileCount;
                 return bufferSize;
@@ -585,12 +608,12 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// Returns the memory one import may reserve: its equal share of the budget, or what remains of the
-        /// budget if that is less.
+        /// Returns the memory one import may reserve: its equal share of its process's budget, or what remains
+        /// of that budget if that is less.
         /// </summary>
-        public static long GetBudgetBytes(long availableMemoryBytes, int concurrentImports, long reservedBytes)
+        public static long GetBudgetBytes(long availableMemoryBytes, int importProcesses, int concurrentImports, long reservedBytes)
         {
-            long totalBudgetBytes = (long) (availableMemoryBytes * FREE_MEMORY_FRACTION);
+            long totalBudgetBytes = (long) (availableMemoryBytes * FREE_MEMORY_FRACTION) / Math.Max(1, importProcesses);
             return Math.Min(totalBudgetBytes / Math.Max(1, concurrentImports), totalBudgetBytes - reservedBytes);
         }
 
@@ -676,15 +699,17 @@ namespace pwiz.Skyline.Model.Results
             long maxSpillFileSize = 0;
             long estimateSpillFileSize = 0;
             SpillFile spillFile = new SpillFile();
-            int spillFileCount = 1;
             _spillFiles = new SpillFile[chromatogramRequestOrder.Count];
+            int spillFileCount = _spillFiles.Length > 0 ? 1 : 0;
             for (int groupId = 0; groupId < _spillFiles.Length; groupId++)
             {
                 long maxGroupSize = GetMaxSize(groupId);
                 long estimateGroupSize = EstimateGroupSize(groupId);
                 maxSpillFileSize += maxGroupSize;
                 estimateSpillFileSize += estimateGroupSize;
-                if (maxSpillFileSize > MAX_SPILL_FILE_SIZE || estimateSpillFileSize > TARGET_SPILL_FILE_SIZE)
+                // A spill file holds at least one group, however large
+                if (groupId > 0 &&
+                    (maxSpillFileSize > MAX_SPILL_FILE_SIZE || estimateSpillFileSize > TARGET_SPILL_FILE_SIZE))
                 {
                     spillFile = new SpillFile();
                     spillFileCount++;

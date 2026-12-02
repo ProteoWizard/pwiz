@@ -410,9 +410,8 @@ namespace pwiz.Skyline.Model.Results.Scoring
             int noiseStart, int noiseEnd)
         {
             // An ImmutableList, as chromatogram intensities are, gives a span without copying and a key for
-            // the shared sort. Any other list takes the general path below over a copy.
+            // the shared sort. Any other list takes the general path below.
             var intensityList = intensityValues as ImmutableList<float>;
-            ReadOnlySpan<float> intensities = intensityList != null ? intensityList.AsSpan() : intensityValues.ToArray();
             int beforeCount = Math.Max(peakStart - noiseStart, 0);
             int afterCount = Math.Max(noiseEnd - peakEnd, 0);
             int noiseCount = beforeCount + afterCount;
@@ -422,9 +421,10 @@ namespace pwiz.Skyline.Model.Results.Scoring
             // When the noise range covers the whole chromatogram, the noise is everything outside the
             // peak. Every candidate peak of a transition then shares one sort of its intensities, and
             // only the peak's own few intensities are sorted here.
-            if (intensityList != null && noiseStart == 0 && noiseEnd == intensities.Length &&
-                0 <= peakStart && peakStart <= peakEnd && peakEnd <= intensities.Length)
+            if (intensityList != null && noiseStart == 0 && noiseEnd == intensityList.Count &&
+                0 <= peakStart && peakStart <= peakEnd && peakEnd <= intensityList.Count)
             {
+                var intensities = intensityList.AsSpan();
                 var sortedIntensities = _sortedIntensities.GetValue(intensityList, SortIntensities);
                 int peakWidth = peakEnd - peakStart;
                 if (peakWidth == 0)
@@ -448,15 +448,32 @@ namespace pwiz.Skyline.Model.Results.Scoring
             try
             {
                 var noise = noiseBuffer.AsSpan(0, noiseCount);
-                if (beforeCount > 0)
-                    intensities.Slice(noiseStart, beforeCount).CopyTo(noise);
-                if (afterCount > 0)
-                    intensities.Slice(peakEnd, afterCount).CopyTo(noise.Slice(beforeCount));
+                CopyIntensities(intensityValues, noiseStart, noise.Slice(0, beforeCount));
+                CopyIntensities(intensityValues, peakEnd, noise.Slice(beforeCount, afterCount));
                 return ArrayUtil.QNthItemOfSpan(noise, noiseCount / 2);
             }
             finally
             {
                 System.Buffers.ArrayPool<float>.Shared.Return(noiseBuffer);
+            }
+        }
+
+        /// <summary>
+        /// Copies as many intensities as the destination holds, from the given start, without copying the
+        /// rest of the list
+        /// </summary>
+        private static void CopyIntensities(IList<float> intensityValues, int start, Span<float> destination)
+        {
+            if (destination.Length == 0)
+                return;
+            if (intensityValues is ImmutableList<float> intensityList)
+                intensityList.AsSpan().Slice(start, destination.Length).CopyTo(destination);
+            else if (intensityValues is float[] intensityArray)
+                intensityArray.AsSpan(start, destination.Length).CopyTo(destination);
+            else
+            {
+                for (int i = 0; i < destination.Length; i++)
+                    destination[i] = intensityValues[start + i];
             }
         }
 

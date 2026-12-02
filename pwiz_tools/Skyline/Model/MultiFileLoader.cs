@@ -204,9 +204,11 @@ namespace pwiz.Skyline.Model
                 int threadCount = GetOptimalThreadCount(_threadCountPreferred, uniqueLoadList.Count, _simultaneousFileOptions);
                 // Files queued earlier may still be loading on more threads than this batch needs
                 bool isAlreadyLoading = _loadingPaths.Count > uniqueLoadList.Count;
+                // No more imports run at once than there are files, whatever the thread count
+                int concurrentImports = Math.Min(threadCount, uniqueLoadList.Count);
                 SpillBufferBudget.ConcurrentImports = isAlreadyLoading
-                    ? Math.Max(SpillBufferBudget.ConcurrentImports, threadCount)
-                    : threadCount;
+                    ? Math.Max(SpillBufferBudget.ConcurrentImports, concurrentImports)
+                    : concurrentImports;
                 _worker.RunAsync(threadCount, @"Load file");
 
                 var accumulator = new FileLoadCompletionAccumulator(complete, threadCount, uniqueLoadList.Count);
