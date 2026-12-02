@@ -93,6 +93,11 @@ namespace pwiz.SkylineAlgorithmsNative
                     throw NativeErrorException.InvalidArgument(@"Unknown fit name: " + name);
                 }
                 var points = GetPoints(x, y, weights, count);
+                if (points.Count == 0 && name != @"none")
+                {
+                    // No standards: no curve, rather than a failure inside the fitting
+                    return NativeStatus.NO_VALUE;
+                }
                 var calibrationCurve = fit(points);
                 if (calibrationCurve == null)
                 {

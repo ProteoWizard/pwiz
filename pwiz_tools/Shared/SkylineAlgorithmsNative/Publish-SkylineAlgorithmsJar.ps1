@@ -127,6 +127,26 @@ if ($LASTEXITCODE -ne 0) {
 }
 '{0,12:N0}  {1}' -f (Get-Item $OutputPath).Length, $OutputPath
 
+# Check the jar on this machine's platform, with .skyd files from Skyline's test data
+$testClasses = Join-Path $work 'test-classes'
+if (Test-Path $testClasses) {
+    Remove-Item -Recurse -Force $testClasses
+}
+$testSources = @(Get-ChildItem (Join-Path $PSScriptRoot 'java/test') -Recurse -Filter *.java | ForEach-Object FullName)
+$classPath = @($JnaJar, $OutputPath) -join [System.IO.Path]::PathSeparator
+& javac --release $javaRelease '-Xlint:all' -Werror -encoding UTF-8 -cp $classPath -d $testClasses $testSources
+if ($LASTEXITCODE -ne 0) {
+    throw "javac failed on the tests with exit code $LASTEXITCODE"
+}
+$testTemp = Join-Path $work 'test-temp'
+New-Item -ItemType Directory -Force $testTemp | Out-Null
+$skylineDirectory = Join-Path $PSScriptRoot '../../Skyline'
+& java --enable-native-access=ALL-UNNAMED -cp (@($classPath, $testClasses) -join [System.IO.Path]::PathSeparator) `
+    org.proteowizard.skyline.algorithms.SkylineAlgorithmsTest $skylineDirectory $testTemp
+if ($LASTEXITCODE -ne 0) {
+    throw "SkylineAlgorithmsTest failed"
+}
+
 if (-not $RepositoryDirectory) {
     return
 }

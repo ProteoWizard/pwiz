@@ -102,8 +102,9 @@ void skyline_error_free(skyline_error* error);
  * "none", "linear", "linear_through_zero", "quadratic", "bilinear", "linear_in_log_space".
  * weights may be NULL (every point weighs 1); Skyline's weightings are
  * "none" = 1, "1/x" = 1/x, "1/(x*x)" = 1/(x*x).
- * Returns SKYLINE_NO_VALUE when no curve could be made and SKYLINE_FIT_FAILED when the fit
- * failed; either way curve->kind is SKYLINE_CURVE_NONE.
+ * Returns SKYLINE_NO_VALUE when no curve could be made (as from no points, other than for
+ * "none") and SKYLINE_FIT_FAILED when the fit failed; either way curve->kind is
+ * SKYLINE_CURVE_NONE.
  */
 int32_t skyline_fit_calibration_curve(const char* fit_name, const double* x, const double* y,
                                       const double* weights, int32_t count,
@@ -170,16 +171,16 @@ typedef struct skyline_skyd_info {
     int32_t file_count;
     int32_t group_count;
     int32_t transition_count;
-    int32_t legacy_text_id_count;  /* before version 17; 0 after */
+    int32_t group_id_count;
     int64_t data_length;           /* bytes of chromatogram data at the start of the file */
 } skyline_skyd_info;
 
 /* A data file whose chromatograms are in the cache. Strings belong to the skyline_skyd. */
 typedef struct skyline_cached_file {
     const char* file_path;         /* in Skyline's MsDataFileUri syntax */
-    int64_t modified_time;         /* .NET DateTime.ToBinary */
-    int64_t run_start_time;        /* .NET DateTime.ToBinary; 0 when unknown */
-    int64_t import_time;           /* .NET DateTime.ToBinary; 0 when unknown */
+    int64_t modified_time;         /* milliseconds since 1970 UTC */
+    int64_t run_start_time;        /* milliseconds since 1970 UTC; 0 when unknown */
+    int64_t import_time;           /* milliseconds since 1970 UTC; 0 when unknown */
     int32_t flags;
     float max_retention_time;
     float max_intensity;
@@ -206,14 +207,14 @@ enum {
 typedef struct skyline_chrom_group_header {
     double precursor;              /* m/z, negative for negative polarity; 0 for a whole-file trace */
     int64_t location_points;       /* where the compressed data is */
-    int32_t uncompressed_size;     /* -1 before version 11 */
+    int32_t uncompressed_size;     /* computed for files that did not store it */
     int32_t start_transition_index;
-    int32_t text_id_index;         /* group id or legacy text id index; -1 for none */
+    int32_t text_id_index;         /* index of the group's skyline_chrom_group_id; -1 for none */
     int32_t start_peak_index;
     int32_t start_score_index;     /* -1 for none */
     int32_t num_points;
     int32_t compressed_size;
-    float start_time;              /* -1 when unknown */
+    float start_time;              /* -1 when unknown (both -1, or a range) */
     float end_time;                /* -1 when unknown */
     float collisional_cross_section; /* 0 or less when unknown */
     uint16_t num_transitions;
@@ -242,6 +243,42 @@ typedef struct skyline_chrom_transition {
     int16_t optimization_step;     /* from version 17 */
     int32_t source;                /* skyline_chrom_source */
 } skyline_chrom_transition;
+
+/*
+ * What a group was extracted for, the same for every version: a target (a peptide, or a small
+ * molecule) with the spectrum filter of its precursor, or a QC trace. Strings belong to the
+ * skyline_skyd and are NULL when there is no value.
+ */
+typedef struct skyline_chrom_group_id {
+    int32_t has_target;            /* 0 for a QC trace */
+    const char* modified_peptide_sequence; /* a peptide target; NULL for a molecule */
+    const char* name;              /* a molecule's name */
+    const char* formula;           /* may have mass offsets, such as "C12H5[+1.2/1.2]" */
+    double mono_mass;              /* a molecule described by masses instead of a formula; else NaN */
+    double average_mass;           /* NaN when mono_mass is */
+    const char* inchikey;
+    const char* cas;
+    const char* hmdb;
+    const char* inchi;
+    const char* smiles;
+    const char* kegg;
+    const char* qc_trace_name;
+    const char* qc_trace_type_with_units; /* such as "pressure (psi)" */
+    int32_t spectrum_filter_clause_count; /* 0 for no spectrum filter */
+    int32_t spectrum_filter_predicate_count;
+} skyline_chrom_group_id;
+
+/*
+ * One condition of a spectrum filter, which holds when any of its clauses holds, and a clause
+ * when all of its predicates do. operation is named as in Skyline documents ("equals", "<>",
+ * "isnullorblank", ">", ...); operand is "" for an operation without one.
+ */
+typedef struct skyline_spectrum_filter_predicate {
+    int32_t clause;                /* 0 to spectrum_filter_clause_count - 1 */
+    const char* property_path;
+    const char* operation;
+    const char* operand;
+} skyline_spectrum_filter_predicate;
 
 typedef struct skyline_chromatograms_info {
     int32_t count;                 /* chromatograms, in the order of the group's transitions */
@@ -286,21 +323,14 @@ int32_t skyline_skyd_get_group_headers(const skyline_skyd* skyd, int32_t start, 
 int32_t skyline_skyd_get_transitions(const skyline_skyd* skyd, int32_t start, int32_t count,
                                      skyline_chrom_transition* transitions, skyline_error** error);
 
-/*
- * From version 17, the group ids (targets, spectrum filters, QC traces) as the protocol buffer
- * ChromatogramGroupIdsProto in ChromatogramGroupData.proto; a group's text_id_index is an index
- * into its chromatogramGroupIds. The bytes belong to the skyline_skyd. SKYLINE_NO_VALUE before
- * version 17.
- */
-int32_t skyline_skyd_get_group_ids_proto(const skyline_skyd* skyd, const uint8_t** bytes, int32_t* length,
-                                         skyline_error** error);
+/* group_id_count ids; a group's text_id_index is its index here. */
+int32_t skyline_skyd_get_group_ids(const skyline_skyd* skyd, int32_t start, int32_t count,
+                                   skyline_chrom_group_id* group_ids, skyline_error** error);
 
-/*
- * Before version 17, a group's id as text: Skyline's serialized Target, or a QC trace name when
- * is_qc_trace. A group's text_id_index is the index. The text belongs to the skyline_skyd.
- */
-int32_t skyline_skyd_get_legacy_text_id(const skyline_skyd* skyd, int32_t index, const char** text,
-                                        int32_t* is_qc_trace, skyline_error** error);
+/* The spectrum_filter_predicate_count predicates of a group id's spectrum filter, by clause. */
+int32_t skyline_skyd_get_spectrum_filter(const skyline_skyd* skyd, int32_t group_id_index, int32_t start,
+                                         int32_t count, skyline_spectrum_filter_predicate* predicates,
+                                         skyline_error** error);
 
 /* Reads and decodes a group's chromatograms. Release with skyline_chromatograms_free. */
 int32_t skyline_skyd_read_chromatograms(skyline_skyd* skyd, int32_t group_index,
@@ -309,8 +339,8 @@ int32_t skyline_skyd_read_chromatograms(skyline_skyd* skyd, int32_t group_index,
 /*
  * Decodes a group's chromatogram data given its compressed bytes (compressed_size bytes at
  * location_points) and the values of its header. uncompressed_size -1 means unknown: all the
- * data is uncompressed and nothing checks its size (pass the header's value, or before version 11
- * the one skyline_chromatograms_uncompressed_size gives). sources (skyline_chrom_source per
+ * data is uncompressed and nothing checks its size (pass the header's value when you have it).
+ * sources (skyline_chrom_source per
  * transition, or NULL for unknown) matter only without SKYLINE_GROUP_RAW_CHROMATOGRAMS.
  * Release with skyline_chromatograms_free.
  */
@@ -320,9 +350,9 @@ int32_t skyline_decode_chromatograms(const uint8_t* compressed, int32_t length, 
                                      skyline_error** error);
 
 /*
- * The uncompressed size of a group's chromatogram data, from the header values that determine it.
- * For files before version 11, whose headers have uncompressed_size -1. SKYLINE_NO_VALUE (size -1)
- * with SKYLINE_GROUP_RAW_CHROMATOGRAMS, whose size the header values do not determine.
+ * The uncompressed size of a group's chromatogram data, from the header values that determine it,
+ * for data copied from a file without its size. SKYLINE_NO_VALUE (size -1) with
+ * SKYLINE_GROUP_RAW_CHROMATOGRAMS, whose size the header values do not determine.
  */
 int32_t skyline_chromatograms_uncompressed_size(int32_t num_points, int32_t num_transitions, int32_t flags,
                                                 int32_t* uncompressed_size, skyline_error** error);
@@ -331,6 +361,15 @@ int32_t skyline_chromatograms_get_info(const skyline_chromatograms* chromatogram
                                        skyline_chromatograms_info* info, skyline_error** error);
 int32_t skyline_chromatograms_get(const skyline_chromatograms* chromatograms, int32_t index,
                                   skyline_chromatogram* chromatogram, skyline_error** error);
+
+/*
+ * The chromatograms on one set of times, as Skyline interpolates chromatograms that have their
+ * own times (has_raw_times): onto the evenly spaced times of the group's interpolation
+ * parameters, or without them onto the first chromatogram's times. Chromatograms that already
+ * share their times come back as they are. Release both with skyline_chromatograms_free.
+ */
+int32_t skyline_chromatograms_interpolate(const skyline_chromatograms* chromatograms,
+                                          skyline_chromatograms** interpolated, skyline_error** error);
 
 /* Releases decoded chromatograms. NULL is allowed. */
 void skyline_chromatograms_free(skyline_chromatograms* chromatograms);

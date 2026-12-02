@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using pwiz.SkylineAlgorithms.Chromatograms;
 using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
 
 namespace pwiz.SkylineAlgorithms.Formats.Skyd
@@ -197,6 +198,30 @@ namespace pwiz.SkylineAlgorithms.Formats.Skyd
                 scanIds.TryGetValue(sources[i], out var transitionScanIds);
                 chromatograms[i] = new SkydChromatogram(times, intensities[i], massErrors[i], transitionScanIds);
             }
+            return new SkydChromatogramGroup { Chromatograms = chromatograms };
+        }
+
+        /// <summary>
+        /// The chromatograms on one set of times, as Skyline interpolates chromatograms with their own
+        /// times: onto the evenly spaced times of the group's interpolation parameters, or without them
+        /// onto the times of the first chromatogram. A group without raw times is returned as it is.
+        /// </summary>
+        public SkydChromatogramGroup Interpolate()
+        {
+            if (!HasRawTimes || Chromatograms.Count == 0)
+            {
+                return this;
+            }
+            float[] times = InterpolatedNumPoints == 0
+                ? Chromatograms[0].Times
+                : ChromatogramInterpolation.GetEvenlySpacedTimes(InterpolatedStartTime, InterpolatedEndTime,
+                    InterpolatedNumPoints, InterpolatedDelta).Select(time => (float) time).ToArray();
+            var chromatograms = Chromatograms.Select(chromatogram =>
+            {
+                var points = ChromatogramInterpolation.Interpolate(chromatogram.Times, chromatogram.Intensities,
+                    chromatogram.MassErrors, chromatogram.ScanIds, times, InferZeroes);
+                return new SkydChromatogram(times, points.Intensities, points.MassErrors, points.ScanIds);
+            }).ToArray();
             return new SkydChromatogramGroup { Chromatograms = chromatograms };
         }
 

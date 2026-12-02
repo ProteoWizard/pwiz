@@ -24,6 +24,8 @@ using System.Security.Cryptography;
 using System.Text;
 using Google.Protobuf;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
 using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
@@ -96,6 +98,118 @@ namespace pwiz.SkylineTest
                 }
             }
             Assert.IsTrue(SKYD_FILES.All(skydFile => skydFile.Digest != null), @"Digests:" + Environment.NewLine + digests);
+        }
+
+        /// <summary>
+        /// The group ids SkylineAlgorithms gives the same way for every version are what Skyline
+        /// itself makes of the protocol buffer (from version 17) or the legacy text ids.
+        /// </summary>
+        [TestMethod]
+        public void TestSkydGroupIds()
+        {
+            int peptideCount = 0, moleculeCount = 0, qcTraceCount = 0, predicateCount = 0;
+            foreach (var skydFile in SKYD_FILES.Select(file => (file.Zip, file.Entry)).Concat(GROUP_ID_FILES))
+            {
+                using var stream = ReadZipEntry(skydFile.Zip, skydFile.Entry);
+                var skyd = Skyd.SkydFile.Read(stream);
+                var expectedIds = skyd.GroupIds != null
+                    ? ChromatogramGroupId.FromProto(skyd.GroupIds).ToList()
+                    : skyd.LegacyTextIds.Select(ChromatogramGroupIds.FromLegacyTextId).ToList();
+                var actualIds = skyd.GetGroupIds();
+                Assert.AreEqual(expectedIds.Count, actualIds.Count);
+                for (int i = 0; i < expectedIds.Count; i++)
+                {
+                    var message = string.Format(@"Group id {0} of {1}", i, skydFile.Entry);
+                    var expected = expectedIds[i];
+                    var actual = actualIds[i];
+                    Assert.AreEqual(NullIfEmpty(expected.QcTraceName), actual.QcTraceName, message);
+                    Assert.AreEqual(NullIfEmpty(expected.QcTraceTypeWithUnits), actual.QcTraceTypeWithUnits, message);
+                    if (expected.QcTraceName != null)
+                    {
+                        qcTraceCount++;
+                    }
+                    VerifyTarget(expected.Target, actual.Target, message, ref peptideCount, ref moleculeCount);
+                    var expectedClauses = expected.SpectrumClassFilter.Clauses;
+                    Assert.AreEqual(expectedClauses.Count, actual.SpectrumFilter.Count, message);
+                    for (int iClause = 0; iClause < expectedClauses.Count; iClause++)
+                    {
+                        var expectedSpecs = expectedClauses[iClause].FilterSpecs;
+                        var actualPredicates = actual.SpectrumFilter[iClause];
+                        Assert.AreEqual(expectedSpecs.Count, actualPredicates.Count, message);
+                        for (int iSpec = 0; iSpec < expectedSpecs.Count; iSpec++)
+                        {
+                            Assert.AreEqual(expectedSpecs[iSpec].Column, actualPredicates[iSpec].PropertyPath, message);
+                            Assert.AreEqual(expectedSpecs[iSpec].Predicate.FilterOperation.OpName, actualPredicates[iSpec].Operation, message);
+                            Assert.AreEqual(expectedSpecs[iSpec].Predicate.InvariantOperandText ?? string.Empty,
+                                actualPredicates[iSpec].Operand ?? string.Empty, message);
+                            predicateCount++;
+                        }
+                    }
+                }
+            }
+            Assert.AreNotEqual(0, peptideCount);
+            Assert.AreNotEqual(0, moleculeCount);
+            Assert.AreNotEqual(0, qcTraceCount);
+            Assert.AreNotEqual(0, predicateCount);
+        }
+
+        /// <summary>
+        /// Files with the kinds of group ids <see cref="SKYD_FILES"/> lacks: small molecules (by formula, or
+        /// by masses only) as legacy text ids and in the protocol buffer, QC traces, and spectrum filters.
+        /// </summary>
+        private static readonly (string Zip, string Entry)[] GROUP_ID_FILES =
+        {
+            (@"TestFunctional\BlibMoleculeListsTest.zip", @"MoleculeGroups.skyd"),
+            (@"TestFunctional\ExportMethodDialogTest.zip", @"AA-oxylipin-mixture-optimazation_with_sample.skyd"),
+            (@"TestFunctional\WatersConnectMethodExportTest.zip", @"MixedPolarity02.skyd"),
+            (@"TestFunctional\SurrogateCalibrationCurveTest.zip", @"SurrogateCalibrationCurveTest.skyd"),
+            (@"TestFunctional\MultiInjectRescoreTest.zip", @"RescoreTest.skyd"),
+            // Made by EditSpectrumFilterTest: precursors with spectrum filters, as peptides and as small molecules
+            (@"Test\SkydFileTest.zip", @"SpectrumFilter.skyd"),
+            (@"Test\SkydFileTest.zip", @"SpectrumFilterSmallMolecules.skyd"),
+        };
+
+        private static void VerifyTarget(Target expected, Skyd.SkydTarget actual, string message, ref int peptideCount,
+            ref int moleculeCount)
+        {
+            if (expected == null)
+            {
+                Assert.IsNull(actual, message);
+                return;
+            }
+            Assert.IsNotNull(actual, message);
+            if (expected.IsProteomic)
+            {
+                peptideCount++;
+                Assert.AreEqual(expected.Sequence, actual.ModifiedPeptideSequence, message);
+                return;
+            }
+            moleculeCount++;
+            var molecule = expected.Molecule;
+            Assert.IsNull(actual.ModifiedPeptideSequence, message);
+            Assert.AreEqual(NullIfEmpty(molecule.Name), actual.Name, message);
+            if (molecule.ParsedMolecule.IsMassOnly)
+            {
+                Assert.IsNull(actual.Formula, message);
+                Assert.AreEqual(molecule.MonoisotopicMass.Value, actual.MonoMass ?? 0, 1e-9, message);
+                Assert.AreEqual(molecule.AverageMass.Value, actual.AverageMass ?? 0, 1e-9, message);
+            }
+            else
+            {
+                Assert.AreEqual(NullIfEmpty(molecule.Formula), actual.Formula, message);
+            }
+            var accessions = molecule.AccessionNumbers;
+            Assert.AreEqual(NullIfEmpty(accessions.GetInChiKey()), actual.InChiKey, message);
+            Assert.AreEqual(NullIfEmpty(accessions.GetCAS()), actual.Cas, message);
+            Assert.AreEqual(NullIfEmpty(accessions.GetHMDB()), actual.Hmdb, message);
+            Assert.AreEqual(NullIfEmpty(accessions.GetInChI()), actual.InChi, message);
+            Assert.AreEqual(NullIfEmpty(accessions.GetSMILES()), actual.Smiles, message);
+            Assert.AreEqual(NullIfEmpty(accessions.GetKEGG()), actual.Kegg, message);
+        }
+
+        private static string NullIfEmpty(string value)
+        {
+            return string.IsNullOrEmpty(value) ? null : value;
         }
 
         private MemoryStream ReadZipEntry(string zipPath, string entryName)

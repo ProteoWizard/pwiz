@@ -79,6 +79,17 @@ namespace pwiz.SkylineAlgorithms.Formats.Skyd
         public IReadOnlyList<LegacyTextId> LegacyTextIds { get; private set; }
 
         /// <summary>
+        /// What each group's <see cref="ChromGroupHeader.TextIdIndex"/> refers to, the same way
+        /// for every version: from <see cref="GroupIds"/>, or before it <see cref="LegacyTextIds"/>.
+        /// </summary>
+        public IReadOnlyList<SkydGroupId> GetGroupIds()
+        {
+            return GroupIds != null
+                ? SkydGroupId.FromProto(GroupIds)
+                : LegacyTextIds.Select(SkydGroupId.FromLegacyTextId).ToArray();
+        }
+
+        /// <summary>
         /// Bytes of chromatogram data at the start of the file, before the structures.
         /// </summary>
         public long DataLength

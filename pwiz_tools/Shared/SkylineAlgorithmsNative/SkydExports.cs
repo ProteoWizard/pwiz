@@ -21,7 +21,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using Google.Protobuf;
 using pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.SkylineAlgorithmsNative
@@ -86,7 +85,7 @@ namespace pwiz.SkylineAlgorithmsNative
                     FileCount = file.Files.Count,
                     GroupCount = file.GroupHeaders.Length,
                     TransitionCount = file.Transitions.Length,
-                    LegacyTextIdCount = file.LegacyTextIds.Count,
+                    GroupIdCount = NativeCall.FromHandle<SkydHandle>(skyd).GroupIds.Length,
                     DataLength = file.DataLength,
                 };
                 return NativeStatus.OK;
@@ -152,37 +151,44 @@ namespace pwiz.SkylineAlgorithmsNative
             });
         }
 
-        [UnmanagedCallersOnly(EntryPoint = "skyline_skyd_get_group_ids_proto")]
-        public static int GetGroupIdsProto(void* skyd, byte** bytes, int* length, NativeError** error)
+        [UnmanagedCallersOnly(EntryPoint = "skyline_skyd_get_group_ids")]
+        public static int GetGroupIds(void* skyd, int start, int count, NativeChromGroupId* groupIds,
+            NativeError** error)
         {
             return NativeCall.Run(error, () =>
             {
                 var handle = NativeCall.FromHandle<SkydHandle>(skyd);
-                NativeCall.CheckNotNull(bytes, @"bytes");
-                NativeCall.CheckNotNull(length, @"length");
-                if (handle.GroupIdsProto == null)
+                NativeCall.CheckRange(start, count, handle.GroupIds.Length);
+                if (count > 0)
                 {
-                    *bytes = null;
-                    *length = 0;
-                    return NativeStatus.NO_VALUE;
+                    NativeCall.CheckNotNull(groupIds, @"group_ids");
                 }
-                *bytes = handle.GroupIdsProto.Pointer;
-                *length = handle.GroupIdsProto.Length;
+                for (int i = 0; i < count; i++)
+                {
+                    groupIds[i] = handle.GroupIds[start + i];
+                }
                 return NativeStatus.OK;
             });
         }
 
-        [UnmanagedCallersOnly(EntryPoint = "skyline_skyd_get_legacy_text_id")]
-        public static int GetLegacyTextId(void* skyd, int index, byte** text, int* isQcTrace, NativeError** error)
+        [UnmanagedCallersOnly(EntryPoint = "skyline_skyd_get_spectrum_filter")]
+        public static int GetSpectrumFilter(void* skyd, int groupIdIndex, int start, int count,
+            NativeSpectrumFilterPredicate* predicates, NativeError** error)
         {
             return NativeCall.Run(error, () =>
             {
                 var handle = NativeCall.FromHandle<SkydHandle>(skyd);
-                NativeCall.CheckRange(index, 1, handle.LegacyTextIds.Length);
-                NativeCall.CheckNotNull(text, @"text");
-                NativeCall.CheckNotNull(isQcTrace, @"is_qc_trace");
-                *text = (byte*) handle.LegacyTextIds[index];
-                *isQcTrace = handle.File.LegacyTextIds[index].IsQcTrace ? 1 : 0;
+                NativeCall.CheckRange(groupIdIndex, 1, handle.GroupIds.Length);
+                var filter = handle.SpectrumFilters[groupIdIndex];
+                NativeCall.CheckRange(start, count, filter.Length);
+                if (count > 0)
+                {
+                    NativeCall.CheckNotNull(predicates, @"predicates");
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    predicates[i] = filter[start + i];
+                }
                 return NativeStatus.OK;
             });
         }
@@ -274,6 +280,19 @@ namespace pwiz.SkylineAlgorithmsNative
                 NativeCall.CheckRange(index, 1, handle.Chromatograms.Length);
                 NativeCall.CheckNotNull(chromatogram, @"chromatogram");
                 *chromatogram = handle.Chromatograms[index];
+                return NativeStatus.OK;
+            });
+        }
+
+        [UnmanagedCallersOnly(EntryPoint = "skyline_chromatograms_interpolate")]
+        public static int InterpolateChromatograms(void* chromatograms, void** interpolated, NativeError** error)
+        {
+            return NativeCall.Run(error, () =>
+            {
+                var handle = NativeCall.FromHandle<ChromatogramsHandle>(chromatograms);
+                NativeCall.CheckNotNull(interpolated, @"interpolated");
+                *interpolated = null;
+                *interpolated = NativeCall.ToHandle(new ChromatogramsHandle(handle.Group.Interpolate()));
                 return NativeStatus.OK;
             });
         }
@@ -410,18 +429,6 @@ namespace pwiz.SkylineAlgorithmsNative
             }
         }
 
-        private sealed class NativeBytes
-        {
-            public NativeBytes(byte* pointer, int length)
-            {
-                Pointer = pointer;
-                Length = length;
-            }
-
-            public byte* Pointer { get; }
-            public int Length { get; }
-        }
-
         /// <summary>
         /// An open .skyd file: what was read, the stream for reading more, and the native copies
         /// of what the caller is given pointers to, valid until skyline_skyd_close.
@@ -437,9 +444,9 @@ namespace pwiz.SkylineAlgorithmsNative
                 Files = file.Files.Select(cachedFile => new NativeCachedFile
                 {
                     FilePath = _memory.Text(cachedFile.FilePath),
-                    ModifiedTime = cachedFile.ModifiedTime,
-                    RunStartTime = cachedFile.RunStartTime,
-                    ImportTime = cachedFile.ImportTime,
+                    ModifiedTime = ToUnixMilliseconds(cachedFile.ModifiedTime),
+                    RunStartTime = ToUnixMilliseconds(cachedFile.RunStartTime),
+                    ImportTime = ToUnixMilliseconds(cachedFile.ImportTime),
                     Flags = (int) cachedFile.Flags,
                     MaxRetentionTime = cachedFile.MaxRetentionTime,
                     MaxIntensity = cachedFile.MaxIntensity,
@@ -448,20 +455,65 @@ namespace pwiz.SkylineAlgorithmsNative
                     SerialNumber = _memory.Text(cachedFile.SerialNumber),
                     InstrumentInfo = _memory.Text(cachedFile.InstrumentInfo),
                 }).ToArray();
-                LegacyTextIds = file.LegacyTextIds.Select(textId => (IntPtr) _memory.Text(textId.Text)).ToArray();
-                if (file.GroupIds != null)
-                {
-                    var bytes = file.GroupIds.ToByteArray();
-                    GroupIdsProto = new NativeBytes(_memory.Copy(bytes), bytes.Length);
-                }
+                var groupIds = file.GetGroupIds();
+                GroupIds = groupIds.Select(ToNative).ToArray();
+                SpectrumFilters = groupIds.Select(groupId => groupId.SpectrumFilter
+                    .SelectMany((clause, clauseIndex) => clause.Select(predicate => new NativeSpectrumFilterPredicate
+                    {
+                        Clause = clauseIndex,
+                        PropertyPath = _memory.Text(predicate.PropertyPath),
+                        Operation = _memory.Text(predicate.Operation),
+                        Operand = _memory.Text(predicate.Operand ?? string.Empty),
+                    })).ToArray()).ToArray();
             }
 
             public SkydFile File { get; }
             public Stream Stream { get; }
             public NativeCachedFile[] Files { get; }
-            /// <summary>Pointers to UTF-8 text</summary>
-            public IntPtr[] LegacyTextIds { get; }
-            public NativeBytes GroupIdsProto { get; }
+            public NativeChromGroupId[] GroupIds { get; }
+            /// <summary>The predicates of each group id's spectrum filter</summary>
+            public NativeSpectrumFilterPredicate[][] SpectrumFilters { get; }
+
+            private NativeChromGroupId ToNative(SkydGroupId groupId)
+            {
+                var target = groupId.Target;
+                return new NativeChromGroupId
+                {
+                    HasTarget = target != null ? 1 : 0,
+                    ModifiedPeptideSequence = _memory.Text(target?.ModifiedPeptideSequence),
+                    Name = _memory.Text(target?.Name),
+                    Formula = _memory.Text(target?.Formula),
+                    MonoMass = target?.MonoMass ?? double.NaN,
+                    AverageMass = target?.AverageMass ?? double.NaN,
+                    InChiKey = _memory.Text(target?.InChiKey),
+                    Cas = _memory.Text(target?.Cas),
+                    Hmdb = _memory.Text(target?.Hmdb),
+                    InChi = _memory.Text(target?.InChi),
+                    Smiles = _memory.Text(target?.Smiles),
+                    Kegg = _memory.Text(target?.Kegg),
+                    QcTraceName = _memory.Text(groupId.QcTraceName),
+                    QcTraceTypeWithUnits = _memory.Text(groupId.QcTraceTypeWithUnits),
+                    SpectrumFilterClauseCount = groupId.SpectrumFilter.Count,
+                    SpectrumFilterPredicateCount = groupId.SpectrumFilter.Sum(clause => clause.Count),
+                };
+            }
+
+            /// <summary>
+            /// A time stored as .NET DateTime.ToBinary, as milliseconds since 1970 UTC; 0 stays 0 (unknown).
+            /// </summary>
+            private static long ToUnixMilliseconds(long dateTimeBinary)
+            {
+                if (dateTimeBinary == 0)
+                {
+                    return 0;
+                }
+                var time = DateTime.FromBinary(dateTimeBinary);
+                if (time.Kind != DateTimeKind.Utc)
+                {
+                    time = time.ToUniversalTime();
+                }
+                return (long) (time - DateTime.UnixEpoch).TotalMilliseconds;
+            }
 
             public void Dispose()
             {
@@ -478,6 +530,7 @@ namespace pwiz.SkylineAlgorithmsNative
 
             public ChromatogramsHandle(SkydChromatogramGroup group)
             {
+                Group = group;
                 // Chromatograms without raw times share one array of times: copy it once
                 var times = new Dictionary<float[], IntPtr>(ReferenceEqualityComparer.Instance);
                 float* CopyTimes(float[] values)
@@ -512,6 +565,7 @@ namespace pwiz.SkylineAlgorithmsNative
                 };
             }
 
+            public SkydChromatogramGroup Group { get; }
             public NativeChromatogram[] Chromatograms { get; }
             public NativeChromatogramsInfo Info { get; }
 
@@ -531,8 +585,40 @@ namespace pwiz.SkylineAlgorithmsNative
         public int FileCount;
         public int GroupCount;
         public int TransitionCount;
-        public int LegacyTextIdCount;
+        public int GroupIdCount;
         public long DataLength;
+    }
+
+    /// <summary>skyline_chrom_group_id: strings belong to the skyline_skyd</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct NativeChromGroupId
+    {
+        public int HasTarget;
+        public byte* ModifiedPeptideSequence;
+        public byte* Name;
+        public byte* Formula;
+        public double MonoMass;
+        public double AverageMass;
+        public byte* InChiKey;
+        public byte* Cas;
+        public byte* Hmdb;
+        public byte* InChi;
+        public byte* Smiles;
+        public byte* Kegg;
+        public byte* QcTraceName;
+        public byte* QcTraceTypeWithUnits;
+        public int SpectrumFilterClauseCount;
+        public int SpectrumFilterPredicateCount;
+    }
+
+    /// <summary>skyline_spectrum_filter_predicate: strings belong to the skyline_skyd</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public unsafe struct NativeSpectrumFilterPredicate
+    {
+        public int Clause;
+        public byte* PropertyPath;
+        public byte* Operation;
+        public byte* Operand;
     }
 
     /// <summary>skyline_cached_file: strings belong to the skyline_skyd</summary>
@@ -552,7 +638,11 @@ namespace pwiz.SkylineAlgorithmsNative
         public byte* InstrumentInfo;
     }
 
-    /// <summary>skyline_chrom_group_header: <see cref="ChromGroupHeader"/>, field for field</summary>
+    /// <summary>
+    /// skyline_chrom_group_header: <see cref="ChromGroupHeader"/>, field for field, except that the
+    /// uncompressed size is computed where the file did not store it and a time range that is
+    /// not one is unknown.
+    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct NativeChromGroupHeader
     {
@@ -578,19 +668,28 @@ namespace pwiz.SkylineAlgorithmsNative
 
         public static NativeChromGroupHeader FromHeader(ChromGroupHeader header)
         {
+            int uncompressedSize = header.UncompressedSize;
+            if (uncompressedSize < 0 && (header.Flags & ChromGroupHeader.FlagValues.raw_chromatograms) == 0)
+            {
+                // Before version 11, which did not store it
+                uncompressedSize = SkydChromatogramGroup.GetArraysByteCount(header.NumPoints, header.NumTransitions,
+                    header.Flags);
+            }
+            // As Skyline treats them: versions 5 to 10 store 0 for both
+            bool knownTimes = header.StartTime >= 0 && header.StartTime < header.EndTime;
             return new NativeChromGroupHeader
             {
                 Precursor = header.Precursor,
                 LocationPoints = header.LocationPoints,
-                UncompressedSize = header.UncompressedSize,
+                UncompressedSize = uncompressedSize,
                 StartTransitionIndex = header.StartTransitionIndex,
                 TextIdIndex = header.TextIdIndex,
                 StartPeakIndex = header.StartPeakIndex,
                 StartScoreIndex = header.StartScoreIndex,
                 NumPoints = header.NumPoints,
                 CompressedSize = header.CompressedSize,
-                StartTime = header.StartTime,
-                EndTime = header.EndTime,
+                StartTime = knownTimes ? header.StartTime : -1,
+                EndTime = knownTimes ? header.EndTime : -1,
                 CollisionalCrossSection = header.CollisionalCrossSection,
                 NumTransitions = header.NumTransitions,
                 Flags = (ushort) header.Flags,

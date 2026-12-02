@@ -16,6 +16,8 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>17</maven.compiler.release>
     <jna.version>5.18.1</jna.version>
+    <!-- The test needs the native library, which only the published jar has: Publish-SkylineAlgorithmsJar.ps1 runs it -->
+    <skipTests>true</skipTests>
   </properties>
 
   <dependencies>
@@ -28,6 +30,7 @@
 
   <build>
     <sourceDirectory>src</sourceDirectory>
+    <testSourceDirectory>test</testSourceDirectory>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
