@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The JSON-RPC client for a running Skyline, published as the ProteoWizard.Skyline.JsonToolClient
+       package for external tools. The sources stay in SkylineTool, where Skyline's JsonToolServer
+       compiles the same contract; this project only links them. It has none of SkylineTool's legacy
+       BinaryFormatter IPC, so a tool that uses it takes no dependency on the deprecated
+       System.Runtime.Serialization.Formatters package.
+
+       netstandard2.0 is for tools still on .NET Framework 4.7.2, which get System.Text.Json from
+       the package; .NET 10 has it built in. The .NET 10 target is Windows-only, like Skyline: the
+       client talks to it over a message-mode named pipe, which only Windows has. -->
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net10.0-windows</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>SkylineTool</RootNamespace>
+    <AssemblyName>ProteoWizard.Skyline.JsonToolClient</AssemblyName>
+    <PackageId>ProteoWizard.Skyline.JsonToolClient</PackageId>
+    <Description>Client for the JSON-RPC service of a running Skyline (skyline.ms), for external tools that read and change the open Skyline document.</Description>
+    <PackageTags>Skyline;proteomics;mass-spectrometry;external-tool;json-rpc</PackageTags>
+  </PropertyGroup>
+
+  <Import Project="..\ProteoWizardNuGet.props" />
+
+  <ItemGroup>
+    <Compile Include="..\..\..\SkylineTool\IJsonToolService.cs" Link="IJsonToolService.cs" />
+    <Compile Include="..\..\..\SkylineTool\JsonToolConstants.cs" Link="JsonToolConstants.cs" />
+    <Compile Include="..\..\..\SkylineTool\JsonToolModels.cs" Link="JsonToolModels.cs" />
+    <Compile Include="..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

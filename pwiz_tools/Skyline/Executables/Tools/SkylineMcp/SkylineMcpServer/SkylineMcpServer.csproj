@@ -25,13 +25,8 @@
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" Version="0.8.0-preview.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Include="..\..\..\..\SkylineTool\IJsonToolService.cs" Link="IJsonToolService.cs" />
-    <Compile Include="..\..\..\..\SkylineTool\JsonToolConstants.cs" Link="JsonToolConstants.cs" />
-    <Compile Include="..\..\..\..\SkylineTool\JsonToolModels.cs" Link="JsonToolModels.cs" />
-    <Compile Include="..\..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
+    <!-- From the local feed (..\..\NuGet.config): "*" is the package built from this commit -->
+    <PackageReference Include="ProteoWizard.Skyline.JsonToolClient" Version="*" />
   </ItemGroup>
 
   <ItemGroup>
