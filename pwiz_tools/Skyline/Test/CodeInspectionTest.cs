@@ -701,7 +701,7 @@ namespace pwiz.SkylineTest
                 // {type, expected # of methods with DllImport attribute}
                 { typeof(Advapi32), 3 },
                 { typeof(Gdi32), 9 },
-                { typeof(Kernel32), 10 },
+                { typeof(Kernel32), 11 },
                 { typeof(Shell32), 1 },
                 { typeof(Shlwapi), 1 },
                 { typeof(User32), 50 },

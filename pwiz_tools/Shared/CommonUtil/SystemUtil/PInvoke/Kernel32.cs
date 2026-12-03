@@ -21,6 +21,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using JetBrains.Annotations;
+using Microsoft.Win32.SafeHandles;
 using pwiz.Common.CommonResources;
 
 namespace pwiz.Common.SystemUtil.PInvoke
@@ -94,6 +95,65 @@ namespace pwiz.Common.SystemUtil.PInvoke
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(int dwProcessId);
+
+        #region Page cache sharing
+
+        /// <summary>
+        /// Returns true when pages the operating system caches for a read through this file's handle can be
+        /// used by other handles on the same file. They can for a local file, and for a network file over
+        /// SMB 2 or later to a server that offers leasing. Without a lease, the client caches a network
+        /// file only under an oplock, which a second open with different sharing breaks, and from then on
+        /// every read on every handle goes to the server. A file whose protocol cannot be read is treated
+        /// as sharing its cache.
+        /// </summary>
+        public static bool SharesPageCache(FileStream stream)
+        {
+            // A local file has no remote protocol
+            if (!TryGetRemoteProtocol(stream.SafeFileHandle, out var protocol, out var majorVersion,
+                    out var smb2ServerCapabilities))
+                return true;
+            return protocol == WNNC_NET_SMB && majorVersion >= 2 &&
+                   (smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
+        }
+
+        // The network provider type of an SMB connection
+        private const uint WNNC_NET_SMB = 0x00020000;
+        // Server capability flag: the SMB 2+ server offers leasing
+        private const uint SMB2_GLOBAL_CAP_LEASING = 0x2;
+
+        // FILE_REMOTE_PROTOCOL_INFO and the offsets of the fields read from it
+        private const int FILE_REMOTE_PROTOCOL_INFO_CLASS = 13;
+        private const int FILE_REMOTE_PROTOCOL_INFO_SIZE = 116;
+        private const int PROTOCOL_OFFSET = 4;
+        private const int PROTOCOL_MAJOR_VERSION_OFFSET = 8;
+        private const int SMB2_SERVER_CAPABILITIES_OFFSET = 52;
+
+        /// <summary>
+        /// Gets the network protocol behind an open file: the network provider type, the protocol's major
+        /// version, and for SMB 2 and later the server's capability flags. Returns false for a local file,
+        /// which has no remote protocol, or when the information cannot be read.
+        /// </summary>
+        private static bool TryGetRemoteProtocol(SafeFileHandle file, out uint protocol, out ushort majorVersion,
+            out uint smb2ServerCapabilities)
+        {
+            protocol = 0;
+            majorVersion = 0;
+            smb2ServerCapabilities = 0;
+            var info = new byte[FILE_REMOTE_PROTOCOL_INFO_SIZE];
+            if (!GetFileInformationByHandleEx(file, FILE_REMOTE_PROTOCOL_INFO_CLASS, info, info.Length))
+                return false;
+            protocol = BitConverter.ToUInt32(info, PROTOCOL_OFFSET);
+            majorVersion = BitConverter.ToUInt16(info, PROTOCOL_MAJOR_VERSION_OFFSET);
+            smb2ServerCapabilities = BitConverter.ToUInt32(info, SMB2_SERVER_CAPABILITIES_OFFSET);
+            return true;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetFileInformationByHandleEx(SafeFileHandle hFile, int fileInformationClass,
+            byte[] lpFileInformation, int dwBufferSize);
+
+        #endregion
 
         #region Exit Code Formatting
 

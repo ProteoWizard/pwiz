@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 
 namespace pwiz.Skyline.Model.Results
@@ -33,7 +34,8 @@ namespace pwiz.Skyline.Model.Results
     /// system's file cache. Vendor readers often touch a file in an order that makes a hard drive seek for
     /// nearly every spectrum, while a sequential read runs at the drive's full speed. The bytes read are
     /// discarded; only the cache is affected. Network paths are read the same way, since a scattered read
-    /// over a network costs a round trip per request.
+    /// over a network costs a round trip per request, but only from a server that offers SMB leasing:
+    /// without it, the reader gets none of the prefetched pages and each byte crosses the network twice.
     ///
     /// Only files a vendor format is known to keep its spectra in are read, found by name (see
     /// <see cref="GetPrefetchFilePaths"/>). Of those, the largest is read along with any other at least a
@@ -380,6 +382,12 @@ namespace pwiz.Skyline.Model.Results
                 {
                     stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                         FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+                    // Pages the reader cannot get from the cache would only cross the network twice
+                    if (!Kernel32.SharesPageCache(stream))
+                    {
+                        stream.Dispose();
+                        return null;
+                    }
                     return new PrefetchFile(stream, stream.Length);
                 }
                 catch (Exception)
