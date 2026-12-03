@@ -87,7 +87,7 @@ namespace Pwiz.SeeMS
             // ReSharper disable once EmptyGeneralCatchClause
             try { File.WriteAllText(LogFilePath, string.Empty); } catch { }
             Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "seems-sharp starting; args=[{0}]; pid={1}; cwd={2}",
+                "seems starting; args=[{0}]; pid={1}; cwd={2}",
                 string.Join(", ", args ?? Array.Empty<string>()),
                 Environment.ProcessId,
                 Environment.CurrentDirectory));
@@ -132,11 +132,11 @@ namespace Pwiz.SeeMS
             }
 		}
 
-	    /// <summary>Path of the rolling exception log seems-sharp writes to. Lives next to the
+	    /// <summary>Path of the rolling exception log seems writes to. Lives next to the
 	    /// .exe so it's discoverable from any working directory.</summary>
 	    public static string LogFilePath { get; } = Path.Combine(
 	        Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? ".",
-	        "seems-sharp.log");
+	        "seems.log");
 
 	    private static readonly object s_logLock = new();
 
