@@ -280,7 +280,10 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public int ProteinBonusLevel { get; set; } = PROTEIN_BONUS_DEFAULT_LEVEL;
 
-        /// <summary>True when the command line gave <c>--protein-bonus</c>.</summary>
+        /// <summary>
+        /// True when the command line gave <c>--protein-bonus</c>, which implies <see cref="ProteinBoost.bonus"/>
+        /// unless <c>--protein-boost</c> was also given; the resolution's default does not replace it.
+        /// </summary>
         public bool ProteinBonusLevelGiven { get; set; }
 
         /// <summary>
@@ -683,7 +686,7 @@ namespace pwiz.Osprey.Core
             var defaults = ResolutionDefaults.For(mode);
             if (!FdrClassifierGiven)
                 FdrClassifier = defaults.FdrClassifier;
-            if (!ProteinBoostGiven)
+            if (!ProteinBoostGiven && !ProteinBonusLevelGiven)
                 ProteinBoost = defaults.ProteinBoost;
             Scoring = OspreyEnvironment.OverrideScoringSettings(defaults.Scoring);
             RtCalibration.MinRtTolerance = OspreyEnvironment.MinRtTolerance ?? defaults.MinRtTolerance;

@@ -586,7 +586,7 @@ For one run:
    0.005 per step, so w runs from 0.005 to 0.05 and defaults to 0.03. The scale keeps users inside the
    range the weight was measured over and leaves the weight itself an implementation detail;
    `OSPREY_PROTEIN_BONUS_WEIGHT` replaces the mapped weight for development, and giving both is a
-   startup error.
+   startup error. Given alone, `--protein-bonus` implies `--protein-boost bonus`.
 4. **The bonus applies only at or above the threshold**, the lowest score in S: it reorders candidates
    already near the run's confident set and cannot carry a row up from far below it. An empty S adds
    nothing (the threshold is then `double.MaxValue`, finite so the model file can hold it).
@@ -604,8 +604,8 @@ training.
 `RunModelScorer` adds the same `ProteinBonus.Add` to every rescored row, so an unmoved row scores bit
 for bit as it did and the transfer classifies it unchanged. Both settings are in the FDR validity keys
 (`;proteinbonus=..;proteinbonussetq=..`, the weight rather than the level, so a level and the
-variable giving the same weight share a key), and giving `--protein-bonus` or either variable without
-`--protein-boost bonus` is a startup error. The search output records the level, the weight and the
+variable giving the same weight share a key). Giving `--protein-bonus` with an explicit
+`--protein-boost best` or `off`, or either variable without `bonus`, is a startup error. The search output records the level, the weight and the
 set q (`level=6;weight=0.03;set_q=0.05`; no level when the variable gave the weight).
 
 **Measured** (SEA-AD, protein-shuffled split-sized entrapment, kept at true FDP 1%): at 82 files the

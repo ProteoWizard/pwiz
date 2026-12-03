@@ -262,6 +262,23 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(8, bonus8.ProteinBonusLevel);
             Assert.IsTrue(bonus8.ProteinBonusLevelGiven);
             Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonus8));
+            // Given alone, --protein-bonus implies bonus, which the resolution's default does not replace;
+            // an explicit --protein-boost stands in either order, and Program refuses best or off at startup.
+            var bonusAlone = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            Assert.AreEqual(ProteinBoost.bonus, bonusAlone.ProteinBoost);
+            Assert.IsFalse(bonusAlone.ProteinBoostGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonusAlone));
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, unitArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8).ProteinBoost);
+            var bestThenBonus = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"best", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            var bonusThenOff = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg);
+            Assert.AreEqual(ProteinBoost.best, bestThenBonus.ProteinBoost);
+            Assert.AreEqual(ProteinBoost.off, bonusThenOff.ProteinBoost);
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bestThenBonus),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.best.ToString()));
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonusThenOff),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.off.ToString()));
+            Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonusAlone));
             Assert.AreEqual(1, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 1).ProteinBonusLevel);
             Assert.AreEqual(10, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 10).ProteinBonusLevel);
             foreach (string bad in new[] { @"0", @"11", @"0.03", @"high" })

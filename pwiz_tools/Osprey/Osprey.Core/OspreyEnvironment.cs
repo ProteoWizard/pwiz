@@ -1454,10 +1454,12 @@ namespace pwiz.Osprey.Core
             string argText = OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.bonus.ToString());
             if (!config.ProteinBonus)
             {
+                // Given alone, --protein-bonus implies bonus, so this is an explicit --protein-boost best or off.
                 if (config.ProteinBonusLevelGiven)
                 {
-                    return string.Format(@"{0} sets the bonus {1} adds and can be given only with {1}.",
-                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS), argText);
+                    return string.Format(@"{0} is valid only with {1}, not {2}.",
+                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS), argText,
+                        OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, config.ProteinBoost.ToString()));
                 }
                 var setVar = ENV_PROTEIN_BONUS_WEIGHT.IsSet ? ENV_PROTEIN_BONUS_WEIGHT
                     : ENV_PROTEIN_BONUS_SET_Q.IsSet ? ENV_PROTEIN_BONUS_SET_Q : null;

@@ -488,7 +488,8 @@ namespace pwiz.Osprey
 
         // How strongly --protein-boost bonus boosts: 1-10, mapped linearly onto the bonus weight
         // (OspreyConfig.PROTEIN_BONUS_WEIGHT_PER_LEVEL per step), so a user stays inside the range
-        // the weight was measured over. Given without bonus, the run refuses at startup
+        // the weight was measured over. Given alone, it implies --protein-boost bonus; given with an
+        // explicit --protein-boost best or off, the run refuses at startup
         // (OspreyEnvironment.ValidateProteinBonusSettings), not here: the order of the two is free.
         public static readonly OspreyArgument ARG_PROTEIN_BONUS = new OspreyArgument(OspreyArgNames.PROTEIN_BONUS,
             () => string.Format(@"<{0}-{1}>", OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, OspreyConfig.PROTEIN_BONUS_MAX_LEVEL),
@@ -503,6 +504,8 @@ namespace pwiz.Osprey
                 }
                 c._config.ProteinBonusLevel = level;
                 c._config.ProteinBonusLevelGiven = true;
+                if (!c._config.ProteinBoostGiven)
+                    c._config.ProteinBoost = ProteinBoost.bonus;
             })
             {
                 Scope = OspreyPropertyScope.search, PropertyType = ArgumentPropertyType.integer,

@@ -216,7 +216,7 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(@";proteinbonus=0.005;proteinbonussetq=0.05", OspreyEnvironment.ProteinBonusValidityKeySuffix(bonusMin));
                 Assert.AreEqual(@"level=10;weight=0.05;set_q=0.05", OspreyEnvironment.ProteinBonusMetadata(bonusMax));
                 Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonusMax));
-                // Given without bonus, it would do nothing: refused, like the developer switches.
+                // Given with an explicit best or off, it would do nothing: refused, like the developer switches.
                 var bestWithLevel = new OspreyConfig { ProteinBoost = ProteinBoost.best, ProteinBonusLevelGiven = true };
                 StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bestWithLevel), OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS));
 
