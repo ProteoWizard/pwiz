@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="5dab5b03-4b2d-46ff-8c6e-13e50b4dd7f2" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
   <name>Osprey - Publish signed release</name>
-  <description>On click: packages the chosen commit of Osprey (win-x64 and linux-x64 ZIPs, the Setup.exe) with the Windows files signed by the KeyLocker certificate, tests the installer, and keeps the packages as this build's artifacts. A default-branch build is tagged osprey-&lt;version&gt; and kept. Each release uses 3 KeyLocker signatures (Osprey.exe, the uninstaller, the Setup.exe).</description>
+  <description>On click: packages the chosen commit of Osprey (win-x64 and linux-x64 ZIPs, the Setup.exe) with the Windows files signed by the KeyLocker certificate, tests the installer, and keeps the packages as this build's artifacts. A default-branch build is tagged osprey-&lt;version&gt;-&lt;commit&gt; and kept. Each release uses 3 KeyLocker signatures (Osprey.exe, the uninstaller, the Setup.exe).</description>
   <settings>
     <options>
       <option name="buildNumberPattern" value="%build.counter% (%system.build.vcs.number%)" />
@@ -56,13 +56,16 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\Installer\Test-O
           <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
         </conditions>
         <parameters>
-          <param name="script.content"><![CDATA[REM osprey-<version>, from the Setup.exe's name: Osprey-Setup-<version>.exe
+          <param name="script.content"><![CDATA[REM osprey-<version>-<commit>: the version from the Setup.exe's name (Osprey-Setup-<version>.exe)
+REM and the commit as Osprey.exe --version shows it. The version is the commit's date, so two
+REM releases on one day share it; the commit tells them apart.
 for %%%%f in (pwiz_tools\Osprey\dist\Osprey-Setup-*.exe) do set SETUP_NAME=%%%%~nf
 if not defined SETUP_NAME (
     echo ##teamcity[buildProblem description='No Osprey-Setup-*.exe to tag the release with']
     exit /b 1
 )
-echo ##teamcity[addBuildTag 'osprey-%%SETUP_NAME:Osprey-Setup-=%%']]]></param>
+set COMMIT=%build.vcs.number%
+echo ##teamcity[addBuildTag 'osprey-%%SETUP_NAME:Osprey-Setup-=%%-%%COMMIT:~0,10%%']]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>

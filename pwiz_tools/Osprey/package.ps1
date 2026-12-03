@@ -105,6 +105,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# OSPREYDEV_SIGN=1 used to turn signing on; honoring it silently as "unsigned" would ship
+# unsigned packages to whoever still sets it
+if ($env:OSPREYDEV_SIGN -and -not $Sign) {
+    Write-Error "OSPREYDEV_SIGN no longer turns signing on: pass -Sign -SignKeyAlias <alias> -SignCertFile <crt>, or clear OSPREYDEV_SIGN"
+    exit 2
+}
 if ($Sign -and -not ($SignKeyAlias -and $SignCertFile)) {
     Write-Error "-Sign needs -SignKeyAlias and -SignCertFile"
     exit 2

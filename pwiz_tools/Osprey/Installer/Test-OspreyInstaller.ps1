@@ -66,70 +66,77 @@ if (Test-Path $uninstallKey) {
 
 $installDir = Join-Path ([System.IO.Path]::GetTempPath()) "osprey-installer-test-$([guid]::NewGuid().ToString('N'))"
 $log = "$installDir.log"
-Write-Host "Installing $(Split-Path -Leaf $Setup) into $installDir"
-$p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
-    '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/INSTALLTYPE=versioned',
-    ('/DIR="' + $installDir + '"'), '/TASKS=""', ('/LOG="' + $log + '"'))
-if ($p.ExitCode -ne 0) {
-    Write-BuildProblem "The installer exited with code $($p.ExitCode); see $log"
-}
-
 $problems = [System.Collections.Generic.List[string]]::new()
+# Everything from the install on is inside the try, so a failed or partial install is still
+# uninstalled: on the persistent signing agent it would otherwise block every later run of
+# the same version
 try {
-    if (-not (Test-Path $uninstallKey)) {
-        $problems.Add("The installer succeeded but registered no uninstall entry $uninstallKey")
+    Write-Host "Installing $(Split-Path -Leaf $Setup) into $installDir"
+    $p = Start-Process -FilePath $Setup -Wait -PassThru -ArgumentList @(
+        '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/INSTALLTYPE=versioned',
+        ('/DIR="' + $installDir + '"'), '/TASKS=""', ('/LOG="' + $log + '"'))
+    if ($p.ExitCode -ne 0) {
+        $problems.Add("The installer exited with code $($p.ExitCode); see $log")
     }
-
-    # Files
-    $required = @('Osprey.exe', 'LICENSE', 'README.md', 'Documentation\CommandLine.html', 'Documentation\Osprey-workflow.html')
-    foreach ($file in $required) {
-        if (-not (Test-Path (Join-Path $installDir $file))) { $problems.Add("Missing from the install: $file") }
-    }
-    if ($ExpectVendorEulas -and -not (Get-ChildItem $installDir -Filter 'EULA.*.txt')) {
-        $problems.Add('The install carries no vendor EULAs (EULA.*.txt)')
-    }
-
-    # The installed program runs and is the installer's version
-    $exe = Join-Path $installDir 'Osprey.exe'
-    if (Test-Path $exe) {
-        $output = (& $exe --version 2>&1 | Out-String).Trim()
-        Write-Host "Osprey.exe --version: $output"
-        if ($LASTEXITCODE -ne 0) {
-            $problems.Add("Osprey.exe --version exited with code $LASTEXITCODE")
-        } elseif ($output -notmatch [regex]::Escape($version)) {
-            $problems.Add("Osprey.exe --version reported '$output', not version $version")
+    else {
+        if (-not (Test-Path $uninstallKey)) {
+            $problems.Add("The installer succeeded but registered no uninstall entry $uninstallKey")
         }
-    }
 
-    # Signatures: valid, by the release certificate, and timestamped
-    if ($SignCertFile) {
-        # The constructor, not X509CertificateLoader: that needs .NET 9, and PowerShell 7.4 runs on .NET 8
-        $expected = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
-        $uninstaller = if (Test-Path $uninstallKey) { (Get-ItemProperty $uninstallKey).UninstallString.Trim('"') } else { $null }
-        foreach ($file in @($exe, $uninstaller, $Setup)) {
-            if (-not $file -or -not (Test-Path -LiteralPath $file)) { continue }
-            $signature = Get-AuthenticodeSignature -LiteralPath $file
-            $leaf = Split-Path -Leaf $file
-            if ($signature.Status -ne 'Valid') {
-                $problems.Add("${leaf}: signature status $($signature.Status)")
-            } elseif ($signature.SignerCertificate.Thumbprint -ne $expected) {
-                $problems.Add("${leaf}: signed by certificate $($signature.SignerCertificate.Thumbprint), not $expected")
-            } elseif (-not $signature.TimeStamperCertificate) {
-                $problems.Add("${leaf}: signed but not timestamped")
-            } else {
-                Write-Host "Verified ${leaf}: signed by $($signature.SignerCertificate.Subject.Split(',')[0]), timestamped"
+        # Files
+        $required = @('Osprey.exe', 'LICENSE', 'README.md', 'Documentation\CommandLine.html', 'Documentation\Osprey-workflow.html')
+        foreach ($file in $required) {
+            if (-not (Test-Path (Join-Path $installDir $file))) { $problems.Add("Missing from the install: $file") }
+        }
+        if ($ExpectVendorEulas -and -not (Get-ChildItem $installDir -Filter 'EULA.*.txt')) {
+            $problems.Add('The install carries no vendor EULAs (EULA.*.txt)')
+        }
+
+        # The installed program runs and is the installer's version
+        $exe = Join-Path $installDir 'Osprey.exe'
+        if (Test-Path $exe) {
+            $output = (& $exe --version 2>&1 | Out-String).Trim()
+            Write-Host "Osprey.exe --version: $output"
+            if ($LASTEXITCODE -ne 0) {
+                $problems.Add("Osprey.exe --version exited with code $LASTEXITCODE")
+            } elseif ($output -notmatch [regex]::Escape($version)) {
+                $problems.Add("Osprey.exe --version reported '$output', not version $version")
+            }
+        }
+
+        # Signatures: valid, by the release certificate, and timestamped
+        if ($SignCertFile) {
+            # The constructor, not X509CertificateLoader: that needs .NET 9, and PowerShell 7.4 runs on .NET 8
+            $expected = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
+            $uninstaller = if (Test-Path $uninstallKey) { (Get-ItemProperty $uninstallKey).UninstallString.Trim('"') } else { $null }
+            foreach ($file in @($exe, $uninstaller, $Setup)) {
+                if (-not $file -or -not (Test-Path -LiteralPath $file)) { continue }
+                $signature = Get-AuthenticodeSignature -LiteralPath $file
+                $leaf = Split-Path -Leaf $file
+                if ($signature.Status -ne 'Valid') {
+                    $problems.Add("${leaf}: signature status $($signature.Status)")
+                } elseif ($signature.SignerCertificate.Thumbprint -ne $expected) {
+                    $problems.Add("${leaf}: signed by certificate $($signature.SignerCertificate.Thumbprint), not $expected")
+                } elseif (-not $signature.TimeStamperCertificate) {
+                    $problems.Add("${leaf}: signed but not timestamped")
+                } else {
+                    Write-Host "Verified ${leaf}: signed by $($signature.SignerCertificate.Subject.Split(',')[0]), timestamped"
+                }
             }
         }
     }
 }
 finally {
     # Uninstall whatever happened above. Inno's uninstaller relaunches itself from %TEMP% and the
-    # first process exits at once, so the removal of the uninstall entry is the completion signal.
+    # first process exits at once, so wait for both the uninstall entry and the files to go: the
+    # entry can be removed while files are still being deleted.
     if (Test-Path $uninstallKey) {
         $uninstaller = (Get-ItemProperty $uninstallKey).UninstallString.Trim('"')
         Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
         $deadline = (Get-Date).AddMinutes(3)
-        while ((Test-Path $uninstallKey) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+        while (((Test-Path $uninstallKey) -or (Test-Path (Join-Path $installDir 'Osprey.exe'))) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+        }
     }
 }
 
@@ -138,6 +145,11 @@ if (Test-Path $uninstallKey) {
 }
 if (Test-Path (Join-Path $installDir 'Osprey.exe')) {
     $problems.Add("The uninstaller left Osprey.exe in $installDir")
+}
+if ($problems.Count -eq 0) {
+    # Keep the install log only when something failed, to read
+    Remove-Item -LiteralPath $installDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 }
 if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Host "  $_" }
