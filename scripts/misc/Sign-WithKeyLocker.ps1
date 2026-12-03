@@ -114,12 +114,23 @@ if (-not $SignTool -or -not (Test-Path -LiteralPath $SignTool)) {
 }
 Write-Host "  signtool: $SignTool"
 
-# Sign
+# Sign, then timestamp separately: signing uses a KeyLocker signature, timestamping does not, so a
+# timestamp server error is retried without signing the file again
 foreach ($file in $files) {
     Write-Host "Signing $file"
-    & $SignTool sign /csp $KspName /kc $KeyAlias /f $CertFile /tr $TimestampUrl /td SHA256 /fd SHA256 $file
+    & $SignTool sign /csp $KspName /kc $KeyAlias /f $CertFile /fd SHA256 $file
     if ($LASTEXITCODE -ne 0) {
         Write-BuildProblem "signtool failed (exit $LASTEXITCODE) signing $(Split-Path -Leaf $file)"
+    }
+    $delays = @(5, 15, 30, 60)
+    for ($attempt = 0; ; $attempt++) {
+        & $SignTool timestamp /tr $TimestampUrl /td SHA256 $file
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($attempt -ge $delays.Count) {
+            Write-BuildProblem "signtool could not timestamp $(Split-Path -Leaf $file) from $TimestampUrl after $($attempt + 1) attempts (exit $LASTEXITCODE)"
+        }
+        Write-Host "Timestamping failed (exit $LASTEXITCODE); retrying in $($delays[$attempt]) s"
+        Start-Sleep -Seconds $delays[$attempt]
     }
 }
 

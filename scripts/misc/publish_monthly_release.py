@@ -288,8 +288,11 @@ def publish_and_wait(signed_dir, names, build_id, timeout_minutes=30):
                 print("Published %s" % pending.pop(0))
                 continue
         except urllib.error.HTTPError as e:
-            if e.code not in (403, 404):
+            if e.code not in (403, 404) and e.code < 500:
                 raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            # A network blip while polling must not fail a release whose signatures are already spent
+            print("Polling %s: %s; retrying" % (pending[0], e))
         if datetime.datetime.now() > deadline:
             build_problem("The signed installers were not in artifact storage after %d minutes: %s"
                           % (timeout_minutes, ", ".join(pending)))
@@ -395,9 +398,10 @@ def find_releases(teamcity):
 
 def signed_releases(teamcity):
     """Returns the publish builds holding signed installers, by release tag."""
-    # Finished, any status: a publish build whose metadata upload failed after the release was made
-    # still holds the release's signed installers
-    locator = "buildType:%s,branch:default:true,state:finished,count:1000,lookupLimit:1000000" % PUBLISH_BUILD_TYPE
+    # Finished, any status, cancelled included (TeamCity leaves cancelled builds out unless asked): a
+    # publish build that failed or was cancelled after the release was made still holds the
+    # release's signed installers
+    locator = "buildType:%s,branch:default:true,state:finished,canceled:any,count:1000,lookupLimit:1000000" % PUBLISH_BUILD_TYPE
     holders = {}
     for build in teamcity.builds(locator, "id,tags(tag(name)),artifacts(file(name))"):
         artifacts = sorted(f["name"] for f in (build.get("artifacts") or {}).get("file", []) if RELEASE_ARTIFACT.match(f["name"]))

@@ -600,12 +600,21 @@ public class InstallerTests
             };
             using var proc = Process.Start(psi)
                 ?? throw new InvalidOperationException($"Failed to start {exe}");
-            string stdout = proc.StandardOutput.ReadToEnd();
-            string stderr = proc.StandardError.ReadToEnd();
+            // Both streams at once, so a full stderr pipe cannot block msconvert while stdout is read,
+            // and the timeout below bounds the whole run rather than coming after it
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
             // 3 min wall-clock: cold-cache vendor SDK fetch + extract usually finishes in
             // ~3-10s but we leave headroom for slow networks on CI.
             string what = Path.GetFileName(fixturePath.TrimEnd('/', '\\'));
-            Assert.IsTrue(proc.WaitForExit(milliseconds: 3 * 60_000),
+            bool exited = proc.WaitForExit(milliseconds: 3 * 60_000);
+            if (!exited)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* best-effort */ }
+            }
+            string stdout = stdoutTask.Result;
+            string stderr = stderrTask.Result;
+            Assert.IsTrue(exited,
                 $"msconvert.exe did not exit within 3 minutes converting {what}. " +
                 $"stdout=<{stdout}> stderr=<{stderr}>");
             Assert.AreEqual(0, proc.ExitCode,

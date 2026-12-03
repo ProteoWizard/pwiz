@@ -108,7 +108,9 @@ REM vendor with the installed msconvert, and uninstalls. The signing certificate
 REM release check, which fails anything the tests would otherwise skip. Per-user only: this
 REM agent does not run elevated, which the per-machine test needs.
 set PWIZ_INSTALLER_SIGNING_CERT=%sign.cert.file%
-dotnet test scripts\installer\test\Installer.Tests.csproj -c Release -p:Platform=x64 -p:IAgreeToVendorLicenses=true --filter "Name=Install_PerUser_DeploysAndConvertsVendorFile" --logger "console;verbosity=normal"]]></param>
+REM TreatNoTestsAsError: a filter that matches no test (the test renamed in a later commit) fails
+REM the release instead of passing it untested
+dotnet test scripts\installer\test\Installer.Tests.csproj -c Release -p:Platform=x64 -p:IAgreeToVendorLicenses=true --filter "Name=Install_PerUser_DeploysAndConvertsVendorFile" --logger "console;verbosity=normal" -- RunConfiguration.TreatNoTestsAsError=true]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>
