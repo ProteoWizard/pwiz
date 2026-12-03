@@ -99,22 +99,36 @@ namespace pwiz.Common.SystemUtil.PInvoke
         #region Page cache sharing
 
         /// <summary>
-        /// Returns true when pages the operating system caches for a read through this file's handle can be
-        /// used by other handles on the same file. They can for a local file, and for a network file over
-        /// SMB 2 or later to a server that offers leasing. Without a lease, the client caches a network
+        /// Returns true when pages the operating system caches for a read of a file in this folder can be
+        /// used by other handles on the same file. They can for a local folder, and for a network folder
+        /// over SMB 2 or later to a server that offers leasing. Without a lease, the client caches a network
         /// file only under an oplock, which a second open with different sharing breaks, and from then on
-        /// every read on every handle goes to the server. A file whose protocol cannot be read is treated
-        /// as sharing its cache.
+        /// every read on every handle goes to the server. The folder is opened only to read its attributes,
+        /// which breaks no oplock on the files in it. A folder whose protocol cannot be read is treated as
+        /// sharing the cache.
         /// </summary>
-        public static bool SharesPageCache(FileStream stream)
+        public static bool SharesPageCache(string folderPath)
         {
-            // A local file has no remote protocol
-            if (!TryGetRemoteProtocol(stream.SafeFileHandle, out var protocol, out var majorVersion,
-                    out var smb2ServerCapabilities))
-                return true;
-            return protocol == WNNC_NET_SMB && majorVersion >= 2 &&
-                   (smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
+            using (var folder = CreateFile(folderPath, FILE_READ_ATTRIBUTES,
+                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING,
+                       FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
+            {
+                // A local folder has no remote protocol
+                if (folder.IsInvalid || !TryGetRemoteProtocol(folder, out var protocol, out var majorVersion,
+                        out var smb2ServerCapabilities))
+                    return true;
+                return protocol == WNNC_NET_SMB && majorVersion >= 2 &&
+                       (smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
+            }
         }
+
+        // CreateFile arguments that open a folder only to read its attributes, sharing it fully
+        private const uint FILE_READ_ATTRIBUTES = 0x80;
+        private const uint FILE_SHARE_READ = 0x1;
+        private const uint FILE_SHARE_WRITE = 0x2;
+        private const uint FILE_SHARE_DELETE = 0x4;
+        private const uint OPEN_EXISTING = 3;
+        private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;  // Required to open a folder
 
         // The network provider type of an SMB connection
         private const uint WNNC_NET_SMB = 0x00020000;
@@ -147,6 +161,10 @@ namespace pwiz.Common.SystemUtil.PInvoke
             smb2ServerCapabilities = BitConverter.ToUInt32(info, SMB2_SERVER_CAPABILITIES_OFFSET);
             return true;
         }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern SafeFileHandle CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode,
+            IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

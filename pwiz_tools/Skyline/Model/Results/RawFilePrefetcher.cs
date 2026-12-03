@@ -298,6 +298,11 @@ namespace pwiz.Skyline.Model.Results
             var files = new List<PrefetchFile>();
             try
             {
+                // Pages the reader cannot get from the cache would only cross the network twice. The folder
+                // holding the data is checked once, because opening a data file with sharing different from
+                // the reader's can itself keep the reader's pages out of the cache.
+                if (!Kernel32.SharesPageCache(Path.GetDirectoryName(_dataPath)))
+                    return;
                 // Listing a directory's files happens here rather than on the import thread
                 foreach (var filePath in GetPrefetchFilePaths(_dataPath, _centroidedMs1, _centroidedMs2))
                 {
@@ -385,12 +390,6 @@ namespace pwiz.Skyline.Model.Results
                     // the reader gets to them.
                     stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                         FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
-                    // Pages the reader cannot get from the cache would only cross the network twice
-                    if (!Kernel32.SharesPageCache(stream))
-                    {
-                        stream.Dispose();
-                        return null;
-                    }
                     return new PrefetchFile(stream, stream.Length);
                 }
                 catch (Exception)
