@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
@@ -300,8 +301,10 @@ namespace pwiz.Skyline.Model.Results
             {
                 // Pages the reader cannot get from the cache would only cross the network twice. The folder
                 // holding the data is checked once, because opening a data file with sharing different from
-                // the reader's can itself keep the reader's pages out of the cache.
-                if (!Kernel32.SharesPageCache(Path.GetDirectoryName(_dataPath)))
+                // the reader's can itself keep the reader's pages out of the cache. Other operating systems
+                // always share the page cache between handles.
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
+                    !Kernel32.SharesPageCache(Path.GetDirectoryName(_dataPath)))
                     return;
                 // Listing a directory's files happens here rather than on the import thread
                 foreach (var filePath in GetPrefetchFilePaths(_dataPath, _centroidedMs1, _centroidedMs2))

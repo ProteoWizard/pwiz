@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
@@ -43,6 +44,14 @@ namespace pwiz.SkylineTest
         /// The prefetch reads only the files a vendor format keeps its spectra in, and never anything
         /// else that happens to sit beside or inside the data, however large or however named.
         /// </summary>
+        [TestMethod]
+        public void TestLocalFolderSharesPageCache()
+        {
+            // The prefetch is skipped where the page cache is not shared, which must never be a local disk.
+            // The temp folder is local even when the test results folder is on a network share.
+            Assert.IsTrue(Kernel32.SharesPageCache(Path.GetTempPath()));
+        }
+
         [TestMethod]
         public void TestRawFilePrefetchFiles()
         {
