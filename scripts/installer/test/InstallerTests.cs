@@ -63,9 +63,9 @@ public class InstallerTests
     // Keep small + load-bearing: the three EXEs that ship plus the vendor SDK loader assembly.
     private static readonly string[] RequiredFiles = new[]
     {
-        "MSConvertGUI-sharp.exe",
+        "MSConvertGUI.exe",
         "msconvert.exe",
-        "seems-sharp.exe",
+        "seems.exe",
         "Pwiz.Vendor.Common.dll",
     };
 
@@ -73,9 +73,9 @@ public class InstallerTests
     // and the Setup.exe are signed too, by Setup.iss's SignTool.
     private static readonly string[] SignedFiles = new[]
     {
-        "MSConvertGUI-sharp.exe",
+        "MSConvertGUI.exe",
         "msconvert.exe",
-        "seems-sharp.exe",
+        "seems.exe",
         "msdiff.exe",
     };
 

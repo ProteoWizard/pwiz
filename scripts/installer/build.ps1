@@ -102,8 +102,8 @@ dotnet run --project $pinsGenProj -c Release -- $pwizSharp --require-all-pins
 if ($LASTEXITCODE -ne 0) { throw "VendorPinsGenerator failed (exit $LASTEXITCODE)" }
 
 # 2. Build MSConvertGUI + SeeMS Release. MSConvertGUI's chain produces
-#    msconvert.exe + MSConvertGUI-sharp.exe + all Pwiz.* DLLs. SeeMS is a
-#    separate WinExe target that produces seems-sharp.exe (plus its own copies
+#    msconvert.exe + MSConvertGUI.exe + all Pwiz.* DLLs. SeeMS is a
+#    separate WinExe target that produces seems.exe (plus its own copies
 #    of the shared Pwiz.* DLLs which are identical so deduping is trivial at
 #    staging time).
 if (-not $SkipBuild) {
@@ -120,20 +120,20 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "MsDiff build failed (exit $LASTEXITCODE)" }
 }
 
-foreach ($exe in @("MSConvertGUI-sharp.exe", "msconvert.exe", "7za.exe")) {
+foreach ($exe in @("MSConvertGUI.exe", "msconvert.exe", "7za.exe")) {
     if (-not (Test-Path (Join-Path $msconvertGuiOut $exe))) {
         throw "expected $exe in $msconvertGuiOut but it's missing — did the build succeed?"
     }
 }
-if (-not (Test-Path (Join-Path $seemsOut "seems-sharp.exe"))) {
-    throw "expected seems-sharp.exe in $seemsOut but it's missing — did the SeeMS build succeed?"
+if (-not (Test-Path (Join-Path $seemsOut "seems.exe"))) {
+    throw "expected seems.exe in $seemsOut but it's missing — did the SeeMS build succeed?"
 }
 if (-not (Test-Path (Join-Path $msdiffOut "msdiff.exe"))) {
     throw "expected msdiff.exe in $msdiffOut but it's missing — did the MsDiff build succeed?"
 }
 
 # 3. Stage a filtered copy of the build output. We walk MSConvertGUI's bin
-#    first, then SeeMS's bin — the second pass adds seems-sharp.exe + any
+#    first, then SeeMS's bin — the second pass adds seems.exe + any
 #    SeeMS-only deps (ZedGraph, MSGraph, DigitalRune.Windows.Docking) without
 #    overwriting files MSConvertGUI already staged.
 Write-Host "`n==> stage payload (strip vendor SDKs + debug symbols + i18n satellites)" -ForegroundColor Cyan
@@ -248,7 +248,7 @@ Build-Payload $stagingDir
 #     and the assemblies behind these executables) are not signed yet, and third-party files
 #     (7za.exe, NuGet DLLs) are left as their publishers shipped them.
 $signScript = Join-Path $pwizSharp "scripts/misc/Sign-WithKeyLocker.ps1"
-$ownExecutables = @("MSConvertGUI-sharp.exe", "msconvert.exe", "seems-sharp.exe", "msdiff.exe")
+$ownExecutables = @("MSConvertGUI.exe", "msconvert.exe", "seems.exe", "msdiff.exe")
 if ($sign) {
     Write-Host "`n==> sign our executables in the payload" -ForegroundColor Cyan
     $toSign = $ownExecutables | ForEach-Object {

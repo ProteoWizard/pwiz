@@ -115,7 +115,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-UninstallDisplayIcon={app}\MSConvertGUI-sharp.exe
+UninstallDisplayIcon={app}\MSConvertGUI.exe
 LicenseFile=
 SetupIconFile=
 MinVersion=10.0
@@ -156,6 +156,12 @@ Name: "desktopicon_msconvertgui"; Description: "Create a Desktop shortcut for MS
 Name: "desktopicon_seems";        Description: "Create a Desktop shortcut for SeeMS"; \
     GroupDescription: "Desktop shortcuts:"; Flags: unchecked
 
+[InstallDelete]
+; The executables were named MSConvertGUI-sharp and seems-sharp until 2026-12. A standard install
+; upgrades in place, and Inno never removes files a new version no longer ships, so remove them.
+Type: files; Name: "{app}\MSConvertGUI-sharp.*"
+Type: files; Name: "{app}\seems-sharp.*"
+
 [Files]
 ; Bring the entire pwiz-sharp staging tree (filtered by build.ps1: no vendor
 ; SDKs, no debug symbols, no cross-platform native runtimes) into {app}.
@@ -182,17 +188,17 @@ Source: "{#VendorCacheDir}\*"; DestDir: "{commonappdata}\ProteoWizard\vendor"; \
 [Icons]
 ; {group} already carries the version for a version-specific install (the group
 ; name is set by InstallType.iss), so the shortcut names inside it stay plain.
-Name: "{group}\MSConvertGUI"; Filename: "{app}\MSConvertGUI-sharp.exe"; \
+Name: "{group}\MSConvertGUI"; Filename: "{app}\MSConvertGUI.exe"; \
     WorkingDir: "{app}"; Tasks: startmenu_msconvertgui; \
     Comment: "Convert vendor mass-spec data to mzML / mzXML / MGF"
-Name: "{group}\SeeMS";        Filename: "{app}\seems-sharp.exe"; \
+Name: "{group}\SeeMS";        Filename: "{app}\seems.exe"; \
     WorkingDir: "{app}"; Tasks: startmenu_seems; \
     Comment: "Spectrum viewer for vendor mass-spec data and mzML"
 ; Desktop shortcuts share one folder, so a version-specific install suffixes
 ; them with its version and leaves other installs' icons alone.
-Name: "{userdesktop}\MSConvertGUI{code:InstallTypeNameSuffix}"; Filename: "{app}\MSConvertGUI-sharp.exe"; \
+Name: "{userdesktop}\MSConvertGUI{code:InstallTypeNameSuffix}"; Filename: "{app}\MSConvertGUI.exe"; \
     WorkingDir: "{app}"; Tasks: desktopicon_msconvertgui
-Name: "{userdesktop}\SeeMS{code:InstallTypeNameSuffix}";        Filename: "{app}\seems-sharp.exe"; \
+Name: "{userdesktop}\SeeMS{code:InstallTypeNameSuffix}";        Filename: "{app}\seems.exe"; \
     WorkingDir: "{app}"; Tasks: desktopicon_seems
 
 [Registry]
@@ -234,16 +240,16 @@ Name: "{userdesktop}\SeeMS{code:InstallTypeNameSuffix}";        Filename: "{app}
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ConvertVerb}"; \
     ValueType: string; ValueData: "{#ConvertLabel}"; Tasks: context_msconvertgui
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ConvertVerb}"; \
-    ValueType: string; ValueName: "Icon"; ValueData: """{app}\MSConvertGUI-sharp.exe"""; Tasks: context_msconvertgui
+    ValueType: string; ValueName: "Icon"; ValueData: """{app}\MSConvertGUI.exe"""; Tasks: context_msconvertgui
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ConvertVerb}\command"; \
-    ValueType: string; ValueData: """{app}\MSConvertGUI-sharp.exe"" ""%1"""; Tasks: context_msconvertgui
+    ValueType: string; ValueData: """{app}\MSConvertGUI.exe"" ""%1"""; Tasks: context_msconvertgui
 
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ConvertVerb}"; \
     ValueType: string; ValueData: "{#ConvertLabel}"; Tasks: context_msconvertgui
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ConvertVerb}"; \
-    ValueType: string; ValueName: "Icon"; ValueData: """{app}\MSConvertGUI-sharp.exe"""; Tasks: context_msconvertgui
+    ValueType: string; ValueName: "Icon"; ValueData: """{app}\MSConvertGUI.exe"""; Tasks: context_msconvertgui
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ConvertVerb}\command"; \
-    ValueType: string; ValueData: """{app}\MSConvertGUI-sharp.exe"" ""%1"""; Tasks: context_msconvertgui
+    ValueType: string; ValueData: """{app}\MSConvertGUI.exe"" ""%1"""; Tasks: context_msconvertgui
 
 ; --- SeeMS ---
 #define ViewVerb "OpenWithSeeMS"
@@ -252,16 +258,16 @@ Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ConvertVerb}\command"; \
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ViewVerb}"; \
     ValueType: string; ValueData: "{#ViewLabel}"; Tasks: context_seems
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ViewVerb}"; \
-    ValueType: string; ValueName: "Icon"; ValueData: """{app}\seems-sharp.exe"""; Tasks: context_seems
+    ValueType: string; ValueName: "Icon"; ValueData: """{app}\seems.exe"""; Tasks: context_seems
 Root: HKA; Subkey: "Software\Classes\*\shell\{#ViewVerb}\command"; \
-    ValueType: string; ValueData: """{app}\seems-sharp.exe"" ""%1"""; Tasks: context_seems
+    ValueType: string; ValueData: """{app}\seems.exe"" ""%1"""; Tasks: context_seems
 
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}"; \
     ValueType: string; ValueData: "{#ViewLabel}"; Tasks: context_seems
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}"; \
-    ValueType: string; ValueName: "Icon"; ValueData: """{app}\seems-sharp.exe"""; Tasks: context_seems
+    ValueType: string; ValueName: "Icon"; ValueData: """{app}\seems.exe"""; Tasks: context_seems
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}\command"; \
-    ValueType: string; ValueData: """{app}\seems-sharp.exe"" ""%1"""; Tasks: context_seems
+    ValueType: string; ValueData: """{app}\seems.exe"" ""%1"""; Tasks: context_seems
 
 ; .NET 10 desktop runtime: bundled EXE + [Run] entry, or the NoNetRuntime abort.
 ; Included here so its [Run] entry precedes the launch entries below.
@@ -273,9 +279,9 @@ Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}\command"; \
 [Run]
 ; Optional "launch at end of install" buttons. Both unchecked by default so
 ; the wizard finishes silently; users can pick either.
-Filename: "{app}\MSConvertGUI-sharp.exe"; Description: "Launch &MSConvertGUI"; \
+Filename: "{app}\MSConvertGUI.exe"; Description: "Launch &MSConvertGUI"; \
     Flags: nowait postinstall skipifsilent unchecked
-Filename: "{app}\seems-sharp.exe"; Description: "Launch See&MS"; \
+Filename: "{app}\seems.exe"; Description: "Launch See&MS"; \
     Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
