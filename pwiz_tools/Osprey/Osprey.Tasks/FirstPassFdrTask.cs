@@ -1880,7 +1880,7 @@ namespace pwiz.Osprey.Tasks
             if (!config.ProteinBonus)
                 return null;
             return new ProteinBonusRequest(ProteinBestMembership.FromLibrary(library),
-                OspreyEnvironment.ProteinBonusWeight, OspreyEnvironment.ProteinBonusSetQ);
+                OspreyEnvironment.ProteinBonusWeight(config), OspreyEnvironment.ProteinBonusSetQ);
         }
 
         /// <summary>

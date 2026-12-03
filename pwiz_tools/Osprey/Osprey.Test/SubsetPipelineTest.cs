@@ -1069,12 +1069,14 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(BlibComparer.CountRows(Path.Combine(gbdtDir, BLIB_FILE), @"RefSpectra") > 0, @"gbdt reported no precursors");
 
             // The post-classifier protein bonus: each run's scores gain it in its first pass, and its
-            // second pass adds the same bonus to the rows it re-scores.
+            // second pass adds the same bonus to the rows it re-scores. --protein-bonus reaches the
+            // output: level 8 is weight 0.04, and the library records both.
             string bonusDir = CreateDir(@"protein-boost-bonus");
             RunAnalysis(bonusDir, DataInputs(), Verifier(false),
-                OspreyCommandArgs.ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.bonus.ToString());
+                OspreyCommandArgs.ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.bonus.ToString(),
+                OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, @"8");
             string bonusBlib = Path.Combine(bonusDir, BLIB_FILE);
-            Assert.AreEqual(OspreyEnvironment.ProteinBonusMetadata, BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BONUS));
+            Assert.AreEqual(@"level=8;weight=0.04;set_q=0.05", BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BONUS));
             Assert.IsNull(BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BEST), @"the bonus is not the protein-best column");
             Assert.IsTrue(BlibComparer.CountRows(bonusBlib, @"RefSpectra") > 0, @"bonus reported no precursors");
 

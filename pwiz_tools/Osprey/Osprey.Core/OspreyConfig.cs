@@ -251,13 +251,37 @@ namespace pwiz.Osprey.Core
         /// <summary>
         /// True under <see cref="ProteinBoost.bonus"/>: each run's first-pass model trains without the
         /// protein-best column, and its calibrated scores then gain the post-classifier protein bonus
-        /// (OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q) before the run's q-values are
-        /// computed. Keyed in every FDR validity key when true.
+        /// (<see cref="ProteinBonusLevel"/>; OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q) before
+        /// the run's q-values are computed. Keyed in every FDR validity key when true.
         /// </summary>
         public bool ProteinBonus => ProteinBoost == ProteinBoost.bonus;
 
         /// <summary>True when the command line gave <c>--protein-boost</c>, which the resolution's default does not replace.</summary>
         public bool ProteinBoostGiven { get; set; }
+
+        /// <summary>The lowest <see cref="ProteinBonusLevel"/>.</summary>
+        public const int PROTEIN_BONUS_MIN_LEVEL = 1;
+
+        /// <summary>The highest <see cref="ProteinBonusLevel"/>.</summary>
+        public const int PROTEIN_BONUS_MAX_LEVEL = 10;
+
+        /// <summary>The default <see cref="ProteinBonusLevel"/>: weight 0.03.</summary>
+        public const int PROTEIN_BONUS_DEFAULT_LEVEL = 6;
+
+        /// <summary>The bonus weight each <see cref="ProteinBonusLevel"/> step adds: level 1 is 0.005, level 10 is 0.05.</summary>
+        public const double PROTEIN_BONUS_WEIGHT_PER_LEVEL = 0.005;
+
+        /// <summary>
+        /// How strongly <see cref="ProteinBoost.bonus"/> boosts (<c>--protein-bonus</c>), a level from
+        /// <see cref="PROTEIN_BONUS_MIN_LEVEL"/> to <see cref="PROTEIN_BONUS_MAX_LEVEL"/> mapped linearly onto
+        /// the bonus weight (<see cref="PROTEIN_BONUS_WEIGHT_PER_LEVEL"/> per step), so the command line
+        /// stays inside the measured range while the weight remains an implementation detail.
+        /// OSPREY_PROTEIN_BONUS_WEIGHT overrides the weight it maps to.
+        /// </summary>
+        public int ProteinBonusLevel { get; set; } = PROTEIN_BONUS_DEFAULT_LEVEL;
+
+        /// <summary>True when the command line gave <c>--protein-bonus</c>.</summary>
+        public bool ProteinBonusLevelGiven { get; set; }
 
         /// <summary>
         /// How the second pass assigns reported q-values: <see cref="OspreyEnvironment.PASS2_QVALUE_TRANSFER"/>,

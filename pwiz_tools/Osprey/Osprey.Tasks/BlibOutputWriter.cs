@@ -375,7 +375,7 @@ namespace pwiz.Osprey.Tasks
             if (config.ProteinBest)
                 writer.AddMetadata(OspreyBlibWriter.KEY_PROTEIN_BEST, OspreyArgNames.VALUE_ON);
             if (config.ProteinBonus)
-                writer.AddMetadata(OspreyBlibWriter.KEY_PROTEIN_BONUS, OspreyEnvironment.ProteinBonusMetadata);
+                writer.AddMetadata(OspreyBlibWriter.KEY_PROTEIN_BONUS, OspreyEnvironment.ProteinBonusMetadata(config));
             // The same for the feature set, whose default once depended on the detected resolution: core,
             // the set every library had before the others existed, writes no row. A research mask
             // overrides the set, so it writes none either.

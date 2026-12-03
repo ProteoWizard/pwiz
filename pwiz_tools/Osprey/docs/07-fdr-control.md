@@ -581,8 +581,12 @@ For one run:
    (`OSPREY_PROTEIN_BONUS_SET_Q`, default 0.05). Decoys are never in it.
 2. **A peptide's evidence** is the number of OTHER distinct peptides in S on its protein, the largest
    over its accessions. A peptide never counts for itself, and its charges count once.
-3. **Its bonus** is `w x ln(1 + evidence)` (`OSPREY_PROTEIN_BONUS_WEIGHT`, default 0.04, on the
-   calibrated scale where 0 is the lowest target passing run q).
+3. **Its bonus** is `w x ln(1 + evidence)`, on the calibrated scale where 0 is the lowest target
+   passing run q. The user sets `w` through `--protein-bonus <1-10>` (default 6), mapped linearly at
+   0.005 per step, so w runs from 0.005 to 0.05 and defaults to 0.03. The scale keeps users inside the
+   range the weight was measured over and leaves the weight itself an implementation detail;
+   `OSPREY_PROTEIN_BONUS_WEIGHT` replaces the mapped weight for development, and giving both is a
+   startup error.
 4. **The bonus applies only at or above the threshold**, the lowest score in S: it reorders candidates
    already near the run's confident set and cannot carry a row up from far below it. An empty S adds
    nothing (the threshold is then `double.MaxValue`, finite so the model file can hold it).
@@ -599,8 +603,10 @@ training.
 `protein_best` column and the threshold in the run's model file (`ProteinBonusThreshold`);
 `RunModelScorer` adds the same `ProteinBonus.Add` to every rescored row, so an unmoved row scores bit
 for bit as it did and the transfer classifies it unchanged. Both settings are in the FDR validity keys
-(`;proteinbonus=..;proteinbonussetq=..`), and setting either variable without `--protein-boost bonus`
-is a startup error.
+(`;proteinbonus=..;proteinbonussetq=..`, the weight rather than the level, so a level and the
+variable giving the same weight share a key), and giving `--protein-bonus` or either variable without
+`--protein-boost bonus` is a startup error. The search output records the level, the weight and the
+set q (`level=6;weight=0.03;set_q=0.05`; no level when the variable gave the weight).
 
 **Measured** (SEA-AD, protein-shuffled split-sized entrapment, kept at true FDP 1%): at 82 files the
 bonus at w 0.04 kept 96,387 shared-half detections against 98,244 for the protein-best column and
@@ -688,7 +694,7 @@ All defaults are from `Osprey.Core/OspreyConfig.cs` and `Osprey/OspreyCommandArg
 | `--fdrbench-per-run` | off (`OspreyCommandArgs.cs:181`) | One row per (precursor, run) with run-level q-values; default is one row per precursor with experiment q-values. |
 | `--fdrbench-pass {1\|2\|both}` | `2` (`OspreyCommandArgs.cs:183`) | Which pass to emit: 2 = post-compaction second-pass survivors; 1 = full pre-compaction first-pass pool; both = both with `.pass1`/`.pass2` suffixes. |
 | `--protein-boost {best\|bonus\|off}` | `best` | `best` trains with the protein-best column (#4580): round 2 of the two-round first-pass training and every score pass after it read a `PROTEIN_BEST` column: from round 1's scores in that run, the best of the other peptides on the candidate's protein (a paired decoy reads its target's value), floored at the run's decoy median. It needs the two-round training, so with `OSPREY_GBT_PREFILTER_SIZE` unset it trains two rounds at 200000 rows (an explicit size overrides; `0` is refused). Either classifier. PerFileScoring writes each run's column into its stub scores parquet (`protein_best`) and the run's floor into its model file, and the second pass scores a rescored row with its entry's first-pass value, or the run's floor for an entry with no first-pass row - its siblings' evidence is a pass-1 quantity, which moving its own peak does not change. Logged in run.log, recorded as `osprey.protein_best` in the library's LibMetadata under `best`, and part of the FirstPassFDR, PerFileRescoring and SecondPassFDR validity keys under `best`. `off` trains the one-round first pass that preceded it, bit for bit. The `compact` value went with the protein-compact second pass ([12](12-second-pass-fdr.md), "Removed modes"). Developer switch: `OSPREY_PROTEIN_BEST_SHUFFLE` (`0`, `1`, the permuted-accession negative control); the `OSPREY_PROTEIN_BEST` variable it replaced is refused as unknown. |
-| `OSPREY_PROTEIN_BONUS_WEIGHT` / `OSPREY_PROTEIN_BONUS_SET_Q` | `0.04` / `0.05` | Developer switches for `--protein-boost bonus` (3k): the bonus per unit of ln(1 + evidence), and the run precursor q at or below which a target is evidence. Keyed in the FDR validity keys; refused without `bonus`. |
+| `OSPREY_PROTEIN_BONUS_WEIGHT` / `OSPREY_PROTEIN_BONUS_SET_Q` | from `--protein-bonus` / `0.05` | Developer switches for `--protein-boost bonus` (3k): the bonus per unit of ln(1 + evidence), replacing the weight `--protein-bonus` maps to, and the run precursor q at or below which a target is evidence. Keyed in the FDR validity keys; refused without `bonus`, and the weight refused with `--protein-bonus`. |
 | `--model-diagnostics` | off | Also collects per-feature target/decoy histograms + feature-contribution report (`CollectFeatureHistograms`, `PercolatorEngine.cs:310`); forces the resident first-pass pool. Byte-neutral when off. |
 | `--task {PerFileScoring\|FirstPassFDR\|PerFileRescoring\|SecondPassFDR}` | (single-process) | HPC split. Each name is the task class's `TASK_NAME` (`PerFileScoringTask`, `FirstPassFdrTask`, `PerFileRescoreTask`, `SecondPassFdrTask`), looked up in the one task set (`OspreyTasks.Create().All`); note the class is `PerFileRescoreTask` where the CLI takes `PerFileRescoring`. See `15-hpc-scoring-split.md`. |
 

@@ -254,6 +254,18 @@ namespace pwiz.Osprey.Test
             // The removed protein-compact second pass took its value with it.
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + @"compact");
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + OspreyArgNames.VALUE_ON);
+            // --protein-bonus: how strongly bonus boosts, 1-10, default 6 (weight 0.005 per step); the
+            // bounds are the measured range, so a value outside them is a usage error, not a clamp.
+            Assert.AreEqual(OspreyConfig.PROTEIN_BONUS_DEFAULT_LEVEL, io.ProteinBonusLevel);
+            Assert.IsFalse(io.ProteinBonusLevelGiven);
+            var bonus8 = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8);
+            Assert.AreEqual(8, bonus8.ProteinBonusLevel);
+            Assert.IsTrue(bonus8.ProteinBonusLevelGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonus8));
+            Assert.AreEqual(1, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 1).ProteinBonusLevel);
+            Assert.AreEqual(10, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 10).ProteinBonusLevel);
+            foreach (string bad in new[] { @"0", @"11", @"0.03", @"high" })
+                Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, bad), bad);
 
             // FDRBench: --fdrbench records the path, --fdrbench-per-run is a flat flag,
             // --fdrbench-pass selects the pass(es) as a bitmask (default 2; 1, 2, or both;

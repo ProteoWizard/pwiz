@@ -204,14 +204,30 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(string.Empty, OspreyEnvironment.ProteinBonusValidityKeySuffix(best));
                 Assert.AreEqual(string.Empty, OspreyEnvironment.ProteinBonusValidityKeySuffix(null));
                 string defaults = OspreyEnvironment.ProteinBonusValidityKeySuffix(bonus);
-                Assert.AreEqual(@";proteinbonus=0.04;proteinbonussetq=0.05", defaults);
+                Assert.AreEqual(@";proteinbonus=0.03;proteinbonussetq=0.05", defaults);
+                Assert.AreEqual(@"level=6;weight=0.03;set_q=0.05", OspreyEnvironment.ProteinBonusMetadata(bonus));
                 Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonus));
                 Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(best));
 
+                // --protein-bonus maps 1-10 onto the weight, 0.005 per step, so its ends are 0.005 and 0.05.
+                var bonusMax = new OspreyConfig { ProteinBoost = ProteinBoost.bonus, ProteinBonusLevel = 10, ProteinBonusLevelGiven = true };
+                var bonusMin = new OspreyConfig { ProteinBoost = ProteinBoost.bonus, ProteinBonusLevel = 1, ProteinBonusLevelGiven = true };
+                Assert.AreEqual(@";proteinbonus=0.05;proteinbonussetq=0.05", OspreyEnvironment.ProteinBonusValidityKeySuffix(bonusMax));
+                Assert.AreEqual(@";proteinbonus=0.005;proteinbonussetq=0.05", OspreyEnvironment.ProteinBonusValidityKeySuffix(bonusMin));
+                Assert.AreEqual(@"level=10;weight=0.05;set_q=0.05", OspreyEnvironment.ProteinBonusMetadata(bonusMax));
+                Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonusMax));
+                // Given without bonus, it would do nothing: refused, like the developer switches.
+                var bestWithLevel = new OspreyConfig { ProteinBoost = ProteinBoost.best, ProteinBonusLevelGiven = true };
+                StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bestWithLevel), OspreyArgNames.Text(OspreyArgNames.PROTEIN_BONUS));
+
                 Environment.SetEnvironmentVariable(ENV_WEIGHT, @"0.02");
                 Assert.AreEqual(@";proteinbonus=0.02;proteinbonussetq=0.05", OspreyEnvironment.ProteinBonusValidityKeySuffix(bonus));
+                // The developer weight replaces the level, so the output records no level.
+                Assert.AreEqual(@"weight=0.02;set_q=0.05", OspreyEnvironment.ProteinBonusMetadata(bonus));
                 Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonus));
                 StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(best), ENV_WEIGHT);
+                // Both at once would leave one of them silently ignored.
+                StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonusMax), ENV_WEIGHT);
                 Environment.SetEnvironmentVariable(ENV_WEIGHT, null);
 
                 Environment.SetEnvironmentVariable(ENV_SET_Q, @"0.1");

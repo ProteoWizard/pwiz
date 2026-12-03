@@ -196,6 +196,9 @@
   <data name="_protein_boost" xml:space="preserve">
     <value>How a detection is boosted by the other detections of its protein: {0} trains the first pass with a protein-aware column (for each candidate, the best first-round score among the other peptides of its protein in the same run, which turns on the two-round first-pass training); {1} leaves the model protein-blind and then adds to each run's scores a bonus for the run's other confident detections on the candidate's protein, before the run's q-values are computed; {2} boosts nothing. The default is {0}, for {3} data and at {4} resolution alike.</value>
   </data>
+  <data name="_protein_bonus" xml:space="preserve">
+    <value>How strongly {0} {1} boosts, from {2} to {3} (default {4}). Each step raises the bonus a detection gains from the other confident detections of its protein in the same run. Higher values report more peptides of proteins that have other evidence, and leave more of the remaining false detections on real proteins, approaching {5}; lower values stay closer to the protein-blind result. The default balances the two. Valid only with {0} {1}.</value>
+  </data>
   <data name="_protein_fdr" xml:space="preserve">
     <value>Protein-level FDR threshold (default: 0.01)</value>
   </data>
@@ -342,6 +345,9 @@
   </data>
   <data name="_protein_boost_property" xml:space="preserve">
     <value>Protein boost</value>
+  </data>
+  <data name="_protein_bonus_property" xml:space="preserve">
+    <value>Protein bonus</value>
   </data>
   <data name="_protein_fdr_property" xml:space="preserve">
     <value>Protein FDR</value>
