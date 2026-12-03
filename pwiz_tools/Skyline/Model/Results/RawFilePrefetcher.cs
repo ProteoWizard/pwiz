@@ -380,6 +380,9 @@ namespace pwiz.Skyline.Model.Results
                 FileStream stream = null;
                 try
                 {
+                    // Consider: FileOptions.None instead of FileOptions.SequentialScan. Under memory pressure,
+                    // SequentialScan makes the operating system less likely to keep the pages in memory until
+                    // the reader gets to them.
                     stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                         FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
                     // Pages the reader cannot get from the cache would only cross the network twice
