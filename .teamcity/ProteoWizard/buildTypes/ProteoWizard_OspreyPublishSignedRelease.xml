@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="9bf02e09-c4c5-42cf-b043-a50eea5172b9" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
+  <name>Osprey - Publish signed release</name>
+  <description>On click: packages the chosen commit of Osprey (win-x64 and linux-x64 ZIPs, the Setup.exe) with the Windows files signed by the KeyLocker certificate, tests the installer, and keeps the packages as this build's artifacts. A default-branch build is tagged osprey-&lt;version&gt;-&lt;commit&gt; and kept. Each release uses 3 KeyLocker signatures (Osprey.exe, the uninstaller, the Setup.exe).</description>
+  <settings>
+    <options>
+      <option name="buildNumberPattern" value="%build.counter% (%system.build.vcs.number%)" />
+      <option name="checkoutDirectory" value="osprey-release" />
+      <option name="checkoutMode" value="ON_AGENT" />
+      <option name="executionTimeoutMin" value="60" />
+    </options>
+    <parameters>
+      <param name="sign.cert.file" value="C:\KeyLocker\University of Washington (MacCoss Lab).crt" spec="text label='Signing certificate' description='Path on the signing agent (MacCoss TeamCity Agent 1) to the public certificate (.crt) of the KeyLocker key' validationMode='not_empty' display='normal'" />
+      <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias the release is signed with' validationMode='not_empty' display='normal'" />
+    </parameters>
+    <build-runners order="Prepare_release, Clean, Package_signed, Test_installer, Tag_release">
+      <runner id="Prepare_release" name="Clear earlier runs' packages" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM This checkout persists between runs, and package.ps1 names its packages by version
+if exist pwiz_tools\Osprey\dist rmdir /s /q pwiz_tools\Osprey\dist
+exit /b 0]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Clean" name="Clean build outputs" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Build from scratch: an incremental build would carry earlier commits' outputs into the packages
+call clean.bat]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Package_signed" name="Package Osprey, signed" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Both ZIPs (win-x64, linux-x64) and the Setup.exe, with the vendor readers; package.ps1
+REM publishes each as an artifact of this build. Osprey.exe, the uninstaller and the Setup.exe
+REM are signed; the Linux package has no Windows signature to carry.
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\package.ps1 -TeamCity -Setup -IAgreeToVendorLicenses -Sign -SignKeyAlias %sign.key.alias% -SignCertFile "%sign.cert.file%"]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Test_installer" name="Test the signed installer" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[REM Installs the Setup.exe per-user in a temporary folder, runs Osprey.exe, checks every
+REM signature, and uninstalls
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Osprey\Installer\Test-OspreyInstaller.ps1 -Setup pwiz_tools\Osprey\dist -SignCertFile "%sign.cert.file%" -ExpectVendorEulas]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Tag_release" name="Tag the release" type="simpleRunner">
+        <conditions>
+          <equals name="teamcity.build.branch.is_default" value="true" />
+          <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
+        </conditions>
+        <parameters>
+          <param name="script.content"><![CDATA[REM osprey-<version>-<commit>: the version from the Setup.exe's name (Osprey-Setup-<version>.exe)
+REM and the commit as Osprey.exe --version shows it. The version is the commit's date, so two
+REM releases on one day share it; the commit tells them apart.
+for %%%%f in (pwiz_tools\Osprey\dist\Osprey-Setup-*.exe) do set SETUP_NAME=%%%%~nf
+if not defined SETUP_NAME (
+    echo ##teamcity[buildProblem description='No Osprey-Setup-*.exe to tag the release with']
+    exit /b 1
+)
+set COMMIT=%build.vcs.number%
+echo ##teamcity[addBuildTag 'osprey-%%SETUP_NAME:Osprey-Setup-=%%-%%COMMIT:~0,10%%']]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <vcs-settings>
+      <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs" />
+    </vcs-settings>
+    <requirements>
+      <!-- The KeyLocker tools and credentials are only on this agent -->
+      <equals id="RQ_signing_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
+    </requirements>
+    <build-triggers />
+    <build-extensions>
+      <!-- Default-branch builds hold the signed releases, which are permanent -->
+      <extension id="KEEP_RULE_OSPREY_RELEASES" type="keepRules">
+        <parameters>
+          <param name="filters.1.pattern" value="+:&lt;default&gt;" />
+          <param name="filters.1.type" value="branchPattern" />
+          <param name="keepData.1.type" value="everything" />
+          <param name="limit.buildsCount" value="100000" />
+          <param name="limit.type" value="lastNBuilds" />
+          <param name="partitions.1.type" value="perBranch" />
+          <param name="preserveArtifacts" value="true" />
+          <param name="ruleDisabled" value="false" />
+        </parameters>
+      </extension>
+    </build-extensions>
+    <cleanup>
+      <policy type="days" cleanup-level="ARTIFACTS">
+        <parameters>
+          <param name="artifactPatterns" value="+:**/*" />
+          <param name="keepDays.count" value="14" />
+        </parameters>
+      </policy>
+    </cleanup>
+  </settings>
+</build-type>
