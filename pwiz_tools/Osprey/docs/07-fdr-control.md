@@ -608,10 +608,13 @@ variable giving the same weight share a key). Giving `--protein-bonus` with an e
 `--protein-boost best` or `off`, or either variable without `bonus`, is a startup error. The search output records the level, the weight and the
 set q (`level=6;weight=0.03;set_q=0.05`; no level when the variable gave the weight).
 
-**Measured** (SEA-AD, protein-shuffled split-sized entrapment, kept at true FDP 1%): at 82 files the
-bonus at w 0.04 kept 96,387 shared-half detections against 98,244 for the protein-best column and
-87,607 for single-peptide proteins, with the own-half FDP about a third of the shared half's (0.27% vs
-0.78% at q 1%) where the column leaves it at a thirtieth (0.03% vs 0.93%). See
+**Measured** (SEA-AD, 82 files, protein-shuffled split-sized entrapment, each half's FDP estimated
+with the other half left in the list as unknowns): at the default w 0.03 the bonus kept 93,488
+precursors at shared-half FDP 1%, against 95,746 for the protein-best column and 87,689 for
+single-peptide proteins, and its shared half read 0.92% at q 1% where the column's read 1.24%. Most of
+the bonus's false proteins are one-hit proteins that a protein q cut of 1% removes (112 to 9); the
+column's false matches sit on real proteins, where a protein cut cannot reach them (303 false peptides
+on real proteins against the bonus's 149 after the cut). See
 [protein-shuffled-entrapment.md](protein-shuffled-entrapment.md) for the halves.
 
 ---
