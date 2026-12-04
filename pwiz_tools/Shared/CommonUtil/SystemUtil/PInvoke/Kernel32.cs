@@ -109,17 +109,15 @@ namespace pwiz.Common.SystemUtil.PInvoke
         /// </summary>
         public static bool SharesPageCache(string folderPath)
         {
-            using (var folder = CreateFile(folderPath, FILE_READ_ATTRIBUTES,
-                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING,
-                       FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero))
-            {
-                // A local folder has no remote protocol
-                if (folder.IsInvalid || !TryGetRemoteProtocol(folder, out var protocol, out var majorVersion,
-                        out var smb2ServerCapabilities))
-                    return true;
-                return protocol == WNNC_NET_SMB && majorVersion >= 2 &&
-                       (smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
-            }
+            using var folder = CreateFile(folderPath, FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            // A local folder has no remote protocol
+            if (folder.IsInvalid || !GetFileInformationByHandleEx(folder, FILE_REMOTE_PROTOCOL_INFO_CLASS,
+                    out var info, Marshal.SizeOf<FILE_REMOTE_PROTOCOL_INFO>()))
+                return true;
+            return info.Protocol == WNNC_NET_SMB && info.ProtocolMajorVersion >= 2 &&
+                   (info.Smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
         }
 
         // CreateFile arguments that open a folder only to read its attributes, sharing it fully
@@ -131,35 +129,37 @@ namespace pwiz.Common.SystemUtil.PInvoke
         private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;  // Required to open a folder
 
         // The network provider type of an SMB connection
-        private const uint WNNC_NET_SMB = 0x00020000;
+        private const uint WNNC_NET_SMB =0x00020000;
         // Server capability flag: the SMB 2+ server offers leasing
         private const uint SMB2_GLOBAL_CAP_LEASING = 0x2;
 
-        // FILE_REMOTE_PROTOCOL_INFO and the offsets of the fields read from it
-        private const int FILE_REMOTE_PROTOCOL_INFO_CLASS = 13;
-        private const int FILE_REMOTE_PROTOCOL_INFO_SIZE = 116;
-        private const int PROTOCOL_OFFSET = 4;
-        private const int PROTOCOL_MAJOR_VERSION_OFFSET = 8;
-        private const int SMB2_SERVER_CAPABILITIES_OFFSET = 52;
+        // FILE_INFO_BY_HANDLE_CLASS.FileRemoteProtocolInfo
+        internal const int FILE_REMOTE_PROTOCOL_INFO_CLASS = 13;
 
         /// <summary>
-        /// Gets the network protocol behind an open file: the network provider type, the protocol's major
-        /// version, and for SMB 2 and later the server's capability flags. Returns false for a local file,
-        /// which has no remote protocol, or when the information cannot be read.
+        /// FILE_REMOTE_PROTOCOL_INFO from WinBase.h (116 bytes), with the ProtocolSpecific union laid out as
+        /// its Smb2 member, which SMB 2 and later fill in. A buffer smaller than the structure makes the call
+        /// fail, which would read as a local folder, so the size must stay 116.
         /// </summary>
-        private static bool TryGetRemoteProtocol(SafeFileHandle file, out uint protocol, out ushort majorVersion,
-            out uint smb2ServerCapabilities)
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct FILE_REMOTE_PROTOCOL_INFO
         {
-            protocol = 0;
-            majorVersion = 0;
-            smb2ServerCapabilities = 0;
-            var info = new byte[FILE_REMOTE_PROTOCOL_INFO_SIZE];
-            if (!GetFileInformationByHandleEx(file, FILE_REMOTE_PROTOCOL_INFO_CLASS, info, info.Length))
-                return false;
-            protocol = BitConverter.ToUInt32(info, PROTOCOL_OFFSET);
-            majorVersion = BitConverter.ToUInt16(info, PROTOCOL_MAJOR_VERSION_OFFSET);
-            smb2ServerCapabilities = BitConverter.ToUInt32(info, SMB2_SERVER_CAPABILITIES_OFFSET);
-            return true;
+            public ushort StructureVersion;
+            public ushort StructureSize;
+            public uint Protocol;
+            public ushort ProtocolMajorVersion;
+            public ushort ProtocolMinorVersion;
+            public ushort ProtocolRevision;
+            public ushort Reserved;
+            public uint Flags;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)]
+            public uint[] GenericReserved;
+            public uint Smb2ServerCapabilities;
+            public uint Smb2ShareCapabilities;
+            public uint Smb2ShareFlags;   // CachingFlags before the Windows 11 22H2 SDK
+            // The rest of the 16 ULONGs the ProtocolSpecific union reserves
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 13)]
+            public uint[] ProtocolSpecificReserved;
         }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -168,8 +168,8 @@ namespace pwiz.Common.SystemUtil.PInvoke
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetFileInformationByHandleEx(SafeFileHandle hFile, int fileInformationClass,
-            byte[] lpFileInformation, int dwBufferSize);
+        internal static extern bool GetFileInformationByHandleEx(SafeFileHandle hFile, int fileInformationClass,
+            out FILE_REMOTE_PROTOCOL_INFO lpFileInformation, int dwBufferSize);
 
         #endregion
 
