@@ -128,7 +128,7 @@ namespace pwiz.SkylineTestFunctional
             ImportPeptideSearchDlg import = null;
             RunUI(() =>
             {
-                import = new ImportPeptideSearchDlg(SkylineWindow, SkylineWindow.LibraryManager, false, ImportPeptideSearchDlg.Workflow.dda);
+                import = new ImportPeptideSearchDlg(SkylineWindow, SkylineWindow.LibraryManager, PeptideSearchWizardDlg.Workflow.dda);
                 import.BuildPepSearchLibControl.AddSearchFiles(new[] { searchResults });
             });
             WaitForCondition(() => !import.BuildPepSearchLibControl.Grid.IsScoreTypeDetectionRunning);
