@@ -52,14 +52,14 @@ public class DataSourceTest
     {
         foreach (var (exePath, expected) in new[]
                  {
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Release\net10.0-windows\MSConvertGUI-sharp.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Debug\net10.0-windows\MSConvertGUI-sharp.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Release\net10.0-windows\MSConvertGUI-sharp.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Debug\net10.0-windows\MSConvertGUI-sharp.exe", true),
-                     (@"C:\tools\x64\Release\net10.0-windows\MSConvertGUI-sharp.exe", false),
-                     (@"C:\Program Files\ProteoWizard\MSConvertGUI-sharp.exe", false),
-                     (@"C:\tools\bin\MSConvertGUI-sharp.exe", false),
-                     (@"C:\dev\pwiz\scripts\installer\build\stage\MSConvertGUI-sharp.exe", false),
+                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Release\net10.0-windows\MSConvertGUI.exe", true),
+                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Debug\net10.0-windows\MSConvertGUI.exe", true),
+                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Release\net10.0-windows\MSConvertGUI.exe", true),
+                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Debug\net10.0-windows\MSConvertGUI.exe", true),
+                     (@"C:\tools\x64\Release\net10.0-windows\MSConvertGUI.exe", false),
+                     (@"C:\Program Files\ProteoWizard\MSConvertGUI.exe", false),
+                     (@"C:\tools\bin\MSConvertGUI.exe", false),
+                     (@"C:\dev\pwiz\scripts\installer\build\stage\MSConvertGUI.exe", false),
                  })
             Assert.AreEqual(expected, RemoteAccountDetailForm.IsDevBuildDirectory(exePath), exePath);
     }

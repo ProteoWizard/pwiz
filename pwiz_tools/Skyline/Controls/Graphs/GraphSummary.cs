@@ -255,7 +255,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void GraphSummary_KeyDown(object sender, KeyEventArgs e)
         {
-            if (GraphPanes.First().HandleKeyDownEvent(sender, e))
+            // No pane exists until the controller's first UpdateGraph call
+            if (GraphPanes.FirstOrDefault()?.HandleKeyDownEvent(sender, e) == true)
                 return;
 
             if (_controller.HandleKeyDownEvent(sender, e))
