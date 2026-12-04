@@ -125,7 +125,8 @@ library, each target with the decoy the `.qsr` pairs it with (`QuasarCandidates.
 
 The prediction leaves out the CCS (`PredictTableIonMobility = false`). Skyline's table needs it;
 Osprey's search never reads it, and it took a fifth of the prediction time (889 of 3,980 s for the
-4.93M precursors of a phospho candidate file, on the CPU). The rest of the prediction takes as long
+4.93M precursors of a phospho candidate file, on the CPU; re-timed without it, the tryptic q 0.9
+arm below went from 2,192 to 1,735 s). The rest of the prediction takes as long
 per precursor as a FASTA library's (MS2 0.52 ms, RT 0.07 ms). What remains is the rewrite from the unpaired prediction to the paired
 library: 84-168 s for a tryptic candidate file, about 430 s for a phospho one.
 
@@ -189,13 +190,14 @@ threads. Detections are precursors and peptide sequences at 1% experiment-level 
 |---|---|---|---|---|---|---|
 | Tryptic, FASTA | 1,410,970 | 131,169 | 111,549 | | 1,926 s | 31.0 min |
 | Tryptic, q 0.7, 128 hits | 719,977 | 119,072 | 104,663 (93.8%) | 132 s | 1,282 s | 24.2 min |
-| Tryptic, q 0.9, 512 hits | 1,210,839 | 129,071 | 110,456 (99.0%) | 141 s | 2,192 s | 26.3 min |
+| Tryptic, q 0.9, 512 hits | 1,210,839 | 129,071 | 110,456 (99.0%) | 141 s | 1,735 s | 26.2 min |
 | Phospho at most 1, FASTA | 4,165,448 | 126,768 | 107,107 | | 6,156 s | 66 min |
 | Phospho at most 1, q 0.9, 512 hits | 2,282,526 | 122,106 | 105,041 (98.1%) | 203 s | 4,409 s | 37.2 min |
 
-The candidate arms' prediction times include the CCS, since left out, and the pairing rewrite (see
-"In Osprey"). For tryptic peptides,
-q 0.9 with 512 hits searches 86% of the FASTA's precursors and saves no time. The q 0.7 default
+The q 0.9 tryptic arm was re-timed with the CCS left out (2,192 s with it; the same 110,456
+peptides). The other candidate arms' prediction times still include the CCS, and all of them the
+pairing rewrite (see "In Osprey"). For tryptic peptides, q 0.9 with 512 hits searches 86% of the
+FASTA's precursors and saves 9% of the time from Quasar to results (3,446 against 3,786 s). The q 0.7 default
 saves a fifth of the search time and a third of the prediction, and loses 6.2% of the peptides. Precursor by precursor (tryptic, q 0.7):
 
 - 18,629 of the FASTA arm's detections were never candidates. 12,972 of them are 3+, which is 29% of
