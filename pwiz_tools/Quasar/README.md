@@ -20,7 +20,7 @@ How it works, the file format and the measurements: [docs/01-candidate-search.md
 |---|---|
 | `Quasar` | The command line (`Program.cs`) and the candidate search (`Candidates/`) |
 | `Quasar.IO` | Run reading through ProteoWizard, as Osprey reads runs |
-| `Quasar.Search` | Quasar Search (formerly SageSharp), begun as a C# port of Sage's digestion, fragment index and scoring ([docs/02-quasar-search.md](docs/02-quasar-search.md)) |
+| `Quasar.Search` | Quasar Search, a C# port of Sage's digestion, fragment index and scoring ([docs/02-quasar-search.md](docs/02-quasar-search.md)) |
 | `Quasar.Test` | MSTest unit tests |
 | `scripts` | Building Quasar and Osprey together, the two-command pipeline, example search configurations |
 | `docs` | The documents listed in [docs/README.md](docs/README.md) |
