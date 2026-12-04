@@ -33,6 +33,13 @@
           <param name="teamcity.step.phase" value="" />
         </parameters>
       </runner>
+      <runner id="RUNNER_simpleRunner_139" name="" type="simpleRunner">
+        <parameters>
+          <param name="command.executable" value="scripts/misc/tcbuild.bat" />
+          <param name="command.parameters" value="--i-agree-to-the-vendor-licenses --automated --require-vendor-support --without-mascot pwiz-bin.tar.bz2 pwiz pwiz_aux pwiz_tools/commandline pwiz_tools/examples pwiz_tools/sld pwiz_tools/SeeMS pwiz_tools/MSConvertGUI pwiz_tools/BiblioSpec scripts/wix -j%env.NUMBER_OF_CORES% %env.toolset_property% %env.address_model_property% %env.architecture_property% %env.variant_property% %env.link_property%" />
+          <param name="teamcity.step.mode" value="default" />
+        </parameters>
+      </runner>
     </build-runners>
     <build-triggers>
       <build-trigger id="TRIGGER_1042" type="schedulingTrigger">
