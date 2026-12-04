@@ -7,7 +7,7 @@ lives in `Setup.iss` + `build.ps1`'s comments.
 ## Goals (in priority order)
 
 1. **One downloadable EXE** that a non-technical user can double-click and end up
-   with `MSConvertGUI-sharp` on their Start Menu. No prerequisite hunt, no
+   with `MSConvertGUI` on their Start Menu. No prerequisite hunt, no
    "next-next-next" prompts where they have to read terms.
 2. **Per-user OR per-machine** install at the user's choice, surfaced at install
    time with no separate downloads.
