@@ -165,6 +165,7 @@ executable. Three modes, chosen by the options given, on top of the search of a 
 | predict | `Osprey -i runs... --fasta proteome.fasta -o out.blib` | predict with the pretrained models (AlphaPeptDeep MS2, Chronologer RT), then the four stages |
 | tune | `Osprey -i runs... --fasta proteome.fasta --training-input run2 -o out.blib` | predict with the pretrained models, search the tuning runs with the training export, fine-tune the models on it, predict again with the tuned models, then the four stages |
 | saved model | `Osprey -i runs... --fasta proteome.fasta --model out.model.zip -o out2.blib` | as predict, with a model an earlier tuned run saved (any proteome) |
+| candidates | `Osprey -i runs... --precursors gpf.qsr [--training-input run2] -o out.blib` | as predict or tune, with Quasar's candidate file in place of the FASTA digest: its targets and the decoys they competed against in Quasar are predicted as one paired library (`pwiz_tools/Quasar/docs/01-candidate-search.md`) |
 
 Tuning is never inferred: without `--training-input` the pretrained models (or `--model`) predict
 the library. A tuning run may be one of the `-i` runs (the lab's "search the middle file") or not
@@ -180,7 +181,7 @@ precursors, so the one download of Osprey serves both the wizard and the dialog.
 | Option | Value | Effect |
 |--------|-------|--------|
 | `--fasta` | `path/to/file.fasta` | Predict the library from this proteome and search it, in place of `-l`. Refused together with `-l`, `--export-library` and `--decoy-pairing-manifest`. On a cluster each phase is a `--task` of its own (see "The library build on a cluster" below). |
-| `--precursors` | `path/to/file.tsv` | With `--task PredictLibrary` and `-o`: predict a library for exactly the precursors of this tab-separated table (columns `sequence`, `mods`, `mod_sites`, `charge`, in alphabase's notation, as Skyline writes it) and write it as the output `.blib` itself, with Carafe's fragment rules and every precursor's CCS beside its 1/K0 (Skyline converts the CCS with each data file's calibration). No digest and no search: the pretrained models or `--model` predict, the **Library Prediction** options apply, and `--fasta`, the tuning and the entrapment options are refused. Never current: every run predicts. |
+| `--precursors` | `path/to/file.tsv\|.qsr` | With `--task PredictLibrary` and `-o`: predict a library for exactly the precursors of this tab-separated table (columns `sequence`, `mods`, `mod_sites`, `charge`, in alphabase's notation, as Skyline writes it) and write it as the output `.blib` itself, with Carafe's fragment rules and every precursor's CCS beside its 1/K0 (Skyline converts the CCS with each data file's calibration). No digest and no search: the pretrained models or `--model` predict, the **Library Prediction** options apply, and `--fasta`, the tuning and the entrapment options are refused. Never current: every run predicts. A Quasar candidate file (`.qsr`) instead is predicted and searched, with no `--task`: each target with the decoy it competed against in Quasar's search, as one paired library, without the CCS, which the search does not read. With `--training-input` the tuning runs are searched against its candidates other than entrapment, predicted with the pretrained models or `--model`, and the tuned models predict every candidate. Checkpointed and resumed as the FASTA's phases are. |
 | `--training-input` | `path/to/file ...` | Tune the models on these runs before the library is predicted (variadic, as `-i`). Their training exports (`--training-export-max-q` and the other export options apply to them) fine-tune the MS2 and RT models; the tuned model is saved as `<out>.model.zip`. The options of the **Library Tuning** section apply. |
 | `--training-input-list` | `path/to/file.txt` | A file of `--training-input` runs, one path per line (`#` comments ignored), as `--input-list` is for `-i`: a long run list can pass the Windows command-line limit and hides the other arguments. |
 | `--model` | `path/to/file.model.zip` | Predict with this saved fine-tuned model instead of the pretrained models; with `--training-input`, start the tuning from it. Its training run's NCE, instrument and gradient length apply where the command line gives none. |
@@ -221,6 +222,8 @@ out.predicted/          the library build's working files (with --entrapment, pa
   initial.blib          with --training-input: the library the tuning runs were searched with
   training/             the tuning runs' search: its artifacts, <stem>.training.parquet, training.blib
   model/                Carafe's model folder the tuning wrote, the library's input
+  out.predicted.tsv     with --precursors x.qsr: the candidates as a precursor table, and
+  out.predicted.unpaired.blib   their prediction before it is paired (initial.* likewise)
 ```
 
 The two `.blib` files differ in what their spectra are: `out.blib` holds the precursors the

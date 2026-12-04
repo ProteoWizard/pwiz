@@ -118,6 +118,17 @@ a FASTA:
    tuning) into the paired library the search uses.
 4. The search of every run.
 
+Each library phase writes the candidates it keeps as a precursor table (`out.predicted/<library>.tsv`),
+predicts the table with CarafeSharp's `LibraryGenerator` (`PrecursorTablePath`, the same prediction
+Skyline's Build Library runs) into `<library>.unpaired.blib`, reads it back and writes the paired
+library, each target with the decoy the `.qsr` pairs it with (`QuasarCandidates.PairPredicted`).
+
+The prediction leaves out the CCS (`PredictTableIonMobility = false`). Skyline's table needs it;
+Osprey's search never reads it, and it took a fifth of the prediction time (889 of 3,980 s for the
+4.93M precursors of a phospho candidate file, on the CPU). The rest of the prediction takes as long
+per precursor as a FASTA library's (MS2 0.52 ms, RT 0.07 ms). What remains is the rewrite from the unpaired prediction to the paired
+library: 84-168 s for a tryptic candidate file, about 430 s for a phospho one.
+
 ---
 
 ## Measurements
@@ -169,6 +180,51 @@ tryptic 0.71% combined FDP, N-terminus-only 1.86%, C-terminus-only 6.04% (5.4% w
 semi-specific entrapment-to-human ratio of 1.25). The C-terminus-only class is anti-conservative at
 the experiment level; at 0.1% it is 1.04%.
 
+**Quasar in front of Osprey, against the whole FASTA.** Runs 49, 55 and 60 searched with run 55's
+candidates and with the FASTA, with the same settings (trypsin, 1 missed cleavage, length 7-35, charge
+2-3, 400-900 m/z), the Astral-tuned model for every arm (no tuning in the run), CPU prediction, 20
+threads. Detections are precursors and peptide sequences at 1% experiment-level precursor FDR.
+
+| Arm | Target precursors searched | Precursors | Peptides | Quasar | Library prediction | Search |
+|---|---|---|---|---|---|---|
+| Tryptic, FASTA | 1,410,970 | 131,169 | 111,549 | | 1,926 s | 31.0 min |
+| Tryptic, q 0.7, 128 hits | 719,977 | 119,072 | 104,663 (93.8%) | 132 s | 1,282 s | 24.2 min |
+| Tryptic, q 0.9, 512 hits | 1,210,839 | 129,071 | 110,456 (99.0%) | 141 s | 2,192 s | 26.3 min |
+| Phospho at most 1, q 0.9, 512 hits | 2,282,526 | 122,106 | 105,041 | 203 s | 4,409 s | 37.2 min |
+
+The candidate arms' prediction times include the CCS, since left out, and the pairing rewrite (see
+"In Osprey"). For tryptic peptides,
+q 0.9 with 512 hits searches 86% of the FASTA's precursors and saves no time. The q 0.7 default
+saves a fifth of the search time and a third of the prediction, and loses 6.2% of the peptides. Precursor by precursor (tryptic, q 0.7):
+
+- 18,629 of the FASTA arm's detections were never candidates. 12,972 of them are 3+, which is 29% of
+  the FASTA arm's 3+ detections, against 6.5% of its 2+. 7,221 are a peptide that was a candidate at
+  another charge.
+- 730 were candidates but not detected in the Quasar arm.
+- 7,262 were detected in the Quasar arm only, from the smaller search's lower FDR threshold.
+
+At q 0.9 with 512 hits these are 3,880, 2,932 and 4,714.
+
+**Phosphorylation in unenriched tissue** (SEA-AD MTG pilot, 82 Astral runs; human, trypsin,
+phospho on S, T and Y at most 1). Quasar searched the 5 GPF runs in 229 s and kept 1,857,437 target
+precursors, of 4,828,889 in the whole FASTA. Osprey then predicted from them, tuned on the GPF runs
+and searched every run. The comparison is Carafe and DIA-NN on the whole FASTA, run the lab's
+standard way:
+
+| | Quasar and Osprey | Carafe and DIA-NN |
+|---|---|---|
+| Library build | Quasar 229 s; prediction and tuning inside Osprey | msconvert 560 s, DIA-NN training search 3,604 s, Carafe 15,945 s |
+| Search | 52,002 s, with the library prediction and tuning | 139,002 s, of which 6.6 h shared the machine with a Skyline import |
+| Total | 14.5 h | 44.2 h |
+| Precursors at 1% | 87,485 | 110,088 |
+| Peptide sequences | 77,963 | 99,974 |
+| Phospho precursors | 1,112 | 418 |
+| Protein groups at 1% | 6,859 | 8,084 |
+
+The counts are not defined identically: Osprey's are its experiment-level precursor FDR, DIA-NN's
+its precursor matrix (1% precursor and protein-group q). DIA-NN finds 26% more precursors in this
+cohort; the Quasar chain takes a third of the time and reports 2.7 times the phospho precursors.
+
 **Search-space sizes** (human, trypsin, at most 1 missed cleavage, length 7-35; peptide forms, and those
 in a 400-900 m/z precursor window; script ai/.tmp/sessions/20261129-rawport/space_size.py in pwiz-ai):
 
@@ -192,7 +248,13 @@ in a 400-900 m/z precursor window; script ai/.tmp/sessions/20261129-rawport/spac
   b/y series, explained intensity, mean ppm error; the hyperscore q, so the library can be cut to any
   size later; and a per-run mass-error summary in the footer to start Osprey's calibration.
 - **Run evidence** when merging runs (which runs, how often).
+- **The defaults**: q 0.7 with 128 hits loses 6% of a tryptic search's peptides; q 0.9 with 512
+  loses 1% but saves no time for tryptic searches. The choice should rest on the phospho and
+  semi-specific comparisons with the whole FASTA.
 - **Speed**: build each prefilter chunk's index once for all the runs of a set.
+- **The paired library in one step**: have the prediction write the paired library, with the
+  pairing, the decoy flags and proteins and the specificity, in place of reading back an unpaired
+  one and rewriting it (84-430 s).
 - **Modifications**: names beyond carbamidomethyl, oxidation and phospho; protein N-terminal
   modifications; Met excision in the digest.
 - **Site localization** in Osprey, for modified peptides whose sites compete.
