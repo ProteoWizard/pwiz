@@ -567,9 +567,9 @@ public sealed class ShimadzuRawData : IDisposable
             EndMassRaw = transition.EndMz,
         };
 
-        // get Chromatoram "WithoutSmoothing": the measured intensities, identical to the SRM spectra (srmAsSpectra)
+        // get chromatogram "WithoutSmoothing": the measured intensities, identical to the SRM spectra (srmAsSpectra)
         // and to LabSolutions. Conversely, GetChromatogrambyEvent (i.e. smooth=true) returns a filtered trace
-        // instead: baseline removed and clipped at 0 (i.e. changes intensities, which we don't want). cpp ShimadzuReader.cpp:321-323.
+        // instead: baseline removed and clipped at 0 (i.e. changes intensities, which we don't want).
         ShimadzuIO.Generic.MassChromatogramObject chrom;
         var result = chromatogramMng.GetChromatogrambyEventWithoutSmoothing(out chrom, mzTransition, true, false);
         if (ShimadzuIO.Generic.Tool.Failed(result) || chrom is null)
