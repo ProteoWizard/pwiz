@@ -323,7 +323,7 @@ namespace pwiz.Osprey.FDR
                 scores = ProteinBonus.Apply(proteinBonus, ids, labels, scores, runPrecursorQvalues,
                     out double[] bonusByRow, out double threshold);
                 runModel = runModel.WithProteinBonus(bonusByRow, threshold);
-                LogProteinBonus(log, proteinBonus.SetQ, fileName, labels, runPrecursorQvalues, bonusByRow, threshold, scores);
+                LogProteinBonus(log, proteinBonus.SetQ, config.RunFdr, fileName, labels, runPrecursorQvalues, bonusByRow, threshold, scores);
                 PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
                     out runPrecursorQvalues, out runPeptideQvalues);
             }
@@ -332,25 +332,31 @@ namespace pwiz.Osprey.FDR
 
         /// <summary>
         /// One run's bonus report: how many targets were evidence, the score where the bonus starts, how
-        /// many rows reached it, and how many targets pass the run's precursor q 1% before the bonus.
+        /// many rows reached it, and how many targets pass the run FDR before the bonus.
         /// </summary>
-        private static void LogProteinBonus(IOspreyLog log, double setQ, string fileName, bool[] isDecoys, double[] runPrecursorQvalues,
-            double[] bonusByRow, double threshold, double[] bonusedScores)
+        private static void LogProteinBonus(IOspreyLog log, double setQ, double runFdr, string fileName, bool[] isDecoys,
+            double[] runPrecursorQvalues, double[] bonusByRow, double threshold, double[] bonusedScores)
         {
             int setTargets = 0, bonusedRows = 0, passingBefore = 0;
             for (int r = 0; r < isDecoys.Length; r++)
             {
                 if (!isDecoys[r] && runPrecursorQvalues[r] <= setQ)
                     setTargets++;
-                if (!isDecoys[r] && runPrecursorQvalues[r] <= 0.01)
+                if (!isDecoys[r] && runPrecursorQvalues[r] <= runFdr)
                     passingBefore++;
                 if (bonusByRow[r] > 0 && bonusedScores[r] >= threshold)
                     bonusedRows++;
             }
             // Log text for developers, not displayed in the default output
+            if (setTargets == 0)
+            {
+                log.LogInfo(LogTag.COUNT, @"{0} protein bonus [{1}]: no target rows at run q {2:R}, so no bonus",
+                    FIRST_PASS_LABEL, fileName, setQ);
+                return;
+            }
             log.LogInfo(LogTag.COUNT,
-                @"{0} protein bonus [{1}]: {2} target rows at run q {3:R} are evidence, bonus from calibrated score {4:R}, {5} rows gain it; {6} target rows passed run q 0.01 before it",
-                FIRST_PASS_LABEL, fileName, setTargets, setQ, threshold, bonusedRows, passingBefore);
+                @"{0} protein bonus [{1}]: {2} target rows at run q {3:R} are evidence, bonus from calibrated score {4:R}, {5} rows gain it; {6} target rows passed run q {7:R} before it",
+                FIRST_PASS_LABEL, fileName, setTargets, setQ, threshold, bonusedRows, passingBefore, runFdr);
         }
 
         /// <summary>

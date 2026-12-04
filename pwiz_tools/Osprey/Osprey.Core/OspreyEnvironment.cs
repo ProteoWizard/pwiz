@@ -879,7 +879,8 @@ namespace pwiz.Osprey.Core
             foreach (var envVar in new[]
                      {
                          ENV_FDR_MODEL, ENV_XIC_FRAGMENTS, ENV_CORR_FRAGMENT_TOLERANCE, ENV_REF_XIC, ENV_LOCAL_RT_TOLERANCE,
-                         ENV_TC_HALF_WINDOW, ENV_GBT_OOF, ENV_MIN_RT_TOLERANCE, ENV_LOESS_BANDWIDTH, ENV_PASS2_QVALUE, ENV_RECON_REFIT, ENV_PEP_FORMULA
+                         ENV_TC_HALF_WINDOW, ENV_GBT_OOF, ENV_MIN_RT_TOLERANCE, ENV_LOESS_BANDWIDTH, ENV_PASS2_QVALUE, ENV_RECON_REFIT, ENV_PEP_FORMULA,
+                         ENV_PROTEIN_BONUS_WEIGHT, ENV_PROTEIN_BONUS_SET_Q
                      })
             {
                 if (envVar.IsSet)
@@ -1440,8 +1441,10 @@ namespace pwiz.Osprey.Core
             if (!config.ProteinBonus)
                 return null;
             return string.Format(CultureInfo.InvariantCulture,
-                @"Protein bonus {0} after each run's protein-blind model: {1:R} x ln(1 + other peptides of the protein at run q {2:R})",
-                ENV_PROTEIN_BONUS_WEIGHT.IsSet ? ENV_PROTEIN_BONUS_WEIGHT.Name : config.ProteinBonusLevel.ToString(CultureInfo.InvariantCulture),
+                @"Protein bonus ({0}) after each run's protein-blind model: {1:R} x ln(1 + other peptides of the protein at run q {2:R})",
+                ENV_PROTEIN_BONUS_WEIGHT.IsSet
+                    ? ENV_PROTEIN_BONUS_WEIGHT.Name + @"=" + ENV_PROTEIN_BONUS_WEIGHT.Value.Trim()
+                    : @"level " + config.ProteinBonusLevel.ToString(CultureInfo.InvariantCulture),
                 ProteinBonusWeight(config), ProteinBonusSetQ);
         }
 
