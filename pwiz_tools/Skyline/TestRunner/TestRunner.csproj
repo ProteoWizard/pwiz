@@ -18,6 +18,9 @@
     <IsPackable>false</IsPackable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);NU1605;NU1701</NoWarn>
+    <!-- The collector shipping Skyline runs under (see Skyline.csproj), so tests see the same
+         collector. Leak checking nightly runs override it: see TabNightly.GetRunTypeEnvironment. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

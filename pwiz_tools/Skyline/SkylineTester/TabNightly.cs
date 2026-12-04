@@ -394,11 +394,13 @@ namespace SkylineTester
             else
             {
                 // Then add the testing command
+                var runType = MainWindow.NightlyRunType.SelectedItem as string;
                 MainWindow.AddTestRunner("offscreen=on quality=on loop=-1 " +
-                                         GetRunTypeArgs(MainWindow.NightlyRunType.SelectedItem as string) +
+                                         GetRunTypeArgs(runType) +
                                          " runsmallmoleculeversions=on" + // Run any provided tests that convert the document to small molecules
                                          " retrydatadownloads=on" + // In case of test failure, re-download test data in case staleness was the issue
-                                         " dmpdir=" + MainWindow.GetMinidumpDir());
+                                         " dmpdir=" + MainWindow.GetMinidumpDir(),
+                                         GetRunTypeEnvironment(runType));
                 MainWindow.CommandShell.Add("# Nightly finished.");
             }
             MainWindow.CommandShell.IsUnattended = MainWindow.NightlyExit.Checked;
@@ -431,6 +433,22 @@ namespace SkylineTester
                 default:
                     return "pass0=on pass1=off pass2=on";
             }
+        }
+
+        /// <summary>
+        /// The runtime settings a nightly run type needs that differ from TestRunner's own, which match
+        /// shipping Skyline. A leak checking run trades that match for steadier memory numbers: with the
+        /// workstation collector and without the instrumented tier of dynamic PGO, the native heap and
+        /// private bytes of a test settle about four times quieter than under the server collector, and
+        /// TestRunner shortens its leak checks when it sees these settings. The combined run type keeps
+        /// TestRunner's settings, because most of its work is passes 0 and 2.
+        /// </summary>
+        /// <returns>NAME=VALUE environment variables, or null for none</returns>
+        public static string[] GetRunTypeEnvironment(string runType)
+        {
+            if (runType == RUN_TYPE_LEAK_CHECKING)
+                return new[] { "DOTNET_gcServer=0", "DOTNET_TieredPGO=0" };
+            return null;
         }
 
         /// <summary>

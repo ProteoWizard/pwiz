@@ -391,7 +391,9 @@ namespace SkylineTester
             return skylineDirectory;
         }
 
-        public void AddTestRunner(string args)
+        /// <param name="args">TestRunner command line arguments</param>
+        /// <param name="environment">NAME=VALUE environment variables for each TestRunner process, or null</param>
+        public void AddTestRunner(string args, IList<string> environment = null)
         {
             // Screenshot modes (pause=-1 manual, -2 cover shot, -3 auto) run system-DPI-aware, like
             // shipping Skyline, so screenshots at a display scale above 100% are rendered at that
@@ -452,6 +454,7 @@ namespace SkylineTester
                 CommandShell.Log(string.Format("Running {0} tests {1} times each per language.  Each test will be run in its own TestRunner.exe to minimize cross-test interactions.", tests.Length, count));
                 foreach (var test in tests)
                 {
+                    AddEnvironment(environment);
                     _testRunnerIndex.Add(commandShell.Add(
                         "{0} status=on results={1} {2}{3}",
                         testRunner.Quote(),
@@ -462,6 +465,7 @@ namespace SkylineTester
             }
             else
             {
+                AddEnvironment(environment);
                 _testRunnerIndex.Add(commandShell.Add(
                     "{0} status=on results={1} {2}{3}",
                     testRunner.Quote(),
@@ -469,6 +473,17 @@ namespace SkylineTester
                     AccessInternet.Checked ? "internet=on " : "",
                     args));
             }
+        }
+
+        /// <summary>
+        /// Queues a "set" command for each variable. Each applies only to the next process.
+        /// </summary>
+        private void AddEnvironment(IList<string> environment)
+        {
+            if (environment == null)
+                return;
+            foreach (var variable in environment)
+                commandShell.Add("set {0}", variable);
         }
 
         /// <summary>

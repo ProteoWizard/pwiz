@@ -79,14 +79,23 @@ namespace TestRunner
             UserGdiHandles = 1
         };
         private const int CrtLeakThreshold = 1000;  // No longer used
-        private const int LeakCheckIterations = 24; // Maximum number of runs to try to achieve below thresholds for trailing deltas
-        private static bool IsFixedLeakIterations { get { return false; } } // CONSIDER: It would be nice to make this true to reduce test run count variance
+        private const int STANDARD_LEAK_CHECK_ITERATIONS = 24; // Maximum number of runs to try to achieve below thresholds for trailing deltas
+        // Under the workstation GC with TieredPGO=0 (the Leak checking nightly's settings, see SkylineTester's
+        // TabNightly.GetRunTypeEnvironment) the native heap and private bytes settle about 4x quieter, and
+        // the 42 tests that took longest to settle in the nightlies all passed within 18 runs, apart from
+        // LibraryMultipleTest (22) which may be a real leak. Under the server GC, 10 of 126 needed more.
+        private const int QUIET_RUNTIME_LEAK_CHECK_ITERATIONS = 18;
+        private static readonly int LeakCheckIterations = IsQuietLeakCheckRuntime()
+            ? QUIET_RUNTIME_LEAK_CHECK_ITERATIONS
+            : STANDARD_LEAK_CHECK_ITERATIONS;
 
         class ExpandedLeakCheck
         {
+            // Multiples of the standard count, because what these tests wait out (the shell's image
+            // cache, vendor SDK caches) does not depend on the runtime settings.
             public ExpandedLeakCheck(int? iterations = null, bool reportLeakEarly = false)
             {
-                Iterations = iterations ?? LeakCheckIterations * 2;
+                Iterations = iterations ?? STANDARD_LEAK_CHECK_ITERATIONS * 2;
                 ReportLeakEarly = reportLeakEarly;
             }
 
@@ -109,8 +118,8 @@ namespace TestRunner
         {
             // These tests check leaks at the normal time and then start an infinite
             // loop when a leak is detected.
-            {"TestGroupedStudiesTutorialDraft", new ExpandedLeakCheck(LeakCheckIterations * 4, true)},
-            {"TestInstrumentInfo", new ExpandedLeakCheck(LeakCheckIterations * 2, true)},
+            {"TestGroupedStudiesTutorialDraft", new ExpandedLeakCheck(STANDARD_LEAK_CHECK_ITERATIONS * 4, true)},
+            {"TestInstrumentInfo", new ExpandedLeakCheck(STANDARD_LEAK_CHECK_ITERATIONS * 2, true)},
             // These tests expand the number of iterations before reporting a leak
             // with no potential for infinite looping on a detected leak.
             {"TestLibraryExplorer", new ExpandedLeakCheck()},
@@ -120,9 +129,9 @@ namespace TestRunner
             {"TestTicChromatogram", new ExpandedLeakCheck()},
             // Tests which show the native common file dialog need more iterations to stabilize
             // because the Windows shell cache grows
-            {"TestNativeFileDialog", new ExpandedLeakCheck(LeakCheckIterations * 4)},
-            {"TestNativeMessageBox", new ExpandedLeakCheck(LeakCheckIterations * 4)},
-            {"TestLayoutExportImport", new ExpandedLeakCheck(LeakCheckIterations * 4)}
+            {"TestNativeFileDialog", new ExpandedLeakCheck(STANDARD_LEAK_CHECK_ITERATIONS * 4)},
+            {"TestNativeMessageBox", new ExpandedLeakCheck(STANDARD_LEAK_CHECK_ITERATIONS * 4)},
+            {"TestLayoutExportImport", new ExpandedLeakCheck(STANDARD_LEAK_CHECK_ITERATIONS * 4)}
         };
 
         //  These tests only need to be run once, regardless of language, so they get turned off in pass 0 after a single invocation
@@ -139,6 +148,15 @@ namespace TestRunner
 
         // These tests are allowed to fail the user/GDI handle leak threshold, and extra iterations are not done to stabilize a spiky handle distribution
         public static string[] MutedUserGdiHandleLeakTestNames = { };
+
+        /// <summary>
+        /// True when the process runs the workstation GC with dynamic PGO's instrumented tier off.
+        /// The runtime does not report TieredPGO, so the environment variable is what tells.
+        /// </summary>
+        private static bool IsQuietLeakCheckRuntime()
+        {
+            return !GCSettings.IsServerGC && Environment.GetEnvironmentVariable("DOTNET_TieredPGO") == "0";
+        }
 
         private static int GetLeakCheckIterations(TestInfo test)
         {
@@ -296,7 +314,7 @@ namespace TestRunner
             "maxsecondspertest=-1;" +
             "demo=off;showformnames=off;dpiaware=off;status=off;buildcheck=0;aiconnector=off;" +
             "stage=off;configuration=Debug;stageprojects=;stageruntime=on;" +
-            "quality=off;qualityonly=off;pass0=off;pass1=off;pass2=on;" +
+            "quality=off;qualityonly=off;pass0=off;pass1=off;pass2=on;leaksamples=;" +
             "perftests=off;perffirst=off;" +
             "retrydatadownloads=off;" +
             "runsmallmoleculeversions=off;" +
@@ -2458,6 +2476,11 @@ namespace TestRunner
                     runTests.Log("# GC: server={0}, concurrent={1}, {2}\r\n", GCSettings.IsServerGC,
                         AppContext.GetData("System.GC.Concurrent") ?? "default",
                         string.Join(", ", gcKeys.Where(gcConfig.ContainsKey).Select(k => k + "=" + gcConfig[k])));
+                    // Tiered compilation allocates native memory for a while as it recompiles hot methods,
+                    // so its settings also change the memory columns. The runtime does not report them.
+                    runTests.Log("# JIT: TieredCompilation={0}, TieredPGO={1}\r\n",
+                        Environment.GetEnvironmentVariable("DOTNET_TieredCompilation") ?? "default",
+                        Environment.GetEnvironmentVariable("DOTNET_TieredPGO") ?? "default");
                 }
 
                 // Get list of languages
@@ -2523,6 +2546,8 @@ namespace TestRunner
                     {
                         runTests.Log("\r\n");
                         runTests.Log("# Pass 1: Run tests multiple times to detect memory leaks.\r\n");
+                        runTests.Log("# Leak checks run up to {0} times per test{1}.\r\n", LeakCheckIterations,
+                            IsQuietLeakCheckRuntime() ? " (workstation GC, TieredPGO=0)" : string.Empty);
                         if (testList.Any(t => t.IsPerfTest))
                         {
                             // These are generally too lengthy to run multiple times, so not a good fit for pass 1
@@ -2541,6 +2566,14 @@ namespace TestRunner
                     int pass1LoopCount = 0;
                     if (!pass2 && loopCount <= 0)
                         pass1LoopCount = int.MaxValue;
+
+                    // leaksamples=<path> records every sample of every leak check, for choosing thresholds.
+                    // Stopping at the first passing window would cut each test's data off at the current
+                    // thresholds, so every check then runs its full iteration count.
+                    var leakSamplesPath = commandLineArgs.ArgAsString("leaksamples");
+                    using var leakSamples = string.IsNullOrEmpty(leakSamplesPath) ? null : new StreamWriter(leakSamplesPath) { AutoFlush = true };
+                    leakSamples?.WriteLine("Sweep,Test,Iteration,Language,ManagedBytes,HeapBytes,TotalBytes,TotalHandles,UserGdiHandles");
+                    bool isFixedLeakIterations = leakSamples != null;
 
                     var failedTests = new List<TestInfo>();
                     for (int pass1Count = 0; pass1Count <= pass1LoopCount; ++pass1Count)
@@ -2589,7 +2622,10 @@ namespace TestRunner
                                 }
 
                                 // Run linear regression on memory size samples.
-                                listValues.Add(new LeakTracking(runTests));
+                                var sample = new LeakTracking(runTests);
+                                listValues.Add(sample);
+                                leakSamples?.WriteLine(FormattableString.Invariant(
+                                    $"{pass1Count + 1},{test.TestMethod.Name},{i + 1},{runTests.Language.Name},{sample.ManagedMemory},{sample.HeapMemory},{sample.TotalMemory},{sample.TotalHandles},{sample.UserGdiHandles}"));
                                 if (listValues.Count <= LeakTrailingDeltas)
                                     continue;
 
@@ -2602,7 +2638,7 @@ namespace TestRunner
                                     {
                                         passedIndex = passedIndex ?? i;
 
-                                        if (!IsFixedLeakIterations && !leakHanger.IsTestMode)
+                                        if (!isFixedLeakIterations && !leakHanger.IsTestMode)
                                             break;
                                     }
 

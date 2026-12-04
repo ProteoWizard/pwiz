@@ -50,6 +50,7 @@ namespace SkylineTester
         public readonly object LogLock = new object();
 
         private string _workingDirectory;
+        private readonly Dictionary<string, string> _environmentVariables = new Dictionary<string, string>();
         private readonly List<string> _commands = new List<string>();
         private readonly HashSet<string> _commandsWithRetry = new HashSet<string>();
         private Action<bool> _doneAction;
@@ -220,6 +221,13 @@ namespace SkylineTester
                     _workingDirectory = words[0].Trim('"');
                 }
 
+                // Set an environment variable for the next process only, as "cd" sets its directory.
+                else if (command == "set")
+                {
+                    var assignment = args.Split(new[] { '=' }, 2);
+                    _environmentVariables[assignment[0]] = assignment[1];
+                }
+
                 // Remove a directory.
                 else if (command == "rmdir")
                 {
@@ -271,6 +279,7 @@ namespace SkylineTester
                         CommandsDone(_restartOnProcessFailure ? EXIT_TYPE.error_restart : EXIT_TYPE.error_stop);    // Quit if any command fails
                     }
                     _workingDirectory = DefaultDirectory;
+                    _environmentVariables.Clear();
                     return;
                 }
             }
@@ -390,6 +399,8 @@ namespace SkylineTester
             // Configure git to fail if its https connection stalls out, so our retry logic can kick in
             _process.StartInfo.EnvironmentVariables.Add(@"GIT_HTTP_LOW_SPEED_LIMIT", @"1000"); // Fail if transfer rate falls below 1Kbps,
             _process.StartInfo.EnvironmentVariables.Add(@"GIT_HTTP_LOW_SPEED_TIME", @"300");   // and stays that way for 5 minutes
+            foreach (var variable in _environmentVariables)
+                _process.StartInfo.EnvironmentVariables[variable.Key] = variable.Value;
 
             _processName = Path.GetFileNameWithoutExtension(exe);
             // For TestRunner only, and per process, so late output from one process can never reach
