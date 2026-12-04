@@ -190,7 +190,8 @@ threads. Detections are precursors and peptide sequences at 1% experiment-level 
 | Tryptic, FASTA | 1,410,970 | 131,169 | 111,549 | | 1,926 s | 31.0 min |
 | Tryptic, q 0.7, 128 hits | 719,977 | 119,072 | 104,663 (93.8%) | 132 s | 1,282 s | 24.2 min |
 | Tryptic, q 0.9, 512 hits | 1,210,839 | 129,071 | 110,456 (99.0%) | 141 s | 2,192 s | 26.3 min |
-| Phospho at most 1, q 0.9, 512 hits | 2,282,526 | 122,106 | 105,041 | 203 s | 4,409 s | 37.2 min |
+| Phospho at most 1, FASTA | 4,165,448 | 126,768 | 107,107 | | 6,156 s | 66 min |
+| Phospho at most 1, q 0.9, 512 hits | 2,282,526 | 122,106 | 105,041 (98.1%) | 203 s | 4,409 s | 37.2 min |
 
 The candidate arms' prediction times include the CCS, since left out, and the pairing rewrite (see
 "In Osprey"). For tryptic peptides,
@@ -204,6 +205,12 @@ saves a fifth of the search time and a third of the prediction, and loses 6.2% o
 - 7,262 were detected in the Quasar arm only, from the smaller search's lower FDR threshold.
 
 At q 0.9 with 512 hits these are 3,880, 2,932 and 4,714.
+
+With phosphorylation (at most 1 site, q 0.9 with 512 hits) Quasar searches 55% of the FASTA's
+precursors and the whole run takes 68% of the time (6,846 s against 10,120 s). It keeps 98.1% of the
+peptides but 86% of the phosphorylated precursors (2,026 against 2,365): 8,641 of the FASTA arm's
+detections were never candidates, 2,074 were candidates not detected, 6,053 were detected in the
+Quasar arm only. The phosphopeptides are what the candidate filter loses most.
 
 **Phosphorylation in unenriched tissue** (SEA-AD MTG pilot, 82 Astral runs; human, trypsin,
 phospho on S, T and Y at most 1). Quasar searched the 5 GPF runs in 229 s and kept 1,857,437 target
