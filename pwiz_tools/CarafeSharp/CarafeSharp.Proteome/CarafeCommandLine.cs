@@ -1407,9 +1407,7 @@ namespace pwiz.CarafeSharp.Proteome
         /// </summary>
         private static void CheckIonMobilityTrainingType(LibrarySettings settings)
         {
-            if (settings.PredictIonMobility &&
-                (string.Equals(settings.TrainingType, @"rt", StringComparison.Ordinal) ||
-                 string.Equals(settings.TrainingType, @"ms2", StringComparison.Ordinal)))
+            if (settings.PredictIonMobility && !settings.CanPredictIonMobility())
             {
                 throw new NotSupportedException(ARG_CCS.ArgumentText + @" with " + ARG_TF.ArgumentText + @" " + settings.TrainingType +
                                                 @": Carafe predicts no ion mobility for that training type; use " + ARG_TF.ArgumentText + @" all");

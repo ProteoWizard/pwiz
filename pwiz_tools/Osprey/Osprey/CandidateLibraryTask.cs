@@ -104,6 +104,7 @@ namespace pwiz.Osprey
                 precursors, candidates.Rows.Count, _candidatesPath);
             _settings.OutputFile = unpaired;
             _settings.OutputDirectory = _workDirectory;
+            // The CCS only when asked for (--ccs, or timsTOF runs): the search does not read it yet
             new LibraryGenerator(_settings, output) { PrecursorTablePath = table, PredictTableIonMobility = false }.Run();
             var predicted = new BlibLoader(_config.FragmentTolerance, _config.NThreads).Load(unpaired);
             var paired = candidates.PairPredicted(predicted, include);

@@ -123,8 +123,9 @@ predicts the table with CarafeSharp's `LibraryGenerator` (`PrecursorTablePath`, 
 Skyline's Build Library runs) into `<library>.unpaired.blib`, reads it back and writes the paired
 library, each target with the decoy the `.qsr` pairs it with (`QuasarCandidates.PairPredicted`).
 
-The prediction leaves out the CCS (`PredictTableIonMobility = false`). Skyline's table needs it;
-Osprey's search never reads it, and it took a fifth of the prediction time (889 of 3,980 s for the
+The prediction leaves out the CCS (`PredictTableIonMobility = false`) unless `--ccs` asks for it or
+the runs are timsTOF, where it is on by default. Skyline's table needs it; Osprey's search does not
+read it yet, and it took a fifth of the prediction time (889 of 3,980 s for the
 4.93M precursors of a phospho candidate file, on the CPU; re-timed without it, the tryptic q 0.9
 arm below went from 2,192 to 1,735 s). The rest of the prediction takes as long
 per precursor as a FASTA library's (MS2 0.52 ms, RT 0.07 ms). What remains is the rewrite from the unpaired prediction to the paired
