@@ -257,6 +257,7 @@ Legend — Classification: **STALE** = STALE-RUST-DOC, **INTENT** = INTENTIONAL-
 | Classification | Title | Rust says | C# does | Evidence | Sev |
 |---|---|---|---|---|---|
 | INTENT | HPC stage split with JSON envelope | In-process step inside `run_analysis` | Stage 5 plan / `reconciliation.json` v3 handoff / Stage 6 apply / Stage 7 FDR; envelope byte-parity | `ReconciliationFile.cs:52-107`; `Stage6Planner.cs:48-100` | info |
+| INTENT | Width floor on reconciled peaks (C#-only until the Rust port) | Kept peaks keep their first-pass boundaries; a re-picked CWT candidate keeps its own | Kept peaks and re-picked candidates narrower than the consensus `MedianPeakWidth` are widened around their apex (`WidenPeak`, `widen_peak_actions` in reconciliation.json v5) and rescored | `ReconciliationPlanner.cs` (`MIN_PEAK_WIDTH_FRACTION`, `SelectMoves`, `DetermineAction`); `ReconcileAction.cs` | major |
 | STALE | `--no-reconciliation` CLI flag absent | Flag disables reconciliation | No such arg; disable only via `Reconciliation.Enabled=false` | `OspreyCommandArgs.cs:116-117`; `ReconciliationConfig.cs:33` | minor |
 | STALE | Worked example still uses coelution_sum | Example weights by `coelution_sum` | `max(1e-6, sigmoid(score))` (matches current Rust + same doc's Step 2) | `ConsensusRts.cs:178` | info |
 | STALE | Planner passing-precursor precondition undocumented | "For each scored entry" no per-entry gate | Also requires `(base_id,charge)` in `passingBaseIds`; ties to Rust `reconciliation.rs:560-576` | `ReconciliationPlanner.cs:131-144,209` | minor |

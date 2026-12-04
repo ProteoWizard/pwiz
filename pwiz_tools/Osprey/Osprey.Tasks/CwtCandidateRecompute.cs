@@ -154,12 +154,15 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// The (apex, start, end) boundaries the rescore scores <paramref name="action"/> at: a
-        /// re-picked candidate's own, or boundaries imputed around the expected RT.
+        /// re-picked candidate's own, a kept peak's widened ones, or boundaries imputed around the
+        /// expected RT.
         /// </summary>
         internal static (double Apex, double Start, double End) OverrideBounds(ReconcileAction action)
         {
             if (action is ReconcileAction.UseCwtPeak useCwt)
                 return (useCwt.ApexRt, useCwt.StartRt, useCwt.EndRt);
+            if (action is ReconcileAction.WidenPeak widen)
+                return (widen.ApexRt, widen.StartRt, widen.EndRt);
             var forced = (ReconcileAction.ForcedIntegration)action;
             return (forced.ExpectedRt, forced.ExpectedRt - forced.HalfWidth, forced.ExpectedRt + forced.HalfWidth);
         }

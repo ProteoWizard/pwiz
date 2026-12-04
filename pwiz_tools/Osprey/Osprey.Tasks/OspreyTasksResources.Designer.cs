@@ -1130,12 +1130,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cross-run reconciliation for {0}: {1:N0} peaks to re-pick, {2:N0} peak boundaries to impute, {3:N0} missing peaks..
+        ///   Looks up a localized string similar to Cross-run reconciliation for {0}: {1:N0} peaks to re-pick, {2:N0} peak boundaries to impute, {3:N0} missing peaks, {4:N0} kept peaks to widen..
         /// </summary>
-        public static string FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3_ {
+        public static string FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__peaks_to_re_pick___2__peak_boundaries_to_impute___3__missing___4__to_widen {
             get {
                 return ResourceManager.GetString("FirstPassFdrTask_WriteReconciliationFile_Cross_run_reconciliation_for__0____1__pe" +
-                        "aks_to_re_pick___2__peak_boundaries_to_impute___3_", resourceCulture);
+                        "aks_to_re_pick___2__peak_boundaries_to_impute___3__missing___4__to_widen", resourceCulture);
             }
         }
         
@@ -3545,6 +3545,16 @@ namespace pwiz.Osprey.Tasks {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Cross-run reconciliation: {0:N0} kept peaks widened to the consensus peak width across {1:N0} files..
+        /// </summary>
+        public static string Stage6Planner_PlanFiles_Cross_run_reconciliation___0__kept_peaks_widened_to_the_consensus_peak_width_across__1__files_ {
+            get {
+                return ResourceManager.GetString("Stage6Planner_PlanFiles_Cross_run_reconciliation___0__kept_peaks_widened_to_the_c" +
+                        "onsensus_peak_width_across__1__files_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Cross-run reconciliation: {0:N0} peak re-picks and boundary imputations planned across {1:N0} files..
         /// </summary>

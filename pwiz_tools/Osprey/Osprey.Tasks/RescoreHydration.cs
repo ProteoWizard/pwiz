@@ -433,9 +433,9 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// The planner's non-Keep actions for one file, flattened out of the envelope's two
+        /// The planner's non-Keep actions for one file, flattened out of the envelope's three
         /// homogeneous arrays in the order the hydrators consume them (<c>use_cwt_peak</c>
-        /// first, then <c>forced_integration</c>, each in envelope order). Both hydrate paths
+        /// first, then <c>forced_integration</c>, then <c>widen_peak</c>, each in envelope order). Both hydrate paths
         /// go through this so they agree on action content, on which action wins when the
         /// planner emitted two for one <c>entry_id</c> (the later one, as a
         /// <c>vec_idx</c>-keyed assignment would), and on which missing <c>entry_id</c>
@@ -444,7 +444,8 @@ namespace pwiz.Osprey.Tasks
         private static List<PlannedAction> PlanActions(ReconciliationFile envelope)
         {
             var planned = new List<PlannedAction>(
-                (envelope.UseCwtPeakActions?.Count ?? 0) + (envelope.ForcedIntegrationActions?.Count ?? 0));
+                (envelope.UseCwtPeakActions?.Count ?? 0) + (envelope.ForcedIntegrationActions?.Count ?? 0) +
+                (envelope.WidenPeakActions?.Count ?? 0));
             if (envelope.UseCwtPeakActions != null)
             {
                 foreach (var entry in envelope.UseCwtPeakActions)
@@ -460,6 +461,14 @@ namespace pwiz.Osprey.Tasks
                 {
                     planned.Add(new PlannedAction(entry.EntryId, @"forced_integration",
                         new ReconcileAction.ForcedIntegration(entry.ExpectedRt, entry.HalfWidth)));
+                }
+            }
+            if (envelope.WidenPeakActions != null)
+            {
+                foreach (var entry in envelope.WidenPeakActions)
+                {
+                    planned.Add(new PlannedAction(entry.EntryId, @"widen_peak",
+                        new ReconcileAction.WidenPeak(entry.StartRt, entry.ApexRt, entry.EndRt)));
                 }
             }
             return planned;

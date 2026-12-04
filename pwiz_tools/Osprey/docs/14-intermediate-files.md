@@ -620,16 +620,18 @@ the stamp the run's reconciled parquet carries; read by `SecondPassFDR` for the 
 entry ids. The plan itself is made by `RunReconciliationPlanner` from the run's survivors and
 the analysis-wide `<blib-stem>.1st-pass.consensus.json` (section 5a).
 
-### Schema and version (v4)
+### Schema and version (v5)
 
-`CurrentFormatVersion = 4`. Fields, in order: `osprey_validity` (the validity stamp, first so a
+`CurrentFormatVersion = 5`. Fields, in order: `osprey_validity` (the validity stamp, first so a
 resume reads it from the head of the file), then alphabetically `forced_integration_actions`
 (`ForcedIntegrationEntry`), `format_version`, `gap_fill_targets` (`GapFillEntry`),
 `refined_rt_calibration` (`RefinedRtCalibrationJson` - LOESS
 `abs_residuals`/`fitted_rts`/`library_rts`/`residual_sd`, reconstructed via
-`RTCalibration.FromModelParams`), and `use_cwt_peak_actions` (`UseCwtPeakEntry`). As in Rust,
-`Keep` actions are not persisted and actions are split into two homogeneous arrays to avoid a
-discriminator field. Every `double` goes through `RoundtripDoubleConverter`; `Save` writes LF
+`RTCalibration.FromModelParams`), `use_cwt_peak_actions` (`UseCwtPeakEntry`), and
+`widen_peak_actions` (`WidenPeakEntry`: `apex_rt`, `end_rt`, `entry_id`, `start_rt` - a kept peak
+whose boundaries were widened to the consensus peak width; C#-only, see
+10-cross-run-reconciliation.md). As in Rust, `Keep` actions are not persisted and actions are split
+into homogeneous arrays to avoid a discriminator field. Every `double` goes through `RoundtripDoubleConverter`; `Save` writes LF
 and a trailing newline.
 
 v4 removed four fields v2/v3 carried - `file_stems`, `first_pass_base_ids`, `library_hash`,
@@ -637,16 +639,20 @@ v4 removed four fields v2/v3 carried - `file_stems`, `first_pass_base_ids`, `lib
 the analysis-wide retained summary, and the embedded stamp covers search and library identity.
 On the 82-run SEA-AD cohort `first_pass_base_ids` alone was ~466 MB of identical copies.
 
+v5 added `widen_peak_actions`.
+
 ### Cross-impl comparison
 
-Rust still writes v3 with those four fields and no stamp. A cross-impl comparison parses both
-files and drops `osprey_validity`, `file_stems`, `first_pass_base_ids`, `library_hash`,
+Rust still writes v3 with those four fields, no stamp and no `widen_peak_actions`. A cross-impl
+comparison parses both files and drops `osprey_validity`, `file_stems`, `first_pass_base_ids`, `library_hash`,
 `search_hash` and `format_version` before comparing; the rest - every action, gap-fill target
-and calibration value - is still expected to agree exactly.
+and calibration value - is still expected to agree exactly, except that C# also widens narrow
+peaks (`widen_peak_actions`, and widened `use_cwt_peak_actions` boundaries) until Rust ports the
+width floor.
 
 ### Validation
 
-`Load` rejects a missing file, malformed JSON, and any `format_version` other than 4.
+`Load` rejects a missing file, malformed JSON, and any `format_version` other than 5.
 
 ## 5a. Cross-run consensus (`<blib-stem>.1st-pass.consensus.json`)
 

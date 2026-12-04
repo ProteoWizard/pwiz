@@ -93,5 +93,31 @@ namespace pwiz.Osprey.FDR.Reconciliation
                 HalfWidth = halfWidth;
             }
         }
+
+        /// <summary>
+        /// The current peak is at the expected RT but its boundaries are narrower than the
+        /// consensus median peak width - re-score it with the short side(s) widened around its
+        /// own apex. CWT boundary detection on weak signal stops early (narrow zero-crossings
+        /// of the consensus wavelet response, or the valley guard), and a window whose edges
+        /// sit on the peak loses much of its area to background subtraction downstream.
+        /// </summary>
+        public sealed class WidenPeak : ReconcileAction
+        {
+            /// <summary>Widened peak start RT (measured space, minutes).</summary>
+            public double StartRt { get; }
+
+            /// <summary>Peak apex RT, unchanged (measured space, minutes).</summary>
+            public double ApexRt { get; }
+
+            /// <summary>Widened peak end RT (measured space, minutes).</summary>
+            public double EndRt { get; }
+
+            public WidenPeak(double startRt, double apexRt, double endRt)
+            {
+                StartRt = startRt;
+                ApexRt = apexRt;
+                EndRt = endRt;
+            }
+        }
     }
 }

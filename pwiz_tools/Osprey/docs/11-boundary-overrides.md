@@ -68,7 +68,9 @@ first-pass CWT candidates is, the planner switches to that candidate's
 to `ReconciliationConfig.TopNPeaks`, default 5, `Osprey.Core/ReconciliationConfig.cs:36`).
 They are not stored: the planner asks for them only for the precursors whose apex is
 away from the expected RT, and PerFileRescoring computes those from the run's spectra
-(`CwtCandidateRecompute.ForRows`), exactly as Stage 4 detected them (#5024).
+(`CwtCandidateRecompute.ForRows`), exactly as Stage 4 detected them (#5024). A candidate narrower
+than the consensus median peak width is widened around its apex before it is used (the width
+floor, 10-cross-run-reconciliation.md).
 
 ### 3. ForcedIntegration (imputed boundaries)
 
@@ -80,12 +82,20 @@ half_width)`. `GroupReconciliationActionsByFile`
 `ExpectedRt`/`HalfWidth` into the `(apex, start, end)` triple exactly as the Rust
 doc specifies.
 
-The `UseCwtPeak` / `ForcedIntegration` split is modeled as a discriminated union
+### 4. WidenPeak (kept peak, widened boundaries)
+
+`ReconcileAction.WidenPeak` - a precursor whose apex is already at the expected RT keeps
+its apex, but when its boundaries are narrower than the consensus median peak width each
+short side is moved out to `apex ± half_width`. `FilePlanner.SelectMoves` decides it
+without CWT candidates; it is persisted as `widen_peak_actions` and rescored like the
+other two (`CwtCandidateRecompute.OverrideBounds`).
+
+The `UseCwtPeak` / `ForcedIntegration` / `WidenPeak` split is modeled as a discriminated union
 `ReconcileAction` in `Osprey.FDR/Reconciliation`; the planner never emits a
 `Keep` action into the map (Keep is the implicit default and is absent from the
 persisted arrays).
 
-A fourth source — **gap-fill** — is C#-specific to this stage's write-up but is
+A fifth source — **gap-fill** — is C#-specific to this stage's write-up but is
 part of the same reconciliation machinery (see the Gap-fill section below).
 
 ## Merging consensus and reconciliation targets per file

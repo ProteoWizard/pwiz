@@ -4679,6 +4679,10 @@ namespace pwiz.Osprey.Test
                     new UseCwtPeakEntry { ApexRt = 23.45, CandidateIdx = 1, EndRt = 23.80, EntryId = 100, StartRt = 23.10 },
                     new UseCwtPeakEntry { ApexRt = 8.07,  CandidateIdx = 0, EndRt = 8.20,  EntryId = 101, StartRt = 7.95  },
                 },
+                WidenPeakActions = new List<WidenPeakEntry>
+                {
+                    new WidenPeakEntry { ApexRt = 12.34, EndRt = 12.49, EntryId = 300, StartRt = 12.19 },
+                },
             };
         }
 
@@ -4709,6 +4713,12 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(file.UseCwtPeakActions.Count, parsed.UseCwtPeakActions.Count);
                 Assert.AreEqual(file.ForcedIntegrationActions.Count, parsed.ForcedIntegrationActions.Count);
                 Assert.AreEqual(file.GapFillTargets.Count, parsed.GapFillTargets.Count);
+                Assert.AreEqual(file.WidenPeakActions.Count, parsed.WidenPeakActions.Count);
+                Assert.AreEqual(file.WidenPeakActions[0].EntryId, parsed.WidenPeakActions[0].EntryId);
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(file.WidenPeakActions[0].StartRt),
+                                BitConverter.DoubleToInt64Bits(parsed.WidenPeakActions[0].StartRt));
+                Assert.AreEqual(BitConverter.DoubleToInt64Bits(file.WidenPeakActions[0].EndRt),
+                                BitConverter.DoubleToInt64Bits(parsed.WidenPeakActions[0].EndRt));
 
                 // Spot-check bit-exact f64 round-trip on a non-trivial value.
                 var origCwt = file.UseCwtPeakActions[0];
