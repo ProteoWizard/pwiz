@@ -370,6 +370,9 @@ namespace pwiz.Osprey.IO
                 Fragments = predicted.Fragments,
                 ProteinIds = row.Proteins.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries),
                 IsDecoy = row.Decoy,
+                // Quasar marks entrapment proteins with its own prefix, not FDRBench's accession
+                // marker, so the flag is the only way the library's DecoyPairs learn of it
+                IsEntrapment = row.Entrapment,
                 PairingId = id & ~LibraryEntry.DECOY_ID_BIT,
                 Specificity = row.Specificity
             };

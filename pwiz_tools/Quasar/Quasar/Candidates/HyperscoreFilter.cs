@@ -104,7 +104,8 @@ namespace pwiz.Quasar.Candidates
 
         /// <summary>
         /// The lowest score whose q is at most <paramref name="q"/> (positive infinity when none
-        /// is), with the targets and decoys at or above it; sorts the arrays, best first.
+        /// is), with the targets and decoys at or above it; reorders <paramref name="decoys"/> best
+        /// score first and leaves <paramref name="scores"/> as given.
         /// </summary>
         public static ChargeSummary Compete(float[] scores, bool[] decoys, double q)
         {

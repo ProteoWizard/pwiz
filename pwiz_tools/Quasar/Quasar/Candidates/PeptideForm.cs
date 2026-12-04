@@ -222,7 +222,7 @@ namespace pwiz.Quasar.Candidates
 
         private static string MassText(double mass)
         {
-            return Math.Abs(mass).ToString(@"0.00", CultureInfo.InvariantCulture);
+            return mass.ToString(@"0.00", CultureInfo.InvariantCulture);
         }
     }
 }

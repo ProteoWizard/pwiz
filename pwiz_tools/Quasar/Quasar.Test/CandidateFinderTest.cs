@@ -50,6 +50,8 @@ namespace pwiz.Quasar.Test
             Assert.IsTrue(form.TryGetAlphabaseMods(out string names, out string sites));
             Assert.AreEqual(@"Oxidation@M", names);
             Assert.AreEqual(@"5", sites);
+            // A negative mass is not the positive modification of the same size: it has no name
+            Assert.IsFalse(Form(@"PEPTMIDEK", 2, (4, -15.9949)).TryGetAlphabaseMods(out _, out _));
             // The key of a library entry is the form's: zero-based modification positions.
             var entry = new LibraryEntry(1, form.Sequence, form.ModifiedSequence(), (byte)form.Charge, 500.0, 10.0)
             {

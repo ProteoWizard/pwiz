@@ -147,6 +147,9 @@ namespace pwiz.Osprey.Test
             CollectionAssert.AreEqual(new[] { @"P1", @"P2" }, target.ProteinIds.ToArray());
             CollectionAssert.AreEqual(new[] { @"decoy_P1", @"decoy_P2" }, decoy.ProteinIds.ToArray());
             Assert.AreEqual(PeptideSpecificity.c_term_only, library.Single(e => e.Sequence == @"AHGFEDCK").Specificity);
+            // Entrapment by its flag, for both members: Quasar's ENTRAP_ prefix is not FDRBench's marker
+            Assert.IsTrue(library.Where(e => e.Sequence == @"ACDEFGHK" || e.Sequence == @"AHGFEDCK").All(e => e.IsEntrapment));
+            Assert.IsFalse(target.IsEntrapment || decoy.IsEntrapment);
             Assert.IsFalse(library.Any(e => e.Sequence == @"LLSSAAR"));
             // The training library leaves the entrapment pairs out
             Assert.AreEqual(2, candidates.PairPredicted(predicted, row => !row.Entrapment).Count);
