@@ -61,6 +61,10 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(TestUpdateChecker.NEWER_VERSION.ToString(), upgradeDlg.VersionText);
             RunUI(() =>
             {
+                AssertEx.IsFalse(upgradeDlg.RunsInstaller);
+                AssertEx.AreNotEqual(AlertsResources.UpgradeDlg_RunsInstaller_Upgrade, ((Button)upgradeDlg.AcceptButton).Text,
+                    "A browser download is offered as an upgrade");
+
                 // Changing check at startup should update immediately
                 AssertEx.IsTrue(UpgradeManager.CheckAtStartup);
                 AssertEx.IsTrue(upgradeDlg.CheckAtStartup);
@@ -102,6 +106,21 @@ namespace pwiz.SkylineTestFunctional
                     TestUpdateChecker.INSTALL_URL + TestUpdateChecker.PRODUCT_NAME_ESCAPED + "-NoNetRuntime-Setup-" + TestUpdateChecker.NEWER_VERSION + ".exe",
                     _checker.DownloadUrl);
             });
+
+            // When accepting will run the installer, the dialog says Upgrade rather than Download.
+            // Declined, so that no installer replaces the Skyline under test.
+            _checker.RunsInstaller = true;
+            using (_checker.Publish(TestUpdateChecker.NEWER_VERSION))
+            {
+                var runsInstallerDlg = ShowDialog<UpgradeDlg>(SkylineWindow.CheckForUpdate);
+                RunUI(() =>
+                {
+                    AssertEx.IsTrue(runsInstallerDlg.RunsInstaller);
+                    AssertEx.AreEqual(AlertsResources.UpgradeDlg_RunsInstaller_Upgrade, ((Button)runsInstallerDlg.AcceptButton).Text);
+                });
+                OkDialog(runsInstallerDlg, runsInstallerDlg.CancelButton.PerformClick);
+            }
+            RunUI(() => AssertEx.AreEqual(2, _checker.DownloadsOpened));
         }
     }
 
@@ -244,7 +263,7 @@ namespace pwiz.SkylineTestFunctional
             NoNetRuntime = false;
             // Accepting an offer opens the browser download, which the test intercepts, rather
             // than running an installer that would replace the Skyline under test.
-            CurrentUserInstallation = false;
+            RunsInstaller = false;
             UpgradeManager.Checker = this;
         }
 

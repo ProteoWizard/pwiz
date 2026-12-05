@@ -60,6 +60,7 @@ namespace pwiz.Skyline.Util
             var registeredInstallations = new RegisteredInstallations(channel);
             Enabled = currentVersion != null && registeredInstallations.IsInstallationFolder(exeFolder);
             CurrentUserInstallation = Enabled && registeredInstallations.IsCurrentUserInstallationFolder(exeFolder);
+            RunsInstaller = Enabled && PortableSettingsProvider.IsFolderOwner(exeFolder);
             InstallUrl = Settings.Default.InstallUrl;
             ProductName = string.IsNullOrEmpty(Settings.Default.ProductName) ? channel : Settings.Default.ProductName;
             NoNetRuntime = new PrivateDotNetRuntime().Folder == null;
@@ -86,10 +87,17 @@ namespace pwiz.Skyline.Util
         public bool NoNetRuntime { get; set; }
 
         /// <summary>
-        /// Whether this installation is the current user's own, installed "for me", which an
-        /// update replaces by running the installer, with no administrator rights needed. An
-        /// installation for everyone is updated from the browser download, by someone who can
-        /// give the installer those rights.
+        /// Whether an update downloads and runs the installer, rather than opening the download in
+        /// the browser. It does for the user who owns the installation folder, by the same rule
+        /// that keeps their settings beside the executable (see
+        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>): the owner of a "for me"
+        /// installation, or an elevated administrator for one installed for everyone. Anyone else
+        /// could not replace the files, and gets the browser download to pass to someone who can.
+        /// </summary>
+        public bool RunsInstaller { get; set; }
+
+        /// <summary>
+        /// Whether this installation was installed "for me", rather than for everyone.
         /// </summary>
         public bool CurrentUserInstallation { get; set; }
 
@@ -171,14 +179,17 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
-        /// Starts a downloaded installer for the current user, as this installation is, with no
-        /// questions: /SILENT shows only its progress, and /LAUNCH starts the new Skyline when it
-        /// is done, since a silent install has no finish page.
+        /// Starts a downloaded installer with no questions: /SILENT shows only its progress, and
+        /// /LAUNCH starts the new Skyline when it is done, since a silent install has no finish
+        /// page. The install mode is this installation's, so that the installer replaces it
+        /// instead of putting a second one beside it; an installation for everyone needs the
+        /// administrator rights its owner already has.
         /// </summary>
         public virtual void RunInstaller(string installerPath)
         {
+            string installMode = CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS";
             Process.Start(new ProcessStartInfo(installerPath,
-                @"/SILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /LAUNCH") { UseShellExecute = true });
+                @"/SILENT /SUPPRESSMSGBOXES /NORESTART " + installMode + @" /LAUNCH") { UseShellExecute = true });
         }
     }
 }

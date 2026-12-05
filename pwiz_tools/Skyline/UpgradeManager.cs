@@ -134,13 +134,13 @@ namespace pwiz.Skyline
 
         /// <summary>
         /// Replaces this installation with the given version: downloads its installer, closes
-        /// Skyline and runs the installer, which starts the new Skyline when it is done. An
-        /// installation for everyone gets the browser download instead, since its installer
-        /// needs administrator rights.
+        /// Skyline and runs the installer, which starts the new Skyline when it is done. A user
+        /// who could not replace the installation gets the browser download instead (see
+        /// <see cref="UpdateChecker.RunsInstaller"/>).
         /// </summary>
         private void Install(Version version)
         {
-            if (!Checker.CurrentUserInstallation)
+            if (!Checker.RunsInstaller)
             {
                 Checker.OpenDownload(ParentWindow, version);
                 return;
@@ -211,6 +211,7 @@ namespace pwiz.Skyline
             using (var dlgUpgrade = new UpgradeDlg(versionText, updateFound))
             {
                 dlgUpgrade.Text = Program.Name;
+                dlgUpgrade.RunsInstaller = Checker.RunsInstaller;
                 try
                 {
                     return dlgUpgrade.ShowDialog(ParentWindow) == DialogResult.OK;
