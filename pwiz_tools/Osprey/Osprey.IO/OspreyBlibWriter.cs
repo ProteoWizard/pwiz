@@ -138,14 +138,17 @@ namespace pwiz.Osprey.IO
         /// times, score, source file and copy count are what the caller knows about this row - a
         /// search result's apex, bounds, q-value and run count, or a library's own retention time.
         /// A search result also gives its <paramref name="globalValues"/>, for the columns
-        /// <see cref="AddSearchGlobalColumns"/> added. Returns the <c>RefSpectra</c> id.
+        /// <see cref="AddSearchGlobalColumns"/> added. A library precursor predicted with its ion
+        /// mobility gives <paramref name="ionMobility"/>; without it the columns are zero. Returns
+        /// the <c>RefSpectra</c> id.
         /// </summary>
         public long AddSpectrum(BlibSpectrum spectrum, double retentionTime, double startTime, double endTime,
-            double score, long fileId, int copies, SearchGlobalValues globalValues = null)
+            double score, long fileId, int copies, SearchGlobalValues globalValues = null,
+            BlibIonMobility ionMobility = null)
         {
             return AddSpectrum(spectrum.PeptideSeq, spectrum.ModifiedSequence, spectrum.PrecursorMz, spectrum.Charge,
                 retentionTime, startTime, endTime, spectrum.MzBlob, spectrum.IntensityBlob, spectrum.NumPeaks,
-                score, fileId, copies, 0.0, spectrum.Modifications, spectrum.ProteinIds, globalValues);
+                score, fileId, copies, 0.0, spectrum.Modifications, spectrum.ProteinIds, globalValues, ionMobility);
         }
 
         /// <summary>
@@ -164,7 +167,7 @@ namespace pwiz.Osprey.IO
             return AddSpectrum(peptideSeq, peptideModSeq, precursorMz, precursorCharge,
                 retentionTime, startTime, endTime,
                 BlibWriter.CompressMzs(mzs), BlibWriter.CompressIntensities(intensities), mzs.Length,
-                score, fileId, copies, totalIonCurrent, modifications, proteins, globalValues);
+                score, fileId, copies, totalIonCurrent, modifications, proteins, globalValues, null);
         }
 
         /// <summary>
@@ -219,6 +222,15 @@ namespace pwiz.Osprey.IO
             _writer.AddDecoyPair(refId, isDecoy, isEntrapment, pairingId, targetRefSpectraId, method);
         }
 
+        /// <summary>
+        /// Adds a <c>PeptideSpecificity</c> row (see <see cref="BlibWriter.AddPeptideSpecificity"/>)
+        /// for a spectrum whose peptide is not fully specific.
+        /// </summary>
+        public void AddPeptideSpecificity(long refId, PeptideSpecificity specificity)
+        {
+            _writer.AddPeptideSpecificity(refId, (int)specificity);
+        }
+
         /// <summary>Adds or replaces a <c>LibMetadata</c> row; <paramref name="key"/> is one of the <c>KEY_</c> constants or a shared key.</summary>
         public void AddMetadata(string key, string value)
         {
@@ -256,7 +268,7 @@ namespace pwiz.Osprey.IO
             byte[] mzBlob, byte[] intensityBlob, int numPeaks,
             double score, long fileId, int copies, double totalIonCurrent,
             IReadOnlyList<Modification> modifications, IReadOnlyList<string> proteins,
-            SearchGlobalValues globalValues)
+            SearchGlobalValues globalValues, BlibIonMobility ionMobility)
         {
             var record = new BlibSpectrumRecord
             {
@@ -270,10 +282,10 @@ namespace pwiz.Osprey.IO
                 PrecursorCharge = precursorCharge,
                 Copies = copies,
                 NumPeaks = numPeaks,
-                IonMobility = 0.0,
-                CollisionalCrossSectionSqA = 0.0,
+                IonMobility = ionMobility != null ? ionMobility.IonMobility : 0.0,
+                CollisionalCrossSectionSqA = ionMobility != null ? ionMobility.CollisionalCrossSectionSqA : 0.0,
                 IonMobilityHighEnergyOffset = 0.0,
-                IonMobilityType = BlibWriter.ION_MOBILITY_TYPE_NONE,
+                IonMobilityType = ionMobility?.Type ?? BlibWriter.ION_MOBILITY_TYPE_NONE,
                 RetentionTime = retentionTime,
                 StartTime = startTime,
                 EndTime = endTime,

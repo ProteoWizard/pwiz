@@ -37,8 +37,8 @@ namespace pwiz.Osprey.Scoring
     /// data.
     ///
     /// The first 21 are the Rust PIN features, every slot populated, so <see cref="Get"/>
-    /// never returns null. Slots 21-108 are C#-only: the runner-up, context, per-fragment-rank,
-    /// spectrum-across-peak, median-polish top-k, reference-correlation, peak-profile, time-correlation, re-extracted-correlation, peak-dominance, top-fragment, wide-span coelution, shadow-isotope, cleaned time-correlation, library agreement and spectrum-match families,
+    /// never returns null. Slots 21-110 are C#-only: the runner-up, context, per-fragment-rank,
+    /// spectrum-across-peak, median-polish top-k, reference-correlation, peak-profile, time-correlation, re-extracted-correlation, peak-dominance, top-fragment, wide-span coelution, shadow-isotope, cleaned time-correlation, specificity, library agreement and spectrum-match families,
     /// used by the FDR classifier as the feature set says (<c>PinFeatureMask</c>, <c>--feature-set</c>,
     /// OSPREY_FEATURE_MASK), computed only for a family with a feature the classifier uses and
     /// written only for the features it uses, or every feature under OSPREY_RECORD_ALL_FEATURES=1. (Scores the Rust engine computes but excludes from its PIN features
@@ -47,7 +47,7 @@ namespace pwiz.Osprey.Scoring
     public static class OspreyFeatureCalculators
     {
         /// <summary>Number of PIN features (the feature-vector width).</summary>
-        public const int FeatureCount = 109;
+        public const int FeatureCount = 111;
 
         /// <summary>
         /// The core features, the first 21: the Rust PIN features, which the scorer always computes.
@@ -201,18 +201,23 @@ namespace pwiz.Osprey.Scoring
             calculators[99] = new CleanedTimeCorrelationSumCalc(false);
             calculators[100] = new CleanedTimeCorrelationSumCalc(true);
 
+            // Specificity family: which termini of the peptide are specific cleavages, so a
+            // semi-specific search's classifier can learn what a semi-specific match must show.
+            calculators[101] = new NTermSpecificCalc();
+            calculators[102] = new CTermSpecificCalc();
+
             // Library agreement family (HRAM only): the apex +/- 1 intensities of the co-eluting fragments against the library.
-            calculators[101] = new CoelutingLibraryCosineCalc();
-            calculators[102] = new LibraryEntropySimilarityCalc();
-            calculators[103] = new CoelutingLibraryShareCalc();
+            calculators[103] = new CoelutingLibraryCosineCalc();
+            calculators[104] = new LibraryEntropySimilarityCalc();
+            calculators[105] = new CoelutingLibraryShareCalc();
 
             // Spectrum-match family (HRAM only): counting and probability scores of the library fragments at the apex and
             // the best scan of the peak, which hold up in chimeric scans where xcorr does not.
-            calculators[104] = new ApexMatchProbabilityCalc();
-            calculators[105] = new ApexProjectedCosineScoreCalc();
-            calculators[106] = new ApexHyperscoreCalc();
-            calculators[107] = new PeakMaxMatchProbabilityCalc();
-            calculators[108] = new PeakMaxProjectedCosineScoreCalc();
+            calculators[106] = new ApexMatchProbabilityCalc();
+            calculators[107] = new ApexProjectedCosineScoreCalc();
+            calculators[108] = new ApexHyperscoreCalc();
+            calculators[109] = new PeakMaxMatchProbabilityCalc();
+            calculators[110] = new PeakMaxProjectedCosineScoreCalc();
 
             return calculators;
         }

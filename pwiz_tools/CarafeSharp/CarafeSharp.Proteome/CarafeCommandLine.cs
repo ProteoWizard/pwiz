@@ -785,7 +785,8 @@ namespace pwiz.CarafeSharp.Proteome
         /// <summary>
         /// The fine-tuning a host runs on Osprey's training exports, with the options it recorded
         /// from <see cref="HostedTrainingArguments"/> and the library sections. The rest is derived as
-        /// <see cref="InterpretHostedLibrary"/> derives it: <paramref name="database"/>, the saved model
+        /// <see cref="InterpretHostedLibrary"/> derives it: <paramref name="database"/> (null for a host
+        /// that predicts its own library after the tuning, as Osprey does a Quasar candidate file), the saved model
         /// to start from (<paramref name="modelFile"/>, or null for the pretrained models), the device,
         /// and <paramref name="fdr"/>, the run q-value a training precursor needs. The files are the
         /// host's to fill in before the run - the exports and their runs
@@ -797,7 +798,8 @@ namespace pwiz.CarafeSharp.Proteome
         /// </summary>
         public TrainingSettings InterpretHostedTraining(string database, string modelFile, string device, double fdr, string commandLine)
         {
-            Set(ARG_DB, database);
+            if (database != null)
+                Set(ARG_DB, database);
             Set(ARG_LF_TYPE, LibraryOutputs.BLIB_FORMAT);
             Set(ARG_FDR, fdr.ToString(@"R", CultureInfo.InvariantCulture));
             if (modelFile != null)
@@ -810,7 +812,8 @@ namespace pwiz.CarafeSharp.Proteome
             var digest = InterpretDigest(out var modifications, out double minMz, out double maxMz);
             Mode = CarafeCommandMode.train;
             TrainingSettings = InterpretTraining(digest, modifications, minMz, maxMz, true);
-            TrainingSettings.Library.CommandLine = commandLine;
+            if (TrainingSettings.Library != null)
+                TrainingSettings.Library.CommandLine = commandLine;
             return TrainingSettings;
         }
 
@@ -1404,9 +1407,7 @@ namespace pwiz.CarafeSharp.Proteome
         /// </summary>
         private static void CheckIonMobilityTrainingType(LibrarySettings settings)
         {
-            if (settings.PredictIonMobility &&
-                (string.Equals(settings.TrainingType, @"rt", StringComparison.Ordinal) ||
-                 string.Equals(settings.TrainingType, @"ms2", StringComparison.Ordinal)))
+            if (settings.PredictIonMobility && !settings.CanPredictIonMobility())
             {
                 throw new NotSupportedException(ARG_CCS.ArgumentText + @" with " + ARG_TF.ArgumentText + @" " + settings.TrainingType +
                                                 @": Carafe predicts no ion mobility for that training type; use " + ARG_TF.ArgumentText + @" all");
