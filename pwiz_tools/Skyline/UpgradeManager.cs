@@ -153,7 +153,7 @@ namespace pwiz.Skyline
                 longWaitDlg.Message = string.Format(SkylineResources.UpgradeManager_Install_Downloading_the__0__installer,
                     Checker.ProductName);
                 var status = longWaitDlg.PerformWork(ParentWindow, 500,
-                    (IProgressMonitor progressMonitor) => installerPath = Checker.DownloadInstaller(progressMonitor, version));
+                    progressMonitor => installerPath = Checker.DownloadInstaller(progressMonitor, version));
                 if (status.IsCanceled)
                     return;
             }
