@@ -22,10 +22,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
+using pwiz.Common.SystemUtil.Zip;
 
 namespace pwiz.Skyline.Model.Tools
 {
@@ -56,6 +58,20 @@ namespace pwiz.Skyline.Model.Tools
         public string Serialize()
         {
             return JsonConvert.SerializeObject(this, SERIALIZER_SETTINGS);
+        }
+
+        /// <summary>
+        /// Reads tool-inf/tool.json from a tool zip, or returns null if the tool has none. Reads only
+        /// the zip's directory and that one entry, so the zip need not be downloaded.
+        /// </summary>
+        public static ToolManifest ReadFromZip(PartialZipReader zipReader)
+        {
+            string entryName = ToolInstaller.TOOL_INF + @"/" + FILE_NAME;
+            var entry = zipReader.Entries.FirstOrDefault(e =>
+                string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
+            if (entry == null)
+                return null;
+            return Deserialize(Encoding.UTF8.GetString(zipReader.ReadEntry(entry)));
         }
 
         public string Identifier { get; set; }
