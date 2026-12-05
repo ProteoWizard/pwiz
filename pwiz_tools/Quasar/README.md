@@ -7,6 +7,10 @@ and searches every run. It is what lets Osprey take search spaces 10 to 100 time
 (semi-specific peptides, phosphorylation): Quasar searches a few runs, such as a gas-phase
 fractionation set, and keeps only what they show evidence of.
 
+Quasar is a first effort at this. It filters on Sage's hyperscore, which is very fast and fits this
+step best for now; other scores are still to be tried. If the approach proves useful, it should become
+part of Osprey.
+
 ```
 Quasar -i gpf1.raw gpf2.raw ... -c search.json -o gpf.qsr
 Osprey -i run1.raw run2.raw ... --precursors gpf.qsr --training-input gpf1.raw ... -o osprey.blib

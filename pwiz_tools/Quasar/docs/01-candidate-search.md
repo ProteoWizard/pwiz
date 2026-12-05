@@ -17,6 +17,11 @@ runs (a gas-phase-fractionation set, or a few representative runs) and keeps wha
 evidence of. A peptide the subset misses is lost from the final search; without the shrink, every
 semi-specific and modified peptide is lost.
 
+**Status.** This is a first effort at shrinking the search space in front of Osprey. The filter scores
+with Sage's hyperscore, which fits this step best for now: it needs only the fragment index Quasar
+already builds, and it is very fast. Other scores should still be tried (see "Open items"). If the
+approach proves useful, it should become part of Osprey rather than stay a separate program.
+
 ---
 
 ## Commands
@@ -268,3 +273,7 @@ in a 400-900 m/z precursor window; script ai/.tmp/sessions/20261129-rawport/spac
 - **Modifications**: names beyond carbamidomethyl, oxidation and phospho; protein N-terminal
   modifications; Met excision in the digest.
 - **Site localization** in Osprey, for modified peptides whose sites compete.
+- **Other scores than hyperscore**: compare alternatives by the peptides they keep at the same
+  library size and by their cost per scan. Hyperscore stays unless one keeps more at a similar speed.
+- **Quasar inside Osprey**: if the filter proves useful, make it an Osprey stage before the library
+  prediction, so one command runs from the FASTA to the results.
