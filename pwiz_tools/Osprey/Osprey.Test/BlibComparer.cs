@@ -20,18 +20,18 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Microsoft.Data.Sqlite;
 
 namespace pwiz.Osprey.Test
 {
     /// <summary>
     /// Compares the Osprey-written tables of two .blib files row by row, for these tests and for
     /// <c>Compare-BlibFull</c> in the regression's <c>Regression\BlibGolden.ps1</c>, which compiles
-    /// this file with <c>Add-Type</c>. Keep it to the BCL and System.Data.SQLite, which is all that
+    /// this file with <c>Add-Type</c>. Keep it to the BCL and Microsoft.Data.Sqlite, which is all that
     /// compile references; nothing else in this assembly is there. Rows are
     /// keyed by precursor (peptideModSeq, charge) and run, never by database id, so two libraries
     /// written in a different order still compare; doubles compare at an absolute tolerance and
@@ -117,10 +117,10 @@ namespace pwiz.Osprey.Test
         /// </summary>
         public static int CountWhere(string blib, string table, string where)
         {
-            using (var conn = new SQLiteConnection(@"Data Source=" + blib + @";Version=3;Read Only=True;Pooling=False;"))
+            using (var conn = new SqliteConnection(@"Data Source=" + blib + @";Mode=ReadOnly;Pooling=False;"))
             {
                 conn.Open();
-                using (var cmd = new SQLiteCommand(@"SELECT COUNT(*) FROM " + table + @" WHERE " + where, conn))
+                using (var cmd = new SqliteCommand(@"SELECT COUNT(*) FROM " + table + @" WHERE " + where, conn))
                 {
                     return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
                 }
@@ -130,10 +130,10 @@ namespace pwiz.Osprey.Test
         private static Dictionary<string, object[]> ReadRows(string blib, Projection projection)
         {
             var rows = new Dictionary<string, object[]>();
-            using (var conn = new SQLiteConnection(@"Data Source=" + blib + @";Version=3;Read Only=True;Pooling=False;"))
+            using (var conn = new SqliteConnection(@"Data Source=" + blib + @";Mode=ReadOnly;Pooling=False;"))
             {
                 conn.Open();
-                using (var cmd = new SQLiteCommand(projection.Sql, conn))
+                using (var cmd = new SqliteCommand(projection.Sql, conn))
                 using (var reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())

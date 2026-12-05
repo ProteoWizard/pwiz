@@ -17,8 +17,8 @@
  * limitations under the License.
  */
 using System;
-using System.Data.SQLite;
 using System.IO;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.Database;
 using pwiz.Common.SystemUtil;
@@ -26,11 +26,11 @@ using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Util
 {
-    internal class PooledSqliteConnection : ConnectionId<SQLiteConnection>, IPooledStream
+    internal class PooledSqliteConnection : ConnectionId<SqliteConnection>, IPooledStream
     {
         // The library reader on the open connection, and the connection it was made for
         private BlibReader _reader;
-        private SQLiteConnection _readerConnection;
+        private SqliteConnection _readerConnection;
 
         public PooledSqliteConnection(ConnectionPool connectionPool, string filePath) : base(connectionPool)
         {
@@ -89,7 +89,7 @@ namespace pwiz.Skyline.Util
         /// Invoke a function passing in the Connection while holding a lock on this.
         /// If an error happens, close the Connection, so that it will be reopened later.
         /// </summary>
-        public T ExecuteWithConnection<T>(Func<SQLiteConnection, T> function)
+        public T ExecuteWithConnection<T>(Func<SqliteConnection, T> function)
         {
             lock (this)
             {
@@ -97,7 +97,7 @@ namespace pwiz.Skyline.Util
                 {
                     return function(Connection);
                 }
-                catch (SQLiteException x)
+                catch (SqliteException x)
                 {
                     // If an exception is thrown, close the stream in case the failure is something
                     // like a network failure that can be remedied by re-opening the stream.

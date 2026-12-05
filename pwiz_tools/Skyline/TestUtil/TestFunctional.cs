@@ -19,7 +19,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SQLite;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -35,6 +34,7 @@ using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 using ExcelDataReader;
 using JetBrains.Annotations;
+using Microsoft.Data.Sqlite;
 // using Microsoft.Diagnostics.Runtime; only needed for stack dump logic, which is currently disabled
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
@@ -4124,7 +4124,7 @@ namespace pwiz.SkylineTestUtil
             return SpectralLibraryTestUtil.GetRefSpectraFromPath(filename);
         }
 
-        public static IList<BlibSpectrumRecord> GetRefSpectra(SQLiteConnection connection)
+        public static IList<BlibSpectrumRecord> GetRefSpectra(SqliteConnection connection)
         {
             return SpectralLibraryTestUtil.GetRefSpectra(connection);
         }

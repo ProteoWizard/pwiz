@@ -155,7 +155,7 @@ public class RoundTrip
         }
         finally
         {
-            // System.Data.SQLite on Windows can hold a file lock for a brief
+            // A SQLite connection on Windows can hold a file lock for a brief
             // window after connection dispose; force-flush handles before delete.
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -215,7 +215,7 @@ public class RoundTrip
         }
         finally
         {
-            // System.Data.SQLite on Windows can hold a file lock for a brief
+            // A SQLite connection on Windows can hold a file lock for a brief
             // window after connection dispose; force-flush handles before delete.
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -257,7 +257,7 @@ public class RoundTrip
         }
         finally
         {
-            // System.Data.SQLite on Windows can hold a file lock for a brief
+            // A SQLite connection on Windows can hold a file lock for a brief
             // window after connection dispose; force-flush handles before delete.
             GC.Collect();
             GC.WaitForPendingFinalizers();

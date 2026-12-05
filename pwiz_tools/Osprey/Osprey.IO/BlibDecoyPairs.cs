@@ -20,8 +20,8 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.Osprey.Core;
@@ -59,7 +59,7 @@ namespace pwiz.Osprey.IO
                 {
                     return reader.ReadDecoyPairs();
                 }
-                catch (Exception ex) when (ex is SQLiteException || ex is InvalidCastException)
+                catch (Exception ex) when (ex is SqliteException || ex is InvalidCastException)
                 {
                     throw new InvalidDataException(string.Format(
                         OspreyIOResources.BlibDecoyPairs_Read_The_library__0__has_a_DecoyPairs_table_Osprey_cannot_read___1_,

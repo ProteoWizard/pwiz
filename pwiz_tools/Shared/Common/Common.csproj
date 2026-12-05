@@ -58,8 +58,7 @@
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
     <!-- net8 replacements. NHibernate 5.5+ supports net6+. log4net 2.x is net6+
-         compatible. MathNet, Sprache, System.Data.SQLite.Core all multi-target
-         to net6+. -->
+         compatible. MathNet and Sprache multi-target to net6+. -->
     <!-- NHibernate 5.5's transitive Antlr3.Runtime 3.5.1 pulls in NETStandard.Library 1.6
          which forces NU1605 package downgrades on net8. Use the modern 5.5.x line that
          drops the Antlr3.Runtime dep, OR upgrade Antlr to a net-compatible version. -->
@@ -71,7 +70,7 @@
          while still targeting net6+. -->
     <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
     <PackageReference Include="Sprache" Version="2.3.1" />
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
   </ItemGroup>
 
 </Project>

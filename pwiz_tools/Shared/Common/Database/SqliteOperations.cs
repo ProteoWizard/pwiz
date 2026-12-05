@@ -20,11 +20,10 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Common;
-using System.Data.SQLite;
 using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
 using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 
@@ -36,8 +35,8 @@ namespace pwiz.Common.Database
         {
             using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = @"SELECT 1 FROM sqlite_master WHERE type='table' AND name=?";
-                cmd.Parameters.Add(new SQLiteParameter { Value = tableName });
+                cmd.CommandText = @"SELECT 1 FROM sqlite_master WHERE type='table' AND name=@name";
+                cmd.Parameters.Add(new SqliteParameter(@"@name", tableName));
                 using (var reader = cmd.ExecuteReader())
                 {
                     return reader.Read();
@@ -117,18 +116,17 @@ namespace pwiz.Common.Database
             }
         }
 
-        public static SQLiteConnection OpenConnection(string path)
+        public static SqliteConnection OpenConnection(string path)
         {
-            DbProviderFactory fact = new SQLiteFactory();
-            SQLiteConnection conn = (SQLiteConnection)fact.CreateConnection();
-            if (conn != null)
+            var conn = new SqliteConnection(SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(path).ToString());
+            try
             {
-                var connectionStringBuilder =
-                    SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(path);
-                connectionStringBuilder.Version = 3;
-
-                conn.ConnectionString = connectionStringBuilder.ToString();
                 conn.Open();
+            }
+            catch
+            {
+                conn.Dispose();
+                throw;
             }
             return conn;
         }

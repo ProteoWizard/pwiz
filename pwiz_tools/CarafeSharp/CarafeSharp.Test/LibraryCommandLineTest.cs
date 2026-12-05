@@ -20,13 +20,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Core;
@@ -379,7 +379,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -461,7 +461,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -662,7 +662,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -784,7 +784,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 // Deleting files a hung run still holds would replace its failure with an IOException.
                 if (!_runHung)
                     Directory.Delete(folder, true);
@@ -853,7 +853,7 @@ namespace pwiz.CarafeSharp.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 Directory.Delete(folder, true);
             }
         }
@@ -873,10 +873,10 @@ namespace pwiz.CarafeSharp.Test
 
         private static object Scalar(string blib, string sql)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(sql, connection))
+                using (var command = new SqliteCommand(sql, connection))
                     return command.ExecuteScalar();
             }
         }
@@ -1062,10 +1062,10 @@ namespace pwiz.CarafeSharp.Test
             int Type)> ReadMobilities(string blib)
         {
             var rows = new List<(string, string, string, int, double, double, double, int)>();
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT r.peptideSeq, r.peptideModSeq, r.precursorCharge, r.precursorMZ, r.ionMobility, " +
+                using (var command = new SqliteCommand(@"SELECT r.peptideSeq, r.peptideModSeq, r.precursorCharge, r.precursorMZ, r.ionMobility, " +
                                                        @"r.collisionalCrossSectionSqA, CAST(r.ionMobilityType AS INTEGER), t.ionMobility, " +
                                                        @"t.collisionalCrossSectionSqA, CAST(t.ionMobilityType AS INTEGER) " +
                                                        @"FROM RefSpectra r JOIN RetentionTimes t ON t.RefSpectraID = r.id ORDER BY r.id", connection))
@@ -1089,10 +1089,10 @@ namespace pwiz.CarafeSharp.Test
         private static List<string> ReadSpectra(string blib)
         {
             var spectra = new List<string>();
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT r.peptideModSeq, r.precursorCharge, r.precursorMZ, r.retentionTime, p.peakMZ, p.peakIntensity " +
+                using (var command = new SqliteCommand(@"SELECT r.peptideModSeq, r.precursorCharge, r.precursorMZ, r.retentionTime, p.peakMZ, p.peakIntensity " +
                                                        @"FROM RefSpectra r JOIN RefSpectraPeaks p ON p.RefSpectraID = r.id", connection))
                 using (var reader = command.ExecuteReader())
                 {

@@ -20,7 +20,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.BiblioSpec.IO;
 using pwiz.Skyline.Model.DocSettings;
@@ -41,7 +41,7 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
-        public static IList<BlibSpectrumRecord> GetRefSpectra(SQLiteConnection connection)
+        public static IList<BlibSpectrumRecord> GetRefSpectra(SqliteConnection connection)
         {
             using (var reader = new BlibReader(connection))
             {

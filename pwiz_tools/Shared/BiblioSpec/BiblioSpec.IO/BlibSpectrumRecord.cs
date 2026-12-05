@@ -161,9 +161,9 @@ namespace pwiz.BiblioSpec.IO
     public interface IBlibExtensionTables : IDisposable
     {
         /// <summary>Creates the tool's tables; the standard tables already exist.</summary>
-        void CreateTables(System.Data.SQLite.SQLiteConnection connection);
+        void CreateTables(Microsoft.Data.Sqlite.SqliteConnection connection);
 
         /// <summary>Creates the tool's indexes, after the standard ones.</summary>
-        void CreateIndexes(System.Data.SQLite.SQLiteConnection connection);
+        void CreateIndexes(Microsoft.Data.Sqlite.SqliteConnection connection);
     }
 }

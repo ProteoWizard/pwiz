@@ -19,8 +19,8 @@
  */
 
 using System;
-using System.Data.SQLite;
 using System.IO;
+using Microsoft.Data.Sqlite;
 
 namespace pwiz.BiblioSpec.IO
 {
@@ -68,12 +68,12 @@ namespace pwiz.BiblioSpec.IO
             }
         }
 
-        private static string Read(SQLiteConnection connection, string table, string key)
+        private static string Read(SqliteConnection connection, string table, string key)
         {
             if (!BlibSqlite.TableExists(connection, table))
                 return null;
             // The legacy table spelled its columns Key and Value; SQLite names are case-insensitive.
-            using (var command = new SQLiteCommand(@"SELECT value FROM " + table + @" WHERE key = @key", connection))
+            using (var command = BlibSqlite.Command(connection, @"SELECT value FROM " + table + @" WHERE key = @key"))
             {
                 command.Parameters.AddWithValue(@"@key", key);
                 return command.ExecuteScalar() as string;

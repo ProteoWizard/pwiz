@@ -20,9 +20,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Core;
 using pwiz.CarafeSharp.Models;
@@ -81,7 +81,7 @@ namespace pwiz.CarafeSharp.Test
                 StringAssert.Contains(log.ToString(), @"Withheld the RT of 0 precursors and the CCS of 1");
                 StringAssert.Contains(log.ToString(), @"Library RT: iRT = ");
 
-                using (var connection = new SQLiteConnection(@"Data Source=" + outputPath + @";Version=3;Read Only=True"))
+                using (var connection = new SqliteConnection(@"Data Source=" + outputPath + @";Mode=ReadOnly;Pooling=False"))
                 {
                     connection.Open();
                     Assert.AreEqual(4L, Scalar(connection, @"SELECT numSpecs FROM LibInfo"));
@@ -128,16 +128,16 @@ namespace pwiz.CarafeSharp.Test
             }
         }
 
-        private static object Scalar(SQLiteConnection connection, string sql)
+        private static object Scalar(SqliteConnection connection, string sql)
         {
-            using var command = new SQLiteCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             return command.ExecuteScalar();
         }
 
-        private static List<object[]> Rows(SQLiteConnection connection, string sql)
+        private static List<object[]> Rows(SqliteConnection connection, string sql)
         {
             var rows = new List<object[]>();
-            using var command = new SQLiteCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {

@@ -16,9 +16,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Database;
 using pwiz.Skyline.Model;
@@ -107,15 +107,15 @@ namespace pwiz.SkylineTestFunctional
 
         private static void ExecuteSql(string libraryPath, string sql)
         {
-            using var connection = new SQLiteConnection(string.Format("Data Source='{0}';Version=3", libraryPath));
+            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", libraryPath));
             connection.Open();
-            using var command = new SQLiteCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.ExecuteNonQuery();
         }
 
         private static bool HasMarkerTable(string libraryPath)
         {
-            using var connection = new SQLiteConnection(string.Format("Data Source='{0}';Version=3", libraryPath));
+            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", libraryPath));
             connection.Open();
             return SqliteOperations.TableExists(connection, MARKER_TABLE);
         }

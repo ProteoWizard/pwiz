@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -27,6 +26,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Serialization;
 using JetBrains.Annotations;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.Chemistry;
@@ -711,7 +711,7 @@ namespace pwiz.Skyline.Model.Lib
             {
                 // SQLiteExceptions are not considered programming defects and should be shown to the user
                 // as an ordinary error message
-                if (x is SQLiteException || !ExceptionUtil.IsProgrammingDefect(x))
+                if (x is SqliteException || !ExceptionUtil.IsProgrammingDefect(x))
                 {
                     var message = string.Format(Resources.BiblioSpecLiteLibrary_Load_Failed_loading_library__0__, FilePath);
                     // This will show the user the error message after which the operation can be treated as canceled.

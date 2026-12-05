@@ -9,8 +9,8 @@
 // share, and the SQL transfers between an attached input library and the one being written.
 // CLI plumbing beyond the shared switches lives in the BlibBuild and BlibFilter executables.
 
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 using pwiz.Common.CommandLine;
 
@@ -269,7 +269,7 @@ public class BlibMaker : IDisposable
             // cannot open. The prefix only buys anything past MAX_PATH.
             _writer = BlibWriter.Open(SqliteRoutine.WithoutRedundantExtendedPrefix(file), append: !_overwrite);
         }
-        catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Verbosity.Error($"Failed to create '{file}'. Make sure the directory exists with write permissions. {ex.Message}");
         }
@@ -499,7 +499,7 @@ public class BlibMaker : IDisposable
         {
             newFileId = (int)Writer.AddSourceFile(specFile, idFile, cutoffScore, (int)workflowType);
         }
-        catch (SQLiteException ex)
+        catch (SqliteException ex)
         {
             // cpp parity: a failed statement is a BlibException with the SQL and the message.
             FailSql(ex.ErrorCode, "INSERT INTO SpectrumSourceFiles", ex.Message, _message);
@@ -521,7 +521,7 @@ public class BlibMaker : IDisposable
         {
             return (int)Writer.AddSpectrum(spectrum);
         }
-        catch (SQLiteException ex)
+        catch (SqliteException ex)
         {
             // cpp parity: BuildParser.cpp:638 - a failed insert is a BlibException via
             // Verbosity::error, with the SQL and the message.

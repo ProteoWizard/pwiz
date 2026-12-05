@@ -18,15 +18,14 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Data.Common;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
 using System.Xml.Serialization;
 using MathNet.Numerics.Statistics;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
@@ -256,7 +255,7 @@ namespace pwiz.Skyline.Model.Lib
                 var libKeySourceFileDatas = new Dictionary<PeptideLibraryKey, Dictionary<string, FileData>>();
 
                 HashSet<LibraryKey> quantPeptides = new HashSet<LibraryKey>();
-                using (var cmd = new SQLiteCommand(_pooledSqliteConnection.Connection))
+                using (var cmd = _pooledSqliteConnection.Connection.CreateCommand())
                 {
                     // From the "entries" table, read all of the peptides that were actually found
                     cmd.CommandText =
@@ -534,16 +533,14 @@ namespace pwiz.Skyline.Model.Lib
             return false;
         }
 
-        private IEnumerable<SpectrumPeaksInfo.MI> ReadSpectrumFromPeptideQuants(SQLiteConnection connection, ElibSpectrumInfo info, int sourceFileId)
+        private IEnumerable<SpectrumPeaksInfo.MI> ReadSpectrumFromPeptideQuants(SqliteConnection connection, ElibSpectrumInfo info, int sourceFileId)
         {
             string sourceFile = _sourceFiles[sourceFileId];
-            using (var cmd = new SQLiteCommand(connection))
+            using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = @"SELECT QuantIonMassLength, QuantIonMassArray, QuantIonIntensityLength, QuantIonIntensityArray FROM peptidequants WHERE PrecursorCharge = ? AND PeptideModSeq = ? AND SourceFile = ?";
-                cmd.Parameters.Add(new SQLiteParameter(DbType.Int32) { Value = info.Key.Charge });
-                cmd.Parameters.Add(new SQLiteParameter(DbType.String) { Value = info.PeptideModSeq });
-                cmd.Parameters.Add(new SQLiteParameter(DbType.String) { Value = sourceFile });
-                SQLiteDataReader reader;
+                cmd.CommandText = @"SELECT QuantIonMassLength, QuantIonMassArray, QuantIonIntensityLength, QuantIonIntensityArray FROM peptidequants WHERE PrecursorCharge = @Charge AND PeptideModSeq = @PeptideModSeq AND SourceFile = @SourceFile";
+                AddSpectrumParameters(cmd, info, sourceFile);
+                SqliteDataReader reader;
                 try
                 {
                     reader = cmd.ExecuteReader();
@@ -573,16 +570,14 @@ namespace pwiz.Skyline.Model.Lib
             }
         }
 
-        private IEnumerable<SpectrumPeaksInfo.MI> ReadSpectrumFromEntriesTable(SQLiteConnection connection, ElibSpectrumInfo info,
+        private IEnumerable<SpectrumPeaksInfo.MI> ReadSpectrumFromEntriesTable(SqliteConnection connection, ElibSpectrumInfo info,
             int sourceFileId)
         {
-            using (var cmd = new SQLiteCommand(connection))
+            using (var cmd = connection.CreateCommand())
             {
                 cmd.CommandText =
-                    @"SELECT MassEncodedLength, MassArray, IntensityEncodedLength, IntensityArray FROM entries WHERE PrecursorCharge = ? AND PeptideModSeq = ? AND SourceFile = ?";
-                cmd.Parameters.Add(new SQLiteParameter(DbType.Int32) {Value = info.Key.Charge});
-                cmd.Parameters.Add(new SQLiteParameter(DbType.String) {Value = info.PeptideModSeq});
-                cmd.Parameters.Add(new SQLiteParameter(DbType.String) {Value = _sourceFiles[sourceFileId]});
+                    @"SELECT MassEncodedLength, MassArray, IntensityEncodedLength, IntensityArray FROM entries WHERE PrecursorCharge = @Charge AND PeptideModSeq = @PeptideModSeq AND SourceFile = @SourceFile";
+                AddSpectrumParameters(cmd, info, _sourceFiles[sourceFileId]);
                 using (var reader = cmd.ExecuteReader())
                 {
                     if (reader.Read())
@@ -605,6 +600,13 @@ namespace pwiz.Skyline.Model.Lib
                     return null;
                 }
             }
+        }
+
+        private static void AddSpectrumParameters(SqliteCommand cmd, ElibSpectrumInfo info, string sourceFile)
+        {
+            cmd.Parameters.AddWithValue(@"@Charge", info.Key.Charge);
+            cmd.Parameters.AddWithValue(@"@PeptideModSeq", SqliteValue.Of(info.PeptideModSeq));
+            cmd.Parameters.AddWithValue(@"@SourceFile", SqliteValue.Of(sourceFile));
         }
 
         /// <summary>

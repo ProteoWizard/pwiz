@@ -20,7 +20,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -28,6 +27,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.CarafeSharp.Core;
@@ -679,7 +679,7 @@ namespace pwiz.CarafeSharp.Test
             {
                 const string sql = @"SELECT r.peptideModSeq, r.precursorCharge, r.precursorMZ, r.retentionTime, r.numPeaks, p.peakMZ, p.peakIntensity " +
                                    @"FROM RefSpectra r JOIN RefSpectraPeaks p ON p.RefSpectraID = r.id";
-                using (var command = new SQLiteCommand(sql, connection))
+                using (var command = new SqliteCommand(sql, connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -700,9 +700,9 @@ namespace pwiz.CarafeSharp.Test
             }
         }
 
-        private static SQLiteConnection OpenLibrary(string path)
+        private static SqliteConnection OpenLibrary(string path)
         {
-            var connection = new SQLiteConnection(@"Data Source=" + path + @";Read Only=True;");
+            var connection = new SqliteConnection(@"Data Source=" + path + @";Mode=ReadOnly;Pooling=False;");
             connection.Open();
             return connection;
         }
@@ -745,7 +745,7 @@ namespace pwiz.CarafeSharp.Test
                 string blib = TestData.RequireFile(Path.Combine(output, BlibLibraryWriter.FILE_NAME));
                 run.Library = LibraryContent.Read(blib);
                 run.Pairs = DecoyPairSummary.Read(blib, TestData.RequireFile(pairingPath));
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 return run;
             }
 
@@ -1004,7 +1004,7 @@ namespace pwiz.CarafeSharp.Test
                 pairRows = new List<PairRow>();
                 using (var connection = OpenLibrary(path))
                 {
-                    using (var command = new SQLiteCommand(@"SELECT RefSpectraID, mass FROM Modifications", connection))
+                    using (var command = new SqliteCommand(@"SELECT RefSpectraID, mass FROM Modifications", connection))
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
@@ -1014,7 +1014,7 @@ namespace pwiz.CarafeSharp.Test
                             masses.Add(reader.GetDouble(1));
                         }
                     }
-                    using (var command = new SQLiteCommand(@"SELECT id, peptideSeq, precursorCharge FROM RefSpectra", connection))
+                    using (var command = new SqliteCommand(@"SELECT id, peptideSeq, precursorCharge FROM RefSpectra", connection))
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())
@@ -1025,12 +1025,12 @@ namespace pwiz.CarafeSharp.Test
                                 masses));
                         }
                     }
-                    using (var command = new SQLiteCommand(@"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'DecoyPairs'", connection))
+                    using (var command = new SqliteCommand(@"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'DecoyPairs'", connection))
                     {
                         if (Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
                             return precursors;
                     }
-                    using (var command = new SQLiteCommand(@"SELECT RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID FROM DecoyPairs", connection))
+                    using (var command = new SqliteCommand(@"SELECT RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID FROM DecoyPairs", connection))
                     using (var reader = command.ExecuteReader())
                     {
                         while (reader.Read())

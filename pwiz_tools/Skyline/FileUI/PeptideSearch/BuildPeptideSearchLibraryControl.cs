@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using Microsoft.Data.Sqlite;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -31,7 +32,6 @@ using pwiz.Skyline.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -504,7 +504,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 return false;
 
             var blib = ImportPeptideSearch.DocLib as BiblioSpecLiteLibrary;
-            if (blib?.ReadStream is ConnectionId<SQLiteConnection> connection && SqliteOperations.TableExists(connection.Connection, @"IrtLibrary"))
+            if (blib?.ReadStream is ConnectionId<SqliteConnection> connection && SqliteOperations.TableExists(connection.Connection, @"IrtLibrary"))
             {
                 using (var dlg = new MultiButtonMsgDlg(
                            PeptideSearchResources.BuildPeptideSearchLibraryControl_AddExistingLibrary_This_library_contains_iRT_values__Do_you_want_to_create_a_retention_time_predictor_with_these_values_,
