@@ -5,9 +5,10 @@
 .DESCRIPTION
     Builds Quasar (its build.ps1) and Osprey (dotnet msbuild of Osprey.sln) with the same
     configuration, then copies each
-    program's output to <OutputDir>\quasar-osprey-<commit>\Quasar and \Osprey, with build.json
-    recording the commit, the date and both versions. Run-QuasarOsprey.ps1 uses the newest staged
-    folder by default. A staged folder is never overwritten: a running search may be using it.
+    program's output to <OutputDir>\quasar-osprey-<commit>-<configuration>-<readers>\Quasar and
+    \Osprey (readers: vendor, or mzml without -IAgreeToVendorLicenses), with build.json recording
+    the commit, the date and both versions. Run-QuasarOsprey.ps1 uses the newest staged folder by
+    default. A staged folder is never overwritten: a running search may be using it.
 
 .PARAMETER Configuration
     Debug or Release. Default Release.
@@ -81,7 +82,10 @@ $dirty = (& git -C $quasarRoot status --porcelain -- $quasarRoot $ospreyRoot)
 if ($dirty) {
     $commit += '-dirty'
 }
-$stage = Join-Path $OutputDir "quasar-osprey-$commit"
+# The configuration and the readers are in the name, so another build of the same commit is staged
+# beside the first rather than taken for it.
+$readers = if ($IAgreeToVendorLicenses) { 'vendor' } else { 'mzml' }
+$stage = Join-Path $OutputDir "quasar-osprey-$commit-$Configuration-$readers"
 if (Test-Path $stage) {
     if ($commit.EndsWith('-dirty')) {
         $stage += '-' + (Get-Date -Format 'yyyyMMdd-HHmmss')

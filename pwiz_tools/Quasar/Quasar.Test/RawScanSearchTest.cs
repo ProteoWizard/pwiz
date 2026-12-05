@@ -362,6 +362,8 @@ namespace pwiz.Quasar.Test
         /// <summary>
         /// Persistent peaks: a peak seen in 3 of 4 consecutive scans stays in each scan that has it,
         /// a peak seen in one scan (or in 2 of 4) goes, and the kept peaks are cut to the most intense.
+        /// An m/z tolerance is taken at each peak's charge: decharged masses 0.03 Da apart are
+        /// 0.015 Th apart at charge 2, within 0.02 Th, but not at charge 1.
         /// </summary>
         [TestMethod]
         public void TestPersistentPeaks()
@@ -388,16 +390,25 @@ namespace pwiz.Quasar.Test
 
             var capped = PersistentPeaks.Filter(new[] { scans[0], scans[0], scans[0] }, 2, 3, Search.Tolerance.Ppm(-10f, 10f), 1, 2);
             CollectionAssert.AreEqual(new[] { 900f }, capped[1].Masses);
+
+            var mzTolerance = Search.Tolerance.Mz(-0.02f, 0.02f);
+            foreach (byte charge in new byte[] { 1, 2 })
+            {
+                var charged = new[] { 1000f, 1000.03f, 999.97f }
+                    .Select(mass => Scan(new[] { mass }, new[] { 10f }, charge)).ToArray();
+                var persisted = PersistentPeaks.Filter(charged, 3, 3, mzTolerance, 500, 2);
+                Assert.AreEqual(charge == 2 ? 1 : 0, persisted[0].Masses.Length, @"charge " + charge);
+            }
         }
 
-        private static Search.ProcessedSpectrum Scan(float[] masses, float[] intensities)
+        private static Search.ProcessedSpectrum Scan(float[] masses, float[] intensities, byte charge = 0)
         {
             return new Search.ProcessedSpectrum
             {
                 Level = 2,
                 Masses = masses,
                 Intensities = intensities,
-                Charges = new byte[masses.Length],
+                Charges = Enumerable.Repeat(charge, masses.Length).ToArray(),
                 TotalIonCurrent = intensities.Sum()
             };
         }

@@ -13,7 +13,9 @@
     Each package is a folder <OutputDir>\Quasar-<version>-<rid>\ holding Quasar.exe (Quasar on
     Linux), the third-party notices and, with the vendor readers, the vendor EULAs. The script
     then runs the packaged executable on a small Thermo .raw from pwiz's vendor test data, so a
-    package whose vendor readers cannot load fails here and not on a user's data.
+    package whose vendor readers cannot load fails here and not on a user's data: a candidate
+    search of that run against one protein, with the Quasar Search test data's FASTA and
+    configuration.
 
 .PARAMETER Rid
     Runtime identifiers to package. Default win-x64. linux-x64 builds without the native vendor
@@ -98,20 +100,23 @@ foreach ($r in $Rid) {
         exit 3
     }
 
-    # Smoke test the vendor readers from inside the bundle: read a small Thermo .raw (traces only).
+    # Smoke test the vendor readers from inside the bundle: a candidate search of a small Thermo .raw.
     if ($IAgreeToVendorLicenses -and $r -like 'win-*') {
         $raw = Join-Path $repoRoot 'pwiz\data\vendor_readers\Thermo\Reader_Thermo_Test.data\BSA-FT-HCD.raw'
+        $testData = Join-Path $scriptRoot 'Quasar.Test\TestData\QuasarSearch'
         $smoke = Join-Path ([System.IO.Path]::GetTempPath()) ("quasar-package-smoke-" + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Force -Path $smoke | Out-Null
         try {
-            # A DDA fragment of a few scans: every precursor is its own isolation target, so read only
-            # the first. It is too small to cluster, so the check is the reader's line reporting MS2
-            # spectra read through the vendor SDK, not the exit code.
-            $output = & $exe -i $raw -o (Join-Path $smoke 'smoke.quasar.mzML') --windows 0-0 --traces-only --threads 2 2>&1
+            # A DDA fragment of a few scans: too few to keep a candidate, so the check is the run
+            # finishing, the reader's line reporting MS2 spectra read through the vendor SDK and the
+            # candidate file written.
+            $qsr = Join-Path $smoke 'smoke.qsr'
+            $output = & $exe -i $raw -o $qsr -c (Join-Path $testData 'defaults.json') --fasta (Join-Path $testData 'Q99536.fasta') --threads 2 2>&1
+            $exitCode = $LASTEXITCODE
             $readLine = @($output | Where-Object { "$_" -match 'Read \d+ MS1 and ([1-9]\d*) MS2 spectra' })
-            if ($readLine.Count -eq 0) {
+            if ($exitCode -ne 0 -or $readLine.Count -eq 0 -or -not (Test-Path $qsr)) {
                 $output | Write-Host
-                Write-Error "The packaged $exeName could not read $raw through the vendor reader"
+                Write-Error "The packaged $exeName could not search $raw through the vendor reader (exit $exitCode)"
                 exit 3
             }
         }

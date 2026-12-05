@@ -24,6 +24,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.BiblioSpec.IO;
+using pwiz.CarafeSharp.Proteome;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
 
@@ -81,6 +83,29 @@ namespace pwiz.Osprey.Test
                 CollectionAssert.AreEqual(new[] { LibraryBuildWorkflow.PREDICT_TRAINING_LIBRARY_TASK }, TaskNames(node, @"starting"), node);
                 Assert.AreEqual(2 * (pairs - entrapmentPairs), BlibComparer.CountWhere(new TunedProducts(nodeDir).TrainingLibrary, @"DecoyPairs", @"1 = 1"));
             }
+        }
+
+        /// <summary>
+        /// With <c>--ccs</c> the candidates' library keeps the CCS the prediction made: every
+        /// target and decoy of the paired library has its 1/K0 and CCS, not the zeros of a library
+        /// predicted without it.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestSubsetQuasarCandidatesCcs()
+        {
+            var inputs = DataInputs().ToArray();
+            var candidates = WriteSubsetCandidates(out string candidatesPath);
+            int trainingPairs = candidates.Rows.Count(r => !r.Entrapment && !r.Decoy);
+            string workDir = CreateDir(@"quasar-candidates-ccs");
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, LibraryBuildWorkflow.PREDICT_TRAINING_LIBRARY_TASK }
+                .Concat(CandidateArgs(candidatesPath, workDir, inputs))
+                .Concat(new[] { CarafeCommandLine.ARG_CCS.ArgumentText }).ToArray();
+            RunOsprey(args, Verifier(false));
+            string library = new TunedProducts(workDir).TrainingLibrary;
+            Assert.AreEqual(2 * trainingPairs, BlibComparer.CountRows(library, @"RefSpectra"));
+            Assert.AreEqual(2 * trainingPairs, BlibComparer.CountWhere(library, @"RefSpectra",
+                @"ionMobilityType = " + BlibWriter.ION_MOBILITY_TYPE_INVERSE_K0 +
+                @" AND ionMobility > 0.4 AND ionMobility < 2.0 AND collisionalCrossSectionSqA > 200"));
         }
 
         /// <summary>

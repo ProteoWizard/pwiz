@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using pwiz.CarafeSharp.Proteome;
 using pwiz.CarafeSharp.Tasks;
 using pwiz.Common.Pipeline;
@@ -106,11 +107,16 @@ namespace pwiz.Osprey
             _settings.OutputDirectory = _workDirectory;
             // The CCS only when asked for (--ccs, or timsTOF runs): the search does not read it yet
             new LibraryGenerator(_settings, output) { PrecursorTablePath = table, PredictTableIonMobility = false }.Run();
-            var predicted = new BlibLoader(_config.FragmentTolerance, _config.NThreads).Load(unpaired);
+            var loader = new BlibLoader(_config.FragmentTolerance, _config.NThreads);
+            var predicted = loader.Load(unpaired);
             var paired = candidates.PairPredicted(predicted, include);
+            var ionMobilities = _settings.PredictIonMobility
+                ? PairedIonMobilities(unpaired, predicted, loader.RefSpectraIds, paired)
+                : null;
             string decoyPrefix = candidates.DecoyPrefix;
             LibraryBlibWriter.Write(_outputPath, paired, @"quasar-candidates", _config.NThreads,
-                decoyPrefix != null ? new[] { decoyPrefix } : null, _config.CommandLine, stamp: stamp);
+                decoyPrefix != null ? new[] { decoyPrefix } : null, _config.CommandLine, stamp: stamp,
+                ionMobilities: ionMobilities);
             output.WriteLine(OspreyResources.LibraryBuildWorkflow_RunCandidatePrediction_Wrote__0_N0__target_decoy_pairs_to__1_,
                 paired.Count / 2, _outputPath);
             return true;
@@ -119,6 +125,26 @@ namespace pwiz.Osprey
         public override string Completion(TimeSpan elapsed)
         {
             return @"Time used for spectral library generation: " + Seconds(elapsed) + @" s.";
+        }
+
+        /// <summary>
+        /// The ion mobility each paired entry's prediction has in the unpaired library, in the
+        /// paired entries' order (null where it has none), so the paired library keeps the CCS
+        /// the prediction made. <paramref name="refSpectraIds"/> are the unpaired library's ids of
+        /// <paramref name="predicted"/>, in its order.
+        /// </summary>
+        private static IReadOnlyList<BlibIonMobility> PairedIonMobilities(string unpaired, IReadOnlyList<LibraryEntry> predicted,
+            IReadOnlyList<long> refSpectraIds, IReadOnlyList<LibraryEntry> paired)
+        {
+            var byRefId = BlibIonMobility.Read(unpaired);
+            var byKey = new Dictionary<string, BlibIonMobility>(StringComparer.Ordinal);
+            for (int i = 0; i < predicted.Count; i++)
+            {
+                if (byRefId.TryGetValue(refSpectraIds[i], out var mobility))
+                    byKey[QuasarCandidates.EntryKey(predicted[i])] = mobility;
+            }
+            return paired.Select(entry => byKey.TryGetValue(QuasarCandidates.EntryKey(entry), out var mobility) ? mobility : null)
+                .ToArray();
         }
     }
 }

@@ -68,11 +68,13 @@ namespace pwiz.Osprey.IO
         /// every accession as loaded, since its <c>DecoyPairs</c> table marks the decoys and a
         /// later run must read the entries the parse made. <paramref name="stamp"/> is the pipeline
         /// stamp a library task embeds (<see cref="ArtifactStamp"/>), so a re-run finds it current.
+        /// <paramref name="ionMobilities"/>, in the entries' order, is each entry's predicted ion
+        /// mobility (null where it has none), for a library predicted with the CCS.
         /// Returns the number of spectra written.
         /// </summary>
         public static int Write(string path, IReadOnlyList<LibraryEntry> entries, string librarySource,
             int nThreads = 0, IList<string> decoyPrefixes = null, string commandLine = null, string libraryHash = null,
-            bool prefixDecoyAccessions = true, ArtifactStamp stamp = null)
+            bool prefixDecoyAccessions = true, ArtifactStamp stamp = null, IReadOnlyList<BlibIonMobility> ionMobilities = null)
         {
             var parallelOptions = new ParallelOptions
             {
@@ -106,7 +108,8 @@ namespace pwiz.Osprey.IO
                         for (int i = 0; i < count; i++)
                         {
                             double rt = entries[start + i].RetentionTime;
-                            long refId = writer.AddSpectrum(block[i], rt, rt, rt, 0.0, fileId, 1);
+                            long refId = writer.AddSpectrum(block[i], rt, rt, rt, 0.0, fileId, 1,
+                                ionMobility: ionMobilities?[start + i]);
                             writer.AddRetentionTime(refId, fileId, rt, null, null, 0.0, true);
                             refIds[start + i] = refId;
                         }

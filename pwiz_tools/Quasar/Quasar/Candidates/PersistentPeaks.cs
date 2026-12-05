@@ -30,7 +30,7 @@ namespace pwiz.Quasar.Candidates
     /// Keeps only the peaks of a raw scan that persist in time (as Kronik requires of a feature):
     /// a peak stays when, in some <c>span</c> consecutive scans of its isolation window that include
     /// its own scan, at least <c>required</c> scans (its own counted) have a peak within the fragment
-    /// tolerance of it. A fragment of an eluting peptide is seen in the scans around it; noise and
+    /// tolerance of it (an m/z tolerance at the peak's charge, since the masses are decharged). A fragment of an eluting peptide is seen in the scans around it; noise and
     /// most chance peaks are not, so they stop producing index matches. The kept peaks are then cut
     /// to the most intense <c>maxPeaks</c>.
     /// </summary>
@@ -61,7 +61,7 @@ namespace pwiz.Quasar.Candidates
             var kept = new List<int>();
             for (int p = 0; p < scan.Masses.Length; p++)
             {
-                var (lo, hi) = tolerance.Bounds(scan.Masses[p]);
+                var (lo, hi) = PeakBounds(scan, p, tolerance);
                 for (int j = first; j <= last; j++)
                     present[j - first] = j == i || Contains(scans[j], lo, hi);
                 if (Persists(present, i - first, required, span))
@@ -100,6 +100,19 @@ namespace pwiz.Quasar.Candidates
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The window of peak <paramref name="p"/>: an m/z tolerance is Th around the peak's m/z,
+        /// so around its decharged mass it is the peak's charge times as wide.
+        /// </summary>
+        private static (float Lo, float Hi) PeakBounds(ProcessedSpectrum scan, int p, Tolerance tolerance)
+        {
+            float mass = scan.Masses[p];
+            if (tolerance.Unit != ToleranceUnit.mz)
+                return tolerance.Bounds(mass);
+            int charge = scan.Charges != null && p < scan.Charges.Length ? Math.Max(1, (int)scan.Charges[p]) : 1;
+            return Tolerance.Da(tolerance.Lo * charge, tolerance.Hi * charge).Bounds(mass);
         }
 
         private static bool Contains(ProcessedSpectrum scan, float lo, float hi)
