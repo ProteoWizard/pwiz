@@ -18,6 +18,9 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +28,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using SkylineMcpServer.Tools;
 
 namespace SkylineMcpServer;
@@ -54,7 +58,7 @@ public static class Program
         builder.Services
             .AddMcpServer()
             .WithStdioServerTransport()
-            .WithToolsFromAssembly()
+            .WithTools(CreateTools())
             // Offer only the tools the targeted Skyline can run
             .AddListToolsFilter(next => (request, cancellationToken) =>
                 new ValueTask<ListToolsResult>(next(request, cancellationToken).AsTask().ContinueWith(task =>
@@ -74,5 +78,14 @@ public static class Program
                 }, cancellationToken, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)));
 
         await builder.Build().RunAsync();
+    }
+
+    // The tools are created from SkylineTools' methods named here, not found by scanning for types: Native AOT
+    // keeps only the code it can see is used, and the scanning overloads reach code it cannot compile.
+    private static IEnumerable<McpServerTool> CreateTools()
+    {
+        return typeof(SkylineTools).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => method.GetCustomAttribute<McpServerToolAttribute>() != null)
+            .Select(method => McpServerTool.Create(method));
     }
 }

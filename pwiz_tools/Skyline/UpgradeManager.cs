@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Controls;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
@@ -32,7 +33,7 @@ namespace pwiz.Skyline
     /// <summary>
     /// Asks the <see cref="UpdateChecker"/> whether a newer Skyline has been published, once when
     /// the first window comes up and whenever the user asks from the Help menu, and offers to
-    /// open the download when there is one.
+    /// install it when there is one.
     /// </summary>
     public sealed class UpgradeManager
     {
@@ -123,11 +124,81 @@ namespace pwiz.Skyline
             if (newerVersion != null)
             {
                 if (ShowUpgradeForm(newerVersion, true))
-                    Checker.OpenDownload(ParentWindow, newerVersion);
+                    Install(newerVersion);
             }
             else if (!_startup)
             {
                 ShowUpgradeForm(null, false);
+            }
+        }
+
+        /// <summary>
+        /// Replaces this installation with the given version: downloads its installer, closes
+        /// Skyline and runs the installer, which starts the new Skyline when it is done. A user
+        /// who could not replace the installation gets the browser download instead (see
+        /// <see cref="UpdateChecker.RunsInstaller"/>).
+        /// </summary>
+        private void Install(Version version)
+        {
+            if (!Checker.RunsInstaller)
+            {
+                Checker.OpenDownload(ParentWindow, version);
+                return;
+            }
+            string installerPath = null;
+            try
+            {
+                using var longWaitDlg = new LongWaitDlg();
+                longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_Install_Upgrading__0_, Program.Name);
+                longWaitDlg.Message = string.Format(SkylineResources.UpgradeManager_Install_Downloading_the__0__installer,
+                    Checker.ProductName);
+                var status = longWaitDlg.PerformWork(ParentWindow, 500,
+                    (IProgressMonitor progressMonitor) => installerPath = Checker.DownloadInstaller(progressMonitor, version));
+                if (status.IsCanceled)
+                    return;
+            }
+            catch (Exception x)
+            {
+                MessageDlg.ShowWithException(ParentWindow, SkylineResources.UpgradeManager_Install_Failed_attempting_to_upgrade_, x);
+                return;
+            }
+            CloseAndRunInstaller(installerPath);
+        }
+
+        /// <summary>
+        /// Closes Skyline before the installer runs, so that the user can save a document first and
+        /// the installer does not close Skyline with unsaved work. The installer starts as the
+        /// main window closes, because the process ends with that window (see
+        /// SkylineWindow.OnHandleDestroyed), and not at all if the user cancels the close.
+        /// </summary>
+        private void CloseAndRunInstaller(string installerPath)
+        {
+            var mainWindow = Program.MainWindow;
+            if (mainWindow == null || mainWindow.IsDisposed)
+            {
+                // Still on the start page, with no document to save.
+                if (TryRunInstaller(ParentWindow, installerPath))
+                    Application.Exit();
+                return;
+            }
+            void RunInstaller(object sender, FormClosedEventArgs e) => TryRunInstaller(null, installerPath);
+            mainWindow.FormClosed += RunInstaller;
+            mainWindow.Close();
+            if (!mainWindow.IsDisposed)
+                mainWindow.FormClosed -= RunInstaller;
+        }
+
+        private bool TryRunInstaller(Control parent, string installerPath)
+        {
+            try
+            {
+                Checker.RunInstaller(installerPath);
+                return true;
+            }
+            catch (Exception x)
+            {
+                MessageDlg.ShowWithException(parent, SkylineResources.UpgradeManager_Install_Failed_attempting_to_upgrade_, x);
+                return false;
             }
         }
 
@@ -140,6 +211,7 @@ namespace pwiz.Skyline
             using (var dlgUpgrade = new UpgradeDlg(versionText, updateFound))
             {
                 dlgUpgrade.Text = Program.Name;
+                dlgUpgrade.RunsInstaller = Checker.RunsInstaller;
                 try
                 {
                     return dlgUpgrade.ShowDialog(ParentWindow) == DialogResult.OK;
