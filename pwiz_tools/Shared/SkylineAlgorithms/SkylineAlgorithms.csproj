@@ -25,7 +25,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <PackageId>ProteoWizard.SkylineAlgorithms</PackageId>
-    <Description>Skyline's (skyline.ms) calibration curves, limits of detection and .skyd chromatogram reading, without UI or document model, for programs that need the same numbers Skyline gives.</Description>
+    <Description>Skyline's (skyline.ms) calibration curves, limits of detection, .skyd chromatogram reading, .sky document reading, and reading a zip in byte ranges (a .sky.zip on a web server), without UI or document model, for programs that need the same numbers Skyline gives.</Description>
     <PackageTags>Skyline;proteomics;mass-spectrometry;calibration-curve;quantification;chromatogram</PackageTags>
   </PropertyGroup>
 
@@ -47,6 +47,7 @@
   <ItemGroup>
     <!-- LabKey's targetedms module keeps a copy of this file (java_package) -->
     <Protobuf Include="Formats\Skyd\ChromatogramGroupData.proto" GrpcServices="None" Access="Public" />
+    <Protobuf Include="Formats\Sky\SkylineDocument.proto" GrpcServices="None" Access="Internal" />
   </ItemGroup>
 
 </Project>
