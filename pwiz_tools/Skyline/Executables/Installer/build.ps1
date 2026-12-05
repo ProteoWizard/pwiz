@@ -15,15 +15,18 @@ Packaging pipeline on top of the Skyline build (build.bat):
      Skyline's app.config put there. InstallUrl is a folder; in it, <ProductName>.json
      is the update manifest, the small JSON file Skyline's startup check reads to
      learn the published version, and <ProductName>-Setup-<version>.exe is that
-     version's installer. Write the manifest and name the bundled installer
-     accordingly.
-  4. Zip the stage as <ProductName>-<version>.zip, the installed tree under a
-     <ProductName> folder, for running Skyline without installing it, and copy
-     DownloadPage.html beside it as <ProductName>.html.
-  5. Make sure the .NET 10 desktop runtime installer EXE is cached (shared with
-     the ProteoWizard installer under scripts\installer\cache\).
-  6. Compile Setup.iss twice: the default variant bundling the runtime and the
-     NoNetRuntime variant that only checks for it.
+     version's installer. Write the manifest and name the installer accordingly.
+  4. Make a second stage with a private .NET runtime: the stage plus the pinned
+     runtime from Microsoft's zips in a dotnet\ folder, and every .NET executable
+     rewritten to look for the runtime there.
+  5. Zip each stage, the installed tree under a <ProductName> folder, for running
+     Skyline without installing it: <ProductName>-<version>.zip with the private
+     runtime, <ProductName>-NoNetRuntime-<version>.zip without. Copy
+     DownloadPage.html beside them as <ProductName>.html.
+  6. Compile Setup.iss twice: <ProductName>-Setup-<version>.exe from the
+     private-runtime stage, which needs no runtime on the machine and so never
+     needs administrator rights, and <ProductName>-NoNetRuntime-Setup-<version>.exe,
+     which only checks that the .NET 10 Desktop Runtime is installed.
   7. Report, including the two URLs to upload the manifest and the installer to.
 
 The installer itself is described in Setup.iss. Test-Installer.ps1 exercises a built
@@ -172,7 +175,7 @@ if (Test-Path (Join-Path $stagingDir 'coreclr.dll')) {
 #    config beside the exe carries those values to the installed Skyline, which reads
 #    them: InstallUrl is a folder, and in it <ProductName>.json is the manifest and
 #    <ProductName>-Setup-<version>.exe is that version's installer. An empty
-#    ProductName means the channel. The manifest and the bundled installer are named
+#    ProductName means the channel. The manifest and the installer are named
 #    from the same values, so the installed Skyline and the published files agree by
 #    construction and nothing is renamed on upload.
 Write-Host "`n==> product name and install URL (from the staged config)" -ForegroundColor Cyan
@@ -193,6 +196,7 @@ if (-not $productName) { $productName = $appName }
 # Escaped as one path segment, the same as UpdateChecker and the download page do.
 $manifestUrl = $installUrl + [uri]::EscapeDataString("$productName.json")
 $installerUrl = $installUrl + [uri]::EscapeDataString("$productName-Setup-$appVersion.exe")
+$lightInstallerUrl = $installUrl + [uri]::EscapeDataString("$productName-NoNetRuntime-Setup-$appVersion.exe")
 $manifestPath = Join-Path $OutputDir "$productName.json"
 if (-not (Test-Path $OutputDir)) { New-Item -ItemType Directory $OutputDir -Force | Out-Null }
 Set-Content -Path $manifestPath -Value (@{ version = $appVersion } | ConvertTo-Json)
@@ -200,40 +204,148 @@ Write-Host "    product  $productName"
 Write-Host "    folder   $installUrl"
 Write-Host "    manifest $manifestPath"
 
-# 4. Portable zip: the tree the installer puts in {app}, under a top-level <product>\
-#    folder, to extract and run <channel>.exe without installing (what the ClickOnce
-#    "unplugged" zip offered). No shortcuts, file associations or InstallDir record,
-#    and Skyline's update check stays off outside a registered install folder.
-Write-Host "`n==> portable zip" -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zipPath = Join-Path $OutputDir "$productName-$appVersion.zip"
-if (Test-Path $zipPath) { Remove-Item $zipPath }
-$zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
-try {
-    Get-ChildItem $stagingDir -Recurse -File | ForEach-Object {
-        $entry = "$productName/" + $_.FullName.Substring($stagingDir.Length + 1).Replace('\', '/')
-        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry, 'Optimal') | Out-Null
-    }
+# 4. Private-runtime stage: the stage plus the .NET runtime in a dotnet\ folder beside
+#    Skyline. The runtime is pinned, taken from Microsoft's zips (versions and SHA-512 from
+#    https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json), never
+#    from the build machine; a .NET security release is a reason to raise it and release.
+#    The desktop runtime zip holds only Microsoft.WindowsDesktop.App; the base runtime zip
+#    adds Microsoft.NETCore.App, host\fxr and dotnet.exe. The apphost pack supplies the
+#    template the executables are rewritten from.
+$privateRuntimeVersion = '10.0.15'
+$privateRuntimeZips = @(
+    @{ Url = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$privateRuntimeVersion/dotnet-runtime-$privateRuntimeVersion-win-x64.zip"
+       Sha512 = '06f0bedd59ae4ac722ada805a6d6bbf605bcdc790c71f59b7003878072902b5cde5dec8c40c0baa81192660d4748e9d79afdbdcb0c0ea9d6b821d0a044c4c6dd' },
+    @{ Url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$privateRuntimeVersion/windowsdesktop-runtime-$privateRuntimeVersion-win-x64.zip"
+       Sha512 = 'd82ee2e70f0c1ee7af3a908a944541993782aa80a3fd2b2e02a3fdf27edc81c0ad946f14a3fe34bae295f1b7a23f5d35a466239726e4457bb200de0344e077c4' }
+)
+$appHostPackZip = @{
+    Url = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$privateRuntimeVersion/dotnet-apphost-pack-$privateRuntimeVersion-win-x64.zip"
+    Sha512 = '115446f6378dbfd97ab104555addcc9d7f1e0ecee00287612ef2dd38d6f57bbe192eca44ae2c6b894da4c26ec2379e9ef37a080a2a0e15fca68bd15c44d35059'
 }
-finally { $zip.Dispose() }
-Write-Host "    $zipPath"
+
+function Get-VerifiedDownload([hashtable] $download) {
+    if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory $cacheDir -Force | Out-Null }
+    $path = Join-Path $cacheDir ([uri] $download.Url).Segments[-1]
+    if (-not (Test-Path $path)) {
+        Write-Host "    downloading $($download.Url)"
+        Invoke-WebRequest -Uri $download.Url -OutFile $path
+    }
+    $actual = (Get-FileHash -Path $path -Algorithm SHA512).Hash
+    if ($actual -ne $download.Sha512) {
+        throw "$path has SHA-512 $actual, not the pinned $($download.Sha512). Delete it to download it again."
+    }
+    return $path
+}
+
+# The subsystem field of the PE optional header: 2 is a Windows GUI program, 3 a console one.
+function Test-WindowsGuiExe([string] $path) {
+    $bytes = [System.IO.File]::ReadAllBytes($path)
+    $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+    return [BitConverter]::ToUInt16($bytes, $peOffset + 0x5C) -eq 2
+}
+
+Write-Host "`n==> private-runtime stage (.NET $privateRuntimeVersion)" -ForegroundColor Cyan
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$privateStageDir = Join-Path $OutputDir 'stage-privateruntime'
+if (Test-Path $privateStageDir) { Remove-Item $privateStageDir -Recurse -Force }
+Copy-Item $stagingDir $privateStageDir -Recurse
+$privateRuntimeDir = Join-Path $privateStageDir 'dotnet'
+foreach ($download in $privateRuntimeZips) {
+    [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedDownload $download), $privateRuntimeDir, $true)
+}
+$appHostTemplate = Join-Path $cacheDir "apphost-$privateRuntimeVersion.exe"
+if (-not (Test-Path $appHostTemplate)) {
+    $packZip = [System.IO.Compression.ZipFile]::OpenRead((Get-VerifiedDownload $appHostPackZip))
+    try {
+        $entry = $packZip.GetEntry("packs/Microsoft.NETCore.App.Host.win-x64/$privateRuntimeVersion/runtimes/win-x64/native/apphost.exe")
+        if (-not $entry) { throw "The apphost pack has no apphost.exe for $privateRuntimeVersion." }
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $appHostTemplate)
+    }
+    finally { $packZip.Dispose() }
+}
+
+# A built executable looks for a machine-wide runtime. The SDK writes one that looks in a
+# folder relative to itself (AppHostDotNetSearch=AppRelative) only when publishing, so each
+# framework-dependent executable is written again here from the template with HostWriter,
+# the SDK's own apphost writer, taken from the SDK that built Skyline. It copies the icon
+# and version resources from the executable's .dll, as the build did.
+Push-Location $skylineDir
+try { $sdkVersion = (dotnet --version).Trim() } finally { Pop-Location }
+$sdkRoot = (dotnet --list-sdks | Where-Object { $_ -like "$sdkVersion *" } | Select-Object -First 1) -replace '^\S+ \[(.*)\]$', '$1'
+$hostModelPath = Join-Path $sdkRoot "$sdkVersion\Microsoft.NET.HostModel.dll"
+if (-not (Test-Path $hostModelPath)) { throw "Microsoft.NET.HostModel.dll is not in the .NET SDK $sdkVersion at $sdkRoot." }
+$hostModel = [System.Reflection.Assembly]::LoadFrom($hostModelPath)
+$hostWriter = $hostModel.GetType('Microsoft.NET.HostModel.AppHost.HostWriter', $true)
+$searchOptionsType = $hostModel.GetType('Microsoft.NET.HostModel.AppHost.HostWriter+DotNetSearchOptions', $true)
+
+$restamped = @()
+Get-ChildItem $privateStageDir -Recurse -Filter '*.runtimeconfig.json' |
+    Where-Object { -not $_.FullName.StartsWith($privateRuntimeDir + '\', [StringComparison]::OrdinalIgnoreCase) } |
+    ForEach-Object {
+        $baseName = $_.Name -replace '\.runtimeconfig\.json$', ''
+        $exe = Join-Path $_.DirectoryName "$baseName.exe"
+        $dll = Join-Path $_.DirectoryName "$baseName.dll"
+        if (-not (Test-Path $exe) -or -not (Test-Path $dll)) { return }
+        $runtimeOptions = (Get-Content $_.FullName -Raw | ConvertFrom-Json).runtimeOptions
+        if (-not $runtimeOptions.framework -and -not $runtimeOptions.frameworks) { return }
+        $searchOptions = [Activator]::CreateInstance($searchOptionsType)
+        $searchOptions.Location = 'AppRelative'
+        $searchOptions.AppRelativeDotNet = [System.IO.Path]::GetRelativePath($_.DirectoryName, $privateRuntimeDir)
+        $isGui = Test-WindowsGuiExe $exe
+        # appHostSourceFilePath, appHostDestinationFilePath, appBinaryFilePath,
+        # windowsGraphicalUserInterface, assemblyToCopyResourcesFrom, enableMacOSCodeSign,
+        # disableCetCompat, dotNetSearchOptions
+        # Cast, because reflection takes no PowerShell-wrapped (PSObject) strings.
+        $hostWriter.GetMethod('CreateAppHost').Invoke($null, [object[]] @(
+            [string] $appHostTemplate, [string] $exe, [string] "$baseName.dll", [bool] $isGui,
+            [string] $dll, $false, $false, $searchOptions)) | Out-Null
+        $restamped += $exe.Substring($privateStageDir.Length + 1)
+    }
+if ($restamped.Count -eq 0) { throw "No .NET executable was found in $privateStageDir to point at the private runtime." }
+Write-Host "    runtime in $privateRuntimeDir; looking there: $($restamped -join ', ')"
+
+# A rewritten executable that still found the machine-wide runtime would fail only on a
+# machine without one, so the host's own trace must say it used the private one.
+$traceFile = Join-Path $OutputDir 'privateruntime-hosttrace.txt'
+if (Test-Path $traceFile) { Remove-Item $traceFile }
+$env:COREHOST_TRACE = '1'
+$env:COREHOST_TRACEFILE = $traceFile
+try { $traceOutput = & (Join-Path $privateStageDir 'SkylineCmd.exe') --version 2>&1 | Out-String }
+finally { Remove-Item Env:COREHOST_TRACE, Env:COREHOST_TRACEFILE }
+if ($LASTEXITCODE -ne 0) { throw "SkylineCmd --version in $privateStageDir exited with ${LASTEXITCODE}: $traceOutput" }
+if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -SimpleMatch -Quiet)) {
+    throw "SkylineCmd in $privateStageDir did not use its private runtime; see $traceFile."
+}
+Remove-Item $traceFile
+
+# 5. Portable zips: the tree the installer puts in {app}, under a top-level <product>\
+#    folder, to extract and run <channel>.exe without installing (what the ClickOnce
+#    "unplugged" zip offered), one with the private runtime and one that needs the
+#    .NET 10 Desktop Runtime installed. No shortcuts, file associations or InstallDir
+#    record, and Skyline's update check stays off outside a registered install folder.
+Write-Host "`n==> portable zips" -ForegroundColor Cyan
+function New-PortableZip([string] $stageDir, [string] $zipPath) {
+    if (Test-Path $zipPath) { Remove-Item $zipPath }
+    $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
+    try {
+        Get-ChildItem $stageDir -Recurse -File | ForEach-Object {
+            $entry = "$productName/" + $_.FullName.Substring($stageDir.Length + 1).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $entry, 'Optimal') | Out-Null
+        }
+    }
+    finally { $zip.Dispose() }
+    Write-Host "    $zipPath"
+}
+# The download page links to all four files by these names.
+$zipPath      = Join-Path $OutputDir "$productName-$appVersion.zip"
+$lightZipPath = Join-Path $OutputDir "$productName-NoNetRuntime-$appVersion.zip"
+New-PortableZip $privateStageDir $zipPath
+New-PortableZip $stagingDir $lightZipPath
 # The download page works out the product from its own name and the version from the
 # manifest beside it, so the same file serves every product and version unedited.
 $downloadPagePath = Join-Path $OutputDir "$productName.html"
 Copy-Item (Join-Path $installerDir 'DownloadPage.html') $downloadPagePath
 Write-Host "    $downloadPagePath"
-
-# 5. The .NET 10 desktop runtime EXE, cached beside the ProteoWizard installer so the two
-#    products share one download. The aka.ms URL redirects to the latest 10.0.x.
-$dotnetRuntimeUrl = 'https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe'
-$dotnetExe = Join-Path $cacheDir 'windowsdesktop-runtime-10.0-win-x64.exe'
-Write-Host "`n==> .NET 10 desktop runtime (cached)" -ForegroundColor Cyan
-if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory $cacheDir -Force | Out-Null }
-if (-not (Test-Path $dotnetExe)) {
-    Write-Host "    downloading $dotnetRuntimeUrl"
-    Invoke-WebRequest -Uri $dotnetRuntimeUrl -OutFile $dotnetExe
-}
-Write-Host "    $([math]::Round((Get-Item $dotnetExe).Length / 1MB, 1)) MB at $dotnetExe"
 
 # 6. ISCC, bootstrapped by the shared Ensure-InnoSetup.ps1 when the machine lacks it.
 $ensure = Join-Path $pwizSharpInstaller 'Ensure-InnoSetup.ps1'
@@ -246,6 +358,7 @@ $iss = Join-Path $installerDir 'Setup.iss'
 function Invoke-Iscc {
     param(
         [string] $OutputBaseFilename,
+        [string] $StageDir,
         [string[]] $ExtraDefines = @()
     )
     Write-Host "`n==> ISCC compile: $OutputBaseFilename" -ForegroundColor Cyan
@@ -255,10 +368,9 @@ function Invoke-Iscc {
         "/DProductName=$productName",
         "/DMyAppVersion=$appVersion",
         "/DMyAppInformationalVersion=$informationalVersion",
-        "/DStagingDir=$stagingDir",
+        "/DStagingDir=$StageDir",
         "/DOutputDir=$OutputDir",
-        "/DOutputBaseFilename=$OutputBaseFilename",
-        "/DDotNetRuntimeExePath=$dotnetExe"
+        "/DOutputBaseFilename=$OutputBaseFilename"
     ) + $ExtraDefines
     if ($SignToolCommand) {
         $isccArgs += @('/DSignSetup', "/Sskylinesign=$($SignToolCommand.Replace('"', '$q'))")
@@ -268,15 +380,16 @@ function Invoke-Iscc {
     if ($LASTEXITCODE -ne 0) { throw "ISCC compile failed for $OutputBaseFilename (exit $LASTEXITCODE)" }
 }
 
-# The bundled installer is named as the install URL will serve it.
-$bundledName = "$productName-Setup-$appVersion"
-$lightName   = "$productName-NoNetRuntime-Setup-$appVersion"
-Invoke-Iscc -OutputBaseFilename $bundledName
-Invoke-Iscc -OutputBaseFilename $lightName -ExtraDefines @('/DNoNetRuntime')
+# Named as UpdateChecker asks for them: an installation running on its private runtime
+# downloads the first, one running on the machine's runtime the NoNetRuntime one.
+$setupName      = "$productName-Setup-$appVersion"
+$lightSetupName = "$productName-NoNetRuntime-Setup-$appVersion"
+Invoke-Iscc -OutputBaseFilename $setupName -StageDir $privateStageDir
+Invoke-Iscc -OutputBaseFilename $lightSetupName -StageDir $stagingDir -ExtraDefines @('/DNoNetRuntime')
 
 # 7. Report.
 Write-Host ""
-foreach ($base in @($bundledName, $lightName)) {
+foreach ($base in @($setupName, $lightSetupName)) {
     $setupPath = Join-Path $OutputDir "$base.exe"
     if (-not (Test-Path $setupPath)) {
         Write-Host "MISSING: $setupPath" -ForegroundColor Red
@@ -290,16 +403,22 @@ foreach ($base in @($bundledName, $lightName)) {
     Write-Host "SHA-256: $hash"
     Write-Host ""
 }
-Write-Host "Zip:     $zipPath" -ForegroundColor Green
-Write-Host "Size:    $([math]::Round((Get-Item $zipPath).Length / 1MB, 1)) MB"
-Write-Host "SHA-256: $((Get-FileHash -Path $zipPath -Algorithm SHA256).Hash)"
-Write-Host ""
+foreach ($path in @($zipPath, $lightZipPath)) {
+    Write-Host "Zip:     $path" -ForegroundColor Green
+    Write-Host "Size:    $([math]::Round((Get-Item $path).Length / 1MB, 1)) MB"
+    Write-Host "SHA-256: $((Get-FileHash -Path $path -Algorithm SHA256).Hash)"
+    Write-Host ""
+}
 Write-Host "Update manifest: $manifestPath" -ForegroundColor Green
 Write-Host "To publish this version, upload:"
 Write-Host "    $manifestPath"
 Write-Host "        as $manifestUrl"
-Write-Host "    $(Join-Path $OutputDir "$bundledName.exe")"
+Write-Host "    $(Join-Path $OutputDir "$setupName.exe")"
 Write-Host "        as $installerUrl"
-Write-Host "and, if wanted, the NoNetRuntime installer, the zip and the download page"
+Write-Host "    $(Join-Path $OutputDir "$lightSetupName.exe")"
+Write-Host "        as $lightInstallerUrl"
+Write-Host "and, for the download page, which links to both installers and both zips:"
+Write-Host "    $zipPath"
+Write-Host "    $lightZipPath"
 Write-Host "    $downloadPagePath"
 Write-Host "beside them."

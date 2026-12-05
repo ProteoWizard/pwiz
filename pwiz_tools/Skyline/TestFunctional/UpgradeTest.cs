@@ -87,6 +87,21 @@ namespace pwiz.SkylineTestFunctional
                 OkDialog(noUpgradeDlg, noUpgradeDlg.AcceptButton.PerformClick);
             }
             RunUI(() => AssertEx.AreEqual(1, _checker.DownloadsOpened));
+
+            // An installation without its own runtime is offered the installer without one.
+            _checker.NoNetRuntime = true;
+            using (_checker.Publish(TestUpdateChecker.NEWER_VERSION))
+            {
+                var noNetRuntimeDlg = ShowDialog<UpgradeDlg>(SkylineWindow.CheckForUpdate);
+                OkDialog(noNetRuntimeDlg, noNetRuntimeDlg.AcceptButton.PerformClick);
+            }
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(2, _checker.DownloadsOpened);
+                AssertEx.AreEqual(
+                    TestUpdateChecker.INSTALL_URL + TestUpdateChecker.PRODUCT_NAME_ESCAPED + "-NoNetRuntime-Setup-" + TestUpdateChecker.NEWER_VERSION + ".exe",
+                    _checker.DownloadUrl);
+            });
         }
     }
 
@@ -225,6 +240,11 @@ namespace pwiz.SkylineTestFunctional
             CurrentVersion = CURRENT_VERSION;
             InstallUrl = INSTALL_URL;
             ProductName = PRODUCT_NAME;
+            // The test runs on the machine's runtime, which would make it a NoNetRuntime installation.
+            NoNetRuntime = false;
+            // Accepting an offer opens the browser download, which the test intercepts, rather
+            // than running an installer that would replace the Skyline under test.
+            CurrentUserInstallation = false;
             UpgradeManager.Checker = this;
         }
 

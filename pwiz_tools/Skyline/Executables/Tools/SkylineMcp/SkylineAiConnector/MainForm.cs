@@ -319,12 +319,12 @@ namespace SkylineAiConnector
                 if (checkClaudeCode.Checked)
                 {
                     ChatAppRegistry.AddToClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Registered. Restart Claude Code to activate.";
+                    labelSetupStatus.Text = "Claude Code: Registered. Start a new Claude Code or Code tab session to use it.";
                 }
                 else
                 {
                     ChatAppRegistry.RemoveFromClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Removed. Restart Claude Code to apply.";
+                    labelSetupStatus.Text = "Claude Code: Removed. Start a new Claude Code or Code tab session to apply.";
                 }
             }
             catch (Exception ex)
