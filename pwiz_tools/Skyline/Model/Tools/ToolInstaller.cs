@@ -308,8 +308,15 @@ namespace pwiz.Skyline.Model.Tools
                             string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__It_does_not_contain_the_required__0__directory_, TOOL_INF)));
                 }
 
-                // Handle info.properties
-                var toolInfo = GetToolInfo(toolInfDir, retval);
+                var skylineVersion = GetSkylineVersion();
+                var manifest = ReadManifest(toolInfDir, retval);
+                var toolInfo = new ToolInfo(manifest);
+                if (!manifest.AppliesTo(skylineVersion))
+                {
+                    throw new ToolExecutionException(string.Format(
+                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                        toolInfo.PackageName, Program.Name, manifest.MinSkylineVersion, skylineVersion));
+                }
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.
@@ -321,13 +328,17 @@ namespace pwiz.Skyline.Model.Tools
                         toolInfo.PackageName));
                 }
 
-                if (!HandleAnnotations(unpackSupport.ShouldOverwriteAnnotations, toolInfDir))
+                if (!HandleAnnotations(unpackSupport.ShouldOverwriteAnnotations,
+                        GetToolInfFiles(toolInfDir, manifest.AnnotationFiles, toolInfo)))
+                {
                     return null;
+                }
 
                 HandleLegacyQuaSAR(toolInfo);
 
                 List<ReportOrViewSpec> newReports;
-                var existingReports = FindReportConflicts(toolInfDir, tempToolPath, out newReports);
+                var existingReports = FindReportConflicts(GetToolInfFiles(toolInfDir, manifest.ReportFiles, toolInfo),
+                    out newReports);
 
                 bool? overwrite = IsOverwrite(unpackSupport.ShouldOverwrite, toolsToBeOverwritten, existingReports, toolInfo);
                 if (!overwrite.HasValue)
@@ -375,10 +386,14 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (FileInfo file in toolInfDir.GetFiles(@"*.properties"))
+                foreach (var program in manifest.Programs)
+                {
+                    AddProgram(retval, new ProgramPathContainer(program.Name, program.Version), program.Packages);
+                }
+                foreach (var menuItem in manifest.MenuItems.Where(item => item.AppliesTo(skylineVersion)))
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
-                    AddToolFromProperties(file, retval, toolInfo, null, tempToolPath, reportRenameMapping);
+                    AddTool(menuItem, retval, toolInfo, null, tempToolPath, reportRenameMapping);
                 }
 
                 // Check if we need to install a program
@@ -389,12 +404,14 @@ namespace pwiz.Skyline.Model.Tools
                         string pathToPackageInstallScript = null;
                         if (ppc.ProgramName.Equals(@"R") && retval.Installations[ppc].Count != 0)
                         {
-                            pathToPackageInstallScript = Path.Combine(tempToolPath, TOOL_INF, INSTALL_R_PACKAGES);
+                            string installScript = manifest.Programs.FirstOrDefault(program =>
+                                Equals(new ProgramPathContainer(program.Name, program.Version), ppc))?.InstallScript ?? INSTALL_R_PACKAGES;
+                            pathToPackageInstallScript = Path.Combine(tempToolPath, TOOL_INF, installScript);
                             if (!File.Exists(pathToPackageInstallScript))
                             {
                                 throw new ToolExecutionException(TextUtil.LineSeparate(string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__There_is_a_file_missing_the__0__zip, name),
                                                                         string.Empty,
-                                                                        string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_, INSTALL_R_PACKAGES)));
+                                                                        string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_, installScript)));
                             }
                         }
 
@@ -491,86 +508,224 @@ namespace pwiz.Skyline.Model.Tools
             }
         }
 
-        private class ToolInfo
+        /// <summary>
+        /// The version of this Skyline, or the highest possible version when it cannot be read,
+        /// since a build that cannot report its version is not older than this code.
+        /// </summary>
+        public static Version GetSkylineVersion()
         {
-            public string PackageVersion { get; private set; }
-            public string PackageName { get; private set; }
-            public string PackageIdentifier { get; private set; }
-
-            public void SetPackageVersion(string prop)
-            {
-                PackageVersion = GetNonEmptyValue(prop, ExternalToolProperties.PropertiesConstants.VERSION);
-            }
-
-            public void SetPackageName(string prop)
-            {
-                PackageName = GetNonEmptyValue(prop, ExternalToolProperties.PropertiesConstants.NAME);
-            }
-
-            public void SetPackageIdentifier(string prop)
-            {
-                PackageIdentifier = GetNonEmptyValue(prop, ExternalToolProperties.PropertiesConstants.IDENTIFIER);
-            }
-
-            private static string GetNonEmptyValue(string prop, string name)
-            {
-                if (string.IsNullOrEmpty(prop))
-                {
-                    throw new ToolExecutionException(TextUtil.LineSeparate(
-                        Resources.ToolInstaller_UnpackZipTool_The_selected_zip_file_is_not_a_valid_installable_tool_,
-                        string.Format(Resources.ToolInstaller_UnpackZipTool_Error__The__0__does_not_contain_a_valid__1__attribute_,
-                                      INFO_PROPERTIES, name)));
-                }
-                return prop;
-            }
+            return Version.TryParse(Install.BareVersion, out var version) ? version : new Version(int.MaxValue, int.MaxValue);
         }
 
-        private static ToolInfo GetToolInfo(DirectoryInfo toolInf, UnzipToolReturnAccumulator accumulator)
+        private class ToolInfo
         {
-            var toolInfo = new ToolInfo();
-            string infoFile = Path.Combine(toolInf.FullName, INFO_PROPERTIES);
-            if (File.Exists(infoFile))
+            public ToolInfo(ToolManifest manifest)
             {
-                ExternalToolProperties readin;
-                try
-                {
-                    readin = new ExternalToolProperties(infoFile);
-                }
-                catch (Exception)
-                {
-                    // Failed to read the .properties file
-                    throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, INFO_PROPERTIES));
-                }
-
-                toolInfo.SetPackageVersion(readin.Version);
-                toolInfo.SetPackageIdentifier(readin.Identifier);
-                toolInfo.SetPackageName(readin.Name);
-
-                //Check for Package Installation specified in info.properties
-                var ppc = ToolMacros.GetProgramPathContainer(readin.Command);
-                if (ppc != null)
-                {
-                    FindPackagesToInstall(readin, accumulator, ppc);
-                } 
-            
+                PackageVersion = manifest.Version.ToString();
+                PackageName = manifest.Name.Text;
+                PackageIdentifier = manifest.Identifier;
             }
-            else //No info.properties file in the tool-inf directory.
+
+            public string PackageVersion { get; }
+            public string PackageName { get; }
+            public string PackageIdentifier { get; }
+        }
+
+        /// <summary>
+        /// Reads tool-inf/tool.json if the tool has one, and otherwise the .properties files that
+        /// older versions of Skyline read, turned into the same <see cref="ToolManifest"/>.
+        /// </summary>
+        private static ToolManifest ReadManifest(DirectoryInfo toolInfDir, UnzipToolReturnAccumulator accumulator)
+        {
+            string manifestFile = Path.Combine(toolInfDir.FullName, ToolManifest.FILE_NAME);
+            return File.Exists(manifestFile)
+                ? ReadJsonManifest(manifestFile, accumulator)
+                : ReadPropertiesManifest(toolInfDir, accumulator);
+        }
+
+        private static ToolManifest ReadJsonManifest(string manifestFile, UnzipToolReturnAccumulator accumulator)
+        {
+            ToolManifest manifest;
+            try
+            {
+                manifest = ToolManifest.Deserialize(File.ReadAllText(manifestFile));
+            }
+            catch (Exception exception)
+            {
+                throw new ToolExecutionException(TextUtil.LineSeparate(
+                    string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME),
+                    exception.Message), exception);
+            }
+            if (manifest == null)
+            {
+                throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME));
+            }
+            // ReSharper disable LocalizableElement
+            CheckNonEmptyValue(manifest.Identifier, ToolManifest.FILE_NAME, "identifier");
+            CheckNonEmptyValue(manifest.Version?.ToString(), ToolManifest.FILE_NAME, "version");
+            CheckNonEmptyValue(manifest.Name?.Text, ToolManifest.FILE_NAME, "name");
+            // ReSharper restore LocalizableElement
+            var validMenuItems = new List<ToolManifestMenuItem>();
+            foreach (var menuItem in manifest.MenuItems)
+            {
+                if (string.IsNullOrWhiteSpace(menuItem.Title?.Text) || string.IsNullOrWhiteSpace(menuItem.Command))
+                    accumulator.AddMessage(GetMissingTitleOrCommandMessage(ToolManifest.FILE_NAME));
+                else
+                    validMenuItems.Add(menuItem);
+            }
+            manifest.MenuItems = validMenuItems;
+            return manifest;
+        }
+
+        private static ToolManifest ReadPropertiesManifest(DirectoryInfo toolInfDir, UnzipToolReturnAccumulator accumulator)
+        {
+            string infoFile = Path.Combine(toolInfDir.FullName, INFO_PROPERTIES);
+            if (!File.Exists(infoFile))
             {
                 throw new ToolExecutionException(TextUtil.LineSeparate(
                     Resources.ToolInstaller_UnpackZipTool_The_selected_zip_file_is_not_a_valid_installable_tool_,
                     string.Format(ToolsResources.ToolInstaller_GetToolInfo_Error__It_does_not_contain_the_required__0__in_the__1__directory_,
                                   INFO_PROPERTIES, TOOL_INF)));
             }
-            return toolInfo;
+            ExternalToolProperties info;
+            try
+            {
+                info = new ExternalToolProperties(infoFile);
+            }
+            catch (Exception)
+            {
+                throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, INFO_PROPERTIES));
+            }
+
+            var manifest = new ToolManifest
+            {
+                Version = Version.TryParse(CheckNonEmptyValue(info.Version, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.VERSION), out var version) ? version : null,
+                Identifier = CheckNonEmptyValue(info.Identifier, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.IDENTIFIER),
+                Name = new LocalizedText(CheckNonEmptyValue(info.Name, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.NAME))
+            };
+            AddPropertiesPackages(manifest, info);
+
+            // Need to filter for .sky files only, as .GetFiles(".sky") also returns .skyr files
+            var skyFiles = toolInfDir.GetFiles().Where(file => file.Extension.Equals(SrmDocument.EXT))
+                .Select(file => file.Name).ToList();
+            var skyrFiles = toolInfDir.GetFiles(@"*" + ReportSpecList.EXT_REPORTS).Select(file => file.Name).ToList();
+            manifest.AnnotationFiles = skyFiles;
+            manifest.ReportFiles = skyrFiles.Count > 0 ? skyrFiles : skyFiles;
+
+            foreach (FileInfo file in toolInfDir.GetFiles(@"*.properties"))
+            {
+                if (file.Name == INFO_PROPERTIES)
+                    continue;
+                ExternalToolProperties readin;
+                try
+                {
+                    readin = new ExternalToolProperties(file.FullName);
+                }
+                catch (Exception)
+                {
+                    accumulator.AddMessage(string.Format(ToolsResources.ConfigureToolsDlg_unpackZipTool_Failed_to_process_file_0_The_tool_described_failed_to_import,
+                                                         file.Name));
+                    continue;
+                }
+                if (readin.Title == null || readin.Command == null)
+                {
+                    accumulator.AddMessage(GetMissingTitleOrCommandMessage(file.Name));
+                    continue;
+                }
+                AddPropertiesPackages(manifest, readin);
+                var menuItem = new ToolManifestMenuItem
+                {
+                    Title = new LocalizedText(readin.Title),
+                    Command = readin.Command,
+                    Arguments = readin.Arguments,
+                    InitialDirectory = readin.Initial_Directory,
+                    OutputToImmediateWindow = readin.Output_to_Immediate_Window.Contains(@"True"),
+                    InputReport = readin.Input_Report_Name,
+                    ArgsCollectorDll = readin.Args_Collector_Dll,
+                    ArgsCollectorType = readin.Args_Collector_Type
+                };
+                for (int i = 1; ; i++)
+                {
+                    string annotation = readin.GetAnnotation(i);
+                    if (string.IsNullOrEmpty(annotation))
+                        break;
+                    menuItem.Annotations.Add(annotation);
+                }
+                manifest.MenuItems.Add(menuItem);
+            }
+            return manifest;
         }
 
-        private static bool HandleAnnotations(Func<List<AnnotationDef>, bool?> shouldOverwriteAnnotations, DirectoryInfo toolInf)
+        /// <summary>
+        /// Adds the Package1, Package1Version, ... of a .properties file whose Command is a
+        /// $(ProgramPath(...)) macro to the manifest's program for that macro.
+        /// </summary>
+        private static void AddPropertiesPackages(ToolManifest manifest, ExternalToolProperties readin)
+        {
+            var ppc = ToolMacros.GetProgramPathContainer(readin.Command);
+            if (ppc == null)
+                return;
+            var program = manifest.Programs.FirstOrDefault(p =>
+                Equals(new ProgramPathContainer(p.Name, p.Version), ppc));
+            if (program == null)
+            {
+                program = new ToolManifestProgram { Name = ppc.ProgramName, Version = ppc.ProgramVersion };
+                manifest.Programs.Add(program);
+            }
+            for (int i = 1; ; i++)
+            {
+                var package = readin.GetPackageWithVersion(i);
+                if (package == null)
+                    break;
+                program.Packages.Add(package);
+            }
+        }
+
+        private static string CheckNonEmptyValue(string value, string fileName, string attributeName)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                throw new ToolExecutionException(TextUtil.LineSeparate(
+                    Resources.ToolInstaller_UnpackZipTool_The_selected_zip_file_is_not_a_valid_installable_tool_,
+                    string.Format(Resources.ToolInstaller_UnpackZipTool_Error__The__0__does_not_contain_a_valid__1__attribute_,
+                                  fileName, attributeName)));
+            }
+            return value;
+        }
+
+        private static string GetMissingTitleOrCommandMessage(string fileName)
+        {
+            return string.Format(TextUtil.LineSeparate(
+                Resources.ConfigureToolsDlg_unpackZipTool_Invalid_Tool_Description_in_file__0__,
+                Resources.ConfigureToolsDlg_unpackZipTool_Title_and_Command_are_required,
+                Resources.ConfigureToolsDlg_unpackZipTool_skipping_that_tool_), fileName);
+        }
+
+        /// <summary>
+        /// The files in tool-inf with the given names, which must all exist.
+        /// </summary>
+        private static IList<FileInfo> GetToolInfFiles(DirectoryInfo toolInfDir, IEnumerable<string> fileNames, ToolInfo toolInfo)
+        {
+            var files = new List<FileInfo>();
+            foreach (var fileName in fileNames)
+            {
+                var file = new FileInfo(Path.Combine(toolInfDir.FullName, fileName));
+                if (!file.Exists)
+                {
+                    throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed,
+                        Path.Combine(TOOL_INF, fileName), toolInfo.PackageName));
+                }
+                files.Add(file);
+            }
+            return files;
+        }
+
+        private static bool HandleAnnotations(Func<List<AnnotationDef>, bool?> shouldOverwriteAnnotations, IEnumerable<FileInfo> skyFiles)
         {
             var srmSerialzer = new XmlSerializer(typeof(SrmDocument));
             var conflictAnnotations = new List<AnnotationDef>();
             var newAnnotations = new List<AnnotationDef>();
-            // Need to filter for .sky files only, as .GetFiles(".sky") also returns .skyr files
-            foreach (FileInfo file in toolInf.GetFiles().Where(file => file.Extension.Equals(SrmDocument.EXT)))
+            foreach (FileInfo file in skyFiles)
             {
                 SrmDocument document;
                 try
@@ -679,14 +834,16 @@ namespace pwiz.Skyline.Model.Tools
         }
 
 
-        private static List<ReportOrViewSpec> GetReportsFromFiles(DirectoryInfo toolInfDir, string tempToolPath)
+        /// <summary>
+        /// Reads the reports in .skyr files, and in .sky documents.
+        /// </summary>
+        private static List<ReportOrViewSpec> GetReportsFromFiles(IEnumerable<FileInfo> reportFiles)
         {
             var srmSerialzer = new XmlSerializer(typeof(SrmDocument));
             var loadedItems = new List<ReportOrViewSpec>();
-            var skyrFiles = toolInfDir.GetFiles(@"*" + ReportSpecList.EXT_REPORTS);
-            if (skyrFiles.Length > 0)
+            foreach (FileInfo file in reportFiles)
             {
-                foreach (FileInfo file in skyrFiles)
+                if (!file.Extension.Equals(SrmDocument.EXT))
                 {
                     try
                     {
@@ -697,16 +854,12 @@ namespace pwiz.Skyline.Model.Tools
                     }
                     catch (Exception exception)
                     {
-                        DirectoryEx.SafeDelete(tempToolPath);
                         throw new IOException(
                             string.Format(Resources.SerializableSettingsList_ImportFile_Failure_loading__0__,
                                 file.FullName), exception);
                     }
                 }
-            }
-            else
-            {
-                foreach (FileInfo file in toolInfDir.GetFiles().Where(file => file.Extension.Equals(SrmDocument.EXT)))
+                else
                 {
                     SrmDocument document;
                     try
@@ -738,7 +891,7 @@ namespace pwiz.Skyline.Model.Tools
         /// <summary>
         /// Generate the list of Existing Reports that would be modified and the list of new reports
         /// </summary>
-        private static List<ReportOrViewSpec> FindReportConflicts(DirectoryInfo toolInfDir, string tempToolPath, out List<ReportOrViewSpec> newReports)
+        private static List<ReportOrViewSpec> FindReportConflicts(IEnumerable<FileInfo> reportFiles, out List<ReportOrViewSpec> newReports)
         {
             var existingReports = new List<ReportOrViewSpec>();
             newReports = new List<ReportOrViewSpec>();
@@ -754,7 +907,7 @@ namespace pwiz.Skyline.Model.Tools
                 }
             }
 
-            var loadedItems = GetReportsFromFiles(toolInfDir, tempToolPath);
+            var loadedItems = GetReportsFromFiles(reportFiles);
                 
                 
             foreach (var reportOrViewSpec in loadedItems)
@@ -811,42 +964,19 @@ namespace pwiz.Skyline.Model.Tools
             return true;
         }
 
-        private static void AddToolFromProperties(FileInfo file,
-                                                  UnzipToolReturnAccumulator accumulator,
-                                                  ToolInfo toolInfo,
-                                                  string placeHolderToolPath,
-                                                  string tempToolPath,
-                                                  IDictionary<string, string> reportRenameMapping)
+        private static void AddTool(ToolManifestMenuItem menuItem,
+                                    UnzipToolReturnAccumulator accumulator,
+                                    ToolInfo toolInfo,
+                                    string placeHolderToolPath,
+                                    string tempToolPath,
+                                    IDictionary<string, string> reportRenameMapping)
         {
-            if (file.Name == INFO_PROPERTIES)
-                return;
-
-            ExternalToolProperties readin;
-            try
-            {
-                readin = new ExternalToolProperties(file.FullName);
-            }
-            catch (Exception)
-            {
-                //Failed to read the .properties file
-                accumulator.AddMessage(string.Format(ToolsResources.ConfigureToolsDlg_unpackZipTool_Failed_to_process_file_0_The_tool_described_failed_to_import,
-                                                     file.Name));
-                return;
-            }
-            if (readin.Title == null || readin.Command == null)
-            {
-                accumulator.AddMessage(string.Format(TextUtil.LineSeparate(
-                    Resources.ConfigureToolsDlg_unpackZipTool_Invalid_Tool_Description_in_file__0__,
-                    Resources.ConfigureToolsDlg_unpackZipTool_Title_and_Command_are_required,
-                    Resources.ConfigureToolsDlg_unpackZipTool_skipping_that_tool_), file.Name));
-                return;
-            }
-
-            string command = ProcessCommand(readin, tempToolPath, accumulator);
+            string title = menuItem.Title.Text.Trim();
+            string command = ProcessCommand(menuItem.Command, title, tempToolPath, accumulator);
             if (string.IsNullOrEmpty(command))
                 return;
 
-            string reportTitle = readin.Input_Report_Name;
+            string reportTitle = menuItem.InputReport?.Trim();
             List<AnnotationDef> annotations = new List<AnnotationDef>();
             // Check we have the relevant report
             if (!string.IsNullOrWhiteSpace(reportTitle))
@@ -860,14 +990,14 @@ namespace pwiz.Skyline.Model.Tools
                 if (!ReportSharing.GetExistingReports().ContainsKey(PersistedViews.ExternalToolsGroup.Id.ViewName(reportTitle)))
                 {
                     accumulator.AddMessage(string.Format(Resources.UnpackZipToolHelper_UnpackZipTool_The_tool___0___requires_report_type_titled___1___and_it_is_not_provided__Import_canceled_,
-                                                         readin.Title, reportTitle));
+                                                         title, reportTitle));
                     return;
                 }
                 // Get annotations for this specific tool
-                GetAnotations(readin, annotations);
+                annotations.AddRange(menuItem.Annotations.Select(annotation => Settings.Default.AnnotationDefList[annotation]));
             }
             //Check the ArgsCollector Dll exists.
-            string dllPath = readin.Args_Collector_Dll;
+            string dllPath = menuItem.ArgsCollectorDll;
             if (!string.IsNullOrEmpty(dllPath))
             {
                 // Handle case where they prepended the DllPath with $(ToolDir)\\.
@@ -879,35 +1009,45 @@ namespace pwiz.Skyline.Model.Tools
                 if (!File.Exists(Path.Combine(tempToolPath, dllPath)))
                 {
                     accumulator.AddMessage(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed, dllPath,
-                                                         readin.Title));
+                                                         title));
                     return;
                 }
-                // Path to the dll gets renamed at the end of the UnpackZipTools Function when we 
+                // Path to the dll gets renamed at the end of the UnpackZipTools Function when we
                 // finally decide the directory for the $(ToolDir)
             }
-            
-            //Make sure tools get a unique title.
-            string uniqueTitle = GetUniqueToolTitle(readin.Title);
+
+            //Make sure tools get a unique title, with the same number added to its translations.
+            string uniqueTitle = GetUniqueToolTitle(title);
+            string uniqueSuffix = uniqueTitle.Substring(title.Length);
+            Dictionary<string, string> titleTranslations = null;
+            if (menuItem.Title.Translations.Count > 0)
+            {
+                titleTranslations = menuItem.Title.Translations.ToDictionary(translation => translation.Key,
+                    translation => translation.Value.Trim() + uniqueSuffix, StringComparer.OrdinalIgnoreCase);
+            }
 
             //Append each tool to the return value
             accumulator.AddTool(new ToolDescription(uniqueTitle,
                                                command,
-                                               readin.Arguments,
-                                               readin.Initial_Directory,
-                                               readin.Output_to_Immediate_Window.Contains(@"True"),
+                                               menuItem.Arguments,
+                                               menuItem.InitialDirectory,
+                                               menuItem.OutputToImmediateWindow,
                                                reportTitle,
                                                dllPath,
-                                               readin.Args_Collector_Type,
+                                               menuItem.ArgsCollectorType ?? string.Empty,
                                                placeHolderToolPath,
                                                annotations,
                                                toolInfo.PackageVersion,
                                                toolInfo.PackageIdentifier,
-                                               toolInfo.PackageName));
+                                               toolInfo.PackageName)
+            {
+                TitleTranslations = titleTranslations
+            });
         }
 
-        private static string ProcessCommand(ExternalToolProperties readin, string tempToolPath, UnzipToolReturnAccumulator accumulator)
+        private static string ProcessCommand(string command, string title, string tempToolPath, UnzipToolReturnAccumulator accumulator)
         {
-            string command = readin.Command.Trim();
+            command = command.Trim();
             var programPathContainer = ToolMacros.GetProgramPathContainer(command);
             if (!ToolDescription.IsWebPageCommand(command) && programPathContainer == null)
             {
@@ -918,48 +1058,27 @@ namespace pwiz.Skyline.Model.Tools
                 }
                 if (!File.Exists(Path.Combine(tempToolPath, command)))
                 {
-                    accumulator.AddMessage(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed, command, readin.Title));
+                    accumulator.AddMessage(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed, command, title));
                     return null;
                 }
                 command = Path.Combine(ToolMacros.TOOL_DIR, command);
             }
             else if (programPathContainer != null) // If it is a ProgramPath macro
             {
-                FindPackagesToInstall(readin, accumulator, programPathContainer);
+                AddProgram(accumulator, programPathContainer, new List<ToolPackage>());
             }
             return command;
         }
 
-        private static void FindPackagesToInstall(ExternalToolProperties readin,
-                                                  UnzipToolReturnAccumulator accumulator,
-                                                  ProgramPathContainer programPathContainer)
+        /// <summary>
+        /// Asks for a program to be found or installed, unless its path is already known and
+        /// there are no packages to install in it.
+        /// </summary>
+        private static void AddProgram(UnzipToolReturnAccumulator accumulator,
+                                       ProgramPathContainer programPathContainer, List<ToolPackage> packages)
         {
-            var packages = new List<ToolPackage>();
-            int i = 1;
-            var package = readin.GetPackageWithVersion(i);
-            while (package != null)
-            {
-                // if the package is not a uri, it is stored locally in the tool-inf directory
-                //if (!package.StartsWith("http")) 
-                //    package = Path.Combine(tempToolPath, TOOL_INF, package);
-
-                packages.Add(package);
-                package = readin.GetPackageWithVersion(++i);
-            }
-
             if (!Settings.Default.ToolFilePaths.ContainsKey(programPathContainer) || packages.Count > 0)
                 accumulator.AddInstallation(programPathContainer, packages);
-        }
-
-        private static void GetAnotations(ExternalToolProperties readin, List<AnnotationDef> annotations)
-        {
-            for (int i = 1; ; i++)
-            {
-                string annotation = readin.GetAnnotation(i);
-                if (string.IsNullOrEmpty(annotation))
-                    break;
-                annotations.Add(Settings.Default.AnnotationDefList[annotation]);
-            }
         }
 
         private static ToolDescription FindMostRecentVersion(List<ToolDescription> toolsToBeOverwritten)

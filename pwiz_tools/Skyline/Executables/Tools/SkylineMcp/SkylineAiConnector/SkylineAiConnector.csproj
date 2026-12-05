@@ -84,8 +84,9 @@
     <Copy SourceFiles="@(ToolInfFiles)" DestinationFolder="$(_ToolZipDir)tool-inf\%(RecursiveDir)" />
 
     <!-- Stamp the central Skyline version (SkylineVersion.targets) into the staged
-         info.properties, replacing the ${version} placeholder. -->
+         info.properties and tool.json, replacing the ${version} placeholder. -->
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
+    <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\tool.json') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\tool.json'&quot;" />
 
     <!-- Copy MCP server output -->
     <ItemGroup>

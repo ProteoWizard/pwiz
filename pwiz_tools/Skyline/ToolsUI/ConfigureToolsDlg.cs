@@ -377,6 +377,8 @@ namespace pwiz.Skyline.ToolsUI
                     return;
                 }
                 ToolList[spot].Title = textTitle.Text;
+                // Translations of the tool's original title would hide the new one
+                ToolList[spot].TitleTranslations = null;
                 RefreshListBox();
                 listTools.SelectedIndex = spot;                
                 Unsaved = true;

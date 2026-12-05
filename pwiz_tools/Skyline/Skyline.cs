@@ -2695,10 +2695,11 @@ namespace pwiz.Skyline
             var toolList = Settings.Default.ToolList;
             foreach (ToolDescription tool in toolList)
             {
-                if (tool.Title.Contains('\\'))
+                string displayTitle = tool.DisplayTitle;
+                if (displayTitle.Contains('\\'))
                 {
                     ToolStripMenuItem current = toolsMenu;
-                    string[] spliced = tool.Title.Split('\\');
+                    string[] spliced = displayTitle.Split('\\');
                     for (int i = 0; i < spliced.Length-1; i++)
                     {
                         ToolStripMenuItem item;
@@ -2733,7 +2734,7 @@ namespace pwiz.Skyline
                 {
                     ToolMenuItem menuItem = new ToolMenuItem(tool, this)
                         {
-                            Text = tool.Title, 
+                            Text = displayTitle,
                             Image = tool.UpdateAvailable ? Resources.ToolUpdateAvailable : null,
                             ImageTransparentColor = Color.Fuchsia
                         };
