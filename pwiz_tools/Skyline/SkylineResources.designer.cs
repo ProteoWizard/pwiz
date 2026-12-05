@@ -3624,29 +3624,11 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid file specified..
-        /// </summary>
-        public static string SkylineWindow_SkylineWindow_Invalid_file_specified {
-            get {
-                return ResourceManager.GetString("SkylineWindow_SkylineWindow_Invalid_file_specified", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Must have a window handle to begin processing..
         /// </summary>
         public static string SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing {
             get {
                 return ResourceManager.GetString("SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The URI {0} is not a file..
-        /// </summary>
-        public static string SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file {
-            get {
-                return ResourceManager.GetString("SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file", resourceCulture);
             }
         }
         

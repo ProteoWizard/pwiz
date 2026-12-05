@@ -180,7 +180,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[1].GetTestPath(docName);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentLoaded();
 
             // Share the complete document.
@@ -257,7 +257,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the original .sky file
             doc = SkylineWindow.Document;
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentChangeLoaded(doc);
 
             // Disable MS1 filtering
@@ -282,7 +282,7 @@ namespace pwiz.SkylineTestFunctional
             string documentPath = TestFilesDirs[3].GetTestPath(docName);
             var bismetPgulOptD = "BisMet-1pgul-opt-01.d";
             var dataPath = TestFilesDirs[3].GetTestPath(bismetPgulOptD);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             ImportResultsFile(dataPath);
             RunUI(() => SkylineWindow.SaveDocument(TestFilesDirs[3].GetTestPath("ShareWithRawDirectoriesTest.sky")));
 
@@ -296,14 +296,14 @@ namespace pwiz.SkylineTestFunctional
 
             // Now reload - formerly Skyline would balk because there was a sub-directory in the zip file
             RunUI(() => SkylineWindow.NewDocument());
-            RunUI(() => SkylineWindow.LoadFile(shareCompletePath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(shareCompletePath));
             RunUI(() => SkylineWindow.NewDocument());
             // Also make sure it doesn't balk when the file name ends in only .zip and not .sky.zip
             int unzippedFolderLen = shareCompletePath.Length - SrmDocumentSharing.EXT_SKY_ZIP.Length;
             string unzippedFolder = shareCompletePath.Substring(0, unzippedFolderLen) + "-pass";
             string zipOnlyPath = unzippedFolder + SrmDocumentSharing.EXT;
             File.Move(shareCompletePath, zipOnlyPath);
-            RunUI(() => SkylineWindow.LoadFile(zipOnlyPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(zipOnlyPath));
             // But it should fail for a normal .zip with a non-data subfolder
             string subFolder = Path.Combine(unzippedFolder, "non-data");
             Directory.CreateDirectory(subFolder);
@@ -317,7 +317,7 @@ namespace pwiz.SkylineTestFunctional
                 zipFile.Save();
             }
             RunUI(() => SkylineWindow.NewDocument());
-            RunDlg<MessageDlg>(() => SkylineWindow.LoadFile(zipOnlyFailPath), dlg =>
+            RunDlg<MessageDlg>(() => SkylineWindow.OpenDocumentFilePath(zipOnlyFailPath), dlg =>
             {
                 string expectedMessage = TextUtil.LineSeparate(
                     string.Format(Resources.SkylineWindow_OpenSharedFile_Failure_extracting_Skyline_document_from_zip_file__0__, zipOnlyFailPath),
@@ -328,7 +328,7 @@ namespace pwiz.SkylineTestFunctional
             // Finally, it should be possible to open when the extension is changed back to .sky.zip
             string zipOnlyIgnoreFolder = Path.ChangeExtension(zipOnlyFailPath, SrmDocumentSharing.EXT_SKY_ZIP);
             File.Move(zipOnlyFailPath, zipOnlyIgnoreFolder);
-            RunUI(() => SkylineWindow.LoadFile(zipOnlyIgnoreFolder));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(zipOnlyIgnoreFolder));
             var docFromZip = WaitForDocumentLoaded();
             RunUI(() => SkylineWindow.NewDocument());
 
@@ -347,7 +347,7 @@ namespace pwiz.SkylineTestFunctional
         {
             string renamedPath = Path.Combine(Path.GetDirectoryName(sharedPath) ?? string.Empty, renamedFileName);
             File.Copy(sharedPath, renamedPath);
-            RunUI(() => Assert.IsTrue(SkylineWindow.LoadFile(renamedPath)));
+            RunUI(() => Assert.IsTrue(SkylineWindow.OpenDocumentFilePath(renamedPath)));
             var doc = WaitForDocumentLoaded();
             AssertEx.IsDocumentState(doc, null, docExpected.MoleculeGroupCount, docExpected.MoleculeCount,
                 docExpected.MoleculeTransitionGroupCount, docExpected.MoleculeTransitionCount);
@@ -368,7 +368,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[1].GetTestPath(docName);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentLoaded();
             // We don't have the actual raw data handy, but a couple of suitably named files will stand in just fine for our purposes
             var S1_RAW = "S_1.RAW";
@@ -416,7 +416,7 @@ namespace pwiz.SkylineTestFunctional
             var dataNameWiff = dataBasename + DataSourceUtil.EXT_WIFF;
             var dataNameWiffScan = dataBasename + DataSourceUtil.EXT_WIFF_SCAN;
             var dataPathWiff = TestFilesDirs[4].GetTestPath(dataNameWiff);
-            RunUI(() => SkylineWindow.LoadFile(documentPathWiff));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPathWiff));
             ImportResultsFile(dataPathWiff);
             RunUI(() => SkylineWindow.SaveDocument(TestFilesDirs[4].GetTestPath("ShareWithWiffTest.sky")));
 
@@ -559,7 +559,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[0].GetTestPath(DOCUMENT_NAME);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
 
             string shareCompletePath = TestFilesDirs[0].GetTestPath("ShareComplete.zip");
             Share(shareCompletePath, true, origFileSet, newFileSet, DOCUMENT_NAME, false);
