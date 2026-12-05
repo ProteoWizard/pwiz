@@ -38,25 +38,42 @@ Which Skyline configuration to build and package. Release by default.
 .PARAMETER OutputDir
 Where the installers land. Default ..\..\bin\installer (gitignored).
 
-.PARAMETER SignToolCommand
-A complete signtool command line, e.g.
-  'signtool sign /csp "DigiCert Signing Manager KSP" /kc <key> /f <cert> /tr http://timestamp.digicert.com /td SHA256 /fd SHA256 $f'
-where $f stands for the (quoted) file to sign; a literal $ must be written $$. Inno
-signs the uninstaller and the Setup.exe with it. Double quotes are translated to
-Inno's $q placeholder here, since ISCC's own command line cannot carry them.
+.PARAMETER Official
+A release build: the assemblies carry neither "(developer build)" nor "(automated build)"
+(-p:OfficialBuild=true). Give build.bat --official for the build before this one, or the
+projects Skyline references are all rebuilt here.
+
+.PARAMETER SignKeyAlias
+The KeyLocker key alias to sign with; given together with -SignCertFile. Skyline's own
+executables are then signed in both stages, before the zips and the installers are made
+from them, and Inno signs each uninstaller and Setup.exe as it compiles, all through
+scripts\misc\Sign-WithKeyLocker.ps1. Each file signed uses one KeyLocker signature: ten
+for a release (three executables in each stage, two uninstallers, two installers).
 Unsigned when omitted.
+
+.PARAMETER SignCertFile
+The public certificate (.crt) of that key.
 
 .USAGE
     pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1
+    pwsh -File pwiz_tools/Skyline/Executables/Installer/build.ps1 -Official `
+        -SignKeyAlias <alias> -SignCertFile <crt>
 #>
 #requires -Version 7.0
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')] [string] $Configuration = 'Release',
     [string] $OutputDir,
-    [string] $SignToolCommand
+    [switch] $Official,
+    [string] $SignKeyAlias,
+    [string] $SignCertFile
 )
 $ErrorActionPreference = 'Stop'
+
+$sign = [bool]($SignKeyAlias -or $SignCertFile)
+if ($sign -and -not ($SignKeyAlias -and $SignCertFile)) {
+    throw "-SignKeyAlias and -SignCertFile must be given together"
+}
 
 $installerDir = $PSScriptRoot
 $skylineDir   = (Resolve-Path (Join-Path $installerDir '..\..')).Path
@@ -75,8 +92,9 @@ $cacheDir   = Join-Path $pwizSharpInstaller 'cache'
 $SkylineBinDir = Join-Path $skylineDir "bin\installer-build\$Configuration"
 if (Test-Path $SkylineBinDir) { Remove-Item $SkylineBinDir -Recurse -Force }
 Write-Host "==> dotnet build Skyline.csproj ($Configuration) into $SkylineBinDir" -ForegroundColor Cyan
-dotnet build (Join-Path $skylineDir 'Skyline.csproj') -c $Configuration -p:Platform=x64 `
-    -p:IAgreeToVendorLicenses=true "-p:SkylineOutDir=$SkylineBinDir" --nologo
+$buildProps = @('-p:Platform=x64', '-p:IAgreeToVendorLicenses=true', "-p:SkylineOutDir=$SkylineBinDir")
+if ($Official) { $buildProps += '-p:OfficialBuild=true' }
+dotnet build (Join-Path $skylineDir 'Skyline.csproj') -c $Configuration @buildProps --nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet build of Skyline.csproj failed." }
 
 # The channel is whichever exe the build produced (MSBuildAssemblyName picks it).
@@ -100,6 +118,31 @@ if ($appVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
     throw "$channelExe has FileVersion '$appVersion', not the YY.N.B.DDD Skyline stamps; was it built from SkylineVersion.targets?"
 }
 Write-Host "==> $appName $appVersion ($informationalVersion) from $SkylineBinDir" -ForegroundColor Cyan
+if ($Official -and $informationalVersion -match '\(.* build\)') {
+    throw "$channelExe is stamped '$informationalVersion', not as a release build."
+}
+
+# Signs Skyline's own executables in a stage, so the zip and the installer made from it carry
+# them signed: the application, SkylineCmd, and SkylineProcessRunner, which Windows names in
+# a UAC prompt. The other executables we build (BlibBuild, msconvert, the method builders,
+# ...) and our DLLs are not signed yet, to keep the signature count low, and third-party
+# files (7za.exe, the .NET runtime, which Microsoft signed) are left as they came.
+$signScript = Join-Path $repoRoot 'scripts\misc\Sign-WithKeyLocker.ps1'
+function Sign-StageExecutables([string] $stageDir) {
+    if (-not $sign) { return }
+    Write-Host "`n==> sign Skyline's executables in $stageDir" -ForegroundColor Cyan
+    $toSign = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe') | ForEach-Object {
+        $path = Join-Path $stageDir $_
+        if (-not (Test-Path $path)) { throw "expected $_ in $stageDir to sign it, but it is missing" }
+        $path
+    }
+    & $signScript -Path $toSign -KeyAlias $SignKeyAlias -CertFile $SignCertFile
+    if ($LASTEXITCODE -ne 0) { throw "Signing Skyline's executables failed (exit $LASTEXITCODE)" }
+    # Report, not fail: what ships unsigned, so that a new executable is noticed.
+    Get-ChildItem $stageDir -Recurse -File -Filter *.exe |
+        Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } |
+        ForEach-Object { Write-Host "    unsigned executable: $($_.FullName.Substring($stageDir.Length + 1))" }
+}
 
 # 2. Stage a filtered copy. Everything Skyline builds next to itself ships - vendor
 #    readers, BlibBuild, msconvert, Hardklor, the localized satellites - except:
@@ -318,6 +361,11 @@ if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -Simpl
 }
 Remove-Item $traceFile
 
+# The private stage was copied from the plain one before either was signed, because writing
+# an executable again from the template drops its signature. Both are complete now.
+Sign-StageExecutables $privateStageDir
+Sign-StageExecutables $stagingDir
+
 # 5. Portable zips: the tree the installer puts in {app}, under a top-level <product>\
 #    folder, to extract and run <channel>.exe without installing (what the ClickOnce
 #    "unplugged" zip offered), one with the private runtime and one that needs the
@@ -355,6 +403,15 @@ if ($LASTEXITCODE -ne 0 -or -not $iscc -or -not (Test-Path $iscc)) {
 }
 
 $iss = Join-Path $installerDir 'Setup.iss'
+# Inno runs the sign tool on the uninstaller and on the Setup.exe. Its command line cannot
+# carry double quotes, so they are written as Inno's $q, and $f is the file to sign.
+$signIsccArgs = @()
+if ($sign) {
+    function Quote-ForIscc([string] $text) { '$q' + $text.Replace('$', '$$') + '$q' }
+    $signCommand = "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File $(Quote-ForIscc $signScript)" +
+        " -KeyAlias $(Quote-ForIscc $SignKeyAlias) -CertFile $(Quote-ForIscc $SignCertFile) -Path `$f"
+    $signIsccArgs = @('/DSignSetup', "/Sskylinesign=$signCommand")
+}
 function Invoke-Iscc {
     param(
         [string] $OutputBaseFilename,
@@ -362,8 +419,11 @@ function Invoke-Iscc {
         [string[]] $ExtraDefines = @()
     )
     Write-Host "`n==> ISCC compile: $OutputBaseFilename" -ForegroundColor Cyan
-    $isccArgs = @(
-        '/Q',
+    # Quiet, except when signing: /Q would hide the sign tool's output, which says why a
+    # signing failed.
+    $isccArgs = @()
+    if (-not $sign) { $isccArgs += '/Q' }
+    $isccArgs += @(
         "/DSkylineAppName=$appName",
         "/DProductName=$productName",
         "/DMyAppVersion=$appVersion",
@@ -371,10 +431,7 @@ function Invoke-Iscc {
         "/DStagingDir=$StageDir",
         "/DOutputDir=$OutputDir",
         "/DOutputBaseFilename=$OutputBaseFilename"
-    ) + $ExtraDefines
-    if ($SignToolCommand) {
-        $isccArgs += @('/DSignSetup', "/Sskylinesign=$($SignToolCommand.Replace('"', '$q'))")
-    }
+    ) + $ExtraDefines + $signIsccArgs
     $isccArgs += $iss
     & $iscc @isccArgs
     if ($LASTEXITCODE -ne 0) { throw "ISCC compile failed for $OutputBaseFilename (exit $LASTEXITCODE)" }

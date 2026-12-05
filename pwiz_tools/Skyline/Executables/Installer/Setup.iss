@@ -119,7 +119,7 @@ UninstallDisplayIcon={app}\{#MyAppExe}
 LicenseFile=SkylineLicense.rtf
 SetupIconFile=..\..\Skyline.ico
 #ifdef SignSetup
-; build.ps1 -SignToolCommand defines the "skylinesign" tool on the ISCC command
+; build.ps1 -SignKeyAlias defines the "skylinesign" tool on the ISCC command
 ; line (/Sskylinesign=...); Inno then signs the uninstaller and the Setup.exe.
 SignTool=skylinesign
 SignedUninstaller=yes

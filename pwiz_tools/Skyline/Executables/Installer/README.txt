@@ -49,7 +49,8 @@ Build:
      machine lacks it; the private runtime's zips from Microsoft are cached
      under scripts\installer\cache. The private runtime's version and
      hashes are pinned in build.ps1; raise them for a .NET security release.
-     Pass -SignToolCommand '<signtool command with $f>' for a signed build.
+     Pass -Official for a release build (after build.bat --official), and
+     -SignKeyAlias <alias> -SignCertFile <crt> to sign it with KeyLocker.
   3. Installers land in pwiz_tools\Skyline\bin\installer\, with the update
      manifest <product>.json beside them. Skyline's startup check reads the
      manifest to learn the published version. The InstallUrl application
