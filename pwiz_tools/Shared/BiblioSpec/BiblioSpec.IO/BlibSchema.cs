@@ -113,6 +113,8 @@ namespace pwiz.BiblioSpec.IO
         public const string TABLE_LIB_METADATA = "LibMetadata";
         /// <summary>Optional: the decoy and entrapment design of a library that supplies its own decoys.</summary>
         public const string TABLE_DECOY_PAIRS = "DecoyPairs";
+        /// <summary>Optional: the enzyme specificity of a semi-specific library's peptides that are not fully specific.</summary>
+        public const string TABLE_PEPTIDE_SPECIFICITY = "PeptideSpecificity";
 
         /// <summary>
         /// Every table of the format, the optional ones included, in creation order: what a
@@ -123,6 +125,7 @@ namespace pwiz.BiblioSpec.IO
             TABLE_LIB_INFO, TABLE_REF_SPECTRA, TABLE_MODIFICATIONS, TABLE_REF_SPECTRA_PEAKS, TABLE_PROTEINS,
             TABLE_REF_SPECTRA_PROTEINS, TABLE_REF_SPECTRA_PEAK_ANNOTATIONS, TABLE_SPECTRUM_SOURCE_FILES, TABLE_SCORE_TYPES,
             TABLE_ION_MOBILITY_TYPES, TABLE_RETENTION_TIMES, TABLE_LIB_METADATA, TABLE_DECOY_PAIRS,
+            TABLE_PEPTIDE_SPECIFICITY,
         };
 
         // --- small-molecule columns ---------------------------------------------------------------
@@ -377,6 +380,18 @@ namespace pwiz.BiblioSpec.IO
             "CREATE TABLE DecoyPairs (RefSpectraID INTEGER NOT NULL PRIMARY KEY, IsDecoy INTEGER NOT NULL, " +
             "IsEntrapment INTEGER NOT NULL, PairingID INTEGER NOT NULL, " +
             "TargetRefSpectraID INTEGER REFERENCES RefSpectra(id), Method TEXT)";
+
+        /// <summary>
+        /// CREATE TABLE for <c>PeptideSpecificity</c>: the enzyme specificity of each spectrum
+        /// whose peptide is not fully specific, in a library digested semi-specifically.
+        /// <c>Specificity</c> is 1 when only the C-terminus is a specific cleavage, 2 when only the
+        /// N-terminus is, 3 when neither is; a spectrum without a row (or a library without the
+        /// table) is fully specific. A peptide's specificity is that of its most specific
+        /// occurrence in the database, and a decoy has its target's. Written by Quasar, read by
+        /// Osprey as classifier context. Optional, as above.
+        /// </summary>
+        public const string CreatePeptideSpecificity =
+            "CREATE TABLE PeptideSpecificity (RefSpectraID INTEGER NOT NULL PRIMARY KEY, Specificity INTEGER NOT NULL)";
 
         /// <summary>The index a reader joining a target to its decoy needs; the primary key serves the other direction.</summary>
         public const string IdxDecoyPairsTargetName = "idx_DecoyPairs_TargetRefSpectraID";

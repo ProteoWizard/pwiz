@@ -96,7 +96,7 @@ namespace pwiz.Osprey.Test
             }
         }
 
-        // Every features parquet holds a column for each PIN feature the resolution can use: all 109 at HRAM.
+        // Every features parquet holds a column for each PIN feature the resolution can use: all 111 at HRAM.
         private static void AssertAllAvailableColumns(string workDir, ResolutionMode mode)
         {
             var names = ParquetScoreCache.PIN_FEATURE_NAMES;

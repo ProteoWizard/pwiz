@@ -247,6 +247,7 @@ namespace pwiz.Osprey.IO
                     throw;
                 }
                 LoadProteinMappings(proteins.GetAwaiter().GetResult(), entries, interner);
+                ApplyPeptideSpecificity(reader.ReadPeptideSpecificity(), entries);
                 interner.LogSummary(logInfo);
                 // Nothing was typed on a lean load, so the line would say so of every library.
                 if (!OmitFragments)
@@ -288,6 +289,22 @@ namespace pwiz.Osprey.IO
                     retained.Add(refId);
             }
             return retained;
+        }
+
+        /// <summary>
+        /// Gives each entry the specificity its spectrum's <c>PeptideSpecificity</c> row holds
+        /// (<see cref="LibraryEntry.Specificity"/>); an entry without a row, or a library without
+        /// the table (<paramref name="table"/> null), stays fully specific.
+        /// </summary>
+        private void ApplyPeptideSpecificity(IReadOnlyDictionary<long, int> table, IReadOnlyList<LibraryEntry> entries)
+        {
+            if (table == null)
+                return;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (table.TryGetValue(_refSpectraIds[i], out int specificity))
+                    entries[i].Specificity = (PeptideSpecificity)specificity;
+            }
         }
 
         /// <summary>The index of <paramref name="id"/> in the ascending <paramref name="ids"/>, or -1.</summary>

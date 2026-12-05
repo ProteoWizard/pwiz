@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The seam to pwiz-sharp and Osprey: run reading and the candidate file, so the search
+         projects stay pure. -->
+    <RootNamespace>pwiz.Quasar.IO</RootNamespace>
+    <AssemblyName>Quasar.IO</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Quasar.Test" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Spectra from raw files and mzML through ProteowizardWrapper, read the way Osprey reads
+         them (Osprey.IO carries the reference and its vendor-format rules), and the candidate
+         file (.qsr) Osprey reads (Osprey.IO QuasarCandidates). -->
+    <ProjectReference Include="..\..\Osprey\Osprey.IO\Osprey.IO.csproj" />
+  </ItemGroup>
+</Project>

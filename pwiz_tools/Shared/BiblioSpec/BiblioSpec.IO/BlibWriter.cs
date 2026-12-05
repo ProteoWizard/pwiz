@@ -165,6 +165,8 @@ namespace pwiz.BiblioSpec.IO
         // Prepared, with its table created, on the first AddDecoyPair: a library without
         // supplied decoys has no DecoyPairs table.
         private PreparedInsert _insertDecoyPair;
+        // Prepared, with its table created, on the first AddPeptideSpecificity.
+        private PreparedInsert _insertPeptideSpecificity;
         private int _spectrumCount;
         private int _revision = MAJOR_VERSION;
         // An appended library's LibInfo.majorVersion, read at open; null for a new library.
@@ -511,6 +513,8 @@ namespace pwiz.BiblioSpec.IO
                 statements.Add(@"UPDATE DecoyPairs SET TargetRefSpectraID = NULL WHERE TargetRefSpectraID IN " + spectrumIds);
                 statements.Add(@"DELETE FROM DecoyPairs WHERE RefSpectraID IN " + spectrumIds);
             }
+            if (TableExists(BlibSchema.TABLE_PEPTIDE_SPECIFICITY))
+                statements.Add(@"DELETE FROM PeptideSpecificity WHERE RefSpectraID IN " + spectrumIds);
             statements.Add(@"DELETE FROM RefSpectra WHERE id IN " + spectrumIds);
             statements.Add(@"DELETE FROM SpectrumSourceFiles WHERE fileName IN (" + parameters + @")");
             // The header's count follows the rows, as a library closed by Complete carries it.
@@ -936,6 +940,24 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
+        /// Adds a <c>PeptideSpecificity</c> row (<see cref="BlibSchema.CreatePeptideSpecificity"/>):
+        /// spectrum <paramref name="refId"/> is of a peptide whose enzyme specificity is
+        /// <paramref name="specificity"/> (1 C-terminus only, 2 N-terminus only, 3 neither). The
+        /// table is created on the first call; a fully specific peptide needs no row.
+        /// </summary>
+        public void AddPeptideSpecificity(long refId, int specificity)
+        {
+            if (_insertPeptideSpecificity == null)
+            {
+                if (!TableExists(BlibSchema.TABLE_PEPTIDE_SPECIFICITY))
+                    Execute(BlibSchema.CreatePeptideSpecificity);
+                _insertPeptideSpecificity = Prepare(@"INSERT INTO PeptideSpecificity (RefSpectraID, Specificity) VALUES (@id, @specificity)",
+                    new[] { @"@id", @"@specificity" }, new[] { DbType.Int64, DbType.Int32 });
+            }
+            _insertPeptideSpecificity.Execute(refId, specificity);
+        }
+
+        /// <summary>
         /// Records the spectrum count and the revision in <c>LibInfo</c>, adds BiblioSpec's
         /// indexes and the writing tool's, closes the file and moves it over the final name,
         /// replacing any library there.
@@ -1332,8 +1354,9 @@ namespace pwiz.BiblioSpec.IO
             _insertRetentionTime?.Dispose();
             _insertMetadata?.Dispose();
             _insertDecoyPair?.Dispose();
+            _insertPeptideSpecificity?.Dispose();
             _insertSpectrum = _insertSpectrumWithId = _insertPeaks = _insertModification = null;
-            _insertProtein = _updateProtein = _insertSpectrumProtein = _insertRetentionTime = _insertMetadata = _insertDecoyPair = null;
+            _insertProtein = _updateProtein = _insertSpectrumProtein = _insertRetentionTime = _insertMetadata = _insertDecoyPair = _insertPeptideSpecificity = null;
             for (int i = 0; i < _insertAnnotations.Length; i++)
             {
                 _insertAnnotations[i]?.Dispose();

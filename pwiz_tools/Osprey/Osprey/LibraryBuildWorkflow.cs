@@ -147,6 +147,9 @@ namespace pwiz.Osprey
             return Path.GetFullPath(config.OutputBlib);
         }
 
+        /// <summary>The prediction of a candidate library before its pairing, beside the library: <c>&lt;stem&gt;.unpaired.blib</c>.</summary>
+        public const string UNPAIRED_SUFFIX = @".unpaired";
+
         /// <summary>The model the tuning writes: <c>&lt;out&gt;.model.zip</c>.</summary>
         public static string ModelPath(OspreyConfig config)
         {
@@ -171,6 +174,16 @@ namespace pwiz.Osprey
             return Path.Combine(WorkDirectory(config), TRAINING_FOLDER);
         }
 
+        /// <summary>
+        /// True when <c>--precursors</c> names Quasar's candidate file (<see cref="QuasarCandidates"/>):
+        /// a library like a FASTA's digest, predicted (and tuned on) and searched, where a precursor
+        /// table is only predicted.
+        /// </summary>
+        public static bool IsCandidateRun(OspreyConfig config)
+        {
+            return QuasarCandidates.IsCandidateFile(config.LibraryBuild.PrecursorTablePath);
+        }
+
         /// <summary>What a library phase selected with <c>--task</c> writes, for the startup line that names the output.</summary>
         public static string PhaseOutput(OspreyConfig config)
         {
@@ -181,7 +194,7 @@ namespace pwiz.Osprey
                 case TRAIN_MODEL_TASK:
                     return ModelPath(config);
                 default:
-                    return config.LibraryBuild.PrecursorTablePath != null ? TableLibraryPath(config) : LibraryPath(config);
+                    return config.LibraryBuild.PrecursorTablePath != null && !IsCandidateRun(config) ? TableLibraryPath(config) : LibraryPath(config);
             }
         }
 
@@ -298,12 +311,14 @@ namespace pwiz.Osprey
                     }
                 }
 
-                // A precursor table's prediction is the whole run: the phase alone, no pairing, no search.
-                if (_config.LibraryBuild.PrecursorTablePath != null)
+                // A precursor table's prediction is the whole run: the phase alone, no pairing, no
+                // search. Quasar's candidates are a library like a FASTA's, predicted and searched.
+                if (_config.LibraryBuild.PrecursorTablePath != null && !IsCandidateRun(_config))
                     return RunPhase(PhaseTask(PREDICT_LIBRARY_TASK));
 
-                var predict = (PredictLibraryTask)PhaseTask(PREDICT_LIBRARY_TASK);
-                int predictExit = RunPhase(predict);
+                var predictTask = PhaseTask(PREDICT_LIBRARY_TASK);
+                var predict = predictTask as PredictLibraryTask;
+                int predictExit = RunPhase(predictTask);
                 if (predictExit != 0)
                     return predictExit;
                 // The pairing manifest for FDRBench, which reads the entrapment pairing from the
@@ -315,9 +330,9 @@ namespace pwiz.Osprey
                 if (_config.LibraryBuild.Entrapment)
                 {
                     string pairingPath = Path.Combine(WorkDirectory(_config), PAIRING_FILE_NAME);
-                    if (predict.Peptides != null || !File.Exists(pairingPath))
+                    if (predict?.Peptides != null || !File.Exists(pairingPath))
                     {
-                        var peptides = predict.Peptides ?? LibraryPeptides.Build(DigestSettings(_outputLibrary, true), TextWriter.Null);
+                        var peptides = predict?.Peptides ?? LibraryPeptides.Build(DigestSettings(_outputLibrary, true), TextWriter.Null);
                         peptides.WriteManifest(pairingPath);
                         Program.LogInfo(string.Format(OspreyResources.LibraryBuildWorkflow_Run_Wrote_the_pairing_manifest__0_, pairingPath));
                     }
@@ -368,6 +383,12 @@ namespace pwiz.Osprey
                     // The training-run RT reference names a run whose minutes the tuned models map
                     // to; the models this library is predicted with have no such map.
                     trainingLibrary.RtReference = null;
+                    // Quasar's candidates other than entrapment, as the FASTA's digest is never with entrapment
+                    if (IsCandidateRun(_config))
+                    {
+                        return new CandidateLibraryTask(PREDICT_TRAINING_LIBRARY_TASK, trainingLibrary, _config.LibraryBuild.PrecursorTablePath,
+                            true, TrainingLibraryPath(_config), workDirectory, _config);
+                    }
                     return new PredictLibraryTask(trainingLibrary, DigestSettings(trainingLibrary, false), PREDICT_TRAINING_LIBRARY_TASK);
                 }
                 case TRAIN_MODEL_TASK:
@@ -384,6 +405,11 @@ namespace pwiz.Osprey
                     {
                         library.ModelDirectory = Path.Combine(workDirectory, MODEL_FOLDER);
                         library.PreferSafetensors = true;
+                    }
+                    if (IsCandidateRun(_config))
+                    {
+                        return new CandidateLibraryTask(PREDICT_LIBRARY_TASK, library, _config.LibraryBuild.PrecursorTablePath,
+                            false, LibraryPath(_config), workDirectory, _config);
                     }
                     if (_config.LibraryBuild.PrecursorTablePath != null)
                     {
