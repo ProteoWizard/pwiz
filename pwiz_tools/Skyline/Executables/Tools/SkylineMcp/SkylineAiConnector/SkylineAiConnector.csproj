@@ -2,27 +2,39 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- .NET Framework, which is part of Windows, although Skyline itself is .NET 10. The tool
+         is installed from the Tool Store into every Skyline that has the JSON tool service,
+         including the .NET Framework Skyline-daily 26.1.1, on machines with no .NET 10; with
+         the MCP server compiled to native code, nothing in the tool then needs a .NET runtime. -->
+    <TargetFramework>net472</TargetFramework>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>
-    <UseWindowsForms>true</UseWindowsForms>
-    <!-- Version attributes only. There is no Properties/AssemblyInfo.cs (the net472-era one is
-         long gone), so leaving GenerateAssemblyInfo=false stamped the shipped exe 0.0.0.0 while
-         the ZIP manifest claimed the real version. The remaining attributes stay off to keep the
-         previous behaviour. Values come from SetConnectorVersion below. -->
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- 64-bit on 64-bit Windows, as the .NET build was: it reads other processes' paths. -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <!-- Version attributes only. The remaining attributes stay off to keep the previous
+         behaviour. Values come from SetConnectorVersion below. -->
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
     <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
-    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <ApplicationIcon>SkylineAiConnector.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
   </ItemGroup>
 
   <!-- Central Skyline version (YEAR.ORDINAL.BRANCH.DOY), shared with Skyline.csproj,
@@ -72,10 +84,10 @@
     <MakeDir Directories="$(_ToolZipDir)tool-inf\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
 
-    <!-- Copy connector output (exe + all dependencies). *.json picks up the net8
-         apphost companions (runtimeconfig.json + deps.json) the exe needs to launch. -->
+    <!-- Copy connector output (exe + all dependencies). *.config is the exe's binding
+         redirects for the System.Text.Json package's dependencies. -->
     <ItemGroup>
-      <ConnectorFiles Include="$(_ConnectorBinDir)*.exe;$(_ConnectorBinDir)*.dll;$(_ConnectorBinDir)*.config;$(_ConnectorBinDir)*.json" />
+      <ConnectorFiles Include="$(_ConnectorBinDir)*.exe;$(_ConnectorBinDir)*.dll;$(_ConnectorBinDir)*.config" />
     </ItemGroup>
     <Copy SourceFiles="@(ConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
 
