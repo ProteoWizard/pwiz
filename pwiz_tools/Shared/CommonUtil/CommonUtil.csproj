@@ -210,6 +210,7 @@
     <Compile Include="SystemUtil\PInvoke\Shlwapi.cs" />
     <Compile Include="SystemUtil\PInvoke\User32.cs" />
     <Compile Include="SystemUtil\PInvoke\User32Extensions.cs" />
+    <Compile Include="SystemUtil\PInvoke\Wintrust.cs" />
     <Compile Include="SystemUtil\FileEx.cs" />
     <Compile Include="SystemUtil\Messages.cs" />
     <Compile Include="SystemUtil\FileSize.cs" />

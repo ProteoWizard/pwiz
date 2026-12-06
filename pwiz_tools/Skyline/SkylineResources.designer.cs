@@ -3710,6 +3710,15 @@ namespace pwiz.Skyline {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The downloaded installer {0} is not signed by the publisher of {1} and was not run..
+        /// </summary>
+        public static string UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Upgrading {0}.
         /// </summary>
         public static string UpgradeManager_updateCheck_Complete_Upgrading__0_ {

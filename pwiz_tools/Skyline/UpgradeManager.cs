@@ -486,6 +486,15 @@ namespace pwiz.Skyline
                         if (status.IsCanceled)
                             return;
                     }
+                    // Nothing downloaded is run unless it is from the publisher of this Skyline.
+                    // ClickOnce checked the publisher of its updates itself; this installer is not
+                    // a ClickOnce update. Refused, it leaves this ClickOnce installation as it was.
+                    if (!IsTrustedInstaller(installerPath))
+                    {
+                        throw new IOException(string.Format(
+                            SkylineResources.UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_,
+                            installerPath, Program.Name));
+                    }
                     var handoff = new InstallerHandoff();
                     handoff.Record(handoff.FindClickOnceUninstallCommand());
                     // For the current user only, as the ClickOnce installation was, with no
@@ -502,6 +511,12 @@ namespace pwiz.Skyline
                 }
                 // The installer replaces this Skyline, and the new one uninstalls it.
                 Application.Exit();
+            }
+
+            private static bool IsTrustedInstaller(string installerPath)
+            {
+                using var process = Process.GetCurrentProcess();
+                return AuthenticodeSignature.IsTrustedInstaller(installerPath, process.MainModule?.FileName);
             }
 
             private static Uri GetPublishedUri(string fileName)

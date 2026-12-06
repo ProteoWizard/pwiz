@@ -5419,6 +5419,7 @@
     </Compile>
     <Compile Include="UpgradeManager.cs" />
     <Compile Include="Util\Adduct.cs" />
+    <Compile Include="Util\AuthenticodeSignature.cs" />
     <Compile Include="Util\AxisLabelScaler.cs" />
     <Compile Include="Util\BackgroundEventThreads.cs" />
     <Compile Include="Util\BioMassCalc.cs" />
