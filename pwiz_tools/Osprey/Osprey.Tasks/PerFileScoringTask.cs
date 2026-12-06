@@ -169,9 +169,6 @@ namespace pwiz.Osprey.Tasks
         private string _ownModelKey;
         private Lazy<ProteinBestRequest> _ownModelProteinBest;
         private Lazy<ProteinBonusRequest> _ownModelProteinBonus;
-        // What a stub's rows take their peptide, charge and decoy flag from, when a bonus run reads
-        // the stub a run without the bonus wrote.
-        private Lazy<LibraryIdentity> _stubIdentity;
         // The ONE pool the run's sidecar readers canonicalize through, held here rather than
         // built per loader so the instance this task's own stub loads use is the instance it
         // publishes. Two pools over the same library would not share a single string.
@@ -402,7 +399,6 @@ namespace pwiz.Osprey.Tasks
                 () => FirstPassFdrTask.BuildProteinBestRequest(config, fullLibrary, null));
             _ownModelProteinBonus = new Lazy<ProteinBonusRequest>(
                 () => FirstPassFdrTask.BuildProteinBonusRequest(config, fullLibrary));
-            _stubIdentity = new Lazy<LibraryIdentity>(() => new LibraryIdentity(fullLibrary));
 
             // Resolve how many input files score concurrently for this invocation
             // (--parallel-files-scoring, else --parallel-files, the OSPREY_MAX_PARALLEL_FILES
@@ -1674,14 +1670,15 @@ namespace pwiz.Osprey.Tasks
             }
             if (_ownModelStamp != null)
             {
-                var bonused = TryBonusFromUnboostedRun(inputFile, fileName, fileIdx, totalFiles, parquetFooterMetadata,
-                    perFileCalibrations, perFileIsolationMz, validityKey, ctx);
-                if (bonused != null)
-                    return bonused;
-                var retrained = TryRetrainFromFeatures(inputFile, fileName, fileIdx, totalFiles, parquetFooterMetadata,
-                    perFileCalibrations, perFileIsolationMz, validityKey, ctx);
-                if (retrained != null)
-                    return retrained;
+                var reused = TryBonusFromUnboostedRun(inputFile, fileName, fileIdx, totalFiles, fullLibrary,
+                                 parquetFooterMetadata, perFileCalibrations, perFileIsolationMz, validityKey, ctx) ??
+                             TryRetrainFromFeatures(inputFile, fileName, fileIdx, totalFiles, parquetFooterMetadata,
+                                 perFileCalibrations, perFileIsolationMz, validityKey, ctx);
+                if (reused != null)
+                {
+                    ScoringTaskShared.ReleasePrefetched(inputFile, ctx);
+                    return reused;
+                }
             }
 
             ctx.LogInfo(string.Format(OspreyTasksResources.PerFileScoringTask_ScoreOrLoadForFile_Scoring_file__0___1____2_,
@@ -1706,7 +1703,7 @@ namespace pwiz.Osprey.Tasks
         /// has no bonus or no such stub and model.
         /// </summary>
         private List<FdrEntry> TryBonusFromUnboostedRun(string inputFile, string fileName, int fileIdx, int totalFiles,
-            Dictionary<string, string> parquetFooterMetadata,
+            List<LibraryEntry> fullLibrary, Dictionary<string, string> parquetFooterMetadata,
             ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
             ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
             string validityKey, PipelineContext ctx)
@@ -1714,7 +1711,9 @@ namespace pwiz.Osprey.Tasks
             var proteinBonus = _ownModelProteinBonus.Value;
             if (proteinBonus == null)
                 return null;
-            string unboostedKey = _ownModelKey.Replace(OspreyEnvironment.ProteinBonusValidityKeySuffix(ctx.Config), string.Empty);
+            var unboostedConfig = ctx.Config.ShallowClone();
+            unboostedConfig.ProteinBoost = ProteinBoost.off;
+            string unboostedKey = ValidityKey(ctx) + ModelKeyTerms(unboostedConfig);
             string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
             string modelPath = FirstPassModelIO.RunModelPathFor(inputFile);
             string calibrationPath = CalibrationIO.CalibrationPathForInput(inputFile, ArtifactPaths.ResolveOutputDir(inputFile));
@@ -1732,11 +1731,12 @@ namespace pwiz.Osprey.Tasks
             ctx.LogInfo(string.Format(@"File {0}/{1}: {2} - adding the protein bonus to the scores of its model in {3}",
                 fileIdx + 1, totalFiles, fileName, scoresPath));
             MultiProgressReporter.Current?.BeginSegment();
-            var entries = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null, _stubIdentity.Value);
-            // The score rows are the same rows in the same order; a file where they are not is not
-            // one this run can use. They also carry the two stub columns the candidate rows do not:
-            // bounds_snr, and fragment_coelution_sum, which the stub writes from each row's feature
-            // vector, so each row gets a vector holding only that feature.
+            var entries = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null,
+                ScoringTaskShared.StubIdentityFor(fullLibrary));
+            // The score rows are the same rows of the same file in the same order, so a mismatch is
+            // a defect and stops the run. They carry the score and bounds_snr, which the candidate
+            // rows do not. The stub writes fragment_coelution_sum from each row's feature vector, so
+            // each row gets a vector holding only that feature.
             var stubRows = new List<ParquetScoreCache.StubScoreRow>(entries.Count);
             ParquetScoreCache.ReadStubScoreRows(scoresPath, null, stubRows.Add, out _);
             if (stubRows.Count != entries.Count)
@@ -1751,7 +1751,7 @@ namespace pwiz.Osprey.Tasks
                 scores[r] = stubRow.Score;
                 entry.BoundsSnr = stubRow.BoundsSnr;
                 entry.Features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
-                entry.Features[0] = stubRow.CoelutionSum;
+                entry.Features[0] = entry.CoelutionSum;
             }
             var ids = entries.Select(e => e.EntryId).ToArray();
             var labels = entries.Select(e => e.IsDecoy).ToArray();
