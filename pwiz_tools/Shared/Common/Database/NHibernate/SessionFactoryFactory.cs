@@ -66,7 +66,9 @@ namespace pwiz.Common.Database.NHibernate
         /// <summary>
         /// Returns a ConnectionStringBuilder for the database file at the specified path, as given:
         /// a UNC or long path needs no escaping. Pooling is off, so a database file is closed when
-        /// its connection is and can then be moved or deleted.
+        /// its connection is and can then be moved or deleted. Foreign keys are not enforced, as
+        /// System.Data.SQLite did not enforce them: the SQLite library Microsoft.Data.Sqlite loads turns
+        /// them on, and the databases Skyline writes were never checked against them.
         /// </summary>
         public static SqliteConnectionStringBuilder SQLiteConnectionStringBuilderFromFilePath(string path)
         {
@@ -74,6 +76,7 @@ namespace pwiz.Common.Database.NHibernate
             {
                 DataSource = path,
                 Pooling = false,
+                ForeignKeys = false,
             };
         }
         public static Configuration ConfigureMappings(Configuration configuration, Type typeDb, string schemaFilename = DEFAULT_SCHEMA_FILENAME)

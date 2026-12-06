@@ -51,6 +51,8 @@ namespace pwiz.BiblioSpec.IO
         /// The connection string for the library at <paramref name="path"/>, kept as given (a long
         /// path's <c>\\?\</c> and a ';' are quoted by the builder, not escaped). Without pooling, so
         /// the file is closed when the connection is: a library is moved and deleted once written.
+        /// Foreign keys are not enforced, as System.Data.SQLite did not enforce them: the SQLite library
+        /// Microsoft.Data.Sqlite loads turns them on, and libraries were never written to satisfy them.
         /// </summary>
         public static string ConnectionString(string path, bool readOnly)
         {
@@ -59,6 +61,7 @@ namespace pwiz.BiblioSpec.IO
                 DataSource = path,
                 Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
                 Pooling = false,
+                ForeignKeys = false,
             }.ToString();
         }
 

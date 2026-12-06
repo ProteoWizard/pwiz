@@ -30,7 +30,8 @@ namespace ResourcesOrganizer.DataModel
             var connectionString = new SqliteConnectionStringBuilder
             {
                 DataSource = filePath,
-                Pooling = false
+                Pooling = false,
+                ForeignKeys = false
             }.ToString();
             var cfg = new Configuration()
                 .SetProperty(@"dialect", typeof(NHibernate.Dialect.SQLiteDialect).AssemblyQualifiedName)
