@@ -109,7 +109,7 @@ namespace pwiz.SkylineTestFunctional
             var manifest = new ToolManifest
             {
                 Identifier = IDENTIFIER,
-                Version = new Version(VERSION),
+                Version = VERSION,
                 Name = new LocalizedText(INFO_NAME),
                 Description = new LocalizedText("English description")
                 {

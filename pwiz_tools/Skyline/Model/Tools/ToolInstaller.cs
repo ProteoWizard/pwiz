@@ -386,14 +386,10 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (var program in manifest.Programs)
-                {
-                    AddProgram(retval, new ProgramPathContainer(program.Name, program.Version), program.Packages);
-                }
                 foreach (var menuItem in manifest.MenuItems.Where(item => item.AppliesTo(skylineVersion)))
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
-                    AddTool(menuItem, retval, toolInfo, null, tempToolPath, reportRenameMapping);
+                    AddTool(menuItem, manifest.Programs, retval, toolInfo, null, tempToolPath, reportRenameMapping);
                 }
 
                 // Check if we need to install a program
@@ -521,7 +517,7 @@ namespace pwiz.Skyline.Model.Tools
         {
             public ToolInfo(ToolManifest manifest)
             {
-                PackageVersion = manifest.Version.ToString();
+                PackageVersion = manifest.Version;
                 PackageName = manifest.Name.Text;
                 PackageIdentifier = manifest.Identifier;
             }
@@ -562,7 +558,7 @@ namespace pwiz.Skyline.Model.Tools
             }
             // ReSharper disable LocalizableElement
             CheckNonEmptyValue(manifest.Identifier, ToolManifest.FILE_NAME, "identifier");
-            CheckNonEmptyValue(manifest.Version?.ToString(), ToolManifest.FILE_NAME, "version");
+            CheckNonEmptyValue(manifest.Version, ToolManifest.FILE_NAME, "version");
             CheckNonEmptyValue(manifest.Name?.Text, ToolManifest.FILE_NAME, "name");
             // ReSharper restore LocalizableElement
             var validMenuItems = new List<ToolManifestMenuItem>();
@@ -599,7 +595,7 @@ namespace pwiz.Skyline.Model.Tools
 
             var manifest = new ToolManifest
             {
-                Version = Version.TryParse(CheckNonEmptyValue(info.Version, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.VERSION), out var version) ? version : null,
+                Version = CheckNonEmptyValue(info.Version, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.VERSION),
                 Identifier = CheckNonEmptyValue(info.Identifier, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.IDENTIFIER),
                 Name = new LocalizedText(CheckNonEmptyValue(info.Name, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.NAME))
             };
@@ -965,6 +961,7 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         private static void AddTool(ToolManifestMenuItem menuItem,
+                                    IList<ToolManifestProgram> programs,
                                     UnzipToolReturnAccumulator accumulator,
                                     ToolInfo toolInfo,
                                     string placeHolderToolPath,
@@ -972,7 +969,7 @@ namespace pwiz.Skyline.Model.Tools
                                     IDictionary<string, string> reportRenameMapping)
         {
             string title = menuItem.Title.Text.Trim();
-            string command = ProcessCommand(menuItem.Command, title, tempToolPath, accumulator);
+            string command = ProcessCommand(menuItem.Command, title, programs, tempToolPath, accumulator);
             if (string.IsNullOrEmpty(command))
                 return;
 
@@ -1045,7 +1042,8 @@ namespace pwiz.Skyline.Model.Tools
             });
         }
 
-        private static string ProcessCommand(string command, string title, string tempToolPath, UnzipToolReturnAccumulator accumulator)
+        private static string ProcessCommand(string command, string title, IList<ToolManifestProgram> programs,
+            string tempToolPath, UnzipToolReturnAccumulator accumulator)
         {
             command = command.Trim();
             var programPathContainer = ToolMacros.GetProgramPathContainer(command);
@@ -1065,7 +1063,9 @@ namespace pwiz.Skyline.Model.Tools
             }
             else if (programPathContainer != null) // If it is a ProgramPath macro
             {
-                AddProgram(accumulator, programPathContainer, new List<ToolPackage>());
+                // Only a command that is installed asks for its program and that program's packages
+                var program = programs.FirstOrDefault(p => Equals(new ProgramPathContainer(p.Name, p.Version), programPathContainer));
+                AddProgram(accumulator, programPathContainer, program?.Packages.ToList() ?? new List<ToolPackage>());
             }
             return command;
         }

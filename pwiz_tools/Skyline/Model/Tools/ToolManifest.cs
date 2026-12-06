@@ -21,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
@@ -50,9 +51,23 @@ namespace pwiz.Skyline.Model.Tools
             Formatting = Formatting.Indented
         };
 
+        /// <summary>
+        /// Reads a tool.json. A tool author's mistake in it, such as a trailing comma or a version
+        /// that is not a version, throws <see cref="InvalidDataException"/>, which callers treat as
+        /// bad data rather than as a defect in Skyline.
+        /// </summary>
         public static ToolManifest Deserialize(string json)
         {
-            return JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+            try
+            {
+                return JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+            }
+            catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
+                                              exception is FormatException || exception is InvalidCastException ||
+                                              exception is OverflowException)
+            {
+                throw new InvalidDataException(exception.Message, exception);
+            }
         }
 
         public string Serialize()
@@ -75,7 +90,11 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         public string Identifier { get; set; }
-        public Version Version { get; set; }
+        /// <summary>
+        /// The tool's own version, kept as the author wrote it, because info.properties and the Tool
+        /// Store have always taken any text here.
+        /// </summary>
+        public string Version { get; set; }
         public LocalizedText Name { get; set; }
         public LocalizedText Description { get; set; }
         public string Author { get; set; }

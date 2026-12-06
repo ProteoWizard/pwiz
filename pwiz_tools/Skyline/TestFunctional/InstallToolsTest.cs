@@ -387,7 +387,7 @@ namespace pwiz.SkylineTestFunctional
             var manifest = new ToolManifest
             {
                 Identifier = "ToolManifestTest",
-                Version = new Version(1, 0),
+                Version = "1.0",
                 Name = new LocalizedText("ToolManifestTest"),
                 MenuItems =
                 {

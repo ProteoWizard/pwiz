@@ -49,7 +49,17 @@ namespace pwiz.Common.SystemUtil
         {
             _httpClient = httpClient;
             _uri = uri;
-            _tail = Fetch(new RangeHeaderValue(null, tailLength), out var contentRange);
+            ContentRangeHeaderValue contentRange;
+            try
+            {
+                _tail = Fetch(new RangeHeaderValue(null, tailLength), out contentRange);
+            }
+            catch (NetworkRequestException exception) when (exception.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                // A file shorter than the tail. HTTP says to send all of it, but LabKey's WebDAV
+                // refuses instead, so ask for all of it
+                _tail = Fetch(new RangeHeaderValue(0, null), out contentRange);
+            }
             Length = contentRange.Length ?? throw new IOException(string.Format(@"{0} did not report its length", uri));
             _tailRange = new ByteRange(contentRange.From ?? Length - _tail.Length, _tail.Length);
         }
@@ -85,12 +95,12 @@ namespace pwiz.Common.SystemUtil
             using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
             request.Headers.Range = range;
             using var response = _httpClient.SendRequest(request);
-            if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange == null)
+            contentRange = response.Content.Headers.ContentRange;
+            if (response.StatusCode != HttpStatusCode.PartialContent || contentRange == null)
             {
                 throw new IOException(string.Format(@"{0} answered a Range request with {1} {2}",
                     _uri, (int)response.StatusCode, response.StatusCode));
             }
-            contentRange = response.Content.Headers.ContentRange;
             return response.Content.ReadAsByteArrayAsync().Result;
         }
     }
