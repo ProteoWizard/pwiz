@@ -5,8 +5,8 @@
 // reader doubles as the spec-file reader (cpp parity: `specReader_ = this`) — peaks are
 // looked up out of the same SQLite handle by the spectrum's index id.
 
-using System.Data.SQLite;
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 
 namespace Pwiz.Tools.BiblioSpec;
 
@@ -30,7 +30,7 @@ namespace Pwiz.Tools.BiblioSpec;
 public sealed class ShimadzuMLBReader : BuildParser
 {
     private readonly string _mlbName;
-    private SQLiteConnection? _mlbFile;
+    private SqliteConnection? _mlbFile;
     private int _schemaVersion = -1;
 
     // cpp parity: ShimadzuMLBReader.h:47 — DataFilePath -> PSMs that came out of that file.
@@ -79,16 +79,17 @@ public sealed class ShimadzuMLBReader : BuildParser
     public override bool ParseFile()
     {
         // cpp parity: ShimadzuMLBReader.cpp:59 — open the database; on failure cpp throws.
-        // System.Data.SQLite throws on Open(); we wrap into a BlibException for parity.
-        var connStr = new SQLiteConnectionStringBuilder
+        // Microsoft.Data.Sqlite throws on Open(); we wrap into a BlibException for parity.
+        var connStr = new SqliteConnectionStringBuilder
         {
             DataSource = _mlbName,
-            ReadOnly = true,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
         }.ToString();
 
         try
         {
-            _mlbFile = new SQLiteConnection(connStr);
+            _mlbFile = new SqliteConnection(connStr);
             _mlbFile.Open();
         }
         catch (Exception ex)
@@ -273,7 +274,7 @@ public sealed class ShimadzuMLBReader : BuildParser
     }
 
     /// <summary>Read a string column safely; returns empty string when DBNull.</summary>
-    private static string ReadStringColumn(SQLiteDataReader reader, int ordinal)
+    private static string ReadStringColumn(SqliteDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal)) return string.Empty;
         var value = reader.GetValue(ordinal);
@@ -281,9 +282,9 @@ public sealed class ShimadzuMLBReader : BuildParser
     }
 
     /// <summary>Read an int column tolerantly — cpp's sqlite3_column_int coerces text and reals;
-    /// System.Data.SQLite's <see cref="SQLiteDataReader.GetInt32"/> is type-strict and would throw
-    /// on REAL columns like Shimadzu's PrecursorMZ.</summary>
-    private static int ReadIntColumn(SQLiteDataReader reader, int ordinal)
+    /// a string holding a decimal number is parsed whole here, as it is for REAL columns like
+    /// Shimadzu's PrecursorMZ.</summary>
+    private static int ReadIntColumn(SqliteDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal)) return 0;
         var value = reader.GetValue(ordinal);
@@ -302,8 +303,8 @@ public sealed class ShimadzuMLBReader : BuildParser
     }
 
     /// <summary>Read a double column tolerantly — Shimadzu sometimes stores numeric columns
-    /// as TEXT; <see cref="SQLiteDataReader.GetDouble"/> would throw on those.</summary>
-    private static double ReadDoubleColumn(SQLiteDataReader reader, int ordinal)
+    /// as TEXT; <see cref="SqliteDataReader.GetDouble"/> would throw on those.</summary>
+    private static double ReadDoubleColumn(SqliteDataReader reader, int ordinal)
     {
         if (reader.IsDBNull(ordinal)) return 0;
         var value = reader.GetValue(ordinal);

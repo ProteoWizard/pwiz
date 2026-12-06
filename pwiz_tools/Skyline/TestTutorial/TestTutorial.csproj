@@ -53,7 +53,6 @@
     <PackageReference Include="log4net" Version="3.4.0" />
     <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
     <!-- Raw assembly references don't flow transitively through Skyline's ProjectReference,
          so reference DigitalRune (docking types used by the graph forms these tests drive) here too. -->
     <Reference Include="DigitalRune.Windows.Docking"><HintPath>..\..\Shared\Lib\DigitalRune\net10\DigitalRune.Windows.Docking.dll</HintPath></Reference>

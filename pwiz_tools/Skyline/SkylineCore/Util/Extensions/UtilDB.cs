@@ -17,8 +17,8 @@
  * limitations under the License.
  */
 using System;
-using System.Data.SQLite;
 using System.IO;
+using Microsoft.Data.Sqlite;
 using pwiz.Skyline.Properties;
 using Ionic.Zlib;
 
@@ -26,50 +26,50 @@ namespace pwiz.Skyline.Util.Extensions
 {
     public static class UtilDB
     {
-        public static int GetOrdinal(this SQLiteDataReader reader, Enum columnName)
+        public static int GetOrdinal(this SqliteDataReader reader, Enum columnName)
         {
 // ReSharper disable SpecifyACultureInStringConversionExplicitly
             return reader.GetOrdinal(columnName.ToString());
 // ReSharper restore SpecifyACultureInStringConversionExplicitly
         }
 
-        public static string GetString(this SQLiteDataReader reader, Enum columnName)
+        public static string GetString(this SqliteDataReader reader, Enum columnName)
         {
             var index = reader.GetOrdinal(columnName);
             return reader.IsDBNull(index) ? null : reader.GetString(index);
         }
 
-        public static double GetDouble(this SQLiteDataReader reader, Enum columnName)
+        public static double GetDouble(this SqliteDataReader reader, Enum columnName)
         {
             return reader.GetDouble(reader.GetOrdinal(columnName));
         }
 
-        public static double? GetNullableDouble(SQLiteDataReader reader, int column)
+        public static double? GetNullableDouble(SqliteDataReader reader, int column)
         {
             return reader.IsDBNull(column) ? null : reader.GetDouble(column);
         }
 
-        public static float GetFloat(this SQLiteDataReader reader, Enum columnName)
+        public static float GetFloat(this SqliteDataReader reader, Enum columnName)
         {
             return reader.GetFloat(reader.GetOrdinal(columnName));
         }
 
-        public static short GetInt16(this SQLiteDataReader reader, Enum columnName)
+        public static short GetInt16(this SqliteDataReader reader, Enum columnName)
         {
             return reader.GetInt16(reader.GetOrdinal(columnName));
         }
 
-        public static int GetInt32(this SQLiteDataReader reader, Enum columnName)
+        public static int GetInt32(this SqliteDataReader reader, Enum columnName)
         {
             return reader.GetInt32(reader.GetOrdinal(columnName));
         }
 
-        public static byte[] GetBytes(this SQLiteDataReader reader, Enum columnName)
+        public static byte[] GetBytes(this SqliteDataReader reader, Enum columnName)
         {
             return reader.GetBytes(reader.GetOrdinal(columnName));
         }
 
-        public static byte[] GetBytes(this SQLiteDataReader reader, int index)
+        public static byte[] GetBytes(this SqliteDataReader reader, int index)
         {
             if (reader.IsDBNull(index))
                 return null;

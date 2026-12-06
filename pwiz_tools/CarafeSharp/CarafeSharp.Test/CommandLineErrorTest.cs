@@ -20,9 +20,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.Common.CommonResources;
@@ -62,7 +62,7 @@ namespace pwiz.CarafeSharp.Test
         [TestCleanup]
         public void DeleteFolder()
         {
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_folder))
                 Directory.Delete(_folder, true);
         }
@@ -403,10 +403,10 @@ namespace pwiz.CarafeSharp.Test
                 .ToDictionary(g => g.Key, g => g.ToDictionary(e => e.PeptideType.Trim().ToLowerInvariant(), e => PairingManifestReconciler.Normalize(e.Sequence)));
             var partners = new Dictionary<string, string> { { @"target", @"decoy" }, { @"decoy", @"target" }, { @"p_target", @"p_decoy" }, { @"p_decoy", @"p_target" } };
             var written = new HashSet<(string, long)>();
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
-                using (var command = new SQLiteCommand(@"SELECT peptideSeq, precursorCharge FROM RefSpectra", connection))
+                using (var command = new SqliteCommand(@"SELECT peptideSeq, precursorCharge FROM RefSpectra", connection))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -429,11 +429,11 @@ namespace pwiz.CarafeSharp.Test
 
         private static void AssertDecoyPairs(string blib)
         {
-            using (var connection = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = blib, ReadOnly = true }.ToString()))
+            using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = blib, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString()))
             {
                 connection.Open();
                 var rows = new List<(long Pairing, long Entrapment, long Decoy, string Method, string Sequence, long Charge, long Id, long? Target)>();
-                using (var command = new SQLiteCommand(@"SELECT d.PairingID, d.IsEntrapment, d.IsDecoy, d.Method, r.peptideSeq, r.precursorCharge, d.RefSpectraID, d.TargetRefSpectraID " +
+                using (var command = new SqliteCommand(@"SELECT d.PairingID, d.IsEntrapment, d.IsDecoy, d.Method, r.peptideSeq, r.precursorCharge, d.RefSpectraID, d.TargetRefSpectraID " +
                                                        @"FROM DecoyPairs d JOIN RefSpectra r ON r.id = d.RefSpectraID ORDER BY d.PairingID, d.IsEntrapment, d.IsDecoy", connection))
                 using (var reader = command.ExecuteReader())
                 {

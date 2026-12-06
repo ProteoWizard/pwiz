@@ -1,5 +1,5 @@
-using System.Data.SQLite;
 
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec.Tests;
@@ -75,26 +75,26 @@ public class DiannGlobalValueTests
     private static void AssertNoGlobalValues(string blibPath)
     {
         using var connection = OpenReadOnly(blibPath);
-        using (var count = new SQLiteCommand("SELECT COUNT(*) FROM RefSpectra", connection))
+        using (var count = new SqliteCommand("SELECT COUNT(*) FROM RefSpectra", connection))
             Assert.IsTrue((long)count.ExecuteScalar()! > 0, "No spectra were written.");
         var optionalColumns = BlibSchema.OptionalRefSpectraColumns.Concat(BlibSchema.OptionalProteinsColumns);
         foreach (var column in optionalColumns)
             Assert.IsFalse(GetColumnNames(connection, column.Table).Contains(column.Name), $"{column.Table}.{column.Name} should not exist.");
     }
 
-    private static HashSet<string> GetColumnNames(SQLiteConnection connection, string table)
+    private static HashSet<string> GetColumnNames(SqliteConnection connection, string table)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
-        using var command = new SQLiteCommand($"PRAGMA table_info({table})", connection);
+        using var command = new SqliteCommand($"PRAGMA table_info({table})", connection);
         using var reader = command.ExecuteReader();
         while (reader.Read())
             names.Add(reader.GetString(1));
         return names;
     }
 
-    private static SQLiteConnection OpenReadOnly(string path)
+    private static SqliteConnection OpenReadOnly(string path)
     {
-        var connection = new SQLiteConnection($"Data Source={path};Pooling=false;Read Only=true");
+        var connection = new SqliteConnection($"Data Source={path};Pooling=False;Mode=ReadOnly");
         connection.Open();
         return connection;
     }
@@ -107,7 +107,7 @@ public class DiannGlobalValueTests
         using var connection = OpenReadOnly(fixture.OutputFile(blibName));
 
         int groupCount = 0;
-        using (var command = new SQLiteCommand("SELECT accession, QValue FROM Proteins", connection))
+        using (var command = new SqliteCommand("SELECT accession, QValue FROM Proteins", connection))
         using (var reader = command.ExecuteReader())
         {
             while (reader.Read())
@@ -120,7 +120,7 @@ public class DiannGlobalValueTests
         }
         Assert.IsTrue(groupCount > 0, "No protein groups were written.");
 
-        using var unlinked = new SQLiteCommand(
+        using var unlinked = new SqliteCommand(
             "SELECT COUNT(*) FROM RefSpectra WHERE id NOT IN (SELECT RefSpectraId FROM RefSpectraProteins)", connection);
         Assert.AreEqual(0L, unlinked.ExecuteScalar(), "Every spectrum should be linked to its protein group.");
     }

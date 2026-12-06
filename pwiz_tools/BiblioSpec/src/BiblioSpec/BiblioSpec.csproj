@@ -28,10 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- BiblioSpec's .blib format is a SQLite schema; this is the same package
-         pin (1.0.119) UIMF / Bruker / MsConvert use. The native Interop.dll
-         per-RID is included automatically. -->
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <!-- BiblioSpec's .blib format is a SQLite schema, read and written through the same
+         Microsoft.Data.Sqlite as BiblioSpec.IO. The native e_sqlite3 per-RID is included
+         automatically. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
   </ItemGroup>
 
   <PropertyGroup>

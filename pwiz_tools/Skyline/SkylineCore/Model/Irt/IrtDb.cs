@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using Microsoft.Data.Sqlite;
 using NHibernate;
 using pwiz.Common.Database;
 using pwiz.Common.Database.NHibernate;
@@ -28,13 +29,11 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util.Extensions;
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
-using NHibernate.Tool.hbm2ddl;
 using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Irt
@@ -422,8 +421,8 @@ namespace pwiz.Skyline.Model.Irt
 
                 using (var cmd = session.Connection.CreateCommand())
                 {
-                    cmd.CommandText = @"UPDATE DocumentXml SET Xml = ?";
-                    cmd.Parameters.Add(new SQLiteParameter { Value = documentXml });
+                    cmd.CommandText = @"UPDATE DocumentXml SET Xml = @Xml";
+                    cmd.Parameters.Add(new SqliteParameter(@"@Xml", SqliteValue.Of(documentXml)));
                     cmd.ExecuteNonQuery();
                 }
 
@@ -443,8 +442,8 @@ namespace pwiz.Skyline.Model.Irt
 
                 using (var cmd = session.Connection.CreateCommand())
                 {
-                    cmd.CommandText = "UPDATE DocumentXml SET RegressionType = ?";
-                    cmd.Parameters.Add(new SQLiteParameter { Value = regressionType.Name });
+                    cmd.CommandText = "UPDATE DocumentXml SET RegressionType = @RegressionType";
+                    cmd.Parameters.Add(new SqliteParameter(@"@RegressionType", SqliteValue.Of(regressionType.Name)));
                     cmd.ExecuteNonQuery();
                 }
 
@@ -463,7 +462,8 @@ namespace pwiz.Skyline.Model.Irt
             {
                 // Create the IrtHistory table
                 var config = SessionFactoryFactory.GetConfiguration(_path, typeof(IrtDb), false);
-                new SchemaUpdate(config).Execute(false, true);
+                using var connection = SqliteOperations.OpenConnection(_path);
+                SessionFactoryFactory.CreateMissingTables(config, connection);
             }
             else
             {
@@ -599,7 +599,7 @@ namespace pwiz.Skyline.Model.Irt
                     message = string.Format(IrtResources.IrtDb_GetIrtDb_The_file__0__could_not_be_created_Perhaps_you_do_not_have_sufficient_privileges, path);
                     xInner = x;
                 }
-                catch (SQLiteException x)
+                catch (SqliteException x)
                 {
                     message = string.Format(IrtResources.IrtDb_GetIrtDb_The_file__0__is_not_a_valid_iRT_database_file, path);
                     xInner = x;
@@ -793,9 +793,7 @@ namespace pwiz.Skyline.Model.Irt
             {
                 using (var cmd = session.Connection.CreateCommand())
                 {
-                    cmd.CommandText = @"INSERT INTO DocumentXml (Xml, RegressionType) VALUES (?, ?)";
-                    cmd.Parameters.Add(new SQLiteParameter { Value = null });
-                    cmd.Parameters.Add(new SQLiteParameter { Value = null });
+                    cmd.CommandText = @"INSERT INTO DocumentXml (Xml, RegressionType) VALUES (NULL, NULL)";
                     cmd.ExecuteNonQuery();
                 }
             }

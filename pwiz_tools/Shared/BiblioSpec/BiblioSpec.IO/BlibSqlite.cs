@@ -20,7 +20,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 
 namespace pwiz.BiblioSpec.IO
 {
@@ -32,9 +32,9 @@ namespace pwiz.BiblioSpec.IO
     internal static class BlibSqlite
     {
         /// <summary>Opens the library at <paramref name="path"/> read-only; the caller disposes it.</summary>
-        public static SQLiteConnection OpenReadOnly(string path)
+        public static SqliteConnection OpenReadOnly(string path)
         {
-            var connection = new SQLiteConnection(ConnectionString(path, true));
+            var connection = new SqliteConnection(ConnectionString(path, true));
             try
             {
                 connection.Open();
@@ -48,28 +48,35 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// The connection string for the library at <paramref name="path"/>, which System.Data.SQLite
-        /// parses with backslash escapes: unescaped, a long path's <c>\\?\</c> folds to <c>\?\</c>,
-        /// which the driver's full-path expansion then roots on the current drive
-        /// (<c>C:\?\C:\...</c>) and SQLite cannot open. The backslashes are doubled and the path
-        /// kept as given, as Skyline opens its databases; a ';' in the path is quoted by the builder.
+        /// The connection string for the library at <paramref name="path"/>, kept as given (a long
+        /// path's <c>\\?\</c> and a ';' are quoted by the builder, not escaped). Without pooling, so
+        /// the file is closed when the connection is: a library is moved and deleted once written.
         /// </summary>
         public static string ConnectionString(string path, bool readOnly)
         {
-            var builder = new SQLiteConnectionStringBuilder
+            return new SqliteConnectionStringBuilder
             {
-                DataSource = path.Replace(@"\", @"\\"),
-                ToFullPath = false,
-                Version = 3,
-            };
-            if (readOnly)
-                builder.ReadOnly = true;
-            return builder.ToString();
+                DataSource = path,
+                Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
+                Pooling = false,
+            }.ToString();
         }
 
-        public static bool TableExists(SQLiteConnection connection, string table)
+        /// <summary>
+        /// A command of <paramref name="sql"/> on <paramref name="connection"/>, in the transaction
+        /// open on it if there is one, which Microsoft.Data.Sqlite requires of every command run
+        /// while a transaction is open: a reader made on a writer's connection mid-batch reads there.
+        /// </summary>
+        public static SqliteCommand Command(SqliteConnection connection, string sql)
         {
-            using (var command = new SQLiteCommand(@"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @name", connection))
+            var command = connection.CreateCommand();
+            command.CommandText = sql;
+            return command;
+        }
+
+        public static bool TableExists(SqliteConnection connection, string table)
+        {
+            using (var command = Command(connection, @"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = @name"))
             {
                 command.Parameters.AddWithValue(@"@name", table);
                 return Convert.ToInt64(command.ExecuteScalar()) > 0;
@@ -77,12 +84,12 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>The names of <paramref name="table"/>'s columns, compared without case as SQLite compares them; empty for a table the library lacks.</summary>
-        public static HashSet<string> ColumnNames(SQLiteConnection connection, string table)
+        public static HashSet<string> ColumnNames(SqliteConnection connection, string table)
         {
             var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (!TableExists(connection, table))
                 return columns;
-            using (var command = new SQLiteCommand(@"PRAGMA table_info(" + table + @")", connection))
+            using (var command = Command(connection, @"PRAGMA table_info(" + table + @")"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())

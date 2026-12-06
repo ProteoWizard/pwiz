@@ -29,13 +29,17 @@ namespace ResourcesOrganizer.DataModel
         {
             var connectionString = new SqliteConnectionStringBuilder
             {
-                DataSource = filePath
+                DataSource = filePath,
+                Pooling = false
             }.ToString();
             var cfg = new Configuration()
                 .SetProperty(@"dialect", typeof(NHibernate.Dialect.SQLiteDialect).AssemblyQualifiedName)
                 .SetProperty(@"connection.connection_string", connectionString)
-                .SetProperty(@"connection.driver_class", typeof(NHibernate.Driver.SQLite20Driver).AssemblyQualifiedName)
-                .SetProperty(@"connection.provider", typeof(NHibernate.Connection.DriverConnectionProvider).AssemblyQualifiedName);
+                .SetProperty(@"connection.driver_class", typeof(SqliteDriver).AssemblyQualifiedName)
+                .SetProperty(@"connection.provider", typeof(NHibernate.Connection.DriverConnectionProvider).AssemblyQualifiedName)
+                // Importing the database's reserved words reads GetSchema metadata collections,
+                // which Microsoft.Data.Sqlite does not have.
+                .SetProperty(@"hbm2ddl.keywords", @"none");
             var hbmSerializer = new HbmSerializer
             {
                 Validate = true
