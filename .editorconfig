@@ -23,13 +23,12 @@ indent_size = 2
 [*.{json,yml,yaml}]
 indent_size = 2
 
-# Scoped to the trees Skyline.sln inspects, plus the two ported WinForms apps that hit the same
-# WinForms and .NET 10 annotation noise for the same reasons: pwiz_tools/Shared is here because 11
+# Scoped to the trees Skyline.sln inspects: pwiz_tools/Shared is here because 11
 # of Skyline.sln's 28 projects live there (EditorConfig matches on file path, not on which project
-# compiles the file), and SeeMS and MSConvertGUI because the WFO1000 note below names them.
+# compiles the file). SeeMS and MSConvertGUI are Avalonia apps and follow the pwiz sections below.
 # Deliberately NOT pwiz_tools/Osprey: a separate product with its own .sln.DotSettings. The pwiz
 # library and tools have their own path-scoped sections further down.
-[pwiz_tools/{Skyline,Shared,SeeMS,MSConvertGUI}/**.cs]
+[pwiz_tools/{Skyline,Shared}/**.cs]
 
 # IDE0011: Add braces
 csharp_prefer_braces = true
@@ -39,8 +38,8 @@ csharp_prefer_braces = true
 # cannot demote it. It wants [DesignerSerializationVisibility] on every public property of
 # a Form or UserControl. Ours are test-automation and runtime-wiring accessors added to
 # dialogs by hand (RefineDlg.MaxTransitionPeakRank, the TransitionSettingsUI settings
-# properties) plus runtime-only properties in the vendored ZedGraph fork, the ported SeeMS
-# and MsConvertGUI. None of them are designer-edited, so the designer never serializes
+# properties) plus runtime-only properties in the vendored ZedGraph fork. None of them are
+# designer-edited, so the designer never serializes
 # them: 805 occurrences across the Skyline solution with nothing to act on. Off rather
 # than a warning nobody can ever clear.
 dotnet_diagnostic.WFO1000.severity = none

@@ -1,0 +1,358 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:MSConvertGUI"
+        x:Class="MSConvertGUI.Views.MainWindow"
+        x:ClassModifier="internal"
+        x:DataType="local:MainViewModel"
+        Icon="avares://MSConvertGUI/Resources/SpectrumConverter.ico"
+        Title="MSConvertGUI"
+        Width="1000" Height="720" MinWidth="820" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="HeaderedContentControl.group">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,8,0,0">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Text="{TemplateBinding Header}" FontWeight="SemiBold" Margin="0,0,0,6" />
+              <ContentPresenter Content="{TemplateBinding Content}" />
+            </DockPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <Style Selector="TextBox.range">
+      <Setter Property="Width" Value="70" />
+    </Style>
+    <Style Selector="Grid.form > :is(Control)">
+      <Setter Property="Margin" Value="0,2" />
+    </Style>
+  </Window.Styles>
+
+  <Window.DataTemplates>
+    <!-- One panel per filter type -->
+    <DataTemplate DataType="local:PeakPickingEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.PeakPicking}">
+        <TextBlock Classes="label" Text="Algorithm:" />
+        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:PeakPickingEditor.Algorithms}"
+                  SelectedIndex="{Binding AlgorithmIndex}" ToolTip.Tip="{x:Static local:HelpText.PeakPickingAlgorithm}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="MS Levels:" ToolTip.Tip="{x:Static local:HelpText.PeakPickingMsLevels}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <TextBox Classes="range" Text="{Binding MsLevelLow}" />
+          <TextBlock Text="-" VerticalAlignment="Center" />
+          <TextBox Classes="range" Text="{Binding MsLevelHigh}" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" Classes="label" Text="Min. SNR:" IsEnabled="{Binding IsCwt}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding MinSnr}" IsEnabled="{Binding IsCwt}" />
+        <TextBlock Grid.Row="3" Classes="label" Text="Min. peak spacing:" IsEnabled="{Binding IsCwt}" />
+        <TextBox Grid.Row="3" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding MinPeakSpacing}" IsEnabled="{Binding IsCwt}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:DemultiplexEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.Demultiplex}">
+        <TextBlock Classes="label" Text="Type:" />
+        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:DemultiplexEditor.Types}"
+                  SelectedIndex="{Binding TypeIndex}" ToolTip.Tip="{x:Static local:HelpText.DemultiplexType}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Mass error:" ToolTip.Tip="{x:Static local:HelpText.DemultiplexMassError}" />
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="4" ToolTip.Tip="{x:Static local:HelpText.DemultiplexMassError}">
+          <TextBox Classes="range" Text="{Binding MassError}" />
+          <ComboBox ItemsSource="{x:Static local:DemultiplexEditor.MassErrorUnits}" SelectedIndex="{Binding MassErrorUnitIndex}" />
+        </StackPanel>
+        <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Remove non-overlapping edges" IsChecked="{Binding RemoveNonOverlappingEdges}" />
+        <TextBlock Grid.Row="3" Classes="label" Text="Solve threads:" ToolTip.Tip="{x:Static local:HelpText.DemultiplexSolveThreads}" />
+        <TextBox Grid.Row="3" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding SolveThreads}"
+                 ToolTip.Tip="{x:Static local:HelpText.DemultiplexSolveThreads}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:ZeroSamplesEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.ZeroSamples}">
+        <RadioButton GroupName="ZeroSamplesMode" Content="Remove extra zeros" IsChecked="{Binding RemoveExtra}" Grid.ColumnSpan="2"
+                     ToolTip.Tip="{x:Static local:HelpText.ZeroSamplesRemove}" />
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="4" ToolTip.Tip="{x:Static local:HelpText.ZeroSamplesAddMissing}">
+          <RadioButton GroupName="ZeroSamplesMode" Content="Add missing zeros, flank count:" IsChecked="{Binding AddMissing}" />
+          <TextBox Classes="range" Text="{Binding FlankCount}" IsEnabled="{Binding AddMissing}" />
+        </StackPanel>
+        <TextBlock Grid.Row="2" Classes="label" Text="MS Levels:" ToolTip.Tip="{x:Static local:HelpText.ZeroSamplesMsLevels}" />
+        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <TextBox Classes="range" Text="{Binding MsLevelLow}" />
+          <TextBlock Text="-" VerticalAlignment="Center" />
+          <TextBox Classes="range" Text="{Binding MsLevelHigh}" />
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:DiaUmpireEditor">
+      <DockPanel ToolTip.Tip="{x:Static local:HelpText.DiaUmpire}">
+        <TextBlock DockPanel.Dock="Top" Text="DIA-Umpire parameters file:" Margin="0,0,0,4" />
+        <Button DockPanel.Dock="Right" Content="Browse..." Margin="4,0,0,0" Click="DiaUmpireBrowse_Click" />
+        <TextBox Text="{Binding ParamsFile}" />
+      </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:EtdPeakFilterEditor">
+      <StackPanel Spacing="2" ToolTip.Tip="{x:Static local:HelpText.EtdFilter}">
+        <CheckBox Content="Remove precursor" IsChecked="{Binding RemovePrecursor}" ToolTip.Tip="{x:Static local:HelpText.EtdRemovePrecursor}" />
+        <CheckBox Content="Remove charge reduced" IsChecked="{Binding RemoveChargeReduced}" ToolTip.Tip="{x:Static local:HelpText.EtdRemoveChargeReduced}" />
+        <CheckBox Content="Remove neutral loss" IsChecked="{Binding RemoveNeutralLoss}" ToolTip.Tip="{x:Static local:HelpText.EtdRemoveNeutralLoss}" />
+        <CheckBox Content="Blanket removal" IsChecked="{Binding BlanketRemoval}" ToolTip.Tip="{x:Static local:HelpText.EtdBlanketRemoval}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:ChargeStatePredictorEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.ChargeStatePredictor}">
+        <CheckBox Grid.ColumnSpan="2" Content="Overwrite existing charge" IsChecked="{Binding OverrideExistingCharge}"
+                  ToolTip.Tip="{x:Static local:HelpText.ChargeStateOverwrite}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Min. multiple charge:" ToolTip.Tip="{x:Static local:HelpText.ChargeStateMin}" />
+        <TextBox Grid.Row="1" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding MinMultipleCharge}"
+                 ToolTip.Tip="{x:Static local:HelpText.ChargeStateMin}" />
+        <TextBlock Grid.Row="2" Classes="label" Text="Max. multiple charge:" ToolTip.Tip="{x:Static local:HelpText.ChargeStateMax}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding MaxMultipleCharge}"
+                 ToolTip.Tip="{x:Static local:HelpText.ChargeStateMax}" />
+        <TextBlock Grid.Row="3" Classes="label" Text="Single charge %TIC:" ToolTip.Tip="{x:Static local:HelpText.ChargeStateSingle}" />
+        <NumericUpDown Grid.Row="3" Grid.Column="1" HorizontalAlignment="Left" Width="120" Minimum="0" Maximum="1" Increment="0.05"
+                       FormatString="0.00" Value="{Binding SingleChargeFractionTic}" ToolTip.Tip="{x:Static local:HelpText.ChargeStateSingle}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:SubsetEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.Subset}"
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Grid.Row="0" Classes="label" Text="MS Levels:" ToolTip.Tip="{x:Static local:HelpText.SubsetMsLevels}" />
+        <TextBox Grid.Row="0" Grid.Column="1" Classes="range" Text="{Binding MsLevelLow}" />
+        <TextBlock Grid.Row="0" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="0" Grid.Column="3" Classes="range" Text="{Binding MsLevelHigh}" />
+
+        <TextBlock Grid.Row="1" Classes="label" Text="Scan Number:" ToolTip.Tip="{x:Static local:HelpText.SubsetScanNumber}" />
+        <TextBox Grid.Row="1" Grid.Column="1" Classes="range" Text="{Binding ScanNumberLow}" />
+        <TextBlock Grid.Row="1" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="1" Grid.Column="3" Classes="range" Text="{Binding ScanNumberHigh}" />
+
+        <TextBlock Grid.Row="2" Classes="label" Text="Scan Time (s):" ToolTip.Tip="{x:Static local:HelpText.SubsetScanTime}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Classes="range" Text="{Binding ScanTimeLow}" />
+        <TextBlock Grid.Row="2" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="2" Grid.Column="3" Classes="range" Text="{Binding ScanTimeHigh}" />
+
+        <TextBlock Grid.Row="3" Classes="label" Text="Scan Event:" ToolTip.Tip="{x:Static local:HelpText.SubsetScanEvent}" />
+        <TextBox Grid.Row="3" Grid.Column="1" Classes="range" Text="{Binding ScanEventLow}" />
+        <TextBlock Grid.Row="3" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="3" Grid.Column="3" Classes="range" Text="{Binding ScanEventHigh}" />
+
+        <TextBlock Grid.Row="4" Classes="label" Text="Charge States:" ToolTip.Tip="{x:Static local:HelpText.SubsetChargeStates}" />
+        <TextBox Grid.Row="4" Grid.Column="1" Classes="range" Text="{Binding ChargeStateLow}" />
+        <TextBlock Grid.Row="4" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="4" Grid.Column="3" Classes="range" Text="{Binding ChargeStateHigh}" />
+
+        <TextBlock Grid.Row="5" Classes="label" Text="Number of Data Points:" ToolTip.Tip="{x:Static local:HelpText.SubsetArrayLength}" />
+        <TextBox Grid.Row="5" Grid.Column="1" Classes="range" Text="{Binding ArrayLengthLow}" />
+        <TextBlock Grid.Row="5" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="5" Grid.Column="3" Classes="range" Text="{Binding ArrayLengthHigh}" />
+
+        <TextBlock Grid.Row="6" Classes="label" Text="Collision Energy:" ToolTip.Tip="{x:Static local:HelpText.SubsetCollisionEnergy}" />
+        <TextBox Grid.Row="6" Grid.Column="1" Classes="range" Text="{Binding CollisionEnergyLow}" />
+        <TextBlock Grid.Row="6" Grid.Column="2" Text="-" VerticalAlignment="Center" Margin="4,0" />
+        <TextBox Grid.Row="6" Grid.Column="3" Classes="range" Text="{Binding CollisionEnergyHigh}" />
+        <CheckBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" Content="Accept non-CID MSn spectra" IsChecked="{Binding AcceptNonCidMsnSpectra}" />
+        <CheckBox Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="3" Content="Accept CID spectra with missing CE" IsChecked="{Binding AcceptCidSpectraWithMissingCe}" />
+
+        <TextBlock Grid.Row="9" Classes="label" Text="Activation:" ToolTip.Tip="{x:Static local:HelpText.SubsetActivation}" />
+        <ComboBox Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:SubsetEditor.ActivationTypes}"
+                  SelectedItem="{Binding ActivationType}" ToolTip.Tip="{x:Static local:HelpText.SubsetActivation}" />
+        <TextBlock Grid.Row="10" Classes="label" Text="Analyzer:" ToolTip.Tip="{x:Static local:HelpText.SubsetAnalyzer}" />
+        <ComboBox Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:SubsetEditor.AnalyzerTypes}"
+                  SelectedItem="{Binding AnalyzerType}" ToolTip.Tip="{x:Static local:HelpText.SubsetAnalyzer}" />
+        <TextBlock Grid.Row="11" Classes="label" Text="Polarity:" ToolTip.Tip="{x:Static local:HelpText.SubsetPolarity}" />
+        <ComboBox Grid.Row="11" Grid.Column="1" Grid.ColumnSpan="3" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:SubsetEditor.Polarities}"
+                  SelectedItem="{Binding Polarity}" ToolTip.Tip="{x:Static local:HelpText.SubsetPolarity}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:ThresholdEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.Threshold}">
+        <TextBlock Classes="label" Text="Threshold type:" ToolTip.Tip="{x:Static local:HelpText.ThresholdType}" />
+        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:ThresholdEditor.ThresholdTypeNames}"
+                  SelectedIndex="{Binding TypeIndex}" ToolTip.Tip="{x:Static local:HelpText.ThresholdType}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Orientation:" ToolTip.Tip="{x:Static local:HelpText.ThresholdOrientation}" />
+        <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:ThresholdEditor.Orientations}"
+                  SelectedIndex="{Binding OrientationIndex}" ToolTip.Tip="{x:Static local:HelpText.ThresholdOrientation}" />
+        <TextBlock Grid.Row="2" Classes="label" Text="Value:" ToolTip.Tip="{x:Static local:HelpText.ThresholdValue}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding Value}"
+                 ToolTip.Tip="{x:Static local:HelpText.ThresholdValue}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:LockmassRefinerEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.LockmassRefiner}">
+        <TextBlock Classes="label" Text="Reference m/z:" ToolTip.Tip="{x:Static local:HelpText.LockmassMz}" />
+        <TextBox Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding Mz}" ToolTip.Tip="{x:Static local:HelpText.LockmassMz}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Tolerance:" ToolTip.Tip="{x:Static local:HelpText.LockmassTolerance}" />
+        <TextBox Grid.Row="1" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding Tolerance}"
+                 ToolTip.Tip="{x:Static local:HelpText.LockmassTolerance}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:ScanSummingEditor">
+      <Grid Classes="form" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ToolTip.Tip="{x:Static local:HelpText.ScanSumming}">
+        <TextBlock Classes="label" Text="Precursor tolerance:" ToolTip.Tip="{x:Static local:HelpText.ScanSummingPrecursorTolerance}" />
+        <TextBox Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding PrecursorTolerance}"
+                 ToolTip.Tip="{x:Static local:HelpText.ScanSummingPrecursorTolerance}" />
+        <TextBlock Grid.Row="1" Classes="label" Text="Scan time tolerance:" ToolTip.Tip="{x:Static local:HelpText.ScanSummingScanTimeTolerance}" />
+        <TextBox Grid.Row="1" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding ScanTimeTolerance}"
+                 ToolTip.Tip="{x:Static local:HelpText.ScanSummingScanTimeTolerance}" />
+        <TextBlock Grid.Row="2" Classes="label" Text="Ion mobility tolerance:" ToolTip.Tip="{x:Static local:HelpText.ScanSummingIonMobilityTolerance}" />
+        <TextBox Grid.Row="2" Grid.Column="1" Classes="range" HorizontalAlignment="Left" Text="{Binding IonMobilityTolerance}"
+                 ToolTip.Tip="{x:Static local:HelpText.ScanSummingIonMobilityTolerance}" />
+        <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Sum MS1 scans" IsChecked="{Binding SumMs1}"
+                  ToolTip.Tip="{x:Static local:HelpText.ScanSummingSumMs1}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate DataType="local:WatersDdaProcessingEditor">
+      <TextBlock TextWrapping="Wrap" Text="Combines the scans of Waters DDA data into one spectrum per precursor. It has no settings." />
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <DockPanel Margin="10">
+
+    <!-- Bottom bar -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" LastChildFill="False">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="Presets:" />
+        <ComboBox x:Name="PresetBox" Width="220" ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset, Mode=OneWay}"
+                  SelectionChanged="PresetBox_SelectionChanged" />
+        <SplitButton Content="Save Preset" Click="SavePreset_Click" ToolTip.Tip="{x:Static local:HelpText.SavePreset}">
+          <SplitButton.Flyout>
+            <MenuFlyout Placement="Top">
+              <MenuItem Header="Save Preset As..." Click="SavePresetAs_Click" />
+              <MenuItem Header="{Binding SaveDefaultsLabel}" Click="SaveDefaults_Click" />
+            </MenuFlyout>
+          </SplitButton.Flyout>
+        </SplitButton>
+        <TextBlock Classes="label" Text="Files to convert in parallel:" Margin="16,0,8,0" ToolTip.Tip="{x:Static local:HelpText.FilesInParallel}" />
+        <NumericUpDown Width="110" Minimum="1" Maximum="64" Increment="1" FormatString="0"
+                       Value="{Binding FilesToConvertInParallel}" ToolTip.Tip="{x:Static local:HelpText.FilesInParallel}" />
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Content="About MSConvert" Click="About_Click" ToolTip.Tip="{x:Static local:HelpText.AboutButton}" />
+        <Button Content="Show Command Line" Click="ShowCommandLine_Click" ToolTip.Tip="{x:Static local:HelpText.ShowCommandLine}" />
+        <Button Content="Start" MinWidth="90" Classes="accent" HorizontalContentAlignment="Center" Click="Start_Click"
+                ToolTip.Tip="{x:Static local:HelpText.Start}" />
+      </StackPanel>
+    </DockPanel>
+
+    <Grid ColumnDefinitions="*,12,*">
+
+      <!-- Left: input, output, options -->
+      <DockPanel Grid.Column="0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="16">
+          <RadioButton GroupName="InputMode" Content="List of Files" IsChecked="{Binding UseFileList}" ToolTip.Tip="{x:Static local:HelpText.FileList}" />
+          <RadioButton GroupName="InputMode" Content="File of file names" IsChecked="{Binding UseTextFile}" ToolTip.Tip="{x:Static local:HelpText.TextFile}" />
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,6,0,0">
+          <TextBlock DockPanel.Dock="Left" Classes="label" Text="File:" />
+          <Button DockPanel.Dock="Right" Content="Add" Margin="4,0,0,0" IsEnabled="{Binding CanAddFile}" IsVisible="{Binding UseFileList}"
+                  Click="AddFile_Click" ToolTip.Tip="{x:Static local:HelpText.AddFile}" />
+          <Button DockPanel.Dock="Right" Content="Browse..." Margin="4,0,0,0" Click="BrowseFile_Click" />
+          <TextBox x:Name="FileBox" Text="{Binding FileBoxText}" KeyDown="FileBox_KeyDown" ToolTip.Tip="{x:Static local:HelpText.FileBox}" />
+        </DockPanel>
+
+        <!-- Output directory and options sit below the list -->
+        <StackPanel DockPanel.Dock="Bottom">
+          <DockPanel Margin="0,8,0,0">
+            <TextBlock DockPanel.Dock="Left" Classes="label" Text="Output Directory:" ToolTip.Tip="{x:Static local:HelpText.Output}" />
+            <Button DockPanel.Dock="Right" Content="Browse..." Margin="4,0,0,0" Click="BrowseOutput_Click" />
+            <TextBox Text="{Binding OutputFolder}" ToolTip.Tip="{x:Static local:HelpText.Output}" />
+          </DockPanel>
+
+          <HeaderedContentControl Classes="group" Header="Options" ToolTip.Tip="{x:Static local:HelpText.Options}">
+            <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" x:DataType="local:MainViewModel">
+              <TextBlock Classes="label" Text="Output format:" ToolTip.Tip="{x:Static local:HelpText.OutputFormat}" />
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static local:ConversionSettings.OutputFormats}"
+                        SelectedItem="{Binding Settings.OutputFormat}" ToolTip.Tip="{x:Static local:HelpText.OutputFormat}" />
+              <TextBlock Grid.Column="2" Classes="label" Text="Extension:" Margin="12,0,8,0" ToolTip.Tip="{x:Static local:HelpText.OutputExtension}" />
+              <TextBox Grid.Column="3" Text="{Binding Settings.OutputExtension}" ToolTip.Tip="{x:Static local:HelpText.OutputExtension}" />
+
+              <TextBlock Grid.Row="1" Classes="label" Text="Binary encoding precision:" ToolTip.Tip="{x:Static local:HelpText.Precision}" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Spacing="12" ToolTip.Tip="{x:Static local:HelpText.Precision}">
+                <RadioButton GroupName="Precision" Content="64-bit" IsChecked="{Binding Settings.Precision64}" />
+                <RadioButton GroupName="Precision" Content="32-bit" IsChecked="{Binding Settings.Precision32}" />
+              </StackPanel>
+
+              <CheckBox Grid.Row="2" Grid.ColumnSpan="2" Content="Write index" IsChecked="{Binding Settings.WriteIndex}" ToolTip.Tip="{x:Static local:HelpText.WriteIndex}" />
+              <CheckBox Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" Content="TPP compatibility" IsChecked="{Binding Settings.TppCompatible}"
+                        ToolTip.Tip="{x:Static local:HelpText.TppCompatible}" />
+              <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Use zlib compression" IsChecked="{Binding Settings.UseZlib}" ToolTip.Tip="{x:Static local:HelpText.UseZlib}" />
+              <CheckBox Grid.Row="3" Grid.Column="2" Grid.ColumnSpan="2" Content="Package in gzip" IsChecked="{Binding Settings.Gzip}" ToolTip.Tip="{x:Static local:HelpText.Gzip}" />
+              <CheckBox Grid.Row="4" Grid.ColumnSpan="2" Content="Use numpress linear compression" IsChecked="{Binding Settings.NumpressLinear}"
+                        IsEnabled="{Binding Settings.IsNumpressAvailable}" ToolTip.Tip="{x:Static local:HelpText.NumpressLinear}" />
+              <CheckBox Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="2" Content="Combine ion mobility scans" IsChecked="{Binding Settings.CombineIonMobilitySpectra}"
+                        ToolTip.Tip="{x:Static local:HelpText.CombineIonMobility}" />
+              <CheckBox Grid.Row="5" Grid.ColumnSpan="2" Content="Use numpress short logged float compression" IsChecked="{Binding Settings.NumpressSlof}"
+                        IsEnabled="{Binding Settings.IsNumpressAvailable}" ToolTip.Tip="{x:Static local:HelpText.NumpressSlof}" />
+              <CheckBox Grid.Row="5" Grid.Column="2" Grid.ColumnSpan="2" Content="SIM as spectra" IsChecked="{Binding Settings.SimAsSpectra}"
+                        ToolTip.Tip="{x:Static local:HelpText.SimAsSpectra}" />
+              <CheckBox Grid.Row="6" Grid.ColumnSpan="2" Content="Use numpress positive integer compression" IsChecked="{Binding Settings.NumpressPic}"
+                        IsEnabled="{Binding Settings.IsNumpressAvailable}" ToolTip.Tip="{x:Static local:HelpText.NumpressPic}" />
+              <CheckBox Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="2" Content="SRM as spectra" IsChecked="{Binding Settings.SrmAsSpectra}"
+                        ToolTip.Tip="{x:Static local:HelpText.SrmAsSpectra}" />
+            </Grid>
+          </HeaderedContentControl>
+        </StackPanel>
+
+        <DockPanel Margin="0,6,0,0">
+          <Button DockPanel.Dock="Bottom" HorizontalAlignment="Right" Content="Remove" Margin="0,4,0,0"
+                  IsVisible="{Binding UseFileList}" Click="RemoveFile_Click" ToolTip.Tip="{x:Static local:HelpText.RemoveFile}" />
+          <ListBox x:Name="SourceList" ItemsSource="{Binding Sources}" SelectionMode="Multiple" IsEnabled="{Binding UseFileList}"
+                   KeyDown="SourceList_KeyDown" ToolTip.Tip="{x:Static local:HelpText.FileListBox}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:SourceItem">
+                <TextBlock Text="{Binding DisplayText}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </DockPanel>
+
+      <!-- Right: filters -->
+      <HeaderedContentControl Grid.Column="2" Classes="group" Header="Filters" Margin="0,-8,0,0" ToolTip.Tip="{x:Static local:HelpText.FilterGroup}">
+        <DockPanel x:DataType="local:MainViewModel">
+          <ComboBox DockPanel.Dock="Top" HorizontalAlignment="Stretch" ItemsSource="{Binding FilterEditors}"
+                    SelectedItem="{Binding SelectedFilterEditor}" ToolTip.Tip="{x:Static local:HelpText.FilterBox}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="local:FilterEditor">
+                <TextBlock Text="{Binding DisplayName}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <ScrollViewer DockPanel.Dock="Top" MaxHeight="330" Margin="0,8,0,0" HorizontalScrollBarVisibility="Disabled">
+            <ContentControl Content="{Binding SelectedFilterEditor}" />
+          </ScrollViewer>
+
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6" Margin="0,8">
+            <Button Content="Add" MinWidth="70" HorizontalContentAlignment="Center" Click="AddFilter_Click" ToolTip.Tip="{x:Static local:HelpText.AddFilter}" />
+            <Button Content="Remove" MinWidth="70" HorizontalContentAlignment="Center" Click="RemoveFilter_Click" ToolTip.Tip="{x:Static local:HelpText.RemoveFilter}" />
+            <Button Content="Move Up" Click="MoveFilterUp_Click" ToolTip.Tip="{x:Static local:HelpText.MoveFilter}" />
+            <Button Content="Move Down" Click="MoveFilterDown_Click" ToolTip.Tip="{x:Static local:HelpText.MoveFilter}" />
+          </StackPanel>
+
+          <TableView x:Name="FilterList" ItemsSource="{Binding Settings.Filters}" SelectedItem="{Binding SelectedFilter}"
+                     SelectionMode="Single" CanUserResizeColumns="True" KeyDown="FilterList_KeyDown"
+                     ToolTip.Tip="{x:Static local:HelpText.FilterList}">
+            <TableView.Columns>
+              <TableViewColumn Header="Filter" Width="*" Binding="{Binding Name}" x:DataType="local:FilterEntry" />
+              <TableViewColumn Header="Parameters" Width="2*" Binding="{Binding Arguments}" x:DataType="local:FilterEntry" />
+            </TableView.Columns>
+          </TableView>
+        </DockPanel>
+      </HeaderedContentControl>
+    </Grid>
+  </DockPanel>
+</Window>

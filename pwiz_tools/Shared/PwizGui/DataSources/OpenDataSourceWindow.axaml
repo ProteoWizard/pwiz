@@ -1,0 +1,98 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ds="clr-namespace:Pwiz.Gui.DataSources"
+        x:Class="Pwiz.Gui.DataSources.OpenDataSourceWindow"
+        x:DataType="ds:DataSourceBrowser"
+        Title="Open Data Source"
+        Width="900" Height="600" MinWidth="500" MinHeight="300"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+  <DockPanel Margin="8">
+
+    <!-- Navigation -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0">
+        <Button x:Name="BackButton" Content="&#x2190;" ToolTip.Tip="Go back to the previous folder" IsEnabled="{Binding CanGoBack}" Click="Back_Click" />
+        <Button x:Name="UpButton" Content="&#x2191;" ToolTip.Tip="Go up one level" IsEnabled="{Binding CanGoUp}" Click="Up_Click" />
+        <Button x:Name="RefreshButton" Content="&#x27F3;" ToolTip.Tip="Refresh (F5)" Click="Refresh_Click" />
+      </StackPanel>
+      <TextBlock DockPanel.Dock="Left" Text="Look in:" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <TextBox x:Name="LocationBox" Text="{Binding LocationText, Mode=OneWay}" KeyDown="LocationBox_KeyDown"
+               ToolTip.Tip="Type a folder path and press Enter to go there" />
+    </DockPanel>
+
+    <!-- Name, type and buttons -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
+      <TextBlock Grid.Row="0" Grid.Column="0" Text="Source name:" VerticalAlignment="Center" Margin="0,0,8,4" />
+      <TextBox Grid.Row="0" Grid.Column="1" x:Name="SourceNameBox" Margin="0,0,8,4" KeyDown="SourceNameBox_KeyDown" />
+      <Button Grid.Row="0" Grid.Column="2" x:Name="OpenButton" Content="Open" MinWidth="90" IsDefault="True"
+              HorizontalContentAlignment="Center" Margin="0,0,0,4" Click="Open_Click" />
+      <TextBlock Grid.Row="1" Grid.Column="0" Text="Sources of type:" VerticalAlignment="Center" Margin="0,0,8,0" />
+      <ComboBox Grid.Row="1" Grid.Column="1" x:Name="SourceTypeBox" HorizontalAlignment="Stretch" Margin="0,0,8,0"
+                ItemsSource="{Binding SourceTypes}" SelectedItem="{Binding SelectedSourceType}" />
+      <Button Grid.Row="1" Grid.Column="2" Content="Cancel" MinWidth="90" IsCancel="True"
+              HorizontalContentAlignment="Center" Click="Cancel_Click" />
+    </Grid>
+
+    <!-- Places -->
+    <ListBox x:Name="PlacesList" DockPanel.Dock="Left" Width="150" Margin="0,0,8,0"
+             ItemsSource="{Binding Places}" SelectionChanged="Places_SelectionChanged">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="ds:BrowserPlace">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <!-- Listing -->
+    <Panel>
+      <TableView x:Name="EntriesView" ItemsSource="{Binding Entries}" SelectionMode="Multiple"
+                 CanUserResizeColumns="True"
+                 DoubleTapped="Entries_DoubleTapped" KeyDown="Entries_KeyDown"
+                 SelectionChanged="Entries_SelectionChanged">
+        <TableView.Columns>
+          <TableViewColumn Width="3*" x:DataType="ds:BrowserEntry">
+            <TableViewColumn.Header>
+              <Button Classes="columnHeader" Content="Name" Tag="Name" Click="ColumnHeader_Click" />
+            </TableViewColumn.Header>
+            <TableViewColumn.CellTemplate>
+              <DataTemplate x:DataType="ds:BrowserEntry">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="{Binding Glyph}" />
+                  <TextBlock Text="{Binding Name}" />
+                </StackPanel>
+              </DataTemplate>
+            </TableViewColumn.CellTemplate>
+          </TableViewColumn>
+          <TableViewColumn Width="1.5*" Binding="{Binding TypeText}" x:DataType="ds:BrowserEntry">
+            <TableViewColumn.Header>
+              <Button Classes="columnHeader" Content="Type" Tag="Type" Click="ColumnHeader_Click" />
+            </TableViewColumn.Header>
+          </TableViewColumn>
+          <TableViewColumn Width="*" Binding="{Binding SizeText}" HorizontalContentAlignment="Right" x:DataType="ds:BrowserEntry">
+            <TableViewColumn.Header>
+              <Button Classes="columnHeader" Content="Size" Tag="Size" Click="ColumnHeader_Click" />
+            </TableViewColumn.Header>
+          </TableViewColumn>
+          <TableViewColumn Width="1.5*" Binding="{Binding ModifiedText}" x:DataType="ds:BrowserEntry">
+            <TableViewColumn.Header>
+              <Button Classes="columnHeader" Content="Date Modified" Tag="Modified" Click="ColumnHeader_Click" />
+            </TableViewColumn.Header>
+          </TableViewColumn>
+        </TableView.Columns>
+      </TableView>
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding IsBusy}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Foreground="Gray" IsHitTestVisible="False" />
+    </Panel>
+  </DockPanel>
+
+  <Window.Styles>
+    <Style Selector="Button.columnHeader">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+  </Window.Styles>
+</Window>

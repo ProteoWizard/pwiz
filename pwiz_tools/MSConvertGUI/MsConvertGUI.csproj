@@ -4,22 +4,29 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>MSConvertGUI</RootNamespace>
     <AssemblyName>MSConvertGUI</AssemblyName>
-    <Description>WinForms front-end on top of the msconvert pipeline.</Description>
+    <Description>Avalonia front-end on top of the msconvert pipeline, for Windows and Linux.</Description>
 
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Plain net10.0: Avalonia draws its own controls, so the same build runs on Windows and
+         Linux. The vendor readers decide for themselves what they can load on the target. -->
     <ApplicationIcon>Resources\SpectrumConverter.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- Vendor SDKs (specifically Thermo) need en-US culture; matching MsConvert.csproj. -->
     <InvariantGlobalization>false</InvariantGlobalization>
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
 
-    <!-- Near-verbatim port of legacy WinForms code (pre-nullable C#). Same posture as SeeMS. -->
-    <Nullable>disable</Nullable>
-    <NoWarn>$(NoWarn);CS0618;CS1591;CS8981;CA1416;CA1822;CA1031;CA1051;CA1715;CA2200;CA1825;NU1701;SYSLIB0003;SYSLIB0011;SYSLIB0050;SYSLIB0051</NoWarn>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <AnalysisLevel>none</AnalysisLevel>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Resources\**" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="$(PwizRepoRoot)pwiz\utility\Util.csproj" />
@@ -29,21 +36,21 @@
     <ProjectReference Include="..\Commandline\MsConvert\src\MsConvert.csproj" />
     <ProjectReference Include="$(PwizRepoRoot)pwiz_tools\Shared\StlContainers\StlContainers.csproj" />
     <ProjectReference Include="$(PwizRepoRoot)pwiz\data\vendor_readers\Common\Vendor.Common.csproj" />
-  </ItemGroup>
-
-  <!-- The open-data-source dialog (local files plus waters_connect / UNIFI / Ardia browsing)
-       and the remote account types are Skyline's, shared through pwiz_tools/Shared. -->
-  <ItemGroup>
-    <ProjectReference Include="$(PwizToolsRoot)\Shared\CommonFileDialogs\CommonFileDialogs.csproj" />
+    <!-- The remote account types (UNIFI, waters_connect) and their browsing API are Skyline's,
+         shared through pwiz_tools/Shared; CommonMsData itself has no UI. -->
     <ProjectReference Include="$(PwizToolsRoot)\Shared\CommonMsData\CommonMsData.csproj" />
+    <!-- Dialogs shared with SeeMS: messages, prompts and the data source browser. -->
+    <ProjectReference Include="$(PwizToolsRoot)\Shared\PwizGui\PwizGui.csproj" />
   </ItemGroup>
 
-  <!-- Test/ and TestConnected/ are the MsConvertGUI.Tests and MsConvertGUI.TestConnected projects
-       (legacy MSConvertGUI layout), not part of the app. -->
+  <!-- Test/ and TestConnected/ are the MsConvertGUI.Tests and MsConvertGUI.TestConnected projects,
+       not part of the app. -->
   <ItemGroup>
     <Compile Remove="Test\**;TestConnected\**" />
     <None Remove="Test\**;TestConnected\**" />
+    <AvaloniaXaml Remove="Test\**;TestConnected\**" />
     <InternalsVisibleTo Include="MsConvertGUI.Tests" />
+    <InternalsVisibleTo Include="MsConvertGUI.TestConnected" />
   </ItemGroup>
 
   <!-- Vendor support is opt-in (mirrors MsConvert.csproj). Without -p:IAgreeToVendorLicenses=true,

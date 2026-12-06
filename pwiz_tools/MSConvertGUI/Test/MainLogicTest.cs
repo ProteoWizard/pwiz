@@ -30,7 +30,7 @@ namespace MSConvertGUI.Tests;
 [TestClass]
 public class MainLogicTest
 {
-    private string _tempDir;
+    private string _tempDir = string.Empty;
 
     [TestInitialize]
     public void Setup()
@@ -78,7 +78,7 @@ public class MainLogicTest
     {
         string outDir = Path.Combine(_tempDir, "gui");
         Directory.CreateDirectory(outDir);
-        var logic = new MainLogic(new ProgressForm.JobInfo(),
+        var logic = new MainLogic(new JobInfo(),
             new Map<string, int>(),
             calculateSHA1Mutex: new object());
         // ParseCommandLine takes pipe-delimited args (matches the cpp test's --64 baseline).
@@ -87,7 +87,7 @@ public class MainLogicTest
                 .Concat(extraArgs)
                 .Concat(new[] { inputPath })
                 .Where(s => !string.IsNullOrEmpty(s)));
-        var config = logic.ParseCommandLine(outDir, argString);
+        var config = MainLogic.ParseCommandLine(outDir, argString);
         logic.QueueWork(config);
         // Drain the shared queue on this thread; processFile runs synchronously and
         // releases the work item.
@@ -141,7 +141,6 @@ public class MainLogicTest
     [TestMethod]
     public void ParseCommandLine_ZlibDefaultsOnAndOffTurnsItOff()
     {
-        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
         foreach (var (args, expected) in new[]
                  {
                      ("input.mzML", BinaryCompression.Zlib),
@@ -149,7 +148,7 @@ public class MainLogicTest
                      ("--zlib=off|input.mzML", BinaryCompression.None),
                  })
         {
-            var config = logic.ParseCommandLine(_tempDir, args);
+            var config = MainLogic.ParseCommandLine(_tempDir, args);
             Assert.AreEqual(expected, config.WriteConfig.EncoderConfig.Compression, args);
         }
     }
@@ -160,10 +159,9 @@ public class MainLogicTest
     [TestMethod]
     public void ParseCommandLine_UnsupportedOutputFormatsAreRejected()
     {
-        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
         foreach (var flag in new[] { "--mz5", "--text" })
         {
-            var e = Assert.ThrowsException<Exception>(() => logic.ParseCommandLine(_tempDir, flag + "|input.mzML"), flag);
+            var e = Assert.ThrowsException<InvalidOperationException>(() => MainLogic.ParseCommandLine(_tempDir, flag + "|input.mzML"), flag);
             StringAssert.Contains(e.Message, "no longer supported", flag);
         }
     }
@@ -186,8 +184,8 @@ public class MainLogicTest
     [TestMethod]
     public void Wiff_ConvertsEverySample()
     {
-        string sciexData = null;
-        for (string dir = AppContext.BaseDirectory; !string.IsNullOrEmpty(dir) && sciexData == null; dir = Path.GetDirectoryName(dir))
+        string? sciexData = null;
+        for (string? dir = AppContext.BaseDirectory; !string.IsNullOrEmpty(dir) && sciexData == null; dir = Path.GetDirectoryName(dir))
         {
             string candidate = Path.Combine(dir, "pwiz", "data", "vendor_readers", "Sciex", "Reader_Sciex_Test.data");
             if (Directory.Exists(candidate))
@@ -197,8 +195,8 @@ public class MainLogicTest
 
         string outDir = Path.Combine(_tempDir, "gui");
         Directory.CreateDirectory(outDir);
-        var logic = new MainLogic(new ProgressForm.JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
-        logic.QueueWork(logic.ParseCommandLine(outDir, Path.Combine(sciexData, "Enolase_repeats_AQv1.4.2.wiff")));
+        var logic = new MainLogic(new JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object());
+        logic.QueueWork(MainLogic.ParseCommandLine(outDir, Path.Combine(sciexData, "Enolase_repeats_AQv1.4.2.wiff")));
         MainLogic.Work();
 
         var expected = Enumerable.Range(1, 10).Select(i => $"Enolase_repeats_AQv1.4.2-20070918_En_{i:00}.mzML");

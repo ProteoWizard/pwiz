@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Avalonia windows shared by MSConvertGUI and SeeMS: message and text prompts, and the
+       data source browser for local folders and remote accounts. Plain net10.0, so it runs on
+       Windows and Linux. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Pwiz.Gui</RootNamespace>
+    <AssemblyName>Pwiz.Gui</AssemblyName>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(PwizToolsRoot)\Shared\CommonMsData\CommonMsData.csproj" />
+  </ItemGroup>
+
+</Project>

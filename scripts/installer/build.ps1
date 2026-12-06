@@ -74,8 +74,8 @@ $seems           = Join-Path $pwizSharp "pwiz_tools/SeeMS/SeeMS.csproj"
 $msdiff          = Join-Path $pwizSharp "pwiz_tools/Commandline/MsDiff/src/MsDiff.csproj"
 # x64, as build.bat, Skyline and Osprey build pwiz-sharp, so the installer packages the same tree
 # the tests ran against (and reuses it instead of compiling a second copy).
-$msconvertGuiOut = Join-Path $pwizSharp "pwiz_tools/MSConvertGUI/bin/x64/Release/net10.0-windows"
-$seemsOut        = Join-Path $pwizSharp "pwiz_tools/SeeMS/bin/x64/Release/net10.0-windows"
+$msconvertGuiOut = Join-Path $pwizSharp "pwiz_tools/MSConvertGUI/bin/x64/Release/net10.0"
+$seemsOut        = Join-Path $pwizSharp "pwiz_tools/SeeMS/bin/x64/Release/net10.0"
 $msconvertOut    = Join-Path $pwizSharp "pwiz_tools/Commandline/MsConvert/src/bin/x64/Release/net10.0"
 $msdiffOut       = Join-Path $pwizSharp "pwiz_tools/Commandline/MsDiff/src/bin/x64/Release/net10.0"
 $outDir         = Join-Path $installerDir "build"
@@ -134,7 +134,7 @@ if (-not (Test-Path (Join-Path $msdiffOut "msdiff.exe"))) {
 
 # 3. Stage a filtered copy of the build output. We walk MSConvertGUI's bin
 #    first, then SeeMS's bin — the second pass adds seems.exe + any
-#    SeeMS-only deps (ZedGraph, MSGraph, DigitalRune.Windows.Docking) without
+#    SeeMS-only deps without
 #    overwriting files MSConvertGUI already staged.
 Write-Host "`n==> stage payload (strip vendor SDKs + debug symbols + i18n satellites)" -ForegroundColor Cyan
 if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }

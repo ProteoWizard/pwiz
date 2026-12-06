@@ -45,22 +45,24 @@ public class DataSourceTest
         }
     }
 
-    /// <summary>Only an SDK build's output folder, bin\[platform\]Debug|Release\&lt;framework&gt;, counts
+    /// <summary>Only an SDK build's output folder, bin/[platform/]Debug|Release/&lt;framework&gt;, counts
     /// as a development build; an installed or copied app does not.</summary>
     [TestMethod]
     public void IsDevBuildDirectory_OnlyBuildOutput()
     {
+        // Built from segments so the separators are the running platform's.
+        static string PathOf(params string[] parts) => Path.Combine(parts.Prepend(Path.GetTempPath()).ToArray());
         foreach (var (exePath, expected) in new[]
                  {
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Release\net10.0-windows\MSConvertGUI.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\Debug\net10.0-windows\MSConvertGUI.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Release\net10.0-windows\MSConvertGUI.exe", true),
-                     (@"C:\dev\pwiz\pwiz_tools\MSConvertGUI\bin\x64\Debug\net10.0-windows\MSConvertGUI.exe", true),
-                     (@"C:\tools\x64\Release\net10.0-windows\MSConvertGUI.exe", false),
-                     (@"C:\Program Files\ProteoWizard\MSConvertGUI.exe", false),
-                     (@"C:\tools\bin\MSConvertGUI.exe", false),
-                     (@"C:\dev\pwiz\scripts\installer\build\stage\MSConvertGUI.exe", false),
+                     (PathOf("dev", "MSConvertGUI", "bin", "Release", "net10.0", "MSConvertGUI.exe"), true),
+                     (PathOf("dev", "MSConvertGUI", "bin", "Debug", "net10.0", "MSConvertGUI.exe"), true),
+                     (PathOf("dev", "MSConvertGUI", "bin", "x64", "Release", "net10.0", "MSConvertGUI.exe"), true),
+                     (PathOf("dev", "MSConvertGUI", "bin", "x64", "Debug", "net10.0", "MSConvertGUI.exe"), true),
+                     (PathOf("tools", "x64", "Release", "net10.0", "MSConvertGUI.exe"), false),
+                     (PathOf("ProteoWizard", "MSConvertGUI.exe"), false),
+                     (PathOf("tools", "bin", "MSConvertGUI.exe"), false),
+                     (PathOf("dev", "scripts", "installer", "build", "stage", "MSConvertGUI.exe"), false),
                  })
-            Assert.AreEqual(expected, RemoteAccountDetailForm.IsDevBuildDirectory(exePath), exePath);
+            Assert.AreEqual(expected, RemoteAccountFields.IsDevBuildDirectory(exePath), exePath);
     }
 }

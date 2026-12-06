@@ -14,7 +14,8 @@
 # platforms. Version, output directory, installer-version.txt and the closing size/SHA-256
 # report all follow build.ps1 so release tooling can treat the two identically.
 #
-# Only msconvert ships: MSConvertGUI and SeeMS are net10.0-windows + WinForms.
+# Only msconvert ships so far. MSConvertGUI and SeeMS are now Avalonia apps on net10.0 and run on
+# Linux, but this script does not package them yet.
 #
 # Runs on Linux, but no longer because of the payload: the vendor csprojs used to condition their
 # native staging on $(OS) - the BUILD HOST - so a linux-x64 publish from Windows staged Windows
