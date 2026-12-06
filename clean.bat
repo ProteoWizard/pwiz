@@ -15,8 +15,8 @@ REM #
 REM # Pass --all (or -a) to clear the caches too. Measured cost of doing so:
 REM #   - vendor-assemblies/ re-extract (171 MB across 7 vendors): ~2 s. Cheap,
 REM #     because it's a local 7z unpack of checked-in archives.
-REM #   - installer/cache/: a ~56 MB re-download of the .NET desktop runtime from
-REM #     aka.ms, and only on builds that run the installer. That's the real cost
+REM #   - installer/cache/: an ~80 MB re-download of the .NET runtime zips from
+REM #     Microsoft, and only on builds that run the installer. That's the real cost
 REM #     of --all, and it's a reliability cost as much as a time one — it puts an
 REM #     external endpoint on the build's critical path.
 REM # Both caches are content-addressed (vendor archives by SHA-256 via the pins

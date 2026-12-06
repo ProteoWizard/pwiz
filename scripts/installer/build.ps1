@@ -247,6 +247,9 @@ Write-Host "    vendor EULAs: $($eulas.Count) files"
 
 Build-Payload $stagingDir
 
+# The programs of ours in the payload: the ones pointed at the private runtime, and signed.
+$ownExecutables = @("MSConvertGUI.exe", "msconvert.exe", "seems.exe", "msdiff.exe")
+
 # 3a. Private-runtime stage: the stage plus the .NET runtime in dotnet\ beside the programs,
 #     with every .NET executable written again to look there. Made before anything is signed,
 #     because writing an executable again drops its signature. The host's own trace must then
@@ -258,8 +261,14 @@ if ($needPrivateStage) {
     Copy-Item $stagingDir $privateStageDir -Recurse
     $rewritten = Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir -SdkProjectDir $pwizSharp
     Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder; looking there: $($rewritten -join ', ')"
+    # One left as built would still look for a machine-wide runtime, and only its user would
+    # find out.
+    $notRewritten = $ownExecutables | Where-Object { $_ -notin $rewritten }
+    if ($notRewritten) {
+        throw "Not pointed at the private runtime: $($notRewritten -join ', '). Each needs its .dll and .runtimeconfig.json beside it in the stage."
+    }
     Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir "msconvert.exe") -Arguments '--help' `
-        -TraceFile (Join-Path $outDir "privateruntime-hosttrace.txt")
+        -ExpectedOutput 'Usage: msconvert' -TraceFile (Join-Path $outDir "privateruntime-hosttrace.txt")
 }
 
 # 3b. Sign our own executables in each stage (signing builds only), before ISCC packs them.
@@ -270,7 +279,6 @@ if ($needPrivateStage) {
 #     and third-party files (7za.exe, NuGet DLLs, the .NET runtime, which Microsoft signed)
 #     are left as their publishers shipped them.
 $signScript = Join-Path $pwizSharp "scripts/misc/Sign-WithKeyLocker.ps1"
-$ownExecutables = @("MSConvertGUI.exe", "msconvert.exe", "seems.exe", "msdiff.exe")
 function Sign-StageExecutables([string] $stage) {
     Write-Host "`n==> sign our executables in $stage" -ForegroundColor Cyan
     $toSign = $ownExecutables | ForEach-Object {

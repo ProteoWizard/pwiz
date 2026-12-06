@@ -166,7 +166,7 @@ public class InstallerTests
             Assert.AreEqual(key.ExpectedDisplayName, ReadDisplayName(key),
                 $"Unexpected Programs and Features name for a {key.InstallType} install.");
             AssertRequiredFiles(installDir);
-            AssertRunsOnPrivateRuntime(installDir);
+            AssertRuntime(installDir, setupPath);
             if (IsReleaseCheck)
             {
                 string uninstaller = ReadUninstallValue(key, "UninstallString").Trim('"');
@@ -484,9 +484,19 @@ public class InstallerTests
     /// machine has a machine-wide runtime, so msconvert would run either way; the .NET host's
     /// own trace is what says which one it used.
     /// </summary>
-    private static void AssertRunsOnPrivateRuntime(string installDir)
+    /// <remarks>
+    /// The NoNetRuntime installer (reachable here through PWIZ_INSTALLER_PATH) is the same
+    /// payload without the runtime, and must not leave one.
+    /// </remarks>
+    private static void AssertRuntime(string installDir, string setupPath)
     {
         string runtimeDir = Path.Combine(installDir, "dotnet");
+        if (Path.GetFileName(setupPath).Contains("NoNetRuntime", StringComparison.Ordinal))
+        {
+            Assert.IsFalse(Directory.Exists(runtimeDir),
+                $"The NoNetRuntime installer left a .NET runtime in {runtimeDir}.");
+            return;
+        }
         Assert.IsTrue(Directory.Exists(Path.Combine(runtimeDir, "host", "fxr")),
             $"The install has no private .NET runtime in {runtimeDir}.");
         string traceFile = Path.Combine(Path.GetTempPath(), $"pwiz-installer-hosttrace-{Guid.NewGuid():N}.txt");
@@ -513,6 +523,10 @@ public class InstallerTests
             }
             string output = stdoutTask.Result + stderrTask.Result;
             Assert.IsTrue(exited, $"msconvert.exe --help did not exit within a minute. output=<{output}>");
+            // The host names the runtime folder before it starts the runtime, so the exit code
+            // and the usage text are what show the runtime in that folder is complete.
+            Assert.AreEqual(0, proc.ExitCode, $"msconvert.exe --help exited with code {proc.ExitCode}. output=<{output}>");
+            StringAssert.Contains(output, "Usage: msconvert", "msconvert.exe --help did not print its usage.");
             Assert.IsTrue(File.Exists(traceFile), $"msconvert.exe --help wrote no host trace. output=<{output}>");
             string trace = File.ReadAllText(traceFile);
             StringAssert.Contains(trace, "app-relative location",

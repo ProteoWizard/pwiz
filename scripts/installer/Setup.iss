@@ -165,8 +165,11 @@ Type: files; Name: "{app}\seems-sharp.*"
 [InstallDelete]
 ; The private runtime of an earlier install into this folder, whichever variant this is: an
 ; upgrade leaves behind every file the new version does not ship, so without this an older
-; runtime version, or a runtime the new executables no longer look for, would stay.
-Type: filesandordirs; Name: "{app}\dotnet"
+; runtime version, or a runtime the new executables no longer look for, would stay. Only a
+; folder holding the marker build.ps1 put in it (common\PrivateDotNetRuntime.ps1): the
+; directory page and /DIR= let an install be pointed anywhere, including at a folder that
+; has someone else's dotnet directory in it, which is not ours to delete.
+Type: filesandordirs; Name: "{app}\dotnet"; Check: IsOurPrivateRuntime
 
 [Files]
 ; Bring the entire pwiz-sharp staging tree (filtered by build.ps1: no vendor
@@ -331,3 +334,9 @@ end;
 { Standard / version-specific wizard page and the AppId, directory, group and
   display-name code the [Setup] section routes through. }
 #include "common\InstallType.iss"
+
+[Code]
+function IsOurPrivateRuntime(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\dotnet\private-runtime.txt'));
+end;

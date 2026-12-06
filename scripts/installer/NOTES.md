@@ -96,6 +96,7 @@ scripts/installer/
 │   ├── DotNetDesktopRuntime.iss   the NoNetRuntime check for an installed runtime
 │   ├── PrivateDotNetRuntime.ps1   puts the pinned runtime in a stage and makes
 │   │                              its executables look there
+│   ├── RewriteAppHost.proj        the step that rewrites one executable
 │   └── InstallType.iss            standard vs version-specific install page
 ├── build.ps1              ← orchestrator: refresh pins → dotnet build →
 │                            stage → private-runtime stage → 2× ISCC → write sidecar
@@ -165,14 +166,15 @@ install ProteoWizard at all, and the step took minutes during which Setup showed
 a full progress bar and did not respond.
 
 `ProteoWizard-Setup` now carries the runtime as plain files in `{app}\dotnet`
-(`common/PrivateDotNetRuntime.ps1`, the same arrangement as the Skyline
-installer). Installing only copies files. Two details make it work:
+(`common/PrivateDotNetRuntime.ps1`; the Skyline installer is moving to the
+same arrangement). Installing only copies files. Two details make it work:
 
 - **The executables are written again.** A built executable looks for a
   machine-wide runtime, and the SDK writes one that looks beside itself
   (`AppHostDotNetSearch=AppRelative`) only when publishing. `Add-PrivateDotNetRuntime`
   rewrites each framework-dependent executable in the stage from the apphost
-  template with the SDK's own `HostWriter`. This happens before signing, since a
+  template with the SDK's own `CreateAppHost` task (`common/RewriteAppHost.proj`),
+  the one its publish target runs. This happens before signing, since a
   rewritten executable is a new file, so the two stages are signed separately.
 - **The build proves it.** A rewritten executable that still found the machine's
   runtime would work on every build and test machine and fail only for a user
@@ -181,7 +183,10 @@ installer). Installing only copies files. Two details make it work:
   the same for the installed one.
 
 `[InstallDelete]` removes `{app}\dotnet` before the files are copied, so an
-upgrade in place never leaves an older runtime version beside the new one.
+upgrade in place never leaves an older runtime version beside the new one. It
+does so only when the folder holds the `private-runtime.txt` marker the build
+puts there: an install can be pointed at any folder, and a `dotnet` directory
+that is not ours must not be deleted.
 
 This is cheaper to maintain than two parallel `.iss` files (the bulk of the
 script - install dirs, shortcuts, registry entries, AppId - is identical and
