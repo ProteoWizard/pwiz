@@ -2,24 +2,40 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Built twice from the same source. The .NET Framework exe, at the root of the tool ZIP, is
+         what a Skyline that cannot read tool-inf/tool.json launches, including the .NET Framework
+         Skyline-daily 26.1.1 on machines with no .NET 10: .NET Framework is part of Windows, and
+         the MCP server is native code. Newer Skylines read tool.json and launch the .NET 10 exe in
+         the ZIP's net10 folder, on the runtime Skyline runs on. The .NET Framework exe goes once
+         no supported Skyline needs it (after Skyline 27.1). -->
+    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>
-    <UseWindowsForms>true</UseWindowsForms>
-    <!-- Version attributes only. There is no Properties/AssemblyInfo.cs (the net472-era one is
-         long gone), so leaving GenerateAssemblyInfo=false stamped the shipped exe 0.0.0.0 while
-         the ZIP manifest claimed the real version. The remaining attributes stay off to keep the
-         previous behaviour. Values come from SetConnectorVersion below. -->
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- 64-bit on 64-bit Windows, as the .NET build was: it reads other processes' paths. -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <!-- Version attributes only. The remaining attributes stay off to keep the previous
+         behaviour. Values come from SetConnectorVersion below. -->
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
     <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
     <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
-    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <ApplicationIcon>SkylineAiConnector.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+    <UseWindowsForms>true</UseWindowsForms>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
@@ -43,39 +59,54 @@
     </PropertyGroup>
   </Target>
 
-  <!-- Build the MCP server before packaging. The server builds with a win-x64
-       RuntimeIdentifier and its full output is copied into the tool ZIP's
-       mcp-server\ folder by PackageToolZip below, so it stays a separate build
-       (restored + built via the SkylineMcp solution) rather than a ProjectReference. -->
-  <Target Name="BuildMcpServer" BeforeTargets="PackageToolZip" DependsOnTargets="ComputeSkylineVersion">
+  <!-- Publish the MCP server before packaging. The server is published with Native AOT for
+       win-x64 and its publish output is copied into the tool ZIP's mcp-server\ folder by
+       PackageToolZip below, so it stays a separate build (restored + built via the SkylineMcp
+       solution) rather than a ProjectReference. -->
+  <Target Name="BuildMcpServer" BeforeTargets="PackageToolZip" DependsOnTargets="ComputeSkylineVersion"
+          Condition="'$(IsCrossTargetingBuild)' == 'true'">
     <!-- Forward the computed version: the child MSBuild does not inherit it, and
-         SkylineMcpTest asserts the bundled exe FileVersion == the tool ZIP version. -->
+         SkylineMcpTest asserts the bundled exe FileVersion == the tool ZIP version.
+         SelfContained is passed because PublishAot implies it only under "dotnet publish",
+         not when another project calls the Publish target. -->
     <MSBuild Projects="$(MSBuildProjectDirectory)\..\SkylineMcpServer\SkylineMcpServer.csproj"
-             Targets="Build"
-             Properties="Configuration=$(Configuration);Version=$(SkylineNumericVersion);FileVersion=$(SkylineNumericVersion);InformationalVersion=$(SkylineInformationalVersion)" />
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);SelfContained=true;Version=$(SkylineNumericVersion);FileVersion=$(SkylineNumericVersion);InformationalVersion=$(SkylineInformationalVersion)" />
   </Target>
 
-  <!-- Package the Skyline External Tool ZIP after build -->
-  <Target Name="PackageToolZip" AfterTargets="Build" DependsOnTargets="ComputeSkylineVersion">
+  <!-- Package the Skyline External Tool ZIP once, in the outer build, after both frameworks build -->
+  <Target Name="PackageToolZip" AfterTargets="Build" DependsOnTargets="ComputeSkylineVersion"
+          Condition="'$(IsCrossTargetingBuild)' == 'true'">
     <PropertyGroup>
-      <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\SkylineMcp\</_ToolZipDir>
+      <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineMcp\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\SkylineAiConnector.zip</_ToolZipPath>
-      <_ConnectorBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(TargetFramework)\</_ConnectorBinDir>
-      <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0-windows\win-x64\</_McpServerBinDir>
+      <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
+      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net10.0-windows\</_Net10BinDir>
+      <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0-windows\win-x64\publish\</_McpServerBinDir>
     </PropertyGroup>
 
     <!-- Clean staging directory -->
     <RemoveDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)tool-inf\" />
+    <MakeDir Directories="$(_ToolZipDir)net10\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
 
-    <!-- Copy connector output (exe + all dependencies). *.json picks up the net8
-         apphost companions (runtimeconfig.json + deps.json) the exe needs to launch. -->
+    <!-- The .NET Framework connector (exe + all dependencies) at the root, where
+         SkylineAiConnector.properties points. *.config is the exe's binding redirects for the
+         System.Text.Json package's dependencies. -->
     <ItemGroup>
-      <ConnectorFiles Include="$(_ConnectorBinDir)*.exe;$(_ConnectorBinDir)*.dll;$(_ConnectorBinDir)*.config;$(_ConnectorBinDir)*.json" />
+      <NetFrameworkConnectorFiles Include="$(_NetFrameworkBinDir)*.exe;$(_NetFrameworkBinDir)*.dll;$(_NetFrameworkBinDir)*.config" />
     </ItemGroup>
-    <Copy SourceFiles="@(ConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
+    <Copy SourceFiles="@(NetFrameworkConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
+
+    <!-- The .NET 10 connector in net10\, where tool.json points. *.json is the
+         runtimeconfig.json and deps.json the exe needs to launch, and that Skyline reads to
+         decide whether to share its own runtime with it. -->
+    <ItemGroup>
+      <Net10ConnectorFiles Include="$(_Net10BinDir)*.exe;$(_Net10BinDir)*.dll;$(_Net10BinDir)*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Net10ConnectorFiles)" DestinationFolder="$(_ToolZipDir)net10\" />
 
     <!-- Copy tool-inf (recursive to include docs/ subdirectory) -->
     <ItemGroup>
@@ -84,12 +115,14 @@
     <Copy SourceFiles="@(ToolInfFiles)" DestinationFolder="$(_ToolZipDir)tool-inf\%(RecursiveDir)" />
 
     <!-- Stamp the central Skyline version (SkylineVersion.targets) into the staged
-         info.properties, replacing the ${version} placeholder. -->
+         info.properties and tool.json, replacing the ${version} placeholder. -->
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
+    <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\tool.json') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\tool.json'&quot;" />
 
-    <!-- Copy MCP server output -->
+    <!-- Copy MCP server output: the native SkylineMcpServer.exe and the SkylineRunner executables
+         it ships beside it (no .pdb) -->
     <ItemGroup>
-      <McpServerFiles Include="$(_McpServerBinDir)*.exe;$(_McpServerBinDir)*.dll;$(_McpServerBinDir)*.json" />
+      <McpServerFiles Include="$(_McpServerBinDir)*.exe" />
     </ItemGroup>
     <Copy SourceFiles="@(McpServerFiles)" DestinationFolder="$(_ToolZipDir)mcp-server\" />
 

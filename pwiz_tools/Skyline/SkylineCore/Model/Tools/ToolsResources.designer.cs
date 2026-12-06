@@ -247,6 +247,16 @@ namespace pwiz.Skyline.Model.Tools {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The tool {0} requires {1} version {2} or later. This is version {3}..
+        /// </summary>
+        public static string ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__ {
+            get {
+                return ResourceManager.GetString("ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_" +
+                        "is_version__3__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The tool {0} was installed for all users of this Skyline installation. Only the owner of the installation folder can reinstall or update it..
         /// </summary>
         public static string ToolInstaller_UnpackZipTool_The_tool__0__was_installed_for_all_users_of_this_Skyline_installation__Only_the_owner_of_the_installation_folder_can_reinstall_or_update_it_ {

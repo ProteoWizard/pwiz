@@ -328,6 +328,12 @@
   <data name="ToolStoreDlg_FormatVersionText_Version__0__currently_installed__Version__1__is_available_" xml:space="preserve">
     <value>Version {0} currently installed. Version {1} is available.</value>
   </data>
+  <data name="ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_" xml:space="preserve">
+    <value>More of this tool's menu items are available in {0} version {1} and later.</value>
+  </data>
+  <data name="ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_" xml:space="preserve">
+    <value>Requires {0} version {1} or later.</value>
+  </data>
   <data name="ToolStoreDlg_UpdateDisplayedTool_Install" xml:space="preserve">
     <value>Install</value>
   </data>

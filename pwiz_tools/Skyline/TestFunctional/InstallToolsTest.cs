@@ -20,10 +20,12 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
@@ -83,6 +85,8 @@ namespace pwiz.SkylineTestFunctional
                 TestSharedToolCannotBeReinstalled();
 
                 TestPackageVersioning();
+
+                TestToolManifest();
 
                 ClearAllTools();
                 if (Skyline.Program.StressTest)
@@ -370,6 +374,79 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual("3.2.3",ListPackages[1].Version);
             Assert.AreEqual("noVersionPackage", ListPackages[2].Name);
             Assert.AreEqual(null,ListPackages[2].Version);
+        }
+
+        /// <summary>
+        /// A tool with a tool-inf/tool.json installs the menu items it lists for this version of
+        /// Skyline, with their translated titles, and not the .properties items older versions get.
+        /// </summary>
+        private void TestToolManifest()
+        {
+            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            var nextMajorVersion = new Version(skylineVersion.Major + 1, 0);
+            var manifest = new ToolManifest
+            {
+                Identifier = "ToolManifestTest",
+                Version = "1.0",
+                Name = new LocalizedText("ToolManifestTest"),
+                MenuItems =
+                {
+                    NewManifestMenuItem("Reduced", null, new Version(1, 0)),
+                    NewManifestMenuItem("Full", new Version(1, 0), null),
+                    NewManifestMenuItem("Current", null, nextMajorVersion),
+                    NewManifestMenuItem("Future", nextMajorVersion, null)
+                }
+            };
+            manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
+            manifest.MenuItems[1].Title.Translations.Add("zh", "Full zh");
+            string toolPath = TestFilesDir.GetTestPath("ToolManifestTest");
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = ToolManifestTest", "Version = 1.0", "Identifier = ToolManifestTest");
+            WriteToolInfFile(toolPath, "Fallback.properties", "Title = Fallback", "Command = https://example.com/fallback");
+
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            AssertEx.AreEqual("Full, Current", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+
+            var fullTool = retval.ValidToolsFound[0];
+            Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-CHS"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full", LocalizationHelper.CallWithCulture(new CultureInfo("en-US"), () => fullTool.DisplayTitle));
+            AssertEx.Serializable(fullTool, (expected, actual) =>
+                AssertEx.AreEqual(expected.TitleTranslations["ja"], actual.TitleTranslations["ja"]),
+                checkAgainstSkylineSchema: false);
+            Settings.Default.SetSettingsList(Settings.Default.ToolList.ChangeItemsWith(items =>
+            {
+                foreach (var tool in retval.ValidToolsFound)
+                    items.Remove(tool);
+            }));
+
+            // A version of Skyline older than the tool's minimum refuses to install it
+            manifest.MinSkylineVersion = nextMajorVersion;
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(
+                    ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    manifest.Name.Text, Skyline.ProgramContext.Name, nextMajorVersion, skylineVersion));
+        }
+
+        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion)
+        {
+            return new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(title),
+                Command = "https://example.com/" + title,
+                MinSkylineVersion = minSkylineVersion,
+                BeforeSkylineVersion = beforeSkylineVersion
+            };
+        }
+
+        private static void WriteToolInfFile(string toolPath, string fileName, params string[] lines)
+        {
+            string toolInfDir = Path.Combine(toolPath, ToolInstaller.TOOL_INF);
+            Directory.CreateDirectory(toolInfDir);
+            File.WriteAllLines(Path.Combine(toolInfDir, fileName), lines);
         }
 
 

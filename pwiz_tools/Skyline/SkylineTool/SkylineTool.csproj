@@ -1,13 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- SkylineTool - small IPC surface (Remote*, JsonTool*, DocumentLocation)
-       consumed by external Skyline tools + the Skyline test suite. PLAIN net10.0:
-       SkylineCore references it, and SkylineCore must run on Linux.
+       consumed by external Skyline tools + the Skyline test suite. PLAIN net10.0, not
+       net10.0-windows: SkylineCore references it, and SkylineCore must run on Linux.
        System.Web.HttpUtility (used by DocumentLocation for query-string parsing)
        is part of the .NET runtime, so no extra package needed there. -->
   <PropertyGroup>
     <ProjectGuid>{3FD4E167-8F9C-4116-8122-67C7AD143490}</ProjectGuid>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- net472 is for the AI Connector (Executables\Tools\SkylineMcp\SkylineAiConnector), which
+         is a .NET Framework tool so that it starts on any Windows, from any Skyline, without a
+         runtime to install. It talks to Skyline through RemoteClient, and BinaryFormatter
+         matches types by assembly name, so it needs this assembly and cannot compile the
+         sources into its own. -->
+    <TargetFrameworks>net10.0;net472</TargetFrameworks>
     <Platforms>AnyCPU;x64;x86</Platforms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
@@ -29,8 +34,18 @@
        STOPGAP: the package is deprecated. The durable fix is finishing the migration to the
        JSON protocol (JsonToolServer / SkylineJsonToolClient), after which this can be dropped
        along with RemoteBase. -->
-  <ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' != 'net472'">
     <PackageReference Include="System.Runtime.Serialization.Formatters" Version="9.0.0" />
+  </ItemGroup>
+
+  <!-- What .NET has in its runtime and .NET Framework does not: System.Web.HttpUtility
+       (DocumentLocation's query strings) and System.Text.Json (the JSON tool client and its
+       source-generated SkylineJsonSerializerContext). -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web" />
+    <PackageReference Include="System.Text.Json" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

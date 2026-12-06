@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -26,6 +27,7 @@ using System.Threading;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using Newtonsoft.Json;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
@@ -75,7 +77,8 @@ namespace pwiz.Skyline.Model.Tools
 
         public ToolDescription(ToolDescription t)
             : this(t.Title, t.Command, t.Arguments, t.InitialDirectory, t.OutputToImmediateWindow, t.ReportTitle, t.ArgsCollectorDllPath, t.ArgsCollectorClassName, t.ToolDirPath, t.Annotations, t.PackageVersion, t.PackageIdentifier, t.PackageName, t.UpdateAvailable )
-        {            
+        {
+            TitleTranslations = t.TitleTranslations;
         }
 
         public ToolDescription(string title, string command, string reportTitle)
@@ -132,6 +135,23 @@ namespace pwiz.Skyline.Model.Tools
         public string PackageIdentifier { get; set; }
         public string PackageName { get; set; }
         public bool UpdateAvailable { get; set; }
+
+        /// <summary>
+        /// Translations of <see cref="Title"/> from an installed tool's tool.json, by culture name.
+        /// The English <see cref="Title"/> stays the tool's key.
+        /// </summary>
+        public Dictionary<string, string> TitleTranslations { get; set; }
+
+        /// <summary>
+        /// The text of the tool's menu item in the current user interface language.
+        /// </summary>
+        public string DisplayTitle
+        {
+            get
+            {
+                return new LocalizedText(Title) { Translations = TitleTranslations }.GetText(CultureInfo.CurrentUICulture);
+            }
+        }
 
         public bool IsWebPage { get { return IsWebPageCommand(Command); } }
 
@@ -257,7 +277,8 @@ namespace pwiz.Skyline.Model.Tools
             package_version,
             package_identifier,
             package_name,
-            update_available
+            update_available,
+            title_translations
         }
         
         private enum EL
@@ -294,6 +315,7 @@ namespace pwiz.Skyline.Model.Tools
             PackageIdentifier = reader.GetAttribute(ATTR.package_identifier) ?? string.Empty;
             PackageName = reader.GetAttribute(ATTR.package_name) ?? string.Empty;
             UpdateAvailable = reader.GetBoolAttribute(ATTR.update_available);
+            TitleTranslations = DeserializeTitleTranslations(reader.GetAttribute(ATTR.title_translations));
             Annotations = new List<AnnotationDef>();
             if (!reader.IsEmptyElement)
             {
@@ -324,7 +346,19 @@ namespace pwiz.Skyline.Model.Tools
             writer.WriteAttributeIfString(ATTR.package_identifier, PackageIdentifier);
             writer.WriteAttributeIfString(ATTR.package_name, PackageName);
             writer.WriteAttribute(ATTR.update_available, UpdateAvailable);
+            // An attribute, not an element, because an older Skyline reading these settings
+            // ignores attributes it does not know but fails on child elements.
+            if (TitleTranslations != null && TitleTranslations.Count > 0)
+                writer.WriteAttribute(ATTR.title_translations, JsonConvert.SerializeObject(TitleTranslations));
             writer.WriteElementList(EL.annotation, Annotations ?? new List<AnnotationDef>());
+        }
+
+        private static Dictionary<string, string> DeserializeTitleTranslations(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return null;
+            var translations = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+            return new Dictionary<string, string>(translations, StringComparer.OrdinalIgnoreCase);
         }
 
 

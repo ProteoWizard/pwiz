@@ -289,6 +289,15 @@ Use this installation, or download DIA-NN {1} from GitHub?</value>
   <data name="UpgradeDlg_UpgradeDlg_No_update_was_found_" xml:space="preserve">
     <value>No update was found.</value>
   </data>
+  <data name="UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_" xml:space="preserve">
+    <value>{0} will close to install the upgrade, then start again.</value>
+  </data>
+  <data name="UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_" xml:space="preserve">
+    <value>Click the Upgrade button to download and install it.</value>
+  </data>
+  <data name="UpgradeDlg_RunsInstaller_Upgrade" xml:space="preserve">
+    <value>&amp;Upgrade</value>
+  </data>
   <data name="ArdiaLoginDlg_Error_interacting_with_web_page" xml:space="preserve">
     <value>Error interacting with web page</value>
   </data>

@@ -20,11 +20,15 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using JetBrains.Annotations;
 using Newtonsoft.Json;
+using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.Tools;
@@ -68,6 +72,9 @@ namespace pwiz.Skyline.ToolsUI
             listBoxTools.DisplayMember = @"Name";
         }
 
+        private ToolStoreItem SelectedTool =>
+            listBoxTools.SelectedIndex >= 0 ? _tools[listBoxTools.SelectedIndex] : null;
+
         private void listBoxTools_SelectedIndexChanged(object sender, EventArgs e)
         {
             UpdateDisplayedTool();
@@ -105,7 +112,7 @@ namespace pwiz.Skyline.ToolsUI
 
             textBoxLanguages.Text = toolStoreItem.Languages;
             textBoxStatus.Text = FormatVersionText(toolStoreItem);
-            textBoxDescription.Text = FormatDescriptionText(toolStoreItem.Description);
+            textBoxDescription.Text = GetDescriptionText(toolStoreItem);
 
             if (toolStoreItem.Installed && toolStoreItem.IsMostRecentVersion)
                 buttonInstallUpdate.Text = ToolsUIResources.ToolStoreDlg_UpdateDisplayedTool_Reinstall;
@@ -113,6 +120,90 @@ namespace pwiz.Skyline.ToolsUI
                 buttonInstallUpdate.Text = ToolsUIResources.ToolStoreDlg_UpdateDisplayedTool_Update;
             else
                 buttonInstallUpdate.Text = ToolsUIResources.ToolStoreDlg_UpdateDisplayedTool_Install;
+            // Installing would fail, with the message the description already shows
+            buttonInstallUpdate.Enabled = toolStoreItem.Manifest?.AppliesTo(ToolInstaller.GetSkylineVersion()) ?? true;
+
+            RequestManifest(toolStoreItem);
+        }
+
+        /// <summary>
+        /// Reads the tool's tool.json from the Tool Store in the background, the first time the tool
+        /// is shown, and shows the tool again with it. The Tool Store server knows nothing of
+        /// tool.json, so this is the only way to see it before installing the tool. A tool without
+        /// one, or a failure to read it, leaves what the server describes.
+        /// </summary>
+        private void RequestManifest(ToolStoreItem toolStoreItem)
+        {
+            if (toolStoreItem.ManifestRequested)
+                return;
+            toolStoreItem.ManifestRequested = true;
+            var toolStoreClient = _toolStoreClient;
+            ActionUtil.RunAsync(() =>
+            {
+                ToolManifest manifest = null;
+                try
+                {
+                    manifest = toolStoreClient.GetToolManifest(toolStoreItem);
+                }
+                catch (Exception exception) when (!ExceptionUtil.IsProgrammingDefect(exception))
+                {
+                    Debug.WriteLine($@"Failed to read the manifest of {toolStoreItem.Name}: {exception.Message}");
+                }
+                ControlUtil.SafeBeginInvoke(this, () =>
+                {
+                    toolStoreItem.Manifest = manifest;
+                    toolStoreItem.ManifestRead = true;
+                    if (manifest != null && ReferenceEquals(SelectedTool, toolStoreItem))
+                        UpdateDisplayedTool();
+                });
+            });
+        }
+
+        private static string GetDescriptionText(ToolStoreItem tool)
+        {
+            var manifest = tool.Manifest;
+            string description = FormatDescriptionText(tool.Description);
+            if (manifest == null)
+                return description;
+
+            var localizedDescription = manifest.Description?.GetText(CultureInfo.CurrentUICulture);
+            if (localizedDescription != null)
+            {
+                // ReSharper disable LocalizableElement
+                description = localizedDescription.Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
+                // ReSharper restore LocalizableElement
+            }
+            var skylineVersionText = GetSkylineVersionText(manifest);
+            if (skylineVersionText == null)
+                return description;
+            return TextUtil.LineSeparate(skylineVersionText, string.Empty, description);
+        }
+
+        /// <summary>
+        /// Which versions of Skyline the tool supports, from its tool.json, or null if it does not say.
+        /// </summary>
+        private static string GetSkylineVersionText(ToolManifest manifest)
+        {
+            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            if (!manifest.AppliesTo(skylineVersion))
+            {
+                return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    manifest.Name?.GetText(CultureInfo.CurrentUICulture), ProgramContext.Name, manifest.MinSkylineVersion, skylineVersion);
+            }
+            var lines = new List<string>();
+            if (manifest.MinSkylineVersion != null)
+            {
+                lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
+                    ProgramContext.Name, manifest.MinSkylineVersion));
+            }
+            var newerMenuItemVersion = manifest.MenuItems.Select(item => item.MinSkylineVersion)
+                .Where(version => version != null && version > skylineVersion).Min();
+            if (newerMenuItemVersion != null)
+            {
+                lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
+                    ProgramContext.Name, newerMenuItemVersion));
+            }
+            return lines.Any() ? TextUtil.LineSeparate(lines) : null;
         }
 
         private static string FormatVersionText(ToolStoreItem tool)
@@ -239,6 +330,12 @@ namespace pwiz.Skyline.ToolsUI
 
         public bool IsIconDownloading => _tools[listBoxTools.SelectedIndex].IconDownloading;
 
+        public bool IsManifestRead => SelectedTool?.ManifestRead ?? false;
+
+        public string DescriptionText => textBoxDescription.Text;
+
+        public bool InstallEnabled => buttonInstallUpdate.Enabled;
+
         #endregion
     }
 
@@ -268,6 +365,13 @@ namespace pwiz.Skyline.ToolsUI
         /// version is the string representation of the version installed
         /// </summary>
         bool IsToolUpdateAvailable(string identifier, Version version);
+
+        /// <summary>
+        /// Reads the tool's tool-inf/tool.json without downloading the whole tool zip. Returns null
+        /// if the tool has none, or the store cannot say where its zip is. Called on a background
+        /// thread, and may throw if the zip cannot be read.
+        /// </summary>
+        ToolManifest GetToolManifest(ToolStoreItem tool);
     }
 
     public class WebToolStoreClient : IToolStoreClient
@@ -343,6 +447,68 @@ namespace pwiz.Skyline.ToolsUI
             using var httpClient = new HttpClientWithProgress(new SilentProgressMonitor());
             return httpClient.DownloadString(TOOL_STORE_URI + GET_TOOLS_URL);
         }
+
+        public ToolManifest GetToolManifest(ToolStoreItem tool)
+        {
+            using var httpClient = new HttpClientWithProgress(new SilentProgressMonitor());
+            var zipUri = GetToolZipWebDavUri(httpClient, tool);
+            if (zipUri == null)
+                return null;
+            return ToolManifest.ReadFromZip(new HttpRangeReader(httpClient, zipUri).GetZipReader());
+        }
+
+        /// <summary>
+        /// The WebDAV address of the tool's zip, which, unlike the download action, answers Range
+        /// requests. Each version of a tool has its own folder on the server, which the Tool Store
+        /// reveals only in the address of the tool's icon, so a tool without an icon gets null. The
+        /// name of the zip comes from a HEAD request to the download action.
+        /// </summary>
+        public static Uri GetToolZipWebDavUri(HttpClientWithProgress httpClient, ToolStoreItem tool)
+        {
+            const string filesPrefix = @"/files/";
+            const string iconSuffix = @"/icon.png";
+            string iconUrl = tool.IconUrl;
+            if (string.IsNullOrEmpty(tool.DownloadUrl) || iconUrl == null ||
+                !iconUrl.StartsWith(filesPrefix) || !iconUrl.EndsWith(iconSuffix))
+            {
+                return null;
+            }
+            string folderPath = iconUrl.Substring(filesPrefix.Length, iconUrl.Length - filesPrefix.Length - iconSuffix.Length);
+
+            // noSaveCookie keeps the request out of the tool's download count
+            var downloadUri = new Uri(TOOL_STORE_URI, tool.DownloadUrl + (tool.DownloadUrl.Contains(@"?") ? @"&" : @"?") + @"noSaveCookie=1");
+            string zipName;
+            using (var request = new HttpRequestMessage(HttpMethod.Head, downloadUri))
+            using (var response = httpClient.SendRequest(request))
+            {
+                if (!response.IsSuccessStatusCode)
+                    return null;
+                zipName = GetContentDispositionFileName(response);
+            }
+            if (string.IsNullOrEmpty(zipName))
+                return null;
+
+            var segments = folderPath.Split('/').Select(Uri.EscapeDataString);
+            string path = @"/_webdav/" + string.Join(@"/", segments) + @"/%40files/" + Uri.EscapeDataString(zipName);
+            return new Uri(TOOL_STORE_URI, path);
+        }
+
+        /// <summary>
+        /// The download action answers with Content-Disposition: filename="Tool.zip", which has no
+        /// disposition type, so HttpClient does not parse it.
+        /// </summary>
+        private static string GetContentDispositionFileName(HttpResponseMessage response)
+        {
+            if (!response.Content.Headers.NonValidated.TryGetValues(@"Content-Disposition", out var values))
+                return null;
+            foreach (var value in values)
+            {
+                var match = Regex.Match(value, @"filename=""([^""]+)""");
+                if (match.Success)
+                    return Path.GetFileName(match.Groups[1].Value);
+            }
+            return null;
+        }
     }
 
     public class ToolStoreItem
@@ -360,6 +526,17 @@ namespace pwiz.Skyline.ToolsUI
         public bool IsMostRecentVersion { get; private set; }
         public string FilePath { get; private set; }
         public string DownloadUrl { get; private set; }
+        public string IconUrl { get; private set; }
+
+        /// <summary>
+        /// The tool's tool.json, once read from the Tool Store, if it has one.
+        /// </summary>
+        public ToolManifest Manifest { get; set; }
+        public bool ManifestRequested { get; set; }
+        /// <summary>
+        /// True once the attempt to read <see cref="Manifest"/> has finished, whether or not it found one.
+        /// </summary>
+        public bool ManifestRead { get; set; }
 
         public bool IconDownloading { get; private set; }
         public Action IconLoadComplete { get; set; }
@@ -379,6 +556,8 @@ namespace pwiz.Skyline.ToolsUI
             IsMostRecentVersion = item.IsMostRecentVersion;
             FilePath = item.FilePath;
             DownloadUrl = item.DownloadUrl;
+            IconUrl = item.IconUrl;
+            Manifest = item.Manifest;
         }
 
         public ToolStoreItem(string name,
@@ -424,6 +603,7 @@ namespace pwiz.Skyline.ToolsUI
             // ReSharper restore LocalizableElement
             Identifier = identifier;
             Languages = languages;
+            IconUrl = iconUrl;
             ToolImage = ToolStoreUtil.DefaultImage;
             if (iconUrl != null)
             {

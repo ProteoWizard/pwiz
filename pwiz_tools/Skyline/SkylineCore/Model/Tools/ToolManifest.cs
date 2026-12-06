@@ -1,0 +1,298 @@
+/*
+ * Original author: Nick Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
+using pwiz.Common.SystemUtil.Zip;
+
+namespace pwiz.Skyline.Model.Tools
+{
+    /// <summary>
+    /// The contents of tool-inf/tool.json, which describes an external tool to the versions of
+    /// Skyline that read it. Older versions read info.properties and the other .properties files in
+    /// tool-inf instead, as does the Tool Store, so a tool with a tool.json still ships those.
+    /// File names are relative to the tool-inf folder, except menu item commands, which are relative
+    /// to the root of the tool zip as in a .properties file.
+    /// </summary>
+    public class ToolManifest
+    {
+        public const string FILE_NAME = "tool.json";
+
+        private static readonly JsonSerializerSettings SERIALIZER_SETTINGS = new JsonSerializerSettings
+        {
+            ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() },
+            Converters = { new VersionConverter() },
+            NullValueHandling = NullValueHandling.Ignore,
+            Formatting = Formatting.Indented
+        };
+
+        /// <summary>
+        /// Reads a tool.json. A tool author's mistake in it, such as a trailing comma or a version
+        /// that is not a version, throws <see cref="InvalidDataException"/>, which callers treat as
+        /// bad data rather than as a defect in Skyline.
+        /// </summary>
+        public static ToolManifest Deserialize(string json)
+        {
+            try
+            {
+                return JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+            }
+            catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
+                                              exception is FormatException || exception is InvalidCastException ||
+                                              exception is OverflowException)
+            {
+                throw new InvalidDataException(exception.Message, exception);
+            }
+        }
+
+        public string Serialize()
+        {
+            return JsonConvert.SerializeObject(this, SERIALIZER_SETTINGS);
+        }
+
+        /// <summary>
+        /// Reads tool-inf/tool.json from a tool zip, or returns null if the tool has none. Reads only
+        /// the zip's directory and that one entry, so the zip need not be downloaded.
+        /// </summary>
+        public static ToolManifest ReadFromZip(PartialZipReader zipReader)
+        {
+            string entryName = ToolInstaller.TOOL_INF + @"/" + FILE_NAME;
+            var entry = zipReader.Entries.FirstOrDefault(e =>
+                string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
+            if (entry == null)
+                return null;
+            return Deserialize(Encoding.UTF8.GetString(zipReader.ReadEntry(entry)));
+        }
+
+        public string Identifier { get; set; }
+        /// <summary>
+        /// The tool's own version, kept as the author wrote it, because info.properties and the Tool
+        /// Store have always taken any text here.
+        /// </summary>
+        public string Version { get; set; }
+        public LocalizedText Name { get; set; }
+        public LocalizedText Description { get; set; }
+        public string Author { get; set; }
+        public string Organization { get; set; }
+        public string Provider { get; set; }
+
+        /// <summary>
+        /// The programming languages the tool is written in, e.g. "C#" or "R".
+        /// </summary>
+        public string Languages { get; set; }
+
+        /// <summary>
+        /// The tool's logo image.
+        /// </summary>
+        public string Icon { get; set; }
+
+        /// <summary>
+        /// The oldest version of Skyline that can install the tool at all. A version of Skyline that
+        /// reads tool.json but is older than this refuses the installation.
+        /// </summary>
+        public Version MinSkylineVersion { get; set; }
+
+        /// <summary>
+        /// Report definition files (.skyr, or .sky documents whose reports are used).
+        /// </summary>
+        public List<string> ReportFiles { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Skyline documents (.sky) whose annotation definitions the tool adds to Skyline.
+        /// </summary>
+        public List<string> AnnotationFiles { get; set; } = new List<string>();
+
+        public List<ToolManifestProgram> Programs { get; set; } = new List<ToolManifestProgram>();
+        public List<ToolManifestMenuItem> MenuItems { get; set; } = new List<ToolManifestMenuItem>();
+
+        public bool AppliesTo(Version skylineVersion)
+        {
+            return MinSkylineVersion == null || MinSkylineVersion <= skylineVersion;
+        }
+    }
+
+    /// <summary>
+    /// One item that installing a tool adds to the Tools menu.
+    /// </summary>
+    public class ToolManifestMenuItem
+    {
+        /// <summary>
+        /// The menu text. A backslash separates the names of submenus.
+        /// </summary>
+        public LocalizedText Title { get; set; }
+        public string Command { get; set; }
+        public string Arguments { get; set; }
+        public string InitialDirectory { get; set; }
+        public bool OutputToImmediateWindow { get; set; }
+        public string InputReport { get; set; }
+        public string ArgsCollectorDll { get; set; }
+        public string ArgsCollectorType { get; set; }
+
+        /// <summary>
+        /// Names of the annotations the tool's input report uses.
+        /// </summary>
+        public List<string> Annotations { get; set; } = new List<string>();
+
+        /// <summary>
+        /// The first version of Skyline that installs this item.
+        /// </summary>
+        public Version MinSkylineVersion { get; set; }
+
+        /// <summary>
+        /// The first version of Skyline that does not install this item, so that a different item,
+        /// starting at this version, can replace it.
+        /// </summary>
+        public Version BeforeSkylineVersion { get; set; }
+
+        public bool AppliesTo(Version skylineVersion)
+        {
+            return (MinSkylineVersion == null || MinSkylineVersion <= skylineVersion) &&
+                   (BeforeSkylineVersion == null || skylineVersion < BeforeSkylineVersion);
+        }
+    }
+
+    /// <summary>
+    /// A program, such as R, that a menu item's command runs through a $(ProgramPath(Name,Version))
+    /// macro, and the packages the tool needs installed in it.
+    /// </summary>
+    public class ToolManifestProgram
+    {
+        public string Name { get; set; }
+        public string Version { get; set; }
+        public List<ToolPackage> Packages { get; set; } = new List<ToolPackage>();
+
+        /// <summary>
+        /// The script that installs the packages. Defaults to InstallPackages.r for R.
+        /// </summary>
+        public string InstallScript { get; set; }
+    }
+
+    /// <summary>
+    /// Text shown to the user, in English and optionally other languages. In JSON it is either a
+    /// string, or an object from language names (such as "ja" or "zh-CHS") to text, which must
+    /// include "en".
+    /// </summary>
+    [JsonConverter(typeof(LocalizedTextJsonConverter))]
+    public class LocalizedText
+    {
+        public const string DEFAULT_LANGUAGE = "en";
+
+        public LocalizedText()
+        {
+            Translations = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public LocalizedText(string text) : this()
+        {
+            Text = text;
+        }
+
+        /// <summary>
+        /// The English text, used for any language without a translation.
+        /// </summary>
+        public string Text { get; set; }
+
+        /// <summary>
+        /// Text in languages other than English, by culture name.
+        /// </summary>
+        public Dictionary<string, string> Translations { get; set; }
+
+        /// <summary>
+        /// The text for a culture, trying the culture and then its parents (e.g. "zh-CHS" then
+        /// "zh-Hans" then "zh") before falling back to English.
+        /// </summary>
+        public string GetText(CultureInfo culture)
+        {
+            if (Translations != null)
+            {
+                for (var c = culture; c != null && !Equals(c, CultureInfo.InvariantCulture); c = c.Parent)
+                {
+                    if (Translations.TryGetValue(c.Name, out var translation))
+                        return translation;
+                }
+            }
+            return Text;
+        }
+
+        public override string ToString()
+        {
+            return Text;
+        }
+    }
+
+    public class LocalizedTextJsonConverter : JsonConverter<LocalizedText>
+    {
+        public override LocalizedText ReadJson(JsonReader reader, Type objectType, LocalizedText existingValue,
+            bool hasExistingValue, JsonSerializer serializer)
+        {
+            var token = JToken.Load(reader);
+            if (token.Type == JTokenType.Null)
+                return null;
+            if (token.Type == JTokenType.String)
+                return new LocalizedText((string) token);
+            if (token.Type != JTokenType.Object)
+            {
+                throw new JsonSerializationException(
+                    $@"Expected a string or an object of languages to text at {token.Path}");
+            }
+
+            var localizedText = new LocalizedText();
+            foreach (var property in ((JObject) token).Properties())
+            {
+                if (string.Equals(property.Name, LocalizedText.DEFAULT_LANGUAGE, StringComparison.OrdinalIgnoreCase))
+                    localizedText.Text = (string) property.Value;
+                else
+                    localizedText.Translations[property.Name] = (string) property.Value;
+            }
+            if (localizedText.Text == null)
+            {
+                throw new JsonSerializationException(
+                    $@"Missing ""{LocalizedText.DEFAULT_LANGUAGE}"" text at {token.Path}");
+            }
+            return localizedText;
+        }
+
+        public override void WriteJson(JsonWriter writer, LocalizedText value, JsonSerializer serializer)
+        {
+            if (value.Translations == null || !value.Translations.Any())
+            {
+                writer.WriteValue(value.Text);
+                return;
+            }
+            writer.WriteStartObject();
+            writer.WritePropertyName(LocalizedText.DEFAULT_LANGUAGE);
+            writer.WriteValue(value.Text);
+            foreach (var translation in value.Translations)
+            {
+                writer.WritePropertyName(translation.Key);
+                writer.WriteValue(translation.Value);
+            }
+            writer.WriteEndObject();
+        }
+    }
+}

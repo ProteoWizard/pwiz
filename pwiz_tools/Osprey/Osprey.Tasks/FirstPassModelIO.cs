@@ -124,6 +124,12 @@ namespace pwiz.Osprey.Tasks
             [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
             public double? ProteinBestFloor { get; set; }
 
+            /// <summary>A run's own model under <c>--protein-boost bonus</c>: the calibrated score at or
+            /// above which a row gains its protein bonus. The bonuses of the
+            /// run's rows are the protein column of its stub scores parquet.</summary>
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public double? ProteinBonusThreshold { get; set; }
+
             /// <summary>A run's own model only, when its safeguard scored the run with its best
             /// single feature in place of the model (<see cref="RunFirstPassModel.FallbackFeature"/>):
             /// that feature's index in the FDR feature vector. Omitted for a run its model scores.</summary>
@@ -162,6 +168,8 @@ namespace pwiz.Osprey.Tasks
             dto.CalibrationDenominator = runModel.CalibrationDenominator;
             if (runModel.ScoresProteinBest)
                 dto.ProteinBestFloor = runModel.ProteinBestFloor;
+            if (runModel.ScoresProteinBonus)
+                dto.ProteinBonusThreshold = runModel.ProteinBonusThreshold;
             if (runModel.UsesFallbackFeature)
             {
                 dto.FallbackFeature = runModel.FallbackFeature;
@@ -195,8 +203,12 @@ namespace pwiz.Osprey.Tasks
                     return null;
                 }
             }
-            return new RunFirstPassModel(model, dto.CalibrationThreshold.Value, dto.CalibrationDenominator.Value,
+            var runModel = new RunFirstPassModel(model, dto.CalibrationThreshold.Value, dto.CalibrationDenominator.Value,
                 null, dto.ProteinBestFloor ?? 0.0, fallbackFeature);
+            // The bonuses themselves are the stub parquet's protein column, which the scorer reads.
+            return dto.ProteinBonusThreshold.HasValue
+                ? runModel.WithProteinBonus(null, dto.ProteinBonusThreshold.Value)
+                : runModel;
         }
 
         /// <summary>The serializable form of <paramref name="model"/>, or null when there is nothing
