@@ -1,0 +1,48 @@
+<Project>
+
+  <!--
+    Writes a .NET executable (apphost) again so that it looks for its runtime in a folder
+    relative to itself, for PrivateDotNetRuntime.ps1.
+
+    A built executable looks for a machine-wide runtime. The SDK writes one that looks beside
+    itself (AppHostDotNetSearch=AppRelative) only when publishing, and the installers package
+    build output, so this runs the SDK's own CreateAppHost task, the one its publish target
+    runs, on an executable that is already built. Running it through MSBuild, not by loading
+    the SDK's HostModel assembly into PowerShell, keeps it independent of which .NET the
+    PowerShell running the installer build is itself on.
+
+      dotnet msbuild RewriteAppHost.proj -t:RewriteAppHost
+          -p:AppHostTemplate=<apphost.exe from the apphost pack>
+          -p:AppHostDestination=<executable to write>
+          -p:AppAssembly=<the application's .dll, whose icon and version resources are copied>
+          -p:AppRelativeDotNet=<runtime folder, relative to the executable>
+          -p:WindowsGui=<true for a Windows GUI program>
+
+    Not a project of the repository: it builds nothing and takes none of its settings.
+  -->
+  <PropertyGroup>
+    <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+  <Target Name="RewriteAppHost">
+    <Error Condition="'$(AppHostTemplate)' == '' or '$(AppHostDestination)' == '' or '$(AppAssembly)' == '' or '$(AppRelativeDotNet)' == ''"
+           Text="AppHostTemplate, AppHostDestination, AppAssembly and AppRelativeDotNet are all required." />
+    <CreateAppHost AppHostSourcePath="$(AppHostTemplate)"
+                   AppHostDestinationPath="$(AppHostDestination)"
+                   AppBinaryName="$([System.IO.Path]::GetFileName('$(AppAssembly)'))"
+                   IntermediateAssembly="$(AppAssembly)"
+                   WindowsGraphicalUserInterface="$(WindowsGui)"
+                   Retries="3"
+                   RetryDelayMilliseconds="500"
+                   EnableMacOSCodeSign="false"
+                   DisableCetCompat="false"
+                   DotNetSearchLocations="AppRelative"
+                   AppRelativeDotNet="$(AppRelativeDotNet)" />
+  </Target>
+
+</Project>
