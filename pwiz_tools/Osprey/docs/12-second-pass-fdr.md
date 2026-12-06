@@ -55,13 +55,14 @@ than after Stage 1-5. The name stays in the validity keys (`;pass2=transfer`), s
 written under a removed mode never reads as this one's.
 
 A user chooses how detections are boosted by their protein's other detections,
-`--protein-boost best|off`: `best` trains the first pass with the protein-best column and
-`off` trains without it, and both carry the first pass's q-values through the transfer.
-`best` is the default at both resolutions.
+`--protein-boost best|bonus|off`: `best` trains the first pass with the protein-best column,
+`bonus` trains without it and adds a protein bonus to each run's calibrated scores after the
+model ([07](07-fdr-control.md) step 3k), and `off` boosts nothing; all three carry the first
+pass's q-values through the transfer. `best` is the default at both resolutions.
 
 | Mode | Retrain? | Null population | Level |
 |------|----------|-----------------|-------|
-| `transfer` (`--protein-boost best` or `off`) | no | none: pass-1 experiment q kept; moved and gap-filled peaks mapped through the pass-1 score-to-q table (first-pass calibration) | precursor + peptide |
+| `transfer` (`--protein-boost best`, `bonus` or `off`) | no | none: pass-1 experiment q kept; moved and gap-filled peaks mapped through the pass-1 score-to-q table (first-pass calibration) | precursor + peptide |
 
 ### `transfer` - first-pass calibration
 
@@ -236,6 +237,17 @@ first pass left alone therefore scores bit for bit as it did, and the transfer c
 The floor for such a row is conservative: the first pass would have read the peptide's sibling value had
 it scored the precursor in that run. The column file is a declared `FirstPassFDR` output and a
 `PerFileRescoring` input; a missing one, or one stamped by another first pass, stops the run.
+
+### The protein bonus (`--protein-boost bonus`)
+
+The bonus is not a model feature, so the frozen model is the protein-blind one, but a rescored row
+must gain the bonus its peptide had in the first pass, or an unmoved row would no longer score as it
+did. The bonus is a function of the run's first-pass evidence set, which pass 2 cannot rebuild, so
+`PerFileScoring` writes each row's bonus (before the threshold gate) into the stub's `protein_best`
+column and the run's threshold into its model file (`ProteinBonusThreshold`). `RunModelScorer` scores a
+row with the frozen model, calibrates it, and applies the same `ProteinBonus.Add(score, bonus,
+threshold)` as the first pass, so an unmoved row is the same bits and the transfer classifies it
+unchanged. An entry the run had no first-pass row for gains no bonus.
 
 ## Inputs from the first pass
 

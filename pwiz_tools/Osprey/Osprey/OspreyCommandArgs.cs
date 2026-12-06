@@ -465,9 +465,11 @@ namespace pwiz.Osprey
         // How a detection is boosted by its protein's other detections: best (the protein-best training
         // column, issue #4580, with the transfer second pass) by default at both resolutions
         // (ResolutionDefaults), though a configuration that never learns its resolution keeps the
-        // legacy off, so it declares no single default;
-        // the developer switch that shapes the column stays an environment variable
-        // (OSPREY_PROTEIN_BEST_SHUFFLE). A block body, so the handler is an Action: a value-returning
+        // legacy off, so it declares no single default; bonus is the post-classifier boost
+        // (ProteinBonus). The developer switches that shape either stay environment variables
+        // (OSPREY_PROTEIN_BEST_SHUFFLE, OSPREY_PROTEIN_BONUS_WEIGHT, OSPREY_PROTEIN_BONUS_SET_Q); how strongly
+        // bonus boosts is ARG_PROTEIN_BONUS, a bounded 1-10 scale rather than the weight itself.
+        // A block body, so the handler is an Action: a value-returning
         // lambda would bind to the Func overload, whose false ends the parse.
         public static readonly OspreyArgument ARG_PROTEIN_BOOST = new OspreyArgument(OspreyArgNames.PROTEIN_BOOST,
             Enum.GetNames(typeof(ProteinBoost)),
@@ -480,7 +482,39 @@ namespace pwiz.Osprey
                 Scope = OspreyPropertyScope.search,
                 DescriptionArgs = () => new object[]
                 {
-                    ProteinBoost.best, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
+                    ProteinBoost.best, ProteinBoost.bonus, ProteinBoost.off, RESOLUTION_HRAM, RESOLUTION_UNIT
+                }
+            };
+
+        // How strongly --protein-boost bonus boosts: 1-10, mapped linearly onto the bonus weight
+        // (OspreyConfig.PROTEIN_BONUS_WEIGHT_PER_LEVEL per step), so a user stays inside the range
+        // the weight was measured over. Given alone, it implies --protein-boost bonus; given with an
+        // explicit --protein-boost best or off, the run refuses at startup
+        // (OspreyEnvironment.ValidateProteinBonusSettings), not here: the order of the two is free.
+        public static readonly OspreyArgument ARG_PROTEIN_BONUS = new OspreyArgument(OspreyArgNames.PROTEIN_BONUS,
+            () => string.Format(@"<{0}-{1}>", OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, OspreyConfig.PROTEIN_BONUS_MAX_LEVEL),
+            (c, p) =>
+            {
+                int level = ParseInt(p);
+                if (level < OspreyConfig.PROTEIN_BONUS_MIN_LEVEL || level > OspreyConfig.PROTEIN_BONUS_MAX_LEVEL)
+                {
+                    // An ArgumentException, like ParseInt's, so Program reports it as a usage error.
+                    throw new ArgumentException(ArgUsage.Provider.ValueOutOfRangeIntMessage(p.Match.ArgumentText, level,
+                        OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, OspreyConfig.PROTEIN_BONUS_MAX_LEVEL));
+                }
+                c._config.ProteinBonusLevel = level;
+                c._config.ProteinBonusLevelGiven = true;
+                if (!c._config.ProteinBoostGiven)
+                    c._config.ProteinBoost = ProteinBoost.bonus;
+            })
+            {
+                Scope = OspreyPropertyScope.search, PropertyType = ArgumentPropertyType.integer,
+                DefaultValue = Default(() => new OspreyConfig().ProteinBonusLevel),
+                MinValue = OspreyConfig.PROTEIN_BONUS_MIN_LEVEL, MaxValue = OspreyConfig.PROTEIN_BONUS_MAX_LEVEL,
+                DescriptionArgs = () => new object[]
+                {
+                    ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.bonus, OspreyConfig.PROTEIN_BONUS_MIN_LEVEL,
+                    OspreyConfig.PROTEIN_BONUS_MAX_LEVEL, OspreyConfig.PROTEIN_BONUS_DEFAULT_LEVEL, ProteinBoost.best
                 }
             };
 
@@ -518,7 +552,7 @@ namespace pwiz.Osprey
         private static readonly ArgumentGroup<OspreyCommandArgs> GROUP_FDR =
             new ArgumentGroup<OspreyCommandArgs>(() => OspreyResources.OspreyCommandArgs_Group_FDR_Protein_Inference, true,
                 ARG_RUN_FDR, ARG_EXPERIMENT_FDR, ARG_RECONCILIATION_COMPACTION_FDR, ARG_PROTEIN_FDR, ARG_FDR_LEVEL, ARG_SHARED_PEPTIDES,
-                ARG_PROTEIN_BOOST, ARG_FEATURE_SET, ARG_FDRBENCH, ARG_FDRBENCH_PER_RUN, ARG_FDRBENCH_PASS);
+                ARG_PROTEIN_BOOST, ARG_PROTEIN_BONUS, ARG_FEATURE_SET, ARG_FDRBENCH, ARG_FDRBENCH_PER_RUN, ARG_FDRBENCH_PASS);
 
         // --- Decoys -----------------------------------------------------------------------
         public static readonly OspreyArgument ARG_DECOYS_IN_LIBRARY = new OspreyArgument(OspreyArgNames.DECOYS_IN_LIBRARY,

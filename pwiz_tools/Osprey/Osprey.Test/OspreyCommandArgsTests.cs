@@ -218,7 +218,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(FdrLevel.Precursor, Parse(OspreyCommandArgs.ARG_FDR_LEVEL, @"bogus").FdrLevel);     // warn -> default unchanged
             Assert.AreEqual(SharedPeptideMode.Razor, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES + @"razor").SharedPeptides);
             Assert.AreEqual(SharedPeptideMode.All, Parse(OspreyCommandArgs.ARG_SHARED_PEPTIDES, @"bogus").SharedPeptides); // warn -> default
-            // --protein-boost: best and off are its values. Absent, the resolution chooses (best
+            // --protein-boost: best, bonus and off are its values. Absent, the resolution chooses (best
             // at both resolutions), so it declares no single default and is the legacy off until
             // a resolution is applied; given, it stands whatever the resolution. The classifier
             // follows the resolution the same way when OSPREY_FDR_MODEL is unset.
@@ -230,6 +230,7 @@ namespace pwiz.Osprey.Test
             Assert.AreEqual(ProteinBoost.best, Parse(hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.best, Parse(unitArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", hramArg).ProteinBoost);
             Assert.AreEqual(ProteinBoost.off, Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", unitArg).ProteinBoost);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(hramArg), null).FdrClassifier);
             Assert.AreEqual(FdrClassifier.Gbdt, OspreyCommandArgs.ParseArgs(ArgTokens.Split(unitArg), null).FdrClassifier);
@@ -253,6 +254,35 @@ namespace pwiz.Osprey.Test
             // The removed protein-compact second pass took its value with it.
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + @"compact");
             Assert.ThrowsException<ValueInvalidException>(() => OspreyCommandArgs.ARG_PROTEIN_BOOST + OspreyArgNames.VALUE_ON);
+            // --protein-bonus: how strongly bonus boosts, 1-10, default 6 (weight 0.005 per step); the
+            // bounds are the measured range, so a value outside them is a usage error, not a clamp.
+            Assert.AreEqual(OspreyConfig.PROTEIN_BONUS_DEFAULT_LEVEL, io.ProteinBonusLevel);
+            Assert.IsFalse(io.ProteinBonusLevelGiven);
+            var bonus8 = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"bonus", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8);
+            Assert.AreEqual(8, bonus8.ProteinBonusLevel);
+            Assert.IsTrue(bonus8.ProteinBonusLevelGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonus8));
+            // Given alone, --protein-bonus implies bonus, which the resolution's default does not replace;
+            // an explicit --protein-boost stands in either order, and Program refuses best or off at startup.
+            var bonusAlone = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            Assert.AreEqual(ProteinBoost.bonus, bonusAlone.ProteinBoost);
+            Assert.IsFalse(bonusAlone.ProteinBoostGiven);
+            Assert.AreEqual(0.04, OspreyEnvironment.ProteinBonusWeight(bonusAlone));
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, unitArg).ProteinBoost);
+            Assert.AreEqual(ProteinBoost.bonus, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8).ProteinBoost);
+            var bestThenBonus = Parse(OspreyCommandArgs.ARG_PROTEIN_BOOST + @"best", OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, hramArg);
+            var bonusThenOff = Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 8, OspreyCommandArgs.ARG_PROTEIN_BOOST + @"off", hramArg);
+            Assert.AreEqual(ProteinBoost.best, bestThenBonus.ProteinBoost);
+            Assert.AreEqual(ProteinBoost.off, bonusThenOff.ProteinBoost);
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bestThenBonus),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.best.ToString()));
+            StringAssert.Contains(OspreyEnvironment.ValidateProteinBonusSettings(bonusThenOff),
+                OspreyArgNames.Text(OspreyArgNames.PROTEIN_BOOST, ProteinBoost.off.ToString()));
+            Assert.IsNull(OspreyEnvironment.ValidateProteinBonusSettings(bonusAlone));
+            Assert.AreEqual(1, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 1).ProteinBonusLevel);
+            Assert.AreEqual(10, Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS + 10).ProteinBonusLevel);
+            foreach (string bad in new[] { @"0", @"11", @"0.03", @"high" })
+                Assert.ThrowsException<ArgumentException>(() => Parse(OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, bad), bad);
 
             // FDRBench: --fdrbench records the path, --fdrbench-per-run is a flat flag,
             // --fdrbench-pass selects the pass(es) as a bitmask (default 2; 1, 2, or both;
