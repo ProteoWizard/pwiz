@@ -1,0 +1,26 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dock="using:Dock.Avalonia.Themes.Fluent"
+             x:Class="pwiz.SkylineAvalonia.App"
+             x:ClassModifier="internal"
+             RequestedThemeVariant="Light">
+  <Application.Styles>
+    <FluentTheme DensityStyle="Compact" />
+    <dock:DockFluentTheme />
+
+    <!-- Closer to a Windows desktop app than Fluent's defaults: 12 pt text and a tight tree. -->
+    <Style Selector="Window">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Menu > MenuItem">
+      <Setter Property="Padding" Value="7,3" />
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TreeViewItem">
+      <Setter Property="MinHeight" Value="18" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+  </Application.Styles>
+</Application>

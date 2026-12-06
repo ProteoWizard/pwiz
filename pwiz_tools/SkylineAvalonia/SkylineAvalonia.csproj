@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Proof of concept: Skyline's window in Avalonia, on SkylineCore alone, so it runs on Windows
+       and Linux. It opens a .sky file and shows its targets in the tree Skyline shows them in. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineAvalonia</RootNamespace>
+    <AssemblyName>SkylineAvalonia</AssemblyName>
+    <ApplicationIcon>..\Skyline\Resources\Skyline_Release.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NU1605;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Dock.Avalonia" Version="12.2.0" />
+    <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Dock.Model.Avalonia" Version="12.2.0" />
+  </ItemGroup>
+
+  <!-- The tree's icons are Skyline's own, read from where Skyline keeps them. -->
+  <ItemGroup>
+    <AvaloniaResource Include="..\Skyline\Resources\Skyline_Release.ico" Link="Resources\Skyline_Release.ico" />
+    <AvaloniaResource Include="..\Skyline\Resources\Protein.bmp;..\Skyline\Resources\ProteinDecoy.bmp;..\Skyline\Resources\PeptideList.bmp;..\Skyline\Resources\MoleculeList.bmp;..\Skyline\Resources\Peptide.bmp;..\Skyline\Resources\PeptideLib.bmp;..\Skyline\Resources\PeptideDecoy.bmp;..\Skyline\Resources\Molecule.bmp;..\Skyline\Resources\TransitionGroup.bmp;..\Skyline\Resources\TransitionGroupLib.bmp;..\Skyline\Resources\TransitionGroupDecoy.bmp;..\Skyline\Resources\Fragment.bmp;..\Skyline\Resources\FragmentLib.bmp;..\Skyline\Resources\FragmentDecoy.bmp"
+                       Link="Resources\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Dock's top-level "Dock" namespace hides Avalonia's DockPanel enum of the same name. -->
+  <ItemGroup>
+    <Using Include="Avalonia.Controls.Dock" Alias="PanelDock" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Skyline\SkylineCore\SkylineCore.csproj" />
+  </ItemGroup>
+
+</Project>
