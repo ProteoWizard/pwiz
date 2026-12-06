@@ -23,6 +23,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -32,7 +33,8 @@ namespace SkylineAiConnector
     /// Detects chat app installations and registers/unregisters the Skyline
     /// MCP server in each app's configuration.
     /// - Claude Desktop: direct JSON edit of claude_desktop_config.json
-    /// - Claude Code: delegates to the `claude` CLI for user-scope registration
+    /// - Claude Code (the CLI and the Code tab in Claude Desktop): user scope in ~/.claude.json,
+    ///   through the `claude` CLI when it is on PATH, else a direct JSON edit
     /// - Gemini CLI: direct JSON edit of ~/.gemini/settings.json
     /// - VS Code (Copilot): direct JSON edit of %APPDATA%/Code/User/mcp.json
     /// - Cursor: direct JSON edit of ~/.cursor/mcp.json
@@ -165,13 +167,14 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// True if the claude CLI that registration runs is installed. ~/.claude.json alone is not
-        /// enough: the Code tab in Claude Desktop creates it too, using an embedded copy that is not
-        /// on PATH, and that tab already sees the servers registered with Claude Desktop.
+        /// True if Claude Code runs for this user: the claude command line program, or the Code tab
+        /// in Claude Desktop, which runs Claude Code without putting claude on PATH. Both create
+        /// ~/.claude.json and read the MCP servers registered in it, and neither reads the ones in
+        /// claude_desktop_config.json, which only Claude Desktop's chat uses.
         /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath) && IsOnPath(CLAUDE_CLI_EXE);
+            return File.Exists(ClaudeCodeConfigPath);
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -181,18 +184,31 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Register using the Claude CLI with user scope.
+        /// Registers the server with user scope. Through the claude command when it is on PATH,
+        /// since Claude Code rewrites ~/.claude.json while it runs and the command changes the file
+        /// the way Claude Code does; otherwise, as with only Claude Desktop installed, by adding the
+        /// entry the command would write.
         /// </summary>
         public static void AddToClaudeCode()
         {
-            string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
-            // Quoted so a user profile path with a space stays one argument
-            RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- ""{exePath}""");
+            if (IsOnPath(CLAUDE_CLI_EXE))
+            {
+                string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
+                // Quoted so a user profile path with a space stays one argument
+                RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
+                return;
+            }
+            AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
         }
 
         public static void RemoveFromClaudeCode()
         {
-            RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
+            if (IsOnPath(CLAUDE_CLI_EXE))
+            {
+                RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
+                return;
+            }
+            RemoveFromJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, false);
         }
 
         // -- Gemini CLI --
@@ -294,7 +310,7 @@ namespace SkylineAiConnector
         public static void AddToVSCode()
         {
             // VS Code requires "type": "stdio" in the server entry
-            AddToJsonConfig(VSCodeConfigPath, SERVERS_KEY, BuildVSCodeServerEntry());
+            AddToJsonConfig(VSCodeConfigPath, SERVERS_KEY, BuildStdioServerEntry());
         }
 
         public static void RemoveFromVSCode()
@@ -444,8 +460,7 @@ namespace SkylineAiConnector
             {
                 try
                 {
-                    foreach (string exePath in Directory.EnumerateFiles(package, "codex.exe",
-                                 new EnumerationOptions { RecurseSubdirectories = true }))
+                    foreach (string exePath in Directory.EnumerateFiles(package, "codex.exe", SearchOption.AllDirectories))
                     {
                         if (exePath.IndexOf(targetTriple, StringComparison.OrdinalIgnoreCase) >= 0)
                             return exePath;
@@ -454,6 +469,10 @@ namespace SkylineAiConnector
                 catch (IOException)
                 {
                     // Dangling junction left by npm link, or similar
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Unlike EnumerationOptions on .NET Core, .NET Framework does not skip inaccessible folders
                 }
             }
             return null;
@@ -507,10 +526,10 @@ namespace SkylineAiConnector
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 // Registration is user-wide; do not pick up a project-specific Codex configuration.
-                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                // .NET Framework has no ProcessStartInfo.ArgumentList
+                Arguments = string.Join(" ", arguments.Select(QuoteArgument))
             };
-            foreach (string argument in arguments)
-                startInfo.ArgumentList.Add(argument);
             using var process = Process.Start(startInfo);
             if (process == null)
                 throw new InvalidOperationException("Failed to start Codex CLI.");
@@ -530,31 +549,58 @@ namespace SkylineAiConnector
             }
         }
 
+        /// <summary>
+        /// Quote one command-line argument the way CommandLineToArgvW parses it back, as
+        /// ProcessStartInfo.ArgumentList does on .NET Core: backslashes are literal except
+        /// before a quote, where each must be doubled.
+        /// </summary>
+        private static string QuoteArgument(string argument)
+        {
+            if (argument.Length > 0 && argument.IndexOfAny(new[] { ' ', '\t', '"' }) < 0)
+                return argument;
+            var sb = new StringBuilder("\"");
+            int backslashes = 0;
+            foreach (char c in argument)
+            {
+                if (c == '\\')
+                {
+                    backslashes++;
+                    continue;
+                }
+                sb.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes);
+                sb.Append(c);
+                backslashes = 0;
+            }
+            sb.Append('\\', backslashes * 2);
+            return sb.Append('"').ToString();
+        }
+
         // -- Shared JSON config helpers --
 
         /// <summary>
         /// Add/update the skyline MCP server entry in a JSON config file.
         /// Creates the file and parent directory if they don't exist.
         /// </summary>
-        private static void AddToJsonConfig(string configPath, string serversKey, JsonObject serverEntry)
+        private static void AddToJsonConfig(string configPath, string serversKey, JsonObject serverEntry,
+            bool replaceUnreadable = true)
         {
             EditJsonFile(configPath, root =>
             {
                 var servers = EnsureObject(root, serversKey);
                 servers[MCP_SERVER_NAME] = serverEntry;
-            });
+            }, replaceUnreadable);
         }
 
         /// <summary>
         /// Remove the skyline MCP server entry from a JSON config file.
         /// </summary>
-        private static void RemoveFromJsonConfig(string configPath, string serversKey)
+        private static void RemoveFromJsonConfig(string configPath, string serversKey, bool replaceUnreadable = true)
         {
             EditJsonFile(configPath, root =>
             {
                 var servers = root[serversKey]?.AsObject();
                 servers?.Remove(MCP_SERVER_NAME);
-            });
+            }, replaceUnreadable);
         }
 
         /// <summary>
@@ -581,9 +627,9 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// VS Code server entry — requires "type": "stdio".
+        /// Server entry with "type": "stdio", which VS Code requires and the claude command writes.
         /// </summary>
-        private static JsonObject BuildVSCodeServerEntry()
+        private static JsonObject BuildStdioServerEntry()
         {
             string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
             return new JsonObject
@@ -652,7 +698,12 @@ namespace SkylineAiConnector
             }
         }
 
-        private static void EditJsonFile(string configPath, Action<JsonObject> edit)
+        /// <param name="configPath">The JSON file to edit, created if missing.</param>
+        /// <param name="edit">The change to make to the file's root object.</param>
+        /// <param name="replaceUnreadable">Whether a file that is not a JSON object is backed up and
+        /// replaced. False for a file that holds much more than MCP servers, such as ~/.claude.json,
+        /// which holds all of Claude Code's state; then nothing is written and the failure is thrown.</param>
+        private static void EditJsonFile(string configPath, Action<JsonObject> edit, bool replaceUnreadable = true)
         {
             JsonObject root = null;
             if (File.Exists(configPath))
@@ -666,14 +717,14 @@ namespace SkylineAiConnector
                         // say) is as unusable to us as a malformed one, and AsObject() throws for it.
                         root = JsonNode.Parse(json) as JsonObject;
                         if (root == null)
-                            TryBackupFile(configPath); // Replaced below -- keep whatever was there.
+                            BackupUnreadableFile(configPath, replaceUnreadable); // Replaced below -- keep whatever was there.
                     }
                 }
                 catch (JsonException)
                 {
                     // The existing config is malformed. Back it up before we overwrite it with a fresh
                     // config below, so the user can recover whatever was there if it mattered.
-                    TryBackupFile(configPath);
+                    BackupUnreadableFile(configPath, replaceUnreadable);
                 }
                 // Any other failure -- most likely the file being locked by the chat app that owns it --
                 // means we do not know what is in the config, only that something is. Overwriting it here
@@ -693,6 +744,13 @@ namespace SkylineAiConnector
             if (directory != null)
                 Directory.CreateDirectory(directory);
             File.WriteAllText(configPath, root.ToJsonString(WRITE_OPTIONS));
+        }
+
+        private static void BackupUnreadableFile(string filePath, bool replaceUnreadable)
+        {
+            if (!replaceUnreadable)
+                throw new InvalidOperationException(filePath + " could not be read as JSON, so it was left unchanged.");
+            TryBackupFile(filePath);
         }
 
         // Makes a best-effort copy of a file alongside the original (".bak") before it is overwritten.

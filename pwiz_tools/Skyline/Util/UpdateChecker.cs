@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
@@ -33,11 +34,13 @@ namespace pwiz.Skyline.Util
     /// one comes from. In it, named by the ProductName the installer gave this installation
     /// (Skyline or Skyline-daily unless the build said otherwise), are the manifest the
     /// installer build writes, ProductName.json holding <code>{ "version": "26.1.1.260" }</code>,
-    /// and each version's installer, ProductName-Setup-version.exe.
+    /// and each version's installers: ProductName-Setup-version.exe, which carries its own .NET
+    /// runtime, and ProductName-NoNetRuntime-Setup-version.exe, which needs one installed.
     /// </summary>
     public class UpdateChecker
     {
         public const string MANIFEST_EXTENSION = ".json";
+        public const string NO_NET_RUNTIME_INFIX = "-NoNetRuntime";
         public const string INSTALLER_INFIX = "-Setup-";
         public const string INSTALLER_EXTENSION = ".exe";
         public const string VERSION_PROPERTY = "version";
@@ -54,9 +57,13 @@ namespace pwiz.Skyline.Util
             // Only a Skyline that the installer put where it runs from is offered the published
             // one; a build output or a copied folder has no installation to upgrade.
             string exeFolder = Path.GetDirectoryName(assembly.Location);
-            Enabled = currentVersion != null && new RegisteredInstallations(channel).IsInstallationFolder(exeFolder);
+            var registeredInstallations = new RegisteredInstallations(channel);
+            Enabled = currentVersion != null && registeredInstallations.IsInstallationFolder(exeFolder);
+            CurrentUserInstallation = Enabled && registeredInstallations.IsCurrentUserInstallationFolder(exeFolder);
+            RunsInstaller = Enabled && PortableSettingsProvider.IsFolderOwner(exeFolder);
             InstallUrl = Settings.Default.InstallUrl;
             ProductName = string.IsNullOrEmpty(Settings.Default.ProductName) ? channel : Settings.Default.ProductName;
+            NoNetRuntime = new PrivateDotNetRuntime().Folder == null;
         }
 
         /// <summary>
@@ -73,14 +80,41 @@ namespace pwiz.Skyline.Util
 
         public string ProductName { get; set; }
 
+        /// <summary>
+        /// Whether this installation runs on a .NET runtime installed on the machine, and so is
+        /// offered the installer without one, keeping the kind of installation the user chose.
+        /// </summary>
+        public bool NoNetRuntime { get; set; }
+
+        /// <summary>
+        /// Whether an update downloads and runs the installer, rather than opening the download in
+        /// the browser. It does for the user who owns the installation folder, by the same rule
+        /// that keeps their settings beside the executable (see
+        /// <see cref="PortableSettingsProvider.IsFolderOwner"/>): the owner of a "for me"
+        /// installation, or an elevated administrator for one installed for everyone. Anyone else
+        /// could not replace the files, and gets the browser download to pass to someone who can.
+        /// </summary>
+        public bool RunsInstaller { get; set; }
+
+        /// <summary>
+        /// Whether this installation was installed "for me", rather than for everyone.
+        /// </summary>
+        public bool CurrentUserInstallation { get; set; }
+
         public Uri ManifestUri
         {
             get { return GetPublishedUri(ProductName + MANIFEST_EXTENSION); }
         }
 
+        public string GetInstallerFileName(Version version)
+        {
+            string variant = NoNetRuntime ? NO_NET_RUNTIME_INFIX : string.Empty;
+            return ProductName + variant + INSTALLER_INFIX + version + INSTALLER_EXTENSION;
+        }
+
         public Uri GetInstallerUri(Version version)
         {
-            return GetPublishedUri(ProductName + INSTALLER_INFIX + version + INSTALLER_EXTENSION);
+            return GetPublishedUri(GetInstallerFileName(version));
         }
 
         /// <summary>
@@ -131,6 +165,31 @@ namespace pwiz.Skyline.Util
         {
             // The escaped form, since a product name may contain spaces and the link goes to the shell.
             WebHelpers.OpenLink(parent, GetInstallerUri(version).AbsoluteUri);
+        }
+
+        /// <summary>
+        /// Downloads the given version's installer into the temporary folder and returns its path.
+        /// </summary>
+        public virtual string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
+        {
+            string installerPath = Path.Combine(Path.GetTempPath(), GetInstallerFileName(version));
+            using var httpClient = new HttpClientWithProgress(progressMonitor);
+            httpClient.DownloadFile(GetInstallerUri(version), installerPath);
+            return installerPath;
+        }
+
+        /// <summary>
+        /// Starts a downloaded installer with no questions: /SILENT shows only its progress, and
+        /// /LAUNCH starts the new Skyline when it is done, since a silent install has no finish
+        /// page. The install mode is this installation's, so that the installer replaces it
+        /// instead of putting a second one beside it; an installation for everyone needs the
+        /// administrator rights its owner already has.
+        /// </summary>
+        public virtual void RunInstaller(string installerPath)
+        {
+            string installMode = CurrentUserInstallation ? @"/CURRENTUSER" : @"/ALLUSERS";
+            Process.Start(new ProcessStartInfo(installerPath,
+                @"/SILENT /SUPPRESSMSGBOXES /NORESTART " + installMode + @" /LAUNCH") { UseShellExecute = true });
         }
     }
 }
