@@ -1670,10 +1670,15 @@ namespace pwiz.Osprey.Tasks
             }
             if (_ownModelStamp != null)
             {
-                var retrained = TryRetrainFromFeatures(inputFile, fileName, fileIdx, totalFiles, parquetFooterMetadata,
-                    perFileCalibrations, perFileIsolationMz, validityKey, ctx);
-                if (retrained != null)
-                    return retrained;
+                var reused = TryBonusFromUnboostedRun(inputFile, fileName, fileIdx, totalFiles, fullLibrary,
+                                 parquetFooterMetadata, perFileCalibrations, perFileIsolationMz, validityKey, ctx) ??
+                             TryRetrainFromFeatures(inputFile, fileName, fileIdx, totalFiles, parquetFooterMetadata,
+                                 perFileCalibrations, perFileIsolationMz, validityKey, ctx);
+                if (reused != null)
+                {
+                    ScoringTaskShared.ReleasePrefetched(inputFile, ctx);
+                    return reused;
+                }
             }
 
             ctx.LogInfo(string.Format(OspreyTasksResources.PerFileScoringTask_ScoreOrLoadForFile_Scoring_file__0___1____2_,
@@ -1687,6 +1692,98 @@ namespace pwiz.Osprey.Tasks
             {
                 ScoringTaskShared.ReleasePrefetched(inputFile, ctx);
             }
+        }
+
+        /// <summary>
+        /// Under the protein bonus, when the run's stub and model were written by a run with no
+        /// bonus and otherwise the same settings: the bonus is added after the model and the model
+        /// never sees it, so the stored model is this run's model and its stored scores are the
+        /// calibrated scores the bonus applies to. The bonus is applied to them and the stub and
+        /// model written again, without scoring the run or training its model. Null when the run
+        /// has no bonus or no such stub and model.
+        /// </summary>
+        private List<FdrEntry> TryBonusFromUnboostedRun(string inputFile, string fileName, int fileIdx, int totalFiles,
+            List<LibraryEntry> fullLibrary, Dictionary<string, string> parquetFooterMetadata,
+            ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
+            ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
+            string validityKey, PipelineContext ctx)
+        {
+            var proteinBonus = _ownModelProteinBonus.Value;
+            if (proteinBonus == null)
+                return null;
+            var unboostedConfig = ctx.Config.ShallowClone();
+            unboostedConfig.ProteinBoost = ProteinBoost.off;
+            string unboostedKey = ValidityKey(ctx) + ModelKeyTerms(unboostedConfig);
+            string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
+            string modelPath = FirstPassModelIO.RunModelPathFor(inputFile);
+            string calibrationPath = CalibrationIO.CalibrationPathForInput(inputFile, ArtifactPaths.ResolveOutputDir(inputFile));
+            if (!ArtifactValidity.IsCurrent(calibrationPath, Name, validityKey) ||
+                !ArtifactValidity.IsCurrent(scoresPath, Name, unboostedKey + STUB_PARQUET_KEY_TERM) ||
+                !ArtifactValidity.IsCurrent(modelPath, Name, unboostedKey))
+            {
+                return null;
+            }
+            var featureMask = PinFeatureMask.For(ctx.Config);
+            var runModel = FirstPassModelIO.LoadRunModel(modelPath, featureMask);
+            if (runModel == null)
+                return null;
+            // Log text for developers, not displayed in the default output
+            ctx.LogInfo(string.Format(@"File {0}/{1}: {2} - adding the protein bonus to the scores of its model in {3}",
+                fileIdx + 1, totalFiles, fileName, scoresPath));
+            MultiProgressReporter.Current?.BeginSegment();
+            var entries = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null,
+                ScoringTaskShared.StubIdentityFor(fullLibrary));
+            // The score rows are the same rows of the same file in the same order, so a mismatch is
+            // a defect and stops the run. They carry the score and bounds_snr, which the candidate
+            // rows do not. The stub writes fragment_coelution_sum from each row's feature vector, so
+            // each row gets a vector holding only that feature.
+            var stubRows = new List<ParquetScoreCache.StubScoreRow>(entries.Count);
+            ParquetScoreCache.ReadStubScoreRows(scoresPath, null, stubRows.Add, out _);
+            if (stubRows.Count != entries.Count)
+                throw RowMismatch(fileName, scoresPath, entries.Count);
+            var scores = new double[entries.Count];
+            for (int r = 0; r < entries.Count; r++)
+            {
+                var entry = entries[r];
+                var stubRow = stubRows[r];
+                if (stubRow.EntryId != entry.EntryId)
+                    throw RowMismatch(fileName, scoresPath, entries.Count);
+                scores[r] = stubRow.Score;
+                entry.BoundsSnr = stubRow.BoundsSnr;
+                entry.Features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+                entry.Features[0] = entry.CoelutionSum;
+            }
+            var ids = entries.Select(e => e.EntryId).ToArray();
+            var labels = entries.Select(e => e.IsDecoy).ToArray();
+            var seqs = entries.Select(e => e.ModifiedSequence ?? string.Empty).ToArray();
+            MultiProgressReporter.Current?.BeginSegment(SEGMENT_TRAIN);
+            scores = PercolatorEngine.ApplyProteinBonus(fileName, ids, labels, seqs, scores, proteinBonus, ctx.Config.RunFdr, ctx,
+                ref runModel, out double[] runPrecursorQ, out double[] runPeptideQ);
+            for (int r = 0; r < entries.Count; r++)
+            {
+                entries[r].Score = scores[r];
+                entries[r].RunPrecursorQvalue = runPrecursorQ[r];
+                entries[r].RunPeptideQvalue = runPeptideQ[r];
+            }
+            if (!FirstPassModelIO.SaveRunModel(modelPath, runModel, _ownModelStamp))
+            {
+                // Exception text for internal diagnostics, not displayed to user
+                throw new InvalidOperationException(string.Format(
+                    @"{0}: the run's own first-pass model could not be written to {1}.", fileName, modelPath));
+            }
+            MultiProgressReporter.Current?.BeginSegment(SEGMENT_WRITE);
+            WriteStubScores(entries, inputFile, fileName, parquetFooterMetadata, featureMask,
+                ProteinBestRunValues.FromRows(ids, runModel.ProteinBonusColumn, 0), ctx);
+            LoadCalibrationAndIsolation(scoresPath, fileName, perFileCalibrations, perFileIsolationMz, ctx);
+            // The lean path keeps no rows; the caller needs only a scored file.
+            return new List<FdrEntry>();
+        }
+
+        private static InvalidOperationException RowMismatch(string fileName, string scoresPath, int rowCount)
+        {
+            // Exception text for internal diagnostics, not displayed to user
+            return new InvalidOperationException(string.Format(
+                @"{0}: the score rows of {1} do not match its {2} candidate rows.", fileName, scoresPath, rowCount));
         }
 
         /// <summary>
