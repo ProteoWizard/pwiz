@@ -215,9 +215,9 @@ public class BlibReaderTests
             Assert.IsNull(peptide.PrecursorPep);
             Assert.IsNull(peptide.PeptideQValue);
             using (var command = new SqliteCommand("SELECT QValue FROM Proteins WHERE accession = 'P1'", reader.Connection))
-                Assert.AreEqual(0.02, (double)command.ExecuteScalar());
+                Assert.AreEqual(0.02, command.ExecuteScalar());
             using (var command = new SqliteCommand("SELECT QValue FROM Proteins WHERE accession = 'P2'", reader.Connection))
-                Assert.AreEqual(0.04, (double)command.ExecuteScalar());
+                Assert.AreEqual(0.04, command.ExecuteScalar());
             using (var command = new SqliteCommand("SELECT COUNT(*) FROM Proteins", reader.Connection))
                 Assert.AreEqual(2L, command.ExecuteScalar());
             Assert.AreEqual(mzs.Length, peptide.NumPeaks);
