@@ -23,6 +23,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
@@ -139,7 +140,7 @@ namespace pwiz.Skyline.Model.Lib
         {
             try
             {
-                return Path.GetFileNameWithoutExtension(filePath);
+                return Path.GetFileNameWithoutExtension(PathEx.GetFileNameFromAnyPath(filePath));
             }
             catch (Exception)
             {

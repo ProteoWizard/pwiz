@@ -37,6 +37,12 @@ namespace pwiz.SkylineTest
         {
             const string testString1 = "TestString1";
             const string testString2 = "TestString2";
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => TextUtil.EncryptString(testString1));
+                return;
+            }
             string encrypted1 = TextUtil.EncryptString(testString1);
 
             byte[] bytes1 = Convert.FromBase64String(encrypted1);
@@ -53,6 +59,12 @@ namespace pwiz.SkylineTest
         public void TestDecryptGarbage()
         {
             const string garbageString = "garbage";
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => TextUtil.DecryptString(garbageString));
+                return;
+            }
             AssertEx.ThrowsException<FormatException>(delegate 
             {
                 TextUtil.DecryptString(garbageString);

@@ -221,7 +221,10 @@ namespace pwiz.Skyline.Model.Results
                 var directory = new DirectoryInfo(Path.Combine(dataPath, Path.GetDirectoryName(pattern) ?? string.Empty));
                 if (!directory.Exists)
                     continue;
-                foreach (var file in directory.EnumerateFiles(Path.GetFileName(pattern), SearchOption.TopDirectoryOnly))
+                // Ignoring case on every file system: instruments name these files on Windows, in either
+                // case (Waters writes _FUNC001.DAT beside _func001.cdt)
+                var options = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = false };
+                foreach (var file in directory.EnumerateFiles(Path.GetFileName(pattern), options))
                     yield return file;
             }
         }

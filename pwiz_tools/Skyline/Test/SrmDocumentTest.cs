@@ -441,7 +441,8 @@ namespace pwiz.SkylineTest
             if (expectedOutput != null)
             {
                 var actualOutput = exportedActual.Values.First().ToString();
-                Assert.AreEqual(expectedOutput, actualOutput);
+                // The exporter writes the system's line endings
+                Assert.AreEqual(expectedOutput.Replace("\r\n", Environment.NewLine), actualOutput);
                 return exportedActual.Count;  // Just be satisfied with output correctness, don't try to roundtrip
             }
             

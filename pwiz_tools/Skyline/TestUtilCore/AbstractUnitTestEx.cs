@@ -56,7 +56,11 @@ namespace pwiz.SkylineTestUtil
             var consoleBuffer = new StringBuilder();
             var consoleWriter = new CommandStatusWriter(new StringWriter(consoleBuffer));
 
-            var exitStatus = CommandLineRunner.RunCommand(inputArgs, consoleWriter, true);
+            int exitStatus;
+            using (var cmd = new CommandLine(consoleWriter))
+            {
+                exitStatus = cmd.Run(inputArgs, false, true);
+            }
 
             var consoleOutput = consoleBuffer.ToString();
             bool errorReported = consoleWriter.IsErrorReported;

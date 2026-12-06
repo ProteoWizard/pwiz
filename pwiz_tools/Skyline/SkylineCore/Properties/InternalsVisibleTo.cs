@@ -24,5 +24,6 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Skyline-daily")]
 [assembly: InternalsVisibleTo("Skyline")]
 [assembly: InternalsVisibleTo("Test")]
+[assembly: InternalsVisibleTo("TestUI")]
 [assembly: InternalsVisibleTo("TestFunctional")]
 [assembly: InternalsVisibleTo("TestTutorial")]

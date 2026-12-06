@@ -37,8 +37,13 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestCmdLineAssociateProteins()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Runs a Windows batch file");
+                return;
+            }
             TestFilesDir = new TestFilesDir(TestContext, @"Test\CmdLineAssociateProteinsTest.data");
-            var skylineExeFolder = Path.GetDirectoryName(typeof(SkylineWindow).Assembly.Location);
+            var skylineExeFolder = Path.GetDirectoryName(typeof(CommandLine).Assembly.Location);
             Assert.IsNotNull(skylineExeFolder);
             var skylineCmdExePath = Path.Combine(skylineExeFolder, "SkylineCmd.exe");
             AssertFileExists(skylineCmdExePath);

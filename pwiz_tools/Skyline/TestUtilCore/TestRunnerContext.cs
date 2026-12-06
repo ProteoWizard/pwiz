@@ -29,6 +29,13 @@ namespace TestRunnerLib
     // outcome + a property dictionary; the rest are no-ops.
     public class TestRunnerContext : TestContext
     {
+        /// <summary>
+        /// TestContext property whose mere presence marks this process as a parallel test client.
+        /// Shared so that the tests reading it cannot drift from the name written here - they silently
+        /// always read false when they do.
+        /// </summary>
+        public const string PARALLEL_TEST_PROPERTY = "ParallelTest";
+
         private readonly Dictionary<string, object> _dictionary = new Dictionary<string, object>();
 
         public bool HasPassed { get; set; }

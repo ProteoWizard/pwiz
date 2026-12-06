@@ -214,15 +214,6 @@ namespace pwiz.Skyline.Controls
         }
 
         /// <summary>
-        /// A type of <see cref="OperationCanceledException"/> that simulates a user clicking
-        /// the Cancel button in the <see cref="LongWaitDlg"/> so that the form goes away silently
-        /// without throwing the exception.
-        /// </summary>
-        public class CancelClickedTestException : OperationCanceledException
-        {
-        }
-
-        /// <summary>
         /// When this dialog is shown, it is necessary to check whether the background job has completed.
         /// If it has, then this dialog needs to be closed right now.
         /// If the background job has not yet completed, then this dialog will be closed by the finally

@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+using System;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -35,6 +36,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestCommandLineExportThermoMethod()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Thermo method export needs the Thermo software installed on Windows");
+                return;
+            }
             TestFilesDir = new TestFilesDir(TestContext, COMMAND_FILE);
 
             string docPath = TestFilesDir.GetTestPath("Study7.sky");

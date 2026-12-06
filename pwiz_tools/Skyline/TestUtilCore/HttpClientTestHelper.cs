@@ -31,7 +31,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using pwiz.Common.CommonResources;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Controls;
+using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.SkylineTestUtil
@@ -150,7 +150,7 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         public static HttpClientTestHelper SimulateCancellationClickWithException()
         {
-            var cancelEx = new LongWaitDlg.CancelClickedTestException();
+            var cancelEx = new CancelClickedTestException();
             return new HttpClientTestHelper(cancelEx);
         }
 
@@ -396,7 +396,7 @@ namespace pwiz.SkylineTestUtil
             if (_simulatedException is ConnectionLossException)
                 return GetConnectionLossMessage();
             
-            if (_simulatedException is LongWaitDlg.CancelClickedTestException)
+            if (_simulatedException is CancelClickedTestException)
                 return null; // User cancellation - no message shown
             
             if (_simulatedException is OperationCanceledException)

@@ -7,14 +7,13 @@
        .csv / .zip / .tsv / .blib. Compile items ARE auto-globbed. -->
   <PropertyGroup>
     <ProjectGuid>{E0FA262A-744E-4D98-A43F-4723A4D95827}</ProjectGuid>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Platforms>AnyCPU;x64;x86</Platforms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>pwiz.SkylineTest</RootNamespace>
     <AssemblyName>Test</AssemblyName>
-    <UseWindowsForms>true</UseWindowsForms>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <IsPackable>false</IsPackable>
@@ -27,50 +26,15 @@
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
   </PropertyGroup>
 
-  <!-- ProtocolBuffers\tmp\ is the transient dir generatecode.bat emits to
-       before diffing + copying into GeneratedCode. It's not meant to be
-       compiled - exclude it before SDK globs it in. -->
+  <!-- Grpc.Tools generates the protobuf code into obj/ at build time, with a protoc for
+       Windows, Linux and macOS. -->
   <ItemGroup>
+    <Protobuf Include="ProtocolBuffers\LegacySkylineDocumentProto.proto" ProtoRoot="ProtocolBuffers" GrpcServices="None" />
+    <!-- Earlier builds wrote the generated code into these folders, and a checkout that has
+         them would otherwise compile it twice. -->
     <Compile Remove="ProtocolBuffers\tmp\**\*" />
-    <!-- GeneratedCode is git-ignored protoc output; inject via the target below
-         instead of the default glob so a fresh checkout builds correctly. -->
     <Compile Remove="ProtocolBuffers\GeneratedCode\**\*" />
   </ItemGroup>
-
-  <!-- AssortResources source files linked in from Executables\DevTools\.
-       CodeInspectionTest.cs uses AssortResources.ResourceAssorter for self-
-       healing resource-file sorting. Legacy csproj linked these to avoid
-       building AssortResources as a separate project. -->
-  <ItemGroup>
-    <Compile Include="..\Executables\DevTools\AssortResources\CsProjFile.cs" Link="AssortResources\CsProjFile.cs" />
-    <Compile Include="..\Executables\DevTools\AssortResources\ResourceAssorter.cs" Link="AssortResources\ResourceAssorter.cs" />
-    <Compile Include="..\Executables\DevTools\AssortResources\ResourceFile.cs" Link="AssortResources\ResourceFile.cs" />
-    <Compile Include="..\Executables\DevTools\AssortResources\ResourceIdentifiers.cs" Link="AssortResources\ResourceIdentifiers.cs" />
-    <Compile Include="..\Executables\DevTools\AssortResources\ResourceReference.cs" Link="AssortResources\ResourceReference.cs" />
-  </ItemGroup>
-
-  <!-- SkylineNightly's interrupted-run diagnosis, linked in rather than referenced: the project
-       is a WinExe with its own package set, and these files depend on neither. -->
-  <ItemGroup>
-    <Compile Include="..\SkylineNightly\MachineState.cs" Link="SkylineNightly\MachineState.cs" />
-    <Compile Include="..\SkylineNightly\RunInterruption.cs" Link="SkylineNightly\RunInterruption.cs" />
-  </ItemGroup>
-
-  <!-- Likewise SkylineTester's crash report for TestRunner, which depends on nothing else there. -->
-  <ItemGroup>
-    <Compile Include="..\SkylineTester\TestRunnerCrashReport.cs" Link="SkylineTester\TestRunnerCrashReport.cs" />
-  </ItemGroup>
-
-  <!-- protoc-generated code lives under ProtocolBuffers\GeneratedCode\ and is
-       git-ignored, so a clean checkout has none. Regenerate it from the .proto
-       via generatecode.bat and inject the result into @(Compile) here rather
-       than relying on the default glob, which evaluates before the files exist. -->
-  <Target Name="TestGenerateProtobufCode" BeforeTargets="CoreCompile">
-    <Exec Command="&quot;$(ProjectDir)ProtocolBuffers\generatecode.bat&quot;" WorkingDirectory="$(ProjectDir)ProtocolBuffers" />
-    <ItemGroup>
-      <Compile Include="ProtocolBuffers\GeneratedCode\*.cs" />
-    </ItemGroup>
-  </Target>
 
   <!-- Test fixture zips + a couple loose files that live next to the .cs
        sources. All need to land in the output dir so AbstractUnitTest can
@@ -95,8 +59,6 @@
     <None Include="PeakBoundaryTest.zip" CopyToOutputDirectory="PreserveNewest" />
     <None Include="PeakGroupIntegratorTest.zip" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Proteome\ProteomeDbTest.zip" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="ProtocolBuffers\generatecode.bat" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="ProtocolBuffers\LegacySkylineDocumentProto.proto" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Embedded golden data (documents, spec libs, MSstats CSVs, mod lists).
@@ -111,14 +73,6 @@
     <EmbeddedResource Include="MultiLabel.sky" />
     <EmbeddedResource Include="MSstats\Averaging\RatPlasmaTestingResult.csv" />
     <EmbeddedResource Include="MSstats\Averaging\Rat_plasma.sky" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubset.sky" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetAsSmallMolecules.sky" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetEqualizeMedians_dataProcessedData.csv" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetEqualizeMedians_TestingResult.csv" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetNoNormalization_dataProcessedData.csv" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetNoNormalization_TestingResult.csv" />
-    <EmbeddedResource Include="MSstats\Normalization\BrudererSubset_MSstatsInput.csv" />
-    <EmbeddedResource Include="MSstats\Normalization\MSstats_report.skyr" />
     <EmbeddedResource Include="MSstats\WithRunQuantification\quant.csv" />
     <EmbeddedResource Include="MSstats\WithRunQuantification\result_newtesting_v2.csv" />
     <EmbeddedResource Include="MSstats\WithRunQuantification\runquantdata.csv" />
@@ -135,7 +89,6 @@
     <EmbeddedResource Include="Reporting\ResultSummaryPivot.skyr" />
     <EmbeddedResource Include="Reporting\LiveReportPivots.skyr" />
     <EmbeddedResource Include="Quantification\CalibrationCurveFitterTest.sky" />
-    <EmbeddedResource Include="Reporting\DsvWriterTest.sky" />
     <EmbeddedResource Include="Reporting\silac_1_to_4.sky" />
     <EmbeddedResource Include="Reporting\Study9p_template_0721_2009_v3.skyr" />
     <EmbeddedResource Include="Study7.sky" />
@@ -148,29 +101,26 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Shared\CommonFileDialogs\CommonFileDialogs.csproj" />
     <ProjectReference Include="..\..\Shared\CommonMsData\CommonMsData.csproj" />
     <ProjectReference Include="..\..\Shared\Common\Common.csproj" />
-    <ProjectReference Include="..\..\Shared\CommonUI\CommonUI.csproj" />
     <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
     <ProjectReference Include="..\..\Shared\PanoramaClient\PanoramaClient.csproj" />
-    <ProjectReference Include="..\..\Shared\PanoramaClientUI\PanoramaClientUI.csproj" />
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
-    <ProjectReference Include="..\..\Shared\zedgraph\ZedGraph.csproj" />
-    <ProjectReference Include="..\CommonTest\CommonTest.csproj" />
-    <ProjectReference Include="..\Skyline.csproj" />
+    <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
+    <!-- Built first for _DeploySkylineCmd below; not referenced as an assembly -->
+    <ProjectReference Include="..\SkylineCmd\SkylineCmd.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
-    <ProjectReference Include="..\TestRunnerLib\TestRunnerLib.csproj" />
-    <ProjectReference Include="..\TestUtil\TestUtil.csproj" />
+    <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />
   </ItemGroup>
 
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="MSTest.TestAdapter" Version="3.2.0" />
     <PackageReference Include="MSTest.TestFramework" Version="3.2.0" />
     <PackageReference Include="Google.Protobuf" Version="3.27.3" />
+    <PackageReference Include="Grpc.Tools" Version="2.66.0" PrivateAssets="All" />
     <PackageReference Include="HtmlAgilityPack" Version="1.11.66" />
     <PackageReference Include="log4net" Version="3.4.0" />
     <PackageReference Include="MathNet.Numerics" Version="4.15.0" />
@@ -180,12 +130,12 @@
   </ItemGroup>
 
   <!-- CmdLineAssociateProteinsTest shells out to SkylineCmd.exe, which it locates next to
-       Skyline-daily.dll in this project's output. SkylineCmd is built via Skyline's
-       ProjectReference; copy its output (exe + runtime files) into this project's output after
+       SkylineCore.dll in this project's output. SkylineCmd is built via the ProjectReference
+       above; copy its output (exe + runtime files) into this project's output after
        Build. A static Content glob would miss it on a clean build (its bin is produced during
        this build). -->
   <Target Name="_DeploySkylineCmd"
-          Condition="'$(TargetFramework)' == 'net10.0-windows'"
+          Condition="'$(TargetFramework)' == 'net10.0'"
           AfterTargets="Build">
     <!-- Same platform-dependent folder as Skyline.csproj's _DeploySkylineCmd -->
     <PropertyGroup>

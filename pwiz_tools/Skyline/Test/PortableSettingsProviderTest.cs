@@ -45,6 +45,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestOwnerKeepsSettingsBesideExecutable()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Folder ownership is read from Windows ACLs; off Windows no folder counts as owned");
+                return;
+            }
             TestFilesDir = new TestFilesDir(TestContext, TEST_ZIP_PATH);
             var ownedFolder = TestFilesDir.GetTestPath(@"Owned");
             Directory.CreateDirectory(ownedFolder);
@@ -65,15 +70,19 @@ namespace pwiz.SkylineTest
             var folder = TestFilesDir.GetTestPath(@"Listed");
             Directory.CreateDirectory(folder);
             var ownersFile = Path.Combine(folder, PortableSettingsProvider.FOLDER_OWNERS_FILE_NAME);
-            var domainUserName = WindowsIdentity.GetCurrent().Name;
-            var userName = domainUserName.Split('\\')[1];
+            var userName = Environment.UserName;
 
             VerifySharesSettings(folder, ownersFile, string.Empty, false);
             VerifySharesSettings(folder, ownersFile, userName, true);
-            VerifySharesSettings(folder, ownersFile, domainUserName, true);
             VerifySharesSettings(folder, ownersFile, @"someoneelse" + Environment.NewLine + userName, true);
             VerifySharesSettings(folder, ownersFile, @"someoneelse", false);
-            VerifySharesSettings(folder, ownersFile, @"OTHERDOMAIN\" + userName, false);
+            // Only Windows users have a domain
+            if (OperatingSystem.IsWindows())
+            {
+                var domainUserName = WindowsIdentity.GetCurrent().Name;
+                VerifySharesSettings(folder, ownersFile, domainUserName, true);
+                VerifySharesSettings(folder, ownersFile, @"OTHERDOMAIN\" + userName, false);
+            }
 
             // A file that cannot be read lists nobody, even when it names the current user.
             File.WriteAllText(ownersFile, userName);
@@ -83,8 +92,9 @@ namespace pwiz.SkylineTest
             }
             Assert.IsTrue(PortableSettingsProvider.IsFolderOwner(folder));
 
+            // Without the file, the folder's owner decides
             File.Delete(ownersFile);
-            Assert.IsTrue(PortableSettingsProvider.IsFolderOwner(folder));
+            Assert.AreEqual(PortableSettingsProvider.IsOwnedByCurrentUser(folder), PortableSettingsProvider.IsFolderOwner(folder));
         }
 
         private static void VerifySharesSettings(string folder, string ownersFile, string contents, bool expectedShared)

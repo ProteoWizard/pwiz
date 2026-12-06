@@ -985,8 +985,9 @@ namespace pwiz.SkylineTestUtil
 
                     try
                     {
-                        var fileE = Path.GetFileName(partE);
-                        var fileA = Path.GetFileName(partA);
+                        // Either separator: expected files recorded on Windows hold Windows paths
+                        var fileE = partE.Substring(partE.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+                        var fileA = partA.Substring(partA.LastIndexOfAny(new[] { '\\', '/' }) + 1);
                         if (string.Equals(fileE, fileA) ||
                             (Path.GetExtension(fileE) == @".tmp") && Path.GetExtension(fileE) == Path.GetExtension(fileA)) // Tmp file names will always vary
                         {

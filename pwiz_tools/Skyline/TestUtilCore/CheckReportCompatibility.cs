@@ -18,10 +18,12 @@
  */
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataBinding;
-using pwiz.Skyline.Controls.Databinding;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Collections;
@@ -82,8 +84,12 @@ namespace pwiz.SkylineTestUtil
             Assert.IsTrue(documentContainer.SetDocument(doc, documentContainer.Document));
             var skylineDataSchema = new SkylineDataSchema(documentContainer, new DataSchemaLocalizer(cultureInfo, cultureInfo));
             var viewSpec = ReportSharing.ConvertAll(new[] {new ReportOrViewSpec(reportSpec)}, doc).First();
-            var viewContext = new DocumentGridViewContext(skylineDataSchema);
-            viewContext.ExportViewToFile(viewContext.GetViewInfo(ViewGroup.BUILT_IN, viewSpec.ViewSpec), fileName, TextUtil.GetCsvSeparator(cultureInfo));
+            // As SkylineCmd exports a report: with no Skyline UI, which owns DocumentGridViewContext
+            var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, skylineDataSchema);
+            var exporter = ReportExporters.ForSeparator(skylineDataSchema.DataSchemaLocalizer, TextUtil.GetCsvSeparator(cultureInfo));
+            using var stream = File.Create(fileName);
+            IProgressStatus status = new ProgressStatus();
+            rowFactories.ExportReport(stream, viewSpec.ViewSpec, viewSpec.DefaultViewLayout, exporter, new SilentProgressMonitor(), ref status);
         }
     }
 }

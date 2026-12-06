@@ -257,7 +257,7 @@ namespace pwiz.Skyline.Model
                 foreach(var notePart in SplitNotes(note).Union(SplitNotes(annotations.Note)))
                 {
                     if (newNoteBuilder.Length > 0)
-                        newNoteBuilder.AppendLine().AppendLine();
+                        newNoteBuilder.Append(NOTE_SEPARATOR);
                     newNoteBuilder.Append(notePart);
                 }
                 note = newNoteBuilder.ToString();
@@ -292,11 +292,15 @@ namespace pwiz.Skyline.Model
             return merged;
         }
 
+        /// <summary>
+        /// Between merged notes, on every platform: <see cref="SplitNotes"/> must find it again, so it
+        /// cannot be Environment.NewLine, which is a bare newline off Windows.
+        /// </summary>
+        private const string NOTE_SEPARATOR = "\r\n\r\n";
+
         private static IEnumerable<string> SplitNotes(string note)
         {
-            // ReSharper disable LocalizableElement
-            return note.Split(new[] {"\r\n\r\n"}, StringSplitOptions.RemoveEmptyEntries);
-            // ReSharper restore LocalizableElement
+            return note.Split(new[] {NOTE_SEPARATOR}, StringSplitOptions.RemoveEmptyEntries);
         }
 
         public bool Equals(Annotations other)

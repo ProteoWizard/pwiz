@@ -30,7 +30,6 @@
        XmlValidationTest, LocalizedResourcesTest, TestCurrentXmlFormat, and
        CheckReportCompatibility fail with "resource not found in assembly". -->
   <ItemGroup>
-    <EmbeddedResource Include="Schemas\**\*.xsd" />
     <EmbeddedResource Include="minimal.sky.view" />
     <EmbeddedResource Include="CheckReportCompatibility.skyr" />
   </ItemGroup>
@@ -48,6 +47,7 @@
     <ProjectReference Include="..\Skyline.csproj" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <ProjectReference Include="..\TestRunnerLib\TestRunnerLib.csproj" />
+    <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />
   </ItemGroup>
 
 

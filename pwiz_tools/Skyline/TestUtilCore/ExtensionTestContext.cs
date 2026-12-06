@@ -23,6 +23,7 @@ using System.Linq;
 using System.Reflection;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline;
@@ -33,12 +34,12 @@ namespace pwiz.SkylineTestUtil
     public static class ExtensionTestContext
     {
         // Vendor readers creep under code coverage analysis, and they're opaque to us anyway, so avoid in that context
-        // Also honor the Program.NoVendorReaders flag for test purposes
+        // Also honor the ProgramContext.NoVendorReaders flag for test purposes
         private static bool AllowVendorReaders
         {
             get
             {
-                return !(Program.NoVendorReaders || (@"1").Equals(Environment.GetEnvironmentVariable(@"COR_ENABLE_PROFILING")));
+                return !(ProgramContext.NoVendorReaders || (@"1").Equals(Environment.GetEnvironmentVariable(@"COR_ENABLE_PROFILING")));
             }
         }
 
@@ -78,14 +79,23 @@ namespace pwiz.SkylineTestUtil
             return Path.Combine(dir, decoration);
         }
 
+        /// <summary>
+        /// Tests write relative paths with Windows separators. Elsewhere a backslash is an ordinary
+        /// file name character, so it becomes the system's separator.
+        /// </summary>
+        public static string ToSystemPath(string relativePath)
+        {
+            return relativePath?.Replace('\\', Path.DirectorySeparatorChar);
+        }
+
         public static string GetTestPath(this TestContext testContext, string relativePath)
         {
-            return Path.GetFullPath(Path.Combine(GetProjectDirectory(), testContext.GetTestDir(), relativePath ?? string.Empty));
+            return Path.GetFullPath(Path.Combine(GetProjectDirectory(), testContext.GetTestDir(), ToSystemPath(relativePath) ?? string.Empty));
         }
 
         public static string GetTestResultsPath(this TestContext testContext, string relativePath = null)
         {
-            return Path.GetFullPath(Path.Combine(GetProjectDirectory(), testContext.GetTestDir(), testContext.TestName, relativePath ?? string.Empty));
+            return Path.GetFullPath(Path.Combine(GetProjectDirectory(), testContext.GetTestDir(), testContext.TestName, ToSystemPath(relativePath) ?? string.Empty));
         }
 
         /// <summary>
@@ -137,7 +147,7 @@ namespace pwiz.SkylineTestUtil
             var projectDir = GetProjectDirectory();
             if (projectDir == null)
                 return null;
-            return Path.Combine(projectDir, relativePath);
+            return Path.Combine(projectDir, ToSystemPath(relativePath));
         }
 
         public static String GetProjectDirectory(this TestContext testContext, string relativePath)
@@ -299,7 +309,7 @@ namespace pwiz.SkylineTestUtil
             get
             {
                 // return false to import mzML
-                return !Program.SkylineOffscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
+                return !CommonApplicationSettings.Offscreen;    // currently leaks to process heap, so avoid it during nightly tests when offscreen
             }
         }
 

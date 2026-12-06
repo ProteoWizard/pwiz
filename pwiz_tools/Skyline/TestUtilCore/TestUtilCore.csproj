@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- TestUtilCore - the test support that needs no UI: AbstractUnitTest, TestFilesDir,
+       AssertEx, ExtensionTestContext and the other helpers unit tests use. PLAIN net10.0 on
+       SkylineCore alone, like SkylineCmd, so the unit tests built on it run on Linux. TestUtil
+       references this and keeps the functional-test and screenshot support.
+
+       RootNamespace is pwiz.SkylineTestUtil, as in TestUtil, so namespaces and embedded
+       resource names are unchanged. -->
+  <PropertyGroup>
+    <ProjectGuid>{006D6524-71AA-41CC-BD9C-F4C0E313F1FF}</ProjectGuid>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineTestUtil</RootNamespace>
+    <AssemblyName>TestUtilCore</AssemblyName>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <NoWarn>$(NoWarn);NU1605;NU1701;NU1903;SYSLIB0011</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest.TestFramework" Version="3.2.0" />
+    <PackageReference Include="PROdotnetzip" Version="1.20.0" />
+    <PackageReference Include="JetBrains.Annotations" Version="2024.3.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
+  </ItemGroup>
+
+  <!-- Loaded at test time via GetManifestResourceStream, so embedded explicitly -->
+  <ItemGroup>
+    <EmbeddedResource Include="Schemas\**\*.xsd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -519,7 +519,7 @@ namespace pwiz.SkylineTestUtil
         /// True when this test is being run by a parallel test client. This used to look for a
         /// "ParallelClientId" property, which nothing ever sets, so it always returned false.
         /// </summary>
-        public bool IsParallelClient => TestContext.Properties.Contains(RunTests.PARALLEL_TEST_PROPERTY);
+        public bool IsParallelClient => TestContext.Properties.Contains(TestRunnerContext.PARALLEL_TEST_PROPERTY);
 
         private void CleanupFiles()
         {
@@ -640,7 +640,7 @@ namespace pwiz.SkylineTestUtil
     /// on construction and removes it on disposal. This ensures trace output appears
     /// in Console (and TeamCity logs) only for the scope where it's used.
     /// </summary>
-    internal class ScopedConsoleTraceListener : IDisposable
+    public class ScopedConsoleTraceListener : IDisposable
     {
         private readonly ConsoleTraceListener _listener;
 

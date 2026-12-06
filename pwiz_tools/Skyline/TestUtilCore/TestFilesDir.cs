@@ -196,11 +196,11 @@ namespace pwiz.SkylineTestUtil
             if ((PersistentFiles != null) && (PersistentFiles.Contains(relativePath) || PersistentFiles.Any(relativePath.Contains)))
             {
                 // persistent file - probably so because it's large. 
-                return Path.Combine(PersistentFilesDir, relativePath);
+                return Path.Combine(PersistentFilesDir, ExtensionTestContext.ToSystemPath(relativePath));
             }
             if (!Directory.Exists(FullPath)) // can happen when all files are in the persistant area, but we're creating a new one as part of the test
                 Directory.CreateDirectory(FullPath);
-            return Path.Combine(FullPath, relativePath);
+            return Path.Combine(FullPath, ExtensionTestContext.ToSystemPath(relativePath));
         }
 
         /// <summary>
@@ -313,7 +313,7 @@ namespace pwiz.SkylineTestUtil
             CheckForFileLocks(RootPath, desiredCleanupLevel == DesiredCleanupLevel.all);
             // Also check for file locks on the persistent files directory
             // since it is essentially an extension of the test directory.
-            if (!TestContext.Properties.Contains(RunTests.PARALLEL_TEST_PROPERTY)) // It is a shared directory in parallel tests, though, so leave it alone in parallel mode
+            if (!TestContext.Properties.Contains(TestRunnerContext.PARALLEL_TEST_PROPERTY)) // It is a shared directory in parallel tests, though, so leave it alone in parallel mode
             {
                 // A shared downloads folder holds other users' cached data too, so normally
                 // leave their extractions alone. Cleanup level "all" is the exception:
@@ -435,6 +435,9 @@ namespace pwiz.SkylineTestUtil
             string GetProcessNamesLockingFile(string lockedDirectory, Exception exceptionShowingLockedFileName)
             {
                 var output = string.Empty;
+                // Only Windows locks open files against deletion, and only it can say who holds them
+                if (!OperatingSystem.IsWindows())
+                    return output;
                 try
                 {
                     var fname = exceptionShowingLockedFileName.Message.Split('\'')[1];

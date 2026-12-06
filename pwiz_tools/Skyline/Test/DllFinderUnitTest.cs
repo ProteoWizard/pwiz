@@ -37,6 +37,11 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void ThermoDllFinderTest()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Thermo method export needs the Thermo software installed on Windows");
+                return;
+            }
             var clazz = typeof(DllFinderUnitTest);
             foreach (var testCase in ThermoDllFinderTestCase.LoadAll(clazz.Assembly.GetManifestResourceStream(clazz, "DllFinderUnitTest.json")))
             {

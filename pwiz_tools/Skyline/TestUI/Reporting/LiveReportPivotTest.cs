@@ -40,7 +40,7 @@ namespace pwiz.SkylineTest.Reporting
         [TestMethod]
         public void TestConverted()
         {
-            var assembly = typeof(LiveReportPivotTest).Assembly;
+            var assembly = typeof(ReportSpecConverterTest).Assembly; // Its resources stay in Test.dll
             XmlSerializer documentSerializer = new XmlSerializer(typeof(SrmDocument));
             // ReSharper disable once AssignNullToNotNullAttribute
             var document = (SrmDocument)documentSerializer.Deserialize(
@@ -68,7 +68,7 @@ namespace pwiz.SkylineTest.Reporting
         [TestMethod]
         public void TestPivotResultsThenIsotopeLabel()
         {
-            var assembly = typeof (LiveReportPivotTest).Assembly;
+            var assembly = typeof(ReportSpecConverterTest).Assembly; // Its resources stay in Test.dll
             XmlSerializer documentSerializer = new XmlSerializer(typeof(SrmDocument));
             // ReSharper disable once AssignNullToNotNullAttribute
             var document = (SrmDocument)documentSerializer.Deserialize(
