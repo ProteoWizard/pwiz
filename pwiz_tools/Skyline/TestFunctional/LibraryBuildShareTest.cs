@@ -89,8 +89,8 @@ namespace pwiz.SkylineTestFunctional
             var minimizedLibPath = SkylineWindow.Document.Settings.PeptideSettings.Libraries.LibrarySpecs.First().FilePath;
 
 
-            var originalLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = originalLibPath, Pooling = false }.ToString();
-            var minimizedLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = minimizedLibPath, Pooling = false }.ToString();
+            var originalLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = originalLibPath, Pooling = false, ForeignKeys = false }.ToString();
+            var minimizedLibConnectionStr = new SqliteConnectionStringBuilder { DataSource = minimizedLibPath, Pooling = false, ForeignKeys = false }.ToString();
 
             // Test for Issue 1022: idFileName column values are not set in minimized libraries
             CompareTable("SpectrumSourceFiles", originalLibConnectionStr, minimizedLibConnectionStr);

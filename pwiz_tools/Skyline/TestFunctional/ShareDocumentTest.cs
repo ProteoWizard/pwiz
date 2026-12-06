@@ -714,7 +714,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static int GetCount(string blibPath, string tableName)
         {
-            string connectionString = string.Format("Data Source={0};Pooling=False", blibPath);
+            string connectionString = string.Format("Data Source={0};Pooling=False;Foreign Keys=False", blibPath);
 
             using (SqliteConnection conn = new SqliteConnection(connectionString))
             {

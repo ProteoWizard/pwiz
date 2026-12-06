@@ -107,7 +107,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static void ExecuteSql(string libraryPath, string sql)
         {
-            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", libraryPath));
+            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", libraryPath));
             connection.Open();
             using var command = new SqliteCommand(sql, connection);
             command.ExecuteNonQuery();
@@ -115,7 +115,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static bool HasMarkerTable(string libraryPath)
         {
-            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", libraryPath));
+            using var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", libraryPath));
             connection.Open();
             return SqliteOperations.TableExists(connection, MARKER_TABLE);
         }

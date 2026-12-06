@@ -41,7 +41,7 @@ namespace pwiz.SkylineTestFunctional
             var blibPath = TestFilesDir.GetTestPath(blibFileName);
             var backupPath = TestFilesDir.GetTestPath("backup.blib");
             File.Copy(blibPath, backupPath);
-            var sqliteConnectionString = new SqliteConnectionStringBuilder { DataSource = blibPath, Pooling = false }.ToString();
+            var sqliteConnectionString = new SqliteConnectionStringBuilder { DataSource = blibPath, Pooling = false, ForeignKeys = false }.ToString();
 
             // Delete the "RefSpectra" table from the library, and make sure the user gets a helpful error
             // message when they try to open the document.

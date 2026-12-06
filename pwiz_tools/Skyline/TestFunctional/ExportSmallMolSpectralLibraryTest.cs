@@ -51,7 +51,7 @@ namespace pwiz.SkylineTestFunctional
             libraryExporter.ExportSpectralLibrary(exported, null);
             Assert.IsTrue(File.Exists(exported));
             refSpectra = null;
-            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", exported)))
+            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", exported)))
             {
                 connection.Open();
                 refSpectra = GetRefSpectra(connection);
