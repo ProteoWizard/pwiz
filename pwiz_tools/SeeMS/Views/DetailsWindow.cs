@@ -52,7 +52,7 @@ internal sealed class DetailsWindow : Window
                 await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(Clipboard, text.ToString());
         };
         var panel = new DockPanel();
-        DockPanel.SetDock(copy, Dock.Bottom);
+        DockPanel.SetDock(copy, PanelDock.Bottom);
         panel.Children.Add(copy);
         panel.Children.Add(_tree);
         Content = panel;

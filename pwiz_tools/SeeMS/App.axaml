@@ -1,14 +1,16 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dock="using:Dock.Avalonia.Themes.Fluent"
              x:Class="Pwiz.SeeMS.App"
              x:ClassModifier="internal"
              RequestedThemeVariant="Light">
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
+    <dock:DockFluentTheme />
 
-    <!-- A conventional Windows desktop look on top of Fluent: the system font at 12, outlined
-         tabs instead of large underlined headers, ruled lists with a grey header row, and
-         controls at the height of their WinForms counterparts. -->
+    <!-- A conventional Windows desktop look on top of Fluent: the system font at 12, ruled
+         lists with a grey header row, and controls at the height of their WinForms counterparts.
+         The tabs are Dock's: its documents and tool windows have their own. -->
     <Style Selector="Window">
       <Setter Property="FontSize" Value="12" />
     </Style>
@@ -18,43 +20,6 @@
     </Style>
     <Style Selector="MenuItem">
       <Setter Property="FontSize" Value="12" />
-    </Style>
-
-    <!-- Tabs: a box around each header, white when selected, grey otherwise. -->
-    <Style Selector="TabItem">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="MinHeight" Value="22" />
-      <Setter Property="Padding" Value="10,3" />
-      <Setter Property="Margin" Value="0,0,-1,0" />
-      <Setter Property="Background" Value="#EEEEEE" />
-      <Setter Property="BorderBrush" Value="#C8C8C8" />
-      <Setter Property="BorderThickness" Value="1,1,1,0" />
-      <Setter Property="Foreground" Value="#333333" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <!-- Fluent's template draws an accent pipe and underlines the selected header. -->
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Background="{TemplateBinding Background}"
-                  BorderBrush="{TemplateBinding BorderBrush}"
-                  BorderThickness="{TemplateBinding BorderThickness}"
-                  Padding="{TemplateBinding Padding}">
-            <ContentPresenter Name="PART_ContentPresenter"
-                              Content="{TemplateBinding Header}"
-                              ContentTemplate="{TemplateBinding HeaderTemplate}"
-                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-          </Border>
-        </ControlTemplate>
-      </Setter>
-    </Style>
-    <Style Selector="TabItem:pointerover">
-      <Setter Property="Background" Value="#E5F1FB" />
-    </Style>
-    <Style Selector="TabItem:selected">
-      <Setter Property="Background" Value="White" />
-      <Setter Property="Foreground" Value="Black" />
-    </Style>
-    <Style Selector="TabControl">
-      <Setter Property="Padding" Value="0" />
     </Style>
 
     <!-- Lists: grid lines and a grey header row. -->
@@ -81,7 +46,8 @@
     </Style>
 
     <!-- Controls at WinForms heights. -->
-    <Style Selector="Button">
+    <!-- Not Dock's caption and tab buttons: they are glyph-sized. -->
+    <Style Selector="Button:not(ToolChromeControl /template/ Button):not(DocumentTabStripItem /template/ Button):not(DocumentTabStripItem Button):not(DocumentTabStrip /template/ Button):not(ToolTabStripItem /template/ Button)">
       <Setter Property="Padding" Value="10,2" />
       <Setter Property="MinHeight" Value="23" />
       <Setter Property="MinWidth" Value="72" />

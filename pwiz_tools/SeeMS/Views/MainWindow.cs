@@ -24,10 +24,16 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Dock.Avalonia.Controls;
+using Dock.Model.Avalonia;
+using Dock.Model.Avalonia.Controls;
+using Dock.Model.Core;
 using pwiz.CommonMsData;
 using Pwiz.Gui.DataSources;
 using Pwiz.Gui.Dialogs;
 using Pwiz.SeeMS.Controls;
+
+using DockOrientation = Dock.Model.Core.Orientation;
 
 namespace Pwiz.SeeMS.Views;
 
@@ -46,8 +52,9 @@ internal enum ShowMode
 }
 
 /// <summary>
-/// SeeMS's window: graphs and heatmaps in tabs above, the spectrum and chromatogram lists of each
-/// open run in tabs below, and the processing and annotation of the current spectrum at the right.
+/// SeeMS's window: graphs and heatmaps as documents above, the spectrum and chromatogram lists of
+/// each open run as tool windows below, and the processing and annotation of the current spectrum
+/// as tool windows at the right. Any of them can be dragged to another dock or out into a window.
 /// </summary>
 internal sealed class MainWindow : Window
 {
@@ -57,16 +64,16 @@ internal sealed class MainWindow : Window
     private readonly CommandLine _commandLine;
     private readonly ProcessingManager _processing = new();
     private readonly List<OpenSource> _sources = new();
-    private readonly TabControl _documents = new();
-    private readonly TabControl _lists = new();
+    private readonly Factory _dockFactory = new();
+    private readonly DocumentDock _documentDock;
+    private readonly ToolDock _listDock;
+    private readonly List<Document> _documents = new();
+    private Document? _currentDocument;
     private readonly ProcessingPanel _processingPanel;
     private readonly AnnotationPanel _annotationPanel = new();
-    private readonly Border _sidePanel;
-    private readonly GridSplitter _sideSplitter;
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
     private readonly ProgressBar _progress = new() { Width = 200, Minimum = 0, Maximum = 100, IsVisible = false, Margin = new Thickness(6, 2) };
     private readonly MenuItem _recentMenu = new() { Header = "_Recent Files" };
-    private readonly Grid _mainGrid;
     private int _loadingCount;
 
     /// <summary>A run that is open, with its list views and the reading of its rows.</summary>
@@ -75,8 +82,8 @@ internal sealed class MainWindow : Window
         public required ManagedDataSource Source { get; init; }
         public required DataListView<SpectrumRow> Spectra { get; init; }
         public required DataListView<ChromatogramRow> Chromatograms { get; init; }
-        public required TabItem SpectraTab { get; init; }
-        public required TabItem ChromatogramsTab { get; init; }
+        public required Tool SpectraTool { get; init; }
+        public required Tool ChromatogramsTool { get; init; }
         public CancellationTokenSource Loading { get; } = new();
         public bool ShownInitialGraph { get; set; }
     }
@@ -101,43 +108,65 @@ internal sealed class MainWindow : Window
         _processing.Changed += (_, _) => ForEachGraph(g => g.ReloadAll());
         _annotationPanel.AnnotationsChanged += (_, row) => ReloadPanesShowing(row);
 
-        var sideTabs = new TabControl();
-        sideTabs.Items.Add(new TabItem { Header = "Processing", Content = _processingPanel });
-        sideTabs.Items.Add(new TabItem { Header = "Annotation", Content = _annotationPanel });
-        _sidePanel = new Border { Child = sideTabs, BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1, 0, 0, 0) };
-        _sideSplitter = new GridSplitter { ResizeDirection = GridResizeDirection.Columns };
-
-        _documents.SelectionChanged += (_, _) => CurrentGraphChanged();
-
-        var center = new Grid { RowDefinitions = new RowDefinitions("3*,4,2*") };
-        Grid.SetRow(_documents, 0);
-        var listSplitter = new GridSplitter { ResizeDirection = GridResizeDirection.Rows };
-        Grid.SetRow(listSplitter, 1);
-        Grid.SetRow(_lists, 2);
-        center.Children.Add(_documents);
-        center.Children.Add(listSplitter);
-        center.Children.Add(_lists);
-
-        _mainGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,330") };
-        Grid.SetColumn(center, 0);
-        Grid.SetColumn(_sideSplitter, 1);
-        Grid.SetColumn(_sidePanel, 2);
-        _mainGrid.Children.Add(center);
-        _mainGrid.Children.Add(_sideSplitter);
-        _mainGrid.Children.Add(_sidePanel);
+        // Neither the documents' dock nor the lists' dock collapses when emptied: new graphs and
+        // newly opened runs are added to them.
+        _documentDock = new DocumentDock
+        {
+            Id = "Graphs",
+            IsCollapsable = false,
+            CanCreateDocument = false,
+            VisibleDockables = _dockFactory.CreateList<IDockable>(),
+        };
+        _listDock = new ToolDock
+        {
+            Id = "Lists",
+            Alignment = Alignment.Bottom,
+            Proportion = 0.4,
+            IsCollapsable = false,
+            VisibleDockables = _dockFactory.CreateList<IDockable>(),
+        };
+        var processingTool = new Tool { Id = "Processing", Title = "Processing", Content = _processingPanel, CanClose = false };
+        var annotationTool = new Tool { Id = "Annotation", Title = "Annotation", Content = _annotationPanel, CanClose = false };
+        var sideDock = new ToolDock
+        {
+            Id = "Side",
+            Alignment = Alignment.Right,
+            Proportion = 0.2,
+            VisibleDockables = _dockFactory.CreateList<IDockable>(processingTool, annotationTool),
+            ActiveDockable = processingTool,
+        };
+        var center = new ProportionalDock
+        {
+            Orientation = DockOrientation.Vertical,
+            VisibleDockables = _dockFactory.CreateList<IDockable>(_documentDock, new ProportionalDockSplitter(), _listDock),
+        };
+        var layout = new ProportionalDock
+        {
+            Orientation = DockOrientation.Horizontal,
+            VisibleDockables = _dockFactory.CreateList<IDockable>(center, new ProportionalDockSplitter(), sideDock),
+        };
+        var rootDock = _dockFactory.CreateRootDock();
+        rootDock.VisibleDockables = _dockFactory.CreateList<IDockable>(layout);
+        rootDock.DefaultDockable = layout;
+        rootDock.ActiveDockable = layout;
+        _dockFactory.InitLayout(rootDock);
+        _dockFactory.ActiveDockableChanged += (_, e) => DocumentActivated(e.Dockable);
+        _dockFactory.FocusedDockableChanged += (_, e) => DocumentActivated(e.Dockable);
+        _dockFactory.DockableClosed += (_, e) => DocumentClosed(e.Dockable);
+        var dockControl = new DockControl { Factory = _dockFactory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
 
         var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
-        DockPanel.SetDock(_progress, Dock.Right);
+        DockPanel.SetDock(_progress, PanelDock.Right);
         statusBar.Children.Add(_progress);
         statusBar.Children.Add(_status);
 
         var root = new DockPanel();
         var menu = CreateMenu();
-        DockPanel.SetDock(menu, Dock.Top);
-        DockPanel.SetDock(statusBar, Dock.Bottom);
+        DockPanel.SetDock(menu, PanelDock.Top);
+        DockPanel.SetDock(statusBar, PanelDock.Bottom);
         root.Children.Add(menu);
         root.Children.Add(statusBar);
-        root.Children.Add(_mainGrid);
+        root.Children.Add(dockControl);
         Content = root;
 
         Opened += async (_, _) => await OpenStartupFilesAsync();
@@ -214,13 +243,6 @@ internal sealed class MainWindow : Window
         view.Items.Add(Check("Chromatogram Time Labels", () => _settings.ShowChromatogramTimeLabels, v => { _settings.ShowChromatogramTimeLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
         view.Items.Add(Check("Chromatogram Intensity Labels", () => _settings.ShowChromatogramIntensityLabels, v => { _settings.ShowChromatogramIntensityLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
         view.Items.Add(Check("Ignore Zero Intensity Points", () => _settings.IgnoreZeroIntensityPoints, v => { _settings.IgnoreZeroIntensityPoints = v; ForEachGraph(g => g.ReloadAll()); }));
-        view.Items.Add(new Separator());
-        view.Items.Add(Check("_Processing and Annotation", () => _sidePanel.IsVisible, v =>
-        {
-            _sidePanel.IsVisible = _sideSplitter.IsVisible = v;
-            _mainGrid.ColumnDefinitions[2].Width = v ? new GridLength(330) : new GridLength(0);
-            _mainGrid.ColumnDefinitions[1].Width = v ? new GridLength(4) : new GridLength(0);
-        }));
 
         // Reader options take effect for the runs opened afterwards: they change what the reader makes of the file.
         var reading = new MenuItem { Header = "_Reading" };
@@ -231,8 +253,8 @@ internal sealed class MainWindow : Window
         reading.Items.Add(Check("Accept Zero-Length Spectra", () => _settings.AcceptZeroLengthSpectra, v => _settings.AcceptZeroLengthSpectra = v));
 
         var window = new MenuItem { Header = "_Window" };
-        window.Items.Add(Item("Close Current Graph", () => { if (_documents.SelectedItem is TabItem tab) CloseDocument(tab); }, new KeyGesture(Key.W, KeyModifiers.Control)));
-        window.Items.Add(Item("Close All Graphs", () => { foreach (var tab in _documents.Items.OfType<TabItem>().ToList()) CloseDocument(tab); }));
+        window.Items.Add(Item("Close Current Graph", () => { if (_currentDocument != null) CloseDocument(_currentDocument); }, new KeyGesture(Key.W, KeyModifiers.Control)));
+        window.Items.Add(Item("Close All Graphs", () => { foreach (var document in _documents.ToList()) CloseDocument(document); }));
 
         var help = new MenuItem { Header = "_Help" };
         help.Items.Add(Item("_About SeeMS", ShowAboutAsync));
@@ -361,7 +383,7 @@ internal sealed class MainWindow : Window
         var existing = _sources.FirstOrDefault(s => s.Source.RunPath == runPath);
         if (existing != null)
         {
-            _lists.SelectedItem = existing.SpectraTab;
+            _dockFactory.SetActiveDockable(existing.SpectraTool);
             return;
         }
 
@@ -390,13 +412,14 @@ internal sealed class MainWindow : Window
             Source = source,
             Spectra = spectra,
             Chromatograms = chromatograms,
-            SpectraTab = new TabItem { Header = source.Name + " spectra", Content = spectra },
-            ChromatogramsTab = new TabItem { Header = source.Name + " chromatograms", Content = chromatograms },
+            // Closed with the run, from the File menu.
+            SpectraTool = new Tool { Title = source.Name + " spectra", Content = spectra, CanClose = false },
+            ChromatogramsTool = new Tool { Title = source.Name + " chromatograms", Content = chromatograms, CanClose = false },
         };
         _sources.Add(open);
-        _lists.Items.Add(open.SpectraTab);
-        _lists.Items.Add(open.ChromatogramsTab);
-        _lists.SelectedItem = open.SpectraTab;
+        _dockFactory.AddDockable(_listDock, open.SpectraTool);
+        _dockFactory.AddDockable(_listDock, open.ChromatogramsTool);
+        _dockFactory.SetActiveDockable(open.SpectraTool);
 
         spectra.RowActivated += (_, row) => Show(new MassSpectrum(row), ShowMode.InCurrentGraph);
         chromatograms.RowActivated += (_, row) => Show(new ChromatogramItem(row), ShowMode.InCurrentGraph);
@@ -516,7 +539,12 @@ internal sealed class MainWindow : Window
     {
         if (CurrentGraph?.ActivePane?.FirstItem?.Source is { } graphSource)
             return _sources.FirstOrDefault(s => s.Source == graphSource);
-        return _sources.FirstOrDefault(s => s.SpectraTab == _lists.SelectedItem || s.ChromatogramsTab == _lists.SelectedItem);
+        return _sources.FirstOrDefault(s => IsActiveInItsDock(s.SpectraTool) || IsActiveInItsDock(s.ChromatogramsTool));
+    }
+
+    private static bool IsActiveInItsDock(Tool dockable)
+    {
+        return dockable.Owner is IDock dock && ReferenceEquals(dock.ActiveDockable, dockable);
     }
 
     private void CloseCurrentSource()
@@ -529,22 +557,22 @@ internal sealed class MainWindow : Window
     {
         open.Loading.Cancel();
         _sources.Remove(open);
-        _lists.Items.Remove(open.SpectraTab);
-        _lists.Items.Remove(open.ChromatogramsTab);
-        foreach (var tab in _documents.Items.OfType<TabItem>().ToList())
+        _dockFactory.RemoveDockable(open.SpectraTool, true);
+        _dockFactory.RemoveDockable(open.ChromatogramsTool, true);
+        foreach (var document in _documents.ToList())
         {
-            switch (tab.Content)
+            switch (document.Content)
             {
                 case GraphControl graph:
                     foreach (var pane in graph.Panes.Where(p => p.Items.Any(i => i.Source == open.Source)).ToList())
                         graph.RemovePane(pane);
                     if (graph.Panes.Count == 0)
-                        CloseDocument(tab);
+                        CloseDocument(document);
                     else
                         UpdateDocumentTitle(graph);
                     break;
                 case IHasSource view when view.Source == open.Source:
-                    CloseDocument(tab);
+                    CloseDocument(document);
                     break;
             }
         }
@@ -565,11 +593,11 @@ internal sealed class MainWindow : Window
 
     #region Graphs
 
-    private GraphControl? CurrentGraph => (_documents.SelectedItem as TabItem)?.Content as GraphControl;
+    private GraphControl? CurrentGraph => _currentDocument?.Content as GraphControl;
 
     private void ForEachGraph(Action<GraphControl> action)
     {
-        foreach (var graph in _documents.Items.OfType<TabItem>().Select(t => t.Content).OfType<GraphControl>())
+        foreach (var graph in _documents.Select(d => d.Content).OfType<GraphControl>())
             action(graph);
     }
 
@@ -594,36 +622,43 @@ internal sealed class MainWindow : Window
         return graph;
     }
 
-    private TabItem AddDocument(Control content, string title)
+    private void AddDocument(Control content, string title)
     {
-        var text = new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 300, TextTrimming = TextTrimming.CharacterEllipsis };
-        var close = new Button { Content = "✕", Padding = new Thickness(4, 0), Margin = new Thickness(6, 0, 0, 0), Background = Brushes.Transparent, FontSize = 10 };
-        var header = new StackPanel { Orientation = Orientation.Horizontal };
-        header.Children.Add(text);
-        header.Children.Add(close);
-        ToolTip.SetTip(header, title);
-        var tab = new TabItem { Header = header, Content = content, Tag = text };
-        close.Click += (_, _) => CloseDocument(tab);
-        _documents.Items.Add(tab);
-        _documents.SelectedItem = tab;
-        return tab;
+        var document = new Document { Title = title, Content = content };
+        // Beside the current document, wherever it has been dragged to.
+        var dock = _currentDocument?.Owner as IDock ?? _documentDock;
+        _documents.Add(document);
+        _dockFactory.AddDockable(dock, document);
+        _dockFactory.SetActiveDockable(document);
+        _currentDocument = document;
     }
 
-    private void CloseDocument(TabItem tab)
+    private void DocumentActivated(IDockable? dockable)
     {
-        _documents.Items.Remove(tab);
-        (tab.Content as IDisposable)?.Dispose();
+        if (dockable is Document document && _documents.Contains(document) && document != _currentDocument)
+        {
+            _currentDocument = document;
+            CurrentGraphChanged();
+        }
+    }
+
+    private void CloseDocument(Document document) => _dockFactory.CloseDockable(document);
+
+    /// <summary>After a document is closed, by its tab's close button or from a menu.</summary>
+    private void DocumentClosed(IDockable? dockable)
+    {
+        if (dockable is not Document document || !_documents.Remove(document))
+            return;
+        (document.Content as IDisposable)?.Dispose();
+        if (_currentDocument == document)
+            _currentDocument = _documentDock.ActiveDockable as Document ?? _documents.LastOrDefault();
         CurrentGraphChanged();
     }
 
     private void UpdateDocumentTitle(GraphControl graph)
     {
-        var tab = _documents.Items.OfType<TabItem>().FirstOrDefault(t => t.Content == graph);
-        if (tab?.Tag is TextBlock text)
-        {
-            text.Text = graph.Title.Length == 0 ? "Graph" : graph.Title;
-            ToolTip.SetTip((Control)tab.Header!, text.Text);
-        }
+        if (_documents.FirstOrDefault(d => d.Content == graph) is { } document)
+            document.Title = graph.Title.Length == 0 ? "Graph" : graph.Title;
     }
 
     /// <summary>Points the processing and annotation panels at the spectrum of the current graph.</summary>
@@ -767,8 +802,8 @@ internal sealed class MainWindow : Window
         var remove = Item("Remove Pane", () =>
         {
             graph.RemovePane(pane);
-            if (graph.Panes.Count == 0 && _documents.Items.OfType<TabItem>().FirstOrDefault(t => t.Content == graph) is { } tab)
-                CloseDocument(tab);
+            if (graph.Panes.Count == 0 && _documents.FirstOrDefault(d => d.Content == graph) is { } document)
+                CloseDocument(document);
             else
                 UpdateDocumentTitle(graph);
             CurrentGraphChanged();

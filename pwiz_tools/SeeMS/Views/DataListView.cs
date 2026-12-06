@@ -92,7 +92,7 @@ internal sealed class DataListView<TRow> : UserControl where TRow : class
 
         _countText = new TextBlock { Margin = new Thickness(4, 1), Foreground = Brushes.DimGray, FontSize = 11 };
         var panel = new DockPanel();
-        DockPanel.SetDock(_countText, Dock.Bottom);
+        DockPanel.SetDock(_countText, PanelDock.Bottom);
         panel.Children.Add(_countText);
         panel.Children.Add(_table);
         Content = panel;
@@ -327,9 +327,9 @@ internal sealed class DataListView<TRow> : UserControl where TRow : class
         buttons.Children.Add(cancel);
 
         var content = new DockPanel { Width = 260 };
-        DockPanel.SetDock(search, Dock.Top);
-        DockPanel.SetDock(all, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
+        DockPanel.SetDock(search, PanelDock.Top);
+        DockPanel.SetDock(all, PanelDock.Top);
+        DockPanel.SetDock(buttons, PanelDock.Bottom);
         content.Children.Add(search);
         content.Children.Add(all);
         content.Children.Add(buttons);
@@ -365,7 +365,7 @@ internal sealed class DataListView<TRow> : UserControl where TRow : class
         buttons.Children.Add(ok);
         buttons.Children.Add(cancel);
         var panel = new DockPanel();
-        DockPanel.SetDock(buttons, Dock.Bottom);
+        DockPanel.SetDock(buttons, PanelDock.Bottom);
         panel.Children.Add(buttons);
         panel.Children.Add(new ScrollViewer { Content = list });
         var dialog = new Window

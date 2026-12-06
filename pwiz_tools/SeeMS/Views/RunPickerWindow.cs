@@ -57,8 +57,8 @@ internal sealed class RunPickerWindow : Window
         buttons.Children.Add(cancel);
 
         var panel = new DockPanel();
-        DockPanel.SetDock(prompt, Dock.Top);
-        DockPanel.SetDock(buttons, Dock.Bottom);
+        DockPanel.SetDock(prompt, PanelDock.Top);
+        DockPanel.SetDock(buttons, PanelDock.Bottom);
         panel.Children.Add(prompt);
         panel.Children.Add(buttons);
         panel.Children.Add(_list);

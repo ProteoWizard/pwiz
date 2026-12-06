@@ -22,10 +22,19 @@
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <!-- Dockable, floatable graph documents and tool windows, as DigitalRune gave the WinForms app. -->
+    <PackageReference Include="Dock.Avalonia" Version="12.2.0" />
+    <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Dock.Model.Avalonia" Version="12.2.0" />
   </ItemGroup>
 
   <ItemGroup>
     <AvaloniaResource Include="Resources\**" />
+  </ItemGroup>
+
+  <!-- Dock's top-level "Dock" namespace hides Avalonia's DockPanel enum of the same name. -->
+  <ItemGroup>
+    <Using Include="Avalonia.Controls.Dock" Alias="PanelDock" />
   </ItemGroup>
 
   <ItemGroup>
