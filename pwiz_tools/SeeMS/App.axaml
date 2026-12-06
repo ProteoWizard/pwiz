@@ -5,5 +5,98 @@
              RequestedThemeVariant="Light">
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
+
+    <!-- A conventional Windows desktop look on top of Fluent: the system font at 12, outlined
+         tabs instead of large underlined headers, ruled lists with a grey header row, and
+         controls at the height of their WinForms counterparts. -->
+    <Style Selector="Window">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <Style Selector="Menu > MenuItem">
+      <Setter Property="Padding" Value="7,3" />
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+
+    <!-- Tabs: a box around each header, white when selected, grey otherwise. -->
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="MinHeight" Value="22" />
+      <Setter Property="Padding" Value="10,3" />
+      <Setter Property="Margin" Value="0,0,-1,0" />
+      <Setter Property="Background" Value="#EEEEEE" />
+      <Setter Property="BorderBrush" Value="#C8C8C8" />
+      <Setter Property="BorderThickness" Value="1,1,1,0" />
+      <Setter Property="Foreground" Value="#333333" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <!-- Fluent's template draws an accent pipe and underlines the selected header. -->
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Header}"
+                              ContentTemplate="{TemplateBinding HeaderTemplate}"
+                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TabItem:pointerover">
+      <Setter Property="Background" Value="#E5F1FB" />
+    </Style>
+    <Style Selector="TabItem:selected">
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="Black" />
+    </Style>
+    <Style Selector="TabControl">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- Lists: grid lines and a grey header row. -->
+    <Style Selector="TableViewColumnHeader">
+      <Setter Property="Background" Value="#F3F3F3" />
+      <Setter Property="BorderBrush" Value="#D5D5D5" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <Style Selector="TableViewCell">
+      <Setter Property="BorderBrush" Value="#EBEBEB" />
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TableViewRow">
+      <Setter Property="MinHeight" Value="20" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="4,1" />
+      <Setter Property="MinHeight" Value="20" />
+    </Style>
+
+    <!-- Controls at WinForms heights. -->
+    <Style Selector="Button">
+      <Setter Property="Padding" Value="10,2" />
+      <Setter Property="MinHeight" Value="23" />
+      <Setter Property="MinWidth" Value="72" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="MinHeight" Value="20" />
+    </Style>
+    <Style Selector="ComboBox, TextBox, NumericUpDown">
+      <Setter Property="MinHeight" Value="23" />
+      <Setter Property="CornerRadius" Value="2" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="Padding" Value="4,2" />
+    </Style>
   </Application.Styles>
 </Application>
