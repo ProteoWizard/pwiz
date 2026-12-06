@@ -3,19 +3,21 @@
 ;
 ; build.ps1 invokes ISCC from this one script to produce up to three variants:
 ;
-;   ProteoWizard-Setup.exe (~78 MB)
-;     Bundles the .NET 10 Desktop Runtime installer. On install, checks for
-;     .NET 10; if missing, silently invokes the bundled runtime installer
-;     (which triggers UAC for its per-machine install).
+;   ProteoWizard-Setup.exe
+;     Carries the .NET 10 runtime as files in {app}\dotnet, where its
+;     executables look for it (build.ps1 prepares that stage; see
+;     common\PrivateDotNetRuntime.ps1). It needs no .NET on the machine,
+;     installs nothing machine-wide and runs no other installer, so a
+;     "for me" install never asks for administrator rights.
 ;
-;   ProteoWizard-NoNetRuntime-Setup.exe (~22 MB)
-;     Same payload minus the bundled runtime. On install, aborts with a
+;   ProteoWizard-NoNetRuntime-Setup.exe
+;     Same payload without the runtime. On install, aborts with a
 ;     dialog + download link if .NET 10 isn't already present. For users
 ;     who manage their own runtime install (corp deployments, dev boxes
 ;     that already have it, etc.).
 ;
-;   ProteoWizard-WithVendorSdks-Setup.exe (~104 MB, opt-in: build.ps1 -WithVendorSdks)
-;     The bundled-runtime variant PLUS every Windows vendor SDK, pre-extracted
+;   ProteoWizard-WithVendorSdks-Setup.exe (opt-in: build.ps1 -WithVendorSdks)
+;     The default variant PLUS every Windows vendor SDK, pre-extracted
 ;     into VendorSdkLoader's cache. Carries the .NET runtime too -- the name
 ;     says only what it adds over the default variant, not what it inherits.
 ;     Nothing it needs is fetched at run time, so it is the one to use where
@@ -34,10 +36,9 @@
 ;     - Register Windows Explorer right-click verbs
 ;     - Standard uninstall via Programs and Features
 ;
-; The lightweight variant is selected by passing `/DNoNetRuntime` to ISCC -
-; build.ps1 does this automatically for the second compile pass. Without
-; the define (= default behavior, including direct ISCC invocations), the
-; bundled-runtime variant is produced.
+; build.ps1 passes `/DPrivateRuntime` with the stage that carries the runtime
+; and `/DNoNetRuntime` with the one that does not. One of the two is required:
+; the script cannot tell which stage it was given.
 ;
 ; Compile:
 ;   pwsh -File scripts/installer/build.ps1
@@ -134,8 +135,7 @@ RestartApplications=no
 ; AlwaysRestart=no + RestartIfNeededByRun=no: don't show the "restart your PC"
 ; prompt at end of setup unless a file we tried to replace is genuinely locked
 ; (in that case Inno schedules the replace via MoveFileEx and a restart is
-; required for it to take effect). The .NET runtime EXE in [Run] uses
-; /norestart so it never queues anything.
+; required for it to take effect).
 AlwaysRestart=no
 RestartIfNeededByRun=no
 
@@ -161,6 +161,12 @@ Name: "desktopicon_seems";        Description: "Create a Desktop shortcut for Se
 ; upgrades in place, and Inno never removes files a new version no longer ships, so remove them.
 Type: files; Name: "{app}\MSConvertGUI-sharp.*"
 Type: files; Name: "{app}\seems-sharp.*"
+
+[InstallDelete]
+; The private runtime of an earlier install into this folder, whichever variant this is: an
+; upgrade leaves behind every file the new version does not ship, so without this an older
+; runtime version, or a runtime the new executables no longer look for, would stay.
+Type: filesandordirs; Name: "{app}\dotnet"
 
 [Files]
 ; Bring the entire pwiz-sharp staging tree (filtered by build.ps1: no vendor
@@ -269,12 +275,18 @@ Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}"; \
 Root: HKA; Subkey: "Software\Classes\Directory\shell\{#ViewVerb}\command"; \
     ValueType: string; ValueData: """{app}\seems.exe"" ""%1"""; Tasks: context_seems
 
-; .NET 10 desktop runtime: bundled EXE + [Run] entry, or the NoNetRuntime abort.
+; .NET 10 desktop runtime. PrivateRuntime: the stage carries it in {app}\dotnet and the
+; executables look there, so there is nothing to check or install. NoNetRuntime: abort with
+; a download link when it is missing.
+#ifndef PrivateRuntime
+  #ifndef NoNetRuntime
+    #error Compile with /DPrivateRuntime (a stage that carries the runtime) or /DNoNetRuntime
+  #endif
 ; Included here so its [Run] entry precedes the launch entries below.
 #define DotNetMajor "10"
-#define DotNetRuntimeExePath "cache\windowsdesktop-runtime-10.0-win-x64.exe"
 #define ProductDisplayName MyAppName
 #include "common\DotNetDesktopRuntime.iss"
+#endif
 
 [Run]
 ; Optional "launch at end of install" buttons. Both unchecked by default so

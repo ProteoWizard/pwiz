@@ -166,6 +166,7 @@ public class InstallerTests
             Assert.AreEqual(key.ExpectedDisplayName, ReadDisplayName(key),
                 $"Unexpected Programs and Features name for a {key.InstallType} install.");
             AssertRequiredFiles(installDir);
+            AssertRunsOnPrivateRuntime(installDir);
             if (IsReleaseCheck)
             {
                 string uninstaller = ReadUninstallValue(key, "UninstallString").Trim('"');
@@ -477,6 +478,54 @@ public class InstallerTests
         Assert.AreEqual(0, problems.Count, "Installed files not signed for release:\n  " + string.Join("\n  ", problems));
     }
 
+    /// <summary>
+    /// ProteoWizard-Setup carries the .NET runtime in a dotnet folder beside the programs, so
+    /// that installing needs no runtime on the machine and no administrator rights. A test
+    /// machine has a machine-wide runtime, so msconvert would run either way; the .NET host's
+    /// own trace is what says which one it used.
+    /// </summary>
+    private static void AssertRunsOnPrivateRuntime(string installDir)
+    {
+        string runtimeDir = Path.Combine(installDir, "dotnet");
+        Assert.IsTrue(Directory.Exists(Path.Combine(runtimeDir, "host", "fxr")),
+            $"The install has no private .NET runtime in {runtimeDir}.");
+        string traceFile = Path.Combine(Path.GetTempPath(), $"pwiz-installer-hosttrace-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var psi = new ProcessStartInfo(Path.Combine(installDir, "msconvert.exe"))
+            {
+                Arguments = "--help",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            psi.Environment["COREHOST_TRACE"] = "1";
+            psi.Environment["COREHOST_TRACEFILE"] = traceFile;
+            using var proc = Process.Start(psi)
+                ?? throw new InvalidOperationException($"Failed to start {psi.FileName}");
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+            bool exited = proc.WaitForExit(milliseconds: 60_000);
+            if (!exited)
+            {
+                try { proc.Kill(entireProcessTree: true); } catch { /* best-effort */ }
+            }
+            string output = stdoutTask.Result + stderrTask.Result;
+            Assert.IsTrue(exited, $"msconvert.exe --help did not exit within a minute. output=<{output}>");
+            Assert.IsTrue(File.Exists(traceFile), $"msconvert.exe --help wrote no host trace. output=<{output}>");
+            string trace = File.ReadAllText(traceFile);
+            StringAssert.Contains(trace, "app-relative location",
+                $"The installed msconvert.exe did not look for its runtime in {runtimeDir}.");
+            StringAssert.Contains(trace, runtimeDir,
+                $"The installed msconvert.exe did not run on the runtime in {runtimeDir}.");
+        }
+        finally
+        {
+            try { File.Delete(traceFile); } catch { /* best-effort */ }
+        }
+    }
+
     private static void AssertRequiredFiles(string installDir)
     {
         Assert.IsTrue(Directory.Exists(installDir),
@@ -495,7 +544,7 @@ public class InstallerTests
     /// it produces a non-empty mzML containing at least one spectrum. This
     /// exercises the full installed stack:
     /// <list type="bullet">
-    ///   <item>.NET 8 desktop runtime is found and the deps.json resolves cleanly</item>
+    ///   <item>the .NET runtime beside the programs is found and the deps.json resolves cleanly</item>
     ///   <item>VendorSdkLoader's AssemblyLoadContext hook fires and lazily fetches
     ///   ThermoFisher.CommonCore.* from raw.githubusercontent.com (first run only)</item>
     ///   <item>Reader_Thermo + SpectrumList_Thermo open the .raw and walk its scans</item>

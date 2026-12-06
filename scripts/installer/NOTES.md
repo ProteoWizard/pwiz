@@ -65,8 +65,9 @@ payload deployment. That's a confusing UX wart.
 Inno handles install scope at install-time via `PrivilegesRequired=lowest` +
 `PrivilegesRequiredOverridesAllowed=dialog`. **One Setup.exe, one payload,
 one MSBuild-style staging tree.** UAC fires only when the user picks "for
-everyone" or when the .NET runtime install (which is unavoidably per-machine -
-the runtime goes into `%ProgramFiles%\dotnet\`) actually runs.
+everyone". The .NET runtime is not installed at all: `ProteoWizard-Setup` carries
+it as files beside the programs (see "The .NET runtime travels with the
+programs" below).
 
 ### 3. WiX's prerequisite-detection language was fiddly
 
@@ -92,10 +93,12 @@ deployment tool, etc.).
 scripts/installer/
 ├── Setup.iss              ← one Inno script; the source of truth
 ├── common/                ← pieces shared with the Osprey and Skyline installers
-│   ├── DotNetDesktopRuntime.iss   bundled / NoNetRuntime runtime prerequisite
+│   ├── DotNetDesktopRuntime.iss   the NoNetRuntime check for an installed runtime
+│   ├── PrivateDotNetRuntime.ps1   puts the pinned runtime in a stage and makes
+│   │                              its executables look there
 │   └── InstallType.iss            standard vs version-specific install page
 ├── build.ps1              ← orchestrator: refresh pins → dotnet build →
-│                            stage → cache runtime → 2× ISCC → write sidecar
+│                            stage → private-runtime stage → 2× ISCC → write sidecar
 │                            (the pin generator now lives in
 │                            build/VendorPinsGenerator, a net8.0 tool so it
 │                            also runs on Linux agents with no pwsh)
@@ -103,13 +106,15 @@ scripts/installer/
 │                            Setup is already installed. Osprey's package.ps1
 │                            and Skyline's Executables/Installer/build.ps1
 │                            call it too
-├── cache/                 ← .NET 10 runtime EXE (~57 MB, .gitignored); the
-│                            Skyline installer build shares it
+├── cache/                 ← the pinned .NET 10 runtime zips and apphost
+│                            template (.gitignored); the Skyline installer
+│                            build shares it
 └── build/                 ← output artifacts (.gitignored):
     ├── ProteoWizard-Sharp-Setup-<ver>.exe              (~66 MB)
     ├── ProteoWizard-Sharp-NoNetRuntime-Setup-<ver>.exe (~10 MB)
     ├── installer-version.txt
-    └── stage/             ← filtered copy of the dotnet build output
+    ├── stage/             ← filtered copy of the dotnet build output
+    └── stage-privateruntime/  ← stage/ plus dotnet\, executables rewritten
 ```
 
 ### Shared with the Osprey and Skyline installers
@@ -138,14 +143,45 @@ after the product's `[Files]` and before its `[Run]` launch entries.
 
 ### Two installer variants from one source
 
-`common/DotNetDesktopRuntime.iss` has a single `#ifndef NoNetRuntime` gate around
-the `[Files]` line that bundles the runtime EXE and the matching `[Run]` entry
-that invokes it. `build.ps1` runs ISCC twice over the same script:
+`build.ps1` runs ISCC twice over the same script, each time with the stage that
+matches the define:
 
-- **Pass 1**: no preprocessor define → bundled variant.
-- **Pass 2**: `/DNoNetRuntime` → lightweight variant; the include's
-  `InitializeSetup` handler aborts with a download-link dialog if the runtime is
-  missing.
+- **Pass 1**: `/DPrivateRuntime` with `stage-privateruntime/` → `ProteoWizard-Setup`.
+  The script includes no runtime prerequisite at all: the runtime is in the payload.
+- **Pass 2**: `/DNoNetRuntime` with `stage/` → lightweight variant;
+  `common/DotNetDesktopRuntime.iss`'s `InitializeSetup` handler aborts with a
+  download-link dialog if the runtime is missing.
+
+`Setup.iss` refuses to compile with neither define, because it cannot tell which
+stage it was given.
+
+### The .NET runtime travels with the programs
+
+Windows includes .NET Framework but no modern .NET, so almost no user has the
+.NET 10 runtime. The first Inno installers embedded Microsoft's runtime installer
+and ran it when the runtime was missing. That installer is per-machine: it raised
+UAC even for a "for me" install, a user without administrator rights could not
+install ProteoWizard at all, and the step took minutes during which Setup showed
+a full progress bar and did not respond.
+
+`ProteoWizard-Setup` now carries the runtime as plain files in `{app}\dotnet`
+(`common/PrivateDotNetRuntime.ps1`, the same arrangement as the Skyline
+installer). Installing only copies files. Two details make it work:
+
+- **The executables are written again.** A built executable looks for a
+  machine-wide runtime, and the SDK writes one that looks beside itself
+  (`AppHostDotNetSearch=AppRelative`) only when publishing. `Add-PrivateDotNetRuntime`
+  rewrites each framework-dependent executable in the stage from the apphost
+  template with the SDK's own `HostWriter`. This happens before signing, since a
+  rewritten executable is a new file, so the two stages are signed separately.
+- **The build proves it.** A rewritten executable that still found the machine's
+  runtime would work on every build and test machine and fail only for a user
+  without .NET. `build.ps1` runs the staged msconvert with the .NET host's trace
+  on and fails unless it reports the app-relative runtime; Installer.Tests does
+  the same for the installed one.
+
+`[InstallDelete]` removes `{app}\dotnet` before the files are copied, so an
+upgrade in place never leaves an older runtime version beside the new one.
 
 This is cheaper to maintain than two parallel `.iss` files (the bulk of the
 script - install dirs, shortcuts, registry entries, AppId - is identical and
@@ -311,12 +347,12 @@ Trade-offs to be aware of:
 
 ### .NET runtime version pinning
 
-The bundled runtime is the latest stable .NET 10 at build time (resolved via
-`https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe`, which redirects
-to the current 10.0.x release). pwiz-sharp's projects target `net10.0` /
-`net10.0-windows` so any 10.0.x runtime works. If we ever pin to a specific
-10.0.x SDK + runtime pair for reproducibility, the URL becomes a versioned one
-and the cache filename should follow.
+The runtime the installer carries is pinned in `common/PrivateDotNetRuntime.ps1`:
+a version, and the SHA-512 of each of Microsoft's zips for it, taken from
+`https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json`.
+It never comes from the build machine, so every build of a commit ships the same
+runtime. Because users get .NET security fixes only through our installer now,
+a .NET 10 security release is a reason to raise the pin and release.
 
 ### TeamCity integration
 

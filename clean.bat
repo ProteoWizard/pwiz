@@ -41,9 +41,9 @@ REM #   - pwiz/data/vendor_readers/Common/VendorSdkPins.generated.cs (regenerate
 REM #     next build from the vendor 7z archives' SHA-256 + git history)
 REM #
 REM # What gets removed only with --all:
-REM #   - installer/cache/windowsdesktop-runtime-win-x64.exe (~56 MB .NET 8
-REM #     runtime installer; re-downloaded by installer/build.ps1 on the next
-REM #     run if missing)
+REM #   - installer/cache/ (the pinned .NET runtime zips the installers carry,
+REM #     ~80 MB; re-downloaded and hash-checked by installer/build.ps1 on the
+REM #     next run if missing)
 REM #   - vendor-assemblies/ (DLLs extracted from the vendor 7z archives by the
 REM #     .csproj ExtractVendorAssemblies targets — one top-level dir, per
 REM #     $(PwizVendorAssembliesPath); re-extracted on the next dotnet build)
