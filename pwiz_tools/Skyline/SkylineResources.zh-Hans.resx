@@ -1105,14 +1105,8 @@
   <data name="SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to" xml:space="preserve">
     <value>没有可以上传到的 Panorama 服务器</value>
   </data>
-  <data name="SkylineWindow_SkylineWindow_Invalid_file_specified" xml:space="preserve">
-    <value>指定的无效文件。</value>
-  </data>
   <data name="SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing" xml:space="preserve">
     <value>必须具备窗口句柄才能开始处理。</value>
-  </data>
-  <data name="SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file" xml:space="preserve">
-    <value>URL {0} 不是一个文件。</value>
   </data>
   <data name="SkylineWindow_submitErrorReportMenuItem_Click_Submitting_an_unhandled_error_report" xml:space="preserve">
     <value>正在提交未处理的错误报告</value>
