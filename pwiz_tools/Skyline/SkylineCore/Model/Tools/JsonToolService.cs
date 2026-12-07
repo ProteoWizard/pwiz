@@ -640,39 +640,57 @@ namespace pwiz.Skyline.Model.Tools
 
         private void ServerLoop()
         {
-            while (!_stopping)
+            // Elsewhere than Windows the pipe is a Unix domain socket, which stops listening when its last
+            // server instance is disposed, resetting a client that connected just then: one making its next
+            // call right after its last. So there the next instance is created as soon as a client connects,
+            // and a client that comes while another is served waits its turn.
+            NamedPipeServerStream nextPipe = null;
+            try
             {
-                try
+                while (!_stopping)
+                    ServeOneConnection(ref nextPipe);
+            }
+            finally
+            {
+                nextPipe?.Dispose();
+            }
+        }
+
+        private void ServeOneConnection(ref NamedPipeServerStream nextPipe)
+        {
+            try
+            {
+                using var pipe = nextPipe ?? JsonPipeMessages.CreateServerStream(_pipeName, UseMessageMode);
+                nextPipe = null;
+                pipe.WaitForConnection();
+                if (_stopping)
+                    return;
+                if (!OperatingSystem.IsWindows())
+                    nextPipe = JsonPipeMessages.CreateServerStream(_pipeName, UseMessageMode);
+
+                // Handle requests on this connection until client disconnects
+                while (pipe.IsConnected && !_stopping)
                 {
-                    using var pipe = JsonPipeMessages.CreateServerStream(_pipeName, UseMessageMode);
-                    pipe.WaitForConnection();
-                    if (_stopping)
-                        break;
-
-                    // Handle requests on this connection until client disconnects
-                    while (pipe.IsConnected && !_stopping)
+                    try
                     {
-                        try
-                        {
-                            var requestBytes = JsonPipeMessages.Read(pipe, CancellationToken.None);
-                            if (requestBytes.Length == 0)
-                                break;
+                        var requestBytes = JsonPipeMessages.Read(pipe, CancellationToken.None);
+                        if (requestBytes.Length == 0)
+                            break;
 
-                            var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
-                            JsonPipeMessages.Write(pipe, responseBytes);
-                        }
-                        catch (IOException)
-                        {
-                            break; // Client disconnected
-                        }
+                        var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
+                        var responseBytes = Encoding.UTF8.GetBytes(responseJson);
+                        JsonPipeMessages.Write(pipe, responseBytes);
+                    }
+                    catch (IOException)
+                    {
+                        break; // Client disconnected
                     }
                 }
-                catch (Exception)
-                {
-                    if (!_stopping)
-                        Thread.Sleep(100); // Brief pause before retrying
-                }
+            }
+            catch (Exception)
+            {
+                if (!_stopping)
+                    Thread.Sleep(100); // Brief pause before retrying
             }
         }
 
@@ -858,8 +876,11 @@ namespace pwiz.Skyline.Model.Tools
             try
             {
                 var process = Process.GetProcessById(processId);
+                // "dotnet" is Skyline started as "dotnet SkylineAvalonia.dll", as it is on a platform its
+                // build made no executable for
                 return ProgramContext.FunctionalTest ||
-                       process.ProcessName.StartsWith(@"Skyline", StringComparison.OrdinalIgnoreCase);
+                       process.ProcessName.StartsWith(@"Skyline", StringComparison.OrdinalIgnoreCase) ||
+                       process.ProcessName.Equals(@"dotnet", StringComparison.OrdinalIgnoreCase);
             }
             catch (ArgumentException)
             {

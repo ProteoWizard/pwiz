@@ -1055,6 +1055,8 @@ namespace pwiz.Skyline.Model.Tools
                 {
                     command = command.Substring(ToolMacros.TOOL_DIR.Length + 1);
                 }
+                // Tool packages write their paths with backslashes, which are no separator on macOS and Linux
+                command = command.Replace('\\', Path.DirectorySeparatorChar);
                 if (!File.Exists(Path.Combine(tempToolPath, command)))
                 {
                     accumulator.AddMessage(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed, command, title));

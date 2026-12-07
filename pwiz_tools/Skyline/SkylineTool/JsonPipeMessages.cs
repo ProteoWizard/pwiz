@@ -49,14 +49,16 @@ namespace SkylineTool
             new ConditionalWeakTable<PipeStream, MemoryStream>();
 
         /// <summary>
-        /// The single server instance Skyline listens on. Message mode is used only where asked for and
-        /// available, which is on Windows.
+        /// A server instance Skyline listens on. Message mode is used only where asked for and available,
+        /// which is on Windows. On Windows there is a single instance. Elsewhere there can be two, so the
+        /// next one can be created while the current one is still open: a Unix domain socket stops
+        /// listening when its last instance is disposed.
         /// </summary>
         public static NamedPipeServerStream CreateServerStream(string pipeName, bool messageMode)
         {
             if (messageMode && IsWindows)
                 return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
-            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte);
+            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, IsWindows ? 1 : 2, PipeTransmissionMode.Byte);
         }
 
         /// <summary>

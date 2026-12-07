@@ -372,9 +372,12 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
         try
         {
             var process = Process.GetProcessById(processId);
+            // "dotnet" is Skyline started as "dotnet SkylineAvalonia.dll", as it is on a platform its
+            // build made no executable for
             return Program.FunctionalTest ||
                    process.ProcessName.StartsWith("Skyline", StringComparison.OrdinalIgnoreCase) ||
-                   process.ProcessName.StartsWith("TestRunner", StringComparison.OrdinalIgnoreCase);
+                   process.ProcessName.StartsWith("TestRunner", StringComparison.OrdinalIgnoreCase) ||
+                   process.ProcessName.Equals("dotnet", StringComparison.OrdinalIgnoreCase);
         }
         catch (ArgumentException)
         {
