@@ -1385,6 +1385,9 @@ namespace SkylineNightly
             if (File.Exists(logFile))
             {
                 var log = File.ReadAllText(logFile);
+                var hangReport = GetHangReportPath(logFile);
+                if (File.Exists(hangReport))
+                    log += File.ReadAllText(hangReport);
                 XDocument doc = XDocument.Parse(xml);
                 if (doc.Root != null)
                 {
@@ -1444,6 +1447,15 @@ namespace SkylineNightly
         public string GetLatestLog()
         {
             return GetLatestLog(_logDir);
+        }
+
+        /// <summary>
+        /// Where <see cref="LogFileMonitor"/> writes the hang report for a run's log. Not a ".log"
+        /// file, so <see cref="GetLatestLog(string)"/> never mistakes it for a run's log.
+        /// </summary>
+        public static string GetHangReportPath(string logFile)
+        {
+            return Path.ChangeExtension(logFile, ".hang.txt");
         }
 
         public static string GetLatestLog(string logDir)

@@ -1,6 +1,7 @@
 /*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2013 University of Washington - Seattle, WA
  * 
@@ -476,7 +477,7 @@ namespace SkylineTester
                 try
                 {
                     MainWindow.CommandShell.AddImmediate("# Adding nightly listener...");
-                    _nightlyListener = new NightlyListener(_stopTimer);
+                    _nightlyListener = new NightlyListener(SetEndTime);
                     MainWindow.CommandShell.AddImmediate("# Added listener");
                 }
                 catch (Exception e)
@@ -486,6 +487,33 @@ namespace SkylineTester
                 }
             }
             MainWindow.RefreshLogs();
+        }
+
+        /// <summary>
+        /// Moves the end of the current nightly run to the given time, as requested by SkylineNightly
+        /// when it detects a hang. The listener is created before the stop timer, so the timer is
+        /// looked up here, at call time, and only touched on the UI thread that owns it.
+        /// </summary>
+        private void SetEndTime(DateTime endTime)
+        {
+            RunUI(() =>
+            {
+                if (_stopTimer == null)
+                    return;
+
+                _stopTimer.Stop();
+
+                var remaining = endTime - DateTime.Now;
+                if (remaining <= TimeSpan.Zero)
+                {
+                    _stopTimer = null;
+                    MainWindow.StopByTimer();
+                    return;
+                }
+
+                _stopTimer.Interval = (int) remaining.TotalMilliseconds;
+                _stopTimer.Start();
+            });
         }
 
         private int _architecture;
@@ -835,19 +863,18 @@ namespace SkylineTester
 
         BackgroundWorker SkylineTesterWindow.IMemoryGraphContainer.UpdateWorker { get; set; }
 
-        // net8 has no self-hosted WCF: ServiceHost / NetNamedPipeBinding require CoreWCF, a different
-        // (ASP.NET-Core-based) hosting model than the net472 System.ServiceModel self-host above. The
-        // nightly end-time IPC callback from SkylineNightly (itself still net472) is net472-only for
-        // now; this stub keeps the callers (InitNightlyListener / cleanup) framework-agnostic and
-        // no-ops the hosting. The stop-timer logic is retained so a future net8-native IPC (e.g. a
-        // plain named pipe or CoreWCF) can drive SetEndTime directly.
+        // .NET 10 has no self-hosted WCF: ServiceHost / NetNamedPipeBinding require CoreWCF. So nothing
+        // hosts the end-time endpoint SkylineNightly calls (a WCF client) when it detects a hang, and
+        // the call fails with "no endpoint listening". This stub keeps the callers (InitNightlyListener
+        // / cleanup) in place for a .NET 10 IPC (e.g. a plain named pipe) to deliver requests to
+        // SetEndTime.
         public class NightlyListener
         {
-            private readonly Timer _stopTimer;
+            private readonly Action<DateTime> _setEndTime;
 
-            public NightlyListener(Timer stopTimer)
+            public NightlyListener(Action<DateTime> setEndTime)
             {
-                _stopTimer = stopTimer;
+                _setEndTime = setEndTime;
             }
 
             public void Stop()
@@ -856,20 +883,7 @@ namespace SkylineTester
 
             public void SetEndTime(DateTime endTime)
             {
-                if (_stopTimer == null)
-                    return;
-
-                _stopTimer.Stop();
-
-                var now = DateTime.Now;
-                if (endTime <= now)
-                {
-                    MainWindow.StopByTimer();
-                    return;
-                }
-
-                _stopTimer.Interval = (int) endTime.Subtract(now).TotalMilliseconds;
-                _stopTimer.Start();
+                _setEndTime(endTime);
             }
         }
     }
