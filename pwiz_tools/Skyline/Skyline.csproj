@@ -53,8 +53,8 @@
     <PublisherName>MacCoss Lab, UW</PublisherName>
     <CreateWebPageOnPublish>true</CreateWebPageOnPublish>
     <WebPage>index.html</WebPage>
-    <ApplicationRevision>309</ApplicationRevision>
-    <ApplicationVersion>26.1.1.309</ApplicationVersion>
+    <ApplicationRevision>340</ApplicationRevision>
+    <ApplicationVersion>26.1.1.340</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
     <BootstrapperEnabled>true</BootstrapperEnabled>
