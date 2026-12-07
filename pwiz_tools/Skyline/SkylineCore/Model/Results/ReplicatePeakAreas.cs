@@ -63,6 +63,9 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>Leave out the transitions that are not quantitative.</summary>
         public bool QuantitativeOnly { get; set; }
 
+        /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or their total.</summary>
+        public TransitionDisplay Transitions { get; set; }
+
         public GraphStatus Status { get; private set; }
         public ImmutableList<string> ReplicateNames { get; private set; }
         public ImmutableList<ReplicateSeries> Series { get; private set; }
@@ -127,12 +130,19 @@ namespace pwiz.Skyline.Model.Results
             var normalizationMethod = calculator.NormalizationMethodForMolecule(peptide, normalizeOption);
             YAxisTitle = GetYAxisTitle(normalizationMethod);
             var series = new List<ReplicateSeries>();
-            if (precursor != null)
+            if (precursor != null && Transitions == TransitionDisplay.Total)
+            {
+                // The precursor's own area, as Skyline totals its transitions
+                series.Add(GetPrecursorSeries(selection, calculator, normalizeOption, precursor));
+                if (NormalizationMethod.RatioToLabel.Matches(normalizationMethod, precursor.LabelType))
+                    YAxisTitle = Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
+            }
+            else if (precursor != null)
             {
                 var precursorPath = selection.GetPrecursorPath(precursor);
                 var colors = ColorScheme.CurrentColorScheme.TransitionColors;
                 int iColor = 0;
-                var transitions = precursor.Transitions
+                var transitions = Transitions.GetTransitions(Document.Settings, precursor)
                     .Where(transition => !QuantitativeOnly || transition.IsQuantitative(Document.Settings)).ToList();
                 foreach (var transition in transitions)
                 {
@@ -156,23 +166,30 @@ namespace pwiz.Skyline.Model.Results
             }
             else
             {
-                var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
-                int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
                 foreach (var group in peptide.TransitionGroups)
                 {
                     // The standard's ratio to itself says nothing, so Skyline leaves it out
                     if (NormalizationMethod.RatioToLabel.Matches(normalizationMethod, group.LabelType))
                         continue;
-                    var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
-                    var values = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)
-                        .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)
-                                                   .Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
-                    series.Add(new ReplicateSeries(GraphNodeStyle.GetTitle(group), color,
-                                                   selection.GetPrecursorPath(group), false, values));
+                    series.Add(GetPrecursorSeries(selection, calculator, normalizeOption, group));
                 }
             }
             Series = ImmutableList.ValueOf(series);
             Status = GraphStatus.Ok;
+        }
+
+        /// <summary>A precursor's own areas, one series, in its color among the peptide's precursors.</summary>
+        private ReplicateSeries GetPrecursorSeries(GraphSelection selection, NormalizedValueCalculator calculator,
+                                                   NormalizeOption normalizeOption, TransitionGroupDocNode group)
+        {
+            var peptide = selection.Peptide;
+            var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
+            int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
+            var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
+            var values = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(Document.Settings.MeasuredResults, peptide, group)
+                .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)
+                                           .Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
+            return new ReplicateSeries(GraphNodeStyle.GetTitle(group), color, selection.GetPrecursorPath(group), false, values);
         }
 
         /// <summary>

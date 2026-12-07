@@ -52,6 +52,9 @@ namespace pwiz.Skyline.Model.Results
 
         public SrmDocument Document { get; }
 
+        /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or the precursor's own peak.</summary>
+        public TransitionDisplay Transitions { get; set; }
+
         public GraphStatus Status { get; private set; }
         public ImmutableList<string> ReplicateNames { get; private set; }
         public ImmutableList<RetentionTimeSeries> Series { get; private set; }
@@ -77,11 +80,15 @@ namespace pwiz.Skyline.Model.Results
             var series = new List<RetentionTimeSeries>();
             var peptide = selection.Peptide;
             var precursor = selection.Precursor;
-            if (precursor != null)
+            if (precursor != null && Transitions == TransitionDisplay.Total)
+            {
+                series.Add(GetPrecursorSeries(selection, precursor));
+            }
+            else if (precursor != null)
             {
                 var colors = ColorScheme.CurrentColorScheme.TransitionColors;
                 int iColor = 0;
-                foreach (var transition in precursor.Transitions)
+                foreach (var transition in Transitions.GetTransitions(Document.Settings, precursor))
                 {
                     bool isSelected = ReferenceEquals(transition, selection.SelectedTransition);
                     var color = isSelected ? ColorScheme.ChromGraphItemSelected : colors[iColor % colors.Count];
@@ -95,20 +102,24 @@ namespace pwiz.Skyline.Model.Results
             }
             else
             {
-                var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
-                int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
                 foreach (var group in peptide.TransitionGroups)
-                {
-                    var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
-                    var ranges = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)
-                        .Select(datas => RetentionTimeRange.Mean(datas.Where(data => data.OptimizationStep == 0)
-                                                                     .Select(data => data.GetRetentionTimes())));
-                    series.Add(new RetentionTimeSeries(GraphNodeStyle.GetTitle(group), color,
-                        selection.GetPrecursorPath(group), false, ranges));
-                }
+                    series.Add(GetPrecursorSeries(selection, group));
             }
             Series = ImmutableList.ValueOf(series);
             Status = GraphStatus.Ok;
+        }
+
+        /// <summary>A precursor's own peaks, one series, in its color among the peptide's precursors.</summary>
+        private RetentionTimeSeries GetPrecursorSeries(GraphSelection selection, TransitionGroupDocNode group)
+        {
+            var peptide = selection.Peptide;
+            var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
+            int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
+            var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
+            var ranges = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(Document.Settings.MeasuredResults, peptide, group)
+                .Select(datas => RetentionTimeRange.Mean(datas.Where(data => data.OptimizationStep == 0)
+                                                             .Select(data => data.GetRetentionTimes())));
+            return new RetentionTimeSeries(GraphNodeStyle.GetTitle(group), color, selection.GetPrecursorPath(group), false, ranges);
         }
     }
 

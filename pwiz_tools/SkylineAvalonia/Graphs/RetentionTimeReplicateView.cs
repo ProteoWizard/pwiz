@@ -54,14 +54,14 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         GroupingKey(), Settings.Default.RTPeptideValue);
+         GroupingKey(), Settings.Default.RTPeptideValue, Settings.Default.ShowTransitionGraphs);
 
     protected override void Offer(LiveReportState state)
     {
         _document = state.Document;
         _series = Array.Empty<RetentionTimeSeries>();
         _values = Array.Empty<ReplicateSeries>();
-        var retentionTimes = new ReplicateRetentionTimes(state.Document);
+        var retentionTimes = new ReplicateRetentionTimes(state.Document) { Transitions = CurrentTransitionDisplay };
         retentionTimes.Calculate(state.Selection.FirstOrDefault());
         switch (retentionTimes.Status)
         {
@@ -256,6 +256,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
         valueMenu.Items.Add(ValueItem("FWHM", RTPeptideValue.FWHM));
         valueMenu.Items.Add(ValueItem("FWB", RTPeptideValue.FWB));
         options.Add(valueMenu);
+        options.Add(TransitionsMenu(_document));
         // The variation of a single value, not of the whole peak
         AddReplicateOptions(options, _document, Value != RTPeptideValue.All);
     }

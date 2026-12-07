@@ -245,6 +245,31 @@ internal abstract class GraphView : PlotView, ILiveReport
         return replicates;
     }
 
+    /// <summary>The Transitions choice the chromatogram and replicate graphs share.</summary>
+    protected static TransitionDisplay CurrentTransitionDisplay =>
+        TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
+
+    /// <summary>
+    /// Transitions: all of a precursor's transitions, its MS1 or product ones where the document
+    /// measures both, or their total, as Skyline offers them.
+    /// </summary>
+    protected MenuItem TransitionsMenu(SrmDocument document)
+    {
+        var current = CurrentTransitionDisplay;
+        var transitions = new MenuItem { Header = "Transitions" };
+        if (TransitionDisplayExtensions.IsMultipleIonSources(document.Settings.TransitionSettings.FullScan, null))
+        {
+            transitions.Items.Add(TransitionDisplayItem("Precursors", TransitionDisplay.Precursors, current));
+            transitions.Items.Add(TransitionDisplayItem("Products", TransitionDisplay.Products, current));
+        }
+        transitions.Items.Add(TransitionDisplayItem("All", TransitionDisplay.All, current));
+        transitions.Items.Add(TransitionDisplayItem("Total", TransitionDisplay.Total, current));
+        return transitions;
+    }
+
+    private MenuItem TransitionDisplayItem(string header, TransitionDisplay display, TransitionDisplay current) =>
+        ChoiceItem(header, display == current, () => Settings.Default.ShowTransitionGraphs = display.ToPersistedString());
+
     // The persisted names of the WinForms SummaryReplicateOrder values
     private const string ORDER_DOCUMENT = "document";
     private const string ORDER_TIME = "time";
