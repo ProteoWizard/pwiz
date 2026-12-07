@@ -14,8 +14,13 @@ namespace Pwiz.Data.MsData;
 /// </remarks>
 public sealed class MSData : IDisposable
 {
-    /// <summary>pwiz software version string, emitted into softwareList / dataProcessing entries.</summary>
-    public const string PwizVersion = "3.0.26056";
+    /// <summary>
+    /// pwiz software version string, emitted into softwareList / dataProcessing entries: the
+    /// major.minor.{YY}{DDD} the build stamps on this assembly (see Directory.Build.targets),
+    /// the same version msconvert prints as "ProteoWizard release:".
+    /// </summary>
+    public static string PwizVersion { get; } =
+        (typeof(MSData).Assembly.GetName().Version ?? new System.Version(0, 0, 0)).ToString(3);
 
     /// <summary>Default list of controlled vocabularies used in a freshly-constructed document.</summary>
     public static IReadOnlyList<CV> DefaultCVList { get; } = BuildDefaultCVList();

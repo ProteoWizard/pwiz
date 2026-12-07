@@ -14,8 +14,8 @@ namespace Pwiz.Vendor.Common;
 /// raw.githubusercontent.com.
 /// </summary>
 /// <remarks>
-/// <para>Wire-up: each entry-point EXE (<c>msconvert-sharp</c>, <c>MSConvertGUI-sharp</c>,
-/// <c>seems-sharp</c>) calls <see cref="RegisterAssemblyResolver"/> once at startup. When
+/// <para>Wire-up: each entry-point EXE (<c>msconvert</c>, <c>MSConvertGUI</c>,
+/// <c>seems</c>) calls <see cref="RegisterAssemblyResolver"/> once at startup. When
 /// pwiz-sharp's reader code first runs and the JIT tries to bind a ThermoFisher.* /
 /// Clearcore2.* / MIDAC.* / EDAL.* / etc. assembly, the resolver fires, picks the matching
 /// pin entry by simple-name prefix, downloads + extracts the 7z if not yet cached, and
@@ -415,6 +415,7 @@ public static class VendorSdkLoader
         // Synchronous download — vendor SDK loads happen on the worker thread that's
         // about to read the file anyway. HttpClient with no timeout fits ~100 MB archives
         // (the larger vendor SDKs); user-perceived latency is the price of "lazy fetch".
+        // ReSharper disable once UsingStatementResourceInitialization
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
         HttpResponseMessage? response = null;
         try
