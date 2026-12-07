@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="5dab5b03-4b2d-46ff-8c6e-13e50b4dd7f2" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
   <name>Skyline - Publish signed release</name>
-  <description>On click: builds the chosen branch's Skyline (master: Skyline-daily; Skyline/skyline_*: Skyline) as an official build, makes its installers and zips with Skyline's executables, the uninstallers and the Setup.exes signed by the KeyLocker certificate (10 signatures), tests both installers, and stages the installers and zips in the branch's install folder on skyline.ms. Installed copies are offered the release only when "Skyline - Go live" puts its manifest up. A PR build is a dry run: it stages nothing.</description>
+  <description>On click: builds the chosen branch's Skyline (master: Skyline-daily; Skyline/skyline_*: Skyline) as an official build, makes its installers and zips with Skyline's executables, the uninstallers and the Setup.exes signed by the KeyLocker certificate (10 signatures), tests both installers, and stages the installers and zips in the branch's install folder on skyline.ms. Installed copies are offered the release only when "Skyline - Go live" puts its manifest up. A build of any other branch than master or Skyline/skyline_* (a PR) is a dry run: it stages nothing.</description>
   <settings>
     <options>
       <option name="artifactRules" value="pwiz_tools/Skyline/bin/installer/*-Setup-*.exe&#xA;pwiz_tools/Skyline/bin/installer/*.zip&#xA;pwiz_tools/Skyline/bin/installer/*.json" />
@@ -15,7 +15,7 @@
       <param name="sign.key.alias" value="key_637015839" spec="text label='KeyLocker key alias' description='The KeyLocker keypair alias the release is signed with' validationMode='not_empty' display='normal'" />
       <param name="skyline.software.share" value="" spec="text label='skyline.ms software folder' description='The folder behind https://skyline.ms/software/ as MacCoss TeamCity Agent 1 reaches it (T:\www\site\skyline.ms\html\software on the release machines)' validationMode='not_empty' display='normal'" />
     </parameters>
-    <build-runners order="Prepare_release, Clean, Build_skyline, Build_installers, Test_installers, Stage_release, Stage_release_dry_run">
+    <build-runners order="Prepare_release, Clean, Build_skyline, Build_installers, Test_installers, Stage_release">
       <runner id="Prepare_release" name="Clear earlier runs' installers" type="simpleRunner">
         <parameters>
           <param name="script.content"><![CDATA[REM This checkout persists between runs, and the installer build names its output by version
@@ -60,22 +60,10 @@ exit /b 0]]></param>
         </parameters>
       </runner>
       <runner id="Stage_release" name="Stage the installers on skyline.ms" type="simpleRunner">
-        <conditions>
-          <does-not-contain name="teamcity.build.branch" value="pull/" />
-          <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
-        </conditions>
         <parameters>
-          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode Stage -InstallerDir pwiz_tools\Skyline\bin\installer -SoftwareShare "%skyline.software.share%" -TeamCity]]></param>
-          <param name="teamcity.step.mode" value="default" />
-          <param name="use.custom.script" value="true" />
-        </parameters>
-      </runner>
-      <runner id="Stage_release_dry_run" name="Stage dry run (a PR build)" type="simpleRunner">
-        <conditions>
-          <contains name="teamcity.build.branch" value="pull/" />
-        </conditions>
-        <parameters>
-          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode Stage -InstallerDir pwiz_tools\Skyline\bin\installer -SoftwareShare "%skyline.software.share%" -TeamCity -DryRun]]></param>
+          <param name="script.content"><![CDATA[REM Only master and the release branches (skyline_*) stage for real; any other branch, a PR or a
+REM personal build is a dry run, which the script decides from the branch
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode Stage -InstallerDir pwiz_tools\Skyline\bin\installer -SoftwareShare "%skyline.software.share%" -Branch "%teamcity.build.branch%" -IsDefaultBranch %teamcity.build.branch.is_default% -TeamCity]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>

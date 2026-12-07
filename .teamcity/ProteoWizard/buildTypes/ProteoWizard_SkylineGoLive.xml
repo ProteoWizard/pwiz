@@ -11,27 +11,16 @@
     </options>
     <parameters>
       <param name="golive.dryrun" value="" spec="checkbox checkedValue='-DryRun' uncheckedValue='' label='Dry run' description='Check everything and report what would be put up, without putting the manifest up' display='normal'" />
+      <param name="golive.allowolder" value="" spec="checkbox checkedValue='-AllowOlder' uncheckedValue='' label='Allow an older version' description='Go live even though the live manifest names a newer version (going back to an earlier release)' display='normal'" />
       <param name="release.build.id" value="" spec="text label='Release build id' description='The TeamCity build id (not the build number) of the &quot;Skyline - Publish signed release&quot; build to make live' validationMode='not_empty' display='prompt'" />
       <param name="skyline.software.share" value="" spec="text label='skyline.ms software folder' description='The folder behind https://skyline.ms/software/ as MacCoss TeamCity Agent 1 reaches it (T:\www\site\skyline.ms\html\software on the release machines)' validationMode='not_empty' display='normal'" />
     </parameters>
-    <build-runners order="Go_live, Go_live_dry_run">
+    <build-runners order="Go_live">
       <runner id="Go_live" name="Put the manifest up" type="simpleRunner">
-        <conditions>
-          <equals name="teamcity.build.branch.is_default" value="true" />
-          <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
-        </conditions>
         <parameters>
-          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode GoLive -ReleaseBuildId %release.build.id% -SoftwareShare "%skyline.software.share%" -TeamCity %golive.dryrun%]]></param>
-          <param name="teamcity.step.mode" value="default" />
-          <param name="use.custom.script" value="true" />
-        </parameters>
-      </runner>
-      <runner id="Go_live_dry_run" name="Dry run (not the default branch)" type="simpleRunner">
-        <conditions>
-          <does-not-equal name="teamcity.build.branch.is_default" value="true" />
-        </conditions>
-        <parameters>
-          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode GoLive -ReleaseBuildId %release.build.id% -SoftwareShare "%skyline.software.share%" -TeamCity -DryRun]]></param>
+          <param name="script.content"><![CDATA[REM Run from any branch but master, or as a personal build, this is a dry run, which the script
+REM decides from the branch
+pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode GoLive -ReleaseBuildId %release.build.id% -SoftwareShare "%skyline.software.share%" -Branch "%teamcity.build.branch%" -IsDefaultBranch %teamcity.build.branch.is_default% -TeamCity %golive.dryrun% %golive.allowolder%]]></param>
           <param name="teamcity.step.mode" value="default" />
           <param name="use.custom.script" value="true" />
         </parameters>

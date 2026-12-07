@@ -15,14 +15,22 @@ beside it. So a release is published in two separate acts:
                  folder, and the SHA-256 of each file. Installed copies are offered nothing
                  yet; the release can be installed from the folder and announced. Tags the
                  TeamCity build <ProductName>-<version>. Never overwrites a different file of
-                 the same name: two releases built on one day share a version.
+                 the same name: two releases built on one day share a version. A failed
+                 stage removes what it copied.
 
   -Mode GoLive   (the "Skyline - Go live" config, given a Stage build) checks the folder still
                  holds exactly that build's installers, puts its <ProductName>.json up, and
                  fetches it back anonymously from skyline.ms to confirm the version. This is
-                 what offers the release to every installed copy.
+                 what offers the release to every installed copy. Refuses to replace a newer
+                 live version unless -AllowOlder is given.
 
--DryRun does every check and reports what it would copy, writing nothing to the folder.
+The generated <ProductName>.html download page is not published: it reads the manifest, and the
+download pages name their version instead.
+
+-DryRun does every check and reports what it would copy, writing nothing to the folder; what
+would fail a real run is reported as a warning. With -Branch (as the TeamCity configs pass it),
+only the default branch and the release branches (skyline_*) publish for real, and only outside
+a personal build; anything else is a dry run.
 
 .PARAMETER SoftwareShare
 The folder behind https://skyline.ms/software/ (T:\www\site\skyline.ms\html\software on the
@@ -34,6 +42,13 @@ the zips and <ProductName>.json.
 
 .PARAMETER ReleaseBuildId
 GoLive: the TeamCity build of "Skyline - Publish signed release" to make live.
+
+.PARAMETER Branch
+The TeamCity build's branch (teamcity.build.branch), with -IsDefaultBranch
+(teamcity.build.branch.is_default).
+
+.PARAMETER AllowOlder
+GoLive: make the release live even though the live manifest names a newer version.
 #>
 #requires -Version 7.0
 [CmdletBinding()]
@@ -42,6 +57,9 @@ param(
     [Parameter(Mandatory = $true)] [string] $SoftwareShare,
     [string] $InstallerDir,
     [string] $ReleaseBuildId,
+    [string] $Branch,
+    [string] $IsDefaultBranch,
+    [switch] $AllowOlder,
     [switch] $DryRun,
     [switch] $TeamCity
 )
@@ -59,7 +77,14 @@ function Fail([string] $message) {
     Write-Host "FAILED: $message" -ForegroundColor Red
     exit 1
 }
+# What would fail a real run: a failure, or in a dry run a warning
+function Fail-UnlessDryRun([string] $message) {
+    if (-not $DryRun) { Fail $message }
+    if ($TeamCity) { Write-Host "##teamcity[message text='$(Format-TcMessage "Dry run: $message")' status='WARNING']" }
+    Write-Host "Dry run, would fail: $message" -ForegroundColor Yellow
+}
 function Get-Sha256([string] $path) { (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+function Test-ReleaseBranch([string] $branch, [bool] $isDefault) { $isDefault -or $branch -like 'skyline_*' }
 
 # The install folder an InstallUrl names: one segment under https://skyline.ms/software/
 function Get-InstallFolder([string] $installUrl) {
@@ -73,26 +98,12 @@ function Get-InstallFolder([string] $installUrl) {
     return $folder
 }
 
-# Copies a file into the install folder, unless the same content is already there. Never
-# replaces a different file: the name carries the version, which two builds of one day share.
-function Publish-File([string] $source, [string] $targetDir, [string] $sha256) {
-    $name = Split-Path -Leaf $source
-    $target = Join-Path $targetDir $name
-    if (Test-Path -LiteralPath $target) {
-        if ((Get-Sha256 $target) -eq $sha256) { Write-Host "    already there: $name"; return }
-        Fail "$target is a different file from this build's $name. Releases built on one day share a version; this one cannot replace that one."
+# Only master and the release branches publish for real, and not from a personal build
+if ($PSBoundParameters.ContainsKey('Branch') -and -not $DryRun) {
+    if (-not (Test-ReleaseBranch $Branch ($IsDefaultBranch -eq 'true')) -or $env:BUILD_IS_PERSONAL -eq 'true') {
+        Write-Host "Dry run: '$Branch'$(if ($env:BUILD_IS_PERSONAL -eq 'true') { ' (a personal build)' }) is not master or a release branch (skyline_*)"
+        $DryRun = [switch]::new($true)
     }
-    if ($DryRun) { Write-Host "    would copy: $name"; return }
-    # Copied under a temporary name and renamed, so the folder never shows a partial file
-    $partial = "$target.partial"
-    Copy-Item -LiteralPath $source -Destination $partial -Force
-    if ((Get-Sha256 $partial) -ne $sha256) { Remove-Item -LiteralPath $partial; Fail "The copy of $name in $targetDir does not match the build's" }
-    Move-Item -LiteralPath $partial -Destination $target
-    Write-Host "    copied: $name"
-}
-
-function Invoke-TeamCityGuest([string] $path) {
-    Invoke-RestMethod -Uri "$TeamCityUrl/guestAuth/app/rest$path" -Headers @{ Accept = 'application/json' } -TimeoutSec 60
 }
 
 if (-not (Test-Path -LiteralPath $SoftwareShare -PathType Container)) {
@@ -133,27 +144,69 @@ if ($Mode -eq 'Stage') {
     $targetDir = Join-Path $SoftwareShare $folder
     Write-Host "==> $(if ($DryRun) { 'dry run: ' })stage $productName $version in $targetDir ($installUrl)" -ForegroundColor Cyan
     if (-not (Test-Path -LiteralPath $targetDir -PathType Container)) {
-        Fail "The install folder $targetDir does not exist; create it (and check skyline.ms serves it anonymously) before the first release to it"
+        Fail-UnlessDryRun "The install folder $targetDir does not exist; create it (and check skyline.ms serves it anonymously) before the first release to it"
+        exit 0
     }
-    foreach ($file in $files) { Publish-File (Join-Path $InstallerDir $file.name) $targetDir $file.sha256 }
-    if ($TeamCity -and -not $DryRun) { Write-Host "##teamcity[addBuildTag '$(Format-TcMessage "$productName-$version")']" }
-    Write-Host "Staged $productName $version$(if ($DryRun) { ' (dry run)' }). Installed copies are offered it only once it goes live."
+
+    # Never replaces a different file: the name carries the version, which two builds of one day share
+    $toCopy = foreach ($file in $files) {
+        $target = Join-Path $targetDir $file.name
+        if (-not (Test-Path -LiteralPath $target)) { $file; continue }
+        if ((Get-Sha256 $target) -eq $file.sha256) { Write-Host "    already there: $($file.name)"; continue }
+        Fail-UnlessDryRun "$target is a different file from this build's $($file.name). Releases built on one day share a version; this one cannot replace that one."
+    }
+    if ($DryRun) {
+        $toCopy | ForEach-Object { Write-Host "    would copy: $($_.name)" }
+        Write-Host "Staged $productName $version (dry run): nothing was copied."
+        exit 0
+    }
+
+    # Each file is copied under a temporary name and renamed, so the folder never shows a partial
+    # file; a failure removes what this run copied, so a rerun is not blocked by its leftovers
+    $copied = [Collections.Generic.List[string]]::new()
+    $partial = $null
+    try {
+        foreach ($file in $toCopy) {
+            $target = Join-Path $targetDir $file.name
+            $partial = "$target.partial"
+            Copy-Item -LiteralPath (Join-Path $InstallerDir $file.name) -Destination $partial -Force
+            if ((Get-Sha256 $partial) -ne $file.sha256) { throw "The copy of $($file.name) in $targetDir does not match the build's" }
+            Move-Item -LiteralPath $partial -Destination $target
+            $partial = $null
+            $copied.Add($target)
+            Write-Host "    copied: $($file.name)"
+        }
+    }
+    catch {
+        $failure = $_.Exception.Message
+        # Best effort, each on its own: a removal that fails must not stop the others or hide
+        # the failure being reported
+        foreach ($path in @($partial) + $copied) {
+            if (-not $path) { continue }
+            try { Remove-Item -LiteralPath $path -Recurse -Force -Confirm:$false -ErrorAction Stop } catch { Write-Host "    could not remove ${path}: $($_.Exception.Message)" }
+        }
+        Fail "Staging failed and was undone: $failure"
+    }
+    if ($TeamCity) { Write-Host "##teamcity[addBuildTag '$(Format-TcMessage "$productName-$version")']" }
+    Write-Host "Staged $productName $version. Installed copies are offered it only once it goes live."
     exit 0
 }
 
 # ----- GoLive -----
 if (-not $ReleaseBuildId -or $ReleaseBuildId -notmatch '^\d+$') { Fail '-Mode GoLive needs -ReleaseBuildId, the id of a "Skyline - Publish signed release" build' }
-$build = Invoke-TeamCityGuest "/builds/id:${ReleaseBuildId}?fields=id,status,state,branchName,buildType(id),tags(tag(name))"
+$build = Invoke-RestMethod -Uri "$TeamCityUrl/guestAuth/app/rest/builds/id:${ReleaseBuildId}?fields=id,status,state,branchName,defaultBranch,buildType(id),tags(tag(name))" `
+    -Headers @{ Accept = 'application/json' } -TimeoutSec 60
 if ($build.buildType.id -ne $ReleaseBuildType) {
-    # A dry run may read a test copy of the release config (a PR build in another slot)
-    if (-not $DryRun) { Fail "Build $ReleaseBuildId is a $($build.buildType.id) build, not $ReleaseBuildType" }
-    Write-Host "Dry run: build $ReleaseBuildId is a $($build.buildType.id) build, not $ReleaseBuildType"
+    Fail-UnlessDryRun "Build $ReleaseBuildId is a $($build.buildType.id) build, not $ReleaseBuildType"
 }
 if ($build.state -ne 'finished' -or $build.status -ne 'SUCCESS') { Fail "Build $ReleaseBuildId is $($build.state) $($build.status), not a finished, successful release build" }
+if (-not (Test-ReleaseBranch $build.branchName ([bool] $build.defaultBranch))) {
+    Fail-UnlessDryRun "Build $ReleaseBuildId is of branch '$($build.branchName)', not master or a release branch (skyline_*)"
+}
 $info = Invoke-RestMethod -Uri "$TeamCityUrl/guestAuth/app/rest/builds/id:$ReleaseBuildId/artifacts/content/release-info.json" -TimeoutSec 60
 $tag = "$($info.productName)-$($info.version)"
-if (-not $DryRun -and $tag -notin @($build.tags.tag | ForEach-Object name)) {
-    Fail "Build $ReleaseBuildId was not staged as a release (no $tag tag; a PR build is a dry run)"
+if ($tag -notin @($build.tags.tag | ForEach-Object name)) {
+    Fail-UnlessDryRun "Build $ReleaseBuildId was not staged as a release (it has no $tag tag)"
 }
 $folder = Get-InstallFolder $info.installUrl
 $targetDir = Join-Path $SoftwareShare $folder
@@ -162,26 +215,38 @@ Write-Host "==> $(if ($DryRun) { 'dry run: ' })go live with $tag from build $Rel
 # The folder must hold exactly what was built and tested
 foreach ($file in $info.files) {
     $path = Join-Path $targetDir $file.name
-    if (-not (Test-Path -LiteralPath $path)) {
-        if ($DryRun) { Write-Host "    not staged: $($file.name)"; continue }
-        Fail "$($file.name) is not in $targetDir; stage build $ReleaseBuildId first"
-    }
-    if ((Get-Sha256 $path) -ne $file.sha256) { Fail "$path is not the file build $ReleaseBuildId built" }
+    if (-not (Test-Path -LiteralPath $path)) { Fail-UnlessDryRun "$($file.name) is not in $targetDir; stage build $ReleaseBuildId first"; continue }
+    if ((Get-Sha256 $path) -ne $file.sha256) { Fail-UnlessDryRun "$path is not the file build $ReleaseBuildId built"; continue }
     Write-Host "    staged: $($file.name)"
 }
 
+# The build's manifest, as a file: what is put up is exactly what the build wrote
 $manifestName = $info.manifest
 $manifestUrl = $info.installUrl + [uri]::EscapeDataString($manifestName)
-$manifestText = (Invoke-WebRequest -Uri "$TeamCityUrl/guestAuth/app/rest/builds/id:$ReleaseBuildId/artifacts/content/$manifestName" -TimeoutSec 60).Content
-if ((ConvertFrom-Json $manifestText).version -ne $info.version) { Fail "Build $ReleaseBuildId's $manifestName does not name version $($info.version)" }
+$downloaded = Join-Path ([IO.Path]::GetTempPath()) "golive-$ReleaseBuildId-$manifestName"
+Invoke-WebRequest -Uri "$TeamCityUrl/guestAuth/app/rest/builds/id:$ReleaseBuildId/artifacts/content/$manifestName" -OutFile $downloaded -TimeoutSec 60
+$manifestVersion = (ConvertFrom-Json ([IO.File]::ReadAllText($downloaded, [Text.Encoding]::UTF8))).version
+if ($manifestVersion -ne $info.version) { Fail "Build $ReleaseBuildId's $manifestName names '$manifestVersion', not $($info.version)" }
+
+# Never moves installed copies back to an older version by accident
+$live = $null
+try { $live = (Invoke-RestMethod -Uri $manifestUrl -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 60).version }
+catch { Write-Host "    no manifest is live at $manifestUrl yet ($($_.Exception.Message))" }
+if ($live) {
+    Write-Host "    live now: $live"
+    if ([version] $info.version -lt [version] $live -and -not $AllowOlder) {
+        Fail-UnlessDryRun "$manifestUrl names $live, newer than $($info.version); pass -AllowOlder to go back to an older release"
+    }
+}
 if ($DryRun) {
-    $live = try { (Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 60).version } catch { "(none: $($_.Exception.Message))" }
-    Write-Host "Dry run: would put up $manifestName for $($info.version); $manifestUrl names $live now"
+    Write-Host "Dry run: would put up $manifestName for $($info.version)"
+    Remove-Item -LiteralPath $downloaded -Force
     exit 0
 }
 $partial = Join-Path $targetDir "$manifestName.partial"
-Set-Content -LiteralPath $partial -Value $manifestText -NoNewline -Encoding utf8
+Copy-Item -LiteralPath $downloaded -Destination $partial -Force
 Move-Item -LiteralPath $partial -Destination (Join-Path $targetDir $manifestName) -Force
+Remove-Item -LiteralPath $downloaded -Force
 
 # What every installed copy will read: fetched anonymously, as they do
 $served = (Invoke-RestMethod -Uri $manifestUrl -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 60).version
