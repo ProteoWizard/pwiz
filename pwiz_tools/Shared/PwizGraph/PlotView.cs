@@ -365,7 +365,7 @@ public class PlotView : Panel
     }
 
     /// <summary>
-    /// The Y range of the bars in the visible X range, with room above, and below unless they stand
+    /// The Y range of the bars in the visible X range, and of any lines over them, with room above, and below unless they stand
     /// on zero; null when the graph has no bars there.
     /// </summary>
     private (double Bottom, double Top)? VisibleBarsYRange(double x0, double x1)
@@ -379,6 +379,15 @@ public class PlotView : Panel
             return null;
         double low = bars.Min(bar => Math.Min(bar.ValueBase, bar.Value));
         double high = bars.Max(bar => Math.Max(bar.ValueBase, bar.Value));
+        // Lines drawn over the bars, such as running totals, must stay in view too
+        foreach (var scatter in Plot.GetPlottables().OfType<ScottPlot.Plottables.Scatter>().Where(s => s.IsVisible))
+        {
+            foreach (var point in scatter.Data.GetScatterPoints())
+            {
+                if (point.X >= x0 && point.X <= x1 && double.IsFinite(point.Y))
+                    high = Math.Max(high, point.Y);
+            }
+        }
         double room = high > low ? (high - low) * (Y_HEADROOM - 1) : Math.Max(Math.Abs(high), 1) * (Y_HEADROOM - 1);
         // Bars that all stand up from one base, as from zero or the floor of a log axis, need no
         // room below them; bars that hang down or float, as retention time ranges do, need it

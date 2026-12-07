@@ -239,6 +239,12 @@ internal sealed class MainWindow : Window
         massErrors.Items.Add(LiveReportItem("_Histogram", "GraphSummary:MassErrorHistogram",
                                             "Mass Errors - Histogram", () => new MassErrorHistogramView()));
         view.Items.Add(massErrors);
+        var detections = new MenuItem { Header = "_Detections" };
+        detections.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:DetectionsReplicate",
+                                            "Detections - Replicate Comparison", () => new DetectionsReplicateView()));
+        detections.Items.Add(LiveReportItem("_Histogram", "GraphSummary:DetectionsHistogram",
+                                            "Detections - Histogram", () => new DetectionsHistogramView()));
+        view.Items.Add(detections);
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
                                       () => new CalibrationCurveView()));
