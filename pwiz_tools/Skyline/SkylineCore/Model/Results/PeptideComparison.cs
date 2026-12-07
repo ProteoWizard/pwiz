@@ -83,6 +83,7 @@ namespace pwiz.Skyline.Model.Results
                 .Distinct().OrderBy(labelType => labelType.SortOrder).ToList();
             var areas = labelTypes.Select(_ => new List<double?>()).ToList();
             var retentionTimes = labelTypes.Select(_ => new List<RetentionTimeRange>()).ToList();
+            var massErrors = labelTypes.Select(_ => new List<double?>()).ToList();
             var positions = new List<PeptidePosition>();
             var selection = GraphSelection.Create(Document, selectedPath);
 
@@ -113,6 +114,7 @@ namespace pwiz.Skyline.Model.Results
                                     .Where(data => data.OptimizationStep == 0).ToList();
                             areas[iType].Add(Mean(datas.Select(data => (double?)data.ChromInfo.Area)));
                             retentionTimes[iType].Add(RetentionTimeRange.Mean(datas.Select(data => data.GetRetentionTimes())));
+                            massErrors[iType].Add(Mean(datas.Select(data => (double?)data.ChromInfo.MassError)));
                         }
                     }
                 }
@@ -121,7 +123,7 @@ namespace pwiz.Skyline.Model.Results
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
             Positions = ImmutableList.ValueOf(positions);
             Series = ImmutableList.ValueOf(labelTypes.Select((labelType, i) =>
-                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i])));
+                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i], massErrors[i])));
             Status = GraphStatus.Ok;
         }
 
@@ -150,17 +152,21 @@ namespace pwiz.Skyline.Model.Results
     /// <summary>The values of one isotope label type, one or none per position.</summary>
     public class PeptideSeries
     {
-        public PeptideSeries(string label, Color color, IEnumerable<double?> areas, IEnumerable<RetentionTimeRange> retentionTimes)
+        public PeptideSeries(string label, Color color, IEnumerable<double?> areas, IEnumerable<RetentionTimeRange> retentionTimes,
+            IEnumerable<double?> massErrors)
         {
             Label = label;
             Color = color;
             Areas = ImmutableList.ValueOf(areas);
             RetentionTimes = ImmutableList.ValueOf(retentionTimes);
+            MassErrors = ImmutableList.ValueOf(massErrors);
         }
 
         public string Label { get; }
         public Color Color { get; }
         public ImmutableList<double?> Areas { get; }
         public ImmutableList<RetentionTimeRange> RetentionTimes { get; }
+        /// <summary>The mean mass error in ppm, measured only from full-scan data.</summary>
+        public ImmutableList<double?> MassErrors { get; }
     }
 }

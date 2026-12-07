@@ -70,12 +70,18 @@ internal abstract class PeptideComparisonView : GraphView
         SetTargetTicks(plot, Comparison.Positions.Select(p => p.Label).ToList(),
                        Comparison.Positions.Select(p => p.PeptidePath).ToList());
         plot.YLabel(YAxisTitle);
-        plot.Axes.Margins(bottom: 0);
+        FinishValueAxis(plot);
         FullXRangeProvider = () => (-0.5, count - 0.5);
         ShowPlot();
     }
 
     protected abstract string YAxisTitle { get; }
+
+    /// <summary>Starts the value axis at zero, for values that are never negative.</summary>
+    protected virtual void FinishValueAxis(Plot plot)
+    {
+        plot.Axes.Margins(bottom: 0);
+    }
 
     /// <summary>Draws a series' values at these positions along the X axis, one per peptide.</summary>
     protected abstract void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth);
@@ -83,23 +89,24 @@ internal abstract class PeptideComparisonView : GraphView
     protected static string Format(double? value) => value?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
 }
 
-/// <summary>View > Peak Areas > Peptide Comparison: each peptide's total peak area in the replicate.</summary>
-internal sealed class PeakAreaPeptideView : PeptideComparisonView
+/// <summary>A peptide comparison of a bar per peptide, of one value of each series.</summary>
+internal abstract class PeptideBarView : PeptideComparisonView
 {
-    protected override string YAxisTitle => "Peak Area";
+    protected abstract IReadOnlyList<double?> GetValues(PeptideSeries series);
 
     protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
     {
+        var values = GetValues(series);
         var bars = new List<Bar>();
         for (int i = 0; i < positions.Count; i++)
         {
-            double? area = series.Areas[i];
-            if (!area.HasValue)
+            double? value = values[i];
+            if (!value.HasValue)
                 continue;
             bars.Add(new Bar
             {
                 Position = positions[i],
-                Value = area.Value,
+                Value = value.Value,
                 Size = barWidth,
                 FillColor = Color.FromColor(series.Color),
                 LineWidth = 0,
@@ -115,9 +122,44 @@ internal sealed class PeakAreaPeptideView : PeptideComparisonView
         writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(Comparison.Series.Select(s => s.Label))));
         for (int i = 0; i < Comparison.Positions.Count; i++)
         {
-            var areas = Comparison.Series.Select(s => Format(s.Areas[i]));
-            writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(areas)));
+            var values = Comparison.Series.Select(s => Format(GetValues(s)[i]));
+            writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(values)));
         }
+    }
+}
+
+/// <summary>View > Peak Areas > Peptide Comparison: each peptide's total peak area in the replicate.</summary>
+internal sealed class PeakAreaPeptideView : PeptideBarView
+{
+    protected override string YAxisTitle => "Peak Area";
+
+    protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.Areas;
+}
+
+/// <summary>
+/// View > Mass Errors > Peptide Comparison: each peptide's mean mass error in ppm in the
+/// replicate, above or below zero.
+/// </summary>
+internal sealed class MassErrorPeptideView : PeptideBarView
+{
+    protected override string YAxisTitle => "Mass Error (ppm)";
+
+    protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.MassErrors;
+
+    protected override void Offer(LiveReportState state)
+    {
+        base.Offer(state);
+        // Mass errors are measured only from full-scan data, never from SRM
+        if (Comparison?.Status == PeptideComparison.GraphStatus.Ok &&
+            Comparison.Series.All(series => series.MassErrors.All(value => !value.HasValue)))
+        {
+            ShowMessage("No mass errors were measured in the replicate.");
+        }
+    }
+
+    protected override void FinishValueAxis(Plot plot)
+    {
+        plot.Add.HorizontalLine(0, 1, Colors.Black);
     }
 }
 
