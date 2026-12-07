@@ -40,7 +40,7 @@ namespace pwiz.SkylineTest
         /// </summary>
         private static string SignedFile
         {
-            get { return typeof(JObject).Assembly.Location; }
+            get { return typeof(JObject).Assembly.Location ?? string.Empty; }
         }
 
         /// <summary>
