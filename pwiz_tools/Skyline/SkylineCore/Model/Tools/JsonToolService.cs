@@ -269,9 +269,18 @@ namespace pwiz.Skyline.Model.Tools
             return Process.GetCurrentProcess().Id.ToString();
         }
 
-        public string StartMcpConnection(string alwaysAtStartup)
+        public string StartMcpConnection(string alwaysAtStartup = null)
         {
             WriteConnectionInfo();
+            return GetMcpConnectionStatus(@"started", alwaysAtStartup);
+        }
+
+        /// <summary>
+        /// Saves whether Skyline connects to AI at startup, when <paramref name="alwaysAtStartup"/> is
+        /// "true" or "false", and returns the JSON the AI Connector reads.
+        /// </summary>
+        public static string GetMcpConnectionStatus(string status, string alwaysAtStartup)
+        {
             if (bool.TryParse(alwaysAtStartup, out bool enable))
             {
                 Settings.Default.EnableMcpAutoConnect = enable;
@@ -280,7 +289,7 @@ namespace pwiz.Skyline.Model.Tools
 
             return new JObject
             {
-                [nameof(JsonToolConstants.JSON.status)] = @"started",
+                [nameof(JsonToolConstants.JSON.status)] = status,
                 [nameof(JsonToolConstants.JSON.auto_connect)] = Settings.Default.EnableMcpAutoConnect,
                 [nameof(JsonToolConstants.JSON.version)] = Install.ProgramNameAndVersion
             }.ToString(Newtonsoft.Json.Formatting.None);

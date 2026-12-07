@@ -82,7 +82,6 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     public TutorialListItem[] GetAvailableTutorials() { return CallClient(c => c.GetAvailableTutorials()); }
     public ReportDocTopicSummary[] GetReportDocTopics(string dataSource = null) { return CallClient(c => c.GetReportDocTopics(dataSource)); }
     public string GetProcessId() { return CallClient(c => c.GetProcessId()); }
-    public string StartMcpConnection(string alwaysAtStartup) { return CallClient(c => c.StartMcpConnection(alwaysAtStartup)); }
     public int ModalNestingCount() { return CallClient(c => c.ModalNestingCount()); }
     public FormInfo[] GetOpenForms() { return CallClient(c => c.GetOpenForms()); }
     public ControlInfo[] GetControls(string formId) { return CallClient(c => c.GetControls(formId)); }
@@ -91,6 +90,7 @@ public partial class SkylineConnection : IJsonToolService, IDisposable
     public UndoRedoEntry[] GetUndoRedo() { return CallClient(c => c.GetUndoRedo()); }
 
     // 1-arg methods
+    public string StartMcpConnection(string alwaysAtStartup = null) { return CallClient(c => c.StartMcpConnection(alwaysAtStartup)); }
     public string GetSelectedElementLocator(string elementType) { return CallClient(c => c.GetSelectedElementLocator(elementType)); }
     public string RunCommand(string[] args) { return CallClient(c => c.RunCommand(args)); }
     public string RunCommandSilent(string[] args) { return CallClient(c => c.RunCommandSilent(args)); }

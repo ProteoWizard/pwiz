@@ -104,12 +104,19 @@ namespace SkylineAiConnector
             ReadStartMcpConnectionReply(StartMcpConnection(autoConnect.ToString()));
         }
 
+        // Short, because the window polls the document path on its UI thread and tries again two seconds
+        // later, while the JSON pipe, which takes one client at a time, is busy whenever the MCP server is
+        // in a call
+        private const int POLL_CONNECT_TIMEOUT_MILLIS = 200;
+
         /// <summary>
         /// The path of the document open in Skyline, or null for one never saved.
         /// </summary>
         public string GetDocumentPath()
         {
-            return Call(client => client.GetDocumentPath());
+            // The JSON service gives the path with forward slashes
+            return Call(client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
+                POLL_CONNECT_TIMEOUT_MILLIS);
         }
 
         public bool IsSkylineRunning()
@@ -154,9 +161,9 @@ namespace SkylineAiConnector
         /// Makes one call over Skyline's JSON pipe. Connects for the call and disconnects after it,
         /// because Skyline serves one connection at a time and the MCP server and other tools need it too.
         /// </summary>
-        private T Call<T>(Func<SkylineJsonToolClient, T> call)
+        private T Call<T>(Func<SkylineJsonToolClient, T> call, int connectTimeoutMillis = 5000)
         {
-            using var client = SkylineJsonToolClient.Connect(JsonPipeName);
+            using var client = SkylineJsonToolClient.Connect(JsonPipeName, connectTimeoutMillis);
             return call(client);
         }
 

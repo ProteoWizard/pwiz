@@ -317,6 +317,13 @@ namespace pwiz.Skyline.Model.Tools
                         ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                         toolInfo.PackageName, ProgramContext.Name, manifest.MinSkylineVersion, skylineVersion));
                 }
+                var platform = ToolManifestMenuItem.CurrentPlatform;
+                if (!manifest.RunsOn(platform, skylineVersion))
+                {
+                    throw new ToolExecutionException(string.Format(
+                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                        toolInfo.PackageName, ToolManifestMenuItem.GetPlatformDisplayName(platform)));
+                }
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.
@@ -386,11 +393,14 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (var menuItem in manifest.MenuItems.Where(item =>
-                             item.AppliesTo(skylineVersion) && item.RunsOn(ToolManifestMenuItem.CurrentPlatform)))
+                foreach (var menuItem in manifest.GetMenuItems(skylineVersion, platform))
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
                     AddTool(menuItem, manifest.Programs, retval, toolInfo, null, tempToolPath, reportRenameMapping);
+                }
+                foreach (var program in manifest.Programs.Where(p => p.InstallWithTool))
+                {
+                    AddProgram(retval, new ProgramPathContainer(program.Name, program.Version), program.Packages.ToList());
                 }
 
                 // Check if we need to install a program
@@ -600,7 +610,9 @@ namespace pwiz.Skyline.Model.Tools
                 Identifier = CheckNonEmptyValue(info.Identifier, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.IDENTIFIER),
                 Name = new LocalizedText(CheckNonEmptyValue(info.Name, INFO_PROPERTIES, ExternalToolProperties.PropertiesConstants.NAME))
             };
-            AddPropertiesPackages(manifest, info);
+            var infoProgram = AddPropertiesPackages(manifest, info);
+            if (infoProgram != null)
+                infoProgram.InstallWithTool = true;
 
             // Need to filter for .sky files only, as .GetFiles(".sky") also returns .skyr files
             var skyFiles = toolInfDir.GetFiles().Where(file => file.Extension.Equals(SrmDocument.EXT))
@@ -655,13 +667,14 @@ namespace pwiz.Skyline.Model.Tools
 
         /// <summary>
         /// Adds the Package1, Package1Version, ... of a .properties file whose Command is a
-        /// $(ProgramPath(...)) macro to the manifest's program for that macro.
+        /// $(ProgramPath(...)) macro to the manifest's program for that macro, and returns that
+        /// program, or null when the Command is not such a macro.
         /// </summary>
-        private static void AddPropertiesPackages(ToolManifest manifest, ExternalToolProperties readin)
+        private static ToolManifestProgram AddPropertiesPackages(ToolManifest manifest, ExternalToolProperties readin)
         {
             var ppc = ToolMacros.GetProgramPathContainer(readin.Command);
             if (ppc == null)
-                return;
+                return null;
             var program = manifest.Programs.FirstOrDefault(p =>
                 Equals(new ProgramPathContainer(p.Name, p.Version), ppc));
             if (program == null)
@@ -676,6 +689,7 @@ namespace pwiz.Skyline.Model.Tools
                     break;
                 program.Packages.Add(package);
             }
+            return program;
         }
 
         private static string CheckNonEmptyValue(string value, string fileName, string attributeName)
@@ -1110,7 +1124,15 @@ namespace pwiz.Skyline.Model.Tools
 
         public static string GetUniqueName(string name, Func<string, bool> isUnique)
         {
-            return GetUniqueFormat(name + @"{0}", isUnique); 
+            // Not a format string, which a name with a brace in it would break
+            for (int i = 1; ; i++)
+            {
+                string version = name + i;
+                if (isUnique(version))
+                {
+                    return version;
+                }
+            }
         }
 
         public static string GetUniqueFormat(string formatString, Func<string, bool> isUnique)

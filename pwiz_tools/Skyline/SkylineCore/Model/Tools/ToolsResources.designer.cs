@@ -247,6 +247,15 @@ namespace pwiz.Skyline.Model.Tools {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The tool {0} does not run on {1}..
+        /// </summary>
+        public static string ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__ {
+            get {
+                return ResourceManager.GetString("ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The tool {0} requires {1} version {2} or later. This is version {3}..
         /// </summary>
         public static string ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__ {

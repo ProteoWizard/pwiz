@@ -103,7 +103,7 @@ namespace pwiz.Common.SystemUtil.Zip
                 case COMPRESSION_DEFLATED:
                     return new DeflateStream(compressedData, CompressionMode.Decompress);
                 default:
-                    throw new NotSupportedException(string.Format(CultureInfo.CurrentCulture,
+                    throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
                         ZipResources.ZipEntry_Zip_compression_method__0__is_not_supported, CompressionMethod));
             }
         }

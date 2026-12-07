@@ -100,7 +100,8 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// A tool with a tool.json shows its localized description and which versions of Skyline it
-        /// supports, and cannot be installed in a version of Skyline older than it requires.
+        /// supports, and cannot be installed in a version of Skyline older than it requires, or on a
+        /// platform none of its menu items run on.
         /// </summary>
         private void TestManifestDisplay()
         {
@@ -145,6 +146,24 @@ namespace pwiz.SkylineTestFunctional
                     string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
                         Skyline.ProgramContext.Name, nextMajorVersion))), toolStoreDlg.DescriptionText);
                 Assert.IsTrue(toolStoreDlg.InstallEnabled);
+            });
+            OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
+
+            // Menu items only for other platforms
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(TITLE), Command = COMMAND,
+                Platforms = new List<string> { ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX }
+            });
+            toolStoreDlg = ShowManifestTool(manifest);
+            RunUI(() =>
+            {
+                Assert.AreEqual(GetExpectedDescription(manifest,
+                    string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                        INFO_NAME, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS))),
+                    toolStoreDlg.DescriptionText);
+                Assert.IsFalse(toolStoreDlg.InstallEnabled);
             });
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
         }

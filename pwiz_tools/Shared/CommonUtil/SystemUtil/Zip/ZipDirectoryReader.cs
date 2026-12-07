@@ -172,7 +172,7 @@ namespace pwiz.Common.SystemUtil.Zip
 
         private void ReadZip64Locator()
         {
-            var range = new ByteRange(_endOfCentralDirectory - ZIP64_LOCATOR_LENGTH, ZIP64_LOCATOR_LENGTH);
+            var range = GetRange(_endOfCentralDirectory - ZIP64_LOCATOR_LENGTH, ZIP64_LOCATOR_LENGTH);
             var locator = GetSupplied(range);
             if (locator == null)
                 return;
@@ -184,13 +184,13 @@ namespace pwiz.Common.SystemUtil.Zip
 
         private void ReadZip64EndOfCentralDirectory()
         {
-            var record = GetSupplied(new ByteRange(_zip64EndOfCentralDirectory, ZIP64_END_OF_CENTRAL_DIRECTORY_LENGTH));
+            var record = GetSupplied(GetRange(_zip64EndOfCentralDirectory, ZIP64_END_OF_CENTRAL_DIRECTORY_LENGTH));
             if (record == null)
                 return;
             if (BinaryPrimitives.ReadUInt32LittleEndian(record) != ZIP64_END_OF_CENTRAL_DIRECTORY_SIGNATURE)
                 throw Damaged();
             _entryCount = (long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(32));
-            _centralDirectory = new ByteRange((long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(48)),
+            _centralDirectory = GetRange((long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(48)),
                 (long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(40)));
             _step = Step.central_directory;
         }
@@ -226,6 +226,12 @@ namespace pwiz.Common.SystemUtil.Zip
                 string name = Encoding.UTF8.GetString(header.Slice(CENTRAL_DIRECTORY_ENTRY_LENGTH, nameLength));
                 ReadZip64Extra(header.Slice(CENTRAL_DIRECTORY_ENTRY_LENGTH + nameLength, extraLength),
                     ref uncompressedSize, ref compressedSize, ref localHeaderOffset);
+                // A ZIP64 value past long.MaxValue reads as negative
+                if (compressedSize < 0 || uncompressedSize < 0 || localHeaderOffset < 0 ||
+                    compressedSize > FileLength - localHeaderOffset)
+                {
+                    throw Damaged();
+                }
                 entries.Add(new ZipEntry(name, method, compressedSize, uncompressedSize, localHeaderOffset));
                 position += entryLength;
             }
@@ -284,6 +290,16 @@ namespace pwiz.Common.SystemUtil.Zip
             }
             NextRange = range;
             return null;
+        }
+
+        /// <summary>
+        /// A range read from the zip's own records, which in a damaged zip may be negative.
+        /// </summary>
+        private static ByteRange GetRange(long offset, long length)
+        {
+            if (offset < 0 || length < 0)
+                throw Damaged();
+            return new ByteRange(offset, length);
         }
 
         private static InvalidDataException Damaged()

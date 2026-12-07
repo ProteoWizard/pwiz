@@ -86,7 +86,11 @@ namespace pwiz.SkylineTestFunctional
 
                 TestPackageVersioning();
 
+                TestInfoPropertiesPackages();
+
                 TestToolManifest();
+
+                TestInvalidToolManifest();
 
                 ClearAllTools();
                 if (Skyline.Program.StressTest)
@@ -377,8 +381,52 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
+        /// The packages for the program in the Command of info.properties are installed even when no
+        /// menu item runs that program.
+        /// </summary>
+        private void TestInfoPropertiesPackages()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InfoPropertiesPackages");
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = InfoPropertiesPackages", "Version = 1.0", "Identifier = InfoPropertiesPackages",
+                "Command = $(ProgramPath(BogusProgram,3.0.1))", "Package1 = InfoPackage");
+            WriteToolInfFile(toolPath, "Web.properties", "Title = Web", "Command = https://example.com/web");
+
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            var packages = retval.Installations[new ProgramPathContainer("BogusProgram", "3.0.1")];
+            AssertEx.AreEqual("InfoPackage", string.Join(", ", packages.Select(package => package.Name)));
+            foreach (var tool in retval.ValidToolsFound)
+            {
+                Settings.Default.ToolList.Remove(tool);
+            }
+        }
+
+        /// <summary>
+        /// A tool.json with a null where a menu item or a translation belongs is reported as a bad
+        /// file rather than crashing the installation.
+        /// </summary>
+        private void TestInvalidToolManifest()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InvalidToolManifest");
+            const string header = @"{""identifier"": ""InvalidToolManifest"", ""version"": ""1.0"", ""name"": ""InvalidToolManifest"", ""menuItems"": [";
+            foreach (var menuItems in new[]
+                     {
+                         @"null",
+                         @"{""title"": {""en"": ""Title"", ""ja"": null}, ""command"": ""https://example.com/""}"
+                     })
+            {
+                WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, header + menuItems + @"]}");
+                AssertEx.ThrowsException<ToolExecutionException>(() =>
+                        ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                    exception => AssertEx.Contains(exception.Message,
+                        string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME)));
+            }
+        }
+
+        /// <summary>
         /// A tool with a tool-inf/tool.json installs the menu items it lists for this version of
-        /// Skyline, with their translated titles, and not the .properties items older versions get.
+        /// Skyline and this platform, with their translated titles, and not the .properties items
+        /// older versions get.
         /// </summary>
         private void TestToolManifest()
         {
@@ -394,7 +442,10 @@ namespace pwiz.SkylineTestFunctional
                     NewManifestMenuItem("Reduced", null, new Version(1, 0)),
                     NewManifestMenuItem("Full", new Version(1, 0), null),
                     NewManifestMenuItem("Current", null, nextMajorVersion),
-                    NewManifestMenuItem("Future", nextMajorVersion, null)
+                    NewManifestMenuItem("Future", nextMajorVersion, null),
+                    NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX),
+                    NewManifestMenuItem("Everywhere", null, null, ToolManifestMenuItem.PLATFORM_WINDOWS,
+                        ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX)
                 }
             };
             manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
@@ -406,7 +457,7 @@ namespace pwiz.SkylineTestFunctional
             WriteToolInfFile(toolPath, "Fallback.properties", "Title = Fallback", "Command = https://example.com/fallback");
 
             var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
-            AssertEx.AreEqual("Full, Current", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+            AssertEx.AreEqual("Full, Current, Everywhere", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
 
             var fullTool = retval.ValidToolsFound[0];
             Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
@@ -429,16 +480,29 @@ namespace pwiz.SkylineTestFunctional
                 string.Format(
                     ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                     manifest.Name.Text, Skyline.ProgramContext.Name, nextMajorVersion, skylineVersion));
+
+            // Nor does it install a tool whose menu items run only on other platforms
+            manifest.MinSkylineVersion = null;
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(NewManifestMenuItem("Mac", null, null, ToolManifestMenuItem.PLATFORM_MACOS));
+            manifest.MenuItems.Add(NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX));
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifest.Name.Text, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
         }
 
-        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion)
+        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion,
+            params string[] platforms)
         {
             return new ToolManifestMenuItem
             {
                 Title = new LocalizedText(title),
                 Command = "https://example.com/" + title,
                 MinSkylineVersion = minSkylineVersion,
-                BeforeSkylineVersion = beforeSkylineVersion
+                BeforeSkylineVersion = beforeSkylineVersion,
+                Platforms = platforms.Length > 0 ? platforms.ToList() : null
             };
         }
 

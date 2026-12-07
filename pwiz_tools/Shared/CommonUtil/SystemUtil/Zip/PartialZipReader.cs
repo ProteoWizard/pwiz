@@ -91,6 +91,8 @@ namespace pwiz.Common.SystemUtil.Zip
             headerRange = new ByteRange(headerRange.Offset, Math.Min(headerRange.Length, FileLength - headerRange.Offset));
             var headerBytes = _readRange(headerRange);
             var dataRange = entry.GetDataRange(headerBytes);
+            if (dataRange.End > FileLength)
+                throw new InvalidDataException(ZipResources.ZipDirectoryReader_The_zip_file_is_damaged);
             byte[] compressedData;
             if (headerRange.Contains(dataRange))
             {

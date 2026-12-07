@@ -60,7 +60,23 @@ namespace pwiz.Skyline.Model.Tools
         {
             try
             {
-                return JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+                var manifest = JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+                if (manifest == null)
+                    return null;
+                // A null list is the same as an empty one, but a null in a list is a mistake
+                manifest.ReportFiles = CheckNoNulls(manifest.ReportFiles, @"reportFiles");
+                manifest.AnnotationFiles = CheckNoNulls(manifest.AnnotationFiles, @"annotationFiles");
+                manifest.Programs = CheckNoNulls(manifest.Programs, @"programs");
+                manifest.MenuItems = CheckNoNulls(manifest.MenuItems, @"menuItems");
+                foreach (var program in manifest.Programs)
+                    program.Packages = CheckNoNulls(program.Packages, @"packages");
+                foreach (var menuItem in manifest.MenuItems)
+                {
+                    menuItem.Annotations = CheckNoNulls(menuItem.Annotations, @"annotations");
+                    if (menuItem.Platforms != null)
+                        CheckNoNulls(menuItem.Platforms, @"platforms");
+                }
+                return manifest;
             }
             catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
                                               exception is FormatException || exception is InvalidCastException ||
@@ -68,6 +84,15 @@ namespace pwiz.Skyline.Model.Tools
             {
                 throw new InvalidDataException(exception.Message, exception);
             }
+        }
+
+        private static List<T> CheckNoNulls<T>(List<T> list, string propertyName)
+        {
+            if (list == null)
+                return new List<T>();
+            if (list.Contains(default))
+                throw new JsonSerializationException($@"""{propertyName}"" contains null");
+            return list;
         }
 
         public string Serialize()
@@ -134,6 +159,25 @@ namespace pwiz.Skyline.Model.Tools
         {
             return MinSkylineVersion == null || MinSkylineVersion <= skylineVersion;
         }
+
+        /// <summary>
+        /// The menu items a version of Skyline installs on a platform.
+        /// </summary>
+        public IEnumerable<ToolManifestMenuItem> GetMenuItems(Version skylineVersion, string platform)
+        {
+            return MenuItems.Where(item => item.AppliesTo(skylineVersion) && item.RunsOn(platform));
+        }
+
+        /// <summary>
+        /// False when the version of Skyline would install menu items from the tool, but none of them
+        /// on this platform. A tool without menu items, which adds only reports or annotations, runs
+        /// everywhere.
+        /// </summary>
+        public bool RunsOn(string platform, Version skylineVersion)
+        {
+            var menuItems = MenuItems.Where(item => item.AppliesTo(skylineVersion)).ToList();
+            return menuItems.Count == 0 || menuItems.Any(item => item.RunsOn(platform));
+        }
     }
 
     /// <summary>
@@ -175,7 +219,8 @@ namespace pwiz.Skyline.Model.Tools
 
         /// <summary>
         /// The operating systems the item's command runs on: any of "windows", "macos" and "linux".
-        /// Left out, the item runs on Windows only, as every tool did before Skyline ran anywhere else.
+        /// Left out, the item runs on Windows only, as every tool did before Skyline ran anywhere
+        /// else. A tool that runs on several gives each its own menu item where the commands differ.
         /// A .NET command such as "MyTool.exe" with its MyTool.dll beside it runs everywhere, because
         /// Skyline starts the dll with dotnet where there are no exe files.
         /// </summary>
@@ -208,6 +253,22 @@ namespace pwiz.Skyline.Model.Tools
                 return PLATFORM_WINDOWS;
             }
         }
+
+        /// <summary>
+        /// The name of a platform as the user knows it.
+        /// </summary>
+        public static string GetPlatformDisplayName(string platform)
+        {
+            switch (platform)
+            {
+                case PLATFORM_MACOS:
+                    return @"macOS";
+                case PLATFORM_LINUX:
+                    return @"Linux";
+                default:
+                    return @"Windows";
+            }
+        }
     }
 
     /// <summary>
@@ -224,6 +285,15 @@ namespace pwiz.Skyline.Model.Tools
         /// The script that installs the packages. Defaults to InstallPackages.r for R.
         /// </summary>
         public string InstallScript { get; set; }
+
+        /// <summary>
+        /// Installed with the tool even when no installed menu item runs it. Set for the program in
+        /// the Command of an info.properties, whose packages Skyline has always installed. A tool.json
+        /// program is installed only for a menu item that runs it, so that one for another platform
+        /// or version of Skyline asks for nothing.
+        /// </summary>
+        [JsonIgnore]
+        public bool InstallWithTool { get; set; }
     }
 
     /// <summary>
@@ -298,6 +368,11 @@ namespace pwiz.Skyline.Model.Tools
             var localizedText = new LocalizedText();
             foreach (var property in ((JObject) token).Properties())
             {
+                if (property.Value.Type != JTokenType.String)
+                {
+                    throw new JsonSerializationException(
+                        $@"Expected text for ""{property.Name}"" at {property.Value.Path}");
+                }
                 if (string.Equals(property.Name, LocalizedText.DEFAULT_LANGUAGE, StringComparison.OrdinalIgnoreCase))
                     localizedText.Text = (string) property.Value;
                 else

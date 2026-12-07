@@ -635,9 +635,10 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         public string StartMcpConnection(string alwaysAtStartup)
         {
-            var jsonToolServer = Program.MainJsonToolServer ??
-                                 throw new InvalidOperationException(@"The JSON tool server is not running");
-            return jsonToolServer.StartMcpConnection(alwaysAtStartup);
+            var jsonToolServer = Program.MainJsonToolServer;
+            if (jsonToolServer != null)
+                return jsonToolServer.StartMcpConnection(alwaysAtStartup);
+            return JsonToolService.GetMcpConnectionStatus(@"failed", alwaysAtStartup);
         }
     }
 }
