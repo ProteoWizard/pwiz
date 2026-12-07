@@ -91,7 +91,8 @@ namespace pwiz.Skyline.Model.Results
             }
             ReplicateName = measuredResults.Chromatograms[replicateIndex].Name;
             var normalizeOption = ReplicatePeakAreas.GetEffectiveNormalizeOption(NormalizeOption, Document);
-            AreaTitle = ReplicatePeakAreas.GetYAxisTitle(normalizeOption);
+            var normalizationMethod = ReplicatePeakAreas.GetNormalizationMethod(normalizeOption, Document);
+            AreaTitle = ReplicatePeakAreas.GetYAxisTitle(normalizationMethod);
             var calculator = new NormalizedValueCalculator(Document);
 
             var prefixes = new UniquePrefixGenerator(Document.Molecules.Select(peptide =>
@@ -159,7 +160,7 @@ namespace pwiz.Skyline.Model.Results
             Series = ImmutableList.ValueOf(labelTypes.Select((labelType, i) =>
                 new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i], massErrors[i])
                 {
-                    IsRatioStandard = NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, labelType),
+                    IsRatioStandard = NormalizationMethod.RatioToLabel.Matches(normalizationMethod, labelType),
                 }));
             Status = GraphStatus.Ok;
         }

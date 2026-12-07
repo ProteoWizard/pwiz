@@ -22,7 +22,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using pwiz.Common.Collections;
-using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
@@ -91,7 +90,7 @@ namespace pwiz.Skyline.Model.Results
             }
             ReplicateNames = ImmutableList.ValueOf(measuredResults.Chromatograms.Select(chrom => chrom.Name));
             var normalizeOption = GetEffectiveNormalizeOption();
-            YAxisTitle = GetYAxisTitle(normalizeOption);
+            YAxisTitle = GetYAxisTitle(GetNormalizationMethod(normalizeOption, Document));
             var selection = GraphSelection.Create(Document, selectedPath);
             if (selection == null)
             {
@@ -105,12 +104,7 @@ namespace pwiz.Skyline.Model.Results
             var selectedTransition = selection.SelectedTransition;
             // The default is the molecule's own method, or the document's, as Skyline titles it
             var normalizationMethod = calculator.NormalizationMethodForMolecule(peptide, normalizeOption);
-            if (normalizeOption == NormalizeOption.DEFAULT)
-            {
-                YAxisTitle = normalizationMethod == null
-                    ? QuantificationStrings.CalibrationCurveFitter_GetYAxisTitle_Normalized_Peak_Area
-                    : normalizationMethod.GetAxisTitle(Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area);
-            }
+            YAxisTitle = GetYAxisTitle(normalizationMethod);
             var series = new List<ReplicateSeries>();
             if (precursor != null)
             {
@@ -169,9 +163,15 @@ namespace pwiz.Skyline.Model.Results
             return normalizeOption.NormalizationMethod == null ? NormalizeOption.DEFAULT : normalizeOption;
         }
 
-        internal static string GetYAxisTitle(NormalizeOption normalizeOption)
+        /// <summary>
+        /// The method of a normalization for a graph of the whole document: the default is the
+        /// document's quantification method.
+        /// </summary>
+        internal static NormalizationMethod GetNormalizationMethod(NormalizeOption normalizeOption, SrmDocument document) =>
+            normalizeOption.NormalizationMethod ?? document.Settings.PeptideSettings.Quantification.NormalizationMethod;
+
+        internal static string GetYAxisTitle(NormalizationMethod normalizationMethod)
         {
-            var normalizationMethod = normalizeOption.NormalizationMethod;
             if (normalizationMethod == null)
                 return Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
             return normalizationMethod.GetAxisTitle(Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area);
