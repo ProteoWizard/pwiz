@@ -23,6 +23,7 @@ using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
@@ -43,15 +44,23 @@ internal sealed class RetentionTimeReplicateView : GraphView
     private SrmDocument? _document;
     private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
     private IReadOnlyList<RetentionTimeSeries> _series = Array.Empty<RetentionTimeSeries>();
+    // The value of each transition in each replicate, when one value is chosen in place of All
+    private IReadOnlyList<ReplicateSeries> _values = Array.Empty<ReplicateSeries>();
+    private string _valueTitle = string.Empty;
+
+    /// <summary>The Value choice: All the times of a peak, or its retention time, FWHM or full width alone.</summary>
+    private static RTPeptideValue Value =>
+        Enum.TryParse(Settings.Default.RTPeptideValue, out RTPeptideValue value) ? value : RTPeptideValue.All;
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         GroupingKey());
+         GroupingKey(), Settings.Default.RTPeptideValue);
 
     protected override void Offer(LiveReportState state)
     {
         _document = state.Document;
         _series = Array.Empty<RetentionTimeSeries>();
+        _values = Array.Empty<ReplicateSeries>();
         var retentionTimes = new ReplicateRetentionTimes(state.Document);
         retentionTimes.Calculate(state.Selection.FirstOrDefault());
         switch (retentionTimes.Status)
@@ -63,7 +72,10 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 ShowMessage("Select a peptide in the Targets tree to see its retention times.");
                 return;
         }
-        Draw(retentionTimes, state.ReplicateIndex, CurrentGrouping(state.Document));
+        if (Value == RTPeptideValue.All)
+            Draw(retentionTimes, state.ReplicateIndex, CurrentGrouping(state.Document));
+        else
+            DrawValues(retentionTimes, state.ReplicateIndex, CurrentGrouping(state.Document));
     }
 
     private void Draw(ReplicateRetentionTimes retentionTimes, int selectedReplicate, ReplicateGrouping? grouping)
@@ -119,8 +131,86 @@ internal sealed class RetentionTimeReplicateView : GraphView
         ShowPlot();
     }
 
+    /// <summary>
+    /// One value of each peak, a line for each transition across the replicates, with the spread of a
+    /// group's replicates or in place of them their variation, as Skyline draws a single value.
+    /// </summary>
+    private void DrawValues(ReplicateRetentionTimes retentionTimes, int selectedReplicate, ReplicateGrouping? grouping)
+    {
+        var value = Value;
+        _valueTitle = value.ToLocalizedString();
+        var values = retentionTimes.Series.Select(s => new ReplicateSeries(s.Label, s.Color, s.IdentityPath, s.IsSelected,
+            s.Ranges.Select(range => range == null ? (double?)null : GetValue(range, value)))).ToList();
+        _replicateNames = retentionTimes.ReplicateNames;
+        if (grouping != null)
+        {
+            _replicateNames = grouping.Names;
+            selectedReplicate = grouping.GroupOf(selectedReplicate);
+            if (grouping.GroupBy != null && Settings.Default.ShowPeptideCV)
+            {
+                bool asDecimal = Settings.Default.PeakDecimalCv;
+                values = values.Select(s => grouping.GroupCv(s, asDecimal)).ToList();
+                _valueTitle = string.Format(asDecimal ? "{0} CV" : "{0} CV (%)", _valueTitle);
+            }
+            else
+            {
+                values = values.Select(grouping.Group).ToList();
+            }
+        }
+        _values = values;
+        var plot = BeginPlot();
+        int replicateCount = _replicateNames.Count;
+        ShadePosition(plot, selectedReplicate, replicateCount);
+        foreach (var oneSeries in values)
+        {
+            var points = Enumerable.Range(0, replicateCount).Where(i => oneSeries.Values[i].HasValue).ToList();
+            var color = Color.FromColor(oneSeries.Color);
+            var xs = points.Select(i => (double)i).ToArray();
+            var ys = points.Select(i => oneSeries.Values[i]!.Value).ToArray();
+            var line = plot.Add.Scatter(xs, ys, color);
+            line.LineWidth = oneSeries.IsSelected ? 3 : 2;
+            line.MarkerSize = 6;
+            line.LegendText = oneSeries.Label;
+            if (oneSeries.Errors != null)
+            {
+                var errors = plot.Add.ErrorBar(xs, ys, points.Select(i => oneSeries.Errors[i] ?? 0).ToArray());
+                errors.Color = Colors.Black;
+            }
+        }
+        plot.ShowLegend(Alignment.UpperRight);
+        SetReplicateTicks(plot, _replicateNames, grouping);
+        plot.YLabel(_valueTitle);
+        // Widths and variations start at zero, which the fit to the lines includes with a line there,
+        // times where the peaks are
+        if (value != RTPeptideValue.Retention || grouping?.GroupBy != null && Settings.Default.ShowPeptideCV)
+        {
+            plot.Add.HorizontalLine(0, 1, Colors.Black);
+            plot.Axes.Margins(bottom: 0);
+        }
+        FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
+        ShowPlot();
+    }
+
+    private static double GetValue(RetentionTimeRange range, RTPeptideValue value)
+    {
+        switch (value)
+        {
+            case RTPeptideValue.FWHM:
+                return range.Fwhm;
+            case RTPeptideValue.FWB:
+                return range.End - range.Start;
+            default:
+                return range.RetentionTime;
+        }
+    }
+
     protected override void WriteData(TextWriter writer)
     {
+        if (_values.Count > 0)
+        {
+            WriteValues(writer);
+            return;
+        }
         if (_series.Count == 0)
             return;
         writer.WriteLine("Replicate\tSeries\tRetention Time\tStart\tEnd\tFWHM");
@@ -137,11 +227,41 @@ internal sealed class RetentionTimeReplicateView : GraphView
         }
     }
 
+    private void WriteValues(TextWriter writer)
+    {
+        bool hasErrors = _values.Any(s => s.Errors != null);
+        writer.WriteLine("Replicate\tSeries\t" + _valueTitle + (hasErrors ? "\tSD" : string.Empty));
+        for (int iReplicate = 0; iReplicate < _replicateNames.Count; iReplicate++)
+        {
+            foreach (var oneSeries in _values)
+            {
+                var value = oneSeries.Values[iReplicate];
+                if (!value.HasValue)
+                    continue;
+                string line = string.Join("\t", _replicateNames[iReplicate], oneSeries.Label, Format(value.Value));
+                if (hasErrors)
+                    line += "\t" + (oneSeries.Errors?[iReplicate] is double error ? Format(error) : string.Empty);
+                writer.WriteLine(line);
+            }
+        }
+    }
+
     protected override void AddOptions(IList<MenuItem> options)
     {
-        if (_document != null)
-            AddReplicateOptions(options, _document, false);
+        if (_document == null)
+            return;
+        var valueMenu = new MenuItem { Header = "Value" };
+        valueMenu.Items.Add(ValueItem("All", RTPeptideValue.All));
+        valueMenu.Items.Add(ValueItem("Retention Time", RTPeptideValue.Retention));
+        valueMenu.Items.Add(ValueItem("FWHM", RTPeptideValue.FWHM));
+        valueMenu.Items.Add(ValueItem("FWB", RTPeptideValue.FWB));
+        options.Add(valueMenu);
+        // The variation of a single value, not of the whole peak
+        AddReplicateOptions(options, _document, Value != RTPeptideValue.All);
     }
+
+    private MenuItem ValueItem(string header, RTPeptideValue value) =>
+        ChoiceItem(header, Value == value, () => Settings.Default.RTPeptideValue = value.ToString());
 
     private static string Format(double value) => value.ToString(CultureInfo.CurrentCulture);
 }
