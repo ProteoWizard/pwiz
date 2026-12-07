@@ -1199,6 +1199,9 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   <data name="UpgradeManager_InstallInnoVersion_Downloading_the__0__installer" xml:space="preserve">
     <value>Downloading the {0} installer</value>
   </data>
+  <data name="UpgradeManager_InstallInnoVersion_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_" xml:space="preserve">
+    <value>The downloaded installer {0} is not signed by the publisher of {1} and was not run.</value>
+  </data>
   <data name="UpgradeManager_updateCheck_Complete_Upgrading__0_" xml:space="preserve">
     <value>Upgrading {0}</value>
   </data>
