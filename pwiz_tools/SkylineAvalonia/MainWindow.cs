@@ -245,6 +245,9 @@ internal sealed class MainWindow : Window
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
         view.Items.Add(CreatePeakAreasMenu());
+        // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
+        view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
+                                      () => new ChromatogramView()));
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -384,7 +387,10 @@ internal sealed class MainWindow : Window
         if (!_liveReports.TryGetValue(id, out var entry))
         {
             var view = create();
-            entry = (new Document { Id = id, Title = title, Content = view }, view);
+            var dockable = new Document { Id = id, Title = title, Content = view };
+            if (view is GraphView graph)
+                graph.TitleChanged += newTitle => dockable.Title = newTitle;
+            entry = (dockable, view);
             _liveReports.Add(id, entry);
             _factory.AddDockable(_documents, entry.Dockable);
             if (_state != null)

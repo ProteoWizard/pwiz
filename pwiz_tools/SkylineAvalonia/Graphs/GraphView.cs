@@ -37,6 +37,13 @@ internal abstract class GraphView : PlotView, ILiveReport
     private const int TICK_LABEL_PADDING = 12;
 
     private object? _offerKey;
+    private string? _title;
+
+    /// <summary>
+    /// Raised when the graph names what it now shows, such as its replicate, for the window holding
+    /// it to show as its title.
+    /// </summary>
+    public event Action<string>? TitleChanged;
 
     public void Update(LiveReportState state)
     {
@@ -65,6 +72,14 @@ internal abstract class GraphView : PlotView, ILiveReport
     protected abstract void Offer(LiveReportState state);
 
     protected abstract void WriteData(TextWriter writer);
+
+    protected void SetTitle(string title)
+    {
+        if (title == _title)
+            return;
+        _title = title;
+        TitleChanged?.Invoke(title);
+    }
 
     /// <summary>Clears the plot for drawing; call <see cref="PlotView.ShowPlot"/> when done.</summary>
     protected Plot BeginPlot()

@@ -1,0 +1,156 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Globalization;
+using Pwiz.Graph;
+using pwiz.Skyline.Model.Results;
+using pwiz.SkylineAvalonia.Reports;
+using ScottPlot;
+using AvaloniaColor = Avalonia.Media.Color;
+using AvaloniaColors = Avalonia.Media.Colors;
+
+namespace pwiz.SkylineAvalonia.Graphs;
+
+/// <summary>
+/// The chromatograms of the selected node in the replicate chosen in the toolbar: a curve per
+/// transition, or per precursor of a peptide with several, the integrated peak's boundaries and
+/// the retention time of its apex. Its tab is titled with the replicate, as Skyline's is.
+/// </summary>
+internal sealed class ChromatogramView : GraphView
+{
+    private const float LINE_WIDTH = 1;
+    private const float SELECTED_LINE_WIDTH = 2;
+    private const double APEX_LABEL_FONT_SIZE = 11;
+
+    private ReplicateChromatograms? _chromatograms;
+
+    public ChromatogramView()
+    {
+        FitYToVisibleCurves = true;
+    }
+
+    protected override object OfferKey(LiveReportState state) =>
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+
+    protected override void Offer(LiveReportState state)
+    {
+        _chromatograms = new ReplicateChromatograms(state.Document);
+        _chromatograms.Calculate(state.Selection.FirstOrDefault(), state.ReplicateIndex);
+        if (_chromatograms.ReplicateName != null)
+            SetTitle(_chromatograms.ReplicateName);
+        switch (_chromatograms.Status)
+        {
+            case ReplicateChromatograms.GraphStatus.NoResults:
+                ShowMessage("The document has no results.");
+                return;
+            case ReplicateChromatograms.GraphStatus.NoSelection:
+                ShowMessage("Select a peptide in the Targets tree to see its chromatograms.");
+                return;
+            case ReplicateChromatograms.GraphStatus.NotInCache:
+                ShowMessage("No chromatograms of the selection were extracted in " + _chromatograms.ReplicateName + ".");
+                return;
+        }
+        Draw(_chromatograms);
+    }
+
+    private void Draw(ReplicateChromatograms chromatograms)
+    {
+        var plot = BeginPlot();
+        var annotations = new List<GraphAnnotation>();
+        if (chromatograms.PeakStartTime is { } start && chromatograms.PeakEndTime is { } end)
+        {
+            annotations.Add(new GraphLine(start, 0, start, 1, CoordinateFrame.XDataYFraction, AvaloniaColors.Black,
+                                          Dash: LineDash.Dash) { BehindData = true });
+            annotations.Add(new GraphLine(end, 0, end, 1, CoordinateFrame.XDataYFraction, AvaloniaColors.Black,
+                                          Dash: LineDash.Dash) { BehindData = true });
+        }
+        plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => a.BehindData)));
+
+        // The selected curve is drawn on top, but the legend keeps the document's order
+        foreach (var curve in chromatograms.Curves.OrderBy(c => c.IsSelected))
+        {
+            var points = new PlotPoints(curve.Times.Select(t => (double)t).ToArray(),
+                                        curve.Intensities.Select(i => (double)i).ToArray());
+            plot.Add.Plottable(new CurvePlot(points)
+            {
+                Color = ToAvalonia(curve.Color),
+                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+            });
+        }
+        foreach (var curve in chromatograms.Curves)
+        {
+            plot.Legend.ManualItems.Add(new LegendItem
+            {
+                LabelText = curve.Label,
+                LineColor = Color.FromColor(curve.Color),
+                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+            });
+        }
+
+        if (chromatograms.PeakApexTime is { } apex)
+        {
+            double apexHeight = chromatograms.Curves.Select(curve => IntensityAt(curve, apex)).DefaultIfEmpty(0).Max();
+            annotations.Add(new GraphText(apex.ToString("F1", CultureInfo.CurrentCulture), apex, apexHeight,
+                                          CoordinateFrame.Data, AvaloniaColors.Black, APEX_LABEL_FONT_SIZE)
+                                          { ClipToPlot = false });
+        }
+        plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => !a.BehindData)));
+
+        plot.ShowLegend(Alignment.UpperRight);
+        plot.Title(chromatograms.ReplicateName);
+        plot.XLabel("Retention Time");
+        plot.YLabel("Intensity");
+        plot.Axes.Margins(bottom: 0);
+        ShowPlot();
+    }
+
+    // The curve's intensity at the scan nearest the time
+    private static double IntensityAt(ChromatogramCurve curve, double time)
+    {
+        if (curve.Times.Count == 0)
+            return 0;
+        int nearest = 0;
+        for (int i = 1; i < curve.Times.Count; i++)
+        {
+            if (Math.Abs(curve.Times[i] - time) < Math.Abs(curve.Times[nearest] - time))
+                nearest = i;
+        }
+        return curve.Intensities[nearest];
+    }
+
+    private static AvaloniaColor ToAvalonia(System.Drawing.Color color) =>
+        AvaloniaColor.FromArgb(color.A, color.R, color.G, color.B);
+
+    protected override void WriteData(TextWriter writer)
+    {
+        if (_chromatograms?.Status != ReplicateChromatograms.GraphStatus.Ok)
+            return;
+        writer.WriteLine("Curve\tRetention Time\tIntensity");
+        foreach (var curve in _chromatograms.Curves)
+        {
+            for (int i = 0; i < curve.Times.Count; i++)
+            {
+                writer.WriteLine(string.Join("\t", curve.Label,
+                    curve.Times[i].ToString(CultureInfo.CurrentCulture),
+                    curve.Intensities[i].ToString(CultureInfo.CurrentCulture)));
+            }
+        }
+    }
+}
