@@ -497,8 +497,11 @@ namespace SkylineTester
         /// when it detects a hang. The listener is created before the stop timer, so the timer is
         /// looked up here, at call time, and only touched on the UI thread that owns it.
         /// </summary>
-        private void SetEndTime(DateTime endTime)
+        /// <returns>True if the end time was changed; false if there is no run to change</returns>
+        private bool SetEndTime(DateTime endTime)
         {
+            var applied = false;
+            // Synchronous, so applied is set before this returns
             RunUI(() =>
             {
                 if (_stopTimer == null)
@@ -506,17 +509,21 @@ namespace SkylineTester
 
                 _stopTimer.Stop();
 
-                var remaining = endTime - DateTime.Now;
-                if (remaining <= TimeSpan.Zero)
+                // Timer.Interval must be at least 1
+                var remainingMsec = (endTime - DateTime.Now).TotalMilliseconds;
+                if (remainingMsec < 1)
                 {
                     _stopTimer = null;
                     MainWindow.StopByTimer();
-                    return;
                 }
-
-                _stopTimer.Interval = (int) remaining.TotalMilliseconds;
-                _stopTimer.Start();
+                else
+                {
+                    _stopTimer.Interval = (int) Math.Min(remainingMsec, int.MaxValue);
+                    _stopTimer.Start();
+                }
+                applied = true;
             });
+            return applied;
         }
 
         private int _architecture;
@@ -876,14 +883,16 @@ namespace SkylineTester
         {
             // Must match END_TIME_PIPE_NAME in SkylineNightly's Nightly.cs
             public const string PIPE_NAME = @"SkylineNightly.SetEndTime";
+            // A client that connects and goes silent must not hold the single pipe instance for long
+            private const int REQUEST_TIMEOUT_MSEC = 5000;
 
-            private readonly Action<DateTime> _setEndTime;
+            private readonly Func<DateTime, bool> _setEndTime;
             private readonly object _lock = new object();
             private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
             private NamedPipeServerStream _server;
             private bool _stopped;
 
-            public NightlyListener(Action<DateTime> setEndTime)
+            public NightlyListener(Func<DateTime, bool> setEndTime)
             {
                 _setEndTime = setEndTime;
                 // Created here, so that a failure (e.g. another SkylineTester already listening)
@@ -955,20 +964,21 @@ namespace SkylineTester
 
             private void HandleRequest(NamedPipeServerStream server)
             {
+                // One deadline for the request and the reply, so that a client which connects and then
+                // neither writes nor reads cannot hold the single pipe instance. Listen catches the
+                // cancellation and disposes the server.
+                using var deadline = new CancellationTokenSource(REQUEST_TIMEOUT_MSEC);
                 using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, true);
-                using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, true);
-                writer.AutoFlush = true;
-                var line = reader.ReadLine();
-                if (DateTime.TryParse(line, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var endTime))
-                {
-                    _setEndTime(endTime.ToLocalTime());
-                    writer.WriteLine(@"OK");
-                }
+                var line = reader.ReadLineAsync(deadline.Token).AsTask().Result;
+                string reply;
+                if (!DateTime.TryParse(line, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var endTime))
+                    reply = @"ERROR: Unrecognized end time " + line;
+                else if (!_setEndTime(endTime.ToLocalTime()))
+                    reply = @"ERROR: No nightly run to change";
                 else
-                {
-                    writer.WriteLine(@"ERROR: Unrecognized end time " + line);
-                }
-                server.WaitForPipeDrain();
+                    reply = @"OK";
+                var replyBytes = Encoding.UTF8.GetBytes(reply + "\n");
+                server.WriteAsync(replyBytes, 0, replyBytes.Length, deadline.Token).Wait();
             }
         }
     }

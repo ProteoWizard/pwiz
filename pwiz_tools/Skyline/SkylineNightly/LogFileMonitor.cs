@@ -37,7 +37,8 @@ namespace SkylineNightly
     /// This class periodically checks the SkylineTester log file for a hang: no output for a long
     /// period of time. On a hang it writes a report (TestRunner thread stacks and the processes
     /// TestRunner started) next to the log, and <see cref="Nightly.Post"/> appends that report to
-    /// the log it posts, so the details reach skyline.ms with the run.
+    /// the log it posts, so the details reach skyline.ms with the run. If a test finishes after
+    /// the stall, it was slow rather than hung, and the report is removed.
     /// </summary>
     public class LogFileMonitor : IDisposable
     {
@@ -55,6 +56,8 @@ namespace SkylineNightly
         private readonly byte[] _buffer;
         private readonly StringBuilder _builder;
         private readonly Regex _testLineRegex;
+        // The end of a TestRunner test line, as in " 0 failures, 64.04/223.1 MB, 154/1053 handles, 37 sec."
+        private readonly Regex _testEndRegex = new Regex(@" \d+ failures, .* sec\.", RegexOptions.Compiled);
         private string _lastTest;
 
         private readonly Timer _logChecker;
@@ -197,6 +200,10 @@ namespace SkylineNightly
                     {
                         _debuggerAttached = true;
                     }
+                    // A test finished after the stall, so it was slow, not hung. Output that only says the
+                    // run stopped (e.g. at its end time) does not count.
+                    if (_hangReportWritten && _testEndRegex.IsMatch(line))
+                        RemoveHangReport();
                 }
             }
             catch
@@ -243,6 +250,21 @@ namespace SkylineNightly
             catch (Exception x)
             {
                 Log(string.Format("Hang detected, failed to write report to {0}: {1}", reportPath, x.Message));
+            }
+        }
+
+        private void RemoveHangReport()
+        {
+            _hangReportWritten = false;
+            var reportPath = Nightly.GetHangReportPath(_testerLog);
+            try
+            {
+                File.Delete(reportPath);
+                Log("A test finished after the stall, removed hang report " + reportPath);
+            }
+            catch (Exception x)
+            {
+                Log(string.Format("Failed to remove hang report {0}: {1}", reportPath, x.Message));
             }
         }
 

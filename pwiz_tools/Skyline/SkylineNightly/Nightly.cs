@@ -1735,6 +1735,8 @@ namespace SkylineNightly
         // Must match NightlyListener.PIPE_NAME in SkylineTester's TabNightly.cs
         private const string END_TIME_PIPE_NAME = "SkylineNightly.SetEndTime";
         private const int END_TIME_PIPE_CONNECT_MSEC = 1000;
+        // SkylineTester replies after changing its stop timer on its UI thread, which may be busy
+        private const int END_TIME_PIPE_REPLY_MSEC = 10000;
 
         private static readonly ChannelFactory<IEndTimeSetter> END_TIME_SETTER_FACTORY =
             new ChannelFactory<IEndTimeSetter>(new NetNamedPipeBinding(), new EndpointAddress("net.pipe://localhost/Nightly/SetEndTime"));
@@ -1743,21 +1745,23 @@ namespace SkylineNightly
         /// Sets the end time of an already running nightly run (e.g. on a hang, to give someone time to
         /// attach a debugger). A .NET 10 SkylineTester listens on a plain named pipe; a .NET Framework
         /// SkylineTester (the release branch until it moves to .NET 10) hosts a WCF endpoint instead.
+        /// WCF is tried first: with no endpoint it fails at once, while the pipe waits out its connect
+        /// timeout, and failed attempts are retried every second.
         /// </summary>
         public bool SetEndTime(DateTime endTime)
         {
             string result;
-            var pipeError = TrySetEndTimeByPipe(endTime);
-            if (pipeError == null)
+            var wcfError = TrySetEndTimeByWcf(endTime);
+            if (wcfError == null)
             {
-                result = "OK (pipe)";
+                result = "OK (WCF)";
             }
             else
             {
-                var wcfError = TrySetEndTimeByWcf(endTime);
-                result = wcfError == null
-                    ? "OK (WCF)"
-                    : string.Format("pipe: {0} WCF: {1}", pipeError, wcfError);
+                var pipeError = TrySetEndTimeByPipe(endTime);
+                result = pipeError == null
+                    ? "OK (pipe)"
+                    : string.Format("WCF: {0} pipe: {1}", wcfError, pipeError);
             }
             Log(string.Format("Setting nightly end time to {0} {1}: {2}",
                 endTime.ToShortDateString(), endTime.ToShortTimeString(), result));
@@ -1766,17 +1770,25 @@ namespace SkylineNightly
 
         private static string TrySetEndTimeByPipe(DateTime endTime)
         {
+            // One deadline for the write and the reply, so that a server which accepts the connection
+            // and then neither reads nor replies cannot block this. Asynchronous (overlapped), so that
+            // canceling really ends a pending write or read.
+            using var deadline = new CancellationTokenSource(END_TIME_PIPE_REPLY_MSEC);
             try
             {
                 using var client = new NamedPipeClientStream(".", END_TIME_PIPE_NAME, PipeDirection.InOut,
-                    PipeOptions.CurrentUserOnly);
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 client.Connect(END_TIME_PIPE_CONNECT_MSEC);
-                using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, true);
+                var request = Encoding.UTF8.GetBytes(
+                    endTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture) + "\n");
+                client.WriteAsync(request, 0, request.Length, deadline.Token).Wait();
                 using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, true);
-                writer.AutoFlush = true;
-                writer.WriteLine(endTime.ToUniversalTime().ToString("o", CultureInfo.InvariantCulture));
-                var reply = reader.ReadLine();
+                var reply = reader.ReadLineAsync(deadline.Token).AsTask().Result;
                 return Equals(reply, "OK") ? null : reply ?? "No reply";
+            }
+            catch (Exception) when (deadline.IsCancellationRequested)
+            {
+                return string.Format("No reply in {0} seconds", END_TIME_PIPE_REPLY_MSEC / 1000);
             }
             catch (Exception x)
             {
