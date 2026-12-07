@@ -357,8 +357,22 @@ namespace pwiz.Skyline.Model.Tools
         {
             if (string.IsNullOrEmpty(json))
                 return null;
-            var translations = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
-            return new Dictionary<string, string>(translations, StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> translations;
+            try
+            {
+                translations = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+            }
+            catch (JsonException)
+            {
+                // A damaged settings file costs only the translations, and the tool keeps its English title
+                return null;
+            }
+            if (translations == null)
+                return null;
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var translation in translations.Where(translation => !string.IsNullOrEmpty(translation.Value)))
+                result[translation.Key] = translation.Value;
+            return result;
         }
 
 

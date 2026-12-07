@@ -498,7 +498,8 @@ namespace pwiz.Skyline.ToolsUI
             if (string.IsNullOrEmpty(zipName))
                 return null;
 
-            var segments = folderPath.Split('/').Select(Uri.EscapeDataString);
+            // Unescaped first, in case the server sends the icon address already escaped
+            var segments = folderPath.Split('/').Select(segment => Uri.EscapeDataString(Uri.UnescapeDataString(segment)));
             string path = @"/_webdav/" + string.Join(@"/", segments) + @"/%40files/" + Uri.EscapeDataString(zipName);
             return new Uri(TOOL_STORE_URI, path);
         }

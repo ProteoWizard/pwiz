@@ -60,7 +60,23 @@ namespace pwiz.Skyline.Model.Tools
         {
             try
             {
-                return JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+                var manifest = JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+                if (manifest == null)
+                    return null;
+                // A null list is the same as an empty one, but a null in a list is a mistake
+                manifest.ReportFiles = CheckNoNulls(manifest.ReportFiles, @"reportFiles");
+                manifest.AnnotationFiles = CheckNoNulls(manifest.AnnotationFiles, @"annotationFiles");
+                manifest.Programs = CheckNoNulls(manifest.Programs, @"programs");
+                manifest.MenuItems = CheckNoNulls(manifest.MenuItems, @"menuItems");
+                foreach (var program in manifest.Programs)
+                    program.Packages = CheckNoNulls(program.Packages, @"packages");
+                foreach (var menuItem in manifest.MenuItems)
+                {
+                    menuItem.Annotations = CheckNoNulls(menuItem.Annotations, @"annotations");
+                    if (menuItem.Platforms != null)
+                        CheckNoNulls(menuItem.Platforms, @"platforms");
+                }
+                return manifest;
             }
             catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
                                               exception is FormatException || exception is InvalidCastException ||
@@ -68,6 +84,15 @@ namespace pwiz.Skyline.Model.Tools
             {
                 throw new InvalidDataException(exception.Message, exception);
             }
+        }
+
+        private static List<T> CheckNoNulls<T>(List<T> list, string propertyName)
+        {
+            if (list == null)
+                return new List<T>();
+            if (list.Contains(default))
+                throw new JsonSerializationException($@"""{propertyName}"" contains null");
+            return list;
         }
 
         public string Serialize()
@@ -258,6 +283,15 @@ namespace pwiz.Skyline.Model.Tools
         /// The script that installs the packages. Defaults to InstallPackages.r for R.
         /// </summary>
         public string InstallScript { get; set; }
+
+        /// <summary>
+        /// Installed with the tool even when no installed menu item runs it. Set for the program in
+        /// the Command of an info.properties, whose packages Skyline has always installed. A tool.json
+        /// program is installed only for a menu item that runs it, so that one for another platform
+        /// or version of Skyline asks for nothing.
+        /// </summary>
+        [JsonIgnore]
+        public bool InstallWithTool { get; set; }
     }
 
     /// <summary>
@@ -332,6 +366,11 @@ namespace pwiz.Skyline.Model.Tools
             var localizedText = new LocalizedText();
             foreach (var property in ((JObject) token).Properties())
             {
+                if (property.Value.Type != JTokenType.String)
+                {
+                    throw new JsonSerializationException(
+                        $@"Expected text for ""{property.Name}"" at {property.Value.Path}");
+                }
                 if (string.Equals(property.Name, LocalizedText.DEFAULT_LANGUAGE, StringComparison.OrdinalIgnoreCase))
                     localizedText.Text = (string) property.Value;
                 else

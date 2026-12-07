@@ -86,7 +86,11 @@ namespace pwiz.SkylineTestFunctional
 
                 TestPackageVersioning();
 
+                TestInfoPropertiesPackages();
+
                 TestToolManifest();
+
+                TestInvalidToolManifest();
 
                 ClearAllTools();
                 if (Skyline.Program.StressTest)
@@ -374,6 +378,49 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual("3.2.3",ListPackages[1].Version);
             Assert.AreEqual("noVersionPackage", ListPackages[2].Name);
             Assert.AreEqual(null,ListPackages[2].Version);
+        }
+
+        /// <summary>
+        /// The packages for the program in the Command of info.properties are installed even when no
+        /// menu item runs that program.
+        /// </summary>
+        private void TestInfoPropertiesPackages()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InfoPropertiesPackages");
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = InfoPropertiesPackages", "Version = 1.0", "Identifier = InfoPropertiesPackages",
+                "Command = $(ProgramPath(BogusProgram,3.0.1))", "Package1 = InfoPackage");
+            WriteToolInfFile(toolPath, "Web.properties", "Title = Web", "Command = https://example.com/web");
+
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            var packages = retval.Installations[new ProgramPathContainer("BogusProgram", "3.0.1")];
+            AssertEx.AreEqual("InfoPackage", string.Join(", ", packages.Select(package => package.Name)));
+            foreach (var tool in retval.ValidToolsFound)
+            {
+                Settings.Default.ToolList.Remove(tool);
+            }
+        }
+
+        /// <summary>
+        /// A tool.json with a null where a menu item or a translation belongs is reported as a bad
+        /// file rather than crashing the installation.
+        /// </summary>
+        private void TestInvalidToolManifest()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InvalidToolManifest");
+            const string header = @"{""identifier"": ""InvalidToolManifest"", ""version"": ""1.0"", ""name"": ""InvalidToolManifest"", ""menuItems"": [";
+            foreach (var menuItems in new[]
+                     {
+                         @"null",
+                         @"{""title"": {""en"": ""Title"", ""ja"": null}, ""command"": ""https://example.com/""}"
+                     })
+            {
+                WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, header + menuItems + @"]}");
+                AssertEx.ThrowsException<ToolExecutionException>(() =>
+                        ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                    exception => AssertEx.Contains(exception.Message,
+                        string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME)));
+            }
         }
 
         /// <summary>
