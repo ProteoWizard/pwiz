@@ -34,18 +34,11 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// </summary>
 internal sealed class RelativeAbundanceView : GraphView
 {
-    // The persisted names of the WinForms ReplicateDisplay values
-    private const string ALL = "all";
-    private const string SINGLE = "single";
-    private const string BEST = "best";
-
     private RelativeAbundance? _abundance;
-
-    private static string ReplicateDisplay => Settings.Default.ShowRegressionReplicateEnum ?? ALL;
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(),
-         ReplicateDisplay == SINGLE ? state.ReplicateIndex : -1, ReplicateDisplay,
+         ReplicateDisplay == REPLICATES_SINGLE ? state.ReplicateIndex : -1, ReplicateDisplay,
          Settings.Default.AreaProteinTargets, Settings.Default.RelativeAbundanceLogScale,
          Settings.Default.ExcludePeptideListsFromAbundanceGraph, Settings.Default.ExcludeStandardsFromAbundanceGraph);
 
@@ -60,8 +53,8 @@ internal sealed class RelativeAbundanceView : GraphView
         var abundance = new RelativeAbundance(state.Document)
         {
             ProteinLevel = Settings.Default.AreaProteinTargets,
-            ReplicateIndex = ReplicateDisplay == SINGLE ? state.ReplicateIndex : null,
-            Best = ReplicateDisplay == BEST,
+            ReplicateIndex = ReplicateDisplay == REPLICATES_SINGLE ? state.ReplicateIndex : null,
+            Best = ReplicateDisplay == REPLICATES_BEST,
             ExcludePeptideLists = Settings.Default.ExcludePeptideListsFromAbundanceGraph,
             ExcludeStandards = Settings.Default.ExcludeStandardsFromAbundanceGraph,
         };
@@ -148,11 +141,7 @@ internal sealed class RelativeAbundanceView : GraphView
         options.Add(ChoiceItem("Proteins", Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = true));
         options.Add(ChoiceItem("Peptides", !Settings.Default.AreaProteinTargets, () => Settings.Default.AreaProteinTargets = false));
 
-        var replicates = new MenuItem { Header = "Replicates" };
-        replicates.Items.Add(ChoiceItem("All", ReplicateDisplay == ALL, () => Settings.Default.ShowRegressionReplicateEnum = ALL));
-        replicates.Items.Add(ChoiceItem("Single", ReplicateDisplay == SINGLE, () => Settings.Default.ShowRegressionReplicateEnum = SINGLE));
-        replicates.Items.Add(ChoiceItem("Best", ReplicateDisplay == BEST, () => Settings.Default.ShowRegressionReplicateEnum = BEST));
-        options.Add(replicates);
+        options.Add(ReplicatesMenu());
 
         options.Add(OptionItem("Log Scale", Settings.Default.RelativeAbundanceLogScale,
             value => Settings.Default.RelativeAbundanceLogScale = value));

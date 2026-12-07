@@ -39,7 +39,6 @@ internal abstract class MassErrorHistogramBase : GraphView
     private const string PRODUCTS = "products";
     private const string ALL = "all";
     private const string BEST = "best";
-    private const string SINGLE = "single";
     private const string TARGETS = "targets";
     private const string TARGETS_1FDR = "targets_1FDR";
     private const string DECOYS = "decoys";
@@ -49,10 +48,8 @@ internal abstract class MassErrorHistogramBase : GraphView
     private static string DisplayType => Settings.Default.MassErrorHistogramDisplayType ?? PRODUCTS;
     private static string TransitionChoice => Settings.Default.MassErrorHistogramTransition ?? BEST;
     private static string PointsType => Settings.Default.MassErrorPointsType ?? TARGETS;
-    private static string ReplicateDisplay => Settings.Default.ShowRegressionReplicateEnum ?? ALL;
-
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, ReplicateDisplay == SINGLE ? state.ReplicateIndex : -1, DisplayType, TransitionChoice,
+        (state.Document, ReplicateDisplay == REPLICATES_SINGLE ? state.ReplicateIndex : -1, DisplayType, TransitionChoice,
          PointsType, ReplicateDisplay, Settings.Default.MassErorrHistogramBinSize, OfferKeyMore());
 
     /// <summary>What else the graph depends on, beyond the mass errors it counts.</summary>
@@ -71,8 +68,8 @@ internal abstract class MassErrorHistogramBase : GraphView
         var histogram = new MassErrorHistogram(state.Document)
         {
             BinSize = Settings.Default.MassErorrHistogramBinSize,
-            ReplicateIndex = ReplicateDisplay == SINGLE ? state.ReplicateIndex : -1,
-            BestReplicate = ReplicateDisplay == BEST,
+            ReplicateIndex = ReplicateDisplay == REPLICATES_SINGLE ? state.ReplicateIndex : -1,
+            BestReplicate = ReplicateDisplay == REPLICATES_BEST,
             Precursors = DisplayType == PRECURSORS,
             BestTransitionOnly = TransitionChoice == BEST,
             Decoys = PointsType == DECOYS,
@@ -90,11 +87,7 @@ internal abstract class MassErrorHistogramBase : GraphView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
-        var replicates = new MenuItem { Header = "Replicates" };
-        replicates.Items.Add(ChoiceItem("All", ReplicateDisplay == ALL, () => Settings.Default.ShowRegressionReplicateEnum = ALL));
-        replicates.Items.Add(ChoiceItem("Single", ReplicateDisplay == SINGLE, () => Settings.Default.ShowRegressionReplicateEnum = SINGLE));
-        replicates.Items.Add(ChoiceItem("Best", ReplicateDisplay == BEST, () => Settings.Default.ShowRegressionReplicateEnum = BEST));
-        options.Add(replicates);
+        options.Add(ReplicatesMenu());
 
         var points = new MenuItem { Header = "Points" };
         points.Items.Add(ChoiceItem("Targets", PointsType == TARGETS, () => Settings.Default.MassErrorPointsType = TARGETS));

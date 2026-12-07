@@ -30,7 +30,7 @@ using pwiz.Skyline.Model.Themes;
 namespace pwiz.Skyline.Model.Results
 {
     /// <summary>
-    /// The values of the Peptide Comparison graphs (peak areas and retention times) in one replicate,
+    /// The values of the Peptide Comparison graphs (peak areas and retention times) in one replicate or all,
     /// with no drawing in it, so any user interface can draw them: a position for each peptide and
     /// charge in the document, as Skyline shows them with its "Total" display, and a series for each
     /// isotope label type, holding the precursor's total area and its peak's start, end and apex.
@@ -65,6 +65,12 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>Whether to show only the peptides of the selected protein, when one is selected.</summary>
         public bool ProteinOnly { get; set; }
+
+        /// <summary>
+        /// Which replicates the values come from: the one chosen, the mean of all of them, or each
+        /// peptide's best, as Skyline's Replicates choice gives them.
+        /// </summary>
+        public PeptideReplicates Replicates { get; set; }
 
         /// <summary>What the areas are, as the value axis names them.</summary>
         public string AreaTitle { get; private set; }
@@ -127,16 +133,24 @@ namespace pwiz.Skyline.Model.Results
                         };
                         if (Order == PeptideOrder.Time)
                             entry.Label += string.Format(CultureInfo.CurrentCulture, @" ({0:F01})", entry.SortKey ?? 0);
+                        var replicateIndexes = GetReplicateIndexes(peptide, replicateIndex);
                         foreach (var labelType in labelTypes)
                         {
                             var group = groups.FirstOrDefault(g => Equals(g.TransitionGroup.LabelType, labelType));
-                            var datas = group == null
-                                ? new List<TransitionGroupChromInfoData>()
-                                : TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)[replicateIndex]
-                                    .Where(data => data.OptimizationStep == 0).ToList();
-                            entry.Areas.Add(Mean(datas.Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
+                            var datas = new List<TransitionGroupChromInfoData>();
+                            if (group != null)
+                            {
+                                var datasByReplicate = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group);
+                                datas.AddRange(replicateIndexes.SelectMany(index => datasByReplicate[index])
+                                    .Where(data => data.OptimizationStep == 0));
+                            }
+                            var areas = datas.Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data)).ToList();
+                            var massErrors = datas.Select(data => (double?)data.ChromInfo.MassError).ToList();
+                            entry.Areas.Add(Mean(areas));
+                            entry.AreaErrors.Add(StandardDeviation(areas));
                             entry.RetentionTimes.Add(RetentionTimeRange.Mean(datas.Select(data => data.GetRetentionTimes())));
-                            entry.MassErrors.Add(Mean(datas.Select(data => (double?)data.ChromInfo.MassError)));
+                            entry.MassErrors.Add(Mean(massErrors));
+                            entry.MassErrorErrors.Add(StandardDeviation(massErrors));
                         }
                         entries.Add(entry);
                     }
@@ -151,15 +165,15 @@ namespace pwiz.Skyline.Model.Results
                 entries = entries.OrderBy(entry => entry.SortKey ?? 0).ToList();
             SelectedIndex = entries.FindIndex(entry => entry.IsSelected);
             var positions = entries.Select(entry => new PeptidePosition(entry.Label, entry.Path)).ToList();
-            var areas = labelTypes.Select((_, i) => entries.Select(entry => entry.Areas[i]).ToList()).ToList();
-            var retentionTimes = labelTypes.Select((_, i) => entries.Select(entry => entry.RetentionTimes[i]).ToList()).ToList();
-            var massErrors = labelTypes.Select((_, i) => entries.Select(entry => entry.MassErrors[i]).ToList()).ToList();
-
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
             Positions = ImmutableList.ValueOf(positions);
             Series = ImmutableList.ValueOf(labelTypes.Select((labelType, i) =>
-                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i], massErrors[i])
+                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count],
+                    entries.Select(entry => entry.Areas[i]), entries.Select(entry => entry.RetentionTimes[i]),
+                    entries.Select(entry => entry.MassErrors[i]))
                 {
+                    AreaErrors = ImmutableList.ValueOf(entries.Select(entry => entry.AreaErrors[i])),
+                    MassErrorErrors = ImmutableList.ValueOf(entries.Select(entry => entry.MassErrorErrors[i])),
                     IsRatioStandard = NormalizationMethod.RatioToLabel.Matches(normalizationMethod, labelType),
                 }));
             Status = GraphStatus.Ok;
@@ -184,6 +198,29 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        // The replicates a peptide's values come from: none when it has no best one
+        private IEnumerable<int> GetReplicateIndexes(PeptideDocNode peptide, int replicateIndex)
+        {
+            switch (Replicates)
+            {
+                case PeptideReplicates.All:
+                    return Enumerable.Range(0, Document.Settings.MeasuredResults.Chromatograms.Count);
+                case PeptideReplicates.Best:
+                    return peptide.BestResult < 0 ? Enumerable.Empty<int>() : new[] { peptide.BestResult };
+                default:
+                    return new[] { replicateIndex };
+            }
+        }
+
+        // The spread of the values, when there are two or more
+        private static double? StandardDeviation(IEnumerable<double?> values)
+        {
+            var present = values.OfType<double>().ToList();
+            if (present.Count < 2)
+                return null;
+            return ReplicateGrouping.StandardDeviation(present);
+        }
+
         /// <summary>A peptide and charge, and its values in each series, before they are sorted.</summary>
         private class Entry
         {
@@ -192,8 +229,10 @@ namespace pwiz.Skyline.Model.Results
             public bool IsSelected { get; set; }
             public double? SortKey { get; set; }
             public List<double?> Areas { get; } = new List<double?>();
+            public List<double?> AreaErrors { get; } = new List<double?>();
             public List<RetentionTimeRange> RetentionTimes { get; } = new List<RetentionTimeRange>();
             public List<double?> MassErrors { get; } = new List<double?>();
+            public List<double?> MassErrorErrors { get; } = new List<double?>();
         }
 
         private static double? Mean(IEnumerable<double?> values)
@@ -212,6 +251,14 @@ namespace pwiz.Skyline.Model.Results
         Time,
         Area,
         MassError
+    }
+
+    /// <summary>The replicates Skyline's Peptide Comparison graphs offer to take values from.</summary>
+    public enum PeptideReplicates
+    {
+        Single,
+        All,
+        Best
     }
 
     /// <summary>A peptide and charge along the X axis.</summary>
@@ -246,6 +293,11 @@ namespace pwiz.Skyline.Model.Results
         public ImmutableList<RetentionTimeRange> RetentionTimes { get; }
         /// <summary>The mean mass error in ppm, measured only from full-scan data.</summary>
         public ImmutableList<double?> MassErrors { get; }
+
+        /// <summary>The standard deviation of each area, from the files and replicates it is the mean of.</summary>
+        public ImmutableList<double?> AreaErrors { get; set; }
+        /// <summary>The standard deviation of each mass error.</summary>
+        public ImmutableList<double?> MassErrorErrors { get; set; }
 
         /// <summary>
         /// Whether the areas are normalized as ratios to this label type, whose ratios to itself say

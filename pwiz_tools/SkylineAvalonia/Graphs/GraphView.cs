@@ -218,6 +218,27 @@ internal abstract class GraphView : PlotView, ILiveReport
         return normalizedTo;
     }
 
+    // The persisted names of the WinForms ReplicateDisplay values, the Replicates choice of the
+    // graphs that gather values from many replicates
+    protected const string REPLICATES_ALL = "all";
+    protected const string REPLICATES_SINGLE = "single";
+    protected const string REPLICATES_BEST = "best";
+
+    /// <summary>The Replicates choice: all, the one chosen, or each target's best.</summary>
+    protected static string ReplicateDisplay => Settings.Default.ShowRegressionReplicateEnum ?? REPLICATES_ALL;
+
+    protected MenuItem ReplicatesMenu()
+    {
+        var replicates = new MenuItem { Header = "Replicates" };
+        replicates.Items.Add(ChoiceItem("All", ReplicateDisplay == REPLICATES_ALL,
+            () => Settings.Default.ShowRegressionReplicateEnum = REPLICATES_ALL));
+        replicates.Items.Add(ChoiceItem("Single", ReplicateDisplay == REPLICATES_SINGLE,
+            () => Settings.Default.ShowRegressionReplicateEnum = REPLICATES_SINGLE));
+        replicates.Items.Add(ChoiceItem("Best", ReplicateDisplay == REPLICATES_BEST,
+            () => Settings.Default.ShowRegressionReplicateEnum = REPLICATES_BEST));
+        return replicates;
+    }
+
     /// <summary>
     /// The grouping of replicates Group By chose, which the replicate comparison graphs all share,
     /// or null to show each replicate.

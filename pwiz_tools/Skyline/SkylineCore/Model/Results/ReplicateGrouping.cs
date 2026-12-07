@@ -117,7 +117,7 @@ namespace pwiz.Skyline.Model.Results
             return new RetentionTimeSeries(series.Label, series.Color, series.IdentityPath, series.IsSelected, ranges);
         }
 
-        private static double StandardDeviation(IList<double> values)
+        internal static double StandardDeviation(IList<double> values)
         {
             double mean = values.Average();
             return Math.Sqrt(values.Sum(value => (value - mean) * (value - mean)) / (values.Count - 1));

@@ -67,7 +67,7 @@ internal abstract class PeptideComparisonView : GraphView
     private static bool ProteinOnly => Settings.Default.PeakAreaScope == SCOPE_PROTEIN;
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Order, ProteinOnly);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Order, ProteinOnly, ReplicateDisplay);
 
     protected override void Offer(LiveReportState state)
     {
@@ -76,6 +76,8 @@ internal abstract class PeptideComparisonView : GraphView
             NormalizeOption = AreaNormalizeOption,
             Order = Order,
             ProteinOnly = ProteinOnly,
+            Replicates = ReplicateDisplay == REPLICATES_SINGLE ? PeptideReplicates.Single
+                : ReplicateDisplay == REPLICATES_BEST ? PeptideReplicates.Best : PeptideReplicates.All,
         };
         Comparison.Calculate(state.ReplicateIndex, state.Selection.FirstOrDefault());
         if (Comparison.Status == PeptideComparison.GraphStatus.NoResults)
@@ -119,6 +121,7 @@ internal abstract class PeptideComparisonView : GraphView
         scope.Items.Add(ChoiceItem("Document", !ProteinOnly, () => Settings.Default.PeakAreaScope = SCOPE_DOCUMENT));
         scope.Items.Add(ChoiceItem("Protein", ProteinOnly, () => Settings.Default.PeakAreaScope = SCOPE_PROTEIN));
         options.Add(scope);
+        options.Add(ReplicatesMenu());
     }
 
     /// <summary>Starts the value axis at zero, for values that are never negative.</summary>
@@ -137,6 +140,9 @@ internal abstract class PeptideComparisonView : GraphView
 internal abstract class PeptideBarView : PeptideComparisonView
 {
     protected abstract IReadOnlyList<double?> GetValues(PeptideSeries series);
+
+    /// <summary>The standard deviation of each value, drawn as an error bar, or null for none.</summary>
+    protected virtual IReadOnlyList<double?>? GetErrors(PeptideSeries series) => null;
 
     /// <summary>Whether the values are drawn on a log axis.</summary>
     protected virtual bool LogScale => false;
@@ -157,6 +163,7 @@ internal abstract class PeptideBarView : PeptideComparisonView
     protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
     {
         var values = GetValues(series);
+        var errors = GetErrors(series);
         bool logScale = LogScale;
         // Every series' bars start at the same place, below the smallest value of any
         double logBase = logScale && Comparison != null ? LogBase(ShownSeries.SelectMany(GetValues)) : 0;
@@ -174,6 +181,9 @@ internal abstract class PeptideBarView : PeptideComparisonView
                 Size = barWidth,
                 FillColor = Color.FromColor(series.Color),
                 LineWidth = 0,
+                // The spread is left off a log scale, where it means nothing
+                Error = logScale ? 0 : errors?[i] ?? 0,
+                ErrorSize = 0.5,
             });
         }
         plot.Add.Plottable(new BarsPlot(bars));
@@ -191,11 +201,14 @@ internal abstract class PeptideBarView : PeptideComparisonView
     {
         if (Comparison?.Status != PeptideComparison.GraphStatus.Ok)
             return;
-        writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(ShownSeries.Select(s => s.Label))));
+        var withErrors = ShownSeries.Where(s => GetErrors(s) != null).ToList();
+        writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(ShownSeries.Select(s => s.Label))
+                                         .Concat(withErrors.Select(s => s.Label + " Std Dev"))));
         for (int i = 0; i < Comparison.Positions.Count; i++)
         {
             var values = ShownSeries.Select(s => Format(GetValues(s)[i]));
-            writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(values)));
+            var errors = withErrors.Select(s => Format(GetErrors(s)![i]));
+            writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(values).Concat(errors)));
         }
     }
 }
@@ -203,9 +216,29 @@ internal abstract class PeptideBarView : PeptideComparisonView
 /// <summary>View > Peak Areas > Peptide Comparison: each peptide's total peak area in the replicate.</summary>
 internal sealed class PeakAreaPeptideView : PeptideBarView
 {
-    protected override string YAxisTitle => Comparison?.AreaTitle ?? "Peak Area";
+    private static bool ShowCv => Settings.Default.ShowPeptideCV;
 
-    protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.Areas;
+    protected override string YAxisTitle
+    {
+        get
+        {
+            string title = Comparison?.AreaTitle ?? "Peak Area";
+            if (!ShowCv)
+                return title;
+            return string.Format(Settings.Default.PeakDecimalCv ? "{0} CV" : "{0} CV (%)", title);
+        }
+    }
+
+    // CV Values shows each area's variation, its standard deviation over its mean, in place of it
+    protected override IReadOnlyList<double?> GetValues(PeptideSeries series)
+    {
+        if (!ShowCv)
+            return series.Areas;
+        double scale = Settings.Default.PeakDecimalCv ? 1 : 100;
+        return series.Areas.Select((area, i) => series.AreaErrors[i] / area * scale).ToList();
+    }
+
+    protected override IReadOnlyList<double?>? GetErrors(PeptideSeries series) => ShowCv ? null : series.AreaErrors;
 
     // As when every ratio needs a label type no peptide has a peak of
     protected override string NoValuesMessage => "No peptide has a value to show in the replicate.";
@@ -217,13 +250,15 @@ internal sealed class PeakAreaPeptideView : PeptideBarView
     protected override bool LogScale => Settings.Default.AreaLogScale;
 
     protected override object OfferKey(LiveReportState state) =>
-        (base.OfferKey(state), Settings.Default.AreaLogScale, Settings.Default.AreaNormalizeOption.PersistedName);
+        (base.OfferKey(state), Settings.Default.AreaLogScale, Settings.Default.AreaNormalizeOption.PersistedName,
+         ShowCv, Settings.Default.PeakDecimalCv);
 
     protected override void AddOptions(IList<MenuItem> options)
     {
         base.AddOptions(options);
         if (Comparison != null)
             options.Add(NormalizedToMenu(Comparison.Document, false));
+        options.Add(OptionItem("CV Values", ShowCv, value => Settings.Default.ShowPeptideCV = value));
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
 }
@@ -237,6 +272,8 @@ internal sealed class MassErrorPeptideView : PeptideBarView
     protected override string YAxisTitle => "Mass Error (ppm)";
 
     protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.MassErrors;
+
+    protected override IReadOnlyList<double?>? GetErrors(PeptideSeries series) => series.MassErrorErrors;
 
     // Mass errors are measured only from full-scan data, never from SRM
     protected override string NoValuesMessage => "No mass errors were measured in the replicate.";
