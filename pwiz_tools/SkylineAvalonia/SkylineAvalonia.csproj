@@ -52,6 +52,8 @@
     <ProjectReference Include="..\Skyline\SkylineCore\SkylineCore.csproj" />
     <!-- The graphs' plot view, shared with SeeMS, and ScottPlot, which draws them -->
     <ProjectReference Include="..\Shared\PwizGraph\PwizGraph.csproj" />
+    <!-- Message and text input dialogs, shared with SeeMS -->
+    <ProjectReference Include="..\Shared\PwizGui\PwizGui.csproj" />
   </ItemGroup>
 
 </Project>

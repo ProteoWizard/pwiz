@@ -27,14 +27,17 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia;
 using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
+using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Graphs;
@@ -74,7 +77,13 @@ internal sealed class MainWindow : Window
     private ResultsMemoryDocumentContainer? _documentContainer;
     private readonly AvaloniaJsonToolService _toolService;
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
+    private readonly MenuItem _undoItem = new() { Header = "_Undo" };
+    private readonly MenuItem _redoItem = new() { Header = "_Redo" };
+    private readonly DocumentHistory _history = new();
+    // The user revision of the document as last opened or saved, which tells whether it has unsaved changes
+    private int _savedRevisionIndex;
     private bool _settingReplicates;
+    private bool _closeConfirmed;
 
     public MainWindow(string? startupPath)
     {
@@ -209,15 +218,31 @@ internal sealed class MainWindow : Window
 
     private Menu CreateMenu()
     {
-        var open = new MenuItem { Header = "_Open...", InputGesture = new KeyGesture(Key.O, KeyModifiers.Control) };
-        open.Click += async (_, _) => await OpenWithDialogAsync();
-        HotKeyManager.SetHotKey(open, new KeyGesture(Key.O, KeyModifiers.Control));
+        var newDocument = CommandItem("_New", new KeyGesture(Key.N, KeyModifiers.Control), async () => await NewDocumentAsync());
+        var open = CommandItem("_Open...", new KeyGesture(Key.O, KeyModifiers.Control), async () => await OpenWithDialogAsync());
+        var save = CommandItem("_Save", new KeyGesture(Key.S, KeyModifiers.Control), async () => await SaveAsync());
+        var saveAs = CommandItem("Save _As...", new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift),
+                                 async () => await SaveAsAsync());
         var exit = new MenuItem { Header = "E_xit" };
         exit.Click += (_, _) => Close();
         var file = new MenuItem { Header = "_File" };
+        file.Items.Add(newDocument);
         file.Items.Add(open);
+        file.Items.Add(save);
+        file.Items.Add(saveAs);
         file.Items.Add(new Separator());
         file.Items.Add(exit);
+
+        _undoItem.InputGesture = new KeyGesture(Key.Z, KeyModifiers.Control);
+        _undoItem.Click += (_, _) => UndoRedo(-1);
+        HotKeyManager.SetHotKey(_undoItem, _undoItem.InputGesture);
+        _redoItem.InputGesture = new KeyGesture(Key.Y, KeyModifiers.Control);
+        _redoItem.Click += (_, _) => UndoRedo(1);
+        HotKeyManager.SetHotKey(_redoItem, _redoItem.InputGesture);
+        var edit = new MenuItem { Header = "_Edit" };
+        edit.Items.Add(_undoItem);
+        edit.Items.Add(_redoItem);
+        UpdateUndoRedoItems();
 
         var expandAll = new MenuItem { Header = "_Expand All" };
         expandAll.Click += (_, _) => _tree.SetExpandedAll(true);
@@ -258,9 +283,9 @@ internal sealed class MainWindow : Window
 
         var menu = new Menu();
         menu.Items.Add(file);
+        menu.Items.Add(edit);
         // The rest of Skyline's menu bar, for the look of it.
-        foreach (var header in new[] { "_Edit", "_Refine" })
-            menu.Items.Add(new MenuItem { Header = header, IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = "_Refine", IsEnabled = false });
         menu.Items.Add(view);
         menu.Items.Add(new MenuItem { Header = "_Settings", IsEnabled = false });
         menu.Items.Add(CreateToolsMenu());
@@ -456,6 +481,8 @@ internal sealed class MainWindow : Window
 
     private async Task OpenWithDialogAsync()
     {
+        if (!await ConfirmDiscardChangesAsync())
+            return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Open",
@@ -470,46 +497,296 @@ internal sealed class MainWindow : Window
     {
         _status.Text = "Opening " + Path.GetFileName(path) + "...";
         var stopwatch = Stopwatch.StartNew();
-        SrmDocument document;
-        ResultsMemoryDocumentContainer container;
-        IReadOnlyList<TargetNode> nodes;
         try
         {
-            (document, container, nodes) = await Task.Run(() =>
-            {
-                var (doc, docContainer) = LoadDocument(path);
-                return (doc, docContainer, TargetNode.ForDocument(doc));
-            });
+            await Task.Run(() => OpenDocument(path));
         }
         catch (Exception e)
         {
             _status.Text = "Failed to open " + Path.GetFileName(path) + ": " + e.Message;
             return;
         }
-
-        _documentContainer?.Dispose();
-        _documentContainer = container;
-        Title = AppName + " - " + Path.GetFileName(path);
-        _tree.Roots = nodes;
-        ShowSummary(document, path);
-        ShowProperties(null);
-        UpdateDocumentMenus(document);
-        SetReplicates(document);
-        SetState(LiveReportState.Create(document, path));
-        _counts.Text = string.Format(CultureInfo.CurrentCulture, "{0:N0} prot   {1:N0} pep   {2:N0} prec   {3:N0} tran",
-                                     document.MoleculeGroupCount, document.MoleculeCount,
-                                     document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount);
         _status.Text = string.Format(CultureInfo.CurrentCulture, "Opened {0} in {1:N1} s", Path.GetFileName(path), stopwatch.Elapsed.TotalSeconds);
     }
 
-    private void SetReplicates(SrmDocument document)
+    /// <summary>
+    /// Opens the document at <paramref name="path"/> in place of the one open, and returns it loaded. Not on
+    /// the UI thread: the document loads on the calling thread, and the window is updated on the UI thread.
+    /// </summary>
+    public SrmDocument OpenDocument(string path)
+    {
+        var (document, container) = LoadDocument(path);
+        var nodes = TargetNode.ForDocument(document);
+        Dispatcher.UIThread.Invoke(() => ReplaceDocument(container, nodes, path));
+        return document;
+    }
+
+    /// <summary>Shows a message in the status bar. UI thread only.</summary>
+    public void ShowStatus(string message)
+    {
+        _status.Text = message;
+    }
+
+    /// <summary>The open document, or null before one is opened. UI thread only.</summary>
+    public SrmDocument? Document => _documentContainer?.Document;
+
+    /// <summary>The file of the open document, or null for a new one never saved. UI thread only.</summary>
+    public string? DocumentFilePath => _state?.DocumentPath;
+
+    /// <summary>True when the document has changes since it was opened or saved. UI thread only.</summary>
+    public bool Dirty => Document != null && Document.UserRevisionIndex != _savedRevisionIndex;
+
+    /// <summary>What Undo and Redo would take back or make again, as the JSON tool service lists them. UI thread only.</summary>
+    public DocumentHistory History => _history;
+
+    /// <summary>Shows a document opened, or made new, in place of the one open, with no history of changes.</summary>
+    private void ReplaceDocument(ResultsMemoryDocumentContainer container, IReadOnlyList<TargetNode> nodes, string? path)
+    {
+        _documentContainer?.Dispose();
+        _documentContainer = container;
+        var document = container.Document;
+        _history.Clear();
+        _savedRevisionIndex = document.UserRevisionIndex;
+        _tree.Roots = nodes;
+        ShowProperties(null);
+        SetReplicates(document);
+        SetState(LiveReportState.Create(document, path));
+        ShowDocumentDetails(document, path);
+    }
+
+    /// <summary>
+    /// Shows a change to the open document: the tree keeps what it had expanded and selected, and the
+    /// grids and graphs the replicate chosen.
+    /// </summary>
+    private void ShowChangedDocument(SrmDocument document, string? path)
+    {
+        _tree.ReplaceRoots(TargetNode.ForDocument(document));
+        ShowProperties(_tree.SelectedNode);
+        SetReplicates(document, _replicates.SelectedItem as string);
+        var state = LiveReportState.Create(document, path);
+        SetState(state with
+        {
+            Selection = _tree.SelectedNodes.Select(node => node.Path).ToList(),
+            ReplicateIndex = Math.Max(0, _replicates.SelectedIndex),
+        });
+        ShowDocumentDetails(document, path);
+    }
+
+    private void ShowDocumentDetails(SrmDocument document, string? path)
+    {
+        ShowSummary(document, path);
+        UpdateDocumentMenus(document);
+        UpdateTitle();
+        UpdateUndoRedoItems();
+        _counts.Text = string.Format(CultureInfo.CurrentCulture, "{0:N0} prot   {1:N0} pep   {2:N0} prec   {3:N0} tran",
+                                     document.MoleculeGroupCount, document.MoleculeCount,
+                                     document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount);
+    }
+
+    /// <summary>The window title: the document's name, with a * while it has unsaved changes, as Skyline shows it.</summary>
+    private void UpdateTitle()
+    {
+        if (Document == null)
+        {
+            Title = AppName;
+            return;
+        }
+        string name = DocumentFilePath != null ? Path.GetFileName(DocumentFilePath) : "(new document)";
+        Title = AppName + " - " + name + (Dirty ? " *" : string.Empty);
+    }
+
+    private void UpdateUndoRedoItems()
+    {
+        var undo = _history.UndoDescriptions;
+        var redo = _history.RedoDescriptions;
+        _undoItem.Header = undo.Count > 0 ? "_Undo " + undo[0] : "_Undo";
+        _undoItem.IsEnabled = undo.Count > 0;
+        _redoItem.Header = redo.Count > 0 ? "_Redo " + redo[0] : "_Redo";
+        _redoItem.IsEnabled = redo.Count > 0;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="document"/>, a change of the open document, the open document: one step of
+    /// Edit > Undo, named by <paramref name="description"/>. The change counts as unsaved. UI thread only.
+    /// </summary>
+    public void ModifyDocument(string description, SrmDocument document)
+    {
+        var before = Document ?? throw new InvalidOperationException("No document is open.");
+        if (ReferenceEquals(document, before))
+            return;
+        if (document.UserRevisionIndex == before.UserRevisionIndex)
+            document = document.IncrementUserRevisionIndex();
+        _history.Record(description, before);
+        SetDocument(document, before);
+    }
+
+    /// <summary>
+    /// Takes back changes, for a negative <paramref name="position"/>, or makes undone ones again, for a
+    /// positive one: -1 is Edit > Undo, 1 is Edit > Redo. UI thread only.
+    /// </summary>
+    public void UndoRedo(int position)
+    {
+        var current = Document;
+        if (position == 0 || current == null)
+            return;
+        var document = position < 0 ? _history.Undo(-position, current) : _history.Redo(position, current);
+        SetDocument(document, current);
+    }
+
+    private void SetDocument(SrmDocument document, SrmDocument before)
+    {
+        var container = _documentContainer!;
+        if (!container.SetDocument(document, before))
+            throw new InvalidOperationException("The document changed while it was being changed. Try again.");
+        ShowChangedDocument(container.Document, DocumentFilePath);
+        if (!container.Document.IsLoaded)
+            WhenLoaded(container);
+    }
+
+    /// <summary>Shows the document again once the libraries and results a change added have loaded.</summary>
+    private void WhenLoaded(ResultsMemoryDocumentContainer container)
+    {
+        _status.Text = "Loading...";
+        Task.Run(container.WaitForComplete).ContinueWith(_ =>
+        {
+            if (!ReferenceEquals(container, _documentContainer))
+                return;
+            ShowChangedDocument(container.Document, DocumentFilePath);
+            _status.Text = "Ready";
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private async Task NewDocumentAsync()
+    {
+        if (!await ConfirmDiscardChangesAsync())
+            return;
+        CreateNewDocument();
+        _status.Text = "New document";
+    }
+
+    /// <summary>Makes a new document, never saved, with the settings Skyline starts one with: the user's default settings. UI thread only.</summary>
+    public SrmDocument CreateNewDocument()
+    {
+        var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(Settings.Default.SrmSettingsList[0]));
+        document.Settings.UpdateLists(null);
+        var container = new ResultsMemoryDocumentContainer(null, null);
+        container.SetDocument(document, container.Document);
+        ReplaceDocument(container, TargetNode.ForDocument(container.Document), null);
+        return container.Document;
+    }
+
+    /// <summary>Saves the document to its file, or asks for one for a document never saved. False if not saved.</summary>
+    private async Task<bool> SaveAsync()
+    {
+        if (Document == null)
+            return false;
+        if (DocumentFilePath == null)
+            return await SaveAsAsync();
+        return await SaveToAsync(DocumentFilePath);
+    }
+
+    private async Task<bool> SaveAsAsync()
+    {
+        if (Document == null)
+            return false;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save As",
+            DefaultExtension = "sky",
+            SuggestedFileName = DocumentFilePath != null ? Path.GetFileName(DocumentFilePath) : "Untitled.sky",
+            FileTypeChoices = new[] { new FilePickerFileType("Skyline Documents") { Patterns = new[] { "*.sky" } } },
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return false;
+        return await SaveToAsync(path);
+    }
+
+    private async Task<bool> SaveToAsync(string path)
+    {
+        _status.Text = "Saving " + Path.GetFileName(path) + "...";
+        try
+        {
+            await Task.Run(() => SaveDocument(path));
+        }
+        catch (Exception e)
+        {
+            _status.Text = "Failed to save " + Path.GetFileName(path) + ": " + e.Message;
+            await MessageDialog.ShowAsync(this, e.Message, "Save");
+            return false;
+        }
+        _status.Text = "Saved " + Path.GetFileName(path);
+        return true;
+    }
+
+    /// <summary>
+    /// Saves the open document to <paramref name="path"/>, as SkylineCmd saves one, and makes that its file.
+    /// Any thread: the work happens on the calling thread, and the window is updated on the UI thread.
+    /// </summary>
+    public void SaveDocument(string path)
+    {
+        var (document, oldPath) = Dispatcher.UIThread.Invoke(() => (Document, DocumentFilePath));
+        if (document == null)
+            throw new InvalidOperationException("No document is open.");
+        var output = new StringWriter();
+        using (var commandLine = new CommandLine(new CommandStatusWriter(output), document, oldPath))
+            commandLine.SaveDocument(document, path, output);
+        Dispatcher.UIThread.Invoke(() =>
+        {
+            _savedRevisionIndex = document.UserRevisionIndex;
+            if (_documentContainer != null)
+                _documentContainer.DocumentFilePath = path;
+            if (_state != null)
+                SetState(_state with { DocumentPath = path });
+            ShowDocumentDetails(_documentContainer?.Document ?? document, path);
+        });
+    }
+
+    /// <summary>Asks whether to save unsaved changes before they would be lost; false to keep them open.</summary>
+    private async Task<bool> ConfirmDiscardChangesAsync()
+    {
+        if (!Dirty)
+            return true;
+        string name = DocumentFilePath != null ? Path.GetFileName(DocumentFilePath) : "the new document";
+        var result = await MessageDialog.ShowAsync(this, "Do you want to save changes to " + name + "?", AppName,
+                                                   MessageButtons.YesNoCancel, MessageResult.Yes);
+        return result switch
+        {
+            MessageResult.Yes => await SaveAsync(),
+            MessageResult.No => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>Offers to save unsaved changes when the window closes, as Skyline does.</summary>
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closeConfirmed || !Dirty)
+            return;
+        e.Cancel = true;
+        if (!await ConfirmDiscardChangesAsync())
+            return;
+        _closeConfirmed = true;
+        Close();
+    }
+
+    private MenuItem CommandItem(string header, KeyGesture gesture, Action action)
+    {
+        var item = new MenuItem { Header = header, InputGesture = gesture };
+        item.Click += (_, _) => action();
+        HotKeyManager.SetHotKey(item, gesture);
+        return item;
+    }
+
+    /// <summary>The document's replicates in the toolbar, choosing <paramref name="select"/> if it has it, else the first.</summary>
+    private void SetReplicates(SrmDocument document, string? select = null)
     {
         var names = document.Settings.MeasuredResults?.Chromatograms.Select(c => c.Name).ToList() ?? new List<string>();
         _settingReplicates = true;
         try
         {
             _replicates.ItemsSource = names;
-            _replicates.SelectedIndex = names.Count > 0 ? 0 : -1;
+            _replicates.SelectedIndex = names.Count > 0 ? Math.Max(0, select != null ? names.IndexOf(select) : 0) : -1;
             _replicates.IsEnabled = names.Count > 0;
         }
         finally
@@ -550,14 +827,15 @@ internal sealed class MainWindow : Window
     private void ShowSummary(SrmDocument? document, string? path)
     {
         _summary.Children.Clear();
-        if (document == null || path == null)
+        if (document == null)
         {
             _summary.Children.Add(new TextBlock { Text = "Open a Skyline document with File > Open.", Foreground = Brushes.Gray });
             return;
         }
-        _summaryDocument.Title = Path.GetFileName(path);
-        AddHeading(Path.GetFileName(path));
-        AddLine("Location", Path.GetDirectoryName(path) ?? string.Empty);
+        string documentName = path != null ? Path.GetFileName(path) : "(new document)";
+        _summaryDocument.Title = documentName;
+        AddHeading(documentName);
+        AddLine("Location", path != null ? Path.GetDirectoryName(path) ?? string.Empty : "Not saved");
         AddLine("Format version", document.FormatVersion.ToString());
 
         var settings = document.Settings;

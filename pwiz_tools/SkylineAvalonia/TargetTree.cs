@@ -71,6 +71,23 @@ internal sealed class TargetTree : UserControl
         }
     }
 
+    /// <summary>
+    /// Shows the nodes of a changed document in place of these, expanding the nodes that were expanded
+    /// and selecting those that were selected, where the document still has them.
+    /// </summary>
+    public void ReplaceRoots(IReadOnlyList<TargetNode> roots)
+    {
+        var expandedPaths = _rows.Where(node => node.IsExpanded).Select(node => node.Path).ToList();
+        var selectedPaths = SelectedNodes.Select(node => node.Path).ToList();
+        Roots = roots;
+        foreach (var path in expandedPaths)
+        {
+            if (Reveal(path) is { } node)
+                SetExpanded(node, true);
+        }
+        Select(selectedPaths.Select(Reveal).OfType<TargetNode>().ToList());
+    }
+
     /// <summary>The node the properties show: the one selected first.</summary>
     public TargetNode? SelectedNode => _list.SelectedItem as TargetNode;
 

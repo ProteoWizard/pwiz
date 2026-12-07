@@ -27,8 +27,11 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
+using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.ElementLocators;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -64,7 +67,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     protected override SrmDocument Document => _mainWindow.State?.Document;
     protected override string DocumentFilePath => _mainWindow.State?.DocumentPath;
     protected override SrmDocument.DOCUMENT_TYPE ModeUI => Document?.DocumentType ?? SrmDocument.DOCUMENT_TYPE.none;
-    protected override bool HasUnsavedChanges => false;
+    protected override bool HasUnsavedChanges => OnUiThread(() => _mainWindow.Dirty);
 
     public SelectionInfo GetSelection()
     {
@@ -379,18 +382,151 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return task.GetAwaiter().GetResult();
     }
 
+    // ===== Changing the document =====
+
+    public string RunCommand(string[] args) => RunCommandImpl(args);
+    public string RunCommandSilent(string[] args) => RunCommandImpl(args);
+
+    /// <summary>
+    /// Runs SkylineCmd's arguments on the open document, as Skyline does for the AI Connector: --in, --new and
+    /// --save open, make and save the document of the window, and a document the command changes becomes the
+    /// window's, as one step of Edit > Undo. The command runs on this pipe thread, so the window stays live.
+    /// </summary>
+    private string RunCommandImpl(string[] args)
+    {
+        var (documentBefore, path) = OnUiThread(() => (_mainWindow.Document, _mainWindow.DocumentFilePath));
+        var output = new StringWriter();
+        var operations = new MainWindowDocumentOperations(_mainWindow, documentBefore);
+        SrmDocument documentAfter;
+        Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(@"Running command: " + string.Join(@" ", args)));
+        try
+        {
+            using var commandLine = new CommandLine(new CommandStatusWriter(output), documentBefore, path)
+            {
+                DocumentOperations = operations,
+            };
+            commandLine.Run(args, true);
+            documentAfter = commandLine.Document;
+        }
+        finally
+        {
+            Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(@"Ready"));
+        }
+
+        if (documentAfter != null && !ReferenceEquals(documentAfter, operations.WindowDocument))
+        {
+            Dispatcher.UIThread.Invoke(() =>
+            {
+                if (!ReferenceEquals(_mainWindow.Document, operations.WindowDocument))
+                {
+                    throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
+                        @"The document changed in Skyline while the command ran, so the command's changes were not",
+                        @"applied. Run it again."));
+                }
+                _mainWindow.ModifyDocument(@"Run command", AddRanCommandEntry(documentAfter, args));
+            });
+        }
+        return output.ToString();
+    }
+
+    private static SrmDocument AddRanCommandEntry(SrmDocument document, string[] args)
+    {
+        if (!document.Settings.DataSettings.AuditLogging)
+            return document;
+        return AuditLogEntry.CreateSimpleEntry(MessageType.ran_command_line, document.DocumentType, args.Cast<object>().ToArray())
+            .AppendEntryToDocument(document);
+    }
+
+    /// <summary>
+    /// --in, --new and --save of a command run in Skyline: they open, make and save the window's document,
+    /// which a user's unsaved changes protect unless the command says to discard them.
+    /// </summary>
+    private sealed class MainWindowDocumentOperations : IDocumentOperations
+    {
+        private readonly MainWindow _mainWindow;
+
+        public MainWindowDocumentOperations(MainWindow mainWindow, SrmDocument windowDocument)
+        {
+            _mainWindow = mainWindow;
+            WindowDocument = windowDocument;
+        }
+
+        /// <summary>The document the window has from this command, to tell a change the user made meanwhile.</summary>
+        public SrmDocument WindowDocument { get; private set; }
+
+        public bool Dirty => Dispatcher.UIThread.Invoke(() => _mainWindow.Dirty);
+
+        public SrmDocument OpenDocument(string skylineFile)
+        {
+            return WindowDocument = _mainWindow.OpenDocument(skylineFile);
+        }
+
+        public SrmDocument NewDocument(string skylineFile, bool overwrite)
+        {
+            return WindowDocument = Dispatcher.UIThread.Invoke(() =>
+            {
+                if (skylineFile != null && overwrite)
+                {
+                    FileEx.SafeDelete(skylineFile);
+                    FileEx.SafeDelete(Path.ChangeExtension(skylineFile, ChromatogramCache.EXT));
+                }
+                var document = _mainWindow.CreateNewDocument();
+                if (skylineFile != null)
+                    _mainWindow.SaveDocument(skylineFile);
+                return document;
+            });
+        }
+
+        public bool SaveDocument(SrmDocument doc, string saveFile)
+        {
+            Dispatcher.UIThread.Invoke(() =>
+            {
+                // A change the command made before --save, such as --refine, is one to undo
+                if (!ReferenceEquals(doc, _mainWindow.Document))
+                    _mainWindow.ModifyDocument(@"Run command", doc);
+                WindowDocument = _mainWindow.Document;
+            });
+            string path = saveFile ?? Dispatcher.UIThread.Invoke(() => _mainWindow.DocumentFilePath) ??
+                          throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
+                              @"The document has never been saved. Give a file to save it to with --out."));
+            _mainWindow.SaveDocument(path);
+            return true;
+        }
+    }
+
+    public UndoRedoEntry[] GetUndoRedo()
+    {
+        var (undo, redo) = OnUiThread(() => (_mainWindow.History.UndoDescriptions, _mainWindow.History.RedoDescriptions));
+        // -1 is the latest change undo would take back, 1 the next redo would make again
+        return undo.Select((description, i) => new UndoRedoEntry { Index = -1 - i, Description = description })
+            .Concat(redo.Select((description, i) => new UndoRedoEntry { Index = 1 + i, Description = description }))
+            .ToArray();
+    }
+
+    public void SetUndoRedoPosition(int index)
+    {
+        OnUiThread(() =>
+        {
+            int available = index < 0 ? _mainWindow.History.UndoCount : _mainWindow.History.RedoCount;
+            if (Math.Abs(index) > available)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), LlmInstruction.Format(
+                    @"{0} index {1} is out of range. Only {2} steps are available.", index < 0 ? @"Undo" : @"Redo",
+                    index, available));
+            }
+            _mainWindow.UndoRedo(index);
+            return true;
+        });
+    }
+
     // ===== Verbs that need Skyline's other windows =====
 
     public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
     public void InsertSmallMoleculeTransitionList(string textCsv) => throw NotSupported(nameof(InsertSmallMoleculeTransitionList));
     public ActionResult ImportFasta(string textFasta, string keepEmptyProteins = null) => throw NotSupported(nameof(ImportFasta));
     public ActionResult ImportProperties(string csvText) => throw NotSupported(nameof(ImportProperties));
-    public string RunCommand(string[] args) => throw NotSupported(nameof(RunCommand));
-    public string RunCommandSilent(string[] args) => throw NotSupported(nameof(RunCommandSilent));
     public void ReorderElements(string[] elementLocators) => throw NotSupported(nameof(ReorderElements));
     public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
-    public UndoRedoEntry[] GetUndoRedo() => throw NotSupported(nameof(GetUndoRedo));
-    public void SetUndoRedoPosition(int index) => throw NotSupported(nameof(SetUndoRedoPosition));
     public ControlInfo[] GetControls(string formId) => throw NotSupported(nameof(GetControls));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
     public ActionResult ClickFormButton(string formId, string button) => throw NotSupported(nameof(ClickFormButton));

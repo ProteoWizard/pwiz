@@ -25,10 +25,10 @@ namespace pwiz.SkylineAvalonia.Reports;
 /// What the live reports show: the open document, its data schema, and the nodes selected in
 /// the Targets tree. A new state is made whenever any of them changes.
 /// </summary>
-internal sealed record LiveReportState(SrmDocument Document, string DocumentPath, SkylineDataSchema DataSchema,
+internal sealed record LiveReportState(SrmDocument Document, string? DocumentPath, SkylineDataSchema DataSchema,
                                        IReadOnlyList<IdentityPath> Selection, int ReplicateIndex)
 {
-    public static LiveReportState Create(SrmDocument document, string path)
+    public static LiveReportState Create(SrmDocument document, string? path)
     {
         var dataSchema = SkylineDataSchema.MemoryDataSchema(document, SkylineDataSchema.GetLocalizedSchemaLocalizer());
         return new LiveReportState(document, path, dataSchema, Array.Empty<IdentityPath>(), 0);
