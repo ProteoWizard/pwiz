@@ -128,14 +128,14 @@ internal sealed class HeatmapControl : Control, IDisposable
                 context.DrawImage(bitmap, new Rect(plot.X, plot.Y, (int)plot.Width, (int)plot.Height));
         }
 
-        foreach (double tick in GraphControl.NiceTicks(x0, x1, Math.Max(2, (int)(plot.Width / 90))))
+        foreach (double tick in NiceTicks(x0, x1, Math.Max(2, (int)(plot.Width / 90))))
         {
             double px = plot.Left + (tick - x0) / (x1 - x0) * plot.Width;
             context.DrawLine(axisPen, new Point(px, plot.Bottom), new Point(px, plot.Bottom + 4));
             var label = Text(Format(tick, x1 - x0), 11);
             context.DrawText(label, new Point(px - label.Width / 2, plot.Bottom + 5));
         }
-        foreach (double tick in GraphControl.NiceTicks(y0, y1, Math.Max(2, (int)(plot.Height / 50))))
+        foreach (double tick in NiceTicks(y0, y1, Math.Max(2, (int)(plot.Height / 50))))
         {
             double py = plot.Bottom - (tick - y0) / (y1 - y0) * plot.Height;
             context.DrawLine(axisPen, new Point(plot.Left - 4, py), new Point(plot.Left, py));
@@ -288,5 +288,19 @@ internal sealed class HeatmapControl : Control, IDisposable
             _zoom = (DataX(rect.Left), DataX(rect.Right), DataY(rect.Bottom), DataY(rect.Top));
         }
         InvalidateVisual();
+    }
+
+    /// <summary>Ticks at 1, 2 or 5 times a power of ten, about <paramref name="target"/> of them.</summary>
+    private static IEnumerable<double> NiceTicks(double min, double max, int target)
+    {
+        double range = max - min;
+        if (range <= 0 || double.IsNaN(range) || double.IsInfinity(range))
+            yield break;
+        double rough = range / target;
+        double magnitude = Math.Pow(10, Math.Floor(Math.Log10(rough)));
+        double ratio = rough / magnitude;
+        double step = magnitude * (ratio <= 1.5 ? 1 : ratio <= 3 ? 2 : ratio <= 7 ? 5 : 10);
+        for (double tick = Math.Ceiling(min / step) * step; tick <= max + step * 1e-9; tick += step)
+            yield return Math.Abs(tick) < step * 1e-9 ? 0 : tick;
     }
 }

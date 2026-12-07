@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Graphs shared by SeeMS and Avalonia Skyline, drawn with ScottPlot: a plot view with the zoom
+       gestures both apps use, curves and sticks fast enough for million-point profiles, point labels,
+       annotations and image export. Plain net10.0, so it runs on Windows and Linux. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Pwiz.Graph</RootNamespace>
+    <AssemblyName>Pwiz.Graph</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="ScottPlot.Avalonia" Version="5.1.59" />
+  </ItemGroup>
+
+</Project>

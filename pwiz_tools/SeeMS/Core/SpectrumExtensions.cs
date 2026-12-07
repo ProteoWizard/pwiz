@@ -18,49 +18,10 @@
  * limitations under the License.
  */
 
-using Avalonia.Media;
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData.Spectra;
 
 namespace Pwiz.SeeMS;
-
-/// <summary>
-/// How an annotation's coordinates are measured. A fraction is of the plot area, with Y measured
-/// down from the top, so 0.1 is near the top edge (the convention the annotations were written in).
-/// </summary>
-internal enum CoordinateFrame
-{
-    /// <summary>X and Y in data units.</summary>
-    Data,
-    /// <summary>X in data units, Y as a fraction of the plot height from the top.</summary>
-    XDataYFraction,
-    /// <summary>X and Y as fractions of the plot area.</summary>
-    Fraction,
-}
-
-internal enum LineDash { Solid, Dash, Dot }
-
-internal enum TextAnchorX { Left, Center, Right }
-
-internal enum TextAnchorY { Top, Center, Bottom }
-
-/// <summary>Something an annotation draws on a graph.</summary>
-internal abstract record GraphAnnotation(CoordinateFrame Frame, Color Color)
-{
-    /// <summary>Whether it is drawn behind the data rather than in front.</summary>
-    public bool BehindData { get; init; }
-
-    /// <summary>Whether it is cut off at the plot area's edges.</summary>
-    public bool ClipToPlot { get; init; } = true;
-}
-
-internal sealed record GraphLine(double X1, double Y1, double X2, double Y2, CoordinateFrame Frame, Color Color,
-                                 double Width = 1, LineDash Dash = LineDash.Solid) : GraphAnnotation(Frame, Color);
-
-internal sealed record GraphText(string Text, double X, double Y, CoordinateFrame Frame, Color Color,
-                                 double FontSize = 12, bool Bold = false,
-                                 TextAnchorX AnchorX = TextAnchorX.Center, TextAnchorY AnchorY = TextAnchorY.Bottom,
-                                 bool WhiteBackground = false) : GraphAnnotation(Frame, Color);
 
 internal static class SpectrumExtensions
 {

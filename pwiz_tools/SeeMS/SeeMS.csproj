@@ -46,6 +46,8 @@
     <!-- Dialogs shared with MSConvertGUI: messages, prompts, the data source browser and the
          single-instance handler. -->
     <ProjectReference Include="$(PwizToolsRoot)\Shared\PwizGui\PwizGui.csproj" />
+    <!-- The plot view and plottables the graphs are drawn with, shared with Avalonia Skyline. -->
+    <ProjectReference Include="$(PwizToolsRoot)\Shared\PwizGraph\PwizGraph.csproj" />
   </ItemGroup>
 
   <!-- Vendor support is opt-in (mirrors MsConvert.csproj). Without -p:IAgreeToVendorLicenses=true,

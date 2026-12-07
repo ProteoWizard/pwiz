@@ -110,8 +110,8 @@ internal sealed class PeakAreaReplicateView : GraphView
         SetReplicateTicks(plot, peakAreas.ReplicateNames);
         plot.YLabel(peakAreas.YAxisTitle);
         plot.Axes.Margins(bottom: 0);
-        plot.Axes.SetLimitsX(-0.5, replicateCount - 0.5);
-        EndPlot();
+        FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
+        ShowPlot();
     }
 
     protected override void WriteData(TextWriter writer)

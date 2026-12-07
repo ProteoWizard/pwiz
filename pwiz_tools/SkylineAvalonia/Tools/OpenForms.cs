@@ -152,7 +152,7 @@ internal sealed class OpenForms
         if (string.IsNullOrEmpty(type))
             type = dockable.GetType().Name;
         string title = string.IsNullOrEmpty(dockable.Title) ? type : dockable.Title;
-        bool hasGraph = GetGraph(dockable) is { HasGraph: true };
+        bool hasGraph = GetGraph(dockable) is { HasPlot: true };
         return new FormInfo { Type = type, Title = title, Id = type + @":" + title, DockState = dockState, HasGraph = hasGraph };
     }
 

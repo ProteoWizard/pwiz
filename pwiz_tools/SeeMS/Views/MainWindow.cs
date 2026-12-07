@@ -231,17 +231,17 @@ internal sealed class MainWindow : Window
             {
                 _settings.DecimalPlaces = p;
                 _settings.Save();
-                ForEachGraph(g => g.InvalidateVisual());
+                ForEachGraph(g => g.Redraw());
                 RefreshLists();
             };
             decimals.Items.Add(item);
         }
         view.Items.Add(decimals);
         view.Items.Add(new Separator());
-        view.Items.Add(Check("Spectrum m/z Labels", () => _settings.ShowScanMzLabels, v => { _settings.ShowScanMzLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
-        view.Items.Add(Check("Spectrum Intensity Labels", () => _settings.ShowScanIntensityLabels, v => { _settings.ShowScanIntensityLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
-        view.Items.Add(Check("Chromatogram Time Labels", () => _settings.ShowChromatogramTimeLabels, v => { _settings.ShowChromatogramTimeLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
-        view.Items.Add(Check("Chromatogram Intensity Labels", () => _settings.ShowChromatogramIntensityLabels, v => { _settings.ShowChromatogramIntensityLabels = v; ForEachGraph(g => g.InvalidateVisual()); }));
+        view.Items.Add(Check("Spectrum m/z Labels", () => _settings.ShowScanMzLabels, v => { _settings.ShowScanMzLabels = v; ForEachGraph(g => g.Redraw()); }));
+        view.Items.Add(Check("Spectrum Intensity Labels", () => _settings.ShowScanIntensityLabels, v => { _settings.ShowScanIntensityLabels = v; ForEachGraph(g => g.Redraw()); }));
+        view.Items.Add(Check("Chromatogram Time Labels", () => _settings.ShowChromatogramTimeLabels, v => { _settings.ShowChromatogramTimeLabels = v; ForEachGraph(g => g.Redraw()); }));
+        view.Items.Add(Check("Chromatogram Intensity Labels", () => _settings.ShowChromatogramIntensityLabels, v => { _settings.ShowChromatogramIntensityLabels = v; ForEachGraph(g => g.Redraw()); }));
         view.Items.Add(Check("Ignore Zero Intensity Points", () => _settings.IgnoreZeroIntensityPoints, v => { _settings.IgnoreZeroIntensityPoints = v; ForEachGraph(g => g.ReloadAll()); }));
 
         // Reader options take effect for the runs opened afterwards: they change what the reader makes of the file.

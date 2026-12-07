@@ -22,6 +22,7 @@ using Avalonia.Media;
 using Pwiz.Data.Common.Cv;
 using Pwiz.Data.MsData.Instruments;
 using Pwiz.Data.MsData.Spectra;
+using Pwiz.Graph;
 using Pwiz.Gui;
 using Pwiz.Util.Chemistry;
 using Pwiz.Util.Proteome;
