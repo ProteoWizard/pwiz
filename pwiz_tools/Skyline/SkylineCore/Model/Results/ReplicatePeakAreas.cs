@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
 
@@ -120,7 +121,11 @@ namespace pwiz.Skyline.Model.Results
                     series.Add(new ReplicateSeries(GraphNodeStyle.GetTitle(transition), color,
                                                    new IdentityPath(precursorPath, transition.Id), isSelected, values));
                 }
-                IsStacked = true;
+                // Ratios do not add up, so they stand side by side, as Skyline draws them
+                IsStacked = !normalizeOption.IsRatioToLabel;
+                // The standard's own areas are not ratios
+                if (NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, precursor.LabelType))
+                    YAxisTitle = Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
             }
             else
             {
@@ -128,6 +133,9 @@ namespace pwiz.Skyline.Model.Results
                 int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
                 foreach (var group in peptide.TransitionGroups)
                 {
+                    // The standard's ratio to itself says nothing, so Skyline leaves it out
+                    if (NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, group.LabelType))
+                        continue;
                     var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
                     var values = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)
                         .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)

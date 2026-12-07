@@ -126,6 +126,18 @@ internal abstract class GraphView : PlotView, ILiveReport
     {
     }
 
+    /// <summary>One of a set of choices in the context menu, which chooses it and draws the graphs again.</summary>
+    protected MenuItem ChoiceItem(string header, bool isChosen, Action choose)
+    {
+        var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = isChosen };
+        item.Click += (_, _) =>
+        {
+            choose();
+            OptionsChanged?.Invoke();
+        };
+        return item;
+    }
+
     /// <summary>A checked item of the context menu, which sets an option and draws the graphs again.</summary>
     protected MenuItem OptionItem(string header, bool isChecked, Action<bool> setOption)
     {

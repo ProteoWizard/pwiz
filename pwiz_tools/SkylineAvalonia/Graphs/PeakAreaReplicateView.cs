@@ -19,6 +19,8 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
@@ -37,6 +39,7 @@ internal sealed class PeakAreaReplicateView : GraphView
     private const double BAR_GROUP_WIDTH = 0.8;
 
     private ReplicatePeakAreas? _peakAreas;
+    private SrmDocument? _document;
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
@@ -44,6 +47,7 @@ internal sealed class PeakAreaReplicateView : GraphView
 
     protected override void Offer(LiveReportState state)
     {
+        _document = state.Document;
         _peakAreas = new ReplicatePeakAreas(state.Document)
         {
             NormalizeOption = Settings.Default.AreaNormalizeOption,
@@ -108,6 +112,27 @@ internal sealed class PeakAreaReplicateView : GraphView
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
     }
+
+    /// <summary>Normalized To, with the choices Skyline offers for the document.</summary>
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        if (_document == null)
+            return;
+        var current = Settings.Default.AreaNormalizeOption.Constrain(_document.Settings);
+        var normalizedTo = new MenuItem { Header = "Normalized To" };
+        var choices = new List<NormalizeOption> { NormalizeOption.DEFAULT };
+        choices.AddRange(NormalizeOption.AvailableNormalizeOptions(_document));
+        choices.Add(NormalizeOption.MAXIMUM);
+        choices.Add(NormalizeOption.TOTAL);
+        foreach (var choice in choices)
+            normalizedTo.Items.Add(NormalizeItem(choice, current));
+        normalizedTo.Items.Add(new Separator());
+        normalizedTo.Items.Add(NormalizeItem(NormalizeOption.NONE, current));
+        options.Add(normalizedTo);
+    }
+
+    private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>
+        ChoiceItem(option.Caption, Equals(option, current), () => Settings.Default.AreaNormalizeOption = option);
 
     protected override void WriteData(TextWriter writer)
     {
