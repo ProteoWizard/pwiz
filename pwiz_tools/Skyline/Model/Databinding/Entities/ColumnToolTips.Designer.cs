@@ -1987,6 +1987,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to One divided by the number of the peptide&apos;s positional isomers that produce this product ion, as drawn by the badge on the transition icon: 1 when the ion is unique to the current modification placement, down to 1 divided by the isomer count when every isomer produces it..
+        /// </summary>
+        public static string LocalizationSpecificity {
+            get {
+                return ResourceManager.GetString("LocalizationSpecificity", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The logarithm base 2 of the fold change value..
         /// </summary>
         public static string Log2FoldChange {

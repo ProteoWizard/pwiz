@@ -1,6 +1,7 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
  *
  * Copyright 2012 University of Washington - Seattle, WA
  *
@@ -192,6 +193,13 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         public bool UniquelyLocalizing
         {
             get { return Precursor.Peptide.IsUniquelyLocalizing(DocNode); }
+        }
+        [InvariantDisplayName("LocalizationSpecificity")]
+        [Hidden(InUiMode = UiModes.SMALL_MOLECULES)]
+        [Format(Formats.STANDARD_RATIO, NullValue = TextUtil.EXCEL_NA)]
+        public double? LocalizationSpecificity
+        {
+            get { return Precursor.Peptide.GetLocalizationSpecificity(DocNode); }
         }
         [Format(NullValue = TextUtil.EXCEL_NA)]
         [Hidden(InUiMode = UiModes.SMALL_MOLECULES)]

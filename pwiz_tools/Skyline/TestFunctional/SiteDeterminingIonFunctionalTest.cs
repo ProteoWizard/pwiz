@@ -313,10 +313,13 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// Verifies the reporting <see cref="pwiz.Skyline.Model.Databinding.Entities.Transition"/>
-        /// column <c>UniquelyLocalizing</c>: for every transition of the resolvable precursor it
-        /// must match <see cref="SiteDeterminingIonAnalyzer.IsUniqueToPrecursor(TransitionDocNode)"/>, and in
-        /// particular it is TRUE for the hand-picked uniquely-localizing b3 ion and FALSE for the
-        /// shared b7 ion. Assertions are on booleans only.
+        /// columns <c>UniquelyLocalizing</c> and <c>LocalizationSpecificity</c>: for every transition
+        /// of the resolvable precursor they must match
+        /// <see cref="SiteDeterminingIonAnalyzer.IsUniqueToPrecursor(TransitionDocNode)"/> and
+        /// 1 / <see cref="SiteDeterminingIonAnalyzer.GetProducingSetSize(Transition, TransitionLosses)"/>,
+        /// and in particular the hand-picked uniquely-localizing b3 ion is TRUE with specificity 1
+        /// and the shared b7 ion is FALSE with specificity 1/2 (both isomers produce it). The
+        /// non-localizable peptide has no specificity. Assertions are on booleans and numbers only.
         /// </summary>
         private void TestUniquelyLocalizingColumn()
         {
@@ -337,22 +340,39 @@ namespace pwiz.SkylineTestFunctional
                 bool expected = analyzer.IsUniqueToPrecursor(tranNode);
                 Assert.AreEqual(expected, entity.UniquelyLocalizing,
                     "UniquelyLocalizing column should match the analyzer for {0}", tran);
+                long producingSetSize = analyzer.GetProducingSetSize(tran, tranNode.Losses);
+                double? expectedSpecificity = producingSetSize > 0 ? 1.0 / producingSetSize : null;
+                Assert.AreEqual(expectedSpecificity, entity.LocalizationSpecificity,
+                    "LocalizationSpecificity column should match the analyzer for {0}", tran);
 
-                if (!tranNode.HasLoss && tran.IonType == IonType.b && tran.Ordinal == UNIQUE_B_ORDINAL)
+                if (IsIon(tranNode, IonType.b, UNIQUE_B_ORDINAL))
                 {
                     Assert.IsTrue(entity.UniquelyLocalizing,
                         "b3 spans only the modified serine and should be uniquely localizing");
+                    Assert.AreEqual(1.0, entity.LocalizationSpecificity,
+                        "b3 is produced by one isomer, so its specificity should be 1");
                     sawUnique = true;
                 }
-                if (!tranNode.HasLoss && tran.IonType == IonType.b && tran.Ordinal == SHARED_B_ORDINAL)
+                if (IsIon(tranNode, IonType.b, SHARED_B_ORDINAL))
                 {
                     Assert.IsFalse(entity.UniquelyLocalizing,
                         "b7 spans both candidates and should not be uniquely localizing");
+                    Assert.AreEqual(0.5, entity.LocalizationSpecificity,
+                        "b7 is produced by both isomers, so its specificity should be 1/2");
                     sawShared = true;
                 }
             }
             Assert.IsTrue(sawUnique, "Document did not contain the b3 ion");
             Assert.IsTrue(sawShared, "Document did not contain the b7 ion");
+
+            // A peptide with nothing to localize has no specificity
+            var tgPathUnmodified = FindTransitionGroupPath(doc, UNMODIFIED_SEQ);
+            var tranUnmodified = ((TransitionGroupDocNode) doc.FindNode(tgPathUnmodified)).Transitions.First();
+            var entityUnmodified = new pwiz.Skyline.Model.Databinding.Entities.Transition(dataSchema,
+                new IdentityPath(tgPathUnmodified, tranUnmodified.Transition));
+            Assert.IsFalse(entityUnmodified.UniquelyLocalizing);
+            Assert.IsNull(entityUnmodified.LocalizationSpecificity,
+                "A peptide with no candidate residue should have no localization specificity");
         }
 
         /// <summary>

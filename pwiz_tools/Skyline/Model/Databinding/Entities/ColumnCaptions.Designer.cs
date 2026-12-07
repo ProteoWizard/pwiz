@@ -1933,6 +1933,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Localization Specificity.
+        /// </summary>
+        public static string LocalizationSpecificity {
+            get {
+                return ResourceManager.GetString("LocalizationSpecificity", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Log 2 Fold Change.
         /// </summary>
         public static string Log2FoldChange {

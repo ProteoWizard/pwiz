@@ -741,6 +741,9 @@
   <data name="LocalizationIsomerCount">
     <value>Localization Isomer Count</value>
   </data>
+  <data name="LocalizationSpecificity">
+    <value>Localization Specificity</value>
+  </data>
   <data name="Log2FoldChange">
     <value>Log 2 Fold Change</value>
   </data>

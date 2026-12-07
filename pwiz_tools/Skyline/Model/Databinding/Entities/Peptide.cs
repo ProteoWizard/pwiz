@@ -1,6 +1,7 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
  *
  * Copyright 2012 University of Washington - Seattle, WA
  *
@@ -181,6 +182,22 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         {
             var analyzer = GetSiteDeterminingIonAnalyzer();
             return analyzer != null && analyzer.IsUniqueToPrecursor(nodeTran);
+        }
+
+        /// <summary>
+        /// One divided by the number of this peptide's positional isomers that produce the given
+        /// product ion, the value drawn by the badge on the transition icon: 1 for an ion unique
+        /// to the current modification placement, smaller the less the ion narrows the placement,
+        /// down to 1 / isomer count for an ion every isomer produces. Null when the peptide has
+        /// nothing to localize or the transition is not a product ion.
+        /// </summary>
+        public double? GetLocalizationSpecificity(TransitionDocNode nodeTran)
+        {
+            var analyzer = GetSiteDeterminingIonAnalyzer();
+            if (analyzer == null || !analyzer.CanLocalize)
+                return null;
+            long size = analyzer.GetProducingSetSize(nodeTran.Transition, nodeTran.Losses);
+            return size > 0 ? 1.0 / size : null;
         }
 
         [Obsolete("use MoleculeName instead")]  // It's a molecule, not an ion

@@ -777,6 +777,9 @@ The options for determining this value can be specified on the Quantification ta
   <data name="LocalizationIsomerCount">
     <value>The number of positional isomers arising from ambiguously localized modifications on the peptide.</value>
   </data>
+  <data name="LocalizationSpecificity">
+    <value>One divided by the number of the peptide's positional isomers that produce this product ion, as drawn by the badge on the transition icon: 1 when the ion is unique to the current modification placement, down to 1 divided by the isomer count when every isomer produces it.</value>
+  </data>
   <data name="Log2FoldChange">
     <value>The logarithm base 2 of the fold change value.</value>
   </data>
