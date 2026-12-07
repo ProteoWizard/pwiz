@@ -264,6 +264,8 @@ internal sealed class MainWindow : Window
                                             "Mass Errors - Replicate Comparison", () => new MassErrorReplicateView()));
         massErrors.Items.Add(LiveReportItem("_Peptide Comparison", "GraphSummary:MassErrorPeptide",
                                             "Mass Errors - Peptide Comparison", () => new MassErrorPeptideView()));
+        massErrors.Items.Add(LiveReportItem("_Histogram", "GraphSummary:MassErrorHistogram",
+                                            "Mass Errors - Histogram", () => new MassErrorHistogramView()));
         view.Items.Add(massErrors);
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
