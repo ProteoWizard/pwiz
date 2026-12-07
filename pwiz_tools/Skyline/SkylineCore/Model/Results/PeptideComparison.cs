@@ -23,6 +23,7 @@ using System.Drawing;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Themes;
 
 namespace pwiz.Skyline.Model.Results
@@ -55,6 +56,12 @@ namespace pwiz.Skyline.Model.Results
 
         public SrmDocument Document { get; }
 
+        /// <summary>How the areas are normalized: the document's default when not set.</summary>
+        public NormalizeOption NormalizeOption { get; set; }
+
+        /// <summary>What the areas are, as the value axis names them.</summary>
+        public string AreaTitle { get; private set; }
+
         public GraphStatus Status { get; private set; }
         public string ReplicateName { get; private set; }
         public ImmutableList<PeptidePosition> Positions { get; private set; }
@@ -76,6 +83,9 @@ namespace pwiz.Skyline.Model.Results
                 return;
             }
             ReplicateName = measuredResults.Chromatograms[replicateIndex].Name;
+            var normalizeOption = ReplicatePeakAreas.GetEffectiveNormalizeOption(NormalizeOption, Document);
+            AreaTitle = ReplicatePeakAreas.GetYAxisTitle(normalizeOption);
+            var calculator = new NormalizedValueCalculator(Document);
 
             var prefixes = new UniquePrefixGenerator(Document.Molecules.Select(peptide =>
                 new UniquePrefixGenerator.TargetLabel(peptide.ModifiedTarget.DisplayName, peptide.IsProteomic)), MIN_LABEL_LENGTH);
@@ -112,7 +122,7 @@ namespace pwiz.Skyline.Model.Results
                                 ? new List<TransitionGroupChromInfoData>()
                                 : TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)[replicateIndex]
                                     .Where(data => data.OptimizationStep == 0).ToList();
-                            areas[iType].Add(Mean(datas.Select(data => (double?)data.ChromInfo.Area)));
+                            areas[iType].Add(Mean(datas.Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
                             retentionTimes[iType].Add(RetentionTimeRange.Mean(datas.Select(data => data.GetRetentionTimes())));
                             massErrors[iType].Add(Mean(datas.Select(data => (double?)data.ChromInfo.MassError)));
                         }
@@ -123,7 +133,10 @@ namespace pwiz.Skyline.Model.Results
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
             Positions = ImmutableList.ValueOf(positions);
             Series = ImmutableList.ValueOf(labelTypes.Select((labelType, i) =>
-                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i], massErrors[i])));
+                new PeptideSeries(labelType.Title, colors[labelType.SortOrder % colors.Count], areas[i], retentionTimes[i], massErrors[i])
+                {
+                    IsRatioStandard = NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, labelType),
+                }));
             Status = GraphStatus.Ok;
         }
 
@@ -168,5 +181,11 @@ namespace pwiz.Skyline.Model.Results
         public ImmutableList<RetentionTimeRange> RetentionTimes { get; }
         /// <summary>The mean mass error in ppm, measured only from full-scan data.</summary>
         public ImmutableList<double?> MassErrors { get; }
+
+        /// <summary>
+        /// Whether the areas are normalized as ratios to this label type, whose ratios to itself say
+        /// nothing, so that a graph of areas leaves it out, as Skyline does.
+        /// </summary>
+        public bool IsRatioStandard { get; set; }
     }
 }

@@ -148,13 +148,19 @@ namespace pwiz.Skyline.Model.Results
             Status = GraphStatus.Ok;
         }
 
-        private NormalizeOption GetEffectiveNormalizeOption()
+        private NormalizeOption GetEffectiveNormalizeOption() => GetEffectiveNormalizeOption(NormalizeOption, Document);
+
+        /// <summary>
+        /// The normalization a peak area graph of the document shows for a chosen one: the default for
+        /// a choice the document cannot show, or one that is not a method, such as percent of maximum.
+        /// </summary>
+        internal static NormalizeOption GetEffectiveNormalizeOption(NormalizeOption normalizeOption, SrmDocument document)
         {
-            var normalizeOption = (NormalizeOption ?? NormalizeOption.DEFAULT).Constrain(Document.Settings);
+            normalizeOption = (normalizeOption ?? NormalizeOption.DEFAULT).Constrain(document.Settings);
             return normalizeOption.NormalizationMethod == null ? NormalizeOption.DEFAULT : normalizeOption;
         }
 
-        private static string GetYAxisTitle(NormalizeOption normalizeOption)
+        internal static string GetYAxisTitle(NormalizeOption normalizeOption)
         {
             var normalizationMethod = normalizeOption.NormalizationMethod;
             if (normalizationMethod == null)

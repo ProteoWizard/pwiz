@@ -66,26 +66,11 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
                  state.ReplicateIndex, logScale);
     }
 
-    /// <summary>Normalized To, with the choices Skyline offers for the document.</summary>
     protected override void AddOptions(IList<MenuItem> options)
     {
         if (_document == null)
             return;
-        var current = Settings.Default.AreaNormalizeOption.Constrain(_document.Settings);
-        var normalizedTo = new MenuItem { Header = "Normalized To" };
-        var choices = new List<NormalizeOption> { NormalizeOption.DEFAULT };
-        choices.AddRange(NormalizeOption.AvailableNormalizeOptions(_document));
-        choices.Add(NormalizeOption.MAXIMUM);
-        choices.Add(NormalizeOption.TOTAL);
-        foreach (var choice in choices)
-            normalizedTo.Items.Add(NormalizeItem(choice, current));
-        normalizedTo.Items.Add(new Separator());
-        normalizedTo.Items.Add(NormalizeItem(NormalizeOption.NONE, current));
-        options.Add(normalizedTo);
+        options.Add(NormalizedToMenu(_document, true));
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
-
-    private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>
-        ChoiceItem(option.Caption, Equals(option, current), () => Settings.Default.AreaNormalizeOption = option);
-
 }

@@ -21,6 +21,8 @@
 using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -184,6 +186,31 @@ internal abstract class GraphView : PlotView, ILiveReport
         shade.FillStyle.Color = Colors.Gray.WithAlpha(0.25);
         shade.LineStyle.Width = 0;
     }
+
+    /// <summary>
+    /// Normalized To, with the choices Skyline offers for the document's peak areas. Percent of
+    /// the maximum or the total are offered only to a graph that stacks its bars.
+    /// </summary>
+    protected MenuItem NormalizedToMenu(SrmDocument document, bool includePercentages)
+    {
+        var current = Settings.Default.AreaNormalizeOption.Constrain(document.Settings);
+        var normalizedTo = new MenuItem { Header = "Normalized To" };
+        var choices = new List<NormalizeOption> { NormalizeOption.DEFAULT };
+        choices.AddRange(NormalizeOption.AvailableNormalizeOptions(document));
+        if (includePercentages)
+        {
+            choices.Add(NormalizeOption.MAXIMUM);
+            choices.Add(NormalizeOption.TOTAL);
+        }
+        foreach (var choice in choices)
+            normalizedTo.Items.Add(NormalizeItem(choice, current));
+        normalizedTo.Items.Add(new Separator());
+        normalizedTo.Items.Add(NormalizeItem(NormalizeOption.NONE, current));
+        return normalizedTo;
+    }
+
+    private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>
+        ChoiceItem(option.Caption, Equals(option, current), () => Settings.Default.AreaNormalizeOption = option);
 
     /// <summary>
     /// Where bars of these values start on a log axis: the power of ten at or below the smallest

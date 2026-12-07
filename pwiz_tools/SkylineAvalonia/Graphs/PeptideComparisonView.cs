@@ -41,12 +41,21 @@ internal abstract class PeptideComparisonView : GraphView
 
     protected PeptideComparison? Comparison { get; private set; }
 
+    /// <summary>The series the graph draws, of those the comparison holds.</summary>
+    protected IReadOnlyList<PeptideSeries> ShownSeries =>
+        Comparison?.Series.Where(ShowsSeries).ToList() ?? (IReadOnlyList<PeptideSeries>)Array.Empty<PeptideSeries>();
+
+    protected virtual bool ShowsSeries(PeptideSeries series) => true;
+
+    /// <summary>How the comparison normalizes its areas; only a graph of areas needs any.</summary>
+    protected virtual NormalizeOption AreaNormalizeOption => NormalizeOption.NONE;
+
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
 
     protected override void Offer(LiveReportState state)
     {
-        Comparison = new PeptideComparison(state.Document);
+        Comparison = new PeptideComparison(state.Document) { NormalizeOption = AreaNormalizeOption };
         Comparison.Calculate(state.ReplicateIndex, state.Selection.FirstOrDefault());
         if (Comparison.Status == PeptideComparison.GraphStatus.NoResults)
         {
@@ -57,7 +66,7 @@ internal abstract class PeptideComparisonView : GraphView
         var plot = BeginPlot();
         int count = Comparison.Positions.Count;
         ShadePosition(plot, Comparison.SelectedIndex, count);
-        var series = Comparison.Series;
+        var series = ShownSeries;
         double barWidth = series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
         for (int iSeries = 0; iSeries < series.Count; iSeries++)
         {
@@ -99,12 +108,25 @@ internal abstract class PeptideBarView : PeptideComparisonView
     /// <summary>Whether the values are drawn on a log axis.</summary>
     protected virtual bool LogScale => false;
 
+    /// <summary>What the graph says instead when no peptide has a value.</summary>
+    protected abstract string NoValuesMessage { get; }
+
+    protected override void Offer(LiveReportState state)
+    {
+        base.Offer(state);
+        if (Comparison?.Status == PeptideComparison.GraphStatus.Ok &&
+            ShownSeries.All(series => GetValues(series).All(value => !value.HasValue)))
+        {
+            ShowMessage(NoValuesMessage);
+        }
+    }
+
     protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
     {
         var values = GetValues(series);
         bool logScale = LogScale;
         // Every series' bars start at the same place, below the smallest value of any
-        double logBase = logScale && Comparison != null ? LogBase(Comparison.Series.SelectMany(GetValues)) : 0;
+        double logBase = logScale && Comparison != null ? LogBase(ShownSeries.SelectMany(GetValues)) : 0;
         var bars = new List<Bar>();
         for (int i = 0; i < positions.Count; i++)
         {
@@ -136,10 +158,10 @@ internal abstract class PeptideBarView : PeptideComparisonView
     {
         if (Comparison?.Status != PeptideComparison.GraphStatus.Ok)
             return;
-        writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(Comparison.Series.Select(s => s.Label))));
+        writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(ShownSeries.Select(s => s.Label))));
         for (int i = 0; i < Comparison.Positions.Count; i++)
         {
-            var values = Comparison.Series.Select(s => Format(GetValues(s)[i]));
+            var values = ShownSeries.Select(s => Format(GetValues(s)[i]));
             writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(values)));
         }
     }
@@ -148,16 +170,26 @@ internal abstract class PeptideBarView : PeptideComparisonView
 /// <summary>View > Peak Areas > Peptide Comparison: each peptide's total peak area in the replicate.</summary>
 internal sealed class PeakAreaPeptideView : PeptideBarView
 {
-    protected override string YAxisTitle => "Peak Area";
+    protected override string YAxisTitle => Comparison?.AreaTitle ?? "Peak Area";
 
     protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.Areas;
 
+    // As when every ratio needs a label type no peptide has a peak of
+    protected override string NoValuesMessage => "No peptide has a value to show in the replicate.";
+
+    protected override bool ShowsSeries(PeptideSeries series) => !series.IsRatioStandard;
+
+    protected override NormalizeOption AreaNormalizeOption => Settings.Default.AreaNormalizeOption;
+
     protected override bool LogScale => Settings.Default.AreaLogScale;
 
-    protected override object OfferKey(LiveReportState state) => (base.OfferKey(state), Settings.Default.AreaLogScale);
+    protected override object OfferKey(LiveReportState state) =>
+        (base.OfferKey(state), Settings.Default.AreaLogScale, Settings.Default.AreaNormalizeOption.PersistedName);
 
     protected override void AddOptions(IList<MenuItem> options)
     {
+        if (Comparison != null)
+            options.Add(NormalizedToMenu(Comparison.Document, false));
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
 }
@@ -172,16 +204,8 @@ internal sealed class MassErrorPeptideView : PeptideBarView
 
     protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.MassErrors;
 
-    protected override void Offer(LiveReportState state)
-    {
-        base.Offer(state);
-        // Mass errors are measured only from full-scan data, never from SRM
-        if (Comparison?.Status == PeptideComparison.GraphStatus.Ok &&
-            Comparison.Series.All(series => series.MassErrors.All(value => !value.HasValue)))
-        {
-            ShowMessage("No mass errors were measured in the replicate.");
-        }
-    }
+    // Mass errors are measured only from full-scan data, never from SRM
+    protected override string NoValuesMessage => "No mass errors were measured in the replicate.";
 
     protected override void FinishValueAxis(Plot plot)
     {
