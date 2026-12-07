@@ -27,19 +27,38 @@ using pwiz.Skyline.Model.DocSettings;
 namespace pwiz.Skyline.Model.Results
 {
     /// <summary>
-    /// The replicates of a replicate comparison graph gathered into groups by a replicate value,
-    /// such as an annotation or the sample type, as Skyline's Group By does. Each group's bar is
-    /// the mean of its replicates, with their standard deviation as its error.
+    /// The replicates of a replicate comparison graph in the order Skyline's Order chooses, and
+    /// gathered into groups by a replicate value, such as an annotation or the sample type, as
+    /// Skyline's Group By does. Each group's bar is the mean of its replicates, with their
+    /// standard deviation as its error.
     /// </summary>
     public class ReplicateGrouping
     {
-        public ReplicateGrouping(SrmDocument document, ReplicateValue groupBy)
+        /// <param name="document">The document whose replicates are shown</param>
+        /// <param name="groupBy">The value to group the replicates by, or null to show each one</param>
+        /// <param name="orderBy">The value to order the replicates by, or null for no value</param>
+        /// <param name="byAcquiredTime">Whether to order them by when their first file was acquired</param>
+        public ReplicateGrouping(SrmDocument document, ReplicateValue groupBy, ReplicateValue orderBy = null,
+                                 bool byAcquiredTime = false)
         {
             GroupBy = groupBy;
+            OrderBy = orderBy;
             var chromatograms = document.Settings.MeasuredResults?.Chromatograms ?? new List<ChromatogramSet>();
             var annotationCalculator = new AnnotationCalculator(document);
-            var groups = Enumerable.Range(0, chromatograms.Count)
-                .GroupBy(index => groupBy.GetValue(annotationCalculator, chromatograms[index])).ToList();
+            // Ordered as Skyline orders them, each sort stable, and grouped in that order
+            IEnumerable<int> indexes = Enumerable.Range(0, chromatograms.Count);
+            if (byAcquiredTime)
+                indexes = indexes.OrderBy(index => chromatograms[index].MSDataFileInfos.FirstOrDefault()?.RunStartTime ?? DateTime.MaxValue);
+            if (orderBy != null)
+                indexes = indexes.OrderBy(index => orderBy.GetValue(annotationCalculator, chromatograms[index]), CollectionUtil.ColumnValueComparer);
+            var ordered = indexes.ToList();
+            if (groupBy == null)
+            {
+                Names = ImmutableList.ValueOf(ordered.Select(index => chromatograms[index].Name));
+                ReplicateIndexes = ImmutableList.ValueOf(ordered.Select(index => ImmutableList.Singleton(index)));
+                return;
+            }
+            var groups = ordered.GroupBy(index => groupBy.GetValue(annotationCalculator, chromatograms[index])).ToList();
             // With more than two groups, replicates with no value are left out, as Skyline does
             if (groups.Count > 2)
                 groups = groups.Where(group => group.Key != null).ToList();
@@ -47,10 +66,14 @@ namespace pwiz.Skyline.Model.Results
             ReplicateIndexes = ImmutableList.ValueOf(groups.Select(group => ImmutableList.ValueOf(group)));
         }
 
+        /// <summary>The value the replicates are grouped by, or null when each is shown alone.</summary>
         public ReplicateValue GroupBy { get; }
 
-        /// <summary>The axis title: the name of the value the replicates are grouped by.</summary>
-        public string AxisTitle => GroupBy.Title;
+        /// <summary>The value the replicates are ordered by, or null.</summary>
+        public ReplicateValue OrderBy { get; }
+
+        /// <summary>The axis title: the name of the value the replicates are grouped by, or null.</summary>
+        public string AxisTitle => GroupBy?.Title;
 
         public ImmutableList<string> Names { get; }
         public ImmutableList<ImmutableList<int>> ReplicateIndexes { get; }
@@ -124,16 +147,23 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
-        /// The grouping a persisted Group By setting names, or null when it names nothing the
-        /// document can group by, so the graph shows each replicate.
+        /// The grouping and order that persisted Group By and Order settings name, or null when
+        /// they name neither, so the graph shows each replicate in document order.
         /// </summary>
-        public static ReplicateGrouping FromPersistedString(SrmDocument document, string persistedString)
+        public static ReplicateGrouping FromPersistedStrings(SrmDocument document, string groupByPersisted,
+                                                             string orderByPersisted, bool byAcquiredTime)
         {
-            if (string.IsNullOrEmpty(persistedString) || !document.Settings.HasResults)
+            if (!document.Settings.HasResults)
                 return null;
-            var groupBy = ReplicateValue.GetGroupableReplicateValues(document)
-                .FirstOrDefault(value => value.ToPersistedString() == persistedString);
-            return groupBy == null ? null : new ReplicateGrouping(document, groupBy);
+            var values = ReplicateValue.GetGroupableReplicateValues(document).ToList();
+            var groupBy = Find(values, groupByPersisted);
+            var orderBy = Find(values, orderByPersisted);
+            if (groupBy == null && orderBy == null && !byAcquiredTime)
+                return null;
+            return new ReplicateGrouping(document, groupBy, orderBy, byAcquiredTime);
         }
+
+        private static ReplicateValue Find(IEnumerable<ReplicateValue> values, string persistedString) =>
+            string.IsNullOrEmpty(persistedString) ? null : values.FirstOrDefault(value => value.ToPersistedString() == persistedString);
     }
 }

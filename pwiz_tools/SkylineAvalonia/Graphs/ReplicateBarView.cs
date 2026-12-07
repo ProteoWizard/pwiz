@@ -53,7 +53,7 @@ internal abstract class ReplicateBarView : GraphView
         {
             replicateNames = grouping.Names;
             selectedReplicate = grouping.GroupOf(selectedReplicate);
-            if (Settings.Default.ShowPeptideCV)
+            if (grouping.GroupBy != null && Settings.Default.ShowPeptideCV)
             {
                 // Variations do not add up, so they stand side by side
                 bool asDecimal = Settings.Default.PeakDecimalCv;
@@ -124,21 +124,6 @@ internal abstract class ReplicateBarView : GraphView
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
     }
-
-    /// <summary>
-    /// Group By, and CV Values once the replicates are grouped: the variation within each group in
-    /// place of its mean, as Skyline offers it.
-    /// </summary>
-    protected void AddGroupingOptions(IList<MenuItem> options, SrmDocument document)
-    {
-        options.Add(GroupByMenu(document));
-        if (CurrentGrouping(document) != null)
-            options.Add(OptionItem("CV Values", Settings.Default.ShowPeptideCV, value => Settings.Default.ShowPeptideCV = value));
-    }
-
-    /// <summary>The settings that change how grouped replicates are drawn, for a view's offer key.</summary>
-    protected static object GroupingKey() =>
-        (Settings.Default.GroupByReplicateAnnotation, Settings.Default.ShowPeptideCV, Settings.Default.PeakDecimalCv);
 
     /// <summary>A line per replicate, a column per series, as the bars show them.</summary>
     protected override void WriteData(TextWriter writer)

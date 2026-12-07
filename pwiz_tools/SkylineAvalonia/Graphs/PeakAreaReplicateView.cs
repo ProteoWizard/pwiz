@@ -71,7 +71,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         if (_document == null)
             return;
         options.Add(NormalizedToMenu(_document, true));
-        AddGroupingOptions(options, _document);
+        AddReplicateOptions(options, _document, true);
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
 }

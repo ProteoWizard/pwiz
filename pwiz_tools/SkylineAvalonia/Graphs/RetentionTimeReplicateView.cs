@@ -46,7 +46,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         Settings.Default.GroupByReplicateAnnotation);
+         GroupingKey());
 
     protected override void Offer(LiveReportState state)
     {
@@ -140,7 +140,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
     protected override void AddOptions(IList<MenuItem> options)
     {
         if (_document != null)
-            options.Add(GroupByMenu(_document));
+            AddReplicateOptions(options, _document, false);
     }
 
     private static string Format(double value) => value.ToString(CultureInfo.CurrentCulture);

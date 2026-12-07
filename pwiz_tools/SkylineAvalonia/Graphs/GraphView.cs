@@ -239,12 +239,59 @@ internal abstract class GraphView : PlotView, ILiveReport
         return replicates;
     }
 
+    // The persisted names of the WinForms SummaryReplicateOrder values
+    private const string ORDER_DOCUMENT = "document";
+    private const string ORDER_TIME = "time";
+
     /// <summary>
-    /// The grouping of replicates Group By chose, which the replicate comparison graphs all share,
-    /// or null to show each replicate.
+    /// The order and grouping of replicates that Order and Group By chose, which the replicate
+    /// comparison graphs all share, or null to show each replicate in document order.
     /// </summary>
     protected static ReplicateGrouping? CurrentGrouping(SrmDocument document) =>
-        ReplicateGrouping.FromPersistedString(document, Settings.Default.GroupByReplicateAnnotation);
+        ReplicateGrouping.FromPersistedStrings(document, Settings.Default.GroupByReplicateAnnotation,
+            Settings.Default.OrderByReplicateAnnotation, Settings.Default.ReplicateOrderEnum == ORDER_TIME);
+
+    /// <summary>The settings that change how replicates are ordered and grouped, for a view's offer key.</summary>
+    protected static object GroupingKey() =>
+        (Settings.Default.GroupByReplicateAnnotation, Settings.Default.OrderByReplicateAnnotation,
+         Settings.Default.ReplicateOrderEnum, Settings.Default.ShowPeptideCV, Settings.Default.PeakDecimalCv);
+
+    /// <summary>
+    /// Order: the replicates in document order, by acquired time, or by an annotation or a
+    /// replicate property, which replaces either of the others, as Skyline orders them.
+    /// </summary>
+    protected MenuItem ReplicateOrderMenu(SrmDocument document)
+    {
+        var orderBy = CurrentGrouping(document)?.OrderBy;
+        bool byTime = Settings.Default.ReplicateOrderEnum == ORDER_TIME;
+        var order = new MenuItem { Header = "Order" };
+        order.Items.Add(ChoiceItem("Document", orderBy == null && !byTime, () => OrderReplicates(ORDER_DOCUMENT, null)));
+        order.Items.Add(ChoiceItem("Acquired Time", orderBy == null && byTime, () => OrderReplicates(ORDER_TIME, null)));
+        foreach (var value in ReplicateValue.GetGroupableReplicateValues(document))
+        {
+            order.Items.Add(ChoiceItem(value.Title, Equals(value, orderBy),
+                () => OrderReplicates(Settings.Default.ReplicateOrderEnum, value.ToPersistedString())));
+        }
+        return order;
+    }
+
+    /// <summary>
+    /// Order and Group By, and CV Values once the replicates are grouped, when the graph offers it:
+    /// the variation within each group in place of its mean, as Skyline offers it.
+    /// </summary>
+    protected void AddReplicateOptions(IList<MenuItem> options, SrmDocument document, bool offerCv)
+    {
+        options.Add(ReplicateOrderMenu(document));
+        options.Add(GroupByMenu(document));
+        if (offerCv && CurrentGrouping(document)?.GroupBy != null)
+            options.Add(OptionItem("CV Values", Settings.Default.ShowPeptideCV, value => Settings.Default.ShowPeptideCV = value));
+    }
+
+    private static void OrderReplicates(string order, string? orderByAnnotation)
+    {
+        Settings.Default.ReplicateOrderEnum = order;
+        Settings.Default.OrderByReplicateAnnotation = orderByAnnotation;
+    }
 
     /// <summary>Group By: each replicate, or groups of them by an annotation or a replicate property.</summary>
     protected MenuItem GroupByMenu(SrmDocument document)

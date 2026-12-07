@@ -65,6 +65,6 @@ internal sealed class MassErrorReplicateView : ReplicateBarView
     protected override void AddOptions(IList<MenuItem> options)
     {
         if (_document != null)
-            AddGroupingOptions(options, _document);
+            AddReplicateOptions(options, _document, true);
     }
 }
