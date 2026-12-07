@@ -57,7 +57,7 @@ namespace pwiz.SkylineAvalonia;
 /// </summary>
 internal sealed class MainWindow : Window
 {
-    private const string AppName = "Skyline";
+    public const string AppName = "Skyline";
 
     private readonly TargetTree _tree = new();
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };

@@ -22,18 +22,22 @@
 #nullable disable
 
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.ElementLocators;
+using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Graphs;
@@ -446,6 +450,103 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return output.ToString();
     }
 
+    // ===== Importing text =====
+
+    /// <summary>
+    /// Imports FASTA text as pasting it into Skyline does. When proteins come out with no peptides and the
+    /// caller has not said whether to keep them, Skyline asks, and the question is the dialog the result names.
+    /// </summary>
+    public ActionResult ImportFasta(string textFasta, string keepEmptyProteins = null)
+    {
+        bool? keepEmpty = keepEmptyProteins == null ? null : bool.Parse(keepEmptyProteins);
+        var before = CurrentDocument();
+        var imported = before.ImportFasta(new StringReader(textFasta), ProgressMonitor, Helpers.CountLinesInString(textFasta),
+            false, null, out _, out int emptyProteins);
+        var message = new MessageInfo(MessageType.imported_fasta_paste, imported.DocumentType);
+        if (emptyProteins == 0 || keepEmpty == true)
+            return ApplyImport(@"Import FASTA", before, imported, message, textFasta);
+        var withoutEmpty = ImportPeptideSearch.RemoveProteinsByPeptideCount(imported, 1);
+        if (keepEmpty == false)
+            return ApplyImport(@"Import FASTA", before, withoutEmpty, message, textFasta);
+
+        return Gesture(() =>
+        {
+            string question = string.Format(CultureInfo.CurrentCulture,
+                @"Importing the FASTA made {0} proteins with no peptides that pass the filter settings.{1}{1}Keep them? Yes keeps them, No removes them, and Cancel imports nothing.",
+                emptyProteins, Environment.NewLine);
+            MessageDialog.ShowAsync(_mainWindow, question, MainWindow.AppName, MessageButtons.YesNoCancel).ContinueWith(task =>
+            {
+                var answer = task.Result;
+                if (answer == MessageResult.Cancel)
+                    return;
+                if (!ReferenceEquals(_mainWindow.Document, before))
+                {
+                    _mainWindow.ShowStatus(@"The document changed while Skyline asked about empty proteins, so the FASTA was not imported.");
+                    return;
+                }
+                _mainWindow.ModifyDocument(@"Import FASTA",
+                    AddEntry(answer == MessageResult.Yes ? imported : withoutEmpty, message, textFasta));
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        });
+    }
+
+    /// <summary>Adds the molecules of a small molecule transition list in CSV, with its column headers.</summary>
+    public void InsertSmallMoleculeTransitionList(string textCsv)
+    {
+        var before = CurrentDocument();
+        var reader = new SmallMoleculeTransitionListCSVReader(MassListInputs.ReadLinesFromText(textCsv));
+        if (reader.RowCount == 0)
+            throw new InvalidDataException(Resources.MassListImporter_Import_Empty_transition_list);
+        var after = reader.CreateTargets(before, null, out _);
+        int transitionCount = reader.RowCount - 1;
+        var message = new MessageInfo(transitionCount == 1
+            ? MessageType.pasted_single_small_molecule_transition
+            : MessageType.pasted_small_molecule_transition_list, after.DocumentType, transitionCount);
+        ApplyImport(@"Insert small molecule transition list", before, after, message, textCsv);
+    }
+
+    /// <summary>Sets properties of the document's elements from CSV text whose first column locates each element.</summary>
+    public ActionResult ImportProperties(string csvText)
+    {
+        var before = CurrentDocument();
+        var after = new DocumentAnnotations(before).ReadAnnotationsFromTextReader(RequestCancellation, new StringReader(csvText));
+        var message = new MessageInfo(MessageType.imported_annotations, after.DocumentType, @"Import properties from MCP");
+        return ApplyImport(@"Import properties", before, after, message, null);
+    }
+
+    private SrmDocument CurrentDocument()
+    {
+        return OnUiThread(() => _mainWindow.Document)
+               ?? throw new InvalidOperationException(@"No document is open in Skyline.");
+    }
+
+    /// <summary>
+    /// Makes an import's document the window's, as one step of Edit > Undo, unless the document changed in
+    /// Skyline while the import was read.
+    /// </summary>
+    private ActionResult ApplyImport(string description, SrmDocument before, SrmDocument after, MessageInfo message, string extraInfo)
+    {
+        if (ReferenceEquals(before, after))
+            return new ActionResult { Completed = true, Message = @"The document did not change." };
+        return OnUiThread(() =>
+        {
+            if (!ReferenceEquals(_mainWindow.Document, before))
+            {
+                throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
+                    @"The document changed in Skyline while the import was read, so it was not applied. Try again."));
+            }
+            _mainWindow.ModifyDocument(description, AddEntry(after, message, extraInfo));
+            return new ActionResult { Completed = true };
+        });
+    }
+
+    private static SrmDocument AddEntry(SrmDocument document, MessageInfo message, string extraInfo)
+    {
+        if (!document.Settings.DataSettings.AuditLogging)
+            return document;
+        return AuditLogEntry.CreateSingleMessageEntry(message, extraInfo).AppendEntryToDocument(document);
+    }
+
     private static SrmDocument AddRanCommandEntry(SrmDocument document, string[] args)
     {
         if (!document.Settings.DataSettings.AuditLogging)
@@ -694,9 +795,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     // ===== Verbs that need Skyline's other windows =====
 
     public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
-    public void InsertSmallMoleculeTransitionList(string textCsv) => throw NotSupported(nameof(InsertSmallMoleculeTransitionList));
-    public ActionResult ImportFasta(string textFasta, string keepEmptyProteins = null) => throw NotSupported(nameof(ImportFasta));
-    public ActionResult ImportProperties(string csvText) => throw NotSupported(nameof(ImportProperties));
     public void ReorderElements(string[] elementLocators) => throw NotSupported(nameof(ReorderElements));
     public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
