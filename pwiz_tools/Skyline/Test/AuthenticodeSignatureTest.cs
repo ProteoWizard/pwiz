@@ -40,7 +40,7 @@ namespace pwiz.SkylineTest
         /// </summary>
         private static string SignedFile
         {
-            get { return typeof(JObject).Assembly.Location ?? string.Empty; }
+            get { return typeof(JObject).Assembly.Location; }
         }
 
         /// <summary>
@@ -74,7 +74,7 @@ namespace pwiz.SkylineTest
         {
             string changedFile = TestContext.GetTestResultsPath(Path.GetFileName(SignedFile));
             Directory.CreateDirectory(Path.GetDirectoryName(changedFile) ?? string.Empty);
-            var bytes = File.ReadAllBytes(SignedFile);
+            var bytes = File.ReadAllBytes(SignedFile ?? string.Empty);
             // In the middle of the file, well inside what the signature covers
             bytes[bytes.Length / 2] ^= 0xFF;
             File.WriteAllBytes(changedFile, bytes);
