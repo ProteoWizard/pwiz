@@ -281,56 +281,32 @@ namespace SkylineAiConnector
 
         // -- Checkbox handlers --
 
-        private void checkClaudeDesktop_CheckedChanged(object sender, EventArgs e)
+        private void checkClaude_CheckedChanged(object sender, EventArgs e)
         {
             if (_suppressCheckEvents)
                 return;
             if (!EnsureClaudeDesktopStopped())
             {
-                RevertCheckbox(checkClaudeDesktop);
+                RevertCheckbox(checkClaude);
                 return;
             }
             try
             {
-                if (checkClaudeDesktop.Checked)
+                if (checkClaude.Checked)
                 {
-                    ChatAppRegistry.AddToClaudeDesktop();
-                    labelSetupStatus.Text = "Claude Desktop: Registered. Start Claude Desktop to activate.";
+                    ChatAppRegistry.AddToClaude();
+                    labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
                 }
                 else
                 {
-                    ChatAppRegistry.RemoveFromClaudeDesktop();
-                    labelSetupStatus.Text = "Claude Desktop: Removed.";
+                    ChatAppRegistry.RemoveFromClaude();
+                    labelSetupStatus.Text = "Claude: Removed.";
                 }
             }
             catch (Exception ex)
             {
-                labelSetupStatus.Text = "Claude Desktop: " + ex.Message;
-                RevertCheckbox(checkClaudeDesktop);
-            }
-        }
-
-        private void checkClaudeCode_CheckedChanged(object sender, EventArgs e)
-        {
-            if (_suppressCheckEvents)
-                return;
-            try
-            {
-                if (checkClaudeCode.Checked)
-                {
-                    ChatAppRegistry.AddToClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Registered. Start a new Claude Code or Code tab session to use it.";
-                }
-                else
-                {
-                    ChatAppRegistry.RemoveFromClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Removed. Start a new Claude Code or Code tab session to apply.";
-                }
-            }
-            catch (Exception ex)
-            {
-                labelSetupStatus.Text = "Claude Code: " + ex.Message;
-                RevertCheckbox(checkClaudeCode);
+                labelSetupStatus.Text = "Claude: " + ex.Message;
+                RevertCheckbox(checkClaude);
             }
         }
 
@@ -480,21 +456,13 @@ namespace SkylineAiConnector
             _suppressCheckEvents = true;
             try
             {
-                // Claude Desktop
-                bool desktopInstalled = ChatAppRegistry.IsClaudeDesktopInstalled();
-                checkClaudeDesktop.Enabled = desktopInstalled;
-                if (desktopInstalled)
-                    checkClaudeDesktop.Checked = ChatAppRegistry.IsRegisteredInClaudeDesktop();
+                // Claude: Claude Desktop (chat and Code tab) and the Claude Code command line
+                bool claudeInstalled = ChatAppRegistry.IsClaudeInstalled();
+                checkClaude.Enabled = claudeInstalled;
+                if (claudeInstalled)
+                    checkClaude.Checked = ChatAppRegistry.IsRegisteredInClaude();
                 else
-                    checkClaudeDesktop.Text = "Claude Desktop (not installed)";
-
-                // Claude Code
-                bool codeInstalled = ChatAppRegistry.IsClaudeCodeInstalled();
-                checkClaudeCode.Enabled = codeInstalled;
-                if (codeInstalled)
-                    checkClaudeCode.Checked = ChatAppRegistry.IsRegisteredInClaudeCode();
-                else
-                    checkClaudeCode.Text = "Claude Code (not installed)";
+                    checkClaude.Text = "Claude (not installed)";
 
                 // Gemini / Antigravity
                 bool geminiInstalled = ChatAppRegistry.IsGeminiCliInstalled();
@@ -545,8 +513,10 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Claude Desktop keeps its config in memory and overwrites the file on exit.
-        /// Ensure it is fully stopped before we write to the config file.
+        /// Claude Desktop keeps its config in memory and overwrites the file on exit, and neither
+        /// its chat nor its Code tab sees a change until it has been restarted, which closing its
+        /// window does not do: it stays in the notification area. So it is stopped here, with the
+        /// user's agreement, before the config files are written.
         /// Returns true if safe to proceed, false if the user cancelled.
         /// </summary>
         private bool EnsureClaudeDesktopStopped()
@@ -554,24 +524,14 @@ namespace SkylineAiConnector
             if (!ChatAppRegistry.IsClaudeDesktopRunning())
                 return true;
 
-            MessageBox.Show(this,
-                "Claude Desktop must be closed before changing its configuration.\n\n" +
-                "Please close Claude Desktop, then click OK.",
-                "Claude Desktop Running",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-
-            if (!ChatAppRegistry.IsClaudeDesktopRunning())
-                return true;
-
             var result = MessageBox.Show(this,
-                "Claude Desktop is still running.\n\n" +
-                "Would you like to stop it now?",
-                "Stop Claude Desktop?",
-                MessageBoxButtons.YesNo,
+                "Claude is running and must be closed to change its configuration.\n\n" +
+                "Close Claude now? Start it again afterward to use the change.",
+                "Close Claude?",
+                MessageBoxButtons.OKCancel,
                 MessageBoxIcon.Warning);
 
-            if (result != DialogResult.Yes)
+            if (result != DialogResult.OK)
                 return false;
 
             ChatAppRegistry.StopClaudeDesktop();

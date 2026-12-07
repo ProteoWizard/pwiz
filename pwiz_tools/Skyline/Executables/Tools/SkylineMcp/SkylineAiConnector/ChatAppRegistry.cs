@@ -55,6 +55,46 @@ namespace SkylineAiConnector
             WriteIndented = true
         };
 
+        // -- Claude (Claude Desktop and Claude Code as one choice) --
+
+        /// <summary>
+        /// True if any Claude app is installed: Claude Desktop or Claude Code. They are one choice
+        /// for the user, because Claude Desktop's Code tab is Claude Code and reads Claude Code's
+        /// configuration, while its chat reads Claude Desktop's.
+        /// </summary>
+        public static bool IsClaudeInstalled()
+        {
+            return IsClaudeDesktopInstalled() || IsClaudeCodeInstalled();
+        }
+
+        /// <summary>
+        /// True if the server is registered with every Claude app that is installed, so that
+        /// registering again completes a partial registration.
+        /// </summary>
+        public static bool IsRegisteredInClaude()
+        {
+            bool desktop = IsClaudeDesktopInstalled(), code = IsClaudeCodeInstalled();
+            return (desktop || code) &&
+                   (!desktop || IsRegisteredInClaudeDesktop()) &&
+                   (!code || IsRegisteredInClaudeCode());
+        }
+
+        public static void AddToClaude()
+        {
+            if (IsClaudeDesktopInstalled())
+                AddToClaudeDesktop();
+            if (IsClaudeCodeInstalled())
+                AddToClaudeCode();
+        }
+
+        public static void RemoveFromClaude()
+        {
+            if (IsClaudeDesktopInstalled())
+                RemoveFromClaudeDesktop();
+            if (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode())
+                RemoveFromClaudeCode();
+        }
+
         // -- Claude Desktop --
 
         private const string CLAUDE_DESKTOP_CONFIG = "claude_desktop_config.json";
@@ -178,7 +218,7 @@ namespace SkylineAiConnector
         /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath);
+            return File.Exists(ClaudeCodeConfigPath) || IsOnPath(CLAUDE_CLI_EXE);
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -822,7 +862,7 @@ namespace SkylineAiConnector
         public static bool AnyClientRegistered()
         {
             return (IsClaudeDesktopInstalled() && IsRegisteredInClaudeDesktop()) ||
-                   (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode()) ||
+                   (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode()) || // Either: a partial registration counts
                    (IsGeminiCliInstalled() && IsRegisteredInGeminiCli()) ||
                    (IsAntigravityInstalled() && IsRegisteredInAntigravity()) ||
                    (IsVSCodeInstalled() && IsRegisteredInVSCode()) ||
