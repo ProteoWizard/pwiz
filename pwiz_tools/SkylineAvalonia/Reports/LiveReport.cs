@@ -28,9 +28,9 @@ namespace pwiz.SkylineAvalonia.Reports;
 internal sealed record LiveReportState(SrmDocument Document, string? DocumentPath, SkylineDataSchema DataSchema,
                                        IReadOnlyList<IdentityPath> Selection, int ReplicateIndex)
 {
-    public static LiveReportState Create(SrmDocument document, string? path)
+    public static LiveReportState Create(SrmDocument document, string? path, ISkylineDocumentWindow window)
     {
-        var dataSchema = SkylineDataSchema.MemoryDataSchema(document, SkylineDataSchema.GetLocalizedSchemaLocalizer());
+        var dataSchema = new WindowDataSchema(document, window);
         return new LiveReportState(document, path, dataSchema, Array.Empty<IdentityPath>(), 0);
     }
 }

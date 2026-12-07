@@ -40,16 +40,19 @@ namespace pwiz.SkylineAvalonia.Reports;
 internal abstract class LiveReportView : ReportGridView, ILiveReport
 {
     private object? _offerKey;
+    private SkylineDataSchema? _offerSchema;
     private LiveReportState? _state;
 
     public void Update(LiveReportState state)
     {
         _state = state;
-        // Rerun only when something the offer depends on changed.
+        // Rerun only when something the offer depends on changed, or the document is a new one: a document
+        // equal to the last can still be a different one, and an edit in the grid must go through its schema.
         var key = OfferKey(state);
-        if (Equals(key, _offerKey))
+        if (Equals(key, _offerKey) && ReferenceEquals(state.DataSchema, _offerSchema))
             return;
         _offerKey = key;
+        _offerSchema = state.DataSchema;
         Offer(state);
     }
 

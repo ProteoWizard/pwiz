@@ -29,7 +29,10 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Internal;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.Reports.Editor;
 
 namespace pwiz.SkylineAvalonia.Reports;
@@ -68,6 +71,7 @@ internal class ReportGridView : UserControl
     private CancellationTokenSource? _running;
     private bool _settingReports;
     private string? _preferredReport;
+    private string? _currentCellReport;
     private readonly MenuItem _editReport = new() { Header = "_Edit Report..." };
     private readonly MenuItem _copyReport = new() { Header = "_Copy Report..." };
     private readonly MenuItem _deleteReport = new() { Header = "_Delete Report" };
@@ -244,9 +248,128 @@ internal class ReportGridView : UserControl
         Settings.Default.Save();
     }
 
+    // ===== The grid as the AI Connector drives it =====
+
+    /// <summary>Whether a report is still running, so the rows shown are not yet its rows.</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>The message shown in place of rows, as when a document has no audit log, or null.</summary>
+    public string? Message => _message.IsVisible ? _message.Text : null;
+
+    /// <summary>The cell a paste starts at, as a column index and an index into the rows shown.</summary>
+    public (int Column, int Row) CurrentCell { get; private set; }
+
+    /// <summary>The column headers and the rows shown, as tab-separated columns and newline-separated rows.</summary>
+    public string GetText()
+    {
+        var lines = new List<string> { string.Join('\t', _columns.Select(column => column.DisplayName)) };
+        lines.AddRange(_shown.Select(row => string.Join('\t', Enumerable.Range(0, _columns.Count).Select(column => Text(row, column)))));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>Makes a cell the current one, selecting its row and scrolling to it.</summary>
+    public void SetCurrentCell(int column, int row)
+    {
+        if (column < 0 || column >= _columns.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(column), string.Format(CultureInfo.InvariantCulture,
+                @"The grid has {0} columns, numbered from 0.", _columns.Count));
+        }
+        if (row < 0 || row >= _shown.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(row), string.Format(CultureInfo.InvariantCulture,
+                @"The grid shows {0} rows, numbered from 0.", _shown.Count));
+        }
+        CurrentCell = (column, row);
+        _table.SelectedIndex = row;
+        _table.ScrollIntoView(row);
+    }
+
+    /// <summary>
+    /// Pastes tab-separated text at the current cell, filling down and to the right as Skyline's grid does:
+    /// read-only columns are skipped, and text past the last row or column is left out. The cells change
+    /// together, as one change of the document. Returns how many cells were set.
+    /// </summary>
+    public int Paste(string text)
+    {
+        var report = CurrentReport ?? throw new InvalidOperationException(@"The grid shows no report.");
+        if (IsRunning)
+            throw new InvalidOperationException(@"The report is still running. Try again when it shows its rows.");
+        if (report.ViewInfo.DataSchema is not SkylineDataSchema dataSchema)
+            throw new InvalidOperationException(@"The report " + report.Name + @" cannot be changed.");
+        var lines = text.Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+        var (firstColumn, firstRow) = CurrentCell;
+        int cellCount = 0;
+        dataSchema.BeginBatchModifyDocument();
+        try
+        {
+            for (int i = 0; i < lines.Length && firstRow + i < _shown.Count; i++)
+            {
+                var item = _shown[firstRow + i].Item;
+                var values = lines[i].Split('\t');
+                for (int j = 0; j < values.Length && firstColumn + j < _columns.Count; j++)
+                {
+                    var descriptor = _columns[firstColumn + j];
+                    if (descriptor.IsReadOnly)
+                        continue;
+                    descriptor.SetValue(item, ConvertValue(values[j], descriptor));
+                    cellCount++;
+                }
+            }
+            if (cellCount == 0)
+            {
+                dataSchema.RollbackBatchModifyDocument();
+                return 0;
+            }
+            dataSchema.CommitBatchModifyDocument(@"Paste",
+                new BatchModifyInfo(BatchModifyAction.Paste, report.Name, RowFilter.Empty, text));
+            return cellCount;
+        }
+        catch (Exception)
+        {
+            dataSchema.RollbackBatchModifyDocument();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// A cell's text as its column's value. A column Skyline imports text into, like Standard Type, reads it
+    /// as an import of properties does; otherwise empty is no value, and the type's converter reads the rest.
+    /// </summary>
+    private static object? ConvertValue(string text, PropertyDescriptor descriptor)
+    {
+        var type = Nullable.GetUnderlyingType(descriptor.PropertyType) ?? descriptor.PropertyType;
+        try
+        {
+            if (descriptor is ColumnPropertyDescriptor { DisplayColumn.ColumnDescriptor: { } column } &&
+                new TextColumnWrapper(column).Formatter is { } formatter)
+            {
+                return formatter.ParseValue(CultureInfo.CurrentCulture, text);
+            }
+            if (type == typeof(string))
+                return text;
+            if (text.Length == 0)
+                return null;
+            var converter = descriptor.Converter;
+            if (converter != null && converter.CanConvertFrom(typeof(string)))
+                return converter.ConvertFromString(null, CultureInfo.CurrentCulture, text);
+            return Convert.ChangeType(text, type, CultureInfo.CurrentCulture);
+        }
+        catch (Exception e)
+        {
+            throw new FormatException(string.Format(CultureInfo.InvariantCulture,
+                @"{0} is not a value of the column {1}: {2}", text, descriptor.DisplayName, e.Message), e);
+        }
+    }
+
     private void Run(ReportChoice choice)
     {
         _running?.Cancel();
+        IsRunning = true;
+        // The current cell stays where it was while the same report runs again, as after a paste
+        if (choice.Name != _currentCellReport)
+            CurrentCell = (0, 0);
+        _currentCellReport = choice.Name;
         var cancellation = _running = new CancellationTokenSource();
         _records.Text = "Running " + choice.Name + "...";
         ShowStatus(string.Empty);
@@ -284,6 +407,7 @@ internal class ReportGridView : UserControl
 
     private void Show(ReportResults results, ViewLayout? layout)
     {
+        IsRunning = false;
         _columns = results.ItemProperties;
         var formats = new ColumnFormats();
         layout?.ApplyFormats(formats);
@@ -377,6 +501,8 @@ internal class ReportGridView : UserControl
         }
         _shown.Clear();
         _shown.AddRange(rows.ToList());
+        if (CurrentCell.Row >= _shown.Count || CurrentCell.Column >= _columns.Count)
+            CurrentCell = (0, 0);
         _records.Text = _shown.Count == _allRows.Count
             ? string.Format(CultureInfo.CurrentCulture, "Records: {0:N0}", _allRows.Count)
             : string.Format(CultureInfo.CurrentCulture, "Records: {0:N0} of {1:N0}", _shown.Count, _allRows.Count);

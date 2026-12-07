@@ -25,6 +25,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -61,6 +62,9 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     private const int DISMISS_TIMEOUT_MILLIS = 30000;
     // How long closing waits for the answer to a request being served
     private const int SHUTDOWN_RESPONSE_TIMEOUT_MILLIS = 2000;
+    // How long a grid verb waits for a report to run, and how often it looks
+    private const int REPORT_TIMEOUT_MILLIS = 30000;
+    private const int REPORT_POLL_MILLIS = 100;
     private const string MESSAGE_SKYLINE_CLOSED = @"Skyline closed.";
     private const string GRAPH_FILE_PREFIX = @"skyline-graph";
     private const string FORM_FILE_PREFIX = @"skyline-form";
@@ -819,9 +823,72 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
             new MenuClicker(flyout, @"the drop-down menu").Click(menuPath, flyout.Hide);
         });
     }
-    public ActionResult SetGridText(string formId, string controlId, string text) => throw NotSupported(nameof(SetGridText));
-    public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row) => throw NotSupported(nameof(SetCurrentCellAddress));
-    public string GetGridText(string formId, string gridId) => throw NotSupported(nameof(GetGridText));
+
+    // ===== Grids =====
+    // A live report window has one grid, so the grid's name may be left out, and is not checked.
+
+    /// <summary>The headers and the rows a report grid shows, once its report has run.</summary>
+    public string GetGridText(string formId, string gridId)
+    {
+        var grid = WaitForReport(formId);
+        return OnUiThread(() => grid.Message is { } message
+            ? throw new InvalidOperationException(@"The grid shows no rows. It says: " + message)
+            : grid.GetText());
+    }
+
+    /// <summary>Makes a cell of a report grid the current one, where a paste starts.</summary>
+    public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row)
+    {
+        var grid = WaitForReport(formId);
+        OnUiThread(() =>
+        {
+            grid.SetCurrentCell(column, row);
+            return true;
+        });
+        return new ActionResult { Completed = true };
+    }
+
+    /// <summary>Pastes tab-separated text at the current cell of a report grid, as one change of the document.</summary>
+    public ActionResult SetGridText(string formId, string controlId, string text)
+    {
+        var grid = WaitForReport(formId);
+        int cellCount = OnUiThread(() => grid.Paste(text));
+        return new ActionResult
+        {
+            Completed = true,
+            Message = cellCount == 0
+                ? @"No cell changed: the columns the text covers are read-only."
+                : string.Format(CultureInfo.InvariantCulture, @"Set {0} cells.", cellCount),
+        };
+    }
+
+    /// <summary>The report grid of a form, once the report it is running, if any, shows its rows.</summary>
+    private ReportGridView WaitForReport(string formId)
+    {
+        var grid = OnUiThread(() => FindReportGrid(formId));
+        var stopwatch = Stopwatch.StartNew();
+        while (true)
+        {
+            // A change the caller just made starts the report again in the UI thread's next pass
+            WaitForUiIdle();
+            if (!OnUiThread(() => grid.IsRunning))
+                return grid;
+            if (stopwatch.ElapsedMilliseconds > REPORT_TIMEOUT_MILLIS)
+                throw new TimeoutException(@"The report in " + formId + @" is still running. Try again.");
+            Thread.Sleep(REPORT_POLL_MILLIS);
+        }
+    }
+
+    // UI thread only
+    private ReportGridView FindReportGrid(string formId)
+    {
+        var form = FindFormControl(formId);
+        return form as ReportGridView
+               ?? form.GetLogicalDescendants().OfType<ReportGridView>().FirstOrDefault()
+               ?? throw new ArgumentException(LlmInstruction.SpaceSeparate(@"The form", formId,
+                   @"has no grid. Open one from View > Live Reports, such as the Document Grid."));
+    }
+
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
     public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));

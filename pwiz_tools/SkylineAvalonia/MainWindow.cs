@@ -76,6 +76,7 @@ internal sealed class MainWindow : Window
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
     private readonly AvaloniaJsonToolService _toolService;
+    private readonly MainDocumentWindow _documentWindow;
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
     private readonly MenuItem _undoItem = new() { Header = "_Undo" };
     private readonly MenuItem _redoItem = new() { Header = "_Redo" };
@@ -177,6 +178,7 @@ internal sealed class MainWindow : Window
         // The JSON pipe external tools and the AI Connector talk to. Skyline names it, and the pipe of
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
         ProgramContext.MainToolServiceName ??= Guid.NewGuid().ToString();
+        _documentWindow = new MainDocumentWindow(this);
         _toolService = new AvaloniaJsonToolService(this, ProgramContext.MainToolServiceName);
         _toolService.Start();
         if (Settings.Default.EnableMcpAutoConnect)
@@ -550,7 +552,7 @@ internal sealed class MainWindow : Window
         _tree.Roots = nodes;
         ShowProperties(null);
         SetReplicates(document);
-        SetState(LiveReportState.Create(document, path));
+        SetState(LiveReportState.Create(document, path, _documentWindow));
         ShowDocumentDetails(document, path);
     }
 
@@ -563,7 +565,7 @@ internal sealed class MainWindow : Window
         _tree.ReplaceRoots(TargetNode.ForDocument(document));
         ShowProperties(_tree.SelectedNode);
         SetReplicates(document, _replicates.SelectedItem as string);
-        var state = LiveReportState.Create(document, path);
+        var state = LiveReportState.Create(document, path, _documentWindow);
         SetState(state with
         {
             Selection = _tree.SelectedNodes.Select(node => node.Path).ToList(),
