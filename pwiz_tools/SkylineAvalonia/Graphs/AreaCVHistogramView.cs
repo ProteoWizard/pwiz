@@ -32,42 +32,55 @@ using ScottPlot;
 namespace pwiz.SkylineAvalonia.Graphs;
 
 /// <summary>
-/// View > Peak Areas > CV Histogram: how many peptides have each coefficient of variation of
-/// their peak areas across the replicates, with the median CV and the CV cutoff marked.
+/// The Peak Areas CV graphs, which show the coefficients of variation of the peptides' peak
+/// areas across the replicates, with the median CV and the CV cutoff marked. Their choices are
+/// Skyline's and are kept in the same settings.
 /// </summary>
-internal sealed class AreaCVHistogramView : GraphView
+internal abstract class AreaCVView : GraphView
 {
     // The persisted name of the WinForms PointsTypePeakArea.decoys, which shows the decoys' CVs
     private const string POINTS_TYPE_DECOYS = "decoys";
+    // A CV needs a peak area in at least this many replicates, as in Skyline
+    private const int MINIMUM_DETECTIONS = 2;
+    // The bin widths offered, in percent
+    private static readonly double[] BIN_WIDTHS = { 0.5, 1.0, 1.5, 2.0 };
 
-    private AreaCVGraphData? _data;
-    private double _factor;
+    private SrmDocument? _document;
+
+    protected AreaCVGraphData? Data { get; private set; }
+    /// <summary>What a CV is multiplied by to be shown: 100 for percentages, 1 for decimals.</summary>
+    protected double Factor { get; private set; }
+
+    protected abstract GraphTypeSummary GraphType { get; }
 
     // The CV is shown as a percentage unless the user chose decimals; the settings that hold a CV
     // (the cutoff and the bin width) are in the units shown.
     private static double DisplayFactor => Settings.Default.AreaCVShowDecimals ? 1.0 : 100.0;
+    private static bool Decoys => string.Equals(Settings.Default.AreaCVPointsType, POINTS_TYPE_DECOYS, StringComparison.OrdinalIgnoreCase);
+    private static AreaCVTransitions TransitionChoice => Helpers.ParseEnum(Settings.Default.AreaCVTransitions, AreaCVTransitions.all);
+    private static AreaCVMsLevel MsLevel => Helpers.ParseEnum(Settings.Default.AreaCVMsLevel, AreaCVMsLevel.products);
 
-    private static AreaCVGraphData.AreaCVGraphSettings CreateSettings()
+    private AreaCVGraphData.AreaCVGraphSettings CreateSettings()
     {
         var normalizeOption = Settings.Default.AreaNormalizeOption;
         if (normalizeOption == NormalizeOption.MAXIMUM || normalizeOption == NormalizeOption.TOTAL)
             normalizeOption = NormalizeOption.NONE;
         double toDecimal = 1 / DisplayFactor;
-        return new AreaCVGraphData.AreaCVGraphSettings(GraphTypeSummary.histogram, normalizeOption,
-            null, null,
-            string.Equals(Settings.Default.AreaCVPointsType, POINTS_TYPE_DECOYS, StringComparison.OrdinalIgnoreCase),
-            Settings.Default.AreaCVQValueCutoff, Settings.Default.AreaCVCVCutoff * toDecimal, 2,
-            Settings.Default.AreaCVHistogramBinWidth * toDecimal,
-            Helpers.ParseEnum(Settings.Default.AreaCVMsLevel, AreaCVMsLevel.products),
-            Helpers.ParseEnum(Settings.Default.AreaCVTransitions, AreaCVTransitions.all), 0);
+        // Counting the best N transitions is not offered here, so "count" falls back to all of them
+        var transitions = TransitionChoice == AreaCVTransitions.count ? AreaCVTransitions.all : TransitionChoice;
+        return new AreaCVGraphData.AreaCVGraphSettings(GraphType, normalizeOption, null, null, Decoys,
+            Settings.Default.AreaCVQValueCutoff, Settings.Default.AreaCVCVCutoff * toDecimal, MINIMUM_DETECTIONS,
+            Settings.Default.AreaCVHistogramBinWidth * toDecimal, MsLevel, transitions, 0);
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, CreateSettings(), Settings.Default.AreaCVShowMedianCV, Settings.Default.AreaCVShowCVCutoff);
+        (state.Document, CreateSettings(), Settings.Default.AreaCVShowMedianCV, Settings.Default.AreaCVShowCVCutoff,
+         Settings.Default.AreaCVLogScale);
 
     protected override void Offer(LiveReportState state)
     {
-        _data = null;
+        Data = null;
+        _document = state.Document;
         if (!state.Document.Settings.HasResults)
         {
             ShowMessage("The document has no results.");
@@ -79,64 +92,59 @@ internal sealed class AreaCVHistogramView : GraphView
             ShowMessage("Not enough data");
             return;
         }
-        _data = data;
-        _factor = DisplayFactor;
-        double binWidth = Settings.Default.AreaCVHistogramBinWidth;
-        string unit = Settings.Default.AreaCVShowDecimals ? string.Empty : "%";
-
-        var plot = BeginPlot();
-        var bars = data.Data.Select(d => new Bar
-        {
-            Position = d.CV * _factor + binWidth / 2,
-            ValueBase = 0,
-            Value = d.Frequency,
-            Size = binWidth,
-            FillColor = Colors.Green,
-            LineWidth = 0,
-        }).ToList();
-        plot.Add.Plottable(new BarsPlot(bars));
-
-        bool anyLine = false;
-        if (Settings.Default.AreaCVShowMedianCV)
-        {
-            var median = plot.Add.VerticalLine(data.MedianCV * _factor, 1, Colors.Blue);
-            median.LegendText = string.Format(CultureInfo.CurrentCulture, "Median: {0}{1}",
-                FormatCV(data.MedianCV * _factor), unit);
-            anyLine = true;
-        }
-        if (Settings.Default.AreaCVShowCVCutoff)
-        {
-            var cutoff = plot.Add.VerticalLine(Settings.Default.AreaCVCVCutoff, 1, Colors.Red);
-            cutoff.LegendText = string.Format(CultureInfo.CurrentCulture, "Below {0}{1}: {2}{1}",
-                Settings.Default.AreaCVCVCutoff, unit, FormatCV(data.BelowCVCutoff * _factor));
-            anyLine = true;
-        }
-        if (anyLine)
-            plot.ShowLegend(Alignment.UpperRight);
-
-        plot.XLabel(Settings.Default.AreaCVShowDecimals ? "CV" : "CV (%)");
-        plot.YLabel("Frequency");
-        plot.Axes.Margins(bottom: 0);
-        double maxX = data.MaxCV * _factor + binWidth;
-        FullXRangeProvider = () => (0, maxX);
-        ShowPlot();
+        Data = data;
+        Factor = DisplayFactor;
+        Draw(data);
     }
 
-    private static string FormatCV(double value) =>
+    protected abstract void Draw(AreaCVGraphData data);
+
+    protected static string Unit => Settings.Default.AreaCVShowDecimals ? string.Empty : "%";
+    protected static string CVTitle => Settings.Default.AreaCVShowDecimals ? "CV" : "CV (%)";
+
+    protected static string FormatCV(double value) =>
         value.ToString(Settings.Default.AreaCVShowDecimals ? "0.###" : "0.#", CultureInfo.CurrentCulture);
 
-    /// <summary>A line per bin: the lowest CV it holds and how many peptides it holds.</summary>
-    protected override void WriteData(TextWriter writer)
-    {
-        if (_data == null)
-            return;
-        writer.WriteLine(Settings.Default.AreaCVShowDecimals ? "CV\tFrequency" : "CV (%)\tFrequency");
-        foreach (var d in _data.Data.OrderBy(d => d.CV))
-            writer.WriteLine("{0}\t{1}", (d.CV * _factor).ToString(CultureInfo.CurrentCulture), d.Frequency);
-    }
+    protected string MedianText(AreaCVGraphData data) =>
+        string.Format(CultureInfo.CurrentCulture, "Median: {0}{1}", FormatCV(data.MedianCV * Factor), Unit);
+
+    protected string CutoffText(AreaCVGraphData data) =>
+        string.Format(CultureInfo.CurrentCulture, "Below {0}{1}: {2}{1}",
+            Settings.Default.AreaCVCVCutoff, Unit, FormatCV(data.BelowCVCutoff * Factor));
 
     protected override void AddOptions(IList<MenuItem> options)
     {
+        if (_document != null)
+            options.Add(NormalizedToMenu(_document, false));
+
+        var points = new MenuItem { Header = "Points" };
+        points.Items.Add(ChoiceItem("Targets", !Decoys, () => Settings.Default.AreaCVPointsType = "targets"));
+        points.Items.Add(ChoiceItem("Decoys", Decoys, () => Settings.Default.AreaCVPointsType = POINTS_TYPE_DECOYS));
+        options.Add(points);
+
+        var transitions = new MenuItem { Header = "Transitions" };
+        transitions.Items.Add(ChoiceItem("All", TransitionChoice != AreaCVTransitions.best,
+            () => Settings.Default.AreaCVTransitions = AreaCVTransitions.all.ToString()));
+        transitions.Items.Add(ChoiceItem("Best", TransitionChoice == AreaCVTransitions.best,
+            () => Settings.Default.AreaCVTransitions = AreaCVTransitions.best.ToString()));
+        transitions.Items.Add(new Separator());
+        transitions.Items.Add(ChoiceItem("Precursors", MsLevel == AreaCVMsLevel.precursors,
+            () => Settings.Default.AreaCVMsLevel = AreaCVMsLevel.precursors.ToString()));
+        transitions.Items.Add(ChoiceItem("Products", MsLevel == AreaCVMsLevel.products,
+            () => Settings.Default.AreaCVMsLevel = AreaCVMsLevel.products.ToString()));
+        options.Add(transitions);
+
+        var binWidth = new MenuItem { Header = "Bin Width" };
+        double percentToShown = DisplayFactor / 100;
+        foreach (double width in BIN_WIDTHS)
+        {
+            double shown = width * percentToShown;
+            binWidth.Items.Add(ChoiceItem(width.ToString(CultureInfo.CurrentCulture) + "%",
+                Math.Abs(Settings.Default.AreaCVHistogramBinWidth - shown) < 1e-9,
+                () => Settings.Default.AreaCVHistogramBinWidth = shown));
+        }
+        options.Add(binWidth);
+
         options.Add(OptionItem("Show Median CV", Settings.Default.AreaCVShowMedianCV,
             value => Settings.Default.AreaCVShowMedianCV = value));
         options.Add(OptionItem("Show CV Cutoff", Settings.Default.AreaCVShowCVCutoff,
@@ -156,5 +164,63 @@ internal sealed class AreaCVHistogramView : GraphView
         Settings.Default.AreaCVHistogramBinWidth *= factor;
         Settings.Default.AreaCVCVCutoff *= factor;
         Settings.Default.AreaCVShowDecimals = showDecimals;
+    }
+}
+
+/// <summary>
+/// View > Peak Areas > CV Histogram: how many peptides have each coefficient of variation of
+/// their peak areas across the replicates.
+/// </summary>
+internal sealed class AreaCVHistogramView : AreaCVView
+{
+    protected override GraphTypeSummary GraphType => GraphTypeSummary.histogram;
+
+    protected override void Draw(AreaCVGraphData data)
+    {
+        double binWidth = Settings.Default.AreaCVHistogramBinWidth;
+        var plot = BeginPlot();
+        var bars = data.Data.Select(d => new Bar
+        {
+            Position = d.CV * Factor + binWidth / 2,
+            ValueBase = 0,
+            Value = d.Frequency,
+            Size = binWidth,
+            FillColor = Colors.Green,
+            LineWidth = 0,
+        }).ToList();
+        plot.Add.Plottable(new BarsPlot(bars));
+
+        bool anyLine = false;
+        if (Settings.Default.AreaCVShowMedianCV)
+        {
+            var median = plot.Add.VerticalLine(data.MedianCV * Factor, 1, Colors.Blue);
+            median.LegendText = MedianText(data);
+            anyLine = true;
+        }
+        if (Settings.Default.AreaCVShowCVCutoff)
+        {
+            var cutoff = plot.Add.VerticalLine(Settings.Default.AreaCVCVCutoff, 1, Colors.Red);
+            cutoff.LegendText = CutoffText(data);
+            anyLine = true;
+        }
+        if (anyLine)
+            plot.ShowLegend(Alignment.UpperRight);
+
+        plot.XLabel(CVTitle);
+        plot.YLabel("Frequency");
+        plot.Axes.Margins(bottom: 0);
+        double maxX = data.MaxCV * Factor + binWidth;
+        FullXRangeProvider = () => (0, maxX);
+        ShowPlot();
+    }
+
+    /// <summary>A line per bin: the lowest CV it holds and how many peptides it holds.</summary>
+    protected override void WriteData(TextWriter writer)
+    {
+        if (Data == null)
+            return;
+        writer.WriteLine("{0}\tFrequency", CVTitle);
+        foreach (var d in Data.Data.OrderBy(d => d.CV))
+            writer.WriteLine("{0}\t{1}", (d.CV * Factor).ToString(CultureInfo.CurrentCulture), d.Frequency);
     }
 }
