@@ -238,6 +238,8 @@ internal sealed class MainWindow : Window
                                             "Mass Errors - Peptide Comparison", () => new MassErrorPeptideView()));
         massErrors.Items.Add(LiveReportItem("_Histogram", "GraphSummary:MassErrorHistogram",
                                             "Mass Errors - Histogram", () => new MassErrorHistogramView()));
+        massErrors.Items.Add(LiveReportItem("_2D Histogram", "GraphSummary:MassErrorHistogram2D",
+                                            "Mass Errors - 2D Histogram", () => new MassErrorHistogram2DView()));
         view.Items.Add(massErrors);
         var detections = new MenuItem { Header = "_Detections" };
         detections.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:DetectionsReplicate",

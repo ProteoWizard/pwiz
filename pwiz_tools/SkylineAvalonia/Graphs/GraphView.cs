@@ -174,6 +174,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     {
         Plot.Clear();
         Plot.Legend.ManualItems.Clear();
+        // Clearing the plottables leaves the panels beside them, such as a 2D histogram's color bar
+        foreach (var panel in Plot.Axes.GetPanels().OfType<ScottPlot.Panels.ColorBar>().ToList())
+            Plot.Axes.Remove(panel);
         return Plot;
     }
 
@@ -243,6 +246,44 @@ internal abstract class GraphView : PlotView, ILiveReport
         plot.YLabel("Log " + title);
         if (barsFromFloor)
             plot.Axes.Margins(bottom: 0);
+    }
+
+    /// <summary>
+    /// Draws a 2D histogram as Skyline does: a square of a fixed size at the middle of each bin,
+    /// so that a bin stays visible however few it holds, colored by its count, or the log of it,
+    /// with a color bar for the key. The most counted are drawn last, on top.
+    /// </summary>
+    protected static void DrawHeatSquares(Plot plot, IEnumerable<(double X, double Y, int Count)> cells, bool logScale, string countTitle)
+    {
+        var cellList = cells.OrderBy(cell => cell.Count).ToList();
+        if (cellList.Count == 0)
+            return;
+        double Intensity(int count) => logScale ? Math.Log10(count) : count;
+        var colors = new CountColors(Intensity(cellList[0].Count), Intensity(cellList[^1].Count));
+        foreach (var cell in cellList)
+            plot.Add.Marker(cell.X, cell.Y, MarkerShape.FilledSquare, HEAT_SQUARE_SIZE, colors.GetColor(Intensity(cell.Count)));
+        var colorBar = plot.Add.ColorBar(colors);
+        colorBar.Label = logScale ? "Log " + countTitle : countTitle;
+    }
+
+    // The side of a 2D histogram's square, in pixels
+    private const float HEAT_SQUARE_SIZE = 8;
+
+    /// <summary>The colors of a 2D histogram's counts, for its squares and its color bar.</summary>
+    private sealed class CountColors : IHasColorAxis
+    {
+        private readonly ScottPlot.Range _range;
+
+        public CountColors(double min, double max)
+        {
+            _range = new ScottPlot.Range(min, max > min ? max : min + 1);
+        }
+
+        public IColormap Colormap { get; set; } = new ScottPlot.Colormaps.Turbo();
+
+        public ScottPlot.Range GetRange() => _range;
+
+        public Color GetColor(double intensity) => Colormap.GetColor((intensity - _range.Min) / (_range.Max - _range.Min));
     }
 
     /// <summary>Labels the bottom axis with one replicate name per whole number, standing on end.</summary>

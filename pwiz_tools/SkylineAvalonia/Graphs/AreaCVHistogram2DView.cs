@@ -39,8 +39,6 @@ internal sealed class AreaCVHistogram2DView : GraphView
     // The width of a mean area bin, as a log, as AreaCVGraphData bins them
     private const double AREA_BIN_WIDTH = 0.05;
     private const string POINTS_TYPE_DECOYS = "decoys";
-    // The side of a bin's square, in pixels
-    private const float CELL_SIZE = 8;
 
     private AreaCVGraphData? _data;
     private double _factor;
@@ -85,18 +83,9 @@ internal sealed class AreaCVHistogram2DView : GraphView
         double binWidth = Settings.Default.AreaCVHistogramBinWidth;
         string unit = Settings.Default.AreaCVShowDecimals ? string.Empty : "%";
 
-        // A square per bin of mean area and of CV, as Skyline draws it, a fixed size so that a
-        // bin stays visible however few peptides there are; its color is how many it holds
-        bool logScale = Settings.Default.AreaCVLogScale;
-        var frequencies = new FrequencyColors(data.Data.Select(d => Intensity(d.Frequency, logScale)));
         var plot = BeginPlot();
-        foreach (var d in data.Data.OrderBy(d => d.Frequency))
-        {
-            plot.Add.Marker(d.MeanArea + AREA_BIN_WIDTH / 2, d.CV * _factor + binWidth / 2,
-                            MarkerShape.FilledSquare, CELL_SIZE, frequencies.GetColor(Intensity(d.Frequency, logScale)));
-        }
-        var colorBar = plot.Add.ColorBar(frequencies);
-        colorBar.Label = logScale ? "Log Frequency" : "Frequency";
+        DrawHeatSquares(plot, data.Data.Select(d => (d.MeanArea + AREA_BIN_WIDTH / 2, d.CV * _factor + binWidth / 2, d.Frequency)),
+                        Settings.Default.AreaCVLogScale, "Frequency");
 
         double left = data.Data.Min(d => d.MeanArea);
         double right = data.Data.Max(d => d.MeanArea) + AREA_BIN_WIDTH;
@@ -125,27 +114,6 @@ internal sealed class AreaCVHistogram2DView : GraphView
         plot.Axes.Margins(bottom: 0.02);
         FullXRangeProvider = () => (left, right);
         ShowPlot();
-    }
-
-    private static double Intensity(int frequency, bool logScale) => logScale ? Math.Log10(frequency) : frequency;
-
-    /// <summary>The colors of the frequencies, for the squares and the color bar beside them.</summary>
-    private sealed class FrequencyColors : IHasColorAxis
-    {
-        private readonly ScottPlot.Range _range;
-
-        public FrequencyColors(IEnumerable<double> intensities)
-        {
-            var values = intensities.ToList();
-            double min = values.Min(), max = values.Max();
-            _range = new ScottPlot.Range(min, max > min ? max : min + 1);
-        }
-
-        public IColormap Colormap { get; set; } = new ScottPlot.Colormaps.Turbo();
-
-        public ScottPlot.Range GetRange() => _range;
-
-        public Color GetColor(double intensity) => Colormap.GetColor((intensity - _range.Min) / (_range.Max - _range.Min));
     }
 
     private static string FormatCV(double value) =>
