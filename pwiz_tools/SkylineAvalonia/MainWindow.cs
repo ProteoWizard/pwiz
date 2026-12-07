@@ -351,6 +351,8 @@ internal sealed class MainWindow : Window
                                            "Peak Areas - Peptide Comparison", () => new PeakAreaPeptideView()));
         peakAreas.Items.Add(LiveReportItem("_CV Histogram", "GraphSummary:PeakAreaCVHistogram",
                                            "Peak Areas - CV Histogram", () => new AreaCVHistogramView()));
+        peakAreas.Items.Add(LiveReportItem("Relative _Abundance", "GraphSummary:PeakAreaRelativeAbundance",
+                                           "Peak Areas - Relative Abundance", () => new RelativeAbundanceView()));
         return peakAreas;
     }
 

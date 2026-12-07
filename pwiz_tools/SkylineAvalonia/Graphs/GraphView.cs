@@ -229,9 +229,10 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     /// <summary>
     /// Labels the value axis for values drawn as their logs: a tick at each power of ten, labelled
-    /// with the value, and minor ticks spaced as on log paper.
+    /// with the value, and minor ticks spaced as on log paper. Bars that stand on the floor of
+    /// the axis need no room below it; points do, or the lowest sits on the edge.
     /// </summary>
-    protected static void SetLogValueAxis(Plot plot, string title)
+    protected static void SetLogValueAxis(Plot plot, string title, bool barsFromFloor = true)
     {
         plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic
         {
@@ -240,7 +241,8 @@ internal abstract class GraphView : PlotView, ILiveReport
             LabelFormatter = log => Math.Pow(10, log).ToString("0E0", System.Globalization.CultureInfo.CurrentCulture),
         };
         plot.YLabel("Log " + title);
-        plot.Axes.Margins(bottom: 0);
+        if (barsFromFloor)
+            plot.Axes.Margins(bottom: 0);
     }
 
     /// <summary>Labels the bottom axis with one replicate name per whole number, standing on end.</summary>
@@ -257,6 +259,16 @@ internal abstract class GraphView : PlotView, ILiveReport
         ReplicateCount = 0;
         _targetPaths = paths;
         SetNameTicks(plot, labels);
+    }
+
+    /// <summary>
+    /// Makes a click choose the target at the nearest whole number along the X axis, one target
+    /// per number from zero, for a graph that labels its X axis with numbers rather than names.
+    /// </summary>
+    protected void SetTargetPositions(IReadOnlyList<IdentityPath> paths)
+    {
+        ReplicateCount = 0;
+        _targetPaths = paths;
     }
 
     private static void SetNameTicks(Plot plot, IReadOnlyList<string> names)
