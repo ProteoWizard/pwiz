@@ -18,13 +18,11 @@
  * limitations under the License.
  */
 
-using System.Globalization;
 using Avalonia.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
-using ScottPlot;
 
 namespace pwiz.SkylineAvalonia.Graphs;
 
@@ -33,11 +31,8 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// replicate, as bars, the chosen replicate shaded. The transitions of a precursor stack, the
 /// precursors of a peptide stand side by side.
 /// </summary>
-internal sealed class PeakAreaReplicateView : GraphView
+internal sealed class PeakAreaReplicateView : ReplicateBarView
 {
-    // The width of a replicate's bars, of the space between replicates
-    private const double BAR_GROUP_WIDTH = 0.8;
-
     private ReplicatePeakAreas? _peakAreas;
     private SrmDocument? _document;
 
@@ -63,54 +58,8 @@ internal sealed class PeakAreaReplicateView : GraphView
                 ShowMessage("Select a peptide in the Targets tree to see its peak areas.");
                 return;
         }
-        DrawBars(_peakAreas, state.ReplicateIndex);
-    }
-
-    private void DrawBars(ReplicatePeakAreas peakAreas, int selectedReplicate)
-    {
-        var plot = BeginPlot();
-        int replicateCount = peakAreas.ReplicateNames.Count;
-        ShadePosition(plot, selectedReplicate, replicateCount);
-
-        var series = peakAreas.Series;
-        double barWidth = peakAreas.IsStacked || series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
-        var bars = new List<Bar>();
-        for (int iReplicate = 0; iReplicate < replicateCount; iReplicate++)
-        {
-            double stackBase = 0;
-            for (int iSeries = 0; iSeries < series.Count; iSeries++)
-            {
-                double? value = series[iSeries].Values[iReplicate];
-                if (!value.HasValue)
-                    continue;
-                double position = peakAreas.IsStacked
-                    ? iReplicate
-                    : iReplicate - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth;
-                double valueBase = peakAreas.IsStacked ? stackBase : 0;
-                bars.Add(new Bar
-                {
-                    Position = position,
-                    ValueBase = valueBase,
-                    Value = valueBase + value.Value,
-                    Size = barWidth,
-                    FillColor = Color.FromColor(series[iSeries].Color),
-                    LineWidth = 0,
-                });
-                if (peakAreas.IsStacked)
-                    stackBase += value.Value;
-            }
-        }
-        plot.Add.Bars(bars);
-
-        foreach (var oneSeries in series)
-            plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
-        plot.ShowLegend(Alignment.UpperRight);
-
-        SetReplicateTicks(plot, peakAreas.ReplicateNames);
-        plot.YLabel(peakAreas.YAxisTitle);
-        plot.Axes.Margins(bottom: 0);
-        FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
-        ShowPlot();
+        DrawBars(_peakAreas.ReplicateNames, _peakAreas.Series, _peakAreas.IsStacked, _peakAreas.YAxisTitle,
+                 state.ReplicateIndex);
     }
 
     /// <summary>Normalized To, with the choices Skyline offers for the document.</summary>
@@ -134,15 +83,4 @@ internal sealed class PeakAreaReplicateView : GraphView
     private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>
         ChoiceItem(option.Caption, Equals(option, current), () => Settings.Default.AreaNormalizeOption = option);
 
-    protected override void WriteData(TextWriter writer)
-    {
-        if (_peakAreas?.Status != ReplicatePeakAreas.GraphStatus.Ok)
-            return;
-        writer.WriteLine(string.Join("\t", new[] { "Replicate" }.Concat(_peakAreas.Series.Select(s => s.Label))));
-        for (int iReplicate = 0; iReplicate < _peakAreas.ReplicateNames.Count; iReplicate++)
-        {
-            var values = _peakAreas.Series.Select(s => s.Values[iReplicate]?.ToString(CultureInfo.CurrentCulture) ?? string.Empty);
-            writer.WriteLine(string.Join("\t", new[] { _peakAreas.ReplicateNames[iReplicate] }.Concat(values)));
-        }
-    }
 }

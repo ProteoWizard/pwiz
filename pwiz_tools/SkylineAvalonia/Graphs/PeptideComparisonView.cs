@@ -105,7 +105,7 @@ internal sealed class PeakAreaPeptideView : PeptideComparisonView
                 LineWidth = 0,
             });
         }
-        plot.Add.Bars(bars);
+        plot.Add.Plottable(new BarsPlot(bars));
     }
 
     protected override void WriteData(TextWriter writer)
@@ -157,7 +157,7 @@ internal sealed class RetentionTimePeptideView : PeptideComparisonView
                                         CoordinateFrame.Data, AvaloniaColors.Black));
             }
         }
-        plot.Add.Bars(bars);
+        plot.Add.Plottable(new BarsPlot(bars));
         plot.Add.Plottable(new AnnotationPlot(marks));
     }
 

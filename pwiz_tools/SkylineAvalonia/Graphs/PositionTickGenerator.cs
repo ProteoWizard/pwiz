@@ -48,7 +48,11 @@ internal sealed class PositionTickGenerator : ITickGenerator
         double pixelsPerPosition = range.Span == 0 ? 0 : size.Length / Math.Abs(range.Span);
         double room = labelStyle.FontSize * LINE_HEIGHT_FACTOR;
         int step = pixelsPerPosition <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(room / pixelsPerPosition));
-        Ticks = _names.Select((name, i) => i % step == 0 ? new Tick(i, name, true) : new Tick(i, string.Empty, false))
+        // ScottPlot draws the name of a tick outside the range beside the plot, so those are left out
+        int first = Math.Max(0, (int)Math.Ceiling(Math.Min(range.Min, range.Max)));
+        int last = Math.Min(_names.Count - 1, (int)Math.Floor(Math.Max(range.Min, range.Max)));
+        Ticks = Enumerable.Range(first, Math.Max(0, last - first + 1))
+            .Select(i => i % step == 0 ? new Tick(i, _names[i], true) : new Tick(i, string.Empty, false))
             .ToArray();
     }
 }

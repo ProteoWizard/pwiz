@@ -246,6 +246,11 @@ internal sealed class MainWindow : Window
         view.Items.Add(CreateLiveReportsMenu());
         view.Items.Add(CreateRetentionTimesMenu());
         view.Items.Add(CreatePeakAreasMenu());
+        var massErrors = new MenuItem { Header = "_Mass Errors" };
+        // The title makes the form id the one Skyline gives this graph: GraphSummary:Mass Errors - Replicate Comparison
+        massErrors.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:MassErrorReplicate",
+                                            "Mass Errors - Replicate Comparison", () => new MassErrorReplicateView()));
+        view.Items.Add(massErrors);
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
                                       () => new CalibrationCurveView()));

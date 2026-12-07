@@ -94,7 +94,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 }
             }
         }
-        plot.Add.Bars(bars);
+        plot.Add.Plottable(new BarsPlot(bars));
         plot.Add.Plottable(new AnnotationPlot(marks));
 
         foreach (var oneSeries in series)

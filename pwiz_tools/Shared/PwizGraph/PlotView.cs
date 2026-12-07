@@ -373,6 +373,7 @@ public class PlotView : Panel
         var bars = Plot.GetPlottables().OfType<ScottPlot.Plottables.BarPlot>().Where(b => b.IsVisible)
             .SelectMany(b => b.Bars)
             .Where(bar => bar.Position + bar.Size / 2 >= x0 && bar.Position - bar.Size / 2 <= x1)
+            .Concat(Plot.GetPlottables().OfType<BarsPlot>().Where(b => b.IsVisible).SelectMany(b => b.BarsBetween(x0, x1)))
             .ToList();
         if (bars.Count == 0)
             return null;
