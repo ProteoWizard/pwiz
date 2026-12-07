@@ -34,8 +34,8 @@ namespace SkylineTool
     /// the same bytes work whatever the pipe's transmission mode. In message mode, which only Windows has,
     /// each write arrives as one message, whose end is the end of the JSON, and the newline is ignored:
     /// tools and Skylines from before the newline send and expect messages without one. In byte mode the
-    /// newline ends the message. A named pipe elsewhere is a Unix domain socket, which has only bytes, and
-    /// a Windows Skyline can choose byte mode to behave exactly as it does there.
+    /// newline ends the message. A named pipe elsewhere is a Unix domain socket, which has only bytes, so
+    /// the newline is what ends a message there.
     /// </summary>
     public static class JsonPipeMessages
     {
@@ -49,16 +49,16 @@ namespace SkylineTool
             new ConditionalWeakTable<PipeStream, MemoryStream>();
 
         /// <summary>
-        /// A server instance Skyline listens on. Message mode is used only where asked for and available,
-        /// which is on Windows. On Windows there is a single instance. Elsewhere there can be two, so the
-        /// next one can be created while the current one is still open: a Unix domain socket stops
-        /// listening when its last instance is disposed.
+        /// A server instance Skyline listens on. On Windows it is a single message-mode instance, because
+        /// tools built before the newline set message read mode, which fails on a byte-mode pipe. Elsewhere
+        /// there can be two, so the next one can be created while the current one is still open: a Unix
+        /// domain socket stops listening when its last instance is disposed.
         /// </summary>
-        public static NamedPipeServerStream CreateServerStream(string pipeName, bool messageMode)
+        public static NamedPipeServerStream CreateServerStream(string pipeName)
         {
-            if (messageMode && IsWindows)
+            if (IsWindows)
                 return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
-            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, IsWindows ? 1 : 2, PipeTransmissionMode.Byte);
+            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 2, PipeTransmissionMode.Byte);
         }
 
         /// <summary>

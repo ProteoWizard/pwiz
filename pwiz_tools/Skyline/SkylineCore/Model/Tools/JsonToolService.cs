@@ -130,13 +130,6 @@ namespace pwiz.Skyline.Model.Tools
 
         public string PipeName { get { return _pipeName; } }
 
-        /// <summary>
-        /// Whether, on Windows, the pipe is a message-mode pipe, which tools built for Skylines from before
-        /// the newline at the end of each message need. Off Windows the pipe always carries bytes. Set before
-        /// <see cref="Start"/>.
-        /// </summary>
-        public bool UseMessageMode { get; set; } = true;
-
         // ===== What the user interface tells the server =====
 
         /// <summary>The open document, or null when there is none (a start page).</summary>
@@ -661,13 +654,13 @@ namespace pwiz.Skyline.Model.Tools
         {
             try
             {
-                using var pipe = nextPipe ?? JsonPipeMessages.CreateServerStream(_pipeName, UseMessageMode);
+                using var pipe = nextPipe ?? JsonPipeMessages.CreateServerStream(_pipeName);
                 nextPipe = null;
                 pipe.WaitForConnection();
                 if (_stopping)
                     return;
                 if (!OperatingSystem.IsWindows())
-                    nextPipe = JsonPipeMessages.CreateServerStream(_pipeName, UseMessageMode);
+                    nextPipe = JsonPipeMessages.CreateServerStream(_pipeName);
 
                 // Handle requests on this connection until client disconnects
                 while (pipe.IsConnected && !_stopping)

@@ -151,7 +151,7 @@ internal sealed class MainWindow : Window
         statusBar.Children.Add(_status);
 
         var root = new DockPanel();
-        var menu = CreateMenu();
+        var menu = MainMenu = CreateMenu();
         DockPanel.SetDock(menu, PanelDock.Top);
         DockPanel.SetDock(toolbar, PanelDock.Top);
         DockPanel.SetDock(statusBar, PanelDock.Bottom);
@@ -167,11 +167,7 @@ internal sealed class MainWindow : Window
         // The JSON pipe external tools and the AI Connector talk to. Skyline names it, and the pipe of
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
         ProgramContext.MainToolServiceName ??= Guid.NewGuid().ToString();
-        // A byte-mode pipe on Windows too, so tools behave here exactly as they do on Linux and macOS.
-        _toolService = new AvaloniaJsonToolService(this, ProgramContext.MainToolServiceName)
-        {
-            UseMessageMode = false
-        };
+        _toolService = new AvaloniaJsonToolService(this, ProgramContext.MainToolServiceName);
         _toolService.Start();
         if (Settings.Default.EnableMcpAutoConnect)
             _toolService.WriteConnectionInfo();
@@ -183,6 +179,9 @@ internal sealed class MainWindow : Window
 
     /// <summary>The open document with the selection and replicate, or null; safe to read on any thread.</summary>
     public LiveReportState? State => _state;
+
+    /// <summary>The menu bar. UI thread only.</summary>
+    public Menu MainMenu { get; }
 
     /// <summary>The docked panels and the windows floating from this one. UI thread only.</summary>
     public IRootDock DockLayout => _dockLayout;

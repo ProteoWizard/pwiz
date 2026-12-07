@@ -215,6 +215,20 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return bytes;
     }
 
+    /// <summary>
+    /// Clicks an item of the main window's menu bar by its visible path. The click runs after this
+    /// returns; Avalonia Skyline opens no modal windows, so there is no dialog to report.
+    /// </summary>
+    public ActionResult ClickMainMenuItem(string menuPath)
+    {
+        OnUiThread(() =>
+        {
+            new MenuClicker(_mainWindow.MainMenu).Click(menuPath);
+            return true;
+        });
+        return new ActionResult { Completed = true };
+    }
+
     // UI thread only
     private GraphView FindGraph(string formId)
     {
@@ -268,7 +282,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public void SetUndoRedoPosition(int index) => throw NotSupported(nameof(SetUndoRedoPosition));
     public ControlInfo[] GetControls(string formId) => throw NotSupported(nameof(GetControls));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
-    public ActionResult ClickMainMenuItem(string menuPath) => throw NotSupported(nameof(ClickMainMenuItem));
     public ActionResult ClickFormButton(string formId, string button) => throw NotSupported(nameof(ClickFormButton));
     public ActionResult ClickControlMenuItem(string formId, string control, string menuPath) => throw NotSupported(nameof(ClickControlMenuItem));
     public ActionResult SetFormValue(string formId, string controlId, string value) => throw NotSupported(nameof(SetFormValue));
