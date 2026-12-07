@@ -66,12 +66,7 @@ internal sealed class PeakAreaReplicateView : GraphView
     {
         var plot = BeginPlot();
         int replicateCount = peakAreas.ReplicateNames.Count;
-        if (selectedReplicate >= 0 && selectedReplicate < replicateCount)
-        {
-            var shade = plot.Add.HorizontalSpan(selectedReplicate - 0.5, selectedReplicate + 0.5);
-            shade.FillStyle.Color = Colors.Gray.WithAlpha(0.25);
-            shade.LineStyle.Width = 0;
-        }
+        ShadeReplicate(plot, selectedReplicate, replicateCount);
 
         var series = peakAreas.Series;
         double barWidth = peakAreas.IsStacked || series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;

@@ -90,32 +90,21 @@ namespace pwiz.Skyline.Model.Results
             ReplicateNames = ImmutableList.ValueOf(measuredResults.Chromatograms.Select(chrom => chrom.Name));
             var normalizeOption = GetEffectiveNormalizeOption();
             YAxisTitle = GetYAxisTitle(normalizeOption);
-            if (selectedPath == null || selectedPath.Length < 2 || Document.FindNode(selectedPath) == null)
+            var selection = GraphSelection.Create(Document, selectedPath);
+            if (selection == null)
             {
                 Status = GraphStatus.NoSelection;
                 return;
             }
 
             var calculator = new NormalizedValueCalculator(Document);
-            var peptidePath = selectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
-            var peptide = (PeptideDocNode)Document.FindNode(peptidePath);
-            TransitionDocNode selectedTransition = null;
-            TransitionGroupDocNode precursor = null;
-            if (selectedPath.Length > (int)SrmDocument.Level.TransitionGroups)
-            {
-                precursor = (TransitionGroupDocNode)Document.FindNode(selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups));
-                if (selectedPath.Length > (int)SrmDocument.Level.Transitions)
-                    selectedTransition = (TransitionDocNode)Document.FindNode(selectedPath);
-            }
-            else if (peptide.TransitionGroupCount == 1)
-            {
-                precursor = peptide.TransitionGroups.First();
-            }
-
+            var peptide = selection.Peptide;
+            var precursor = selection.Precursor;
+            var selectedTransition = selection.SelectedTransition;
             var series = new List<ReplicateSeries>();
             if (precursor != null)
             {
-                var precursorPath = new IdentityPath(peptidePath, precursor.Id);
+                var precursorPath = selection.GetPrecursorPath(precursor);
                 var colors = ColorScheme.CurrentColorScheme.TransitionColors;
                 int iColor = 0;
                 foreach (var transition in precursor.Transitions)
@@ -144,7 +133,7 @@ namespace pwiz.Skyline.Model.Results
                         .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)
                                                    .Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
                     series.Add(new ReplicateSeries(GraphNodeStyle.GetTitle(group), color,
-                                                   new IdentityPath(peptidePath, group.Id), false, values));
+                                                   selection.GetPrecursorPath(group), false, values));
                 }
             }
             Series = ImmutableList.ValueOf(series);

@@ -89,6 +89,16 @@ internal abstract class GraphView : PlotView, ILiveReport
         return Plot;
     }
 
+    /// <summary>Shades the replicate chosen in the toolbar, when it is one of those shown.</summary>
+    protected static void ShadeReplicate(Plot plot, int replicateIndex, int replicateCount)
+    {
+        if (replicateIndex < 0 || replicateIndex >= replicateCount)
+            return;
+        var shade = plot.Add.HorizontalSpan(replicateIndex - 0.5, replicateIndex + 0.5);
+        shade.FillStyle.Color = Colors.Gray.WithAlpha(0.25);
+        shade.LineStyle.Width = 0;
+    }
+
     /// <summary>Labels the bottom axis with one name per whole number, standing on end.</summary>
     protected static void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
     {

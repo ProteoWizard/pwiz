@@ -90,27 +90,16 @@ namespace pwiz.Skyline.Model.Results
             }
             var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
             ReplicateName = chromatogramSet.Name;
-            if (selectedPath == null || selectedPath.Length < 2 || Document.FindNode(selectedPath) == null)
+            var selection = GraphSelection.Create(Document, selectedPath);
+            if (selection == null)
             {
                 Status = GraphStatus.NoSelection;
                 return;
             }
 
-            var peptidePath = selectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
-            var peptide = (PeptideDocNode)Document.FindNode(peptidePath);
-            TransitionDocNode selectedTransition = null;
-            TransitionGroupDocNode precursor = null;
-            if (selectedPath.Length > (int)SrmDocument.Level.TransitionGroups)
-            {
-                precursor = (TransitionGroupDocNode)Document.FindNode(selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups));
-                if (selectedPath.Length > (int)SrmDocument.Level.Transitions)
-                    selectedTransition = (TransitionDocNode)Document.FindNode(selectedPath);
-            }
-            else if (peptide.TransitionGroupCount == 1)
-            {
-                precursor = peptide.TransitionGroups.First();
-            }
-
+            var peptide = selection.Peptide;
+            var precursor = selection.Precursor;
+            var selectedTransition = selection.SelectedTransition;
             float tolerance = (float)Document.Settings.TransitionSettings.Instrument.MzMatchTolerance;
             var precursors = precursor != null ? new[] { precursor } : peptide.TransitionGroups.ToArray();
             var curves = new List<ChromatogramCurve>();
@@ -129,7 +118,7 @@ namespace pwiz.Skyline.Model.Results
                 var fileId = chromatogramSet.FindFile(groupInfo);
                 AddPeak(group.GetChromInfo(replicateIndex, fileId));
 
-                var groupPath = new IdentityPath(peptidePath, group.Id);
+                var groupPath = selection.GetPrecursorPath(group);
                 if (precursor != null)
                     curves.AddRange(GetTransitionCurves(group, groupPath, groupInfo, tolerance, selectedTransition));
                 else

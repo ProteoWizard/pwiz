@@ -244,6 +244,7 @@ internal sealed class MainWindow : Window
         view.Items.Add(collapseAll);
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
+        view.Items.Add(CreateRetentionTimesMenu());
         view.Items.Add(CreatePeakAreasMenu());
         // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
         view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
@@ -349,6 +350,16 @@ internal sealed class MainWindow : Window
         peakAreas.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:PeakAreaReplicate",
                                            "Peak Areas - Replicate Comparison", () => new PeakAreaReplicateView()));
         return peakAreas;
+    }
+
+    /// <summary>View > Retention Times, with the graphs ported so far.</summary>
+    private MenuItem CreateRetentionTimesMenu()
+    {
+        var retentionTimes = new MenuItem { Header = "_Retention Times" };
+        // The title makes the form id the one Skyline gives this graph: GraphSummary:Retention Times - Replicate Comparison
+        retentionTimes.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:RetentionTimeReplicate",
+                                                "Retention Times - Replicate Comparison", () => new RetentionTimeReplicateView()));
+        return retentionTimes;
     }
 
     private MenuItem LiveReportItem(string header, string id, string title, Func<ILiveReport> create)
