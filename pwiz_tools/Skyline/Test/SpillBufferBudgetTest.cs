@@ -120,10 +120,14 @@ namespace pwiz.SkylineTest
                 Assert.AreEqual(16, SpillBufferBudget.ImportProcesses);
                 // 5% of 16 GB is 819 MB, which spread over 16 processes leaves 51 MB, about 300 KB for each
                 // of 170 spill files, so 256 KB buffers, where a single process would get 1 MB
+                Assert.AreEqual(max / 4, SpillBufferBudget.ChooseBufferSize(170,
+                    SpillBufferBudget.GetBudgetBytes(availableMemory, 16, 1, 0)));
                 int childGranted = SpillBufferBudget.Reserve(170, availableMemory);
                 try
                 {
-                    Assert.AreEqual(max / 4, childGranted);
+                    // Less if imports earlier in this process still hold buffers
+                    Assert.AreEqual(SpillBufferBudget.ChooseBufferSize(170,
+                        SpillBufferBudget.GetBudgetBytes(availableMemory, 16, 1, reservedAtStart)), childGranted);
                 }
                 finally
                 {
