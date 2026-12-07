@@ -30,10 +30,11 @@ namespace pwiz.SkylineAvalonia;
 /// </summary>
 internal sealed class TargetNode : INotifyPropertyChanged
 {
+    private const string EXPANDED_GLYPH = "\x25BE";
+    private const string COLLAPSED_GLYPH = "\x25B8";
+
     private IReadOnlyList<TargetNode>? _children;
     private bool _isExpanded;
-    // Set by Expand All, so the children are expanded when they are made, not all made at once
-    private bool _expandNewChildren;
 
     private TargetNode(IdentityPath parentPath, DocNode docNode, string text, Bitmap? icon)
     {
@@ -49,26 +50,17 @@ internal sealed class TargetNode : INotifyPropertyChanged
     public string Text { get; }
     public Bitmap? Icon { get; }
 
-    public IReadOnlyList<TargetNode> Children
-    {
-        get
-        {
-            if (_children == null)
-            {
-                _children = CreateChildren();
-                if (_expandNewChildren)
-                {
-                    foreach (var child in _children)
-                        child.SetExpandedAll(true);
-                }
-            }
-            return _children;
-        }
-    }
+    /// <summary>How far down the tree the node is, zero for a protein or molecule list.</summary>
+    public int Depth => Path.Length - 1;
+
+    public bool HasChildren => DocNode is DocNodeParent parent && parent.Children.Count > 0;
+
+    public IReadOnlyList<TargetNode> Children => _children ??= CreateChildren();
 
     /// <summary>
     /// Whether the node shows its children. The node keeps it, not its row in the tree, since the
-    /// tree makes rows only for the nodes in view and reuses them as it scrolls.
+    /// tree makes rows only for the nodes in view and reuses them as it scrolls. Change it through
+    /// <see cref="TargetTree.SetExpanded"/>, which also shows or hides the rows.
     /// </summary>
     public bool IsExpanded
     {
@@ -79,24 +71,27 @@ internal sealed class TargetNode : INotifyPropertyChanged
                 return;
             _isExpanded = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ExpanderGlyph)));
         }
     }
+
+    /// <summary>The triangle before the node that shows whether it is expanded, none for a leaf.</summary>
+    public string ExpanderGlyph => !HasChildren ? string.Empty : IsExpanded ? EXPANDED_GLYPH : COLLAPSED_GLYPH;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Expands or collapses the node and every node under it. Nodes not yet made are expanded as the
-    /// tree makes them, when they come into view, so a large document expands at once.
+    /// Expands or collapses the node and every node under it, making the nodes to expand them.
     /// </summary>
     public void SetExpandedAll(bool expanded)
     {
-        _expandNewChildren = expanded;
-        if (_children != null)
-        {
-            foreach (var child in _children)
-                child.SetExpandedAll(expanded);
-        }
+        if (!HasChildren)
+            return;
         IsExpanded = expanded;
+        if (!expanded && _children == null)
+            return;
+        foreach (var child in Children)
+            child.SetExpandedAll(expanded);
     }
 
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)

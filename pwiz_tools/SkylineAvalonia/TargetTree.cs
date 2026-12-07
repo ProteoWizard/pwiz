@@ -1,0 +1,243 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using Avalonia;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using pwiz.Skyline.Model;
+
+namespace pwiz.SkylineAvalonia;
+
+/// <summary>
+/// The Targets tree, drawn as a list of the rows that show, each indented by its depth with an
+/// expander before it. A list makes rows only for what is in view however many nodes are expanded,
+/// where a TreeView lays out every row of an expanded node, which takes seconds for thousands.
+/// </summary>
+internal sealed class TargetTree : UserControl
+{
+    private const double INDENT = 16;
+
+    private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple };
+    private readonly AvaloniaList<TargetNode> _rows = new();
+    private IReadOnlyList<TargetNode> _roots = Array.Empty<TargetNode>();
+
+    public TargetTree()
+    {
+        _list.ItemsSource = _rows;
+        _list.ItemTemplate = new FuncDataTemplate<TargetNode>((node, _) => CreateRowView(node), true);
+        _list.SelectionChanged += (_, _) => SelectionChanged?.Invoke(this, EventArgs.Empty);
+        _list.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _list.DoubleTapped += (_, e) =>
+        {
+            if ((e.Source as Control)?.DataContext is TargetNode node)
+                SetExpanded(node, !node.IsExpanded);
+        };
+        Content = _list;
+    }
+
+    public event EventHandler? SelectionChanged;
+
+    /// <summary>The nodes at the top of the tree, all collapsed when set.</summary>
+    public IReadOnlyList<TargetNode> Roots
+    {
+        get => _roots;
+        set
+        {
+            _roots = value;
+            _rows.Clear();
+            _rows.AddRange(value);
+        }
+    }
+
+    /// <summary>The node the properties show: the one selected first.</summary>
+    public TargetNode? SelectedNode => _list.SelectedItem as TargetNode;
+
+    public IReadOnlyList<TargetNode> SelectedNodes => _list.SelectedItems?.OfType<TargetNode>().ToList()
+                                                       ?? (IReadOnlyList<TargetNode>)Array.Empty<TargetNode>();
+
+    /// <summary>Selects these nodes, which must show, and scrolls to the first.</summary>
+    public void Select(IReadOnlyList<TargetNode> nodes)
+    {
+        var selected = _list.SelectedItems;
+        if (selected == null)
+            return;
+        selected.Clear();
+        foreach (var node in nodes)
+            selected.Add(node);
+        if (nodes.Count > 0)
+            _list.ScrollIntoView(nodes[0]);
+    }
+
+    /// <summary>
+    /// The node at this path, expanding those above it so it shows, as Skyline does when something
+    /// selects a node; null when the document has no such node.
+    /// </summary>
+    public TargetNode? Reveal(IdentityPath path)
+    {
+        IReadOnlyList<TargetNode> level = _roots;
+        TargetNode? node = null;
+        for (int depth = 0; depth < path.Length; depth++)
+        {
+            if (node != null)
+                SetExpanded(node, true);
+            var pathTo = path.GetPathTo(depth);
+            node = level.FirstOrDefault(n => Equals(n.Path, pathTo));
+            if (node == null)
+                return null;
+            level = node.Children;
+        }
+        return node;
+    }
+
+    /// <summary>Shows or hides a node's children, keeping the expanded state of those under it.</summary>
+    public void SetExpanded(TargetNode node, bool expanded)
+    {
+        if (!node.HasChildren || node.IsExpanded == expanded)
+            return;
+        int index = _rows.IndexOf(node);
+        if (expanded)
+        {
+            node.IsExpanded = true;
+            if (index >= 0)
+                _rows.InsertRange(index + 1, VisibleDescendants(node));
+        }
+        else
+        {
+            if (index >= 0)
+                _rows.RemoveRange(index + 1, CountVisibleDescendants(index));
+            node.IsExpanded = false;
+        }
+    }
+
+    /// <summary>Expands or collapses every node, keeping the selection.</summary>
+    public void SetExpandedAll(bool expanded)
+    {
+        var selected = SelectedNodes;
+        foreach (var root in _roots)
+            root.SetExpandedAll(expanded);
+        var rows = new List<TargetNode>();
+        foreach (var root in _roots)
+        {
+            rows.Add(root);
+            rows.AddRange(VisibleDescendants(root));
+        }
+        _rows.Clear();
+        _rows.AddRange(rows);
+        // Collapsing hides selected nodes under the top level; select what still shows
+        Select(selected.Where(node => expanded || node.Depth == 0).ToList());
+    }
+
+    private static List<TargetNode> VisibleDescendants(TargetNode node)
+    {
+        var rows = new List<TargetNode>();
+        AddVisibleDescendants(node, rows);
+        return rows;
+    }
+
+    private static void AddVisibleDescendants(TargetNode node, List<TargetNode> rows)
+    {
+        if (!node.IsExpanded)
+            return;
+        foreach (var child in node.Children)
+        {
+            rows.Add(child);
+            AddVisibleDescendants(child, rows);
+        }
+    }
+
+    // The rows after this one that are under it, all deeper than it
+    private int CountVisibleDescendants(int index)
+    {
+        int depth = _rows[index].Depth;
+        int end = index + 1;
+        while (end < _rows.Count && _rows[end].Depth > depth)
+            end++;
+        return end - index - 1;
+    }
+
+    // Right expands, or moves to the first child; Left collapses, or moves to the parent
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || SelectedNode is not { } node)
+            return;
+        if (e.Key == Key.Right)
+        {
+            if (node.HasChildren && !node.IsExpanded)
+                SetExpanded(node, true);
+            else if (node.IsExpanded && node.Children.Count > 0)
+                Select(new[] { node.Children[0] });
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Left)
+        {
+            if (node.IsExpanded)
+                SetExpanded(node, false);
+            else if (node.Depth > 0)
+            {
+                int index = _rows.IndexOf(node);
+                while (index > 0 && _rows[index].Depth >= node.Depth)
+                    index--;
+                Select(new[] { _rows[index] });
+            }
+            e.Handled = true;
+        }
+    }
+
+    // A row: the indent, the expander, the icon and the text. Rows are reused as the list scrolls,
+    // so everything that differs between nodes is bound to the row's node.
+    private Control CreateRowView(TargetNode _)
+    {
+        var expander = new TextBlock
+        {
+            Width = INDENT,
+            TextAlignment = Avalonia.Media.TextAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Avalonia.Media.Brushes.Transparent,
+            [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.ExpanderGlyph)),
+        };
+        expander.PointerPressed += (sender, e) =>
+        {
+            if ((sender as Control)?.DataContext is TargetNode node)
+            {
+                SetExpanded(node, !node.IsExpanded);
+                e.Handled = true;
+            }
+        };
+        var expanderSlot = new Panel { Width = INDENT, Children = { expander } };
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            [!MarginProperty] = new Binding(nameof(TargetNode.Depth))
+            {
+                Converter = new Avalonia.Data.Converters.FuncValueConverter<int, Thickness>(depth => new Thickness(depth * INDENT, 0, 0, 0)),
+            },
+        };
+        panel.Children.Add(expanderSlot);
+        panel.Children.Add(new Image { Width = 16, Height = 16, [!Image.SourceProperty] = new Binding(nameof(TargetNode.Icon)) });
+        panel.Children.Add(new TextBlock { VerticalAlignment = VerticalAlignment.Center, [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)) });
+        return panel;
+    }
+}

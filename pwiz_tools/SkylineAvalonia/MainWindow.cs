@@ -56,7 +56,7 @@ internal sealed class MainWindow : Window
 {
     private const string AppName = "Skyline";
 
-    private readonly TreeView _tree = new() { SelectionMode = SelectionMode.Multiple };
+    private readonly TargetTree _tree = new();
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
@@ -83,18 +83,11 @@ internal sealed class MainWindow : Window
         Height = 900;
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SkylineAvalonia/Resources/Skyline_Release.ico")));
 
-        _tree.ItemTemplate = new FuncTreeDataTemplate<TargetNode>(CreateNodeView, node => node.Children);
-        // A document of thousands of proteins would otherwise make a row for each, which takes seconds
-        _tree.ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel());
-        _tree.Styles.Add(new Style(x => x.OfType<TreeViewItem>())
-        {
-            Setters = { new Setter(TreeViewItem.IsExpandedProperty, new Binding(nameof(TargetNode.IsExpanded)) { Mode = BindingMode.TwoWay }) },
-        });
         _tree.SelectionChanged += (_, _) =>
         {
-            ShowProperties(_tree.SelectedItem as TargetNode);
+            ShowProperties(_tree.SelectedNode);
             if (_state != null)
-                SetState(_state with { Selection = _tree.SelectedItems.OfType<TargetNode>().Select(node => node.Path).ToList() });
+                SetState(_state with { Selection = _tree.SelectedNodes.Select(node => node.Path).ToList() });
         };
         _replicates.SelectionChanged += (_, _) =>
         {
@@ -195,17 +188,13 @@ internal sealed class MainWindow : Window
     public IRootDock DockLayout => _dockLayout;
 
     /// <summary>The text of the selected node in the Targets tree. UI thread only.</summary>
-    public string? SelectedNodeText => (_tree.SelectedItem as TargetNode)?.Text;
+    public string? SelectedNodeText => _tree.SelectedNode?.Text;
 
     /// <summary>Selects these nodes of the Targets tree, the first as the one the properties show. UI thread only.</summary>
     public void Select(IReadOnlyList<IdentityPath> paths)
     {
-        var nodes = paths.Select(RevealNode).OfType<TargetNode>().ToList();
-        _tree.SelectedItems.Clear();
-        foreach (var node in nodes)
-            _tree.SelectedItems.Add(node);
-        if (nodes.Count > 0)
-            _tree.ScrollIntoView(nodes[0]);
+        var nodes = paths.Select(_tree.Reveal).OfType<TargetNode>().ToList();
+        _tree.Select(nodes);
         if (_state != null)
             SetState(_state with { Selection = nodes.Select(node => node.Path).ToList() });
     }
@@ -214,25 +203,6 @@ internal sealed class MainWindow : Window
     public void SelectReplicate(int index)
     {
         _replicates.SelectedIndex = index;
-    }
-
-    // The node of the tree at this path, creating the nodes on the way down as the tree would, and
-    // expanding those above it so it shows, as Skyline does when something selects a node
-    private TargetNode? RevealNode(IdentityPath path)
-    {
-        IReadOnlyList<TargetNode>? level = _tree.ItemsSource as IReadOnlyList<TargetNode>;
-        TargetNode? node = null;
-        for (int depth = 0; depth < path.Length && level != null; depth++)
-        {
-            var pathTo = path.GetPathTo(depth);
-            if (node != null)
-                node.IsExpanded = true;
-            node = level.FirstOrDefault(n => Equals(n.Path, pathTo));
-            if (node == null)
-                return null;
-            level = node.Children;
-        }
-        return node;
     }
 
     private Menu CreateMenu()
@@ -248,9 +218,9 @@ internal sealed class MainWindow : Window
         file.Items.Add(exit);
 
         var expandAll = new MenuItem { Header = "_Expand All" };
-        expandAll.Click += (_, _) => SetExpanded(true);
+        expandAll.Click += (_, _) => _tree.SetExpandedAll(true);
         var collapseAll = new MenuItem { Header = "_Collapse All" };
-        collapseAll.Click += (_, _) => SetExpanded(false);
+        collapseAll.Click += (_, _) => _tree.SetExpandedAll(false);
         var view = new MenuItem { Header = "_View" };
         view.Items.Add(expandAll);
         view.Items.Add(collapseAll);
@@ -467,22 +437,6 @@ internal sealed class MainWindow : Window
             view.Update(state);
     }
 
-    private static Control CreateNodeView(TargetNode node, INameScope _)
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        if (node.Icon != null)
-            panel.Children.Add(new Image { Source = node.Icon, Width = 16, Height = 16 });
-        panel.Children.Add(new TextBlock { Text = node.Text, VerticalAlignment = VerticalAlignment.Center });
-        return panel;
-    }
-
-    private void SetExpanded(bool expanded)
-    {
-        if (_tree.ItemsSource is not IReadOnlyList<TargetNode> nodes)
-            return;
-        foreach (var node in nodes)
-            node.SetExpandedAll(expanded);
-    }
 
     private async Task OpenWithDialogAsync()
     {
@@ -520,7 +474,7 @@ internal sealed class MainWindow : Window
         _documentContainer?.Dispose();
         _documentContainer = container;
         Title = AppName + " - " + Path.GetFileName(path);
-        _tree.ItemsSource = nodes;
+        _tree.Roots = nodes;
         ShowSummary(document, path);
         ShowProperties(null);
         UpdateDocumentMenus(document);
