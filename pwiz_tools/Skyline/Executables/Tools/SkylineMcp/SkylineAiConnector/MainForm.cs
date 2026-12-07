@@ -52,6 +52,7 @@ namespace SkylineAiConnector
 
         private int _skylineProcessId;
         private RemoteClient _remoteClient;
+        private bool _mcpConnected; // Skyline supports AI connections and has started one
         private Timer _skylineMonitorTimer;
 
         public MainForm(string[] args)
@@ -82,6 +83,10 @@ namespace SkylineAiConnector
 
         private void ConnectToSkyline(string[] args)
         {
+            // Nothing below the status line applies until Skyline has started its MCP connection:
+            // not at all for a Skyline that is too old or cannot be reached.
+            checkAutoConnect.Enabled = false;
+
             if (args.Length == 0 || string.IsNullOrEmpty(args[0]))
             {
                 labelStatus.Text = "No Skyline connection argument provided.";
@@ -134,6 +139,8 @@ namespace SkylineAiConnector
                 return;
             }
 
+            _mcpConnected = true;
+            checkAutoConnect.Enabled = true;
             _autoConnectEnabled = ParseAutoConnect(mcpResult);
             _suppressCheckEvents = true;
             checkAutoConnect.Checked = _autoConnectEnabled;
@@ -252,7 +259,7 @@ namespace SkylineAiConnector
 
         private void UpdateDocumentPath()
         {
-            if (_remoteClient == null)
+            if (!_mcpConnected)
                 return;
 
             try
@@ -541,7 +548,7 @@ namespace SkylineAiConnector
 
         private void checkAutoConnect_CheckedChanged(object sender, EventArgs e)
         {
-            if (_suppressCheckEvents || _remoteClient == null)
+            if (_suppressCheckEvents || !_mcpConnected)
                 return;
             try
             {
