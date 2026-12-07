@@ -40,7 +40,10 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly,
          Settings.Default.AreaLogScale, GroupingKey(), Settings.Default.ShowLibraryPeakArea,
-         Settings.Default.PeakAreaDotpDisplay, Settings.Default.PeakAreaDotpCutoffShow, Settings.Default.ShowTransitionGraphs);
+         Settings.Default.PeakAreaDotpDisplay, Settings.Default.PeakAreaDotpCutoffShow, Settings.Default.ShowTransitionGraphs,
+         Settings.Default.ShowPeakAreaLegend);
+
+    protected override bool ShowsLegend => Settings.Default.ShowPeakAreaLegend;
 
     protected override void Offer(LiveReportState state)
     {
@@ -85,6 +88,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         AddReplicateOptions(options, _document, true);
         AddExpectationOptions(options);
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
+        options.Add(OptionItem("Legend", Settings.Default.ShowPeakAreaLegend, value => Settings.Default.ShowPeakAreaLegend = value));
     }
 
     /// <summary>

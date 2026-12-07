@@ -54,7 +54,8 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         GroupingKey(), Settings.Default.RTPeptideValue, Settings.Default.ShowTransitionGraphs);
+         GroupingKey(), Settings.Default.RTPeptideValue, Settings.Default.ShowTransitionGraphs,
+         Settings.Default.ShowRetentionTimesLegend);
 
     protected override void Offer(LiveReportState state)
     {
@@ -123,7 +124,10 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
         foreach (var oneSeries in series)
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
-        plot.ShowLegend(Alignment.UpperRight);
+        if (Settings.Default.ShowRetentionTimesLegend)
+            plot.ShowLegend(Alignment.UpperRight);
+        else
+            plot.HideLegend();
 
         SetReplicateTicks(plot, _replicateNames, grouping);
         plot.YLabel("Retention Time");
@@ -177,7 +181,10 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 errors.Color = Colors.Black;
             }
         }
-        plot.ShowLegend(Alignment.UpperRight);
+        if (Settings.Default.ShowRetentionTimesLegend)
+            plot.ShowLegend(Alignment.UpperRight);
+        else
+            plot.HideLegend();
         SetReplicateTicks(plot, _replicateNames, grouping);
         plot.YLabel(_valueTitle);
         // Widths and variations start at zero, which the fit to the lines includes with a line there,
@@ -259,6 +266,8 @@ internal sealed class RetentionTimeReplicateView : GraphView
         options.Add(TransitionsMenu(_document));
         // The variation of a single value, not of the whole peak
         AddReplicateOptions(options, _document, Value != RTPeptideValue.All);
+        options.Add(OptionItem("Legend", Settings.Default.ShowRetentionTimesLegend,
+            value => Settings.Default.ShowRetentionTimesLegend = value));
     }
 
     private MenuItem ValueItem(string header, RTPeptideValue value) =>

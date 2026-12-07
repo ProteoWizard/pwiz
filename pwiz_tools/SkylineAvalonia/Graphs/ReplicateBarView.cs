@@ -38,6 +38,9 @@ internal abstract class ReplicateBarView : GraphView
     private const double BAR_GROUP_WIDTH = 0.8;
     // The persisted names of the WinForms DotProductDisplayOption values offered
     protected const string DOTP_NONE = "none";
+    /// <summary>Whether the graph shows its legend, as the graph's Legend option chooses.</summary>
+    protected virtual bool ShowsLegend => true;
+
     protected const string DOTP_LABEL = "label";
     protected const string DOTP_LINE = "line";
 
@@ -156,7 +159,10 @@ internal abstract class ReplicateBarView : GraphView
                                     Settings.Default.PeakAreaDotpDisplay == DOTP_LABEL;
         if (showDotProductLabels)
             plot.Add.Plottable(DotProductLabels(bars, dotProducts!, expectation!.DotProductLabel));
-        plot.ShowLegend(Alignment.UpperRight);
+        if (ShowsLegend)
+            plot.ShowLegend(Alignment.UpperRight);
+        else
+            plot.HideLegend();
 
         SetReplicateTicks(plot, replicateNames, grouping, leading);
         plot.YLabel(yAxisTitle);
