@@ -51,7 +51,7 @@ namespace pwiz.Common.Database.NHibernate
             var configuration = new Configuration()
                 //.SetProperty("show_sql", "true")
                 //.SetProperty("generate_statistics", "true")
-                .SetProperty(@"dialect", typeof(global::NHibernate.Dialect.SQLiteDialect).AssemblyQualifiedName)
+                .SetProperty(@"dialect", typeof(SQLiteDialect).AssemblyQualifiedName)
                 .SetProperty(@"connection.connection_string", SQLiteConnectionStringBuilderFromFilePath(path).ToString())
                 .SetProperty(@"connection.driver_class", typeof(SqliteDriver).AssemblyQualifiedName)
                 .SetProperty(@"connection.provider", typeof(global::NHibernate.Connection.DriverConnectionProvider).AssemblyQualifiedName)

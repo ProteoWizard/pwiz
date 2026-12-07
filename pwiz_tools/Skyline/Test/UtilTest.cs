@@ -309,7 +309,11 @@ namespace pwiz.SkylineTest
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("<path with illegal chars>", true)); // Not L10N
 
             // Test DirectoryNotFoundException.
-            var missingFolderFile = Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
+            // The Temp path, which Wine deletes from without an error, is only for other systems,
+            // where c:\ is not a rooted path
+            var missingFolderFile = OperatingSystem.IsWindows()
+                ? @"c:\blah-blah-blah\blah.txt"
+                : Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(missingFolderFile));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(missingFolderFile, true));
 
