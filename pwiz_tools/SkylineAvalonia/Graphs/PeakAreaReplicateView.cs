@@ -38,7 +38,8 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly);
+         Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly,
+         Settings.Default.AreaLogScale);
 
     protected override void Offer(LiveReportState state)
     {
@@ -58,8 +59,11 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
                 ShowMessage("Select a peptide in the Targets tree to see its peak areas.");
                 return;
         }
+        // Ratios and normalized areas may be log scaled, but not percentages of a maximum or total
+        bool logScale = Settings.Default.AreaLogScale &&
+                        Settings.Default.AreaNormalizeOption.Constrain(state.Document.Settings).AllowLogScale;
         DrawBars(_peakAreas.ReplicateNames, _peakAreas.Series, _peakAreas.IsStacked, _peakAreas.YAxisTitle,
-                 state.ReplicateIndex);
+                 state.ReplicateIndex, logScale);
     }
 
     /// <summary>Normalized To, with the choices Skyline offers for the document.</summary>
@@ -78,6 +82,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         normalizedTo.Items.Add(new Separator());
         normalizedTo.Items.Add(NormalizeItem(NormalizeOption.NONE, current));
         options.Add(normalizedTo);
+        options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
 
     private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>

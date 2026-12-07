@@ -19,8 +19,10 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColors = Avalonia.Media.Colors;
@@ -94,25 +96,40 @@ internal abstract class PeptideBarView : PeptideComparisonView
 {
     protected abstract IReadOnlyList<double?> GetValues(PeptideSeries series);
 
+    /// <summary>Whether the values are drawn on a log axis.</summary>
+    protected virtual bool LogScale => false;
+
     protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
     {
         var values = GetValues(series);
+        bool logScale = LogScale;
+        // Every series' bars start at the same place, below the smallest value of any
+        double logBase = logScale && Comparison != null ? LogBase(Comparison.Series.SelectMany(GetValues)) : 0;
         var bars = new List<Bar>();
         for (int i = 0; i < positions.Count; i++)
         {
             double? value = values[i];
-            if (!value.HasValue)
+            if (!value.HasValue || logScale && value.Value <= 0)
                 continue;
             bars.Add(new Bar
             {
                 Position = positions[i],
-                Value = value.Value,
+                ValueBase = logBase,
+                Value = logScale ? Math.Log10(value.Value) : value.Value,
                 Size = barWidth,
                 FillColor = Color.FromColor(series.Color),
                 LineWidth = 0,
             });
         }
         plot.Add.Plottable(new BarsPlot(bars));
+    }
+
+    protected override void FinishValueAxis(Plot plot)
+    {
+        if (LogScale)
+            SetLogValueAxis(plot, YAxisTitle);
+        else
+            base.FinishValueAxis(plot);
     }
 
     protected override void WriteData(TextWriter writer)
@@ -134,6 +151,15 @@ internal sealed class PeakAreaPeptideView : PeptideBarView
     protected override string YAxisTitle => "Peak Area";
 
     protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.Areas;
+
+    protected override bool LogScale => Settings.Default.AreaLogScale;
+
+    protected override object OfferKey(LiveReportState state) => (base.OfferKey(state), Settings.Default.AreaLogScale);
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
+    }
 }
 
 /// <summary>

@@ -39,16 +39,20 @@ internal abstract class ReplicateBarView : GraphView
 
     /// <summary>
     /// Draws the bars. Values that may be negative, such as errors, need room below zero;
-    /// all others start the value axis at zero.
+    /// all others start the value axis at zero. On a log scale the bars stand side by side,
+    /// since stacked logs mean nothing.
     /// </summary>
     protected void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
-                            bool isStacked, string yAxisTitle, int selectedReplicate)
+                            bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false)
     {
         _replicateNames = replicateNames;
         _series = series;
         var plot = BeginPlot();
         int replicateCount = replicateNames.Count;
         ShadePosition(plot, selectedReplicate, replicateCount);
+        if (logScale)
+            isStacked = false;
+        double logBase = logScale ? LogBase(series.SelectMany(s => s.Values)) : 0;
 
         double barWidth = isStacked || series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
         var bars = new List<Bar>();
@@ -59,18 +63,18 @@ internal abstract class ReplicateBarView : GraphView
             for (int iSeries = 0; iSeries < series.Count; iSeries++)
             {
                 double? value = series[iSeries].Values[iReplicate];
-                if (!value.HasValue)
+                if (!value.HasValue || logScale && value.Value <= 0)
                     continue;
                 anyNegative |= value.Value < 0;
                 double position = isStacked
                     ? iReplicate
                     : iReplicate - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth;
-                double valueBase = isStacked ? stackBase : 0;
+                double valueBase = isStacked ? stackBase : logBase;
                 bars.Add(new Bar
                 {
                     Position = position,
                     ValueBase = valueBase,
-                    Value = valueBase + value.Value,
+                    Value = logScale ? Math.Log10(value.Value) : valueBase + value.Value,
                     Size = barWidth,
                     FillColor = Color.FromColor(series[iSeries].Color),
                     LineWidth = 0,
@@ -87,7 +91,9 @@ internal abstract class ReplicateBarView : GraphView
 
         SetReplicateTicks(plot, replicateNames);
         plot.YLabel(yAxisTitle);
-        if (anyNegative)
+        if (logScale)
+            SetLogValueAxis(plot, yAxisTitle);
+        else if (anyNegative)
             plot.Add.HorizontalLine(0, 1, Colors.Black);
         else
             plot.Axes.Margins(bottom: 0);

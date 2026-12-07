@@ -185,6 +185,37 @@ internal abstract class GraphView : PlotView, ILiveReport
         shade.LineStyle.Width = 0;
     }
 
+    /// <summary>
+    /// Where bars of these values start on a log axis: the power of ten at or below the smallest
+    /// positive value, as a log. A log axis has no zero, and values of zero or less are not drawn.
+    /// </summary>
+    protected static double LogBase(IEnumerable<double?> values)
+    {
+        double min = double.MaxValue;
+        foreach (var value in values)
+        {
+            if (value > 0 && value.Value < min)
+                min = value.Value;
+        }
+        return min == double.MaxValue ? 0 : Math.Floor(Math.Log10(min));
+    }
+
+    /// <summary>
+    /// Labels the value axis for values drawn as their logs: a tick at each power of ten, labelled
+    /// with the value, and minor ticks spaced as on log paper.
+    /// </summary>
+    protected static void SetLogValueAxis(Plot plot, string title)
+    {
+        plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic
+        {
+            MinorTickGenerator = new ScottPlot.TickGenerators.LogMinorTickGenerator(),
+            IntegerTicksOnly = true,
+            LabelFormatter = log => Math.Pow(10, log).ToString("0E0", System.Globalization.CultureInfo.CurrentCulture),
+        };
+        plot.YLabel("Log " + title);
+        plot.Axes.Margins(bottom: 0);
+    }
+
     /// <summary>Labels the bottom axis with one replicate name per whole number, standing on end.</summary>
     protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
     {

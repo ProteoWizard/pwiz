@@ -380,7 +380,11 @@ public class PlotView : Panel
         double low = bars.Min(bar => Math.Min(bar.ValueBase, bar.Value));
         double high = bars.Max(bar => Math.Max(bar.ValueBase, bar.Value));
         double room = high > low ? (high - low) * (Y_HEADROOM - 1) : Math.Max(Math.Abs(high), 1) * (Y_HEADROOM - 1);
-        return (low == 0 ? 0 : low - room, high + room);
+        // Bars that all stand up from one base, as from zero or the floor of a log axis, need no
+        // room below them; bars that hang down or float, as retention time ranges do, need it
+        double firstBase = bars[0].ValueBase;
+        bool standOnOneBase = bars.All(bar => bar.ValueBase == firstBase && bar.Value >= bar.ValueBase);
+        return (low == 0 || standOnOneBase ? low : low - room, high + room);
     }
 
     #region Gestures
