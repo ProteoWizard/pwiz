@@ -24,9 +24,7 @@ using System.Collections.Generic;
 using System.Linq;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Attributes;
-using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Model.AuditLog.Databinding;
-using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Util.Extensions;
@@ -36,7 +34,7 @@ using TopicInfo = pwiz.Skyline.Model.Databinding.ColumnResolver.TopicInfo;
 using UnresolvedColumn = pwiz.Skyline.Model.Databinding.ColumnResolver.UnresolvedColumn;
 using UnresolvedColumnsException = pwiz.Skyline.Model.Databinding.ColumnResolver.UnresolvedColumnsException;
 
-namespace pwiz.Skyline.ToolsUI
+namespace pwiz.Skyline.Model.Databinding
 {
     /// <summary>
     /// Resolves <see cref="ReportDefinition"/> objects (from the MCP/JSON tool API) into
@@ -491,7 +489,7 @@ namespace pwiz.Skyline.ToolsUI
                         SublistPaths.GetReplicateSublist(result.RowSourceType));
 
                 if (definition.PivotIsotopeLabel == true)
-                    viewSpec = PivotReplicateAndIsotopeLabelWidget.PivotIsotopeLabel(viewSpec, true);
+                    viewSpec = IsotopeLabelPivot.PivotIsotopeLabel(viewSpec, true);
 
                 return viewSpec;
             }

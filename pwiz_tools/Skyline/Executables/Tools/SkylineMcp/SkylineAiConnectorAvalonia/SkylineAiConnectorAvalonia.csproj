@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The AI Connector window in Avalonia, for Skylines that read tool-inf/tool.json, on Windows,
+       macOS and Linux. It is the exe in the tool ZIP's net10\ folder, so it keeps the assembly name of
+       the .NET Framework connector at the ZIP root, which older Skylines launch. Everything but the
+       window is the same source as that connector. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SkylineAiConnector</RootNamespace>
+    <AssemblyName>SkylineAiConnector</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <ApplicationIcon>..\SkylineAiConnector\SkylineAiConnector.ico</ApplicationIcon>
+    <IsPackable>false</IsPackable>
+    <!-- Version attributes only, from SetConnectorVersion below -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <NoWarn>$(NoWarn);NU1605;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SkylineAiConnector\ChatAppRegistry.cs" Link="ChatAppRegistry.cs" />
+    <Compile Include="..\SkylineAiConnector\ConnectionInfo.cs" Link="ConnectionInfo.cs" />
+    <Compile Include="..\SkylineAiConnector\ConnectorSession.cs" Link="ConnectorSession.cs" />
+    <Compile Include="..\SkylineAiConnector\McpServerDeployer.cs" Link="McpServerDeployer.cs" />
+    <AvaloniaResource Include="..\SkylineAiConnector\SkylineAiConnector.ico" Link="SkylineAiConnector.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
+  </ItemGroup>
+
+  <Import Project="..\..\..\..\SkylineVersion.targets" />
+
+  <Target Name="SetConnectorVersion"
+          DependsOnTargets="ComputeSkylineVersion"
+          BeforeTargets="GetAssemblyVersion">
+    <PropertyGroup>
+      <Version>$(SkylineNumericVersion)</Version>
+      <FileVersion>$(SkylineNumericVersion)</FileVersion>
+      <InformationalVersion>$(SkylineInformationalVersion)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+</Project>

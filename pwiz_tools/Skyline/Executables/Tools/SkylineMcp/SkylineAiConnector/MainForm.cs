@@ -18,27 +18,16 @@
  * limitations under the License.
  */
 using System;
-using System.Diagnostics;
 using System.Drawing;
-using System.IO;
-using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
 using SkylineTool;
 using Timer = System.Windows.Forms.Timer;
-using Version = SkylineTool.Version;
 
 namespace SkylineAiConnector
 {
     public partial class MainForm : Form
     {
-        /// <summary>
-        /// The oldest Skyline the connector supports: the first Skyline-daily with the JSON-RPC
-        /// IJsonToolService. Every MCP tool works with it unless the tool declares a newer method
-        /// with [RequiresJsonToolServiceMethod].
-        /// </summary>
-        public static readonly System.Version MIN_SKYLINE_VERSION = new System.Version(26, 1, 1, 83);
-
         private bool _setupExpanded;
         // Suppress CheckedChanged events while probing initial state
         private bool _suppressCheckEvents;
@@ -48,10 +37,7 @@ namespace SkylineAiConnector
         private readonly string _setupButtonExpandText;
         private readonly int _groupHeight;
 
-        private bool _autoConnectEnabled;
-
-        private int _skylineProcessId;
-        private RemoteClient _remoteClient;
+        private ConnectorSession _session;
         private Timer _skylineMonitorTimer;
 
         public MainForm(string[] args)
@@ -66,10 +52,6 @@ namespace SkylineAiConnector
 
             ShowHideSetupPane();
 
-            // The $(SkylineConnection) arg is the legacy ToolService pipe name (a GUID).
-            // Launching this tool triggers StartToolService() in Skyline, which creates
-            // the JsonToolServer pipe. The JSON pipe name is derived from the same GUID.
-            // We write the connection file to advertise this Skyline instance to MCP clients.
             try
             {
                 ConnectToSkyline(args);
@@ -88,45 +70,11 @@ namespace SkylineAiConnector
                 return;
             }
 
-            string legacyPipeName = args[0];
-
-            // Query Skyline version and process ID via the legacy ToolService pipe
-            Version version;
-            int processId;
+            var session = new ConnectorSession(args[0]);
+            ConnectorSession.ConnectResult result;
             try
             {
-                _remoteClient = new RemoteClient(legacyPipeName);
-                version = (Version)_remoteClient.RemoteCallName("GetVersion", []);
-                processId = (int)_remoteClient.RemoteCallName("GetProcessId", []);
-            }
-            catch
-            {
-                labelStatus.Text = "Could not connect to Skyline.";
-                return;
-            }
-
-            if (new System.Version(version.Major, version.Minor, version.Build, version.Revision) < MIN_SKYLINE_VERSION)
-            {
-                labelStatus.Text = string.Format("Skyline {0}.{1}.{2}.{3:000} does not support AI connections.",
-                    version.Major, version.Minor, version.Build, version.Revision);
-                labelVersion.Text = string.Format("This tool requires Skyline-daily {0}.{1}.{2}.{3:000} or later.",
-                    MIN_SKYLINE_VERSION.Major, MIN_SKYLINE_VERSION.Minor, MIN_SKYLINE_VERSION.Build, MIN_SKYLINE_VERSION.Revision);
-                labelDocument.Visible = false;
-                buttonSetup.Enabled = false;
-
-                // Still monitor the Skyline process so the form closes when Skyline exits
-                StartSkylineMonitor(processId);
-                return;
-            }
-
-            string versionString = string.Format("{0}.{1}.{2}.{3}",
-                version.Major, version.Minor, version.Build, version.Revision);
-
-            // Ask Skyline to write the connection file and get auto-connect state
-            string mcpResult;
-            try
-            {
-                mcpResult = (string)_remoteClient.RemoteCallName("StartMcpConnection", [null]);
+                result = session.Connect();
             }
             catch
             {
@@ -134,19 +82,39 @@ namespace SkylineAiConnector
                 return;
             }
 
-            _autoConnectEnabled = ParseAutoConnect(mcpResult);
+            if (result == ConnectorSession.ConnectResult.NotConnected)
+            {
+                labelStatus.Text = "Could not connect to Skyline.";
+                return;
+            }
+
+            if (result == ConnectorSession.ConnectResult.TooOld)
+            {
+                var version = session.SkylineVersion;
+                var minVersion = ConnectorSession.MIN_SKYLINE_VERSION;
+                labelStatus.Text = string.Format("Skyline {0}.{1}.{2}.{3:000} does not support AI connections.",
+                    version.Major, version.Minor, version.Build, version.Revision);
+                labelVersion.Text = string.Format("This tool requires Skyline-daily {0}.{1}.{2}.{3:000} or later.",
+                    minVersion.Major, minVersion.Minor, minVersion.Build, minVersion.Revision);
+                labelDocument.Visible = false;
+                buttonSetup.Enabled = false;
+
+                // Still monitor the Skyline process so the form closes when Skyline exits
+                StartSkylineMonitor(session);
+                return;
+            }
+
+            _session = session;
             _suppressCheckEvents = true;
-            checkAutoConnect.Checked = _autoConnectEnabled;
+            checkAutoConnect.Checked = session.AutoConnect;
             _suppressCheckEvents = false;
 
-            labelStatus.Text = _autoConnectEnabled
-                ? "Skyline will connect to AI at startup."
-                : "Connected to Skyline";
-            labelVersion.Text = string.Format(_versionFormat, ParseVersion(mcpResult) ?? versionString);
+            ShowAutoConnectStatus();
+            labelVersion.Text = string.Format(_versionFormat, session.SkylineVersionText);
             UpdateDocumentPath();
 
             DeployMcpServer();
-            StartSkylineMonitor(processId);
+            StartSkylineMonitor(session);
 
             // Auto-expand setup panel on first use when no AI clients are registered
             if (!ChatAppRegistry.AnyClientRegistered())
@@ -158,30 +126,26 @@ namespace SkylineAiConnector
 
         private void DeployMcpServer()
         {
+            ConnectorSession.DeployResult result;
             try
             {
-                if (!McpServerDeployer.Deploy())
-                    return; // Already up to date
+                result = _session.DeployMcpServer();
             }
-            catch (IOException)
+            catch (Exception ex)
             {
-                // Files are locked by a running MCP server process — stop it and retry
-                StopMcpServerProcesses();
-                try
-                {
-                    McpServerDeployer.Deploy();
-                }
-                catch (Exception ex2)
-                {
-                    MessageBox.Show(this,
-                        "Could not update the MCP server. Close all AI apps using the MCP server, then reconnect.\n\n" +
-                        ex2.Message,
-                        "MCP Server Update Failed",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
-                    return;
-                }
+                MessageBox.Show(this,
+                    "Could not update the MCP server. Close all AI apps using the MCP server, then reconnect.\n\n" +
+                    ex.Message,
+                    "MCP Server Update Failed",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
 
+            if (result == ConnectorSession.DeployResult.UpToDate)
+                return;
+            if (result == ConnectorSession.DeployResult.DeployedAfterStoppingServer)
+            {
                 MessageBox.Show(this,
                     "The MCP server was updated and a previous instance was stopped.\n\n" +
                     "Please restart your AI apps to reconnect.",
@@ -195,69 +159,33 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Kill any running SkylineMcpServer processes so that the server DLL
-        /// can be overwritten during deployment.
-        /// </summary>
-        private static void StopMcpServerProcesses()
-        {
-            foreach (var process in Process.GetProcessesByName("SkylineMcpServer"))
-            {
-                try
-                {
-                    if (!process.HasExited)
-                        process.Kill();
-                    process.WaitForExit(3000);
-                }
-                catch
-                {
-                    // Best effort
-                }
-                finally
-                {
-                    process.Dispose();
-                }
-            }
-            // Brief wait for file handles to release
-            Thread.Sleep(500);
-        }
-
-        /// <summary>
         /// Start a timer that polls whether the Skyline process is still running.
         /// When Skyline exits, the connector closes itself.
         /// </summary>
-        private void StartSkylineMonitor(int processId)
+        private void StartSkylineMonitor(ConnectorSession session)
         {
-            _skylineProcessId = processId;
             _skylineMonitorTimer = new Timer { Interval = 2000 };
-            _skylineMonitorTimer.Tick += SkylineMonitorTimer_Tick;
+            _skylineMonitorTimer.Tick += (sender, e) =>
+            {
+                if (!session.IsSkylineRunning())
+                {
+                    _skylineMonitorTimer.Stop();
+                    Close();
+                    return;
+                }
+                UpdateDocumentPath();
+            };
             _skylineMonitorTimer.Start();
-        }
-
-        private void SkylineMonitorTimer_Tick(object sender, EventArgs e)
-        {
-            try
-            {
-                Process.GetProcessById(_skylineProcessId);
-            }
-            catch (ArgumentException)
-            {
-                // Skyline process no longer exists
-                _skylineMonitorTimer.Stop();
-                Close();
-                return;
-            }
-
-            UpdateDocumentPath();
         }
 
         private void UpdateDocumentPath()
         {
-            if (_remoteClient == null)
+            if (_session == null)
                 return;
 
             try
             {
-                string path = (string)_remoteClient.RemoteCallName("GetDocumentPath", []);
+                string path = _session.GetDocumentPath();
                 labelDocument.Text = string.Format(_documentFormat, path ?? "(unsaved)");
                 labelDocument.Visible = true;
             }
@@ -265,6 +193,13 @@ namespace SkylineAiConnector
             {
                 // Skyline may be busy or shutting down — leave label as-is
             }
+        }
+
+        private void ShowAutoConnectStatus()
+        {
+            labelStatus.Text = _session.AutoConnect
+                ? "Skyline will connect to AI at startup."
+                : "Connected to Skyline";
         }
 
         // -- Button handlers --
@@ -581,43 +516,18 @@ namespace SkylineAiConnector
 
         private void checkAutoConnect_CheckedChanged(object sender, EventArgs e)
         {
-            if (_suppressCheckEvents || _remoteClient == null)
+            if (_suppressCheckEvents || _session == null)
                 return;
             try
             {
-                string result = (string)_remoteClient.RemoteCallName("StartMcpConnection",
-                    [checkAutoConnect.Checked.ToString()]);
-                _autoConnectEnabled = ParseAutoConnect(result);
-                labelStatus.Text = _autoConnectEnabled
-                    ? "Skyline will connect to AI at startup."
-                    : "Connected to Skyline";
+                _session.SetAutoConnect(checkAutoConnect.Checked);
+                ShowAutoConnectStatus();
             }
             catch (Exception ex)
             {
                 labelStatus.Text = "Error: " + ex.Message;
                 RevertCheckbox(checkAutoConnect);
             }
-        }
-
-        private static bool ParseAutoConnect(string json)
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(json);
-                return doc.RootElement.GetProperty(nameof(JsonToolConstants.JSON.auto_connect)).GetBoolean();
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        private static string ParseVersion(string json)
-        {
-            using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.TryGetProperty(nameof(JsonToolConstants.JSON.version), out var prop)
-                ? prop.GetString()
-                : null;
         }
 
         private void RevertCheckbox(CheckBox checkBox)

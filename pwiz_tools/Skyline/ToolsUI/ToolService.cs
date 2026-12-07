@@ -629,32 +629,15 @@ namespace pwiz.Skyline.ToolsUI
             return elementRefs.GetNodeRef(selectedPath.GetPathTo((int)nodeLevel));
         }
 
+        /// <summary>
+        /// For AI Connectors released before <see cref="IJsonToolService.StartMcpConnection"/>, which call
+        /// it here over the legacy pipe. Remove with the legacy pipe after Skyline 27.1.
+        /// </summary>
         public string StartMcpConnection(string alwaysAtStartup)
         {
-            string status;
-            var jsonToolServer = Program.MainJsonToolServer;
-            if (jsonToolServer != null)
-            {
-                jsonToolServer.WriteConnectionInfo();
-                status = @"started";
-            }
-            else
-            {
-                status = @"failed";
-            }
-
-            if (bool.TryParse(alwaysAtStartup, out bool enable))
-            {
-                Settings.Default.EnableMcpAutoConnect = enable;
-                Settings.Default.Save();
-            }
-
-            return new JObject
-            {
-                [nameof(JsonToolConstants.JSON.status)] = status,
-                [nameof(JsonToolConstants.JSON.auto_connect)] = Settings.Default.EnableMcpAutoConnect,
-                [nameof(JsonToolConstants.JSON.version)] = Install.ProgramNameAndVersion
-            }.ToString(Newtonsoft.Json.Formatting.None);
+            var jsonToolServer = Program.MainJsonToolServer ??
+                                 throw new InvalidOperationException(@"The JSON tool server is not running");
+            return jsonToolServer.StartMcpConnection(alwaysAtStartup);
         }
     }
 }

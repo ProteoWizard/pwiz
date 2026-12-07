@@ -36,7 +36,8 @@ namespace SkylineAiConnector
     /// - Claude Code (the CLI and the Code tab in Claude Desktop): user scope in ~/.claude.json,
     ///   through the `claude` CLI when it is on PATH, else a direct JSON edit
     /// - Gemini CLI: direct JSON edit of ~/.gemini/settings.json
-    /// - VS Code (Copilot): direct JSON edit of %APPDATA%/Code/User/mcp.json
+    /// - VS Code (Copilot): direct JSON edit of Code/User/mcp.json in the user config folder
+    ///   (%APPDATA% on Windows, ~/Library/Application Support on macOS, ~/.config on Linux)
     /// - Cursor: direct JSON edit of ~/.cursor/mcp.json
     /// - Codex: delegates to the `codex` CLI to edit ~/.codex/config.toml, which it reads directly
     /// </summary>
@@ -46,7 +47,8 @@ namespace SkylineAiConnector
         private const string MCP_SERVERS_KEY = "mcpServers";
         private const string SERVERS_KEY = "servers"; // VS Code uses a different key
         private const string CLAUDE_PROCESS_NAME = "claude";
-        private const string CLAUDE_CLI_EXE = CLAUDE_PROCESS_NAME + ".exe";
+        private const string MAC_CLAUDE_DESKTOP_PROCESS_NAME = "Claude";
+        private const string MAC_CLAUDE_DESKTOP_APP = "/Applications/Claude.app";
         private const string WINDOWS_APPS_PATH_MARKER = @"\WindowsApps\";
         private const string INSTALLER_PATH_MARKER = @"\" + CLAUDE_INSTALLER_FOLDER + @"\";
 
@@ -94,7 +96,9 @@ namespace SkylineAiConnector
                 return true;
             if (GetClaudeStorePackageDirectories().Length > 0)
                 return true;
-            return Directory.Exists(Path.Combine(
+            if (McpServerDeployer.IsMacOS)
+                return Directory.Exists(MAC_CLAUDE_DESKTOP_APP);
+            return McpServerDeployer.IsWindows && Directory.Exists(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 CLAUDE_INSTALLER_FOLDER));
         }
@@ -191,11 +195,11 @@ namespace SkylineAiConnector
         /// </summary>
         public static void AddToClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            if (FindClaudeCli() != null)
             {
-                string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
                 // Quoted so a user profile path with a space stays one argument
-                RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
+                RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- " +
+                             string.Join(" ", ServerCommandLine.Select(QuoteArgument)));
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -203,7 +207,7 @@ namespace SkylineAiConnector
 
         public static void RemoveFromClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            if (FindClaudeCli() != null)
             {
                 RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
                 return;
@@ -225,6 +229,8 @@ namespace SkylineAiConnector
 
         public static bool IsGeminiCliInstalled()
         {
+            if (!McpServerDeployer.IsWindows)
+                return FindOnPath("gemini") != null;
             // Check for gemini.cmd in npm global bin
             string npmGemini = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -288,14 +294,16 @@ namespace SkylineAiConnector
         {
             get
             {
-                return Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Code", "User", "mcp.json");
+                return Path.Combine(UserConfigFolder, "Code", "User", "mcp.json");
             }
         }
 
         public static bool IsVSCodeInstalled()
         {
+            if (McpServerDeployer.IsMacOS)
+                return Directory.Exists("/Applications/Visual Studio Code.app");
+            if (!McpServerDeployer.IsWindows)
+                return FindOnPath("code") != null;
             string vscodePath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Programs", "Microsoft VS Code", "Code.exe");
@@ -332,6 +340,10 @@ namespace SkylineAiConnector
 
         public static bool IsCursorInstalled()
         {
+            if (McpServerDeployer.IsMacOS)
+                return Directory.Exists("/Applications/Cursor.app");
+            if (!McpServerDeployer.IsWindows)
+                return FindOnPath("cursor") != null;
             string cursorPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Programs", "cursor", "Cursor.exe");
@@ -402,7 +414,7 @@ namespace SkylineAiConnector
 
         public static void AddToCodex()
         {
-            RunCodexCli("mcp", "add", MCP_SERVER_NAME, "--", McpServerDeployer.DeployedExePath);
+            RunCodexCli(new[] { "mcp", "add", MCP_SERVER_NAME, "--" }.Concat(ServerCommandLine).ToArray());
         }
 
         public static void RemoveFromCodex()
@@ -416,6 +428,8 @@ namespace SkylineAiConnector
         /// </summary>
         private static string FindCodexExe()
         {
+            if (!McpServerDeployer.IsWindows)
+                return FindOnPath("codex");
             foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
             {
                 if (string.IsNullOrWhiteSpace(pathEntry))
@@ -488,14 +502,32 @@ namespace SkylineAiConnector
             var dataFolders = GetClaudeStorePackageDirectories()
                 .Select(packageDir => Path.Combine(packageDir, "LocalCache", "Roaming", CLAUDE_DATA_FOLDER))
                 .ToList();
-            dataFolders.Add(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                CLAUDE_DATA_FOLDER));
+            dataFolders.Add(Path.Combine(UserConfigFolder, CLAUDE_DATA_FOLDER));
             return dataFolders;
+        }
+
+        /// <summary>
+        /// Where desktop apps keep per-user settings: %APPDATA% on Windows, ~/Library/Application Support
+        /// on macOS, and ~/.config (or $XDG_CONFIG_HOME) on Linux. .NET gives ~/.config for ApplicationData
+        /// on macOS too, which is not where macOS apps look.
+        /// </summary>
+        private static string UserConfigFolder
+        {
+            get
+            {
+                if (McpServerDeployer.IsMacOS)
+                {
+                    return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                        "Library", "Application Support");
+                }
+                return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            }
         }
 
         private static string[] GetClaudeStorePackageDirectories()
         {
+            if (!McpServerDeployer.IsWindows)
+                return Array.Empty<string>();
             return GetDirectoriesSafe(Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "Packages"),
@@ -619,11 +651,12 @@ namespace SkylineAiConnector
         /// </summary>
         private static JsonObject BuildServerEntry()
         {
-            string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
-            return new JsonObject
+            var entry = new JsonObject
             {
-                ["command"] = exePath
+                ["command"] = McpServerDeployer.ServerCommand
             };
+            AddServerArguments(entry);
+            return entry;
         }
 
         /// <summary>
@@ -631,37 +664,72 @@ namespace SkylineAiConnector
         /// </summary>
         private static JsonObject BuildStdioServerEntry()
         {
-            string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
-            return new JsonObject
+            var entry = new JsonObject
             {
                 ["type"] = "stdio",
-                ["command"] = exePath
+                ["command"] = McpServerDeployer.ServerCommand
             };
+            AddServerArguments(entry);
+            return entry;
+        }
+
+        // The native Windows server takes none; dotnet elsewhere takes the server dll.
+        private static void AddServerArguments(JsonObject entry)
+        {
+            var arguments = McpServerDeployer.ServerArguments;
+            if (arguments.Length == 0)
+                return;
+            var array = new JsonArray();
+            foreach (string argument in arguments)
+                array.Add(argument);
+            entry["args"] = array;
+        }
+
+        // The command and its arguments after the "--" of `claude mcp add` and `codex mcp add`
+        private static string[] ServerCommandLine
+        {
+            get { return new[] { McpServerDeployer.ServerCommand }.Concat(McpServerDeployer.ServerArguments).ToArray(); }
         }
 
         // -- Helpers --
 
         /// <summary>
-        /// True if a file of this name is in a PATH folder, the way Process.Start finds "claude"
-        /// for RunClaudeCli.
+        /// The full path of a program in a PATH folder. On macOS and Linux also in the folders shells
+        /// add to PATH for programs installed per user or by Homebrew, which an app started from the
+        /// desktop does not inherit.
         /// </summary>
-        private static bool IsOnPath(string fileName)
+        private static string FindOnPath(string fileName)
         {
-            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            var folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator)
+                .Where(entry => !string.IsNullOrWhiteSpace(entry))
+                .Select(entry => entry.Trim().Trim('"'))
+                .ToList();
+            if (!McpServerDeployer.IsWindows)
             {
-                if (string.IsNullOrWhiteSpace(pathEntry))
-                    continue;
-                if (File.Exists(Path.Combine(pathEntry.Trim().Trim('"'), fileName)))
-                    return true;
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+                folders.AddRange(new[]
+                {
+                    Path.Combine(home, ".local", "bin"),
+                    Path.Combine(home, ".claude", "local"),
+                    Path.Combine(home, ".npm-global", "bin"),
+                    "/opt/homebrew/bin",
+                    "/usr/local/bin",
+                    "/usr/bin"
+                });
             }
-            return false;
+            return folders.Select(folder => Path.Combine(folder, fileName)).FirstOrDefault(File.Exists);
+        }
+
+        private static string FindClaudeCli()
+        {
+            return FindOnPath(McpServerDeployer.IsWindows ? CLAUDE_PROCESS_NAME + ".exe" : CLAUDE_PROCESS_NAME);
         }
 
         private static void RunClaudeCli(string arguments)
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = "claude",
+                FileName = FindClaudeCli() ?? CLAUDE_PROCESS_NAME,
                 Arguments = arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -777,20 +845,23 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Get all Claude Desktop processes (Windows Store app under WindowsApps, or the standalone
-        /// installer under AnthropicClaude). Excludes Claude Code processes, which run from other paths.
+        /// Get all Claude Desktop processes: on Windows the Store app under WindowsApps or the standalone
+        /// installer under AnthropicClaude, on macOS the one in Claude.app. Excludes Claude Code processes,
+        /// which run from other paths.
         /// </summary>
         private static Process[] GetClaudeDesktopProcesses()
         {
             var result = new List<Process>();
-            foreach (var process in Process.GetProcessesByName(CLAUDE_PROCESS_NAME))
+            string processName = McpServerDeployer.IsMacOS ? MAC_CLAUDE_DESKTOP_PROCESS_NAME : CLAUDE_PROCESS_NAME;
+            foreach (var process in Process.GetProcessesByName(processName))
             {
                 try
                 {
                     string path = process.MainModule?.FileName;
                     if (path != null &&
                         (path.IndexOf(WINDOWS_APPS_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                         path.IndexOf(INSTALLER_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0))
+                         path.IndexOf(INSTALLER_PATH_MARKER, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         path.StartsWith(MAC_CLAUDE_DESKTOP_APP + "/", StringComparison.Ordinal)))
                     {
                         result.Add(process);
                         continue;

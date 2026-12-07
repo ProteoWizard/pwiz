@@ -2,13 +2,16 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>SkylineMcpServer</RootNamespace>
     <AssemblyName>SkylineMcpServer</AssemblyName>
     <LangVersion>latest</LangVersion>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <!-- Published as one native executable that needs no .NET runtime: the chat app, not Skyline,
-         starts this server, so it cannot count on finding the runtime Skyline itself runs on. -->
+    <!-- Published twice by SkylineAiConnector.csproj. For win-x64, as one native executable that
+         needs no .NET runtime: the chat app, not Skyline, starts this server, and on Windows it was
+         not clear which .NET runtime the server would find. Everywhere else, as a plain
+         framework-dependent SkylineMcpServer.dll that the connector registers with the dotnet of the
+         runtime Skyline runs on. The publish passes PublishAot=false for that one. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <PublishAot>true</PublishAot>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
@@ -34,6 +37,7 @@
     <Compile Include="..\..\..\..\SkylineTool\IJsonToolService.cs" Link="IJsonToolService.cs" />
     <Compile Include="..\..\..\..\SkylineTool\JsonToolConstants.cs" Link="JsonToolConstants.cs" />
     <Compile Include="..\..\..\..\SkylineTool\JsonToolModels.cs" Link="JsonToolModels.cs" />
+    <Compile Include="..\..\..\..\SkylineTool\JsonPipeMessages.cs" Link="JsonPipeMessages.cs" />
     <Compile Include="..\..\..\..\SkylineTool\SkylineJsonSerializerContext.cs" Link="SkylineJsonSerializerContext.cs" />
     <Compile Include="..\..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
   </ItemGroup>

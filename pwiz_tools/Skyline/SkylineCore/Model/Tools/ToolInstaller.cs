@@ -386,7 +386,8 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (var menuItem in manifest.MenuItems.Where(item => item.AppliesTo(skylineVersion)))
+                foreach (var menuItem in manifest.MenuItems.Where(item =>
+                             item.AppliesTo(skylineVersion) && item.RunsOn(ToolManifestMenuItem.CurrentPlatform)))
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
                     AddTool(menuItem, manifest.Programs, retval, toolInfo, null, tempToolPath, reportRenameMapping);

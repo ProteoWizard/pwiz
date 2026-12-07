@@ -33,6 +33,16 @@
                        Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The default columns of the document grid's built-in reports, from the WinForms project:
+       it has no WinForms dependency. It predates nullable annotations, and MSBuild cannot turn
+       them off for one file, so its one nullable warning (CS8603) is demoted. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS8603</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Skyline\Controls\Databinding\BuiltInReports.cs" Link="Reports\BuiltInReports.cs" />
+  </ItemGroup>
+
   <!-- Dock's top-level "Dock" namespace hides Avalonia's DockPanel enum of the same name. -->
   <ItemGroup>
     <Using Include="Avalonia.Controls.Dock" Alias="PanelDock" />

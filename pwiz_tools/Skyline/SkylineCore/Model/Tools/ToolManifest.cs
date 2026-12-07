@@ -169,10 +169,44 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public Version BeforeSkylineVersion { get; set; }
 
+        public const string PLATFORM_WINDOWS = @"windows";
+        public const string PLATFORM_MACOS = @"macos";
+        public const string PLATFORM_LINUX = @"linux";
+
+        /// <summary>
+        /// The operating systems the item's command runs on: any of "windows", "macos" and "linux".
+        /// Left out, the item runs on Windows only, as every tool did before Skyline ran anywhere else.
+        /// A .NET command such as "MyTool.exe" with its MyTool.dll beside it runs everywhere, because
+        /// Skyline starts the dll with dotnet where there are no exe files.
+        /// </summary>
+        public List<string> Platforms { get; set; }
+
         public bool AppliesTo(Version skylineVersion)
         {
             return (MinSkylineVersion == null || MinSkylineVersion <= skylineVersion) &&
                    (BeforeSkylineVersion == null || skylineVersion < BeforeSkylineVersion);
+        }
+
+        public bool RunsOn(string platform)
+        {
+            if (Platforms == null || Platforms.Count == 0)
+                return platform == PLATFORM_WINDOWS;
+            return Platforms.Contains(platform, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The platform name of the operating system Skyline is running on.
+        /// </summary>
+        public static string CurrentPlatform
+        {
+            get
+            {
+                if (OperatingSystem.IsMacOS())
+                    return PLATFORM_MACOS;
+                if (OperatingSystem.IsLinux())
+                    return PLATFORM_LINUX;
+                return PLATFORM_WINDOWS;
+            }
         }
     }
 

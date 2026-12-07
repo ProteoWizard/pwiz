@@ -31,13 +31,16 @@ internal sealed class TargetNode
 {
     private IReadOnlyList<TargetNode>? _children;
 
-    private TargetNode(DocNode docNode, string text, Bitmap? icon)
+    private TargetNode(IdentityPath parentPath, DocNode docNode, string text, Bitmap? icon)
     {
+        Path = new IdentityPath(parentPath, docNode.Id);
         DocNode = docNode;
         Text = text;
         Icon = icon;
     }
 
+    /// <summary>Where the node is in the document, as Skyline's selection names it.</summary>
+    public IdentityPath Path { get; }
     public DocNode DocNode { get; }
     public string Text { get; }
     public Bitmap? Icon { get; }
@@ -46,50 +49,50 @@ internal sealed class TargetNode
 
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
     {
-        return document.MoleculeGroups.Select(ForGroup).ToList();
+        return document.MoleculeGroups.Select(group => ForGroup(IdentityPath.ROOT, group)).ToList();
     }
 
-    private static TargetNode ForGroup(PeptideGroupDocNode group)
+    private static TargetNode ForGroup(IdentityPath parent, PeptideGroupDocNode group)
     {
         string icon = group.IsDecoy ? "ProteinDecoy"
             : !group.IsProteomic ? "MoleculeList"
             : group.IsPeptideList ? "PeptideList"
             : "Protein";
-        return new TargetNode(group, group.Name, NodeIcons.Get(icon));
+        return new TargetNode(parent, group, group.Name, NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForMolecule(PeptideDocNode molecule)
+    private static TargetNode ForMolecule(IdentityPath parent, PeptideDocNode molecule)
     {
         string icon = !molecule.IsProteomic ? "Molecule"
             : molecule.IsDecoy ? "PeptideDecoy"
             : molecule.HasLibInfo ? "PeptideLib"
             : "Peptide";
-        return new TargetNode(molecule, PeptideDocNode.GetLabel(molecule, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(parent, molecule,PeptideDocNode.GetLabel(molecule, string.Empty), NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForPrecursor(TransitionGroupDocNode precursor)
+    private static TargetNode ForPrecursor(IdentityPath parent, TransitionGroupDocNode precursor)
     {
         string icon = precursor.IsDecoy ? "TransitionGroupDecoy"
             : precursor.HasLibInfo ? "TransitionGroupLib"
             : "TransitionGroup";
-        return new TargetNode(precursor, TransitionGroupDocNode.GetLabel(precursor.TransitionGroup, precursor.PrecursorMz, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(parent, precursor,TransitionGroupDocNode.GetLabel(precursor.TransitionGroup, precursor.PrecursorMz, string.Empty), NodeIcons.Get(icon));
     }
 
-    private static TargetNode ForTransition(TransitionDocNode transition)
+    private static TargetNode ForTransition(IdentityPath parent, TransitionDocNode transition)
     {
         string icon = transition.IsDecoy ? "FragmentDecoy"
             : transition.HasLibInfo ? "FragmentLib"
             : "Fragment";
-        return new TargetNode(transition, TransitionDocNode.GetLabel(transition, string.Empty), NodeIcons.Get(icon));
+        return new TargetNode(parent, transition,TransitionDocNode.GetLabel(transition, string.Empty), NodeIcons.Get(icon));
     }
 
     private IReadOnlyList<TargetNode> CreateChildren()
     {
         return DocNode switch
         {
-            PeptideGroupDocNode group => group.Molecules.Select(ForMolecule).ToList(),
-            PeptideDocNode molecule => molecule.TransitionGroups.Select(ForPrecursor).ToList(),
-            TransitionGroupDocNode precursor => precursor.Transitions.Select(ForTransition).ToList(),
+            PeptideGroupDocNode group => group.Molecules.Select(node => ForMolecule(Path, node)).ToList(),
+            PeptideDocNode molecule => molecule.TransitionGroups.Select(node => ForPrecursor(Path, node)).ToList(),
+            TransitionGroupDocNode precursor => precursor.Transitions.Select(node => ForTransition(Path, node)).ToList(),
             _ => Array.Empty<TargetNode>(),
         };
     }

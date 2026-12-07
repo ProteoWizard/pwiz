@@ -2,13 +2,13 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <!-- Built twice from the same source. The .NET Framework exe, at the root of the tool ZIP, is
-         what a Skyline that cannot read tool-inf/tool.json launches, including the .NET Framework
-         Skyline-daily 26.1.1 on machines with no .NET 10: .NET Framework is part of Windows, and
-         the MCP server is native code. Newer Skylines read tool.json and launch the .NET 10 exe in
-         the ZIP's net10 folder, on the runtime Skyline runs on. The .NET Framework exe goes once
-         no supported Skyline needs it (after Skyline 27.1). -->
-    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
+    <!-- The .NET Framework exe, at the root of the tool ZIP, is what a Skyline that cannot read
+         tool-inf/tool.json launches, including the .NET Framework Skyline-daily 26.1.1 on machines
+         with no .NET 10: .NET Framework is part of Windows, and the MCP server is native code. Newer
+         Skylines read tool.json and launch the Avalonia connector (..\SkylineAiConnectorAvalonia) in
+         the ZIP's net10 folder, on the runtime Skyline runs on, on any platform. This project goes
+         once no supported Skyline needs it (after Skyline 27.1); until then it also packages the ZIP. -->
+    <TargetFramework>net472</TargetFramework>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -26,12 +26,7 @@
     <ApplicationIcon>SkylineAiConnector.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
-    <UseWindowsForms>true</UseWindowsForms>
-    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+  <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <PackageReference Include="System.Text.Json" Version="10.0.0" />
@@ -59,30 +54,39 @@
     </PropertyGroup>
   </Target>
 
-  <!-- Publish the MCP server before packaging. The server is published with Native AOT for
-       win-x64 and its publish output is copied into the tool ZIP's mcp-server\ folder by
-       PackageToolZip below, so it stays a separate build (restored + built via the SkylineMcp
-       solution) rather than a ProjectReference. -->
-  <Target Name="BuildMcpServer" BeforeTargets="PackageToolZip" DependsOnTargets="ComputeSkylineVersion"
-          Condition="'$(IsCrossTargetingBuild)' == 'true'">
-    <!-- Forward the computed version: the child MSBuild does not inherit it, and
-         SkylineMcpTest asserts the bundled exe FileVersion == the tool ZIP version.
-         SelfContained is passed because PublishAot implies it only under "dotnet publish",
-         not when another project calls the Publish target. -->
-    <MSBuild Projects="$(MSBuildProjectDirectory)\..\SkylineMcpServer\SkylineMcpServer.csproj"
-             Targets="Publish"
-             Properties="Configuration=$(Configuration);SelfContained=true;Version=$(SkylineNumericVersion);FileVersion=$(SkylineNumericVersion);InformationalVersion=$(SkylineInformationalVersion)" />
+  <!-- Build what the tool ZIP carries besides this exe, before packaging. They stay separate builds
+       rather than ProjectReferences: the MCP server is published twice, and the Avalonia connector has
+       this project's assembly name. Each is restored first, with a session id of its own so MSBuild
+       does not reuse a restore evaluated with other properties.
+       The version is forwarded: the child MSBuild does not inherit it, and SkylineMcpTest asserts the
+       bundled exe FileVersion == the tool ZIP version. -->
+  <Target Name="BuildToolParts" BeforeTargets="PackageToolZip" DependsOnTargets="ComputeSkylineVersion">
+    <PropertyGroup>
+      <_McpServerProject>$(MSBuildProjectDirectory)\..\SkylineMcpServer\SkylineMcpServer.csproj</_McpServerProject>
+      <_AvaloniaConnectorProject>$(MSBuildProjectDirectory)\..\SkylineAiConnectorAvalonia\SkylineAiConnectorAvalonia.csproj</_AvaloniaConnectorProject>
+      <_VersionProperties>Configuration=$(Configuration);Version=$(SkylineNumericVersion);FileVersion=$(SkylineNumericVersion);InformationalVersion=$(SkylineInformationalVersion)</_VersionProperties>
+    </PropertyGroup>
+    <MSBuild Projects="$(_McpServerProject);$(_AvaloniaConnectorProject)" Targets="Restore"
+             Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <!-- Windows: one native exe. SelfContained is passed because PublishAot implies it only under
+         "dotnet publish", not when another project calls the Publish target. -->
+    <MSBuild Projects="$(_McpServerProject)" Targets="Publish"
+             Properties="$(_VersionProperties);RuntimeIdentifier=win-x64;SelfContained=true" />
+    <!-- macOS and Linux: SkylineMcpServer.dll, started with dotnet -->
+    <MSBuild Projects="$(_McpServerProject)" Targets="Publish"
+             Properties="$(_VersionProperties);PublishAot=false;SelfContained=false;UseAppHost=false" />
+    <MSBuild Projects="$(_AvaloniaConnectorProject)" Targets="Build" Properties="$(_VersionProperties)" />
   </Target>
 
-  <!-- Package the Skyline External Tool ZIP once, in the outer build, after both frameworks build -->
-  <Target Name="PackageToolZip" AfterTargets="Build" DependsOnTargets="ComputeSkylineVersion"
-          Condition="'$(IsCrossTargetingBuild)' == 'true'">
+  <!-- Package the Skyline External Tool ZIP after this exe builds -->
+  <Target Name="PackageToolZip" AfterTargets="Build" DependsOnTargets="ComputeSkylineVersion">
     <PropertyGroup>
       <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineMcp\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\SkylineAiConnector.zip</_ToolZipPath>
       <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
-      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net10.0-windows\</_Net10BinDir>
-      <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0-windows\win-x64\publish\</_McpServerBinDir>
+      <_Net10BinDir>$(MSBuildProjectDirectory)\..\SkylineAiConnectorAvalonia\bin\$(Configuration)\net10.0\</_Net10BinDir>
+      <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0\win-x64\publish\</_McpServerBinDir>
+      <_PortableMcpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0\publish\</_PortableMcpServerBinDir>
     </PropertyGroup>
 
     <!-- Clean staging directory -->
@@ -91,6 +95,7 @@
     <MakeDir Directories="$(_ToolZipDir)tool-inf\" />
     <MakeDir Directories="$(_ToolZipDir)net10\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
+    <MakeDir Directories="$(_ToolZipDir)mcp-server-net10\" />
 
     <!-- The .NET Framework connector (exe + all dependencies) at the root, where
          SkylineAiConnector.properties points. *.config is the exe's binding redirects for the
@@ -100,13 +105,16 @@
     </ItemGroup>
     <Copy SourceFiles="@(NetFrameworkConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
 
-    <!-- The .NET 10 connector in net10\, where tool.json points. *.json is the
-         runtimeconfig.json and deps.json the exe needs to launch, and that Skyline reads to
-         decide whether to share its own runtime with it. -->
+    <!-- The Avalonia connector in net10\, where tool.json points. *.json is the runtimeconfig.json
+         and deps.json the exe needs to launch, and that Skyline reads to decide whether to share its
+         own runtime with it. Of the native SkiaSharp and HarfBuzz libraries in runtimes\, only those
+         for the platforms Skyline runs on (win-x64, win-arm64, osx, linux-x64, linux-arm64): each of
+         the others adds 10 to 20 MB. -->
     <ItemGroup>
-      <Net10ConnectorFiles Include="$(_Net10BinDir)*.exe;$(_Net10BinDir)*.dll;$(_Net10BinDir)*.json" />
+      <Net10ConnectorFiles Include="$(_Net10BinDir)**\*"
+                           Exclude="$(_Net10BinDir)**\*.pdb;$(_Net10BinDir)runtimes\win-x86\**;$(_Net10BinDir)runtimes\linux-musl-*\**;$(_Net10BinDir)runtimes\linux-bionic-*\**;$(_Net10BinDir)runtimes\linux-arm\**;$(_Net10BinDir)runtimes\linux-x86\**;$(_Net10BinDir)runtimes\linux-loongarch64\**;$(_Net10BinDir)runtimes\linux-riscv64\**" />
     </ItemGroup>
-    <Copy SourceFiles="@(Net10ConnectorFiles)" DestinationFolder="$(_ToolZipDir)net10\" />
+    <Copy SourceFiles="@(Net10ConnectorFiles)" DestinationFolder="$(_ToolZipDir)net10\%(RecursiveDir)" />
 
     <!-- Copy tool-inf (recursive to include docs/ subdirectory) -->
     <ItemGroup>
@@ -119,12 +127,20 @@
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\tool.json') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\tool.json'&quot;" />
 
-    <!-- Copy MCP server output: the native SkylineMcpServer.exe and the SkylineRunner executables
+    <!-- The Windows MCP server: the native SkylineMcpServer.exe and the SkylineRunner executables
          it ships beside it (no .pdb) -->
     <ItemGroup>
       <McpServerFiles Include="$(_McpServerBinDir)*.exe" />
     </ItemGroup>
     <Copy SourceFiles="@(McpServerFiles)" DestinationFolder="$(_ToolZipDir)mcp-server\" />
+
+    <!-- The macOS and Linux MCP server: SkylineMcpServer.dll and its dependencies. The SkylineRunner
+         executables launch Windows Skyline installations, so they are left out. -->
+    <ItemGroup>
+      <PortableMcpServerFiles Include="$(_PortableMcpServerBinDir)**\*"
+                              Exclude="$(_PortableMcpServerBinDir)**\*.pdb;$(_PortableMcpServerBinDir)*.exe" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PortableMcpServerFiles)" DestinationFolder="$(_ToolZipDir)mcp-server-net10\%(RecursiveDir)" />
 
     <!-- Create ZIP (delete existing first) -->
     <Delete Files="$(_ToolZipPath)" Condition="Exists('$(_ToolZipPath)')" />

@@ -1,0 +1,224 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// IJsonToolService and its models predate nullable annotations
+#nullable disable
+
+using Avalonia.Threading;
+using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.ElementLocators;
+using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Reports;
+using SkylineTool;
+
+namespace pwiz.SkylineAvalonia.Tools;
+
+/// <summary>
+/// The JSON tool service of Avalonia Skyline, which the AI Connector and the Skyline MCP server talk to.
+/// Everything that needs only the document comes from <see cref="JsonToolService"/>, shared with Skyline;
+/// this adds the selection and replicate of the main window. What needs Skyline's other windows (forms,
+/// graphs, tutorials, editing the document) answers with an error saying what this Skyline can do.
+/// </summary>
+internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolService
+{
+    private readonly MainWindow _mainWindow;
+
+    public AvaloniaJsonToolService(MainWindow mainWindow, string toolServiceName) : base(toolServiceName)
+    {
+        _mainWindow = mainWindow;
+    }
+
+    protected override SrmDocument Document => _mainWindow.State?.Document;
+    protected override string DocumentFilePath => _mainWindow.State?.DocumentPath;
+    protected override SrmDocument.DOCUMENT_TYPE ModeUI => Document?.DocumentType ?? SrmDocument.DOCUMENT_TYPE.none;
+    protected override bool HasUnsavedChanges => false;
+
+    public SelectionInfo GetSelection()
+    {
+        var state = _mainWindow.State;
+        if (state == null)
+            return new SelectionInfo { Locators = Array.Empty<string>() };
+        var elementRefs = new ElementRefs(state.Document);
+        return new SelectionInfo
+        {
+            Locators = state.Selection.Select(path => elementRefs.GetNodeRef(path)?.ToString())
+                .Where(locator => locator != null).ToArray()
+        };
+    }
+
+    public string GetSelectionText()
+    {
+        return Dispatcher.UIThread.Invoke(() => _mainWindow.SelectedNodeText);
+    }
+
+    /// <summary>
+    /// The locator of the selection at a level of the tree ("molecule", "precursor", ...), taken from
+    /// the first selected node, or of the replicate chosen in the toolbar.
+    /// </summary>
+    public string GetSelectedElementLocator(string elementType)
+    {
+        var state = RequireState();
+        var document = state.Document;
+        if (elementType == ReplicateRef.PROTOTYPE.ElementType)
+        {
+            var chromatograms = document.Settings.MeasuredResults?.Chromatograms;
+            if (chromatograms == null || state.ReplicateIndex >= chromatograms.Count)
+                return null;
+            return ReplicateRef.FromChromatogramSet(chromatograms[state.ReplicateIndex]).ToString();
+        }
+
+        SrmDocument.Level level;
+        if (elementType == TransitionRef.PROTOTYPE.ElementType)
+            level = SrmDocument.Level.Transitions;
+        else if (elementType == PrecursorRef.PROTOTYPE.ElementType)
+            level = SrmDocument.Level.TransitionGroups;
+        else if (elementType == MoleculeRef.PROTOTYPE.ElementType)
+            level = SrmDocument.Level.Molecules;
+        else if (elementType == MoleculeGroupRef.PROTOTYPE.ElementType)
+            level = SrmDocument.Level.MoleculeGroups;
+        else
+            throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Unsupported element type:", elementType));
+
+        var selectedPath = state.Selection.FirstOrDefault();
+        if (selectedPath == null || selectedPath.Length <= (int)level)
+            return null;
+        return new ElementRefs(document).GetNodeRef(selectedPath.GetPathTo((int)level))?.ToString();
+    }
+
+    public void SetSelectedElement(string elementLocator, string additionalLocators = null)
+    {
+        var document = RequireState().Document;
+        var locators = new[] { elementLocator }.Concat(
+            (additionalLocators ?? string.Empty).Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries));
+        var paths = new List<IdentityPath>();
+        foreach (var locator in locators)
+        {
+            if (!(ElementRefs.FromObjectReference(ElementLocator.Parse(locator.Trim())) is NodeRef nodeRef))
+                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Not a document tree element:", locator));
+            var path = nodeRef.ToIdentityPath(document) ??
+                       throw new ArgumentException(LlmInstruction.SpaceSeparate(@"No such element in the document:", locator));
+            paths.Add(path);
+        }
+        Dispatcher.UIThread.Invoke(() => _mainWindow.Select(paths));
+    }
+
+    public string GetReplicateName()
+    {
+        var state = _mainWindow.State;
+        var chromatograms = state?.Document.Settings.MeasuredResults?.Chromatograms;
+        if (chromatograms == null || state.ReplicateIndex >= chromatograms.Count)
+            return null;
+        return chromatograms[state.ReplicateIndex].Name;
+    }
+
+    public void SetReplicate(string replicateName)
+    {
+        var chromatograms = RequireState().Document.Settings.MeasuredResults?.Chromatograms ??
+                            throw new InvalidOperationException(LlmInstruction.SpaceSeparate(@"Document has no results"));
+        int index = chromatograms.ToList().FindIndex(chromatogram => chromatogram.Name == replicateName);
+        if (index < 0)
+            throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Replicate not found:", replicateName));
+        Dispatcher.UIThread.Invoke(() => _mainWindow.SelectReplicate(index));
+    }
+
+    /// <summary>
+    /// Avalonia Skyline has no UI mode of its own yet: it shows the document as its contents are.
+    /// </summary>
+    public string GetUiMode()
+    {
+        return ModeUI.ToString();
+    }
+
+    /// <summary>
+    /// Avalonia Skyline opens no modal windows the server could wait on.
+    /// </summary>
+    public int ModalNestingCount()
+    {
+        return 0;
+    }
+
+    /// <summary>
+    /// None of Avalonia Skyline's windows can be driven through the form verbs yet.
+    /// </summary>
+    public FormInfo[] GetOpenForms()
+    {
+        return Array.Empty<FormInfo>();
+    }
+
+    // ===== Verbs that need Skyline's other windows =====
+
+    public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
+    public void InsertSmallMoleculeTransitionList(string textCsv) => throw NotSupported(nameof(InsertSmallMoleculeTransitionList));
+    public ActionResult ImportFasta(string textFasta, string keepEmptyProteins = null) => throw NotSupported(nameof(ImportFasta));
+    public ActionResult ImportProperties(string csvText) => throw NotSupported(nameof(ImportProperties));
+    public string RunCommand(string[] args) => throw NotSupported(nameof(RunCommand));
+    public string RunCommandSilent(string[] args) => throw NotSupported(nameof(RunCommandSilent));
+    public void ReorderElements(string[] elementLocators) => throw NotSupported(nameof(ReorderElements));
+    public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
+    public UndoRedoEntry[] GetUndoRedo() => throw NotSupported(nameof(GetUndoRedo));
+    public void SetUndoRedoPosition(int index) => throw NotSupported(nameof(SetUndoRedoPosition));
+    public ControlInfo[] GetControls(string formId) => throw NotSupported(nameof(GetControls));
+    public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
+    public ActionResult ClickMainMenuItem(string menuPath) => throw NotSupported(nameof(ClickMainMenuItem));
+    public ActionResult ClickFormButton(string formId, string button) => throw NotSupported(nameof(ClickFormButton));
+    public ActionResult ClickControlMenuItem(string formId, string control, string menuPath) => throw NotSupported(nameof(ClickControlMenuItem));
+    public ActionResult SetFormValue(string formId, string controlId, string value) => throw NotSupported(nameof(SetFormValue));
+    public string GetFormValue(string formId, string controlId) => throw NotSupported(nameof(GetFormValue));
+    public string[] GetOptions(string formId, string controlId) => throw NotSupported(nameof(GetOptions));
+    public ActionResult SetGridText(string formId, string controlId, string text) => throw NotSupported(nameof(SetGridText));
+    public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row) => throw NotSupported(nameof(SetCurrentCellAddress));
+    public string GetGridText(string formId, string gridId) => throw NotSupported(nameof(GetGridText));
+    public ActionResult DismissWithButton(string formId, string button) => throw NotSupported(nameof(DismissWithButton));
+    public ActionResult DismissWithAcceptButton(string formId) => throw NotSupported(nameof(DismissWithAcceptButton));
+    public ActionResult DismissWithCancelButton(string formId) => throw NotSupported(nameof(DismissWithCancelButton));
+    public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
+    public string GetGraphData(string formId, string filePath = null) => throw NotSupported(nameof(GetGraphData));
+    public string GetGraphImage(string formId, string filePath = null) => throw NotSupported(nameof(GetGraphImage));
+    public ImageBytesMetadata GetGraphImageBytes(string formId) => throw NotSupported(nameof(GetGraphImageBytes));
+    public Rectangle GetGraphZoom(string formId) => throw NotSupported(nameof(GetGraphZoom));
+    public Rectangle ZoomGraphTo(string formId, Rectangle bounds) => throw NotSupported(nameof(ZoomGraphTo));
+    public ActionResult ClickGraph(string formId, Rectangle bounds) => throw NotSupported(nameof(ClickGraph));
+    public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
+    public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));
+    public ActionResult SendKeyStroke(string formId, string controlId, string keyStroke) => throw NotSupported(nameof(SendKeyStroke));
+    public string GetFormImage(string formId, string filePath = null) => throw NotSupported(nameof(GetFormImage));
+    public ImageBytesMetadata GetFormImageBytes(string formId) => throw NotSupported(nameof(GetFormImageBytes));
+    public TutorialListItem[] GetAvailableTutorials() => throw NotSupported(nameof(GetAvailableTutorials));
+    public TutorialMetadata GetTutorial(string name, string language = "en", string filePath = null) => throw NotSupported(nameof(GetTutorial));
+    public TutorialImageMetadata GetTutorialImage(string name, string imageFilename, string language = "en", string filePath = null) => throw NotSupported(nameof(GetTutorialImage));
+    public ImageBytesMetadata GetTutorialImageBytes(string name, string imageFilename, string language = "en") => throw NotSupported(nameof(GetTutorialImageBytes));
+
+
+    private LiveReportState RequireState()
+    {
+        return _mainWindow.State ?? throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
+            @"No document is open. Open a document in Skyline first."));
+    }
+
+    private static NotSupportedException NotSupported(string method)
+    {
+        return new NotSupportedException(LlmInstruction.SpaceSeparate(method,
+            @"is not available in the Avalonia version of Skyline, which so far shows a document and its",
+            @"reports but does not edit it or open Skyline's other windows. Use the report, settings and",
+            @"selection tools instead."));
+    }
+}

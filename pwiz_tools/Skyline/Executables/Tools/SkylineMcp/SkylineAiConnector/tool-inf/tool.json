@@ -13,7 +13,8 @@
     {
       "title": "AI Connector",
       "command": "net10\\SkylineAiConnector.exe",
-      "arguments": "$(SkylineConnection)"
+      "arguments": "$(SkylineConnection)",
+      "platforms": [ "windows", "macos", "linux" ]
     }
   ]
 }

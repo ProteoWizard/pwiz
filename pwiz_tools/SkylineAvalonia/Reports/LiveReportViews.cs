@@ -1,0 +1,386 @@
+/*
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using pwiz.Common.DataBinding;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog.Databinding;
+using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Collections;
+using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Lists;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Util;
+using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
+using Transition = pwiz.Skyline.Model.Databinding.Entities.Transition;
+
+namespace pwiz.SkylineAvalonia.Reports;
+
+/// <summary>
+/// A grid of the View > Live Reports menu. Each subclass decides, as its WinForms form does,
+/// which reports it offers for the current document and selection; the base class shows them
+/// and runs them again only when that offer changes.
+/// </summary>
+internal abstract class LiveReportView : ReportGridView, ILiveReport
+{
+    private object? _offerKey;
+
+    public void Update(LiveReportState state)
+    {
+        // Rerun only when something the offer depends on changed.
+        var key = OfferKey(state);
+        if (Equals(key, _offerKey))
+            return;
+        _offerKey = key;
+        Offer(state);
+    }
+
+    /// <summary>What the reports depend on: by default the document alone, not the selection.</summary>
+    protected virtual object OfferKey(LiveReportState state) => state.Document;
+
+    protected abstract void Offer(LiveReportState state);
+}
+
+/// <summary>View > Live Reports > Document Grid: the document's targets and replicates, as DocumentGridForm.</summary>
+internal sealed class DocumentGridView : LiveReportView
+{
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        bool proteomic = ds.DefaultUiMode == UiModes.PROTEOMIC;
+        var reports = new List<ReportChoice>
+        {
+            ReportViews.BuiltIn(ds, typeof(Protein), proteomic ? "Proteins" : "Molecule Lists", new Proteins(ds)),
+            ReportViews.BuiltIn(ds, typeof(Peptide), proteomic ? "Peptides" : "Molecules", new Peptides(ds)),
+            ReportViews.BuiltIn(ds, typeof(Precursor), "Precursors", new Precursors(ds)),
+            ReportViews.BuiltIn(ds, typeof(Transition), "Transitions", new Transitions(ds)),
+            ReportViews.BuiltIn(ds, typeof(Replicate), "Replicates", new ReplicateList(ds)),
+        };
+        // The saved reports of each of those row types, and of the results beneath them.
+        var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, ds);
+        foreach (var rowType in new[] { typeof(Protein), typeof(Peptide), typeof(Precursor), typeof(Transition), typeof(Replicate),
+                                        typeof(PeptideResult), typeof(PrecursorResult), typeof(TransitionResult) })
+        {
+            if (rowFactories.TryGetRowSource(ViewSpec.GetRowSourceName(rowType), out var rowSource, out _))
+                reports.AddRange(ReportViews.Saved(ds, rowType, rowSource));
+        }
+        SetReports(reports, reports[0].Name);
+    }
+}
+
+/// <summary>
+/// View > Live Reports > Results Grid: the results of the selected target in each replicate,
+/// as LiveResultsGrid.UpdateViewContext chooses them.
+/// </summary>
+internal sealed class ResultsGridView : LiveReportView
+{
+    protected override object OfferKey(LiveReportState state) =>
+        (state.Document, string.Join("|", state.Selection.Select(p => p.ToString())));
+
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        var selection = state.Selection;
+        IRowSource? rowSource = null;
+        Type? rowType = null;
+        string? name = null;
+        if (selection.Count == 1)
+        {
+            var path = selection[0];
+            switch (path.Length)
+            {
+                case 2:
+                    (rowSource, rowType, name) = (new PeptideResultList(new Peptide(ds, path)), typeof(PeptideResult), "Peptide Results");
+                    break;
+                case 3:
+                    (rowSource, rowType, name) = (new PrecursorResultList(new Precursor(ds, path)), typeof(PrecursorResult), "Precursor Results");
+                    break;
+                case 4:
+                    (rowSource, rowType, name) = (new TransitionResultList(new Transition(ds, path)), typeof(TransitionResult), "Transition Results");
+                    break;
+            }
+        }
+        else if (selection.Count > 1)
+        {
+            var lengths = selection.Select(p => p.Length).Distinct().ToList();
+            if (lengths.Count == 1 && lengths[0] == 3)
+                (rowSource, rowType, name) = (new MultiPrecursorResultList(ds, selection.Select(p => new Precursor(ds, p))), typeof(MultiPrecursorResult), "Multiple Precursor Results");
+            else if (lengths.Count == 1 && lengths[0] == 4)
+                (rowSource, rowType, name) = (new MultiTransitionResultList(ds, selection.Select(p => new Transition(ds, p))), typeof(MultiTransitionResult), "Multiple Transition Results");
+        }
+        if (rowSource == null)
+            (rowSource, rowType, name) = (new ReplicateList(ds), typeof(Replicate), "Replicates");
+
+        var reports = new List<ReportChoice> { ReportViews.BuiltIn(ds, rowType!, name!, rowSource) };
+        reports.AddRange(ReportViews.Saved(ds, rowType!, rowSource));
+        SetReports(reports, name);
+    }
+}
+
+/// <summary>View > Live Reports > Audit Log: the document's audit log, with AuditLogForm's three views.</summary>
+internal sealed class AuditLogView : LiveReportView
+{
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        var rows = new StaticRowSource(ds.Document.AuditLog.AuditLogEntries.Enumerate()
+                                         .Select((entry, i) => new AuditLogRow(ds, entry, i + 1)).ToList());
+        var reports = new List<ReportChoice>
+        {
+            View(ds, "Undo Redo", rows, "Time", "UndoRedoMessage", "Reason"),
+            View(ds, "Summary", rows, "Time", "SummaryMessage", "Reason"),
+            View(ds, "All Info", rows, "Time", "Details!*.AllInfoMessage", "Reason"),
+        };
+        reports.AddRange(ReportViews.Saved(ds, typeof(AuditLogRow), rows));
+        SetReports(reports, "All Info");
+        if (ds.Document.AuditLog.AuditLogEntries.Count == 0)
+            ShowMessage("This document has no audit log. Skyline keeps one when it is turned on in Settings > Document Settings.");
+    }
+
+    /// <summary>As AuditLogForm.CreateAuditLogViewInfo.</summary>
+    private static ReportChoice View(SkylineDataSchema ds, string name, IRowSource rows, params string[] columns)
+    {
+        var root = ColumnDescriptor.RootColumn(ds, typeof(AuditLogRow));
+        var viewSpec = new ViewSpec().SetName(name).SetRowType(typeof(AuditLogRow))
+                                     .SetSublistId(PropertyPath.Root.Property("Details").LookupAllItems())
+                                     .SetColumns(columns.Select(c => new ColumnSpec(PropertyPath.Parse(c))));
+        return new ReportChoice(name, new ViewInfo(root, viewSpec).ChangeViewGroup(ViewGroup.BUILT_IN), null, rows);
+    }
+}
+
+/// <summary>View > Live Reports > Lists > (name): the rows of one of the document's lists, as ListViewContext.</summary>
+internal sealed class ListGridView : LiveReportView
+{
+    private readonly string _listName;
+
+    public ListGridView(string listName)
+    {
+        _listName = listName;
+    }
+
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        if (!state.Document.Settings.DataSettings.Lists.Any(list => list.ListName == _listName))
+        {
+            ShowMessage("The document has no list named " + _listName + ".");
+            return;
+        }
+        var itemType = ListItemTypes.INSTANCE.GetListItemType(_listName);
+        var rowSource = (IRowSource)typeof(ListRowSource<>).MakeGenericType(itemType)
+                                                           .GetConstructor(new[] { typeof(SkylineDataSchema) })!
+                                                           .Invoke(new object[] { ds });
+        var root = ColumnDescriptor.RootColumn(ds, itemType);
+        var reports = new List<ReportChoice> { new(_listName, ReportViews.DefaultViewInfo(root), null, rowSource) };
+        reports.AddRange(ReportViews.Saved(ds, itemType, rowSource, "pwiz.Skyline.Model.Lists.list_" + _listName));
+        SetReports(reports, _listName);
+    }
+}
+
+/// <summary>
+/// View > Live Reports > Group Comparisons > (name): the fold changes of one group comparison,
+/// computed as a report export computes them (FoldChangeRowFactory), with FoldChangeBindingSource's views.
+/// </summary>
+internal sealed class GroupComparisonView : LiveReportView
+{
+    private readonly string _name;
+
+    public GroupComparisonView(string name)
+    {
+        _name = name;
+    }
+
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        var def = state.Document.Settings.DataSettings.GroupComparisonDefs.FirstOrDefault(d => d.Name == _name);
+        if (def == null)
+        {
+            ShowMessage("The document has no group comparison named " + _name + ".");
+            return;
+        }
+        // Computed once, on the query's thread, the first time either view needs the rows.
+        var rows = new Lazy<IList<FoldChangeRow>>(() =>
+        {
+            var factory = new FoldChangeRowFactory(CancellationToken.None, ds);
+            return factory.GetFoldChangeRows(def, factory.GetResults(def).ToList()).ToList();
+        });
+        var foldChanges = new LazyRowSource(() => rows.Value);
+        var details = new LazyRowSource(() => new FoldChangeRowFactory(CancellationToken.None, ds).GetFoldChangeDetailRows(rows.Value).ToList());
+
+        var defaultView = DefaultViewSpec(def, ds);
+        var reports = new List<ReportChoice>
+        {
+            new("default", new ViewInfo(ColumnDescriptor.RootColumn(ds, typeof(FoldChangeRow)), defaultView).ChangeViewGroup(ViewGroup.BUILT_IN), null, foldChanges),
+            new("Clustered", new ViewInfo(ColumnDescriptor.RootColumn(ds, typeof(FoldChangeDetailRow)), ClusteredViewSpec(def, defaultView)).ChangeViewGroup(ViewGroup.BUILT_IN), null, details),
+        };
+        reports.AddRange(ReportViews.Saved(ds, typeof(FoldChangeRow), foldChanges));
+        SetReports(reports, "default");
+    }
+
+    /// <summary>
+    /// As FoldChangeBindingSource.GetDefaultViewSpec, which adds the peptide, MS level, label type
+    /// and group columns only when they vary; that needs the rows, so here it goes by the definition.
+    /// </summary>
+    private static ViewSpec DefaultViewSpec(GroupComparisonDef def, SkylineDataSchema ds)
+    {
+        var columns = new List<PropertyPath> { PropertyPath.Root.Property("Protein") };
+        if (!def.PerProtein)
+            columns.Add(PropertyPath.Root.Property("Peptide"));
+        columns.Add(PropertyPath.Root.Property("FoldChangeResult"));
+        columns.Add(PropertyPath.Root.Property("FoldChangeResult").Property("AdjustedPValue"));
+        return new ViewSpec().SetName("default").SetRowType(typeof(FoldChangeRow)).SetUiMode(ds.DefaultUiMode)
+                             .SetColumns(columns.Select(c => new ColumnSpec(c)));
+    }
+
+    /// <summary>As FoldChangeBindingSource.GetClusteredViewSpec.</summary>
+    private static ViewSpec ClusteredViewSpec(GroupComparisonDef def, ViewSpec defaultView)
+    {
+        var abundance = PropertyPath.Root.Property(nameof(FoldChangeDetailRow.ReplicateAbundances)).DictionaryValues();
+        var foldChange = PropertyPath.Root.Property(nameof(FoldChangeDetailRow.FoldChangeResults)).DictionaryValues();
+        var removed = new[] { PropertyPath.Root.Property(nameof(FoldChangeRow.FoldChangeResult)), PropertyPath.Root.Property(nameof(FoldChangeRow.Group)) };
+        var added = new List<PropertyPath> { foldChange, foldChange.Property(nameof(FoldChangeResult.AdjustedPValue)) };
+        if (!string.IsNullOrEmpty(def.IdentityAnnotation))
+            added.Add(abundance.Property(nameof(ReplicateRow.ReplicateSampleIdentity)));
+        added.Add(abundance.Property(nameof(ReplicateRow.ReplicateGroup)));
+        added.Add(abundance.Property(nameof(ReplicateRow.Abundance)));
+        return defaultView.SetName("Clustered").SetRowType(typeof(FoldChangeDetailRow))
+                          .SetColumns(defaultView.Columns.Where(c => !removed.Any(p => c.PropertyPath.StartsWith(p)))
+                                                 .Concat(added.Select(c => new ColumnSpec(c))));
+    }
+}
+
+/// <summary>
+/// View > Live Reports > Candidate Peaks: the peaks Skyline considered for the selected precursor
+/// in the chosen replicate, with their scores, as CandidatePeakForm finds them.
+/// </summary>
+internal sealed class CandidatePeaksView : LiveReportView
+{
+    protected override object OfferKey(LiveReportState state) =>
+        (state.Document, string.Join("|", state.Selection.Select(p => p.ToString())), state.ReplicateIndex);
+
+    protected override void Offer(LiveReportState state)
+    {
+        var ds = state.DataSchema;
+        var document = state.Document;
+        if (!document.Settings.HasResults)
+        {
+            ShowMessage("The document has no results.");
+            return;
+        }
+        var precursorPath = PrecursorPath(document, state.Selection);
+        if (precursorPath == null)
+        {
+            ShowMessage("Select a precursor, or a peptide or protein with one, in the Targets tree.");
+            return;
+        }
+        int replicateIndex = state.ReplicateIndex;
+        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+        if (replicateIndex < 0 || replicateIndex >= chromatograms.Count)
+            replicateIndex = 0;
+        var peptidePath = precursorPath.Parent;
+        var peptide = (PeptideDocNode)document.FindNode(peptidePath);
+        var fileId = ChromFileInfoId(peptide, replicateIndex, chromatograms[replicateIndex]);
+
+        var rows = new LazyRowSource(() => CandidatePeakGroups(ds, document, precursorPath, replicateIndex, fileId));
+        var viewSpec = new ViewSpec().SetName("Candidate Peaks").SetRowType(typeof(CandidatePeakGroup)).SetColumns(new[]
+        {
+            new ColumnSpec(PropertyPath.Root),
+            new ColumnSpec(PropertyPath.Root.Property(nameof(CandidatePeakGroup.PeakGroupRetentionTime))),
+            new ColumnSpec(PropertyPath.Root.Property(nameof(CandidatePeakGroup.Chosen))),
+            new ColumnSpec(PropertyPath.Root.Property(nameof(CandidatePeakGroup.PeakScores)).Property(nameof(PeakGroupScore.ModelScore))),
+            new ColumnSpec(PropertyPath.Root.Property(nameof(CandidatePeakGroup.PeakScores)).Property(nameof(PeakGroupScore.PeakQValue))),
+            new ColumnSpec(PropertyPath.Root.Property(nameof(CandidatePeakGroup.PeakScores)).Property(nameof(PeakGroupScore.WeightedFeatures)).DictionaryValues()),
+        });
+        var reports = new List<ReportChoice>
+        {
+            new("Candidate Peaks", new ViewInfo(ColumnDescriptor.RootColumn(ds, typeof(CandidatePeakGroup)), viewSpec).ChangeViewGroup(ViewGroup.BUILT_IN), null, rows),
+        };
+        reports.AddRange(ReportViews.Saved(ds, typeof(CandidatePeakGroup), rows));
+        SetReports(reports, "Candidate Peaks");
+    }
+
+    /// <summary>As CandidatePeakForm.GetPrecursorIdentityPath: a selected precursor, or the first of a selected peptide or one-peptide protein.</summary>
+    private static IdentityPath? PrecursorPath(SrmDocument document, IReadOnlyList<IdentityPath> selection)
+    {
+        foreach (var path in selection.OrderByDescending(p => p.Length))
+        {
+            if (path.Length >= 3)
+                return path.GetPathTo(2);
+            if (path.Length < 1 || document.FindNode(path.GetIdentity(0)) is not PeptideGroupDocNode group)
+                continue;
+            PeptideDocNode? peptide;
+            if (path.Length >= 2)
+                peptide = group.FindNode(path.GetIdentity(1)) as PeptideDocNode;
+            else if (group.Children.Count > 1)
+                continue;
+            else
+                peptide = group.Molecules.FirstOrDefault();
+            var precursor = peptide?.TransitionGroups.FirstOrDefault();
+            if (peptide != null && precursor != null)
+                return new IdentityPath(group.PeptideGroup, peptide.Peptide, precursor.TransitionGroup);
+        }
+        return null;
+    }
+
+    /// <summary>As CandidatePeakForm.GetChromFileInfoId, without the chromatogram graph to break a tie between files.</summary>
+    private static ChromFileInfoId ChromFileInfoId(PeptideDocNode peptide, int replicateIndex, ChromatogramSet chromatogramSet)
+    {
+        if (chromatogramSet.MSDataFileInfos.Count == 1)
+            return chromatogramSet.MSDataFileInfos[0].FileId;
+        var fileIds = peptide.Results != null
+            ? peptide.GetSafeChromInfo(replicateIndex).Select(info => info.FileId).ToList()
+            : new List<ChromFileInfoId>();
+        if (fileIds.Count == 0)
+            fileIds = chromatogramSet.MSDataFileInfos.Select(file => file.FileId).ToList();
+        return fileIds.First();
+    }
+
+    /// <summary>As CandidatePeakForm.GetCandidatePeakGroups.</summary>
+    private static List<CandidatePeakGroup> CandidatePeakGroups(SkylineDataSchema ds, SrmDocument document, IdentityPath precursorPath,
+                                                                int replicateIndex, ChromFileInfoId fileId)
+    {
+        var rows = new List<CandidatePeakGroup>();
+        var calculator = OnDemandFeatureCalculator.GetFeatureCalculator(document, precursorPath.Parent, replicateIndex, fileId);
+        if (calculator == null)
+            return rows;
+        var precursor = new Precursor(ds, precursorPath);
+        var precursorResult = new PrecursorResult(precursor, new ResultFile(new Replicate(ds, replicateIndex), fileId, 0));
+        var transitionGroup = (TransitionGroup)precursorPath.Child;
+        rows.AddRange(calculator.GetCandidatePeakGroups(transitionGroup).Select(peak => new CandidatePeakGroup(precursorResult, peak)));
+        if (!rows.Any(peak => peak.Chosen) && calculator.GetChosenPeakGroupData(transitionGroup) is { } chosen)
+            rows.Add(new CandidatePeakGroup(precursorResult, chosen));
+        return rows.OrderBy(peak => Tuple.Create(peak.PeakGroupStartTime, peak.PeakGroupEndTime)).ToList();
+    }
+}
+
+/// <summary>Rows made when the query first asks for them, on its thread rather than the UI's.</summary>
+internal sealed class LazyRowSource : IRowSource
+{
+    private readonly Func<System.Collections.IEnumerable> _items;
+
+    public LazyRowSource(Func<System.Collections.IEnumerable> items)
+    {
+        _items = items;
+    }
+
+    public System.Collections.IEnumerable GetItems() => _items();
+
+    public event Action RowSourceChanged { add { } remove { } }
+}
