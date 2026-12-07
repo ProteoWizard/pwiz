@@ -19,13 +19,10 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using SkylineTool;
@@ -40,8 +37,6 @@ namespace SkylineMcpServer;
 /// </summary>
 public class ToolAvailability
 {
-    private const string SKYLINE_TOOL_DLL = "SkylineTool.dll";
-
     private readonly Dictionary<string, string[]> _requiredMethods;
     private readonly Dictionary<string, (DateTime LastWriteTime, HashSet<string> Methods)> _methodsByDllPath = new();
     private readonly object _lock = new();
@@ -103,7 +98,8 @@ public class ToolAvailability
 
     private HashSet<string> GetTargetMethods()
     {
-        string dllPath = GetTargetSkylineToolPath();
+        int? processId = SkylineConnection.GetTargetProcessId();
+        string dllPath = processId == null ? null : SkylineToolMetadata.GetSkylineToolPath(processId.Value);
         if (dllPath == null)
             return null;
         try
@@ -111,7 +107,7 @@ public class ToolAvailability
             var lastWriteTime = File.GetLastWriteTimeUtc(dllPath);
             if (_methodsByDllPath.TryGetValue(dllPath, out var cached) && cached.LastWriteTime == lastWriteTime)
                 return cached.Methods;
-            var methods = ReadInterfaceMethods(dllPath);
+            var methods = SkylineToolMetadata.ReadJsonToolServiceMethods(dllPath);
             _methodsByDllPath[dllPath] = (lastWriteTime, methods);
             return methods;
         }
@@ -119,52 +115,5 @@ public class ToolAvailability
         {
             return null;
         }
-    }
-
-    private static string GetTargetSkylineToolPath()
-    {
-        int? processId = SkylineConnection.GetTargetProcessId();
-        if (processId == null)
-            return null;
-        try
-        {
-            using var process = Process.GetProcessById(processId.Value);
-            string exePath = process.MainModule?.FileName;
-            if (exePath == null)
-                return null;
-            string dllPath = Path.Combine(Path.GetDirectoryName(exePath)!, SKYLINE_TOOL_DLL);
-            return File.Exists(dllPath) ? dllPath : null;
-        }
-        catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException ||
-                                   ex is System.ComponentModel.Win32Exception)
-        {
-            // Exited, or (e.g. Skyline elevated and this server not) its modules cannot be read
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Reads the IJsonToolService method names from the metadata of another Skyline's SkylineTool.dll
-    /// without loading it, since this server has its own copy of the interface. Returns an empty set
-    /// when the DLL predates the interface.
-    /// </summary>
-    private static HashSet<string> ReadInterfaceMethods(string dllPath)
-    {
-        using var stream = File.OpenRead(dllPath);
-        using var peReader = new PEReader(stream);
-        var reader = peReader.GetMetadataReader();
-        foreach (var typeHandle in reader.TypeDefinitions)
-        {
-            var type = reader.GetTypeDefinition(typeHandle);
-            if (reader.GetString(type.Name) != nameof(IJsonToolService) ||
-                reader.GetString(type.Namespace) != typeof(IJsonToolService).Namespace)
-            {
-                continue;
-            }
-            return type.GetMethods()
-                .Select(methodHandle => reader.GetString(reader.GetMethodDefinition(methodHandle).Name))
-                .ToHashSet();
-        }
-        return new HashSet<string>();
     }
 }

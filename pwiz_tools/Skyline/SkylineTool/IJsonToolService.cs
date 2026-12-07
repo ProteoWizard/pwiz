@@ -48,6 +48,15 @@ namespace SkylineTool
         /// </summary>
         string GetProcessId();
 
+        /// <summary>
+        /// Writes the connection file that advertises this Skyline to MCP servers, and returns
+        /// JSON with "status" ("started"), "auto_connect" (whether Skyline connects at startup)
+        /// and "version" (Skyline's name and version).
+        /// </summary>
+        /// <param name="alwaysAtStartup">"true" or "false" to change whether Skyline connects
+        /// at startup; null to leave it.</param>
+        string StartMcpConnection(string alwaysAtStartup = null);
+
         // --- Document info ---
 
         /// <summary>

@@ -18,12 +18,15 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
+using SkylineMcpServer;
 using SkylineTool;
 using Timer = System.Windows.Forms.Timer;
 using Version = SkylineTool.Version;
@@ -50,7 +53,15 @@ namespace SkylineAiConnector
 
         private bool _autoConnectEnabled;
 
+        // How long to wait for the JSON pipe, which takes one client at a time and so is busy while the
+        // MCP server is in a call
+        private const int CONNECT_TIMEOUT_MILLIS = 5000;
+        // Short for the document path poll on the UI thread, which tries again two seconds later
+        private const int POLL_CONNECT_TIMEOUT_MILLIS = 200;
+
         private int _skylineProcessId;
+        private string _jsonPipeName;
+        private HashSet<string> _jsonToolServiceMethods = new HashSet<string>();
         private RemoteClient _remoteClient;
         private Timer _skylineMonitorTimer;
 
@@ -89,15 +100,18 @@ namespace SkylineAiConnector
             }
 
             string legacyPipeName = args[0];
+            _remoteClient = new RemoteClient(legacyPipeName);
+            _jsonPipeName = JsonToolConstants.GetJsonPipeName(legacyPipeName);
 
-            // Query Skyline version and process ID via the legacy ToolService pipe
-            Version version;
+            System.Version version;
             int processId;
             try
             {
-                _remoteClient = new RemoteClient(legacyPipeName);
-                version = (Version)_remoteClient.RemoteCallName("GetVersion", []);
-                processId = (int)_remoteClient.RemoteCallName("GetProcessId", []);
+                processId = GetProcessId();
+                _jsonToolServiceMethods = ReadJsonToolServiceMethods(processId);
+                // Null when the JSON version does not parse, which still means a Skyline new enough to have the JSON pipe
+                version = CallSkyline(nameof(IJsonToolService.GetVersion),
+                    client => ParseSkylineVersion(client.GetVersion()), GetLegacyVersion);
             }
             catch
             {
@@ -105,7 +119,7 @@ namespace SkylineAiConnector
                 return;
             }
 
-            if (new System.Version(version.Major, version.Minor, version.Build, version.Revision) < MIN_SKYLINE_VERSION)
+            if (version != null && version < MIN_SKYLINE_VERSION)
             {
                 labelStatus.Text = string.Format("Skyline {0}.{1}.{2}.{3:000} does not support AI connections.",
                     version.Major, version.Minor, version.Build, version.Revision);
@@ -119,14 +133,13 @@ namespace SkylineAiConnector
                 return;
             }
 
-            string versionString = string.Format("{0}.{1}.{2}.{3}",
-                version.Major, version.Minor, version.Build, version.Revision);
+            string versionString = version?.ToString() ?? string.Empty;
 
             // Ask Skyline to write the connection file and get auto-connect state
             string mcpResult;
             try
             {
-                mcpResult = (string)_remoteClient.RemoteCallName("StartMcpConnection", [null]);
+                mcpResult = StartMcpConnection(null);
             }
             catch
             {
@@ -257,7 +270,11 @@ namespace SkylineAiConnector
 
             try
             {
-                string path = (string)_remoteClient.RemoteCallName("GetDocumentPath", []);
+                // The JSON service gives the path with forward slashes
+                string path = CallSkyline(nameof(IJsonToolService.GetDocumentPath),
+                    client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
+                    () => (string)_remoteClient.RemoteCallName("GetDocumentPath", []),
+                    POLL_CONNECT_TIMEOUT_MILLIS);
                 labelDocument.Text = string.Format(_documentFormat, path ?? "(unsaved)");
                 labelDocument.Visible = true;
             }
@@ -585,8 +602,7 @@ namespace SkylineAiConnector
                 return;
             try
             {
-                string result = (string)_remoteClient.RemoteCallName("StartMcpConnection",
-                    [checkAutoConnect.Checked.ToString()]);
+                string result = StartMcpConnection(checkAutoConnect.Checked.ToString());
                 _autoConnectEnabled = ParseAutoConnect(result);
                 labelStatus.Text = _autoConnectEnabled
                     ? "Skyline will connect to AI at startup."
@@ -597,6 +613,77 @@ namespace SkylineAiConnector
                 labelStatus.Text = "Error: " + ex.Message;
                 RevertCheckbox(checkAutoConnect);
             }
+        }
+
+        /// <summary>
+        /// The first call, made before the connector knows what Skyline supports: every Skyline with
+        /// the JSON pipe has GetProcessId on it, and an older one only the legacy pipe.
+        /// </summary>
+        private int GetProcessId()
+        {
+            try
+            {
+                using var client = SkylineJsonToolClient.Connect(_jsonPipeName);
+                return int.Parse(client.GetProcessId(), CultureInfo.InvariantCulture);
+            }
+            catch (Exception ex) when (ex is TimeoutException || ex is IOException)
+            {
+                return (int)_remoteClient.RemoteCallName("GetProcessId", []);
+            }
+        }
+
+        /// <summary>
+        /// The <see cref="IJsonToolService"/> methods in the running Skyline's own SkylineTool.dll, or none
+        /// when it cannot be read, in which case every call goes to the legacy pipe.
+        /// </summary>
+        private static HashSet<string> ReadJsonToolServiceMethods(int processId)
+        {
+            string dllPath = SkylineToolMetadata.GetSkylineToolPath(processId);
+            if (dllPath == null)
+                return new HashSet<string>();
+            try
+            {
+                return SkylineToolMetadata.ReadJsonToolServiceMethods(dllPath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is BadImageFormatException)
+            {
+                return new HashSet<string>();
+            }
+        }
+
+        /// <summary>
+        /// Calls <paramref name="method"/> on Skyline's <see cref="IJsonToolService"/> when the Skyline has it,
+        /// and otherwise on its legacy <see cref="IToolService"/>. The legacy calls go once no supported
+        /// Skyline needs them (after Skyline 27.1).
+        /// </summary>
+        private T CallSkyline<T>(string method, Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy,
+            int connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS)
+        {
+            if (!_jsonToolServiceMethods.Contains(method))
+                return callLegacy();
+            using var client = SkylineJsonToolClient.Connect(_jsonPipeName, connectTimeoutMillis);
+            return callJson(client);
+        }
+
+        private string StartMcpConnection(string alwaysAtStartup)
+        {
+            return CallSkyline(nameof(IJsonToolService.StartMcpConnection),
+                client => client.StartMcpConnection(alwaysAtStartup),
+                () => (string)_remoteClient.RemoteCallName("StartMcpConnection", [alwaysAtStartup]));
+        }
+
+        private System.Version GetLegacyVersion()
+        {
+            var version = (Version)_remoteClient.RemoteCallName("GetVersion", []);
+            return new System.Version(version.Major, version.Minor, version.Build, version.Revision);
+        }
+
+        /// <summary>
+        /// Parses the version <see cref="IJsonToolService.GetVersion"/> returns, e.g. "26.1.1.238-6c3244bc0a".
+        /// </summary>
+        private static System.Version ParseSkylineVersion(string version)
+        {
+            return System.Version.TryParse(version?.Split('-')[0], out var result) ? result : null;
         }
 
         private static bool ParseAutoConnect(string json)

@@ -142,6 +142,7 @@ namespace pwiz.SkylineTestFunctional
             TestUndoRedo(server);
             TestBlockedAndDisabledUIControls(server);
             TestClientReadsBoolResult(server);
+            TestStartMcpConnection();
 
             // Last, because it gives the document a background proteome.
             TestPasteKeyStroke(server);
@@ -372,6 +373,30 @@ namespace pwiz.SkylineTestFunctional
             }
 
             OkDialog(peptideSettings, () => peptideSettings.DialogResult = DialogResult.Cancel);
+        }
+
+        /// <summary>
+        /// The AI Connector asks for its connection over the JSON pipe, falling back to the legacy
+        /// ToolService only for a Skyline without this method.
+        /// </summary>
+        private void TestStartMcpConnection()
+        {
+            string connectionFilePath;
+            using (var pipeServer = new JsonToolServer(@"test-mcp-" + Guid.NewGuid()))
+            {
+                pipeServer.Start();
+                connectionFilePath = JsonToolConstants.GetConnectionFilePath(pipeServer.PipeName);
+                using (var client = SkylineJsonToolClient.Connect(pipeServer.PipeName))
+                {
+                    var status = JObject.Parse(client.StartMcpConnection());
+                    AssertEx.AreEqual(@"started", (string) status[nameof(JsonToolConstants.JSON.status)]);
+                    AssertEx.AreEqual(Settings.Default.EnableMcpAutoConnect,
+                        (bool) status[nameof(JsonToolConstants.JSON.auto_connect)]);
+                    AssertEx.AreEqual(Install.ProgramNameAndVersion, (string) status[nameof(JsonToolConstants.JSON.version)]);
+                }
+                Assert.IsTrue(File.Exists(connectionFilePath), @"StartMcpConnection wrote no connection file.");
+            }
+            Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the server left its connection file behind.");
         }
 
         /// <summary>
