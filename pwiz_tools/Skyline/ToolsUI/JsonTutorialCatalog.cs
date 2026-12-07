@@ -25,6 +25,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.Startup;
+using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -356,13 +357,13 @@ namespace pwiz.Skyline.ToolsUI
 
         private static string GetTutorialFilePath(string tutorialName, string language)
         {
-            return Path.Combine(JsonUiService.GetMcpTmpDir(),
+            return Path.Combine(JsonToolService.GetMcpTmpDir(),
                 string.Format(@"skyline-tutorial-{0}-{1}.md", tutorialName, language));
         }
 
         private static string GetTutorialImageFilePath(string tutorialName, string language, string imageFilename)
         {
-            string dir = Path.Combine(JsonUiService.GetMcpTmpDir(), @"images", tutorialName, language);
+            string dir = Path.Combine(JsonToolService.GetMcpTmpDir(), @"images", tutorialName, language);
             Directory.CreateDirectory(dir);
             return Path.Combine(dir, imageFilename);
         }

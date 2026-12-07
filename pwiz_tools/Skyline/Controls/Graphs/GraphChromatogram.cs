@@ -3750,13 +3750,7 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public static int GetColorIndex(PeptideDocNode peptideDocNode, TransitionGroupDocNode nodeGroup, int countLabelTypes)
         {
-            var adducts = peptideDocNode.TransitionGroups.Select(tg => tg.PrecursorAdduct).Distinct()
-                .ToList();
-            var spectrumFilters = peptideDocNode.TransitionGroups.Select(tg => tg.SpectrumClassFilter).Distinct()
-                .ToList();
-            int iCharge = adducts.IndexOf(nodeGroup.TransitionGroup.PrecursorAdduct);
-            int iSpectrumFilter = spectrumFilters.IndexOf(nodeGroup.SpectrumClassFilter);
-            return iCharge * countLabelTypes * spectrumFilters.Count  + iSpectrumFilter * countLabelTypes + nodeGroup.TransitionGroup.LabelType.SortOrder;
+            return GraphNodeStyle.GetColorIndex(peptideDocNode, nodeGroup, countLabelTypes);
         }
 
         private class ImputedBoundsParameter : Immutable

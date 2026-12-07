@@ -254,46 +254,17 @@ namespace pwiz.Skyline.Controls.Graphs
         
         public static string GetTitle(TransitionDocNode nodeTran)
         {
-            var tran = nodeTran.Transition;
-            return string.Format(@"{0}{1} - {2:F04}{3}", nodeTran.FragmentIonName,
-                                 Transition.GetMassIndexText(tran.MassIndex),
-                                 nodeTran.Mz,
-                                 Transition.GetChargeIndicator(tran.Adduct));
+            return GraphNodeStyle.GetTitle(nodeTran);
         }
 
         public static string GetTitle(TransitionGroupDocNode nodeGroup)
         {
-            if (nodeGroup == null)
-                return string.Empty;
-
-            var seq = nodeGroup.TransitionGroup.Peptide.Target.Sequence; // Not using Peptide.RawTextId, see comment below
-            if (nodeGroup.TransitionGroup.IsCustomIon)
-            {
-                // Showing precursor m/z, so avoid showing ion masses as in DisplayName
-                var customIon = nodeGroup.CustomMolecule;
-                seq = customIon.Name ?? customIon.Formula;
-            }
-            string prefix = string.Empty;
-            if (seq != null)
-                prefix = seq + @" - ";
-
-            string title = string.Format(@"{0}{1:F04}{2}{3}", prefix, nodeGroup.PrecursorMz,
-                Transition.GetChargeIndicator(nodeGroup.TransitionGroup.PrecursorAdduct),
-                nodeGroup.TransitionGroup.LabelTypeText);
-            if (!nodeGroup.SpectrumClassFilter.IsEmpty)
-            {
-                title = TextUtil.SpaceSeparate(title, nodeGroup.SpectrumClassFilter.GetAbbreviatedText());
-            }
-            return title;
+            return GraphNodeStyle.GetTitle(nodeGroup);
         }
 
         public static string GetTitle(PeptideDocNode nodePep)
         {
-            if (nodePep == null)
-            {
-                return string.Empty;
-            }
-            return nodePep.ModifiedSequenceDisplay;
+            return GraphNodeStyle.GetTitle(nodePep);
         }
 
         public override string Title

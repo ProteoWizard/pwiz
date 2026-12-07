@@ -35,6 +35,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.Tools;
 using DockOrientation = Dock.Model.Core.Orientation;
@@ -65,7 +66,7 @@ internal sealed class MainWindow : Window
     private readonly IRootDock _dockLayout;
     private readonly DocumentDock _documents;
     private readonly Document _summaryDocument;
-    private readonly Dictionary<string, (Document Dockable, LiveReportView View)> _liveReports = new();
+    private readonly Dictionary<string, (Document Dockable, ILiveReport View)> _liveReports = new();
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
@@ -244,6 +245,7 @@ internal sealed class MainWindow : Window
         view.Items.Add(collapseAll);
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
+        view.Items.Add(CreatePeakAreasMenu());
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -337,7 +339,17 @@ internal sealed class MainWindow : Window
         return liveReports;
     }
 
-    private MenuItem LiveReportItem(string header, string id, string title, Func<LiveReportView> create)
+    /// <summary>View > Peak Areas, with the graphs ported so far.</summary>
+    private MenuItem CreatePeakAreasMenu()
+    {
+        var peakAreas = new MenuItem { Header = "_Peak Areas" };
+        // The title makes the form id the one Skyline gives this graph: GraphSummary:Peak Areas - Replicate Comparison
+        peakAreas.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:PeakAreaReplicate",
+                                           "Peak Areas - Replicate Comparison", () => new PeakAreaReplicateView()));
+        return peakAreas;
+    }
+
+    private MenuItem LiveReportItem(string header, string id, string title, Func<ILiveReport> create)
     {
         var item = new MenuItem { Header = header };
         item.Click += (_, _) => ShowLiveReport(id, title, create);
@@ -368,7 +380,7 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>Activates the grid if it is open, else opens it as a document beside the others.</summary>
-    private void ShowLiveReport(string id, string title, Func<LiveReportView> create)
+    private void ShowLiveReport(string id, string title, Func<ILiveReport> create)
     {
         if (!_liveReports.TryGetValue(id, out var entry))
         {

@@ -27,6 +27,7 @@ using System.IO.Pipes;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
@@ -1777,6 +1778,36 @@ namespace pwiz.Skyline.Model.Tools
         /// Request-scoped diagnostic log. When enabled, tool methods can append
         /// timestamped lines that are returned to the caller in the response JSON.
         /// </summary>
+        /// <summary>
+        /// Returns the shared MCP temp directory, creating it if needed.
+        /// Respects the SKYLINE_MCP_TMP_DIR environment variable.
+        /// </summary>
+        public static string GetMcpTmpDir()
+        {
+            string tmpDir = Environment.GetEnvironmentVariable(@"SKYLINE_MCP_TMP_DIR");
+            if (string.IsNullOrEmpty(tmpDir))
+            {
+                tmpDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    @"Skyline", @"mcp", @"tmp");
+            }
+            Directory.CreateDirectory(tmpDir);
+            return tmpDir;
+        }
+
+        /// <summary>
+        /// Generates a timestamped file path in the MCP temp directory.
+        /// Format: {prefix}-{sanitized_title}-{yyyyMMdd-HHmmss}{extension}
+        /// </summary>
+        public static string GetMcpTmpFilePath(string prefix, string title, string extension)
+        {
+            string safe = Regex.Replace(title ?? string.Empty, @"[^\w\-. ]", @"_").Trim();
+            if (safe.Length > 50) safe = safe.Substring(0, 50);
+            string timestamp = DateTime.Now.ToString(@"yyyyMMdd-HHmmss");
+            return Path.Combine(GetMcpTmpDir(),
+                string.Format(@"{0}-{1}-{2}{3}", prefix, safe, timestamp, extension));
+        }
+
         private class ToolLog
         {
             private readonly StringBuilder _sb = new StringBuilder();

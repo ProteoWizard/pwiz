@@ -25,6 +25,7 @@ using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -56,7 +57,7 @@ namespace pwiz.Skyline.ToolsUI
             var graphData = CopyGraphDataToolStripMenuItem.GetGraphData(Control.MasterPane);
             if (graphData.Panes.Count == 0)
                 return string.Empty;
-            filePath = filePath ?? JsonUiService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, TextUtil.EXT_TSV);
+            filePath = filePath ?? JsonToolService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, TextUtil.EXT_TSV);
             DirectoryEx.CreateForFilePath(filePath);
             using (var saver = new FileSaver(filePath))
             {
@@ -72,7 +73,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             using (var bitmap = RenderBitmap())
             {
-                filePath = filePath ?? JsonUiService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, JsonUiService.EXT_PNG);
+                filePath = filePath ?? JsonToolService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, JsonUiService.EXT_PNG);
                 DirectoryEx.CreateForFilePath(filePath);
                 using (var saver = new FileSaver(filePath))
                 {
@@ -92,7 +93,7 @@ namespace pwiz.Skyline.ToolsUI
                 return new ImageBytesMetadata
                 {
                     Data = JsonUiService.BitmapToPngBytes(bitmap),
-                    FilePath = JsonUiService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, JsonUiService.EXT_PNG).ToForwardSlashPath(),
+                    FilePath = JsonToolService.GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle, JsonUiService.EXT_PNG).ToForwardSlashPath(),
                     MimeType = JsonUiService.MIME_TYPE_PNG
                 };
             }

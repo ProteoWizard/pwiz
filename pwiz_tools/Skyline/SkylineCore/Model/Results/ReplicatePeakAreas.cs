@@ -1,0 +1,196 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using pwiz.Common.Collections;
+using pwiz.Skyline.Model.Themes;
+using pwiz.Skyline.Properties;
+
+namespace pwiz.Skyline.Model.Results
+{
+    /// <summary>
+    /// The bars of the Peak Areas - Replicate Comparison graph for a selected node, with no
+    /// drawing in it, so any user interface can draw them: one series per transition of a
+    /// precursor, stacked, or one per precursor of a peptide, side by side.
+    /// </summary>
+    public class ReplicatePeakAreas
+    {
+        public enum GraphStatus
+        {
+            Ok,
+            NoResults,
+            NoSelection
+        }
+
+        public ReplicatePeakAreas(SrmDocument document)
+        {
+            Document = document;
+            NormalizeOption = NormalizeOption.DEFAULT;
+            Status = GraphStatus.NoSelection;
+            ReplicateNames = ImmutableList<string>.EMPTY;
+            Series = ImmutableList<ReplicateSeries>.EMPTY;
+        }
+
+        public SrmDocument Document { get; }
+
+        /// <summary>
+        /// How peak areas are normalized. The options that scale the bars after they are
+        /// measured, maximum and total, and calibrated concentrations show the default
+        /// normalization for now.
+        /// </summary>
+        public NormalizeOption NormalizeOption { get; set; }
+
+        /// <summary>Leave out the transitions that are not quantitative.</summary>
+        public bool QuantitativeOnly { get; set; }
+
+        public GraphStatus Status { get; private set; }
+        public ImmutableList<string> ReplicateNames { get; private set; }
+        public ImmutableList<ReplicateSeries> Series { get; private set; }
+
+        /// <summary>True when the series stack on each other: the transitions of one precursor.</summary>
+        public bool IsStacked { get; private set; }
+
+        /// <summary>The title of the value axis, which names the normalization.</summary>
+        public string YAxisTitle { get; private set; }
+
+        /// <summary>
+        /// Fills in the series for the selected node. A transition shows the transitions of its
+        /// precursor with it picked out, a precursor its transitions, and a peptide its precursor,
+        /// or its precursors side by side when it has more than one.
+        /// </summary>
+        public void Calculate(IdentityPath selectedPath)
+        {
+            Series = ImmutableList<ReplicateSeries>.EMPTY;
+            IsStacked = false;
+            var measuredResults = Document.Settings.MeasuredResults;
+            if (measuredResults == null)
+            {
+                Status = GraphStatus.NoResults;
+                return;
+            }
+            ReplicateNames = ImmutableList.ValueOf(measuredResults.Chromatograms.Select(chrom => chrom.Name));
+            var normalizeOption = GetEffectiveNormalizeOption();
+            YAxisTitle = GetYAxisTitle(normalizeOption);
+            if (selectedPath == null || selectedPath.Length < 2 || Document.FindNode(selectedPath) == null)
+            {
+                Status = GraphStatus.NoSelection;
+                return;
+            }
+
+            var calculator = new NormalizedValueCalculator(Document);
+            var peptidePath = selectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
+            var peptide = (PeptideDocNode)Document.FindNode(peptidePath);
+            TransitionDocNode selectedTransition = null;
+            TransitionGroupDocNode precursor = null;
+            if (selectedPath.Length > (int)SrmDocument.Level.TransitionGroups)
+            {
+                precursor = (TransitionGroupDocNode)Document.FindNode(selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups));
+                if (selectedPath.Length > (int)SrmDocument.Level.Transitions)
+                    selectedTransition = (TransitionDocNode)Document.FindNode(selectedPath);
+            }
+            else if (peptide.TransitionGroupCount == 1)
+            {
+                precursor = peptide.TransitionGroups.First();
+            }
+
+            var series = new List<ReplicateSeries>();
+            if (precursor != null)
+            {
+                var precursorPath = new IdentityPath(peptidePath, precursor.Id);
+                var colors = ColorScheme.CurrentColorScheme.TransitionColors;
+                int iColor = 0;
+                foreach (var transition in precursor.Transitions)
+                {
+                    if (QuantitativeOnly && !transition.IsQuantitative(Document.Settings))
+                        continue;
+                    bool isSelected = ReferenceEquals(transition, selectedTransition);
+                    var color = isSelected ? ColorScheme.ChromGraphItemSelected : colors[iColor % colors.Count];
+                    iColor++;
+                    var values = TransitionChromInfoData.GetTransitionChromInfoDatas(measuredResults, peptide, precursor, transition)
+                        .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)
+                                                   .Select(data => calculator.GetTransitionDataValue(normalizeOption, data))));
+                    series.Add(new ReplicateSeries(GraphNodeStyle.GetTitle(transition), color,
+                                                   new IdentityPath(precursorPath, transition.Id), isSelected, values));
+                }
+                IsStacked = true;
+            }
+            else
+            {
+                var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
+                int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
+                foreach (var group in peptide.TransitionGroups)
+                {
+                    var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
+                    var values = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)
+                        .Select(datas => Mean(datas.Where(data => data.OptimizationStep == 0)
+                                                   .Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
+                    series.Add(new ReplicateSeries(GraphNodeStyle.GetTitle(group), color,
+                                                   new IdentityPath(peptidePath, group.Id), false, values));
+                }
+            }
+            Series = ImmutableList.ValueOf(series);
+            Status = GraphStatus.Ok;
+        }
+
+        private NormalizeOption GetEffectiveNormalizeOption()
+        {
+            var normalizeOption = (NormalizeOption ?? NormalizeOption.DEFAULT).Constrain(Document.Settings);
+            return normalizeOption.NormalizationMethod == null ? NormalizeOption.DEFAULT : normalizeOption;
+        }
+
+        private static string GetYAxisTitle(NormalizeOption normalizeOption)
+        {
+            var normalizationMethod = normalizeOption.NormalizationMethod;
+            if (normalizationMethod == null)
+                return Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
+            return normalizationMethod.GetAxisTitle(Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area);
+        }
+
+        // A replicate with several files shows the mean of their areas, as Skyline's default
+        private static double? Mean(IEnumerable<double?> values)
+        {
+            var present = values.OfType<double>().ToList();
+            if (present.Count == 0)
+                return null;
+            return present.Average();
+        }
+    }
+
+    /// <summary>One series of bars, a value or none for each replicate.</summary>
+    public class ReplicateSeries
+    {
+        public ReplicateSeries(string label, Color color, IdentityPath identityPath, bool isSelected, IEnumerable<double?> values)
+        {
+            Label = label;
+            Color = color;
+            IdentityPath = identityPath;
+            IsSelected = isSelected;
+            Values = ImmutableList.ValueOf(values);
+        }
+
+        public string Label { get; }
+        public Color Color { get; }
+        public IdentityPath IdentityPath { get; }
+        public bool IsSelected { get; }
+        public ImmutableList<double?> Values { get; }
+    }
+}

@@ -26,7 +26,9 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Tools;
+using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using SkylineTool;
 
@@ -35,13 +37,17 @@ namespace pwiz.SkylineAvalonia.Tools;
 /// <summary>
 /// The JSON tool service of Avalonia Skyline, which the AI Connector and the Skyline MCP server talk to.
 /// Everything that needs only the document comes from <see cref="JsonToolService"/>, shared with Skyline;
-/// this adds the selection and replicate of the main window. What needs Skyline's other windows (forms,
-/// graphs, tutorials, editing the document) answers with an error saying what this Skyline can do.
+/// this adds the selection and replicate of the main window, and the data and pictures of its graphs. What
+/// needs Skyline's other windows (forms, the graphs not yet ported, tutorials, editing the document) answers
+/// with an error saying what this Skyline can do.
 /// </summary>
 internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolService
 {
-    // How long to give the UI thread to list the windows. One that is free does it at once.
+    // How long to give the UI thread to answer. One that is free does it at once.
     private const int UI_THREAD_TIMEOUT_MILLIS = 2000;
+    private const string GRAPH_FILE_PREFIX = @"skyline-graph";
+    private const string EXT_PNG = @".png";
+    private const string MIME_TYPE_PNG = @"image/png";
 
     private readonly MainWindow _mainWindow;
 
@@ -164,13 +170,88 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// </summary>
     public FormInfo[] GetOpenForms()
     {
-        var forms = Dispatcher.UIThread.InvokeAsync(() => new OpenForms(_mainWindow).GetForms()).GetTask();
-        if (!forms.Wait(UI_THREAD_TIMEOUT_MILLIS))
+        return OnUiThread(() => new OpenForms(_mainWindow).GetForms());
+    }
+
+    /// <summary>
+    /// Writes the graph's data, as tab-separated text, to a file and returns its path, or the empty
+    /// string when the graph shows a message instead of data.
+    /// </summary>
+    public string GetGraphData(string formId, string filePath = null)
+    {
+        string data = OnUiThread(() => FindGraph(formId).GetData());
+        if (data.Length == 0)
+            return string.Empty;
+        filePath ??= GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle(formId), TextUtil.EXT_TSV);
+        WriteFile(filePath, path => File.WriteAllText(path, data));
+        return filePath.ToForwardSlashPath();
+    }
+
+    /// <summary>Writes the graph as a PNG to a file and returns its path.</summary>
+    public string GetGraphImage(string formId, string filePath = null)
+    {
+        var bytes = GetGraphPng(formId);
+        filePath ??= GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle(formId), EXT_PNG);
+        WriteFile(filePath, path => File.WriteAllBytes(path, bytes));
+        return filePath.ToForwardSlashPath();
+    }
+
+    /// <summary>The graph as PNG bytes, with a path the caller may write them to, which this does not write.</summary>
+    public ImageBytesMetadata GetGraphImageBytes(string formId)
+    {
+        return new ImageBytesMetadata
+        {
+            Data = GetGraphPng(formId),
+            FilePath = GetMcpTmpFilePath(GRAPH_FILE_PREFIX, FormTitle(formId), EXT_PNG).ToForwardSlashPath(),
+            MimeType = MIME_TYPE_PNG,
+        };
+    }
+
+    private byte[] GetGraphPng(string formId)
+    {
+        var bytes = OnUiThread(() => FindGraph(formId).GetImageBytes());
+        if (bytes == null)
+            throw new ArgumentException(@"The graph " + formId + @" shows a message, not a graph. See its form title in get_open_forms.");
+        return bytes;
+    }
+
+    // UI thread only
+    private GraphView FindGraph(string formId)
+    {
+        return new OpenForms(_mainWindow).FindGraph(formId)
+               ?? throw new ArgumentException(@"No open graph has the id " + formId + @". Call get_open_forms for the ids of the open graphs.");
+    }
+
+    // A form's title is its id after the type
+    private static string FormTitle(string formId)
+    {
+        int colon = formId.IndexOf(':');
+        return colon >= 0 ? formId.Substring(colon + 1) : formId;
+    }
+
+    private static void WriteFile(string filePath, Action<string> write)
+    {
+        DirectoryEx.CreateForFilePath(filePath);
+        using var saver = new FileSaver(filePath);
+        write(saver.SafeName);
+        saver.Commit();
+    }
+
+    /// <summary>
+    /// Runs a function on the UI thread and returns its result, or throws if the UI thread is too
+    /// busy to run it in time.
+    /// </summary>
+    private static T OnUiThread<T>(Func<T> func)
+    {
+        var task = Dispatcher.UIThread.InvokeAsync(func).GetTask();
+        // WaitAny, unlike Wait, does not throw when the function did, and GetResult throws what it threw
+        // rather than an AggregateException around it
+        if (Task.WaitAny(new Task[] { task }, UI_THREAD_TIMEOUT_MILLIS) < 0)
         {
             throw new TimeoutException(LlmInstruction.SpaceSeparate(@"Skyline's user interface is busy and did",
-                @"not list its windows in time. Try again."));
+                @"not answer in time. Try again."));
         }
-        return forms.Result;
+        return task.GetAwaiter().GetResult();
     }
 
     // ===== Verbs that need Skyline's other windows =====
@@ -200,9 +281,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ActionResult DismissWithAcceptButton(string formId) => throw NotSupported(nameof(DismissWithAcceptButton));
     public ActionResult DismissWithCancelButton(string formId) => throw NotSupported(nameof(DismissWithCancelButton));
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
-    public string GetGraphData(string formId, string filePath = null) => throw NotSupported(nameof(GetGraphData));
-    public string GetGraphImage(string formId, string filePath = null) => throw NotSupported(nameof(GetGraphImage));
-    public ImageBytesMetadata GetGraphImageBytes(string formId) => throw NotSupported(nameof(GetGraphImageBytes));
     public Rectangle GetGraphZoom(string formId) => throw NotSupported(nameof(GetGraphZoom));
     public Rectangle ZoomGraphTo(string formId, Rectangle bounds) => throw NotSupported(nameof(ZoomGraphTo));
     public ActionResult ClickGraph(string formId, Rectangle bounds) => throw NotSupported(nameof(ClickGraph));

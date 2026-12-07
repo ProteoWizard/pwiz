@@ -39,4 +39,7 @@ internal sealed record LiveReportState(SrmDocument Document, string DocumentPath
 internal interface ILiveReport
 {
     void Update(LiveReportState state);
+
+    /// <summary>Shows a message in place of the report, for one with nothing to show yet.</summary>
+    void ShowMessage(string message);
 }

@@ -22,8 +22,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Dock.Avalonia.Controls;
+using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
+using pwiz.SkylineAvalonia.Graphs;
 using SkylineTool;
 
 namespace pwiz.SkylineAvalonia.Tools;
@@ -60,19 +62,35 @@ internal sealed class OpenForms
     /// </summary>
     public FormInfo[] GetForms()
     {
-        var forms = TopLevelWindows().Select(DescribeWindow).ToList();
+        return TopLevelWindows().Select(DescribeWindow)
+                                .Concat(Dockables().Select(entry => DescribeDockable(entry.Dockable, entry.DockState)))
+                                .ToArray();
+    }
+
+    /// <summary>The graph whose form has this id, or null when no open graph has it.</summary>
+    public GraphView? FindGraph(string formId)
+    {
+        var dockable = Dockables().Select(entry => entry.Dockable)
+                                  .FirstOrDefault(d => DescribeDockable(d, DOCKED).Id == formId);
+        return dockable == null ? null : GetGraph(dockable);
+    }
+
+    // The panels docked in the main window, then the ones auto-hidden at its edges, then the floating ones
+    private IEnumerable<(IDockable Dockable, string DockState)> Dockables()
+    {
+        var dockables = new List<(IDockable, string)>();
         var layout = _mainWindow.DockLayout;
-        AddDockables(forms, layout, null);
-        AddPinned(forms, layout.LeftPinnedDockables, @"DockLeftAutoHide");
-        AddPinned(forms, layout.RightPinnedDockables, @"DockRightAutoHide");
-        AddPinned(forms, layout.TopPinnedDockables, @"DockTopAutoHide");
-        AddPinned(forms, layout.BottomPinnedDockables, @"DockBottomAutoHide");
+        AddDockables(dockables, layout, null);
+        AddPinned(dockables, layout.LeftPinnedDockables, @"DockLeftAutoHide");
+        AddPinned(dockables, layout.RightPinnedDockables, @"DockRightAutoHide");
+        AddPinned(dockables, layout.TopPinnedDockables, @"DockTopAutoHide");
+        AddPinned(dockables, layout.BottomPinnedDockables, @"DockBottomAutoHide");
         foreach (var dockWindow in layout.Windows ?? Enumerable.Empty<IDockWindow>())
         {
             if (dockWindow.Layout != null)
-                AddDockables(forms, dockWindow.Layout, FLOAT);
+                AddDockables(dockables, dockWindow.Layout, FLOAT);
         }
-        return forms.ToArray();
+        return dockables;
     }
 
     // A window floating a panel out of the main window is reported as the panel, not as a window
@@ -96,7 +114,7 @@ internal sealed class OpenForms
     /// docked on the side the tool dock is aligned to, and one in a floating window is "Float" wherever
     /// it sits in that window.
     /// </summary>
-    private static void AddDockables(List<FormInfo> forms, IDockable dockable, string? dockState)
+    private static void AddDockables(List<(IDockable, string)> dockables, IDockable dockable, string? dockState)
     {
         if (dockable is IDock dock)
         {
@@ -108,18 +126,18 @@ internal sealed class OpenForms
                     dockState = GetToolDockState(toolDock.Alignment) ?? dockState;
             }
             foreach (var child in dock.VisibleDockables ?? Enumerable.Empty<IDockable>())
-                AddDockables(forms, child, dockState);
+                AddDockables(dockables, child, dockState);
         }
         else if (dockable is ITool || dockable is IDocument)
         {
-            forms.Add(DescribeDockable(dockable, dockState ?? DOCKED));
+            dockables.Add((dockable, dockState ?? DOCKED));
         }
     }
 
-    private static void AddPinned(List<FormInfo> forms, IList<IDockable>? pinned, string dockState)
+    private static void AddPinned(List<(IDockable, string)> dockables, IList<IDockable>? pinned, string dockState)
     {
         foreach (var dockable in pinned ?? Enumerable.Empty<IDockable>())
-            forms.Add(DescribeDockable(dockable, dockState));
+            dockables.Add((dockable, dockState));
     }
 
     /// <summary>
@@ -134,7 +152,13 @@ internal sealed class OpenForms
         if (string.IsNullOrEmpty(type))
             type = dockable.GetType().Name;
         string title = string.IsNullOrEmpty(dockable.Title) ? type : dockable.Title;
-        return new FormInfo { Type = type, Title = title, Id = type + @":" + title, DockState = dockState };
+        bool hasGraph = GetGraph(dockable) is { HasGraph: true };
+        return new FormInfo { Type = type, Title = title, Id = type + @":" + title, DockState = dockState, HasGraph = hasGraph };
+    }
+
+    private static GraphView? GetGraph(IDockable dockable)
+    {
+        return (dockable as Document)?.Content as GraphView;
     }
 
     private static string? GetToolDockState(Alignment alignment)

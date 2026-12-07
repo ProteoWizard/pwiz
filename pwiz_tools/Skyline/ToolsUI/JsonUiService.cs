@@ -33,6 +33,7 @@ using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.ElementLocators;
+using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -704,7 +705,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (bitmap == null)
                     return LLM_MSG_SCREEN_CAPTURE_UNAVAILABLE;
-                filePath = filePath ?? GetMcpTmpFilePath(FORM_FILE_PREFIX, form.Title, EXT_PNG);
+                filePath = filePath ?? JsonToolService.GetMcpTmpFilePath(FORM_FILE_PREFIX, form.Title, EXT_PNG);
                 DirectoryEx.CreateForFilePath(filePath);
                 bitmap.Save(filePath, ImageFormat.Png);
             }
@@ -730,7 +731,7 @@ namespace pwiz.Skyline.ToolsUI
                 return new ImageBytesMetadata
                 {
                     Data = BitmapToPngBytes(bitmap),
-                    FilePath = GetMcpTmpFilePath(FORM_FILE_PREFIX, form.Title, EXT_PNG).ToForwardSlashPath(),
+                    FilePath = JsonToolService.GetMcpTmpFilePath(FORM_FILE_PREFIX, form.Title, EXT_PNG).ToForwardSlashPath(),
                     MimeType = MIME_TYPE_PNG
                 };
             }
@@ -898,36 +899,6 @@ namespace pwiz.Skyline.ToolsUI
         private static StandaloneWindow GetFormWithId(IEnumerable<StandaloneWindow> windows, string formId)
         {
             return windows.FirstOrDefault(window => window.FormId == formId);
-        }
-
-        /// <summary>
-        /// Returns the shared MCP temp directory, creating it if needed.
-        /// Respects the SKYLINE_MCP_TMP_DIR environment variable.
-        /// </summary>
-        public static string GetMcpTmpDir()
-        {
-            string tmpDir = Environment.GetEnvironmentVariable(@"SKYLINE_MCP_TMP_DIR");
-            if (string.IsNullOrEmpty(tmpDir))
-            {
-                tmpDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    @"Skyline", @"mcp", @"tmp");
-            }
-            Directory.CreateDirectory(tmpDir);
-            return tmpDir;
-        }
-
-        /// <summary>
-        /// Generates a timestamped file path in the MCP temp directory.
-        /// Format: {prefix}-{sanitized_title}-{yyyyMMdd-HHmmss}{extension}
-        /// </summary>
-        public static string GetMcpTmpFilePath(string prefix, string title, string extension)
-        {
-            string safe = Regex.Replace(title ?? string.Empty, @"[^\w\-. ]", @"_").Trim();
-            if (safe.Length > 50) safe = safe.Substring(0, 50);
-            string timestamp = DateTime.Now.ToString(@"yyyyMMdd-HHmmss");
-            return Path.Combine(GetMcpTmpDir(),
-                string.Format(@"{0}-{1}-{2}{3}", prefix, safe, timestamp, extension));
         }
     }
 }
