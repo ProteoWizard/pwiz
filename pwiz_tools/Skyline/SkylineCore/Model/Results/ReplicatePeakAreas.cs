@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using pwiz.Common.Collections;
+using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
@@ -102,6 +103,14 @@ namespace pwiz.Skyline.Model.Results
             var peptide = selection.Peptide;
             var precursor = selection.Precursor;
             var selectedTransition = selection.SelectedTransition;
+            // The default is the molecule's own method, or the document's, as Skyline titles it
+            var normalizationMethod = calculator.NormalizationMethodForMolecule(peptide, normalizeOption);
+            if (normalizeOption == NormalizeOption.DEFAULT)
+            {
+                YAxisTitle = normalizationMethod == null
+                    ? QuantificationStrings.CalibrationCurveFitter_GetYAxisTitle_Normalized_Peak_Area
+                    : normalizationMethod.GetAxisTitle(Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area);
+            }
             var series = new List<ReplicateSeries>();
             if (precursor != null)
             {
@@ -122,9 +131,9 @@ namespace pwiz.Skyline.Model.Results
                                                    new IdentityPath(precursorPath, transition.Id), isSelected, values));
                 }
                 // Ratios do not add up, so they stand side by side, as Skyline draws them
-                IsStacked = !normalizeOption.IsRatioToLabel;
+                IsStacked = !(normalizationMethod is NormalizationMethod.RatioToLabel);
                 // The standard's own areas are not ratios
-                if (NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, precursor.LabelType))
+                if (NormalizationMethod.RatioToLabel.Matches(normalizationMethod, precursor.LabelType))
                     YAxisTitle = Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
             }
             else
@@ -134,7 +143,7 @@ namespace pwiz.Skyline.Model.Results
                 foreach (var group in peptide.TransitionGroups)
                 {
                     // The standard's ratio to itself says nothing, so Skyline leaves it out
-                    if (NormalizationMethod.RatioToLabel.Matches(normalizeOption.NormalizationMethod, group.LabelType))
+                    if (NormalizationMethod.RatioToLabel.Matches(normalizationMethod, group.LabelType))
                         continue;
                     var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
                     var values = TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)

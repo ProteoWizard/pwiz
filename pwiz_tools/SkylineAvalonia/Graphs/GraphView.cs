@@ -177,6 +177,12 @@ internal abstract class GraphView : PlotView, ILiveReport
         // Clearing the plottables leaves the panels beside them, such as a 2D histogram's color bar
         foreach (var panel in Plot.Axes.GetPanels().OfType<ScottPlot.Panels.ColorBar>().ToList())
             Plot.Axes.Remove(panel);
+        // Nor does it reset the axes, which a graph may have labelled for logs or names last time
+        Plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+        Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
+        Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
+        Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
+        Plot.Axes.Bottom.MinimumSize = 0;
         return Plot;
     }
 

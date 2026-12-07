@@ -87,33 +87,43 @@ internal sealed class CalibrationCurveView : GraphView
         Draw(_data);
     }
 
+    // Where a value is drawn along an axis: its log on a log axis, as Skyline draws them
+    private double X(double x) => _data?.LogXAxis == true ? Math.Log10(x) : x;
+    private double Y(double y) => _data?.LogYAxis == true ? Math.Log10(y) : y;
+
+    // A log axis has no place for a value of zero or less
+    private bool Shown(double x, double y) =>
+        (_data?.LogXAxis != true || x > 0) && (_data?.LogYAxis != true || y > 0);
+
     private void Draw(CalibrationGraphData data)
     {
         var plot = BeginPlot();
         // The selection's lines go behind the curve and points, as Skyline draws them
-        plot.Add.Plottable(new AnnotationPlot(data.SelectionLines.Select(line =>
-            new GraphLine(line.X1, line.Y1, line.X2, line.Y2, CoordinateFrame.Data, SELECTION_LINE_COLOR, 2))));
+        plot.Add.Plottable(new AnnotationPlot(data.SelectionLines.Where(line => Shown(line.X1, line.Y1) && Shown(line.X2, line.Y2)).Select(line =>
+            new GraphLine(X(line.X1), Y(line.Y1), X(line.X2), Y(line.Y2), CoordinateFrame.Data, SELECTION_LINE_COLOR, 2))));
         var annotations = new List<GraphAnnotation>();
 
         if (data.CurvePoints.Count > 0)
         {
-            var curve = plot.Add.ScatterLine(data.CurvePoints.Select(p => (double)p.X).ToArray(),
-                                             data.CurvePoints.Select(p => (double)p.Y).ToArray(), Colors.Gray);
+            var curvePoints = data.CurvePoints.Where(p => Shown(p.X, p.Y)).ToList();
+            var curve = plot.Add.ScatterLine(curvePoints.Select(p => X(p.X)).ToArray(),
+                                             curvePoints.Select(p => Y(p.Y)).ToArray(), Colors.Gray);
             curve.LegendText = "Calibration Curve";
         }
         foreach (var series in data.Series)
         {
             var shapes = MARKER_SHAPES[series.SampleType];
-            var scatter = plot.Add.ScatterPoints(series.Points.Select(p => p.X).ToArray(), series.Points.Select(p => p.Y).ToArray(),
+            var points = series.Points.Where(p => Shown(p.X, p.Y)).ToList();
+            var scatter = plot.Add.ScatterPoints(points.Select(p => X(p.X)).ToArray(), points.Select(p => Y(p.Y)).ToArray(),
                                                  Color.FromColor(series.Color));
             scatter.MarkerShape = series.IsExcluded ? shapes.Hollow : shapes.Filled;
             scatter.MarkerSize = POINT_SIZE;
             if (series.Label != null)
                 scatter.LegendText = series.Label;
         }
-        if (data.SelectedPoint is { } selected)
+        if (data.SelectedPoint is { } selected && Shown(selected.X, selected.Y))
         {
-            var mark = plot.Add.ScatterPoints(new double[] { selected.X }, new double[] { selected.Y }, Colors.Red);
+            var mark = plot.Add.ScatterPoints(new double[] { X(selected.X) }, new double[] { Y(selected.Y) }, Colors.Red);
             mark.MarkerShape = MarkerShape.OpenCircle;
             mark.MarkerSize = SELECTED_POINT_SIZE;
             mark.MarkerLineWidth = 2;
@@ -131,12 +141,18 @@ internal sealed class CalibrationCurveView : GraphView
         plot.Title(WrapWords(data.Message ?? string.Empty, MESSAGE_LINE_LENGTH));
         plot.XLabel(data.XAxisTitle);
         plot.YLabel(data.YAxisTitle);
+        if (data.LogXAxis)
+            plot.Axes.Bottom.TickGenerator = LogTicks();
+        if (data.LogYAxis)
+            plot.Axes.Left.TickGenerator = LogTicks();
+        // Opaque, so the lines behind it do not show through
+        plot.Legend.BackgroundColor = Colors.White;
         if (Settings.Default.CalibrationCurveOptions.ShowLegend)
             plot.ShowLegend(Alignment.LowerRight);
         else
             plot.HideLegend();
-        var xs = data.Series.SelectMany(s => s.Points).Select(p => p.X)
-            .Concat(data.CurvePoints.Select(p => (double)p.X)).ToList();
+        var xs = data.Series.SelectMany(s => s.Points).Where(p => Shown(p.X, p.Y)).Select(p => X(p.X))
+            .Concat(data.CurvePoints.Where(p => Shown(p.X, p.Y)).Select(p => X(p.X))).ToList();
         if (xs.Count > 0)
         {
             double margin = Math.Max((xs.Max() - xs.Min()) * X_MARGIN, double.Epsilon);
@@ -150,11 +166,11 @@ internal sealed class CalibrationCurveView : GraphView
         ShowPlot();
     }
 
-    private static void AddLimit(Plot plot, double? limit, CalibrationGraphData data, string label, LinePattern pattern)
+    private void AddLimit(Plot plot, double? limit, CalibrationGraphData data, string label, LinePattern pattern)
     {
-        if (!limit.HasValue || data.MinY > data.MaxY)
+        if (!limit.HasValue || data.MinY > data.MaxY || !Shown(limit.Value, data.MinY))
             return;
-        var line = plot.Add.ScatterLine(new[] { limit.Value, limit.Value }, new[] { data.MinY, data.MaxY }, Colors.Black);
+        var line = plot.Add.ScatterLine(new[] { X(limit.Value), X(limit.Value) }, new[] { Y(data.MinY), Y(data.MaxY) }, Colors.Black);
         line.LinePattern = pattern;
         line.LegendText = label;
     }
@@ -163,9 +179,9 @@ internal sealed class CalibrationCurveView : GraphView
     {
         if (_data == null || e.UnitsPerPixelX <= 0 || e.UnitsPerPixelY <= 0)
             return;
-        var nearest = _data.Series.SelectMany(s => s.Points)
-            .Select(point => (point, Distance: Math.Sqrt(Square((point.X - e.X) / e.UnitsPerPixelX) +
-                                                         Square((point.Y - e.Y) / e.UnitsPerPixelY))))
+        var nearest = _data.Series.SelectMany(s => s.Points).Where(point => Shown(point.X, point.Y))
+            .Select(point => (point, Distance: Math.Sqrt(Square((X(point.X) - e.X) / e.UnitsPerPixelX) +
+                                                         Square((Y(point.Y) - e.Y) / e.UnitsPerPixelY))))
             .OrderBy(candidate => candidate.Distance)
             .FirstOrDefault();
         if (nearest.point != null && nearest.Distance <= CLICK_PIXELS)
@@ -182,7 +198,17 @@ internal sealed class CalibrationCurveView : GraphView
         options.Add(OptionItem("Show Selection", current.ShowSelection, value => SetOptions(current.ChangeShowSelection(value))));
         options.Add(OptionItem("Show Figures of Merit", current.ShowFiguresOfMerit,
                                value => SetOptions(current.ChangeShowFiguresOfMerit(value))));
+        options.Add(OptionItem("Log X Axis", current.LogXAxis, value => SetOptions(current.ChangeLogXAxis(value))));
+        options.Add(OptionItem("Log Y Axis", current.LogYAxis, value => SetOptions(current.ChangeLogYAxis(value))));
     }
+
+    /// <summary>Ticks for values drawn as their logs: one at each power of ten, labelled with the value.</summary>
+    private static ScottPlot.TickGenerators.NumericAutomatic LogTicks() => new()
+    {
+        MinorTickGenerator = new ScottPlot.TickGenerators.LogMinorTickGenerator(),
+        IntegerTicksOnly = true,
+        LabelFormatter = log => Math.Pow(10, log).ToString("0.###E0", CultureInfo.CurrentCulture),
+    };
 
     private static void SetOptions(CalibrationCurveOptions options) => Settings.Default.CalibrationCurveOptions = options;
 
