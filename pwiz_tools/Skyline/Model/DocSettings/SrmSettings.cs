@@ -2256,6 +2256,13 @@ namespace pwiz.Skyline.Model.DocSettings
                 }
             }
 
+            if (documentFormat < DocumentFormat.AUDIT_LOG_PANORAMA && result.DataSettings.AuditLogPanoramaUri != null)
+            {
+                // A copy in an older format is no longer the record: its audit log is rehashed with SHA-1, so it
+                // cannot match what the Panorama folder recorded, and the Skyline versions that read it cannot record
+                result = result.ChangeDataSettings(result.DataSettings.ChangeAuditLogPanoramaUri(null));
+            }
+
             return result;
         }
 

@@ -88,6 +88,29 @@ namespace pwiz.SkylineTestFunctional
             VerifyChangedDocumentIsReported(docPath);
             VerifyResetSettingsKeepRecording();
             VerifyRecordingStopsAndResumes(SkylineWindow.DocumentFilePath);
+            VerifyOlderFormatCopyIsNotRecorded();
+        }
+
+        private void VerifyOlderFormatCopyIsNotRecorded()
+        {
+            // A copy shared for a Skyline that cannot record is not the record: it is not bound to the folder, and
+            // its audit log uses the hashes that Skyline can check
+            Assert.IsTrue(AuditLogPanoramaRecorder.IsBound(SkylineWindow.Document));
+            var zipPath = TestFilesDir.GetTestPath("Rat_plasma_26_1.sky.zip");
+            int requestCount = _server.RequestCount;
+            RunDlg<ShareTypeDlg>(() => SkylineWindow.ShareDocument(zipPath), shareTypeDlg =>
+            {
+                shareTypeDlg.SelectedSkylineVersion = SkylineVersion.V26_1;
+                shareTypeDlg.OkDialog();
+            });
+            RunUI(() => SkylineWindow.OpenSharedFile(zipPath));
+            WaitForDocumentLoaded();
+            var document = SkylineWindow.Document;
+            Assert.IsFalse(AuditLogPanoramaRecorder.IsBound(document));
+            Assert.IsFalse(File.ReadAllText(SkylineWindow.DocumentFilePath).Contains("audit_log_panorama_uri"));
+            Assert.IsFalse(AuditLogHashAlgorithm.IsSha256(document.AuditLog.RootHash));
+            Assert.IsTrue(document.AuditLog.AuditLogEntries.Enumerate().All(entry => !AuditLogHashAlgorithm.IsSha256(entry.Hash)));
+            Assert.AreEqual(requestCount, _server.RequestCount);
         }
 
         private void VerifyRecordingStartsInAuditLogWindow()
