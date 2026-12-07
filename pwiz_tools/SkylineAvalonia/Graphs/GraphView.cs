@@ -186,7 +186,9 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
         Plot.Axes.Bottom.MinimumSize = 0;
+        // A right axis whose range was set shows its ticks, though nothing uses it now
         Plot.Axes.Right.Label.Text = string.Empty;
+        Plot.Axes.Right.Range.Reset();
         return Plot;
     }
 

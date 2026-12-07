@@ -91,6 +91,8 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         var dotProduct = new MenuItem { Header = "Show Dot Product" };
         dotProduct.Items.Add(ChoiceItem("None", Settings.Default.PeakAreaDotpDisplay == DOTP_NONE,
             () => Settings.Default.PeakAreaDotpDisplay = DOTP_NONE));
+        dotProduct.Items.Add(ChoiceItem("Labels", Settings.Default.PeakAreaDotpDisplay == DOTP_LABEL,
+            () => Settings.Default.PeakAreaDotpDisplay = DOTP_LABEL));
         dotProduct.Items.Add(ChoiceItem("Line", Settings.Default.PeakAreaDotpDisplay == DOTP_LINE,
             () => Settings.Default.PeakAreaDotpDisplay = DOTP_LINE));
         options.Add(dotProduct);

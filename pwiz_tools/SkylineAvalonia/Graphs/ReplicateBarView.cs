@@ -38,6 +38,7 @@ internal abstract class ReplicateBarView : GraphView
     private const double BAR_GROUP_WIDTH = 0.8;
     // The persisted names of the WinForms DotProductDisplayOption values offered
     protected const string DOTP_NONE = "none";
+    protected const string DOTP_LABEL = "label";
     protected const string DOTP_LINE = "line";
 
     private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
@@ -141,6 +142,10 @@ internal abstract class ReplicateBarView : GraphView
                                Settings.Default.PeakAreaDotpDisplay == DOTP_LINE && dotProducts.Any(dotp => dotp.HasValue);
         if (showDotProducts)
             DrawDotProducts(plot, dotProducts!, expectation!.DotProductLabel, expectation.Cutoff);
+        bool showDotProductLabels = !showDotProducts && expectation != null && dotProducts != null &&
+                                    Settings.Default.PeakAreaDotpDisplay == DOTP_LABEL;
+        if (showDotProductLabels)
+            plot.Add.Plottable(DotProductLabels(bars, dotProducts!, expectation!.DotProductLabel));
         plot.ShowLegend(Alignment.UpperRight);
 
         SetReplicateTicks(plot, replicateNames, grouping, leading);
@@ -149,6 +154,8 @@ internal abstract class ReplicateBarView : GraphView
             SetLogValueAxis(plot, yAxisTitle);
         else if (anyNegative)
             plot.Add.HorizontalLine(0, 1, Colors.Black);
+        else if (showDotProductLabels)
+            plot.Axes.Margins(bottom: 0, top: 0.2); // Room for the labels over the tallest bars
         else
             plot.Axes.Margins(bottom: 0);
         // Dot products run from 0 to 1.1, set after the margins, which scale every axis to its data
@@ -214,6 +221,18 @@ internal abstract class ReplicateBarView : GraphView
         count.LabelBackgroundColor = Colors.Transparent;
         count.LabelBorderColor = Colors.Transparent;
         count.LabelShadowColor = Colors.Transparent;
+    }
+
+    /// <summary>The dot product of each replicate written over its bars, as "dotp" above "0.92".</summary>
+    private static DotProductLabelsPlot DotProductLabels(IReadOnlyList<Bar> bars, IReadOnlyList<double?> dotProducts, string label)
+    {
+        var labels = dotProducts.Select((dotp, i) => (DotProduct: dotp, Position: i))
+            .Where(point => point.DotProduct.HasValue)
+            .Select(point => (Text: string.Format(CultureInfo.CurrentCulture, "{0}\n{1:F2}", label, point.DotProduct!.Value),
+                              Position: (double)point.Position,
+                              Top: bars.Where(bar => Math.Abs(bar.Position - point.Position) < 0.5)
+                                       .Select(BarsPlot.Top).DefaultIfEmpty(0).Max()));
+        return new DotProductLabelsPlot(labels);
     }
 
     private static double? Mean(IEnumerable<double?> values)
