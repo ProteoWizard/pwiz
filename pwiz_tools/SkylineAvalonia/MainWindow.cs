@@ -349,6 +349,8 @@ internal sealed class MainWindow : Window
         // The title makes the form id the one Skyline gives this graph: GraphSummary:Peak Areas - Replicate Comparison
         peakAreas.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:PeakAreaReplicate",
                                            "Peak Areas - Replicate Comparison", () => new PeakAreaReplicateView()));
+        peakAreas.Items.Add(LiveReportItem("_Peptide Comparison", "GraphSummary:PeakAreaPeptide",
+                                           "Peak Areas - Peptide Comparison", () => new PeakAreaPeptideView()));
         return peakAreas;
     }
 
@@ -359,6 +361,8 @@ internal sealed class MainWindow : Window
         // The title makes the form id the one Skyline gives this graph: GraphSummary:Retention Times - Replicate Comparison
         retentionTimes.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:RetentionTimeReplicate",
                                                 "Retention Times - Replicate Comparison", () => new RetentionTimeReplicateView()));
+        retentionTimes.Items.Add(LiveReportItem("_Peptide Comparison", "GraphSummary:RetentionTimePeptide",
+                                                "Retention Times - Peptide Comparison", () => new RetentionTimePeptideView()));
         return retentionTimes;
     }
 
@@ -403,6 +407,7 @@ internal sealed class MainWindow : Window
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
                 graph.ReplicateChosen += SelectReplicate;
+                graph.TargetChosen += path => Select(new[] { path });
             }
             entry = (dockable, view);
             _liveReports.Add(id, entry);

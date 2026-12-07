@@ -1,0 +1,181 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Globalization;
+using Pwiz.Graph;
+using pwiz.Skyline.Model.Results;
+using pwiz.SkylineAvalonia.Reports;
+using ScottPlot;
+using AvaloniaColors = Avalonia.Media.Colors;
+
+namespace pwiz.SkylineAvalonia.Graphs;
+
+/// <summary>
+/// The Peptide Comparison graphs: for each peptide and charge in the document, a bar per isotope
+/// label type with its value in the replicate chosen in the toolbar, the selected peptide shaded.
+/// A click on a peptide selects it.
+/// </summary>
+internal abstract class PeptideComparisonView : GraphView
+{
+    // The width of a peptide's bars, of the space between peptides
+    protected const double BAR_GROUP_WIDTH = 0.8;
+
+    protected PeptideComparison? Comparison { get; private set; }
+
+    protected override object OfferKey(LiveReportState state) =>
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+
+    protected override void Offer(LiveReportState state)
+    {
+        Comparison = new PeptideComparison(state.Document);
+        Comparison.Calculate(state.ReplicateIndex, state.Selection.FirstOrDefault());
+        if (Comparison.Status == PeptideComparison.GraphStatus.NoResults)
+        {
+            ShowMessage("The document has no results.");
+            return;
+        }
+
+        var plot = BeginPlot();
+        int count = Comparison.Positions.Count;
+        ShadePosition(plot, Comparison.SelectedIndex, count);
+        var series = Comparison.Series;
+        double barWidth = series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
+        for (int iSeries = 0; iSeries < series.Count; iSeries++)
+        {
+            var positions = Enumerable.Range(0, count)
+                .Select(i => i - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth).ToList();
+            AddSeries(plot, series[iSeries], positions, barWidth);
+        }
+        foreach (var oneSeries in series)
+            plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
+        plot.ShowLegend(Alignment.UpperRight);
+
+        SetTargetTicks(plot, Comparison.Positions.Select(p => p.Label).ToList(),
+                       Comparison.Positions.Select(p => p.PeptidePath).ToList());
+        plot.YLabel(YAxisTitle);
+        plot.Axes.Margins(bottom: 0);
+        FullXRangeProvider = () => (-0.5, count - 0.5);
+        ShowPlot();
+    }
+
+    protected abstract string YAxisTitle { get; }
+
+    /// <summary>Draws a series' values at these positions along the X axis, one per peptide.</summary>
+    protected abstract void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth);
+
+    protected static string Format(double? value) => value?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+}
+
+/// <summary>View > Peak Areas > Peptide Comparison: each peptide's total peak area in the replicate.</summary>
+internal sealed class PeakAreaPeptideView : PeptideComparisonView
+{
+    protected override string YAxisTitle => "Peak Area";
+
+    protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
+    {
+        var bars = new List<Bar>();
+        for (int i = 0; i < positions.Count; i++)
+        {
+            double? area = series.Areas[i];
+            if (!area.HasValue)
+                continue;
+            bars.Add(new Bar
+            {
+                Position = positions[i],
+                Value = area.Value,
+                Size = barWidth,
+                FillColor = Color.FromColor(series.Color),
+                LineWidth = 0,
+            });
+        }
+        plot.Add.Bars(bars);
+    }
+
+    protected override void WriteData(TextWriter writer)
+    {
+        if (Comparison?.Status != PeptideComparison.GraphStatus.Ok)
+            return;
+        writer.WriteLine(string.Join("\t", new[] { "Peptide" }.Concat(Comparison.Series.Select(s => s.Label))));
+        for (int i = 0; i < Comparison.Positions.Count; i++)
+        {
+            var areas = Comparison.Series.Select(s => Format(s.Areas[i]));
+            writer.WriteLine(string.Join("\t", new[] { Comparison.Positions[i].Label }.Concat(areas)));
+        }
+    }
+}
+
+/// <summary>
+/// View > Retention Times > Peptide Comparison: each peptide's peak in the replicate, a bar from
+/// where it starts to where it ends, a black line across it at the apex and one up and down it for
+/// the width at half maximum.
+/// </summary>
+internal sealed class RetentionTimePeptideView : PeptideComparisonView
+{
+    protected override string YAxisTitle => "Retention Time";
+
+    protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
+    {
+        var bars = new List<Bar>();
+        var marks = new List<GraphAnnotation>();
+        for (int i = 0; i < positions.Count; i++)
+        {
+            var range = series.RetentionTimes[i];
+            if (range == null)
+                continue;
+            double position = positions[i];
+            bars.Add(new Bar
+            {
+                Position = position,
+                ValueBase = range.Start,
+                Value = range.End,
+                Size = barWidth,
+                FillColor = Color.FromColor(series.Color),
+                LineWidth = 0,
+            });
+            marks.Add(new GraphLine(position - barWidth / 2, range.RetentionTime, position + barWidth / 2, range.RetentionTime,
+                                    CoordinateFrame.Data, AvaloniaColors.Black));
+            if (range.Fwhm > 0)
+            {
+                marks.Add(new GraphLine(position, range.RetentionTime - range.Fwhm / 2, position, range.RetentionTime + range.Fwhm / 2,
+                                        CoordinateFrame.Data, AvaloniaColors.Black));
+            }
+        }
+        plot.Add.Bars(bars);
+        plot.Add.Plottable(new AnnotationPlot(marks));
+    }
+
+    protected override void WriteData(TextWriter writer)
+    {
+        if (Comparison?.Status != PeptideComparison.GraphStatus.Ok)
+            return;
+        writer.WriteLine("Peptide\tSeries\tRetention Time\tStart\tEnd\tFWHM");
+        for (int i = 0; i < Comparison.Positions.Count; i++)
+        {
+            foreach (var oneSeries in Comparison.Series)
+            {
+                var range = oneSeries.RetentionTimes[i];
+                if (range == null)
+                    continue;
+                writer.WriteLine(string.Join("\t", Comparison.Positions[i].Label, oneSeries.Label,
+                    Format(range.RetentionTime), Format(range.Start), Format(range.End), Format(range.Fwhm)));
+            }
+        }
+    }
+}

@@ -19,6 +19,7 @@
  */
 
 using Pwiz.Graph;
+using pwiz.Skyline.Model;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -48,15 +49,25 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>Raised when a click on a replicate graph chooses a replicate, by its index.</summary>
     public event Action<int>? ReplicateChosen;
 
+    /// <summary>Raised when a click on a graph of the document's targets chooses one, by its path.</summary>
+    public event Action<IdentityPath>? TargetChosen;
+
     protected GraphView()
     {
         Clicked += (_, e) =>
         {
-            int replicate = (int)Math.Round(e.X);
-            if (replicate >= 0 && replicate < ReplicateCount)
-                ReplicateChosen?.Invoke(replicate);
+            int position = (int)Math.Round(e.X);
+            if (position < 0)
+                return;
+            if (position < ReplicateCount)
+                ReplicateChosen?.Invoke(position);
+            else if (position < _targetPaths.Count)
+                TargetChosen?.Invoke(_targetPaths[position]);
         };
     }
+
+    // The targets a graph of the document's targets shows, one per whole number along its X axis
+    private IReadOnlyList<IdentityPath> _targetPaths = Array.Empty<IdentityPath>();
 
     /// <summary>
     /// How many replicates a replicate graph shows, one per whole number along its X axis, which
@@ -108,21 +119,35 @@ internal abstract class GraphView : PlotView, ILiveReport
         return Plot;
     }
 
-    /// <summary>Shades the replicate chosen in the toolbar, when it is one of those shown.</summary>
-    protected static void ShadeReplicate(Plot plot, int replicateIndex, int replicateCount)
+    /// <summary>Shades the position of the chosen replicate or target, when it is one of those shown.</summary>
+    protected static void ShadePosition(Plot plot, int index, int count)
     {
-        if (replicateIndex < 0 || replicateIndex >= replicateCount)
+        if (index < 0 || index >= count)
             return;
-        var shade = plot.Add.HorizontalSpan(replicateIndex - 0.5, replicateIndex + 0.5);
+        var shade = plot.Add.HorizontalSpan(index - 0.5, index + 0.5);
         shade.FillStyle.Color = Colors.Gray.WithAlpha(0.25);
         shade.LineStyle.Width = 0;
     }
 
-    /// <summary>Labels the bottom axis with one name per whole number, standing on end.</summary>
+    /// <summary>Labels the bottom axis with one replicate name per whole number, standing on end.</summary>
     protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
     {
         ReplicateCount = names.Count;
-        plot.Axes.Bottom.SetTicks(Enumerable.Range(0, names.Count).Select(i => (double)i).ToArray(), names.ToArray());
+        _targetPaths = Array.Empty<IdentityPath>();
+        SetNameTicks(plot, names);
+    }
+
+    /// <summary>Labels the bottom axis with one target per whole number, its label standing on end.</summary>
+    protected void SetTargetTicks(Plot plot, IReadOnlyList<string> labels, IReadOnlyList<IdentityPath> paths)
+    {
+        ReplicateCount = 0;
+        _targetPaths = paths;
+        SetNameTicks(plot, labels);
+    }
+
+    private static void SetNameTicks(Plot plot, IReadOnlyList<string> names)
+    {
+        plot.Axes.Bottom.TickGenerator = new PositionTickGenerator(names);
         plot.Axes.Bottom.TickLabelStyle.Rotation = -90;
         plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleRight;
         int longest = names.Count == 0 ? 0 : names.Max(name => name.Length);

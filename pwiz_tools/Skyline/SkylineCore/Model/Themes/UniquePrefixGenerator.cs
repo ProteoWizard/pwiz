@@ -21,7 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace pwiz.Skyline.Controls.Graphs
+namespace pwiz.Skyline.Model.Themes
 {
     /// <summary>
     /// Generate unique short identifiers for peptides and custom molecules.

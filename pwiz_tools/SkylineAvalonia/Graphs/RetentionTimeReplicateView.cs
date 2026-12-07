@@ -62,7 +62,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
     {
         var plot = BeginPlot();
         int replicateCount = retentionTimes.ReplicateNames.Count;
-        ShadeReplicate(plot, selectedReplicate, replicateCount);
+        ShadePosition(plot, selectedReplicate, replicateCount);
 
         var series = retentionTimes.Series;
         double barWidth = series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;

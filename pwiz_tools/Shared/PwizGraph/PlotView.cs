@@ -184,6 +184,8 @@ public class PlotView : Panel
         Plot.Axes.SetLimitsX(x0, x1);
         if (FitYToVisibleCurves)
             Plot.Axes.SetLimitsY(0, VisibleYMax(x0, x1));
+        else if (VisibleBarsYRange(x0, x1) is (double bottom, double top))
+            Plot.Axes.SetLimitsY(bottom, top);
         else
             Plot.Axes.AutoScaleY();
         _avaPlot.Refresh();
@@ -338,6 +340,24 @@ public class PlotView : Panel
         double max = Plot.GetPlottables().OfType<CurvePlot>().Where(c => c.IsVisible)
                          .Select(c => c.MaxY(x0, x1)).DefaultIfEmpty(0).Max();
         return max > 0 ? max * Y_HEADROOM : 1;
+    }
+
+    /// <summary>
+    /// The Y range of the bars in the visible X range, with room above, and below unless they stand
+    /// on zero; null when the graph has no bars there.
+    /// </summary>
+    private (double Bottom, double Top)? VisibleBarsYRange(double x0, double x1)
+    {
+        var bars = Plot.GetPlottables().OfType<ScottPlot.Plottables.BarPlot>().Where(b => b.IsVisible)
+            .SelectMany(b => b.Bars)
+            .Where(bar => bar.Position + bar.Size / 2 >= x0 && bar.Position - bar.Size / 2 <= x1)
+            .ToList();
+        if (bars.Count == 0)
+            return null;
+        double low = bars.Min(bar => Math.Min(bar.ValueBase, bar.Value));
+        double high = bars.Max(bar => Math.Max(bar.ValueBase, bar.Value));
+        double room = high > low ? (high - low) * (Y_HEADROOM - 1) : Math.Max(Math.Abs(high), 1) * (Y_HEADROOM - 1);
+        return (low == 0 ? 0 : low - room, high + room);
     }
 
     #region Gestures
