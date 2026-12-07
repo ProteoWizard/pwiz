@@ -1,5 +1,6 @@
 /*
  * Original author: Matt Chambers <matt.chambers42 .at. gmail.com >
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2021 University of Washington - Seattle, WA
  * 
@@ -342,8 +343,18 @@ namespace TestPerf
                 // tests share this dir and select every .mzML in it, so leftover -diaumpire.mzML files fail them.
                 // (in IsRecordMode, keep these files around so that repeated tests on each language run faster)
                 if (!IsRecordMode)
-                    CleanUpPersistentDir(GetTestPath("DIA\\"), GetTestPath("DDA_search\\"));
+                    DeleteSearchOutputFiles(GetTestPath("DIA\\"), GetTestPath("DDA_search\\"));
             }
+        }
+
+        protected override void CleanupPersistentDir()
+        {
+            // A run killed before the finally block in DoTest (e.g. by the nightly time limit during a hang)
+            // leaves its search outputs in the persistent dir. Delete them before the framework records the
+            // dir's contents; otherwise the cleanup at the end of this run deletes files recorded as original,
+            // and the persistent dir check fails the test.
+            if (!IsRecordMode)
+                DeleteSearchOutputFiles(GetTestPath("DIA\\"), GetTestPath("DDA_search\\"));
         }
 
         private void DoTutorialSteps()
@@ -370,17 +381,6 @@ namespace TestPerf
             // Add the test xml file to the search files list and try to 
             // build the document library.
             string diaDir = GetTestPath("DIA\\");
-
-            // when in regular test mode, delete -diaumpire files so they get regenerated instead of reused
-            // (in IsRecordMode, keep these files around so that repeated tests on each language run faster)
-            /* TODO: how can this code work if we aren't running DiaUmpire in the persistent directory? */
-            if (!IsRecordMode)
-            {
-                var diaumpireFiles = Directory.GetFiles(diaDir, "*-diaumpire.*");
-                var filesToRegenerate = diaumpireFiles.Skip(1); // regenerate all but 1 file in order to test file reusability
-                foreach (var file in filesToRegenerate)
-                    FileEx.SafeDelete(file);
-            }
 
             string[] searchFiles = DiaFiles.Select(p => Path.Combine(diaDir, p)).Take(_analysisValues.IsWholeProteome ? DiaFiles.Length : 2).ToArray();
             foreach (var searchFile in searchFiles)
@@ -929,7 +929,7 @@ namespace TestPerf
             }
         }
 
-        private static void CleanUpPersistentDir(string diaDir, string ddaSearchDir)
+        private static void DeleteSearchOutputFiles(string diaDir, string ddaSearchDir)
         {
             // Remove every search-generated file so the persistent dir returns to its downloaded
             // state (the framework fails the test if the persistent dir is left modified).
