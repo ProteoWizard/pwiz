@@ -53,7 +53,8 @@ internal abstract class ReplicateBarView : GraphView
     /// </summary>
     protected void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
                             bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false,
-                            ReplicateGrouping? grouping = null, ReplicateExpectation? expectation = null)
+                            ReplicateGrouping? grouping = null, ReplicateExpectation? expectation = null,
+                            BarScaling scaling = BarScaling.None)
     {
         var dotProducts = expectation?.DotProducts;
         if (grouping != null)
@@ -69,6 +70,7 @@ internal abstract class ReplicateBarView : GraphView
                 series = series.Select(s => grouping.GroupCv(s, asDecimal)).ToList();
                 yAxisTitle = string.Format(asDecimal ? "{0} CV" : "{0} CV (%)", yAxisTitle);
                 isStacked = false;
+                scaling = BarScaling.None;
             }
             else
             {
@@ -90,6 +92,14 @@ internal abstract class ReplicateBarView : GraphView
                 selectedReplicate += leading;
             if (dotProducts != null)
                 dotProducts = new double?[] { null }.Concat(dotProducts).ToList();
+        }
+        if (scaling != BarScaling.None)
+        {
+            // Percentages of a replicate's total stack, as Skyline stacks them
+            if (scaling == BarScaling.Total)
+                isStacked = true;
+            series = ScaleBars(series, replicateNames.Count, isStacked, scaling);
+            yAxisTitle = scaling == BarScaling.Maximum ? "Peak Area Normalized" : "Peak Area Percentage";
         }
         _replicateNames = replicateNames;
         _series = series;
@@ -161,8 +171,38 @@ internal abstract class ReplicateBarView : GraphView
         // Dot products run from 0 to 1.1, set after the margins, which scale every axis to its data
         if (showDotProducts)
             plot.Axes.SetLimitsY(0, 1.1, plot.Axes.Right);
+        // A maximum of 1, or 100 percent, with room for labels over it
+        if (scaling != BarScaling.None)
+            plot.Axes.SetLimitsY(0, (scaling == BarScaling.Maximum ? 1 : 100) * (showDotProductLabels ? 1.15 : 1));
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
+    }
+
+    /// <summary>
+    /// The bars divided by the tallest stack, or the tallest bar where they stand side by side,
+    /// or each replicate's as percentages of its total, as Skyline scales them.
+    /// </summary>
+    private static IReadOnlyList<ReplicateSeries> ScaleBars(IReadOnlyList<ReplicateSeries> series, int replicateCount,
+                                                            bool isStacked, BarScaling scaling)
+    {
+        double StackTotal(int i) => series.Sum(s => Math.Max(s.Values[i] ?? 0, 0));
+        double[] divisors;
+        if (scaling == BarScaling.Total)
+        {
+            divisors = Enumerable.Range(0, replicateCount).Select(i => StackTotal(i) / 100).ToArray();
+        }
+        else
+        {
+            double max = isStacked
+                ? Enumerable.Range(0, replicateCount).Select(StackTotal).DefaultIfEmpty(0).Max()
+                : series.SelectMany(s => s.Values).Select(value => value ?? 0).DefaultIfEmpty(0).Max();
+            divisors = Enumerable.Repeat(max, replicateCount).ToArray();
+        }
+        double? Divide(double? value, int i) => value.HasValue && divisors[i] > 0 ? value / divisors[i] : value;
+        return series.Select(s => new ReplicateSeries(s.Label, s.Color, s.IdentityPath, s.IsSelected,
+            s.Values.Select(Divide),
+            // The spread of a percentage of each replicate's own total means nothing
+            scaling == BarScaling.Total ? null : s.Errors?.Select(Divide))).ToList();
     }
 
     /// <summary>
@@ -288,4 +328,12 @@ internal sealed class ReplicateExpectation
     public string DotProductLabel { get; }
     public IReadOnlyList<double?> DotProducts { get; }
     public double Cutoff { get; }
+}
+
+/// <summary>How a graph scales its bars after measuring them: not at all, to the maximum, or to each replicate's total.</summary>
+internal enum BarScaling
+{
+    None,
+    Maximum,
+    Total
 }

@@ -64,7 +64,15 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         bool logScale = Settings.Default.AreaLogScale &&
                         Settings.Default.AreaNormalizeOption.Constrain(state.Document.Settings).AllowLogScale;
         DrawBars(_peakAreas.ReplicateNames, _peakAreas.Series, _peakAreas.IsStacked, _peakAreas.YAxisTitle,
-                 state.ReplicateIndex, logScale, CurrentGrouping(state.Document), GetExpectation(_peakAreas));
+                 state.ReplicateIndex, logScale, CurrentGrouping(state.Document), GetExpectation(_peakAreas),
+                 GetScaling(Settings.Default.AreaNormalizeOption));
+    }
+
+    private static BarScaling GetScaling(NormalizeOption normalizeOption)
+    {
+        if (Equals(normalizeOption, NormalizeOption.MAXIMUM))
+            return BarScaling.Maximum;
+        return Equals(normalizeOption, NormalizeOption.TOTAL) ? BarScaling.Total : BarScaling.None;
     }
 
     protected override void AddOptions(IList<MenuItem> options)

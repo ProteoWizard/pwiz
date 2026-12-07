@@ -55,8 +55,8 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>
         /// How peak areas are normalized. The options that scale the bars after they are
-        /// measured, maximum and total, and calibrated concentrations show the default
-        /// normalization for now.
+        /// measured, maximum and total, give the areas themselves for the graph to scale, and
+        /// calibrated concentrations show the default normalization for now.
         /// </summary>
         public NormalizeOption NormalizeOption { get; set; }
 
@@ -206,7 +206,13 @@ namespace pwiz.Skyline.Model.Results
         private static double? DotProduct(float? value) =>
             value.HasValue && !float.IsNaN(value.Value) ? value.Value : (double?)null;
 
-        private NormalizeOption GetEffectiveNormalizeOption() => GetEffectiveNormalizeOption(NormalizeOption, Document);
+        // Percent of the maximum or the total scales the areas themselves, as Skyline measures them
+        private NormalizeOption GetEffectiveNormalizeOption() =>
+            IsPercentage(NormalizeOption) ? NormalizeOption.NONE : GetEffectiveNormalizeOption(NormalizeOption, Document);
+
+        /// <summary>True for the options a graph applies by scaling its bars: percent of the maximum or the total.</summary>
+        public static bool IsPercentage(NormalizeOption normalizeOption) =>
+            Equals(normalizeOption, NormalizeOption.MAXIMUM) || Equals(normalizeOption, NormalizeOption.TOTAL);
 
         /// <summary>
         /// The normalization a peak area graph of the document shows for a chosen one: the default for
