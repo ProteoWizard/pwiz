@@ -32,6 +32,8 @@ internal sealed class TargetNode : INotifyPropertyChanged
 {
     private IReadOnlyList<TargetNode>? _children;
     private bool _isExpanded;
+    // Set by Expand All, so the children are expanded when they are made, not all made at once
+    private bool _expandNewChildren;
 
     private TargetNode(IdentityPath parentPath, DocNode docNode, string text, Bitmap? icon)
     {
@@ -47,7 +49,22 @@ internal sealed class TargetNode : INotifyPropertyChanged
     public string Text { get; }
     public Bitmap? Icon { get; }
 
-    public IReadOnlyList<TargetNode> Children => _children ??= CreateChildren();
+    public IReadOnlyList<TargetNode> Children
+    {
+        get
+        {
+            if (_children == null)
+            {
+                _children = CreateChildren();
+                if (_expandNewChildren)
+                {
+                    foreach (var child in _children)
+                        child.SetExpandedAll(true);
+                }
+            }
+            return _children;
+        }
+    }
 
     /// <summary>
     /// Whether the node shows its children. The node keeps it, not its row in the tree, since the
@@ -67,16 +84,19 @@ internal sealed class TargetNode : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Expands the node and every node under it, or collapses those that were made.</summary>
+    /// <summary>
+    /// Expands or collapses the node and every node under it. Nodes not yet made are expanded as the
+    /// tree makes them, when they come into view, so a large document expands at once.
+    /// </summary>
     public void SetExpandedAll(bool expanded)
     {
-        var children = expanded ? Children : _children;
-        if (children != null)
+        _expandNewChildren = expanded;
+        if (_children != null)
         {
-            foreach (var child in children)
+            foreach (var child in _children)
                 child.SetExpandedAll(expanded);
         }
-        IsExpanded = expanded && children is { Count: > 0 };
+        IsExpanded = expanded;
     }
 
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
