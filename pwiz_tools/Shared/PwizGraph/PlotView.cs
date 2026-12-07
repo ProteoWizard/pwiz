@@ -252,6 +252,46 @@ public class PlotView : Panel
             ShowAll();
     }
 
+    /// <summary>
+    /// The X range shown and the Y range the axes now have, as left, right, bottom and top, in
+    /// data units.
+    /// </summary>
+    public (double Left, double Right, double Bottom, double Top) GetZoom()
+    {
+        var (x0, x1) = VisibleXRange();
+        var limits = Plot.Axes.GetLimits();
+        return (x0, x1, limits.Bottom, limits.Top);
+    }
+
+    /// <summary>
+    /// Clicks the graph at a point in data units, as a user's click there would, raising
+    /// <see cref="Clicked"/>. False when no graph is shown or the point is outside the axes.
+    /// </summary>
+    public bool ClickAt(double x, double y)
+    {
+        if (!HasPlot || DataRect() is not { } dataRect)
+            return false;
+        var (x0, x1) = VisibleXRange();
+        var limits = Plot.Axes.GetLimits();
+        if (x < x0 || x > x1 || y < limits.Bottom || y > limits.Top)
+            return false;
+        Clicked?.Invoke(this, new PlotClickedEventArgs(x, y, (x1 - x0) / dataRect.Width));
+        return true;
+    }
+
+    /// <summary>
+    /// Drags across the graph from one X to another in data units, as a user's drag would, zooming
+    /// to the range between them and raising <see cref="XRangeChanged"/>.
+    /// </summary>
+    public bool DragZoom(double xFrom, double xTo)
+    {
+        double min = Math.Min(xFrom, xTo), max = Math.Max(xFrom, xTo);
+        if (!HasPlot || max <= min)
+            return false;
+        Zoom(min, max, true);
+        return true;
+    }
+
     /// <summary>The graph as a PNG of the size it is shown at, or null while a message is shown.</summary>
     public byte[]? GetImageBytes()
     {

@@ -45,6 +45,25 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// </summary>
     public event Action<string>? TitleChanged;
 
+    /// <summary>Raised when a click on a replicate graph chooses a replicate, by its index.</summary>
+    public event Action<int>? ReplicateChosen;
+
+    protected GraphView()
+    {
+        Clicked += (_, e) =>
+        {
+            int replicate = (int)Math.Round(e.X);
+            if (replicate >= 0 && replicate < ReplicateCount)
+                ReplicateChosen?.Invoke(replicate);
+        };
+    }
+
+    /// <summary>
+    /// How many replicates a replicate graph shows, one per whole number along its X axis, which
+    /// makes a click choose the nearest; zero for a graph that is not one.
+    /// </summary>
+    protected int ReplicateCount { get; set; }
+
     public void Update(LiveReportState state)
     {
         var key = OfferKey(state);
@@ -100,8 +119,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     }
 
     /// <summary>Labels the bottom axis with one name per whole number, standing on end.</summary>
-    protected static void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
+    protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
     {
+        ReplicateCount = names.Count;
         plot.Axes.Bottom.SetTicks(Enumerable.Range(0, names.Count).Select(i => (double)i).ToArray(), names.ToArray());
         plot.Axes.Bottom.TickLabelStyle.Rotation = -90;
         plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleRight;

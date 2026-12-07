@@ -229,6 +229,64 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return new ActionResult { Completed = true };
     }
 
+    /// <summary>The graph's visible range in data units.</summary>
+    public Rectangle GetGraphZoom(string formId)
+    {
+        return OnUiThread(() => ToRectangle(FindDrawnGraph(formId).GetZoom()));
+    }
+
+    /// <summary>
+    /// Zooms the graph's X axis to the bounds' left and right, as dragging across it does, and
+    /// returns the range it then shows. An equal left and right leave X alone. The Y axis is not
+    /// zoomed: it fits what is visible, as it does for a user, who cannot zoom it either.
+    /// </summary>
+    public Rectangle ZoomGraphTo(string formId, Rectangle bounds)
+    {
+        return OnUiThread(() =>
+        {
+            var graph = FindDrawnGraph(formId);
+            if (bounds.Left != bounds.Right)
+                graph.DragZoom(bounds.Left, bounds.Right);
+            return ToRectangle(graph.GetZoom());
+        });
+    }
+
+    /// <summary>
+    /// A click on the graph where the bounds have no size, a drag from left to right otherwise,
+    /// which zooms. What a click does is the graph's: on a replicate graph it chooses the replicate.
+    /// </summary>
+    public ActionResult ClickGraph(string formId, Rectangle bounds)
+    {
+        return OnUiThread(() =>
+        {
+            var graph = FindDrawnGraph(formId);
+            if (bounds.Left == bounds.Right && bounds.Top == bounds.Bottom)
+            {
+                if (!graph.ClickAt(bounds.Left, bounds.Top))
+                    throw new ArgumentException(@"The point is outside the graph's axes. Call get_graph_zoom for its range.");
+            }
+            else if (!graph.DragZoom(bounds.Left, bounds.Right))
+            {
+                throw new ArgumentException(@"A drag needs a left and right that differ.");
+            }
+            return new ActionResult { Completed = true };
+        });
+    }
+
+    // UI thread only
+    private GraphView FindDrawnGraph(string formId)
+    {
+        var graph = FindGraph(formId);
+        if (!graph.HasPlot)
+            throw new ArgumentException(@"The graph " + formId + @" shows a message, not a graph. See its form title in get_open_forms.");
+        return graph;
+    }
+
+    private static Rectangle ToRectangle((double Left, double Right, double Bottom, double Top) zoom)
+    {
+        return new Rectangle { Left = zoom.Left, Right = zoom.Right, Bottom = zoom.Bottom, Top = zoom.Top };
+    }
+
     // UI thread only
     private GraphView FindGraph(string formId)
     {
@@ -294,9 +352,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ActionResult DismissWithAcceptButton(string formId) => throw NotSupported(nameof(DismissWithAcceptButton));
     public ActionResult DismissWithCancelButton(string formId) => throw NotSupported(nameof(DismissWithCancelButton));
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
-    public Rectangle GetGraphZoom(string formId) => throw NotSupported(nameof(GetGraphZoom));
-    public Rectangle ZoomGraphTo(string formId, Rectangle bounds) => throw NotSupported(nameof(ZoomGraphTo));
-    public ActionResult ClickGraph(string formId, Rectangle bounds) => throw NotSupported(nameof(ClickGraph));
     public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));
     public ActionResult SendKeyStroke(string formId, string controlId, string keyStroke) => throw NotSupported(nameof(SendKeyStroke));

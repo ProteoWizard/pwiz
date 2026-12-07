@@ -400,7 +400,10 @@ internal sealed class MainWindow : Window
             var view = create();
             var dockable = new Document { Id = id, Title = title, Content = view };
             if (view is GraphView graph)
+            {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
+                graph.ReplicateChosen += SelectReplicate;
+            }
             entry = (dockable, view);
             _liveReports.Add(id, entry);
             _factory.AddDockable(_documents, entry.Dockable);
