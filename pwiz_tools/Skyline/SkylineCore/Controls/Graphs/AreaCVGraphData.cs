@@ -129,23 +129,6 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public class AreaCVGraphSettings : AreaCVRefinementSettings
         {
-            public AreaCVGraphSettings(SrmSettings srmSettings, GraphTypeSummary graphType, bool convertToDecimal = true)
-            {
-                var factor = !Settings.Default.AreaCVShowDecimals && convertToDecimal ? 0.01 : 1.0;
-                GraphType = graphType;
-                MsLevel = AreaGraphController.AreaCVMsLevel;
-                Transitions = AreaGraphController.AreaCVTransitions;
-                CountTransitions = AreaGraphController.AreaCVTransitionsCount;
-                NormalizeOption = AreaGraphController.AreaCVNormalizeOption;
-                Group = ReplicateValue.FromPersistedString(srmSettings, AreaGraphController.GroupByGroup);
-                Annotation = AreaGraphController.GroupByAnnotation;
-                UseDecoyPoints = AreaGraphController.PointsType == PointsTypePeakArea.decoys;
-                QValueCutoff = Settings.Default.AreaCVQValueCutoff;
-                CVCutoff = Settings.Default.AreaCVCVCutoff * factor;
-                MinimumDetections = AreaGraphController.MinimumDetections;
-                BinWidth = Settings.Default.AreaCVHistogramBinWidth * factor;
-            }
-
             public AreaCVGraphSettings(GraphTypeSummary graphType, NormalizeOption normalizeOption, ReplicateValue group, object annotation, bool useDecoyPoints, double qValueCutoff,
                 double cvCutoff, int minimumDetections, double binwidth, AreaCVMsLevel msLevel, AreaCVTransitions transitions, int countTransitions)
             {

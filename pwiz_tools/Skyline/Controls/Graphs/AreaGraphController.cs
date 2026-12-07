@@ -23,6 +23,7 @@ using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -124,6 +125,18 @@ namespace pwiz.Skyline.Controls.Graphs
         public static int MinimumDetections = 2;
 
         public static int AreaCVTransitionsCount { get; set; }
+
+        /// <summary>The settings of a CV graph as the user last chose them.</summary>
+        public static AreaCVGraphData.AreaCVGraphSettings CreateCVGraphSettings(SrmSettings srmSettings, GraphTypeSummary graphType)
+        {
+            var factor = !Settings.Default.AreaCVShowDecimals ? 0.01 : 1.0;
+            return new AreaCVGraphData.AreaCVGraphSettings(graphType, AreaCVNormalizeOption,
+                ReplicateValue.FromPersistedString(srmSettings, GroupByGroup), GroupByAnnotation,
+                PointsType == PointsTypePeakArea.decoys, Settings.Default.AreaCVQValueCutoff,
+                Settings.Default.AreaCVCVCutoff * factor, MinimumDetections,
+                Settings.Default.AreaCVHistogramBinWidth * factor, AreaCVMsLevel, AreaCVTransitions,
+                AreaCVTransitionsCount);
+        }
 
         public GraphSummary GraphSummary { get; set; }
 

@@ -149,7 +149,7 @@ namespace pwiz.Skyline.Controls.Graphs
                 return false;
             }
 
-            var settings = new AreaCVGraphData.AreaCVGraphSettings(document.Settings, _graphSummary.Type);
+            var settings = AreaGraphController.CreateCVGraphSettings(document.Settings, _graphSummary.Type);
             return ReferenceEquals(currentData.Document, document) && Equals(settings, currentData.GraphSettings);
         }
 
