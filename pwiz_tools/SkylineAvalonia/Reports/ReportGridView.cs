@@ -28,6 +28,9 @@ using Avalonia.Threading;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Internal;
 using pwiz.Common.DataBinding.Layout;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Reports.Editor;
 
 namespace pwiz.SkylineAvalonia.Reports;
 
@@ -64,9 +67,21 @@ internal class ReportGridView : UserControl
     private bool _sortDescending;
     private CancellationTokenSource? _running;
     private bool _settingReports;
+    private string? _preferredReport;
+    private readonly MenuItem _editReport = new() { Header = "_Edit Report..." };
+    private readonly MenuItem _copyReport = new() { Header = "_Copy Report..." };
+    private readonly MenuItem _deleteReport = new() { Header = "_Delete Report" };
 
     public ReportGridView()
     {
+        _editReport.Click += (_, _) => EditReport(false);
+        _copyReport.Click += (_, _) => EditReport(true);
+        _deleteReport.Click += (_, _) => DeleteReport();
+        var reportMenu = new Button { Content = "▾", Padding = new Thickness(6, 2), Margin = new Thickness(0, 0, 8, 0) };
+        ToolTip.SetTip(reportMenu, "Edit, copy or delete the report");
+        var flyout = new MenuFlyout { Items = { _editReport, _copyReport, _deleteReport } };
+        flyout.Opening += (_, _) => UpdateReportMenu();
+        reportMenu.Flyout = flyout;
         _table = new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true };
         _table.SelectionChanged += (_, _) => SelectedRowChanged?.Invoke(this, EventArgs.Empty);
         _reports.SelectionChanged += (_, _) =>
@@ -80,9 +95,11 @@ internal class ReportGridView : UserControl
         var reportsLabel = new TextBlock { Text = "Reports:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         DockPanel.SetDock(reportsLabel, PanelDock.Left);
         DockPanel.SetDock(_reports, PanelDock.Left);
+        DockPanel.SetDock(reportMenu, PanelDock.Left);
         DockPanel.SetDock(_find, PanelDock.Right);
         toolbar.Children.Add(reportsLabel);
         toolbar.Children.Add(_reports);
+        toolbar.Children.Add(reportMenu);
         toolbar.Children.Add(_find);
         DockPanel.SetDock(_records, PanelDock.Left);
         toolbar.Children.Add(_records);
@@ -108,7 +125,8 @@ internal class ReportGridView : UserControl
     /// </summary>
     public void SetReports(IReadOnlyList<ReportChoice> reports, string? defaultName = null)
     {
-        var current = (_reports.SelectedItem as ReportChoice)?.Name;
+        var current = _preferredReport ?? (_reports.SelectedItem as ReportChoice)?.Name;
+        _preferredReport = null;
         var choice = reports.FirstOrDefault(r => r.Name == current)
                      ?? reports.FirstOrDefault(r => r.Name == defaultName)
                      ?? reports.FirstOrDefault();
@@ -144,6 +162,86 @@ internal class ReportGridView : UserControl
     {
         _note.Text = text;
         _note.IsVisible = !string.IsNullOrEmpty(text);
+    }
+
+    /// <summary>
+    /// How the report editor shows this grid's columns: the Document Grid's lists the columns that follow
+    /// a replicate as Skyline does, and offers to pivot replicates and isotope labels.
+    /// </summary>
+    protected virtual IViewTransformer? ViewTransformer => null;
+
+    /// <summary>
+    /// The user's saved reports changed: offer the reports again, showing <paramref name="reportName"/>.
+    /// A grid that offers no saved reports does nothing.
+    /// </summary>
+    protected virtual void ReportsChanged(string? reportName)
+    {
+    }
+
+    /// <summary>Asks the next <see cref="SetReports"/> to show this report.</summary>
+    protected void PreferReport(string? reportName)
+    {
+        _preferredReport = reportName;
+    }
+
+    private ReportChoice? CurrentReport => _reports.SelectedItem as ReportChoice;
+
+    private static bool IsSaved(ReportChoice choice) => Equals(choice.ViewInfo.ViewGroup, PersistedViews.MainGroup);
+
+    private void UpdateReportMenu()
+    {
+        var current = CurrentReport;
+        _editReport.IsEnabled = _copyReport.IsEnabled = current != null;
+        _deleteReport.IsEnabled = current != null && IsSaved(current);
+    }
+
+    /// <summary>
+    /// Edits the report shown, as the grid's Edit Report and Copy Report do: a built-in report, or a copy,
+    /// is edited as a new report without a name, and is saved among the user's reports (the Main group).
+    /// </summary>
+    private void EditReport(bool copy)
+    {
+        var current = CurrentReport;
+        if (current == null || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        bool saved = IsSaved(current) && !copy;
+        var viewSpec = current.ViewInfo.GetViewSpec();
+        if (!saved)
+            viewSpec = viewSpec.SetName(string.Empty);
+        var viewInfo = new ViewInfo(current.ViewInfo.ParentColumn, viewSpec);
+        var savedReports = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id) ?? ViewSpecList.EMPTY;
+        var editor = new ViewEditorWindow(viewInfo, ViewTransformer, savedReports.ViewSpecs.Select(spec => spec.Name));
+        string? originalName = saved ? current.Name : null;
+        editor.ShowDialog<ViewSpec?>(owner).ContinueWith(task =>
+        {
+            var newViewSpec = task.Result;
+            if (newViewSpec == null)
+                return;
+            var list = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id) ?? ViewSpecList.EMPTY;
+            list = list.ReplaceView(originalName, new ViewSpecLayout(newViewSpec, list.GetViewLayouts(newViewSpec.Name)));
+            SaveReports(list);
+            ReportsChanged(newViewSpec.Name);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void DeleteReport()
+    {
+        var current = CurrentReport;
+        if (current == null || !IsSaved(current))
+            return;
+        var list = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id) ?? ViewSpecList.EMPTY;
+        SaveReports(list.ReplaceView(current.Name, null));
+        ReportsChanged(null);
+    }
+
+    /// <summary>
+    /// Saves the user's reports in Skyline's settings. Unlike Skyline, the open document's own copy of
+    /// its reports is not changed, since this version of Skyline does not save documents.
+    /// </summary>
+    private static void SaveReports(ViewSpecList list)
+    {
+        Settings.Default.PersistedViews.SetViewSpecList(PersistedViews.MainGroup.Id, list);
+        Settings.Default.Save();
     }
 
     private void Run(ReportChoice choice)
@@ -204,25 +302,31 @@ internal class ReportGridView : UserControl
             int column = i;
             var descriptor = _columns[i];
             bool numeric = IsNumeric(descriptor.PropertyType);
-            var header = new TextBlock
-            {
-                Text = descriptor.DisplayName + (_sortColumn == column ? (_sortDescending ? " ▼" : " ▲") : string.Empty),
-                Background = Brushes.Transparent,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            };
-            ToolTip.SetTip(header, descriptor.DisplayName);
-            header.Tapped += (_, _) =>
-            {
-                if (_sortColumn == column)
-                    _sortDescending = !_sortDescending;
-                else
-                    (_sortColumn, _sortDescending) = (column, false);
-                RebuildColumns();
-                ApplyFindAndSort();
-            };
+            // The header is text, and its template makes a control for each presenter that shows it:
+            // the table can show a header in a new presenter, and a control can have only one parent.
             _table.Columns.Add(new TableViewColumn
             {
-                Header = header,
+                Header = descriptor.DisplayName + (_sortColumn == column ? (_sortDescending ? " ▼" : " ▲") : string.Empty),
+                HeaderTemplate = new FuncDataTemplate<string>((text, _) =>
+                {
+                    var header = new TextBlock
+                    {
+                        Text = text,
+                        Background = Brushes.Transparent,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                    };
+                    ToolTip.SetTip(header, descriptor.DisplayName);
+                    header.Tapped += (_, _) =>
+                    {
+                        if (_sortColumn == column)
+                            _sortDescending = !_sortDescending;
+                        else
+                            (_sortColumn, _sortDescending) = (column, false);
+                        RebuildColumns();
+                        ApplyFindAndSort();
+                    };
+                    return header;
+                }),
                 Width = new GridLength(Math.Clamp(descriptor.DisplayName.Length * 7 + 24, 70, 220)),
                 MinWidth = 30,
                 CanUserResize = true,

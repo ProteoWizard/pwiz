@@ -1,0 +1,408 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.ComponentModel;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using pwiz.Common.DataBinding;
+
+namespace pwiz.SkylineAvalonia.Reports.Editor;
+
+/// <summary>
+/// The columns a report can show, as a tree, as the WinForms AvailableFieldsTree shows them: a node's
+/// children are made when it is first shown, since the columns of a type can go on forever. Advanced
+/// columns are in grey italics and obsolete ones struck out, and both are left out unless hidden fields
+/// are shown. A node is shaded when a column beneath it is checked.
+/// </summary>
+internal sealed class FieldTree : UserControl
+{
+    private readonly TreeView _tree = new();
+    private readonly List<FieldNode> _roots = new();
+    private ColumnDescriptor? _rootColumn;
+    private PropertyPath _sublistId = PropertyPath.Root;
+    private HashSet<PropertyPath> _checkedColumns = new();
+    private bool _showHiddenFields;
+    private bool _alphabetical;
+
+    public FieldTree(bool showCheckBoxes)
+    {
+        ShowCheckBoxes = showCheckBoxes;
+        _tree.ItemsSource = _roots;
+        _tree.ItemTemplate = new FuncTreeDataTemplate<FieldNode>(CreateNodeView, node => node.Children);
+        // A node's expansion lives on the node, so the tree can be rebuilt without losing it.
+        _tree.Styles.Add(new Style(x => x.OfType<TreeViewItem>())
+        {
+            Setters = { new Setter(TreeViewItem.IsExpandedProperty, new ReflectionBinding(nameof(FieldNode.IsExpanded)) { Mode = BindingMode.TwoWay }) },
+        });
+        _tree.SelectionChanged += (_, _) => SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
+        _tree.DoubleTapped += (_, e) =>
+        {
+            if ((e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(true)?.DataContext is FieldNode node)
+                NodeDoubleTapped?.Invoke(this, node);
+        };
+        Content = _tree;
+    }
+
+    public bool ShowCheckBoxes { get; }
+
+    /// <summary>The node selected in the tree, or null.</summary>
+    public FieldNode? SelectedNode => _tree.SelectedItem as FieldNode;
+
+    public event EventHandler? SelectedNodeChanged;
+
+    public event EventHandler<FieldNode>? NodeDoubleTapped;
+
+    /// <summary>The user checked or unchecked a node: the node and its new state.</summary>
+    public event Action<FieldNode, bool>? NodeChecked;
+
+    public ColumnDescriptor? RootColumn
+    {
+        get => _rootColumn;
+        set
+        {
+            if (Equals(_rootColumn, value))
+                return;
+            _rootColumn = value;
+            Rebuild();
+        }
+    }
+
+    public PropertyPath SublistId
+    {
+        get => _sublistId;
+        set
+        {
+            if (Equals(_sublistId, value))
+                return;
+            _sublistId = value;
+            ForEachMadeNode(node => node.Refresh());
+        }
+    }
+
+    public bool ShowHiddenFields
+    {
+        get => _showHiddenFields;
+        set
+        {
+            if (_showHiddenFields == value)
+                return;
+            _showHiddenFields = value;
+            Rebuild();
+        }
+    }
+
+    public bool Alphabetical
+    {
+        get => _alphabetical;
+        set
+        {
+            if (_alphabetical == value)
+                return;
+            _alphabetical = value;
+            Rebuild();
+        }
+    }
+
+    /// <summary>The columns of the report, which are checked in the tree.</summary>
+    public void SetCheckedColumns(IEnumerable<PropertyPath> columns)
+    {
+        var newValue = new HashSet<PropertyPath>(columns);
+        if (newValue.SetEquals(_checkedColumns))
+            return;
+        _checkedColumns = newValue;
+        ForEachMadeNode(node => node.Refresh());
+    }
+
+    internal bool IsChecked(FieldNode node) => _checkedColumns.Contains(node.ValueColumn.PropertyPath);
+
+    internal bool ContainsChecked(FieldNode node) =>
+        !IsChecked(node) && _checkedColumns.Any(path => path.StartsWith(node.TreeColumn.PropertyPath));
+
+    internal bool IsSublist(FieldNode node) =>
+        node.TreeColumn.CollectionInfo != null && _sublistId.StartsWith(node.TreeColumn.PropertyPath);
+
+    /// <summary>
+    /// Shows the node of a column, making and expanding the nodes above it. Hidden fields are shown if
+    /// the column is one of them. Returns false if the column is not in the tree.
+    /// </summary>
+    public bool SelectColumn(PropertyPath propertyPath)
+    {
+        var node = FindNode(propertyPath);
+        if (node == null && !ShowHiddenFields && _rootColumn != null && FindColumn(_rootColumn, propertyPath) != null)
+        {
+            ShowHiddenFieldsRequested?.Invoke(this, EventArgs.Empty);
+            node = FindNode(propertyPath);
+        }
+        if (node == null)
+            return false;
+        for (var parent = node.Parent; parent != null; parent = parent.Parent)
+            parent.IsExpanded = true;
+        // The nodes' containers are made by the next layout.
+        Dispatcher.UIThread.Post(() =>
+        {
+            _tree.SelectedItem = node;
+            _tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(item => item.DataContext == node)?.BringIntoView();
+        }, DispatcherPriority.Background);
+        return true;
+    }
+
+    /// <summary>Asks the editor to show hidden fields, which every tree of the editor then does.</summary>
+    public event EventHandler? ShowHiddenFieldsRequested;
+
+    /// <summary>The columns beneath a column, in the order the tree shows them.</summary>
+    public IEnumerable<ColumnDescriptor> ListChildren(ColumnDescriptor parent)
+    {
+        IEnumerable<ColumnDescriptor> children = ListAllChildren(parent);
+        if (!ShowHiddenFields)
+            children = children.Where(child => !IsAdvanced(child, parent) && !IsObsolete(child));
+        if (Alphabetical)
+            children = children.OrderBy(child => child.GetColumnCaption(ColumnCaptionType.localized), StringComparer.CurrentCultureIgnoreCase);
+        return children;
+    }
+
+    internal IReadOnlyList<FieldNode> MakeChildren(FieldNode parent)
+    {
+        return ListChildren(parent.TreeColumn).Select(column => new FieldNode(this, parent, column, IsAdvanced(column, parent.TreeColumn), IsObsolete(column))).ToList();
+    }
+
+    private void Rebuild()
+    {
+        var expanded = new HashSet<PropertyPath>();
+        ForEachMadeNode(node =>
+        {
+            if (node.IsExpanded)
+                expanded.Add(node.TreeColumn.PropertyPath);
+        });
+        var selected = SelectedNode?.TreeColumn.PropertyPath;
+        _roots.Clear();
+        if (_rootColumn != null)
+        {
+            if (_rootColumn.DataSchema.IsRootTypeSelectable(_rootColumn.PropertyType))
+            {
+                _roots.Add(new FieldNode(this, null, _rootColumn, false, false) { IsExpanded = true });
+            }
+            else
+            {
+                _roots.AddRange(ListChildren(_rootColumn).Select(column => new FieldNode(this, null, column, IsAdvanced(column, _rootColumn), IsObsolete(column))));
+                // When every top-level node is a collection, as for Skyline's Proteins and Replicates, the
+                // first is opened, so the user sees ordinary columns.
+                if (_roots.Count > 0 && _roots.All(node => node.TreeColumn.CollectionInfo != null))
+                    _roots[0].IsExpanded = true;
+            }
+        }
+        foreach (var path in expanded.OrderBy(p => p.Length))
+        {
+            var node = FindNode(path);
+            if (node != null)
+                node.IsExpanded = true;
+        }
+        _tree.ItemsSource = null;
+        _tree.ItemsSource = _roots;
+        if (selected != null)
+            SelectColumn(selected);
+    }
+
+    private FieldNode? FindNode(PropertyPath propertyPath)
+    {
+        IEnumerable<FieldNode> nodes = _roots;
+        while (true)
+        {
+            var node = nodes.FirstOrDefault(n => propertyPath.StartsWith(n.TreeColumn.PropertyPath));
+            if (node == null)
+                return null;
+            if (node.TreeColumn.PropertyPath.Equals(propertyPath) || node.ValueColumn.PropertyPath.Equals(propertyPath))
+                return node;
+            nodes = node.Children;
+        }
+    }
+
+    private void ForEachMadeNode(Action<FieldNode> action)
+    {
+        var stack = new Stack<FieldNode>(_roots);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            action(node);
+            foreach (var child in node.MadeChildren)
+                stack.Push(child);
+        }
+    }
+
+    private IList<ColumnDescriptor> ListAllChildren(ColumnDescriptor parent)
+    {
+        var result = new List<ColumnDescriptor>();
+        if (parent.CollectionInfo != null && parent.CollectionInfo.IsDictionary)
+        {
+            result.Add(parent.ResolveChild(@"Key"));
+            result.AddRange(ListAllChildren(parent.ResolveChild(@"Value")));
+            return result;
+        }
+        foreach (var child in parent.GetChildColumns())
+            result.Add(child.GetCollectionColumn() ?? child);
+        return result;
+    }
+
+    private ColumnDescriptor? FindColumn(ColumnDescriptor start, PropertyPath propertyPath)
+    {
+        if (propertyPath.Equals(start.PropertyPath))
+            return start;
+        foreach (var child in ListAllChildren(start))
+        {
+            if (propertyPath.StartsWith(child.PropertyPath) && FindColumn(child, propertyPath) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    private static bool IsObsolete(ColumnDescriptor column)
+    {
+        var parentType = column.Parent?.PropertyType;
+        if (parentType is { IsGenericType: true } && parentType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
+            return column.Name == nameof(KeyValuePair<object, object>.Key);
+        return column.DataSchema.IsObsolete(column);
+    }
+
+    private static bool IsAdvanced(ColumnDescriptor? column, ColumnDescriptor parent)
+    {
+        for (; column != null && column.PropertyPath.StartsWith(parent.PropertyPath); column = column.Parent)
+        {
+            if (column.IsAdvanced)
+                return true;
+        }
+        return false;
+    }
+
+    private Control CreateNodeView(FieldNode node, INameScope _)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        panel.Bind(Panel.BackgroundProperty, new ReflectionBinding(nameof(FieldNode.Background)));
+        if (ShowCheckBoxes)
+        {
+            var checkBox = new CheckBox { MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            checkBox.Bind(ToggleButton.IsCheckedProperty, new ReflectionBinding(nameof(FieldNode.IsChecked)) { Mode = BindingMode.OneWay });
+            checkBox.IsCheckedChanged += (_, _) =>
+            {
+                bool value = checkBox.IsChecked == true;
+                if (value != node.IsChecked)
+                {
+                    NodeChecked?.Invoke(node, value);
+                    node.Refresh();
+                }
+            };
+            panel.Children.Add(checkBox);
+        }
+        var glyph = new TextBlock { Width = 14, Foreground = Brushes.SteelBlue, VerticalAlignment = VerticalAlignment.Center };
+        glyph.Bind(TextBlock.TextProperty, new ReflectionBinding(nameof(FieldNode.Glyph)));
+        glyph.Bind(ToolTip.TipProperty, new ReflectionBinding(nameof(FieldNode.GlyphToolTip)));
+        panel.Children.Add(glyph);
+        var text = new TextBlock
+        {
+            Text = node.Caption,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontStyle = node.IsAdvanced && !node.IsObsolete ? FontStyle.Italic : FontStyle.Normal,
+            TextDecorations = node.IsObsolete ? TextDecorations.Strikethrough : null,
+        };
+        // Setting Foreground to null would hide the text rather than inherit the theme's brush.
+        if (node.IsAdvanced || node.IsObsolete)
+            text.Foreground = Brushes.Gray;
+        if (!string.IsNullOrEmpty(node.TreeColumn.Description))
+            ToolTip.SetTip(text, node.TreeColumn.Description);
+        panel.Children.Add(text);
+        return panel;
+    }
+}
+
+/// <summary>
+/// A column in the <see cref="FieldTree"/>. For a dictionary the tree shows the dictionary, and the
+/// column a report gets is its values.
+/// </summary>
+internal sealed class FieldNode : INotifyPropertyChanged
+{
+    private static readonly IBrush CONTAINS_CHECKED_BRUSH = new SolidColorBrush(Color.FromRgb(0xE3, 0xE3, 0xE3));
+    private readonly FieldTree _tree;
+    private IReadOnlyList<FieldNode>? _children;
+    private bool _isExpanded;
+
+    public FieldNode(FieldTree tree, FieldNode? parent, ColumnDescriptor treeColumn, bool isAdvanced, bool isObsolete)
+    {
+        _tree = tree;
+        Parent = parent;
+        TreeColumn = treeColumn;
+        ValueColumn = treeColumn.CollectionInfo is { IsDictionary: true } ? treeColumn.ResolveChild(@"Value") : treeColumn;
+        Caption = treeColumn.GetColumnCaption(ColumnCaptionType.localized);
+        IsAdvanced = isAdvanced;
+        IsObsolete = isObsolete;
+    }
+
+    public FieldNode? Parent { get; }
+    public ColumnDescriptor TreeColumn { get; }
+    public ColumnDescriptor ValueColumn { get; }
+    public string Caption { get; }
+    public bool IsAdvanced { get; }
+    public bool IsObsolete { get; }
+
+    /// <summary>The nodes beneath this one, made the first time they are asked for.</summary>
+    public IReadOnlyList<FieldNode> Children => _children ??= _tree.MakeChildren(this);
+
+    internal IEnumerable<FieldNode> MadeChildren => _children ?? (IEnumerable<FieldNode>)Array.Empty<FieldNode>();
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value)
+                return;
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+        }
+    }
+
+    public bool IsChecked => _tree.IsChecked(this);
+
+    public IBrush Background => _tree.ContainsChecked(this) ? CONTAINS_CHECKED_BRUSH : Brushes.Transparent;
+
+    /// <summary>
+    /// A mark for a collection column: a list the report has rows for (its sublist), or one pivoted into
+    /// columns.
+    /// </summary>
+    public string Glyph => TreeColumn.CollectionInfo == null ? string.Empty : _tree.IsSublist(this) ? "≡" : "⇉";
+
+    public string? GlyphToolTip => TreeColumn.CollectionInfo == null ? null
+        : _tree.IsSublist(this) ? "A row for each item" : "A column for each item";
+
+    public void Refresh()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public override string ToString() => Caption;
+}

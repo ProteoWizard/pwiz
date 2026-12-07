@@ -19,6 +19,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using pwiz.SkylineAvalonia.Alerts;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -29,7 +30,15 @@ internal sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow(desktop.Args?.FirstOrDefault());
+        {
+            var mainWindow = new MainWindow(desktop.Args?.FirstOrDefault());
+            new UnhandledErrorHandler
+            {
+                GetOwner = () => mainWindow,
+                GetDocument = () => mainWindow.State?.Document,
+            }.Install();
+            desktop.MainWindow = mainWindow;
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }

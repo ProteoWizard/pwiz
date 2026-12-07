@@ -40,15 +40,25 @@ namespace pwiz.SkylineAvalonia.Reports;
 internal abstract class LiveReportView : ReportGridView, ILiveReport
 {
     private object? _offerKey;
+    private LiveReportState? _state;
 
     public void Update(LiveReportState state)
     {
+        _state = state;
         // Rerun only when something the offer depends on changed.
         var key = OfferKey(state);
         if (Equals(key, _offerKey))
             return;
         _offerKey = key;
         Offer(state);
+    }
+
+    protected override void ReportsChanged(string? reportName)
+    {
+        if (_state == null)
+            return;
+        PreferReport(reportName);
+        Offer(_state);
     }
 
     /// <summary>What the reports depend on: by default the document alone, not the selection.</summary>
@@ -60,6 +70,8 @@ internal abstract class LiveReportView : ReportGridView, ILiveReport
 /// <summary>View > Live Reports > Document Grid: the document's targets and replicates, as DocumentGridForm.</summary>
 internal sealed class DocumentGridView : LiveReportView
 {
+    protected override IViewTransformer ViewTransformer { get; } = new DocumentViewTransformer();
+
     protected override void Offer(LiveReportState state)
     {
         var ds = state.DataSchema;

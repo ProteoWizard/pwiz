@@ -21,14 +21,10 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.IO;
 using System.Net.Mail;
-using System.Text;
 using System.Windows.Forms;
-using System.Xml.Serialization;
 using DigitalRune.Windows.Docking;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
@@ -159,7 +155,7 @@ namespace pwiz.Skyline.Alerts
             // Writes .sky file to byte array to be later posted to the skyline exceptions website.
             if (checkBoxSkyFile.Checked)
             {
-                SkylineFileBytes = GetDocumentBytesForErrorReport(Program.ActiveDocument, ReportErrorDlg.MAX_ATTACHMENT_SIZE);
+                SkylineFileBytes = ErrorReport.GetDocumentBytes(Program.ActiveDocument, ErrorReport.MAX_ATTACHMENT_SIZE);
             }           
           
             Message = textBoxMsg.Text;
@@ -231,120 +227,6 @@ namespace pwiz.Skyline.Alerts
             checkBoxSkyFile.Checked = sendSkyFile;
             textBoxEmail.Text = email;
             textBoxMsg.Text = text;
-        }
-
-        /// <summary>
-        /// Returns the bytes which would go into the .sky file if the document were saved.
-        /// </summary>
-        public static byte[] GetDocumentBytesForErrorReport(SrmDocument document, int maxBytes)
-        {
-            var xmlSerializer = new XmlSerializer(typeof(SrmDocument));
-            MemoryStream memoryStream = new MemoryStream();
-            try
-            {
-                xmlSerializer.Serialize(
-                    new StreamWriter(new MaxLengthStream(memoryStream, maxBytes), new UTF8Encoding(false)), // UTF-8 without BOM
-                    document);
-            }
-            catch (Exception)
-            {
-                // ignore
-            }
-
-            if (memoryStream.Length > maxBytes)
-            {
-                memoryStream.SetLength(maxBytes);
-            }
-
-            return memoryStream.ToArray();
-        }
-
-        /// <summary>
-        /// Write-only wrapper around a Stream which throws an exception after MaxLength bytes have been written.
-        /// </summary>
-        private class MaxLengthStream : Stream
-        {
-            public MaxLengthStream(MemoryStream stream, int maxLength)
-            {
-                MemoryStream = stream;
-                MaxLength = maxLength;
-            }
-
-            public MemoryStream MemoryStream { get; }
-            public int MaxLength { get; }
-
-            public override void Flush()
-            {
-                MemoryStream.Flush();
-            }
-
-            public override long Seek(long offset, SeekOrigin origin)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void SetLength(long value)
-            {
-                throw new NotSupportedException();
-            }
-
-            public override void Write(byte[] buffer, int offset, int count)
-            {
-                MemoryStream.Write(buffer, offset, count);
-                if (MemoryStream.Length >= MaxLength)
-                {
-                    throw new ApplicationException(@"Maximum number of bytes written");
-                }
-            }
-
-            public override bool CanRead
-            {
-                get
-                {
-                    return false;
-                }
-            }
-
-            public override bool CanSeek
-            {
-                get
-                {
-                    return false;
-                }
-            }
-
-            public override bool CanWrite
-            {
-                get
-                {
-                    return true;
-                }
-            }
-
-            public override long Length
-            {
-                get
-                {
-                    return MemoryStream.Length;
-                }
-            }
-
-            public override long Position
-            {
-                get
-                {
-                    return MemoryStream.Position;
-                }
-                set
-                {
-                    MemoryStream.Position = value;
-                }
-            }
-
-            public override int Read(byte[] buffer, int offset, int count)
-            {
-                throw new NotSupportedException();
-            }
         }
     }
 }

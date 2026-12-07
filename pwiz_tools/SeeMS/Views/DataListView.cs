@@ -183,7 +183,11 @@ internal sealed class DataListView<TRow> : UserControl where TRow : class
             var captured = column;
             _table.Columns.Add(new TableViewColumn
             {
-                Header = CreateHeader(captured),
+                // The header is text, and its template makes a control for each presenter that shows
+                // it: the table can show a header in a new presenter, and a control can have only one
+                // parent.
+                Header = captured.Header,
+                HeaderTemplate = new FuncDataTemplate<string>((_, _) => CreateHeader(captured)),
                 Width = new GridLength(captured.Width),
                 MinWidth = 30,
                 CanUserResize = true,
