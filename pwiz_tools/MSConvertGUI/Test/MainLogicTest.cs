@@ -3,8 +3,8 @@
 //
 // Round-trips an mzML through both the CLI (Pwiz.Tools.MsConvert.Converter) and the GUI
 // (MainLogic.QueueWork + MainLogic.Work) and asserts the two outputs MSData-diff equal —
-// i.e. clicking "Start" in MSConvertGUI-sharp produces the same file as running
-// msconvert-sharp from the command line with equivalent switches.
+// i.e. clicking "Start" in MSConvertGUI produces the same file as running
+// msconvert from the command line with equivalent switches.
 //
 // The cpp test walks pwiz/data/vendor_readers/*.data/* for real vendor inputs and uses
 // msconvert.exe / msdiff.exe subprocesses. We use Examples.InitializeTiny as the canonical

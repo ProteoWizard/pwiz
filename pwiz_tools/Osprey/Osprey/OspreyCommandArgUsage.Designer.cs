@@ -604,6 +604,24 @@ namespace pwiz.Osprey {
                 return ResourceManager.GetString("_protein_boost_property", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to How strongly {0} {1} boosts, from {2} to {3} (default {4}).
+        /// </summary>
+        public static string _protein_bonus {
+            get {
+                return ResourceManager.GetString("_protein_bonus", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Protein bonus.
+        /// </summary>
+        public static string _protein_bonus_property {
+            get {
+                return ResourceManager.GetString("_protein_bonus_property", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Protein-level FDR threshold (optional).

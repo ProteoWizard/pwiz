@@ -1872,6 +1872,18 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// The post-classifier protein bonus's request (<see cref="OspreyConfig.ProteinBonus"/>), or null
+        /// when it is off: the same membership as the protein-best column's, with the bonus settings.
+        /// </summary>
+        internal static ProteinBonusRequest BuildProteinBonusRequest(OspreyConfig config, List<LibraryEntry> library)
+        {
+            if (!config.ProteinBonus)
+                return null;
+            return new ProteinBonusRequest(ProteinBestMembership.FromLibrary(library),
+                OspreyEnvironment.ProteinBonusWeight(config), OspreyEnvironment.ProteinBonusSetQ);
+        }
+
+        /// <summary>
         /// Why a resume whose per-file sidecars are all current may NOT enter at the compaction
         /// gate, one reason per condition that fails, or an empty list when it may.
         ///

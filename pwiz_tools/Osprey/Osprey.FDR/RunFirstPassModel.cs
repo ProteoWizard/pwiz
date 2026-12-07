@@ -92,6 +92,46 @@ namespace pwiz.Osprey.FDR
         /// <summary>The value of an entry the run had no first-pass row for.</summary>
         public double ProteinBestFloor { get; }
 
+        /// <summary>
+        /// Under <c>--protein-boost bonus</c>, the run's protein bonus per row, in row order, before the
+        /// threshold gate (<see cref="ProteinBonus"/>), on the model its first pass trained; null otherwise,
+        /// and null on a model loaded from its file, whose bonuses are the stub parquet's protein column.
+        /// The model never saw it: it is added to the calibrated score.
+        /// </summary>
+        public double[] ProteinBonusColumn { get; private set; }
+
+        /// <summary>The calibrated score at or above which a row gains its bonus.</summary>
+        public double ProteinBonusThreshold { get; private set; } = double.MaxValue;
+
+        /// <summary>Whether the run's scores carry the post-classifier protein bonus.</summary>
+        public bool ScoresProteinBonus { get; private set; }
+
+        /// <summary>
+        /// This model with the run's protein bonus, which its first pass added to the calibrated scores:
+        /// <paramref name="bonusColumn"/> the bonus per row where the first pass computed it, or null for a
+        /// model loaded from its file.
+        /// </summary>
+        public RunFirstPassModel WithProteinBonus(double[] bonusColumn, double threshold)
+        {
+            var copy = new RunFirstPassModel(Model, CalibrationThreshold, CalibrationDenominator, ProteinBestColumn,
+                ProteinBestFloor, FallbackFeature)
+            {
+                ProteinBonusColumn = bonusColumn,
+                ProteinBonusThreshold = threshold,
+                ScoresProteinBonus = true
+            };
+            return copy;
+        }
+
+        /// <summary>
+        /// The score a rescored row takes from its calibrated score and its entry's bonus: with the
+        /// bonus when the score reaches the threshold, exactly as the first pass added it.
+        /// </summary>
+        public double AddProteinBonus(double calibratedScore, double bonus)
+        {
+            return ScoresProteinBonus ? ProteinBonus.Add(calibratedScore, bonus, ProteinBonusThreshold) : calibratedScore;
+        }
+
         /// <summary>Whether the model was trained with the protein-best column.</summary>
         public bool ScoresProteinBest => ProteinBestFeature.IsAppendedTo(Model?.FeatureNames);
 
