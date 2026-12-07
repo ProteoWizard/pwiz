@@ -36,7 +36,7 @@ internal sealed class MassErrorReplicateView : ReplicateBarView
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
-         Settings.Default.GroupByReplicateAnnotation);
+         GroupingKey());
 
     protected override void Offer(LiveReportState state)
     {
@@ -65,6 +65,6 @@ internal sealed class MassErrorReplicateView : ReplicateBarView
     protected override void AddOptions(IList<MenuItem> options)
     {
         if (_document != null)
-            options.Add(GroupByMenu(_document));
+            AddGroupingOptions(options, _document);
     }
 }

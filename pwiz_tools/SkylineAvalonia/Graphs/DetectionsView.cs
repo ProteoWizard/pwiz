@@ -182,7 +182,6 @@ internal sealed class DetectionsReplicateView : DetectionsView
             plot.ShowLegend(Alignment.LowerRight);
 
         SetReplicateTicks(plot, detections.ReplicateNames);
-        plot.XLabel("Replicate");
         plot.YLabel(ValueTitle);
         plot.Axes.Margins(bottom: 0);
         FullXRangeProvider = () => (-0.5, count - 0.5);

@@ -19,8 +19,11 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using Pwiz.Graph;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using ScottPlot;
 
 namespace pwiz.SkylineAvalonia.Graphs;
@@ -49,8 +52,19 @@ internal abstract class ReplicateBarView : GraphView
         if (grouping != null)
         {
             replicateNames = grouping.Names;
-            series = series.Select(grouping.Group).ToList();
             selectedReplicate = grouping.GroupOf(selectedReplicate);
+            if (Settings.Default.ShowPeptideCV)
+            {
+                // Variations do not add up, so they stand side by side
+                bool asDecimal = Settings.Default.PeakDecimalCv;
+                series = series.Select(s => grouping.GroupCv(s, asDecimal)).ToList();
+                yAxisTitle = string.Format(asDecimal ? "{0} CV" : "{0} CV (%)", yAxisTitle);
+                isStacked = false;
+            }
+            else
+            {
+                series = series.Select(grouping.Group).ToList();
+            }
         }
         _replicateNames = replicateNames;
         _series = series;
@@ -110,6 +124,21 @@ internal abstract class ReplicateBarView : GraphView
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
     }
+
+    /// <summary>
+    /// Group By, and CV Values once the replicates are grouped: the variation within each group in
+    /// place of its mean, as Skyline offers it.
+    /// </summary>
+    protected void AddGroupingOptions(IList<MenuItem> options, SrmDocument document)
+    {
+        options.Add(GroupByMenu(document));
+        if (CurrentGrouping(document) != null)
+            options.Add(OptionItem("CV Values", Settings.Default.ShowPeptideCV, value => Settings.Default.ShowPeptideCV = value));
+    }
+
+    /// <summary>The settings that change how grouped replicates are drawn, for a view's offer key.</summary>
+    protected static object GroupingKey() =>
+        (Settings.Default.GroupByReplicateAnnotation, Settings.Default.ShowPeptideCV, Settings.Default.PeakDecimalCv);
 
     /// <summary>A line per replicate, a column per series, as the bars show them.</summary>
     protected override void WriteData(TextWriter writer)

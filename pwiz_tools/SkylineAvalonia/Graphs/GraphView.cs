@@ -39,6 +39,8 @@ internal abstract class GraphView : PlotView, ILiveReport
     // Room under the axis per character of the longest replicate name, which stands on end
     private const int TICK_LABEL_CHAR_WIDTH = 7;
     private const int TICK_LABEL_PADDING = 12;
+    // Room under the names for the axis title
+    private const int AXIS_TITLE_HEIGHT = 22;
 
     private object? _offerKey;
     private string? _title;
@@ -320,9 +322,8 @@ internal abstract class GraphView : PlotView, ILiveReport
         _replicatesAtPositions = grouping == null
             ? Enumerable.Range(0, names.Count).ToList()
             : grouping.ReplicateIndexes.Select(indexes => indexes.Last()).ToList();
-        plot.XLabel(grouping?.AxisTitle ?? "Replicate");
         _targetPaths = Array.Empty<IdentityPath>();
-        SetNameTicks(plot, names);
+        SetNameTicks(plot, names, grouping?.AxisTitle ?? "Replicate");
     }
 
     /// <summary>Labels the bottom axis with one target per whole number, its label standing on end.</summary>
@@ -330,7 +331,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     {
         _replicatesAtPositions = Array.Empty<int>();
         _targetPaths = paths;
-        SetNameTicks(plot, labels);
+        SetNameTicks(plot, labels, null);
     }
 
     /// <summary>
@@ -343,12 +344,14 @@ internal abstract class GraphView : PlotView, ILiveReport
         _targetPaths = paths;
     }
 
-    private static void SetNameTicks(Plot plot, IReadOnlyList<string> names)
+    private static void SetNameTicks(Plot plot, IReadOnlyList<string> names, string? axisTitle)
     {
+        plot.XLabel(axisTitle ?? string.Empty);
         plot.Axes.Bottom.TickGenerator = new PositionTickGenerator(names);
         plot.Axes.Bottom.TickLabelStyle.Rotation = -90;
         plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleRight;
         int longest = names.Count == 0 ? 0 : names.Max(name => name.Length);
-        plot.Axes.Bottom.MinimumSize = longest * TICK_LABEL_CHAR_WIDTH + TICK_LABEL_PADDING;
+        plot.Axes.Bottom.MinimumSize = longest * TICK_LABEL_CHAR_WIDTH + TICK_LABEL_PADDING +
+                                         (axisTitle == null ? 0 : AXIS_TITLE_HEIGHT);
     }
 }

@@ -84,6 +84,23 @@ namespace pwiz.Skyline.Model.Results
         }
 
         /// <summary>
+        /// The series with the coefficient of variation of each group's replicates, in percent or
+        /// as a decimal, as Skyline's CV Values shows it, or none for a group of fewer than two.
+        /// </summary>
+        public ReplicateSeries GroupCv(ReplicateSeries series, bool asDecimal)
+        {
+            var cvs = ReplicateIndexes.Select(indexes =>
+            {
+                var values = indexes.Select(index => series.Values[index]).OfType<double>().ToList();
+                if (values.Count < 2)
+                    return (double?)null;
+                double cv = StandardDeviation(values) / values.Average();
+                return asDecimal ? cv : cv * 100;
+            });
+            return new ReplicateSeries(series.Label, series.Color, series.IdentityPath, series.IsSelected, cvs);
+        }
+
+        /// <summary>
         /// The series with a peak per group, in place of one per replicate: each of its times the
         /// mean of the replicates that have a peak, as Skyline shows them.
         /// </summary>
