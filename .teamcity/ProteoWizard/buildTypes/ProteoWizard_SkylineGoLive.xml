@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<build-type xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" uuid="77bb1859-0a93-4007-9123-5fad187c2ef8" xsi:noNamespaceSchemaLocation="https://www.jetbrains.com/teamcity/schemas/2025.3/project-config.xsd">
+  <name>Skyline - Go live</name>
+  <description>On click: makes a staged Skyline release live. Given a "Skyline - Publish signed release" build, checks its install folder on skyline.ms still holds exactly that build's installers, puts its update manifest up, and fetches it back from skyline.ms to confirm. Every installed copy of the product is then offered the release.</description>
+  <settings>
+    <options>
+      <option name="buildNumberPattern" value="%build.counter% (%release.build.id%)" />
+      <option name="checkoutDirectory" value="skyline-golive" />
+      <option name="checkoutMode" value="ON_AGENT" />
+      <option name="executionTimeoutMin" value="15" />
+    </options>
+    <parameters>
+      <param name="golive.dryrun" value="" spec="checkbox checkedValue='-DryRun' uncheckedValue='' label='Dry run' description='Check everything and report what would be put up, without putting the manifest up' display='normal'" />
+      <param name="release.build.id" value="" spec="text label='Release build id' description='The TeamCity build id (not the build number) of the &quot;Skyline - Publish signed release&quot; build to make live' validationMode='not_empty' display='prompt'" />
+      <param name="skyline.software.share" value="" spec="text label='skyline.ms software folder' description='The folder behind https://skyline.ms/software/ as MacCoss TeamCity Agent 1 reaches it (T:\www\site\skyline.ms\html\software on the release machines)' validationMode='not_empty' display='normal'" />
+    </parameters>
+    <build-runners order="Go_live, Go_live_dry_run">
+      <runner id="Go_live" name="Put the manifest up" type="simpleRunner">
+        <conditions>
+          <equals name="teamcity.build.branch.is_default" value="true" />
+          <does-not-equal name="env.BUILD_IS_PERSONAL" value="true" />
+        </conditions>
+        <parameters>
+          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode GoLive -ReleaseBuildId %release.build.id% -SoftwareShare "%skyline.software.share%" -TeamCity %golive.dryrun%]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+      <runner id="Go_live_dry_run" name="Dry run (not the default branch)" type="simpleRunner">
+        <conditions>
+          <does-not-equal name="teamcity.build.branch.is_default" value="true" />
+        </conditions>
+        <parameters>
+          <param name="script.content"><![CDATA[pwsh -NoProfile -ExecutionPolicy Bypass -File pwiz_tools\Skyline\Executables\Installer\Publish-SkylineRelease.ps1 -Mode GoLive -ReleaseBuildId %release.build.id% -SoftwareShare "%skyline.software.share%" -TeamCity -DryRun]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <vcs-settings>
+      <vcs-entry-ref root-id="ProteoWizard_PwizGithubMasterWithPRs">
+        <checkout-rule rule="+:pwiz_tools/Skyline/Executables/Installer" />
+      </vcs-entry-ref>
+    </vcs-settings>
+    <requirements>
+      <!-- The skyline.ms share is only reachable from this agent -->
+      <equals id="RQ_share_agent" name="teamcity.agent.name" value="MacCoss TeamCity Agent 1" />
+    </requirements>
+    <build-triggers />
+  </settings>
+</build-type>
