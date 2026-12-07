@@ -20,7 +20,9 @@ not matter (a CI agent) to have them installed and checked as well.
 
 .PARAMETER SetupPath
 The Setup.exe to test. Default: the newest <channel>-Setup-*.exe under ..\..\bin\installer
-(the NoNetRuntime variant is excluded; it is the same payload without the runtime).
+(the NoNetRuntime variant is excluded; it is the same payload without the private runtime
+and needs the .NET 10 Desktop Runtime installed). When the install has a private runtime,
+its SkylineCmd must run on it.
 
 .PARAMETER AllUsers
 Test a per-machine install. Requires an elevated shell; without one Setup would raise a
@@ -28,6 +30,12 @@ UAC prompt, so the script refuses instead.
 
 .PARAMETER WithAssociations
 Install and verify the file associations too (see above).
+
+.PARAMETER SignCertFile
+The public certificate (.crt) a release is signed with. With it, the installed Skyline
+executables build.ps1 signs (the channel exe, SkylineCmd, SkylineProcessRunner), the
+uninstaller and the Setup.exe must each be validly signed by that certificate and
+timestamped.
 
 .USAGE
     pwsh -File pwiz_tools/Skyline/Executables/Installer/Test-Installer.ps1
@@ -38,7 +46,8 @@ Install and verify the file associations too (see above).
 param(
     [string] $SetupPath,
     [switch] $AllUsers,
-    [switch] $WithAssociations
+    [switch] $WithAssociations,
+    [string] $SignCertFile
 )
 $ErrorActionPreference = 'Stop'
 
@@ -173,11 +182,44 @@ try {
     }
 
     # ----- smoke: the installed SkylineCmd runs on the installed runtime and reports its version -----
+    #        An install with a private runtime must use it, which the host's trace reports.
     $cmd = Join-Path $installDir 'SkylineCmd.exe'
-    $output = & $cmd --version 2>&1 | Out-String
+    $privateRuntime = Test-Path (Join-Path $installDir 'dotnet\host\fxr')
+    $traceFile = Join-Path ([System.IO.Path]::GetTempPath()) "$appName-$version-hosttrace.txt"
+    if ($privateRuntime) {
+        $env:COREHOST_TRACE = '1'
+        $env:COREHOST_TRACEFILE = $traceFile
+    }
+    try { $output = & $cmd --version 2>&1 | Out-String }
+    finally { Remove-Item Env:COREHOST_TRACE, Env:COREHOST_TRACEFILE -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw "SkylineCmd --version exited with ${LASTEXITCODE}: $output" }
     if ($output -notlike "*$version*") { throw "SkylineCmd --version did not report ${version}: $output" }
     Write-Host "    SkylineCmd: $($output.Trim())"
+    if ($privateRuntime) {
+        if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -SimpleMatch -Quiet)) {
+            throw "SkylineCmd did not run on the runtime in $installDir\dotnet; see $traceFile."
+        }
+        Remove-Item $traceFile
+        Write-Host "    SkylineCmd ran on the private runtime in $installDir\dotnet"
+    }
+
+    # ----- signatures (a release): valid, by the release certificate, and timestamped -----
+    if ($SignCertFile) {
+        # The constructor, not X509CertificateLoader: that needs .NET 9, and PowerShell 7.4 runs on .NET 8
+        $expected = [Security.Cryptography.X509Certificates.X509Certificate2]::new((Resolve-Path -LiteralPath $SignCertFile).Path).Thumbprint
+        $uninstaller = (Get-RegistryValue $uninstallKeyPath 'UninstallString').Trim('"')
+        $signed = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe' | ForEach-Object { Join-Path $installDir $_ }) +
+                  @($uninstaller, $SetupPath)
+        $unsignedFiles = foreach ($file in $signed) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            $leaf = Split-Path -Leaf $file
+            if ($signature.Status -ne 'Valid') { "${leaf}: signature status $($signature.Status)" }
+            elseif ($signature.SignerCertificate.Thumbprint -ne $expected) { "${leaf}: signed by $($signature.SignerCertificate.Thumbprint), not $expected" }
+            elseif (-not $signature.TimeStamperCertificate) { "${leaf}: signed but not timestamped" }
+            else { Write-Host "    signed: $leaf" }
+        }
+        if ($unsignedFiles) { throw "Not signed for release: $($unsignedFiles -join '; ')" }
+    }
 
     # What a per-user Skyline writes beside itself: its settings, and downloads in Tools\.
     # The uninstall must remove them for the install directory check below to pass.

@@ -23,8 +23,6 @@
     <h1>Prerequisites</h1>
     <ul>
         <li><b>Skyline-daily 26.1.1.083</b> or later</li>
-        <li><b>.NET 10.0 Desktop Runtime</b> &mdash; required by the MCP server component
-            (<a href="https://dotnet.microsoft.com/download/dotnet/10.0">download</a>)</li>
         <li>At least one of the above supported AI client applications installed</li>
     </ul>
 
@@ -69,9 +67,10 @@
         in gray. Check the box next to any AI client you want to use with Skyline.
     </p>
     <p>
-        The <b>Code</b> tab in Claude Desktop uses the <b>Claude Desktop</b> registration. Check
-        <b>Claude Code</b> only if you also run Claude Code as a separate <code>claude</code> command line
-        program.
+        The <b>Code</b> tab in Claude Desktop runs Claude Code, so it uses the <b>Claude Code</b>
+        registration, as the <code>claude</code> command line program does. The <b>Claude Desktop</b>
+        registration is for Claude Desktop's chat. To use Skyline from both, check both. A Claude Code
+        session that is already open does not see a new registration; start a new one.
     </p>
     <p>
         In this example, registering with <b>Claude Desktop</b> is shown. If Claude Desktop is running when
@@ -167,8 +166,6 @@
     <ul>
         <li><b>AI client does not see Skyline</b> &mdash; Make sure Skyline is running and the AI Connector
             has been launched (or auto-connect is enabled). Restart the AI client after registering.</li>
-        <li><b>MCP server not running</b> &mdash; Check that the .NET 10.0 Desktop Runtime is installed.
-            The MCP server requires it to run.</li>
         <li><b>"Skyline does not support AI connections"</b> &mdash; Update to Skyline-daily 26.1.1.083 or
             later. Older versions do not include the MCP server infrastructure.</li>
         <li><b>Claude Desktop checkbox disabled</b> &mdash; Claude Desktop was not found in its usual install

@@ -158,25 +158,6 @@ namespace SkylineAiConnector
 
         private void DeployMcpServer()
         {
-            if (!McpServerDeployer.IsDotNetDesktopRuntimeInstalled())
-            {
-                var result = MessageBox.Show(this,
-                    "The AI Connector requires the .NET 10.0 Desktop Runtime, which was not found on this computer.\n\n" +
-                    "Would you like to open the download page?",
-                    ".NET 10.0 Required",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning);
-                if (result == DialogResult.Yes)
-                {
-                    // UseShellExecute defaults to false on .NET Core and later, where the string
-                    // overload starts an executable and a URL throws Win32Exception. This prompt is
-                    // what a user sees when the runtime is missing, so the download page has to open.
-                    Process.Start(new ProcessStartInfo(McpServerDeployer.DotNetDownloadUrl) { UseShellExecute = true });
-                }
-                labelStatus.Text = ".NET 10.0 Desktop Runtime is required.";
-                return;
-            }
-
             try
             {
                 if (!McpServerDeployer.Deploy())
@@ -338,12 +319,12 @@ namespace SkylineAiConnector
                 if (checkClaudeCode.Checked)
                 {
                     ChatAppRegistry.AddToClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Registered. Restart Claude Code to activate.";
+                    labelSetupStatus.Text = "Claude Code: Registered. Start a new Claude Code or Code tab session to use it.";
                 }
                 else
                 {
                     ChatAppRegistry.RemoveFromClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Removed. Restart Claude Code to apply.";
+                    labelSetupStatus.Text = "Claude Code: Removed. Start a new Claude Code or Code tab session to apply.";
                 }
             }
             catch (Exception ex)

@@ -67,26 +67,6 @@ namespace SkylineAiConnector
             }
         }
 
-        private const string DOTNET_DOWNLOAD_URL = "https://dotnet.microsoft.com/download/dotnet/10.0";
-
-        /// <summary>
-        /// Check whether the .NET 10.0 Desktop Runtime is installed.
-        /// The MCP server targets net10.0-windows and requires Microsoft.WindowsDesktop.App 10.x.
-        /// </summary>
-        public static bool IsDotNetDesktopRuntimeInstalled()
-        {
-            string dotnetBase = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "dotnet", "shared", "Microsoft.WindowsDesktop.App");
-            return Directory.Exists(dotnetBase) &&
-                   Directory.GetDirectories(dotnetBase, "10.*").Length > 0;
-        }
-
-        /// <summary>
-        /// URL for downloading the .NET 10.0 Desktop Runtime.
-        /// </summary>
-        public static string DotNetDownloadUrl => DOTNET_DOWNLOAD_URL;
-
         /// <summary>
         /// Deploy the MCP server to ~/.skyline-mcp/ if needed.
         /// Copies all files from the mcp-server/ subfolder.
