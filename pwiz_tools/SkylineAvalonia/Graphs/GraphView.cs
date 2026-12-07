@@ -114,6 +114,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>Selects a target in the document, as a click on its point in the graph does.</summary>
     protected void ChooseTarget(IdentityPath path) => TargetChosen?.Invoke(path);
 
+    /// <summary>Chooses a replicate in the toolbar, as a click on its point in the graph does.</summary>
+    protected void ChooseReplicate(int replicateIndex) => ReplicateChosen?.Invoke(replicateIndex);
+
     /// <summary>Clears the plot for drawing; call <see cref="PlotView.ShowPlot"/> when done.</summary>
     protected Plot BeginPlot()
     {
