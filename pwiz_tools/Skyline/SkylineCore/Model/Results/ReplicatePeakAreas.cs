@@ -190,13 +190,15 @@ namespace pwiz.Skyline.Model.Results
     /// <summary>One series of bars, a value or none for each replicate.</summary>
     public class ReplicateSeries
     {
-        public ReplicateSeries(string label, Color color, IdentityPath identityPath, bool isSelected, IEnumerable<double?> values)
+        public ReplicateSeries(string label, Color color, IdentityPath identityPath, bool isSelected, IEnumerable<double?> values,
+                               IEnumerable<double?> errors = null)
         {
             Label = label;
             Color = color;
             IdentityPath = identityPath;
             IsSelected = isSelected;
             Values = ImmutableList.ValueOf(values);
+            Errors = errors == null ? null : ImmutableList.ValueOf(errors);
         }
 
         public string Label { get; }
@@ -204,5 +206,8 @@ namespace pwiz.Skyline.Model.Results
         public IdentityPath IdentityPath { get; }
         public bool IsSelected { get; }
         public ImmutableList<double?> Values { get; }
+
+        /// <summary>The error of each value, when the values are means of grouped replicates, or null.</summary>
+        public ImmutableList<double?> Errors { get; }
     }
 }

@@ -39,7 +39,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly,
-         Settings.Default.AreaLogScale);
+         Settings.Default.AreaLogScale, Settings.Default.GroupByReplicateAnnotation);
 
     protected override void Offer(LiveReportState state)
     {
@@ -63,7 +63,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         bool logScale = Settings.Default.AreaLogScale &&
                         Settings.Default.AreaNormalizeOption.Constrain(state.Document.Settings).AllowLogScale;
         DrawBars(_peakAreas.ReplicateNames, _peakAreas.Series, _peakAreas.IsStacked, _peakAreas.YAxisTitle,
-                 state.ReplicateIndex, logScale);
+                 state.ReplicateIndex, logScale, CurrentGrouping(state.Document));
     }
 
     protected override void AddOptions(IList<MenuItem> options)
@@ -71,6 +71,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         if (_document == null)
             return;
         options.Add(NormalizedToMenu(_document, true));
+        options.Add(GroupByMenu(_document));
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
     }
 }

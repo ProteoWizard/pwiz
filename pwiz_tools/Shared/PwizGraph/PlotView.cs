@@ -378,7 +378,7 @@ public class PlotView : Panel
         if (bars.Count == 0)
             return null;
         double low = bars.Min(bar => Math.Min(bar.ValueBase, bar.Value));
-        double high = bars.Max(bar => Math.Max(bar.ValueBase, bar.Value));
+        double high = bars.Max(BarsPlot.Top);
         // Lines drawn over the bars, such as running totals, must stay in view too
         foreach (var scatter in Plot.GetPlottables().OfType<ScottPlot.Plottables.Scatter>().Where(s => s.IsVisible))
         {

@@ -18,7 +18,10 @@
  * limitations under the License.
  */
 
+using Avalonia.Controls;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 
 namespace pwiz.SkylineAvalonia.Graphs;
@@ -29,11 +32,15 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// </summary>
 internal sealed class MassErrorReplicateView : ReplicateBarView
 {
+    private SrmDocument? _document;
+
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
+         Settings.Default.GroupByReplicateAnnotation);
 
     protected override void Offer(LiveReportState state)
     {
+        _document = state.Document;
         var massErrors = new ReplicateMassErrors(state.Document);
         massErrors.Calculate(state.Selection.FirstOrDefault());
         switch (massErrors.Status)
@@ -51,6 +58,13 @@ internal sealed class MassErrorReplicateView : ReplicateBarView
             ShowMessage("No mass errors were measured for the selection.");
             return;
         }
-        DrawBars(massErrors.ReplicateNames, massErrors.Series, false, "Mass Error (ppm)", state.ReplicateIndex);
+        DrawBars(massErrors.ReplicateNames, massErrors.Series, false, "Mass Error (ppm)", state.ReplicateIndex,
+                 grouping: CurrentGrouping(state.Document));
+    }
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        if (_document != null)
+            options.Add(GroupByMenu(_document));
     }
 }

@@ -43,8 +43,15 @@ internal abstract class ReplicateBarView : GraphView
     /// since stacked logs mean nothing.
     /// </summary>
     protected void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
-                            bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false)
+                            bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false,
+                            ReplicateGrouping? grouping = null)
     {
+        if (grouping != null)
+        {
+            replicateNames = grouping.Names;
+            series = series.Select(grouping.Group).ToList();
+            selectedReplicate = grouping.GroupOf(selectedReplicate);
+        }
         _replicateNames = replicateNames;
         _series = series;
         var plot = BeginPlot();
@@ -77,6 +84,9 @@ internal abstract class ReplicateBarView : GraphView
                     Value = logScale ? Math.Log10(value.Value) : valueBase + value.Value,
                     Size = barWidth,
                     FillColor = Color.FromColor(series[iSeries].Color),
+                    // The spread of a group's replicates, left off a log scale
+                    Error = logScale ? 0 : series[iSeries].Errors?[iReplicate] ?? 0,
+                    ErrorSize = 0.5,
                     LineWidth = 0,
                 });
                 if (isStacked)
@@ -89,7 +99,7 @@ internal abstract class ReplicateBarView : GraphView
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
         plot.ShowLegend(Alignment.UpperRight);
 
-        SetReplicateTicks(plot, replicateNames);
+        SetReplicateTicks(plot, replicateNames, grouping);
         plot.YLabel(yAxisTitle);
         if (logScale)
             SetLogValueAxis(plot, yAxisTitle);
@@ -106,12 +116,15 @@ internal abstract class ReplicateBarView : GraphView
     {
         if (_series.Count == 0)
             return;
-        writer.WriteLine(string.Join("\t", new[] { "Replicate" }.Concat(_series.Select(s => s.Label))));
+        var withErrors = _series.Where(s => s.Errors != null).ToList();
+        writer.WriteLine(string.Join("\t", new[] { "Replicate" }.Concat(_series.Select(s => s.Label))
+                                         .Concat(withErrors.Select(s => s.Label + " Std Dev"))));
         for (int iReplicate = 0; iReplicate < _replicateNames.Count; iReplicate++)
         {
             int i = iReplicate;
             var values = _series.Select(s => s.Values[i]?.ToString(CultureInfo.CurrentCulture) ?? string.Empty);
-            writer.WriteLine(string.Join("\t", new[] { _replicateNames[iReplicate] }.Concat(values)));
+            var errors = withErrors.Select(s => s.Errors![i]?.ToString(CultureInfo.CurrentCulture) ?? string.Empty);
+            writer.WriteLine(string.Join("\t", new[] { _replicateNames[iReplicate] }.Concat(values).Concat(errors)));
         }
     }
 }

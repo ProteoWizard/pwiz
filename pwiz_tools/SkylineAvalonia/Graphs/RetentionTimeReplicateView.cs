@@ -19,8 +19,11 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using Pwiz.Graph;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColors = Avalonia.Media.Colors;
@@ -37,16 +40,21 @@ internal sealed class RetentionTimeReplicateView : GraphView
     // The width of a replicate's bars, of the space between replicates
     private const double BAR_GROUP_WIDTH = 0.8;
 
-    private ReplicateRetentionTimes? _retentionTimes;
+    private SrmDocument? _document;
+    private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
+    private IReadOnlyList<RetentionTimeSeries> _series = Array.Empty<RetentionTimeSeries>();
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
+         Settings.Default.GroupByReplicateAnnotation);
 
     protected override void Offer(LiveReportState state)
     {
-        _retentionTimes = new ReplicateRetentionTimes(state.Document);
-        _retentionTimes.Calculate(state.Selection.FirstOrDefault());
-        switch (_retentionTimes.Status)
+        _document = state.Document;
+        _series = Array.Empty<RetentionTimeSeries>();
+        var retentionTimes = new ReplicateRetentionTimes(state.Document);
+        retentionTimes.Calculate(state.Selection.FirstOrDefault());
+        switch (retentionTimes.Status)
         {
             case ReplicateRetentionTimes.GraphStatus.NoResults:
                 ShowMessage("The document has no results.");
@@ -55,16 +63,20 @@ internal sealed class RetentionTimeReplicateView : GraphView
                 ShowMessage("Select a peptide in the Targets tree to see its retention times.");
                 return;
         }
-        Draw(_retentionTimes, state.ReplicateIndex);
+        Draw(retentionTimes, state.ReplicateIndex, CurrentGrouping(state.Document));
     }
 
-    private void Draw(ReplicateRetentionTimes retentionTimes, int selectedReplicate)
+    private void Draw(ReplicateRetentionTimes retentionTimes, int selectedReplicate, ReplicateGrouping? grouping)
     {
+        _replicateNames = grouping?.Names ?? (IReadOnlyList<string>) retentionTimes.ReplicateNames;
+        _series = grouping == null ? retentionTimes.Series : retentionTimes.Series.Select(grouping.Group).ToList();
+        if (grouping != null)
+            selectedReplicate = grouping.GroupOf(selectedReplicate);
         var plot = BeginPlot();
-        int replicateCount = retentionTimes.ReplicateNames.Count;
+        int replicateCount = _replicateNames.Count;
         ShadePosition(plot, selectedReplicate, replicateCount);
 
-        var series = retentionTimes.Series;
+        var series = _series;
         double barWidth = series.Count == 0 ? BAR_GROUP_WIDTH : BAR_GROUP_WIDTH / series.Count;
         var bars = new List<Bar>();
         var marks = new List<GraphAnnotation>();
@@ -101,7 +113,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
         plot.ShowLegend(Alignment.UpperRight);
 
-        SetReplicateTicks(plot, retentionTimes.ReplicateNames);
+        SetReplicateTicks(plot, _replicateNames, grouping);
         plot.YLabel("Retention Time");
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
@@ -109,20 +121,26 @@ internal sealed class RetentionTimeReplicateView : GraphView
 
     protected override void WriteData(TextWriter writer)
     {
-        if (_retentionTimes?.Status != ReplicateRetentionTimes.GraphStatus.Ok)
+        if (_series.Count == 0)
             return;
         writer.WriteLine("Replicate\tSeries\tRetention Time\tStart\tEnd\tFWHM");
-        for (int iReplicate = 0; iReplicate < _retentionTimes.ReplicateNames.Count; iReplicate++)
+        for (int iReplicate = 0; iReplicate < _replicateNames.Count; iReplicate++)
         {
-            foreach (var oneSeries in _retentionTimes.Series)
+            foreach (var oneSeries in _series)
             {
                 var range = oneSeries.Ranges[iReplicate];
                 if (range == null)
                     continue;
-                writer.WriteLine(string.Join("\t", _retentionTimes.ReplicateNames[iReplicate], oneSeries.Label,
+                writer.WriteLine(string.Join("\t", _replicateNames[iReplicate], oneSeries.Label,
                     Format(range.RetentionTime), Format(range.Start), Format(range.End), Format(range.Fwhm)));
             }
         }
+    }
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        if (_document != null)
+            options.Add(GroupByMenu(_document));
     }
 
     private static string Format(double value) => value.ToString(CultureInfo.CurrentCulture);

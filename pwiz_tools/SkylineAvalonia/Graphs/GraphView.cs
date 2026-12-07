@@ -79,8 +79,8 @@ internal abstract class GraphView : PlotView, ILiveReport
             int position = (int)Math.Round(e.X);
             if (position < 0)
                 return;
-            if (position < ReplicateCount)
-                ReplicateChosen?.Invoke(position);
+            if (position < _replicatesAtPositions.Count)
+                ReplicateChosen?.Invoke(_replicatesAtPositions[position]);
             else if (position < _targetPaths.Count)
                 TargetChosen?.Invoke(_targetPaths[position]);
         };
@@ -89,11 +89,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     // The targets a graph of the document's targets shows, one per whole number along its X axis
     private IReadOnlyList<IdentityPath> _targetPaths = Array.Empty<IdentityPath>();
 
-    /// <summary>
-    /// How many replicates a replicate graph shows, one per whole number along its X axis, which
-    /// makes a click choose the nearest; zero for a graph that is not one.
-    /// </summary>
-    protected int ReplicateCount { get; set; }
+    // The replicate a click at each whole number along the X axis chooses, none for a graph of
+    // targets: a group of replicates chooses its last, as Skyline does
+    private IReadOnlyList<int> _replicatesAtPositions = Array.Empty<int>();
 
     public void Update(LiveReportState state)
     {
@@ -218,6 +216,27 @@ internal abstract class GraphView : PlotView, ILiveReport
         return normalizedTo;
     }
 
+    /// <summary>
+    /// The grouping of replicates Group By chose, which the replicate comparison graphs all share,
+    /// or null to show each replicate.
+    /// </summary>
+    protected static ReplicateGrouping? CurrentGrouping(SrmDocument document) =>
+        ReplicateGrouping.FromPersistedString(document, Settings.Default.GroupByReplicateAnnotation);
+
+    /// <summary>Group By: each replicate, or groups of them by an annotation or a replicate property.</summary>
+    protected MenuItem GroupByMenu(SrmDocument document)
+    {
+        var current = CurrentGrouping(document)?.GroupBy;
+        var groupBy = new MenuItem { Header = "Group By" };
+        groupBy.Items.Add(ChoiceItem("Replicate", current == null, () => Settings.Default.GroupByReplicateAnnotation = null));
+        foreach (var value in ReplicateValue.GetGroupableReplicateValues(document))
+        {
+            groupBy.Items.Add(ChoiceItem(value.Title, Equals(value, current),
+                () => Settings.Default.GroupByReplicateAnnotation = value.ToPersistedString()));
+        }
+        return groupBy;
+    }
+
     private MenuItem NormalizeItem(NormalizeOption option, NormalizeOption current) =>
         ChoiceItem(option.Caption, Equals(option, current), () => Settings.Default.AreaNormalizeOption = option);
 
@@ -292,10 +311,16 @@ internal abstract class GraphView : PlotView, ILiveReport
         public Color GetColor(double intensity) => Colormap.GetColor((intensity - _range.Min) / (_range.Max - _range.Min));
     }
 
-    /// <summary>Labels the bottom axis with one replicate name per whole number, standing on end.</summary>
-    protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names)
+    /// <summary>
+    /// Labels the bottom axis with one replicate name per whole number, standing on end, or one
+    /// group name, when the replicates are grouped.
+    /// </summary>
+    protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names, ReplicateGrouping? grouping = null)
     {
-        ReplicateCount = names.Count;
+        _replicatesAtPositions = grouping == null
+            ? Enumerable.Range(0, names.Count).ToList()
+            : grouping.ReplicateIndexes.Select(indexes => indexes.Last()).ToList();
+        plot.XLabel(grouping?.AxisTitle ?? "Replicate");
         _targetPaths = Array.Empty<IdentityPath>();
         SetNameTicks(plot, names);
     }
@@ -303,7 +328,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>Labels the bottom axis with one target per whole number, its label standing on end.</summary>
     protected void SetTargetTicks(Plot plot, IReadOnlyList<string> labels, IReadOnlyList<IdentityPath> paths)
     {
-        ReplicateCount = 0;
+        _replicatesAtPositions = Array.Empty<int>();
         _targetPaths = paths;
         SetNameTicks(plot, labels);
     }
@@ -314,7 +339,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// </summary>
     protected void SetTargetPositions(IReadOnlyList<IdentityPath> paths)
     {
-        ReplicateCount = 0;
+        _replicatesAtPositions = Array.Empty<int>();
         _targetPaths = paths;
     }
 
