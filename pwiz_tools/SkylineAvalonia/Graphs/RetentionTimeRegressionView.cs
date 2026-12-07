@@ -19,6 +19,7 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using pwiz.Common.SystemUtil.Caching;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
@@ -203,6 +204,13 @@ internal sealed class RetentionTimeRegressionView : GraphView
     }
 
     private static double Square(double value) => value * value;
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
+        options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
+                               value => Settings.Default.RTPredictorVisible = value));
+    }
 
     protected override void WriteData(TextWriter writer)
     {

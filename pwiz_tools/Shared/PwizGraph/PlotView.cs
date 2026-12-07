@@ -542,6 +542,16 @@ public class PlotView : Panel
 
     private void PlotView_ContextRequested(object? sender, ContextRequestedEventArgs e)
     {
+        var menu = BuildContextMenu();
+        if (menu.Items.Count == 0)
+            return;
+        menu.Open(this);
+        e.Handled = true;
+    }
+
+    /// <summary>The context menu a right-click opens: Copy Image, Save Image and the owner's commands.</summary>
+    public ContextMenu BuildContextMenu()
+    {
         var menu = new ContextMenu();
         if (ShowImageCommands && HasPlot)
         {
@@ -553,10 +563,7 @@ public class PlotView : Panel
             menu.Items.Add(save);
         }
         ExtendContextMenu?.Invoke(menu);
-        if (menu.Items.Count == 0)
-            return;
-        menu.Open(this);
-        e.Handled = true;
+        return menu;
     }
 
     /// <summary>

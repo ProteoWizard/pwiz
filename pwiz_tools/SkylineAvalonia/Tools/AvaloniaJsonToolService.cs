@@ -223,7 +223,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     {
         OnUiThread(() =>
         {
-            new MenuClicker(_mainWindow.MainMenu).Click(menuPath);
+            new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath);
             return true;
         });
         return new ActionResult { Completed = true };
@@ -341,7 +341,20 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ControlInfo[] GetControls(string formId) => throw NotSupported(nameof(GetControls));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
     public ActionResult ClickFormButton(string formId, string button) => throw NotSupported(nameof(ClickFormButton));
-    public ActionResult ClickControlMenuItem(string formId, string control, string menuPath) => throw NotSupported(nameof(ClickControlMenuItem));
+    /// <summary>
+    /// Clicks an item of a graph's right-click menu, the only menu a graph has, so the control may be
+    /// empty or name the graph. The menu is built as a right-click builds it, and the click posted.
+    /// </summary>
+    public ActionResult ClickControlMenuItem(string formId, string control, string menuPath)
+    {
+        OnUiThread(() =>
+        {
+            var graph = FindGraph(formId);
+            new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
+            return true;
+        });
+        return new ActionResult { Completed = true };
+    }
     public ActionResult SetFormValue(string formId, string controlId, string value) => throw NotSupported(nameof(SetFormValue));
     public string GetFormValue(string formId, string controlId) => throw NotSupported(nameof(GetFormValue));
     public string[] GetOptions(string formId, string controlId) => throw NotSupported(nameof(GetOptions));

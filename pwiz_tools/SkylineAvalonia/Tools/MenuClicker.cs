@@ -36,11 +36,14 @@ internal sealed class MenuClicker
     private const string ELLIPSIS = @"...";
     private static readonly string ELLIPSIS_CHAR = ((char)0x2026).ToString();
 
-    private readonly Menu _menu;
+    private readonly MenuBase _menu;
+    private readonly string _menuName;
 
-    public MenuClicker(Menu menu)
+    /// <summary>Clicks the items of a menu bar or context menu, named in errors as given.</summary>
+    public MenuClicker(MenuBase menu, string menuName)
     {
         _menu = menu;
+        _menuName = menuName;
     }
 
     /// <summary>
@@ -76,7 +79,7 @@ internal sealed class MenuClicker
             var level = items.ToList();
             item = level.FirstOrDefault(candidate => string.Equals(Text(candidate), segment, StringComparison.CurrentCultureIgnoreCase))
                    ?? throw new ArgumentException(@"No menu item " + segment + @" in " +
-                                                  (pathSoFar.Length == 0 ? @"the menu bar" : pathSoFar) + @". Its items are: " +
+                                                  (pathSoFar.Length == 0 ? _menuName : pathSoFar) + @". Its items are: " +
                                                   string.Join(@", ", level.Select(Text).Where(text => text.Length > 0)) + @".");
             pathSoFar = pathSoFar.Length == 0 ? Text(item) : pathSoFar + @" > " + Text(item);
             if (!item.IsEffectivelyEnabled)

@@ -19,6 +19,7 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Properties;
@@ -130,7 +131,10 @@ internal sealed class CalibrationCurveView : GraphView
         plot.Title(WrapWords(data.Message ?? string.Empty, MESSAGE_LINE_LENGTH));
         plot.XLabel(data.XAxisTitle);
         plot.YLabel(data.YAxisTitle);
-        plot.ShowLegend(Alignment.LowerRight);
+        if (Settings.Default.CalibrationCurveOptions.ShowLegend)
+            plot.ShowLegend(Alignment.LowerRight);
+        else
+            plot.HideLegend();
         var xs = data.Series.SelectMany(s => s.Points).Select(p => p.X)
             .Concat(data.CurvePoints.Select(p => (double)p.X)).ToList();
         if (xs.Count > 0)
@@ -169,6 +173,18 @@ internal sealed class CalibrationCurveView : GraphView
     }
 
     private static double Square(double value) => value * value;
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        var current = Settings.Default.CalibrationCurveOptions;
+        options.Add(OptionItem("Single Batch", current.SingleBatch, value => SetOptions(current.ChangeSingleBatch(value))));
+        options.Add(OptionItem("Show Legend", current.ShowLegend, value => SetOptions(current.ChangeShowLegend(value))));
+        options.Add(OptionItem("Show Selection", current.ShowSelection, value => SetOptions(current.ChangeShowSelection(value))));
+        options.Add(OptionItem("Show Figures of Merit", current.ShowFiguresOfMerit,
+                               value => SetOptions(current.ChangeShowFiguresOfMerit(value))));
+    }
+
+    private static void SetOptions(CalibrationCurveOptions options) => Settings.Default.CalibrationCurveOptions = options;
 
     // Breaks text into lines of at most this many characters, between words
     private static string WrapWords(string text, int lineLength)

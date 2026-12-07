@@ -415,6 +415,11 @@ internal sealed class MainWindow : Window
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
                 graph.ReplicateChosen += SelectReplicate;
                 graph.TargetChosen += path => Select(new[] { path });
+                graph.OptionsChanged += () =>
+                {
+                    if (_state != null)
+                        SetState(_state);
+                };
             }
             entry = (dockable, view);
             _liveReports.Add(id, entry);

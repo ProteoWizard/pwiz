@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.SkylineAvalonia.Reports;
@@ -52,8 +53,25 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>Raised when a click on a graph of the document's targets chooses one, by its path.</summary>
     public event Action<IdentityPath>? TargetChosen;
 
+    /// <summary>
+    /// Raised when the user changes one of the graph's options, which other open graphs may also
+    /// follow, for the window to offer them all its state again.
+    /// </summary>
+    public event Action? OptionsChanged;
+
     protected GraphView()
     {
+        ExtendContextMenu = menu =>
+        {
+            var options = new List<MenuItem>();
+            AddOptions(options);
+            if (options.Count == 0)
+                return;
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new Separator());
+            foreach (var option in options)
+                menu.Items.Add(option);
+        };
         Clicked += (_, e) =>
         {
             int position = (int)Math.Round(e.X);
@@ -102,6 +120,23 @@ internal abstract class GraphView : PlotView, ILiveReport
     protected abstract void Offer(LiveReportState state);
 
     protected abstract void WriteData(TextWriter writer);
+
+    /// <summary>Adds the graph's options to its context menu, after Copy Image and Save Image.</summary>
+    protected virtual void AddOptions(IList<MenuItem> options)
+    {
+    }
+
+    /// <summary>A checked item of the context menu, which sets an option and draws the graphs again.</summary>
+    protected MenuItem OptionItem(string header, bool isChecked, Action<bool> setOption)
+    {
+        var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = isChecked };
+        item.Click += (_, _) =>
+        {
+            setOption(!isChecked);
+            OptionsChanged?.Invoke();
+        };
+        return item;
+    }
 
     protected void SetTitle(string title)
     {
