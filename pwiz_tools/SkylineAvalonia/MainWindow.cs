@@ -181,7 +181,7 @@ internal sealed class MainWindow : Window
         _toolService.Start();
         if (Settings.Default.EnableMcpAutoConnect)
             _toolService.WriteConnectionInfo();
-        Closed += (_, _) => _toolService.Dispose();
+        Closed += (_, _) => _toolService.Shutdown();
         if (startupPath != null)
             Opened += async (_, _) => await OpenAsync(startupPath);
         Closed += (_, _) => _documentContainer?.Dispose();

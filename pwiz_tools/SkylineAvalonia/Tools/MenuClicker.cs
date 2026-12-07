@@ -36,13 +36,20 @@ internal sealed class MenuClicker
     private const string ELLIPSIS = @"...";
     private static readonly string ELLIPSIS_CHAR = ((char)0x2026).ToString();
 
-    private readonly MenuBase _menu;
+    private readonly IEnumerable<MenuItem> _items;
     private readonly string _menuName;
 
     /// <summary>Clicks the items of a menu bar or context menu, named in errors as given.</summary>
     public MenuClicker(MenuBase menu, string menuName)
     {
-        _menu = menu;
+        _items = menu.Items.OfType<MenuItem>();
+        _menuName = menuName;
+    }
+
+    /// <summary>Clicks the items of a flyout menu, named in errors as given.</summary>
+    public MenuClicker(MenuFlyout flyout, string menuName)
+    {
+        _items = flyout.Items.OfType<MenuItem>();
         _menuName = menuName;
     }
 
@@ -51,10 +58,14 @@ internal sealed class MenuClicker
     /// window does not keep the caller waiting. Throws an <see cref="ArgumentException"/> naming the
     /// items there are when a segment matches none.
     /// </summary>
-    public void Click(string menuPath)
+    public void Click(string menuPath, Action? afterClick = null)
     {
         var item = Find(menuPath);
-        Dispatcher.UIThread.Post(() => item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)));
+        Dispatcher.UIThread.Post(() =>
+        {
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            afterClick?.Invoke();
+        });
     }
 
     private MenuItem Find(string menuPath)
@@ -63,7 +74,7 @@ internal sealed class MenuClicker
         if (segments.Any(segment => segment.Length == 0))
             throw new ArgumentException(@"The menu path " + menuPath + @" has an empty segment. Separate the items with '>'.");
 
-        IEnumerable<MenuItem> items = _menu.Items.OfType<MenuItem>();
+        var items = _items;
         MenuItem? item = null;
         string pathSoFar = string.Empty;
         foreach (var segment in segments)

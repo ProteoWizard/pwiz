@@ -48,6 +48,7 @@ internal sealed class OpenForms
     private const string DOCUMENT = "Document";
     private const string FLOAT = "Float";
     private const string DOCKED = "Docked";
+    private const int MAX_MESSAGE_LENGTH = 500;
 
     private readonly MainWindow _mainWindow;
 
@@ -116,11 +117,26 @@ internal sealed class OpenForms
             .Reverse();
     }
 
-    private FormInfo DescribeWindow(Window window)
+    /// <summary>The top-level windows, newest first, the windows panels float in left out.</summary>
+    public IReadOnlyList<Window> Windows => TopLevelWindows().ToList();
+
+    /// <summary>
+    /// A window as GetOpenForms describes it. A window other than the main one says what it shows, as a
+    /// message box's text, so a caller can read why it is in the way.
+    /// </summary>
+    public FormInfo DescribeWindow(Window window)
     {
-        string type = ReferenceEquals(window, _mainWindow) ? MAIN_WINDOW_TYPE : window.GetType().Name;
+        bool isMainWindow = ReferenceEquals(window, _mainWindow);
+        string type = isMainWindow ? MAIN_WINDOW_TYPE : window.GetType().Name;
         string title = string.IsNullOrEmpty(window.Title) ? type : window.Title;
-        return new FormInfo { Type = type, Title = title, Id = type + @":" + title, DockState = DIALOG };
+        string? message = isMainWindow ? null : FormControls.WindowText(window);
+        if (message != null && message.Length > MAX_MESSAGE_LENGTH)
+            message = message.Substring(0, MAX_MESSAGE_LENGTH) + @"...";
+        return new FormInfo
+        {
+            Type = type, Title = title, Id = type + @":" + title, DockState = DIALOG,
+            DetailedMessage = string.IsNullOrEmpty(message) ? null : message,
+        };
     }
 
     /// <summary>

@@ -109,6 +109,7 @@ namespace pwiz.Skyline.Model.Tools
         private readonly Thread _serverThread;
         private readonly Dictionary<string, MethodInfo> _methods;
         private volatile bool _stopping;
+        private readonly ManualResetEventSlim _responseSent = new ManualResetEventSlim(true);
         private ToolLog _currentLog;
 
         /// <summary>
@@ -173,6 +174,15 @@ namespace pwiz.Skyline.Model.Tools
         public void Start()
         {
             _serverThread.Start();
+        }
+
+        /// <summary>
+        /// Waits until the request being served, if any, has had its response written: a request that closes
+        /// Skyline, like dismissing its save-changes prompt, still gets its answer before the process ends.
+        /// </summary>
+        public bool WaitForResponseSent(int timeoutMillis)
+        {
+            return _responseSent.Wait(timeoutMillis);
         }
 
         public void Dispose()
@@ -680,9 +690,17 @@ namespace pwiz.Skyline.Model.Tools
                         if (requestBytes.Length == 0)
                             break;
 
-                        var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                        var responseBytes = Encoding.UTF8.GetBytes(responseJson);
-                        JsonPipeMessages.Write(pipe, responseBytes);
+                        _responseSent.Reset();
+                        try
+                        {
+                            var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
+                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
+                            JsonPipeMessages.Write(pipe, responseBytes);
+                        }
+                        finally
+                        {
+                            _responseSent.Set();
+                        }
                     }
                     catch (IOException)
                     {

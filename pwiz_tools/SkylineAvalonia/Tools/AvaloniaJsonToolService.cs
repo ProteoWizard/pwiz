@@ -21,6 +21,7 @@
 // IJsonToolService and its models predate nullable annotations
 #nullable disable
 
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -52,12 +53,18 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
 {
     // How long to give the UI thread to answer. One that is free does it at once.
     private const int UI_THREAD_TIMEOUT_MILLIS = 2000;
+    // How long a dismissed dialog may take to close, as one that saves on OK does
+    private const int DISMISS_TIMEOUT_MILLIS = 30000;
+    // How long closing waits for the answer to a request being served
+    private const int SHUTDOWN_RESPONSE_TIMEOUT_MILLIS = 2000;
+    private const string MESSAGE_SKYLINE_CLOSED = @"Skyline closed.";
     private const string GRAPH_FILE_PREFIX = @"skyline-graph";
     private const string FORM_FILE_PREFIX = @"skyline-form";
     private const string EXT_PNG = @".png";
     private const string MIME_TYPE_PNG = @"image/png";
 
     private readonly MainWindow _mainWindow;
+    private readonly TaskCompletionSource _mainWindowClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public AvaloniaJsonToolService(MainWindow mainWindow, string toolServiceName) : base(toolServiceName)
     {
@@ -168,9 +175,10 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// <summary>
     /// Avalonia Skyline opens no modal windows the server could wait on.
     /// </summary>
+    /// <summary>The windows open over the main window: the dialogs the actions of the connector left open.</summary>
     public int ModalNestingCount()
     {
-        return 0;
+        return OnUiThread(() => new OpenForms(_mainWindow).Windows.Count(window => !ReferenceEquals(window, _mainWindow)));
     }
 
     /// <summary>
@@ -277,12 +285,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// </summary>
     public ActionResult ClickMainMenuItem(string menuPath)
     {
-        OnUiThread(() =>
-        {
-            new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath);
-            return true;
-        });
-        return new ActionResult { Completed = true };
+        return Gesture(() => new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath));
     }
 
     /// <summary>The graph's visible range in data units.</summary>
@@ -369,17 +372,31 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// Runs a function on the UI thread and returns its result, or throws if the UI thread is too
     /// busy to run it in time.
     /// </summary>
-    private static T OnUiThread<T>(Func<T> func)
+    private T OnUiThread<T>(Func<T> func)
     {
         var task = Dispatcher.UIThread.InvokeAsync(func).GetTask();
         // WaitAny, unlike Wait, does not throw when the function did, and GetResult throws what it threw
         // rather than an AggregateException around it
-        if (Task.WaitAny(new Task[] { task }, UI_THREAD_TIMEOUT_MILLIS) < 0)
+        if (Task.WaitAny(new Task[] { task, _mainWindowClosed.Task }, UI_THREAD_TIMEOUT_MILLIS) < 0)
         {
             throw new TimeoutException(LlmInstruction.SpaceSeparate(@"Skyline's user interface is busy and did",
                 @"not answer in time. Try again."));
         }
+        if (!task.IsCompleted)
+            throw new InvalidOperationException(MESSAGE_SKYLINE_CLOSED);
         return task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Called as the main window closes, on the UI thread. A request still being served, like the dismissal of
+    /// the save-changes prompt that closed it, stops waiting for the UI thread and gets its answer sent before
+    /// the process ends.
+    /// </summary>
+    public void Shutdown()
+    {
+        _mainWindowClosed.TrySetResult();
+        WaitForResponseSent(SHUTDOWN_RESPONSE_TIMEOUT_MILLIS);
+        Dispose();
     }
 
     // ===== Changing the document =====
@@ -519,6 +536,161 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         });
     }
 
+    // ===== The controls of windows and panels =====
+
+    public ControlInfo[] GetControls(string formId)
+    {
+        return OnUiThread(() => Controls(formId).Describe());
+    }
+
+    public ActionResult ClickFormButton(string formId, string button)
+    {
+        return Gesture(() => FormControls.Click(Controls(formId).Find(button, FormControls.IsClickable, @"button")));
+    }
+
+    public ActionResult SetFormValue(string formId, string controlId, string value)
+    {
+        return Gesture(() => FormControls.SetValue(Controls(formId).Find(controlId, FormControls.IsValued, @"field"), value));
+    }
+
+    public string GetFormValue(string formId, string controlId)
+    {
+        return OnUiThread(() => FormControls.GetValue(Controls(formId).Find(controlId, FormControls.IsValued, @"field")));
+    }
+
+    public string[] GetOptions(string formId, string controlId)
+    {
+        return OnUiThread(() => FormControls.Options(Controls(formId).Find(controlId, FormControls.IsList, @"list")));
+    }
+
+    public ActionResult DismissWithButton(string formId, string button)
+    {
+        return Dismiss(formId, controls => FormControls.Click(controls.Find(button, FormControls.IsClickable, @"button")));
+    }
+
+    public ActionResult DismissWithAcceptButton(string formId)
+    {
+        return Dismiss(formId, controls => FormControls.Click(controls.DefaultButton ?? throw new InvalidOperationException(
+            LlmInstruction.SpaceSeparate(@"The form", formId, @"has no default button. Click the button to use with",
+                @"click_form_button or dismiss_with_button."))));
+    }
+
+    public ActionResult DismissWithCancelButton(string formId)
+    {
+        return Dismiss(formId, controls =>
+        {
+            if (controls.CancelButton is { } cancel)
+                FormControls.Click(cancel);
+            else
+                FindWindow(formId).Close();
+        });
+    }
+
+    // UI thread only
+    private FormControls Controls(string formId)
+    {
+        return new FormControls(formId, FindFormControl(formId));
+    }
+
+    // UI thread only
+    private Control FindFormControl(string formId)
+    {
+        return new OpenForms(_mainWindow).FindForm(formId)
+               ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
+    }
+
+    // UI thread only
+    private Window FindWindow(string formId)
+    {
+        return FindFormControl(formId) as Window
+               ?? throw new ArgumentException(LlmInstruction.SpaceSeparate(@"The form", formId,
+                   @"is a panel of the main window, not a dialog, so it cannot be dismissed."));
+    }
+
+    /// <summary>
+    /// Does a user's gesture on the UI thread and lets what it starts settle. A window it opened is the dialog
+    /// the result names, for the caller to drive next.
+    /// </summary>
+    private ActionResult Gesture(Action gesture)
+    {
+        var before = OnUiThread(() =>
+        {
+            var windows = new OpenForms(_mainWindow).Windows;
+            gesture();
+            return windows;
+        });
+        try
+        {
+            WaitForUiIdle();
+            return OnUiThread(() => ResultAfter(before));
+        }
+        catch (InvalidOperationException) when (_mainWindowClosed.Task.IsCompleted)
+        {
+            return new ActionResult { Completed = true, Message = MESSAGE_SKYLINE_CLOSED };
+        }
+    }
+
+    /// <summary>Closes a dialog with one of its buttons, and waits until it has closed.</summary>
+    private ActionResult Dismiss(string formId, Action<FormControls> dismiss)
+    {
+        var (window, before) = OnUiThread(() =>
+        {
+            var dialog = FindWindow(formId);
+            var windows = new OpenForms(_mainWindow).Windows;
+            dismiss(Controls(formId));
+            return (dialog, windows);
+        });
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            while (true)
+            {
+                WaitForUiIdle();
+                if (!OnUiThread(() => window.IsVisible))
+                    break;
+                if (stopwatch.ElapsedMilliseconds > DISMISS_TIMEOUT_MILLIS)
+                {
+                    return new ActionResult
+                    {
+                        Completed = false, FormId = formId,
+                        Message = LlmInstruction.SpaceSeparate(@"The dialog did not close. It says:",
+                            OnUiThread(() => FormControls.WindowText(window))),
+                    };
+                }
+            }
+            // A dialog that closes Skyline, as its save-changes prompt does, closes the main window next
+            WaitForUiIdle();
+            return OnUiThread(() => ResultAfter(before));
+        }
+        catch (InvalidOperationException) when (_mainWindowClosed.Task.IsCompleted)
+        {
+            return new ActionResult { Completed = true, Message = MESSAGE_SKYLINE_CLOSED };
+        }
+    }
+
+    private void WaitForUiIdle()
+    {
+        // Twice, because a window the gesture opens is shown in a pass after the one that ran the gesture
+        for (int i = 0; i < 2; i++)
+        {
+            var idle = Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).GetTask();
+            Task.WaitAny(new[] { idle, _mainWindowClosed.Task }, UI_THREAD_TIMEOUT_MILLIS);
+        }
+        if (_mainWindowClosed.Task.IsCompleted)
+            throw new InvalidOperationException(MESSAGE_SKYLINE_CLOSED);
+    }
+
+    // UI thread only
+    private ActionResult ResultAfter(IReadOnlyList<Window> before)
+    {
+        var openForms = new OpenForms(_mainWindow);
+        var opened = openForms.Windows.FirstOrDefault(window => !before.Contains(window));
+        if (opened == null)
+            return new ActionResult { Completed = true };
+        var form = openForms.DescribeWindow(opened);
+        return new ActionResult { Completed = false, FormId = form.Id, Message = form.DetailedMessage ?? form.Title };
+    }
+
     // ===== Verbs that need Skyline's other windows =====
 
     public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
@@ -527,32 +699,31 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ActionResult ImportProperties(string csvText) => throw NotSupported(nameof(ImportProperties));
     public void ReorderElements(string[] elementLocators) => throw NotSupported(nameof(ReorderElements));
     public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
-    public ControlInfo[] GetControls(string formId) => throw NotSupported(nameof(GetControls));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
-    public ActionResult ClickFormButton(string formId, string button) => throw NotSupported(nameof(ClickFormButton));
     /// <summary>
     /// Clicks an item of a graph's right-click menu, the only menu a graph has, so the control may be
-    /// empty or name the graph. The menu is built as a right-click builds it, and the click posted.
+    /// empty or name the graph; or of a form's drop-down menu, which the control names, or may leave out
+    /// when the form has one. A graph's menu is built as a right-click builds it, a drop-down is opened as
+    /// its button opens it, and the click is posted.
     /// </summary>
     public ActionResult ClickControlMenuItem(string formId, string control, string menuPath)
     {
-        OnUiThread(() =>
+        return Gesture(() =>
         {
-            var graph = FindGraph(formId);
-            new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
-            return true;
+            if (new OpenForms(_mainWindow).FindGraph(formId) is { } graph)
+            {
+                new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
+                return;
+            }
+            var button = (Button)Controls(formId).Find(control, FormControls.HasMenu, @"drop-down menu");
+            var flyout = (MenuFlyout)button.Flyout!;
+            flyout.ShowAt(button);
+            new MenuClicker(flyout, @"the drop-down menu").Click(menuPath, flyout.Hide);
         });
-        return new ActionResult { Completed = true };
     }
-    public ActionResult SetFormValue(string formId, string controlId, string value) => throw NotSupported(nameof(SetFormValue));
-    public string GetFormValue(string formId, string controlId) => throw NotSupported(nameof(GetFormValue));
-    public string[] GetOptions(string formId, string controlId) => throw NotSupported(nameof(GetOptions));
     public ActionResult SetGridText(string formId, string controlId, string text) => throw NotSupported(nameof(SetGridText));
     public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row) => throw NotSupported(nameof(SetCurrentCellAddress));
     public string GetGridText(string formId, string gridId) => throw NotSupported(nameof(GetGridText));
-    public ActionResult DismissWithButton(string formId, string button) => throw NotSupported(nameof(DismissWithButton));
-    public ActionResult DismissWithAcceptButton(string formId) => throw NotSupported(nameof(DismissWithAcceptButton));
-    public ActionResult DismissWithCancelButton(string formId) => throw NotSupported(nameof(DismissWithCancelButton));
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
     public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));
