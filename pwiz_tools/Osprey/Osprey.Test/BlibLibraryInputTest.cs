@@ -20,9 +20,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.CarafeSharp.Contracts;
 using pwiz.Osprey.Core;
@@ -203,7 +203,7 @@ namespace pwiz.Osprey.Test
             }
             finally
             {
-                SQLiteConnection.ClearAllPools();
+                SqliteConnection.ClearAllPools();
                 try
                 {
                     Directory.Delete(dir, true);
@@ -421,7 +421,7 @@ namespace pwiz.Osprey.Test
                     writer.AddDecoyPair(refIds[index], isDecoy, false, pairingId, targetIndex.HasValue ? refIds[targetIndex.Value] : null);
                 writer.Complete();
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
         }
 
         /// <summary>The DecoyPairs rows of <paramref name="spectra"/>: each <c>DECOY_</c> accession paired with the first spectrum of the accession it marks.</summary>
@@ -487,7 +487,7 @@ namespace pwiz.Osprey.Test
                     peaks, peaks.Select((_, i) => 100f + i).ToArray(), 0.01, fileId, 1, 0.0);
                 writer.Complete();
             }
-            using (var conn = new SQLiteConnection(@"Data Source=" + path + @";Version=3;"))
+            using (var conn = new SqliteConnection(@"Data Source=" + path + @";Pooling=False;"))
             {
                 conn.Open();
                 using (var transaction = conn.BeginTransaction())
@@ -510,7 +510,7 @@ namespace pwiz.Osprey.Test
                     transaction.Commit();
                 }
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             return path;
         }
 
@@ -533,7 +533,7 @@ namespace pwiz.Osprey.Test
         /// <summary>Runs <paramref name="statements"/> against the blib at <paramref name="path"/>.</summary>
         private static void ExecuteSql(string path, params string[] statements)
         {
-            using (var conn = new SQLiteConnection(@"Data Source=" + path + @";Version=3;"))
+            using (var conn = new SqliteConnection(@"Data Source=" + path + @";Pooling=False;"))
             {
                 conn.Open();
                 foreach (string sql in statements)
@@ -545,12 +545,12 @@ namespace pwiz.Osprey.Test
                     }
                 }
             }
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
         }
 
         internal static void TryDeleteFile(string path)
         {
-            SQLiteConnection.ClearAllPools();
+            SqliteConnection.ClearAllPools();
             try
             {
                 File.Delete(path);

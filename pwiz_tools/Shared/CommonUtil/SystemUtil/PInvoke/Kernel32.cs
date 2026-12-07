@@ -22,6 +22,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Threading;
 using JetBrains.Annotations;
+using Microsoft.Win32.SafeHandles;
 using pwiz.Common.CommonResources;
 
 namespace pwiz.Common.SystemUtil.PInvoke
@@ -96,6 +97,83 @@ namespace pwiz.Common.SystemUtil.PInvoke
 
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(int dwProcessId);
+
+        #region Page cache sharing
+
+        /// <summary>
+        /// Returns true when pages the operating system caches for a read of a file in this folder can be
+        /// used by other handles on the same file. They can for a local folder, and for a network folder
+        /// over SMB 2 or later to a server that offers leasing. Without a lease, the client caches a network
+        /// file only under an oplock, which a second open with different sharing breaks, and from then on
+        /// every read on every handle goes to the server. The folder is opened only to read its attributes,
+        /// which breaks no oplock on the files in it. A folder whose protocol cannot be read is treated as
+        /// sharing the cache.
+        /// </summary>
+        public static bool SharesPageCache(string folderPath)
+        {
+            using var folder = CreateFile(folderPath, FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING,
+                FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            // A local folder has no remote protocol
+            if (folder.IsInvalid || !GetFileInformationByHandleEx(folder, FILE_REMOTE_PROTOCOL_INFO_CLASS,
+                    out var info, Marshal.SizeOf<FILE_REMOTE_PROTOCOL_INFO>()))
+                return true;
+            return info.Protocol == WNNC_NET_SMB && info.ProtocolMajorVersion >= 2 &&
+                   (info.Smb2ServerCapabilities & SMB2_GLOBAL_CAP_LEASING) != 0;
+        }
+
+        // CreateFile arguments that open a folder only to read its attributes, sharing it fully
+        private const uint FILE_READ_ATTRIBUTES = 0x80;
+        private const uint FILE_SHARE_READ = 0x1;
+        private const uint FILE_SHARE_WRITE = 0x2;
+        private const uint FILE_SHARE_DELETE = 0x4;
+        private const uint OPEN_EXISTING = 3;
+        private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;  // Required to open a folder
+
+        // The network provider type of an SMB connection
+        private const uint WNNC_NET_SMB =0x00020000;
+        // Server capability flag: the SMB 2+ server offers leasing
+        private const uint SMB2_GLOBAL_CAP_LEASING = 0x2;
+
+        // FILE_INFO_BY_HANDLE_CLASS.FileRemoteProtocolInfo
+        internal const int FILE_REMOTE_PROTOCOL_INFO_CLASS = 13;
+
+        /// <summary>
+        /// FILE_REMOTE_PROTOCOL_INFO from WinBase.h (116 bytes), with the ProtocolSpecific union laid out as
+        /// its Smb2 member, which SMB 2 and later fill in. A buffer smaller than the structure makes the call
+        /// fail, which would read as a local folder, so the size must stay 116.
+        /// </summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct FILE_REMOTE_PROTOCOL_INFO
+        {
+            public ushort StructureVersion;
+            public ushort StructureSize;
+            public uint Protocol;
+            public ushort ProtocolMajorVersion;
+            public ushort ProtocolMinorVersion;
+            public ushort ProtocolRevision;
+            public ushort Reserved;
+            public uint Flags;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)]
+            public uint[] GenericReserved;
+            public uint Smb2ServerCapabilities;
+            public uint Smb2ShareCapabilities;
+            public uint Smb2ShareFlags;   // CachingFlags before the Windows 11 22H2 SDK
+            // The rest of the 16 ULONGs the ProtocolSpecific union reserves
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 13)]
+            public uint[] ProtocolSpecificReserved;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern SafeFileHandle CreateFile(string lpFileName, uint dwDesiredAccess, uint dwShareMode,
+            IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetFileInformationByHandleEx(SafeFileHandle hFile, int fileInformationClass,
+            out FILE_REMOTE_PROTOCOL_INFO lpFileInformation, int dwBufferSize);
+
+        #endregion
 
         #region CopyFileEx
         [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]

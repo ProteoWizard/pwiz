@@ -168,6 +168,7 @@ namespace pwiz.Osprey.Tasks
         private ArtifactStamp _ownModelStamp;
         private string _ownModelKey;
         private Lazy<ProteinBestRequest> _ownModelProteinBest;
+        private Lazy<ProteinBonusRequest> _ownModelProteinBonus;
         // The ONE pool the run's sidecar readers canonicalize through, held here rather than
         // built per loader so the instance this task's own stub loads use is the instance it
         // publishes. Two pools over the same library would not share a single string.
@@ -396,6 +397,8 @@ namespace pwiz.Osprey.Tasks
             _ownModelStamp = OspreyVersion.Stamp(Name, _ownModelKey);
             _ownModelProteinBest = new Lazy<ProteinBestRequest>(
                 () => FirstPassFdrTask.BuildProteinBestRequest(config, fullLibrary, null));
+            _ownModelProteinBonus = new Lazy<ProteinBonusRequest>(
+                () => FirstPassFdrTask.BuildProteinBonusRequest(config, fullLibrary));
 
             // Resolve how many input files score concurrently for this invocation
             // (--parallel-files-scoring, else --parallel-files, the OSPREY_MAX_PARALLEL_FILES
@@ -1807,6 +1810,10 @@ namespace pwiz.Osprey.Tasks
                 throw new InvalidOperationException(string.Format(
                     @"{0}: the run's own first-pass model could not be written to {1}.", fileName, modelPath));
             }
+            // The stub's one protein column: the protein-best value, or under the bonus each entry's
+            // bonus, which an entry the run had no row for reads as 0.
+            if (runModel.ScoresProteinBonus)
+                return ProteinBestRunValues.FromRows(rows.EntryIds, runModel.ProteinBonusColumn, 0);
             return runModel.ProteinBestColumn != null
                 ? ProteinBestRunValues.FromRows(rows.EntryIds, runModel.ProteinBestColumn, runModel.ProteinBestFloor)
                 : null;
@@ -1855,7 +1862,7 @@ namespace pwiz.Osprey.Tasks
             var config = ctx.Config;
             return PercolatorEngine.ScoreRunWithOwnModel(fileName, rows.EntryIds, rows.Charges, rows.IsDecoys,
                 rows.CoelutionSums, rows.Peptides, rows.FeatureRows, config, ScoringTaskShared.FdrFeatureInfos(config),
-                _ownModelProteinBest.Value, ctx.RunPlan.ScoringFileParallelism, ctx,
+                _ownModelProteinBest.Value, _ownModelProteinBonus.Value, ctx.RunPlan.ScoringFileParallelism, ctx,
                 out runPrecursorQ, out runPeptideQ, out runModel);
         }
 

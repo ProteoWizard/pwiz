@@ -852,7 +852,9 @@ namespace pwiz.Skyline.Model.Lib
 
         // EncyclopeDia and its embedded Percolator do not behave well with paths with spaces and/or Unicode and/or symbols that need escaping
         // TODO(MattC/BrianS): update EncyclopeDia to fix this issue
-        private static string JAVA_TMPDIR_PATH => Path.Combine(Environment.GetEnvironmentVariable("SystemRoot")!, @"Temp");
+        private static string JAVA_TMPDIR_PATH => OperatingSystem.IsWindows()
+            ? Path.Combine(Environment.GetEnvironmentVariable("SystemRoot")!, @"Temp")
+            : Path.GetTempPath();
 
         private static string JAVA_TMPDIR => $@"-Djava.io.tmpdir={JAVA_TMPDIR_PATH}";
 

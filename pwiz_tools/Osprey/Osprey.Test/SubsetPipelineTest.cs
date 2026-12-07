@@ -20,7 +20,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -28,6 +27,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -1067,6 +1067,17 @@ namespace pwiz.Osprey.Test
                 OspreyEnvironment.FdrModel = savedFdrModel;
             }
             Assert.IsTrue(BlibComparer.CountRows(Path.Combine(gbdtDir, BLIB_FILE), @"RefSpectra") > 0, @"gbdt reported no precursors");
+
+            // The post-classifier protein bonus: each run's scores gain it in its first pass, and its
+            // second pass adds the same bonus to the rows it re-scores. --protein-bonus alone turns it
+            // on and reaches the output: level 8 is weight 0.04, and the library records both.
+            string bonusDir = CreateDir(@"protein-boost-bonus");
+            RunAnalysis(bonusDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, @"8");
+            string bonusBlib = Path.Combine(bonusDir, BLIB_FILE);
+            Assert.AreEqual(@"level=8;weight=0.04;set_q=0.05", BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BONUS));
+            Assert.IsNull(BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BEST), @"the bonus is not the protein-best column");
+            Assert.IsTrue(BlibComparer.CountRows(bonusBlib, @"RefSpectra") > 0, @"bonus reported no precursors");
 
             // FDRBench input with one row per precursor and run.
             string benchDir = CreateDir(@"fdrbench-per-run");
@@ -2610,11 +2621,11 @@ namespace pwiz.Osprey.Test
 
         private static IEnumerable<string> ReadPrecursorKeys(string blib)
         {
-            using (var conn = new SQLiteConnection(
-                       @"Data Source=" + blib + @";Version=3;Read Only=True;Pooling=False;"))
+            using (var conn = new SqliteConnection(
+                       @"Data Source=" + blib + @";Mode=ReadOnly;Pooling=False;"))
             {
                 conn.Open();
-                using (var cmd = new SQLiteCommand(
+                using (var cmd = new SqliteCommand(
                            @"SELECT peptideSeq, precursorCharge FROM RefSpectra", conn))
                 using (var reader = cmd.ExecuteReader())
                 {

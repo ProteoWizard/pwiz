@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- TestUI - the Skyline unit tests that need Skyline.exe or WinForms: dialogs and grids,
+       icons and drawing, the UI's report view context, ClickOnce, and CodeInspectionTest, which
+       inspects the UI code itself. Everything else is in Test, which is plain net10.0 on
+       SkylineCore so it runs on Linux.
+
+       RootNamespace is pwiz.SkylineTest, as in Test, so namespaces and embedded resource names
+       are unchanged. -->
+  <PropertyGroup>
+    <ProjectGuid>{9190ECE9-1505-4C7B-A6DA-71D0D3904021}</ProjectGuid>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineTest</RootNamespace>
+    <AssemblyName>TestUI</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <NoWarn>$(NoWarn);NU1605;NU1701;NU1903;SYSLIB0011</NoWarn>
+    <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
+  </PropertyGroup>
+
+  <!-- AssortResources source files linked in from Executables\DevTools\.
+       CodeInspectionTest.cs uses AssortResources.ResourceAssorter for self-
+       healing resource-file sorting. Legacy csproj linked these to avoid
+       building AssortResources as a separate project. -->
+  <ItemGroup>
+    <Compile Include="..\Executables\DevTools\AssortResources\CsProjFile.cs" Link="AssortResources\CsProjFile.cs" />
+    <Compile Include="..\Executables\DevTools\AssortResources\ResourceAssorter.cs" Link="AssortResources\ResourceAssorter.cs" />
+    <Compile Include="..\Executables\DevTools\AssortResources\ResourceFile.cs" Link="AssortResources\ResourceFile.cs" />
+    <Compile Include="..\Executables\DevTools\AssortResources\ResourceIdentifiers.cs" Link="AssortResources\ResourceIdentifiers.cs" />
+    <Compile Include="..\Executables\DevTools\AssortResources\ResourceReference.cs" Link="AssortResources\ResourceReference.cs" />
+  </ItemGroup>
+
+  <!-- SkylineNightly's interrupted-run diagnosis, linked in rather than referenced: the project
+       is a WinExe with its own package set, and these files depend on neither. -->
+  <ItemGroup>
+    <Compile Include="..\SkylineNightly\MachineState.cs" Link="SkylineNightly\MachineState.cs" />
+    <Compile Include="..\SkylineNightly\RunInterruption.cs" Link="SkylineNightly\RunInterruption.cs" />
+  </ItemGroup>
+
+  <!-- Likewise SkylineTester's crash report for TestRunner, which depends on nothing else there. -->
+  <ItemGroup>
+    <Compile Include="..\SkylineTester\TestRunnerCrashReport.cs" Link="SkylineTester\TestRunnerCrashReport.cs" />
+  </ItemGroup>
+
+  <!-- Loaded via Assembly.GetManifestResourceStream in the tests -->
+  <ItemGroup>
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubset.sky" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetAsSmallMolecules.sky" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetEqualizeMedians_dataProcessedData.csv" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetEqualizeMedians_TestingResult.csv" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetNoNormalization_dataProcessedData.csv" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubsetNoNormalization_TestingResult.csv" />
+    <EmbeddedResource Include="MSstats\Normalization\BrudererSubset_MSstatsInput.csv" />
+    <EmbeddedResource Include="MSstats\Normalization\MSstats_report.skyr" />
+    <EmbeddedResource Include="Reporting\DsvWriterTest.sky" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\CommonFileDialogs\CommonFileDialogs.csproj" />
+    <ProjectReference Include="..\..\Shared\CommonUI\CommonUI.csproj" />
+    <ProjectReference Include="..\..\Shared\PanoramaClientUI\PanoramaClientUI.csproj" />
+    <ProjectReference Include="..\..\Shared\zedgraph\ZedGraph.csproj" />
+    <ProjectReference Include="..\CommonTest\CommonTest.csproj" />
+    <ProjectReference Include="..\Skyline.csproj" />
+    <ProjectReference Include="..\Test\Test.csproj" />
+    <ProjectReference Include="..\TestRunnerLib\TestRunnerLib.csproj" />
+    <ProjectReference Include="..\TestUtil\TestUtil.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.2.0" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.2.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+
+</Project>

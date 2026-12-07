@@ -10,6 +10,3 @@ for %%f in (
 echo "%~dp0Executables\DevTools\SortRESX\SortRESX.exe" --preserveOrderInResourcesResx %%~f 
 "%~dp0Executables\DevTools\SortRESX\SortRESX.exe" --preserveOrderInResourcesResx %%~f
 )
-
-echo "%~dp0SkylineCore\ProtocolBuffers\generatecode.bat"
-"%~dp0SkylineCore\ProtocolBuffers\generatecode.bat"

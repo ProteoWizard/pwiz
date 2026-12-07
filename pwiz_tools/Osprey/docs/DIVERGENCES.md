@@ -290,7 +290,7 @@ Legend — Classification: **STALE** = STALE-RUST-DOC, **INTENT** = INTENTIONAL-
 | STALE | RetentionTimes best-run ID-line fallback undocumented | RT NULL if run fails FDR | Fallback: lowest-q run still gets RT so every RefSpectra has an ID line | `BlibOutputWriter.cs:288-313` | minor |
 | INTENT | The four `Osprey*` tool tables are not written | OspreyPeakBoundaries, OspreyRunScores, OspreyExperimentScores, OspreyCoefficients beside the standard tables | Dropped 2026-10-15; every value they held is in RefSpectra / RetentionTimes; cross-impl blib comparison skips them | `OspreyBlibTables.cs` | minor |
 | INTENT | Metadata table is `LibMetadata` with namespaced keys | OspreyMetadata: osprey_version, search_mode, run_fdr, experiment_fdr | LibMetadata (shared by every tool of ours): osprey.version, osprey.search_mode, osprey.run_fdr, osprey.experiment_fdr, osprey.command, osprey.validity; cross-impl comparison strips the prefix | `BlibOutputWriter.cs` (`WriteMetadata`); `BlibMetadata.cs` | minor |
-| INTENT | Native managed SQLite writer, not PWiz BiblioSpec | README frames as reusing PWiz BiblioSpec | Hand-rolled `System.Data.SQLite`, reuses only schema + Skyline Ionic.Zlib L6 convention (byte-identical to flate2) | `BlibWriter.cs:37,980-1008` | info |
+| INTENT | Native managed SQLite writer, not PWiz BiblioSpec | README frames as reusing PWiz BiblioSpec | Hand-rolled `Microsoft.Data.Sqlite`, reuses only schema + Skyline Ionic.Zlib L6 convention (byte-identical to flate2) | `BlibWriter.cs:37,980-1008` | info |
 | INTENT | Extra schema columns/index not in doc | Omits workflowType/probabilityType | Declares both columns and `idx_rettimes_refid` for BiblioSpecLite/Skyline compat | `BlibSchema.cs`; `BlibWriter.cs` | info |
 
 ### [14-intermediate-files.md](14-intermediate-files.md) — matches-with-notes
@@ -375,7 +375,7 @@ These are the deliberate, output-preserving architectural choices in the C# port
 
 4. **No BLAS/OpenBLAS; pure managed numerics.** XCorr and cosine are managed scalar loops; the only explicit SIMD is the SVM dual-coordinate descent (`System.Numerics.Vector<double>`). The calibration "one big `sgemm`/`dot`" matmul is replaced by per-candidate scoring. All results stay on the 1e-9 gate. Adds managed-only LOH/GC-avoidance infra (`SparseXcorrSpectrum`, `XcorrScratchPool`). (docs 02, 04, 17)
 
-5. **ProteoWizard/Skyline blib reuse is schema-only.** `BlibWriter` is a hand-rolled `System.Data.SQLite` writer that reuses the BiblioSpec schema and Skyline's Ionic.Zlib level-6 byte convention (byte-identical to Rust `flate2`), not the C++ BiblioSpec code. (doc 13)
+5. **ProteoWizard/Skyline blib reuse is schema-only.** `BlibWriter` is a hand-rolled `Microsoft.Data.Sqlite` writer that reuses the BiblioSpec schema and Skyline's Ionic.Zlib level-6 byte convention (byte-identical to Rust `flate2`), not the C++ BiblioSpec code. (doc 13)
 
 6. **MSTest project instead of inline Rust tests.** All tests live in one `Osprey.Test` MSTest project (492 `[TestMethod]`s ported crate-for-crate) plus two CI gates with no Rust analog: `regression.ps1` (golden + resume + HPC-chain at 1e-9) and `Test-PerfGate.ps1` (A/B wall-time), and a `CodeInspectionTest` that forbids unstable `Array.Sort`/`List.Sort` and stray `DECOY_` literals in reconciliation code. (docs 16, 19)
 

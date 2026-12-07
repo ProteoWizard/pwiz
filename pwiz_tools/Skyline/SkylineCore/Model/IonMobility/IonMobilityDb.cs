@@ -556,7 +556,7 @@ namespace pwiz.Skyline.Model.IonMobility
                     message = string.Format(Resources.IonMobilityDb_GetIonMobilityDb_The_ion_mobility_library_file__0__could_not_be_found__Perhaps_you_did_not_have_sufficient_privileges_to_create_it_, path);
                     xInner = x;
                 }
-                catch (Exception x) // SQLiteException is already something of a catch-all, just lump it with the others here
+                catch (Exception x) // SqliteException is already something of a catch-all, just lump it with the others here
                 {
                     message = string.Format(Resources.IonMobilityDb_GetIonMobilityDb_The_file__0__is_not_a_valid_ion_mobility_library_file_, path);
                     xInner = x;

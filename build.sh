@@ -134,6 +134,10 @@ TEST_TARGET=(
     "pwiz/analysis/test/Analysis.Tests.csproj"
     "pwiz_tools/Commandline/MsConvert/test/MsConvert.Tests.csproj"
 )
+# Skyline's unit tests of SkylineCore, the library SkylineCmd runs. Its tests of the Windows UI
+# are in TestUI, which does not build here.
+SKYLINE_TEST="pwiz_tools/Skyline/Test/Test.csproj"
+TEST_TARGET+=("$SKYLINE_TEST")
 [ "$IAGREE" = 1 ] && TEST_TARGET+=("pwiz/data/vendor_readers/Thermo/test/Thermo.Tests.csproj")
 # Waters is the other vendor that builds off-Windows: MassLynx 5.0.0 ships
 # libMassLynxRaw.so. NOTE it needs a reasonably modern distro -- the .so requires
@@ -216,8 +220,20 @@ for proj in "${TEST_TARGET[@]}"; do
     TRX_NAME="$(basename "$proj" .csproj).trx"
     TEST_ARGS=(test "$proj" --no-build -nologo "${MSBUILD_PROPS[@]}"
                "--results-directory:$TC_TEST_RESULTS" "--logger:trx;LogFileName=$TRX_NAME")
-    printf '+ dotnet'; printf ' %q' "${TEST_ARGS[@]}"; printf '\n'
-    dotnet "${TEST_ARGS[@]}"
+    TEST_ENV=()
+    if [ "$proj" = "$SKYLINE_TEST" ]; then
+        # Skyline keeps settings, installed tools and downloaded test data in the user's own
+        # folders. Point those into the test results, which the next build deletes, so nothing
+        # collects in the agent's home folder. And end a hung test host rather than holding the
+        # agent until the build times out.
+        SKYLINE_HOME="$TC_TEST_RESULTS/SkylineHome"
+        mkdir -p "$SKYLINE_HOME/data" "$SKYLINE_HOME/config" "$SKYLINE_HOME/cache" "$SKYLINE_HOME/Downloads"
+        TEST_ENV=("XDG_DATA_HOME=$SKYLINE_HOME/data" "XDG_CONFIG_HOME=$SKYLINE_HOME/config"
+                  "XDG_CACHE_HOME=$SKYLINE_HOME/cache" "SKYLINE_DOWNLOAD_PATH=$SKYLINE_HOME/Downloads")
+        TEST_ARGS+=(--blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none)
+    fi
+    printf '+'; [ ${#TEST_ENV[@]} -gt 0 ] && printf ' %q' "${TEST_ENV[@]}"; printf ' dotnet'; printf ' %q' "${TEST_ARGS[@]}"; printf '\n'
+    env "${TEST_ENV[@]}" dotnet "${TEST_ARGS[@]}"
     TEST_RC=$?
     # Hand the trx to TeamCity so per-test results show up in the UI. Done even when the run
     # failed -- that is exactly when the individual failures matter.

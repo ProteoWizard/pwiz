@@ -30,7 +30,6 @@
        XmlValidationTest, LocalizedResourcesTest, TestCurrentXmlFormat, and
        CheckReportCompatibility fail with "resource not found in assembly". -->
   <ItemGroup>
-    <EmbeddedResource Include="Schemas\**\*.xsd" />
     <EmbeddedResource Include="minimal.sky.view" />
     <EmbeddedResource Include="CheckReportCompatibility.skyr" />
   </ItemGroup>
@@ -48,6 +47,7 @@
     <ProjectReference Include="..\Skyline.csproj" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <ProjectReference Include="..\TestRunnerLib\TestRunnerLib.csproj" />
+    <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />
   </ItemGroup>
 
 
@@ -58,7 +58,7 @@
     <PackageReference Include="JetBrains.Annotations" Version="2024.3.0" />
     <PackageReference Include="log4net" Version="3.4.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <!-- Modern ExcelDataReader (namespace ExcelDataReader) replaces the Framework-only
          Excel.4.5 v2.1 fork (namespace Excel), which NREs in AsDataSet() at runtime on net8.
          The .DataSet package supplies the AsDataSet() extension; System.Text.Encoding.CodePages

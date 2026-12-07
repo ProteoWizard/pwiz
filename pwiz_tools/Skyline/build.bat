@@ -402,8 +402,8 @@ echo ##teamcity[progressMessage 'TestRunner full suite ^(English^)']
 call :run_tests %RUNNER_MODE% loop=1 language=en offscreen=on runsmallmoleculeversions=on results="%TC_TEST_RESULTS%" %TC_DECORATION% %PERF_TESTS%
 if %EXIT% NEQ 0 (set TESTS_FAILED=1 & set "FAILED_PASSES=%FAILED_PASSES% full-suite")
 
-echo ##teamcity[progressMessage 'TestRunner pass0 build check ^(CommonTest, Test, TestData^)']
-call :run_tests buildcheck=1 test=CommonTest.dll,Test.dll,TestData.dll offscreen=0 pass0=on pass2=off teamcitytestdecoration=1 runsmallmoleculeversions=on
+echo ##teamcity[progressMessage 'TestRunner pass0 build check ^(CommonTest, Test, TestUI, TestData^)']
+call :run_tests buildcheck=1 test=CommonTest.dll,Test.dll,TestUI.dll,TestData.dll offscreen=0 pass0=on pass2=off teamcitytestdecoration=1 runsmallmoleculeversions=on
 if %EXIT% NEQ 0 (set TESTS_FAILED=1 & set "FAILED_PASSES=%FAILED_PASSES% pass0-buildcheck")
 
 echo ##teamcity[progressMessage 'TestRunner localized import tests ^(ja, zh^)']

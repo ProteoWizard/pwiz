@@ -24,12 +24,12 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.BiblioSpec.IO
@@ -86,7 +86,7 @@ namespace pwiz.BiblioSpec.IO
         /// The most annotation rows one INSERT takes; a spectrum with more peaks takes several.
         /// Each row binds 10 variables and the spectrum id 1 more, so 99 rows bind 991: under
         /// 999, SQLite's SQLITE_MAX_VARIABLE_NUMBER before 3.32, let alone the 32766 of the
-        /// SQLite 3.46.1 in System.Data.SQLite 1.0.119.
+        /// SQLite bundled with Microsoft.Data.Sqlite.
         /// </summary>
         public const int MAX_ANNOTATIONS_PER_INSERT = 99;
 
@@ -141,8 +141,8 @@ namespace pwiz.BiblioSpec.IO
         private readonly HashSet<long> _proteinIdsWithValues = new HashSet<long>();
         // The INSERT of n annotation rows at index n, prepared when first needed.
         private readonly AnnotationInsert[] _insertAnnotations = new AnnotationInsert[MAX_ANNOTATIONS_PER_INSERT + 1];
-        private SQLiteConnection _connection;
-        private SQLiteTransaction _batch;
+        private SqliteConnection _connection;
+        private SqliteTransaction _batch;
         // Prepared on the first row written, once the schema exists.
         private PreparedInsert _insertSpectrum;
         // The same INSERT naming the id, for a copy that keeps the source library's ids.
@@ -203,7 +203,7 @@ namespace pwiz.BiblioSpec.IO
             _file = append ? null : new SimpleFileSaver(path);
             try
             {
-                _connection = new SQLiteConnection(BlibSqlite.ConnectionString(TempPath, false));
+                _connection = new SqliteConnection(BlibSqlite.ConnectionString(TempPath, false));
                 _connection.Open();
                 // No sync per transaction, as BiblioSpec has always written. A new library is a
                 // temp until Complete moves it into place, so a crash loses nothing durable and
@@ -287,7 +287,7 @@ namespace pwiz.BiblioSpec.IO
         /// transfers between an attached library and this one. Rows written through it inside
         /// <see cref="BeginBatch"/> / <see cref="CommitBatch"/> commit with the batch.
         /// </summary>
-        public SQLiteConnection Connection
+        public SqliteConnection Connection
         {
             get { return _connection; }
         }
@@ -442,8 +442,8 @@ namespace pwiz.BiblioSpec.IO
             if (!TableExists(BlibSchema.TABLE_SPECTRUM_SOURCE_FILES))
                 return false;
             bool hasCutoff = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_SPECTRUM_SOURCE_FILES).Contains(@"cutoffScore");
-            using (var command = new SQLiteCommand(@"SELECT id, " + (hasCutoff ? @"cutoffScore" : @"NULL") +
-                                                   @" FROM SpectrumSourceFiles WHERE fileName = @file ORDER BY id LIMIT 1", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT id, " + (hasCutoff ? @"cutoffScore" : @"NULL") +
+                                                   @" FROM SpectrumSourceFiles WHERE fileName = @file ORDER BY id LIMIT 1"))
             {
                 command.Parameters.AddWithValue(@"@file", fileName);
                 using (var reader = command.ExecuteReader())
@@ -463,7 +463,7 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void SetCutoffScore(long id, double? cutoffScore)
         {
-            using (var command = new SQLiteCommand(@"UPDATE SpectrumSourceFiles SET cutoffScore = @cutoff WHERE id = @id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"UPDATE SpectrumSourceFiles SET cutoffScore = @cutoff WHERE id = @id"))
             {
                 command.Parameters.AddWithValue(@"@cutoff", cutoffScore.HasValue ? cutoffScore.Value : DBNull.Value);
                 command.Parameters.AddWithValue(@"@id", id);
@@ -515,19 +515,18 @@ namespace pwiz.BiblioSpec.IO
             statements.Add(@"DELETE FROM SpectrumSourceFiles WHERE fileName IN (" + parameters + @")");
             // The header's count follows the rows, as a library closed by Complete carries it.
             statements.Add(@"UPDATE LibInfo SET numSpecs = (SELECT COUNT(*) FROM RefSpectra)");
-            using (var transaction = _connection.BeginTransaction())
+            InTransaction(() =>
             {
                 foreach (string sql in statements)
                 {
-                    using (var command = new SQLiteCommand(sql, _connection))
+                    using (var command = BlibSqlite.Command(_connection, sql))
                     {
                         for (int i = 0; i < names.Count; i++)
                             command.Parameters.AddWithValue(@"@file" + i.ToString(CultureInfo.InvariantCulture), names[i]);
                         command.ExecuteNonQuery();
                     }
                 }
-                transaction.Commit();
-            }
+            });
             _spectrumCount = (int)Scalar(@"SELECT COUNT(*) FROM RefSpectra");
         }
 
@@ -542,7 +541,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (string.IsNullOrEmpty(name))
                 throw new ArgumentException(@"A score type needs a name", nameof(name));
-            using (var find = new SQLiteCommand(@"SELECT id FROM ScoreTypes WHERE scoreType = @name ORDER BY id LIMIT 1", _connection))
+            using (var find = BlibSqlite.Command(_connection, @"SELECT id FROM ScoreTypes WHERE scoreType = @name ORDER BY id LIMIT 1"))
             {
                 find.Parameters.AddWithValue(@"@name", name);
                 object existing = find.ExecuteScalar();
@@ -550,7 +549,7 @@ namespace pwiz.BiblioSpec.IO
                     return Convert.ToInt32(existing, CultureInfo.InvariantCulture);
             }
             int id = (int)Scalar(@"SELECT IFNULL(MAX(id), -1) + 1 FROM ScoreTypes");
-            using (var insert = new SQLiteCommand(@"INSERT INTO ScoreTypes (id, scoreType, probabilityType) VALUES (@id, @name, @probability)", _connection))
+            using (var insert = BlibSqlite.Command(_connection, @"INSERT INTO ScoreTypes (id, scoreType, probabilityType) VALUES (@id, @name, @probability)"))
             {
                 insert.Parameters.AddWithValue(@"@id", id);
                 insert.Parameters.AddWithValue(@"@name", name);
@@ -575,7 +574,7 @@ namespace pwiz.BiblioSpec.IO
                 Execute(@"UPDATE RefSpectra SET fileID = " + keepId.ToString(CultureInfo.InvariantCulture) + @" WHERE fileID IN (" + ids + @")");
                 Execute(@"DELETE FROM SpectrumSourceFiles WHERE id IN (" + ids + @")");
             }
-            using (var command = new SQLiteCommand(@"UPDATE SpectrumSourceFiles SET fileName = @name WHERE id = @id", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"UPDATE SpectrumSourceFiles SET fileName = @name WHERE id = @id"))
             {
                 command.Parameters.AddWithValue(@"@name", fileName);
                 command.Parameters.AddWithValue(@"@id", keepId);
@@ -596,11 +595,11 @@ namespace pwiz.BiblioSpec.IO
                 throw new InvalidOperationException(@"The library already has its schema");
             foreach (string statement in BlibSchema.AllCreateTableStatements)
                 Execute(statement);
-            using (var transaction = _connection.BeginTransaction())
+            InTransaction(() =>
             {
                 // -1 spectra and revision 0 until Complete counts and stamps the library, as
                 // BiblioSpec has always written a library in progress.
-                using (var info = new SQLiteCommand(@"INSERT INTO LibInfo VALUES (@lsid, @time, -1, 0, @minor)", _connection))
+                using (var info = BlibSqlite.Command(_connection, @"INSERT INTO LibInfo VALUES (@lsid, @time, -1, 0, @minor)"))
                 {
                     info.Parameters.AddWithValue(@"@lsid", lsid);
                     info.Parameters.AddWithValue(@"@time", BlibSchema.FormatCreateTime(DateTime.Now));
@@ -609,8 +608,7 @@ namespace pwiz.BiblioSpec.IO
                 }
                 SeedScoreTypes();
                 SeedIonMobilityTypes();
-                transaction.Commit();
-            }
+            });
         }
 
         /// <summary>
@@ -635,7 +633,7 @@ namespace pwiz.BiblioSpec.IO
         {
             for (int i = 0; i < BlibSchema.ScoreTypes.Length; i++)
             {
-                using (var score = new SQLiteCommand(@"INSERT INTO ScoreTypes VALUES (@id, @name, @probability)", _connection))
+                using (var score = BlibSqlite.Command(_connection, @"INSERT INTO ScoreTypes VALUES (@id, @name, @probability)"))
                 {
                     score.Parameters.AddWithValue(@"@id", i);
                     score.Parameters.AddWithValue(@"@name", BlibSchema.ScoreTypes[i].ScoreType);
@@ -650,7 +648,7 @@ namespace pwiz.BiblioSpec.IO
         {
             for (int i = 0; i < BlibSchema.IonMobilityTypes.Length; i++)
             {
-                using (var mobility = new SQLiteCommand(@"INSERT INTO IonMobilityTypes VALUES (@id, @name)", _connection))
+                using (var mobility = BlibSqlite.Command(_connection, @"INSERT INTO IonMobilityTypes VALUES (@id, @name)"))
                 {
                     mobility.Parameters.AddWithValue(@"@id", i);
                     mobility.Parameters.AddWithValue(@"@name", BlibSchema.IonMobilityTypes[i]);
@@ -734,6 +732,30 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
+        /// Runs <paramref name="action"/> in one transaction: the batch open, if there is one, or
+        /// its own, committed when it returns. The batch is the one transaction on the connection,
+        /// so the prepared inserts know which to run in.
+        /// </summary>
+        private void InTransaction(Action action)
+        {
+            if (_batch != null)
+            {
+                action();
+                return;
+            }
+            BeginBatch();
+            try
+            {
+                action();
+                CommitBatch();
+            }
+            finally
+            {
+                RollbackBatch();
+            }
+        }
+
+        /// <summary>
         /// Adds a <c>SpectrumSourceFiles</c> row and returns its id. <paramref name="fileName"/>
         /// is the spectrum source (BlibBuild resolves it to a full path),
         /// <paramref name="idFileName"/> the identification file, if any, and
@@ -741,9 +763,8 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public long AddSourceFile(string fileName, string idFileName, double? cutoffScore, int workflowType)
         {
-            using (var command = new SQLiteCommand(
-                       @"INSERT INTO SpectrumSourceFiles (fileName, idFileName, cutoffScore, workflowType) VALUES (@file, @idFile, @cutoff, @workflow)",
-                       _connection))
+            using (var command = BlibSqlite.Command(_connection, 
+                       @"INSERT INTO SpectrumSourceFiles (fileName, idFileName, cutoffScore, workflowType) VALUES (@file, @idFile, @cutoff, @workflow)"))
             {
                 command.Parameters.AddWithValue(@"@file", fileName);
                 command.Parameters.AddWithValue(@"@idFile", (object)idFileName ?? DBNull.Value);
@@ -751,7 +772,7 @@ namespace pwiz.BiblioSpec.IO
                 command.Parameters.AddWithValue(@"@workflow", workflowType);
                 command.ExecuteNonQuery();
             }
-            return _connection.LastInsertRowId;
+            return LastInsertRowId();
         }
 
         /// <summary>
@@ -781,7 +802,7 @@ namespace pwiz.BiblioSpec.IO
                 _insertSpectrumWithId.Execute(SpectrumValues(spectrum, true));
             else
                 _insertSpectrum.Execute(SpectrumValues(spectrum, false));
-            long refId = _connection.LastInsertRowId;
+            long refId = LastInsertRowId();
             _spectrumCount++;
             if (spectrum.MzBlob != null)
                 _insertPeaks.Execute(refId, spectrum.MzBlob, spectrum.IntensityBlob);
@@ -823,7 +844,7 @@ namespace pwiz.BiblioSpec.IO
             foreach (var column in _optionalProteinColumns)
                 values.Add(Nullable(OptionalValue(column, qValue, pep)));
             _insertProtein.Execute(values.ToArray());
-            proteinId = _connection.LastInsertRowId;
+            proteinId = LastInsertRowId();
             _proteinIds.Add(accession, proteinId);
             if (qValue.HasValue || pep.HasValue)
                 _proteinIdsWithValues.Add(proteinId);
@@ -945,7 +966,7 @@ namespace pwiz.BiblioSpec.IO
             CommitBatch();
             // Counted from the table rather than from AddSpectrum: BiblioSpec transfers spectra
             // between an attached library and this one by SQL on the connection.
-            using (var update = new SQLiteCommand(@"UPDATE LibInfo SET numSpecs = (SELECT COUNT(*) FROM RefSpectra), majorVersion = @revision", _connection))
+            using (var update = BlibSqlite.Command(_connection, @"UPDATE LibInfo SET numSpecs = (SELECT COUNT(*) FROM RefSpectra), majorVersion = @revision"))
             {
                 update.Parameters.AddWithValue(@"@revision", _revision);
                 update.ExecuteNonQuery();
@@ -1271,7 +1292,7 @@ namespace pwiz.BiblioSpec.IO
             for (int start = 0; start < annotations.Count; start += MAX_ANNOTATIONS_PER_INSERT)
             {
                 int rows = Math.Min(MAX_ANNOTATIONS_PER_INSERT, annotations.Count - start);
-                var insert = _insertAnnotations[rows] ?? (_insertAnnotations[rows] = new AnnotationInsert(_connection, rows));
+                var insert = _insertAnnotations[rows] ?? (_insertAnnotations[rows] = new AnnotationInsert(this, rows));
                 insert.Execute(refId, annotations, start);
             }
         }
@@ -1281,7 +1302,7 @@ namespace pwiz.BiblioSpec.IO
         {
             if (!TableExists(BlibSchema.TABLE_PROTEINS))
                 return;
-            using (var command = new SQLiteCommand(@"SELECT id, accession FROM Proteins", _connection))
+            using (var command = BlibSqlite.Command(_connection, @"SELECT id, accession FROM Proteins"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -1299,18 +1320,23 @@ namespace pwiz.BiblioSpec.IO
 
         private PreparedInsert Prepare(string sql, string[] names, DbType[] types)
         {
-            return new PreparedInsert(_connection, sql, names, types);
+            return new PreparedInsert(this, sql, names, types);
+        }
+
+        private long LastInsertRowId()
+        {
+            return SQLitePCL.raw.sqlite3_last_insert_rowid(_connection.Handle);
         }
 
         private void Execute(string sql)
         {
-            using (var command = new SQLiteCommand(sql, _connection))
+            using (var command = BlibSqlite.Command(_connection, sql))
                 command.ExecuteNonQuery();
         }
 
         private long Scalar(string sql)
         {
-            using (var command = new SQLiteCommand(sql, _connection))
+            using (var command = BlibSqlite.Command(_connection, sql))
                 return Convert.ToInt64(command.ExecuteScalar());
         }
 
@@ -1340,7 +1366,7 @@ namespace pwiz.BiblioSpec.IO
                 _insertAnnotations[i] = null;
             }
             // The tool's prepared statements are on this connection: they go before it does, or
-            // System.Data.SQLite keeps the file open until they are finalized.
+            // SQLite keeps the file open until they are finalized.
             _extensions?.Dispose();
             _extensions = null;
             _connection?.Dispose();
@@ -1372,28 +1398,45 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// A prepared single-row INSERT whose parameters are set by position, without the name
-        /// lookup of <see cref="SQLiteParameterCollection"/>.
+        /// A command of <paramref name="sql"/> on <paramref name="connection"/> with a parameter of
+        /// each name and type, prepared once for the many rows it inserts.
         /// </summary>
-        public sealed class PreparedInsert : IDisposable
+        private static SqliteCommand PrepareCommand(SqliteConnection connection, string sql, IEnumerable<(string Name, DbType Type)> parameters)
         {
-            private readonly SQLiteCommand _command;
-            private readonly SQLiteParameter[] _parameters;
-
-            public PreparedInsert(SQLiteConnection connection, string sql, string[] names, DbType[] types)
+            var command = BlibSqlite.Command(connection, sql);
+            foreach (var (name, type) in parameters)
             {
-                _command = new SQLiteCommand(sql, connection);
-                _parameters = new SQLiteParameter[names.Length];
-                for (int i = 0; i < names.Length; i++)
-                    _parameters[i] = _command.Parameters.Add(names[i], types[i]);
-                _command.Prepare();
+                var parameter = command.CreateParameter();
+                parameter.ParameterName = name;
+                parameter.DbType = type;
+                command.Parameters.Add(parameter);
+            }
+            command.Prepare();
+            return command;
+        }
+
+        /// <summary>
+        /// A prepared single-row INSERT whose parameters are set by position, without the name
+        /// lookup of <see cref="SqliteParameterCollection"/>. It runs in the writer's batch, if one
+        /// is open, which may have begun after it was prepared.
+        /// </summary>
+        private sealed class PreparedInsert : IDisposable
+        {
+            private readonly BlibWriter _writer;
+            private readonly SqliteCommand _command;
+
+            public PreparedInsert(BlibWriter writer, string sql, string[] names, DbType[] types)
+            {
+                _writer = writer;
+                _command = PrepareCommand(writer._connection, sql, names.Zip(types, (name, type) => (name, type)));
             }
 
             /// <summary>Inserts a row with these values of the parameters, in the order they were named.</summary>
             public void Execute(params object[] values)
             {
-                for (int i = 0; i < _parameters.Length; i++)
-                    _parameters[i].Value = values[i];
+                for (int i = 0; i < _command.Parameters.Count; i++)
+                    _command.Parameters[i].Value = SqliteValue.Of(values[i]);
+                _command.Transaction = _writer._batch;
                 _command.ExecuteNonQuery();
             }
 
@@ -1410,21 +1453,22 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         private sealed class AnnotationInsert : IDisposable
         {
-            private readonly SQLiteCommand _command;
-            private readonly SQLiteParameter _id;
-            private readonly SQLiteParameter[] _peakIndex;
-            private readonly SQLiteParameter[] _name;
-            private readonly SQLiteParameter[] _formula;
-            private readonly SQLiteParameter[] _inchiKey;
-            private readonly SQLiteParameter[] _otherKeys;
-            private readonly SQLiteParameter[] _charge;
-            private readonly SQLiteParameter[] _adduct;
-            private readonly SQLiteParameter[] _comment;
-            private readonly SQLiteParameter[] _theoretical;
-            private readonly SQLiteParameter[] _observed;
-
-            public AnnotationInsert(SQLiteConnection connection, int rows)
+            // Each row's parameters, after the spectrum id, in the order the VALUES list them.
+            private static readonly (string Name, DbType Type)[] ROW_PARAMETERS =
             {
+                (@"@index", DbType.Int32), (@"@name", DbType.String), (@"@formula", DbType.String), (@"@inchiKey", DbType.String),
+                (@"@otherKeys", DbType.String), (@"@charge", DbType.Int32), (@"@adduct", DbType.String), (@"@comment", DbType.String),
+                (@"@theoretical", DbType.Double), (@"@observed", DbType.Double),
+            };
+
+            private readonly BlibWriter _writer;
+            private readonly SqliteCommand _command;
+            private readonly int _rows;
+
+            public AnnotationInsert(BlibWriter writer, int rows)
+            {
+                _writer = writer;
+                _rows = rows;
                 var sql = new StringBuilder(@"INSERT INTO RefSpectraPeakAnnotations (RefSpectraID, peakIndex, name, formula, inchiKey, " +
                                             @"otherKeys, charge, adduct, comment, mzTheoretical, mzObserved) VALUES ");
                 for (int row = 0; row < rows; row++)
@@ -1434,63 +1478,42 @@ namespace pwiz.BiblioSpec.IO
                     sql.AppendFormat(CultureInfo.InvariantCulture,
                         @"(@id, @index{0}, @name{0}, @formula{0}, @inchiKey{0}, @otherKeys{0}, @charge{0}, @adduct{0}, @comment{0}, @theoretical{0}, @observed{0})", row);
                 }
-                _command = new SQLiteCommand(sql.ToString(), connection);
-                _id = _command.Parameters.Add(@"@id", DbType.Int64);
-                _peakIndex = new SQLiteParameter[rows];
-                _name = new SQLiteParameter[rows];
-                _formula = new SQLiteParameter[rows];
-                _inchiKey = new SQLiteParameter[rows];
-                _otherKeys = new SQLiteParameter[rows];
-                _charge = new SQLiteParameter[rows];
-                _adduct = new SQLiteParameter[rows];
-                _comment = new SQLiteParameter[rows];
-                _theoretical = new SQLiteParameter[rows];
-                _observed = new SQLiteParameter[rows];
+                var parameters = new List<(string, DbType)> { (@"@id", DbType.Int64) };
                 for (int row = 0; row < rows; row++)
                 {
-                    _peakIndex[row] = AddParameter(@"@index", row, DbType.Int32);
-                    _name[row] = AddParameter(@"@name", row, DbType.String);
-                    _formula[row] = AddParameter(@"@formula", row, DbType.String);
-                    _inchiKey[row] = AddParameter(@"@inchiKey", row, DbType.String);
-                    _otherKeys[row] = AddParameter(@"@otherKeys", row, DbType.String);
-                    _charge[row] = AddParameter(@"@charge", row, DbType.Int32);
-                    _adduct[row] = AddParameter(@"@adduct", row, DbType.String);
-                    _comment[row] = AddParameter(@"@comment", row, DbType.String);
-                    _theoretical[row] = AddParameter(@"@theoretical", row, DbType.Double);
-                    _observed[row] = AddParameter(@"@observed", row, DbType.Double);
+                    string suffix = row.ToString(CultureInfo.InvariantCulture);
+                    parameters.AddRange(ROW_PARAMETERS.Select(p => (p.Name + suffix, p.Type)));
                 }
-                _command.Prepare();
+                _command = PrepareCommand(writer._connection, sql.ToString(), parameters);
             }
 
             /// <summary>Inserts the annotations from <paramref name="start"/> of spectrum <paramref name="refId"/>.</summary>
             public void Execute(long refId, IReadOnlyList<BlibPeakAnnotation> annotations, int start)
             {
-                _id.Value = refId;
-                for (int row = 0; row < _name.Length; row++)
+                var parameters = _command.Parameters;
+                parameters[0].Value = refId;
+                int i = 1;
+                for (int row = 0; row < _rows; row++)
                 {
                     var annotation = annotations[start + row];
-                    _peakIndex[row].Value = annotation.PeakIndex;
-                    _name[row].Value = annotation.Name;
-                    _formula[row].Value = annotation.Formula;
-                    _inchiKey[row].Value = annotation.InchiKey;
-                    _otherKeys[row].Value = annotation.OtherKeys;
-                    _charge[row].Value = annotation.Charge;
-                    _adduct[row].Value = annotation.Adduct;
-                    _comment[row].Value = annotation.Comment;
-                    _theoretical[row].Value = annotation.MzTheoretical;
-                    _observed[row].Value = annotation.MzObserved;
+                    parameters[i++].Value = annotation.PeakIndex;
+                    parameters[i++].Value = SqliteValue.Of(annotation.Name);
+                    parameters[i++].Value = SqliteValue.Of(annotation.Formula);
+                    parameters[i++].Value = SqliteValue.Of(annotation.InchiKey);
+                    parameters[i++].Value = SqliteValue.Of(annotation.OtherKeys);
+                    parameters[i++].Value = annotation.Charge;
+                    parameters[i++].Value = SqliteValue.Of(annotation.Adduct);
+                    parameters[i++].Value = SqliteValue.Of(annotation.Comment);
+                    parameters[i++].Value = SqliteValue.Of(annotation.MzTheoretical);
+                    parameters[i++].Value = SqliteValue.Of(annotation.MzObserved);
                 }
+                _command.Transaction = _writer._batch;
                 _command.ExecuteNonQuery();
             }
 
             public void Dispose()
             {
                 _command.Dispose();
-            }
-
-            private SQLiteParameter AddParameter(string name, int row, DbType type)
-            {
-                return _command.Parameters.Add(name + row.ToString(CultureInfo.InvariantCulture), type);
             }
         }
     }

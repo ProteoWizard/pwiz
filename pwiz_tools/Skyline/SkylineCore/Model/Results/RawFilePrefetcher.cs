@@ -21,8 +21,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.CommonMsData;
 
 namespace pwiz.Skyline.Model.Results
@@ -33,7 +35,8 @@ namespace pwiz.Skyline.Model.Results
     /// system's file cache. Vendor readers often touch a file in an order that makes a hard drive seek for
     /// nearly every spectrum, while a sequential read runs at the drive's full speed. The bytes read are
     /// discarded; only the cache is affected. Network paths are read the same way, since a scattered read
-    /// over a network costs a round trip per request.
+    /// over a network costs a round trip per request, but only from a server that offers SMB leasing:
+    /// without it, the reader gets none of the prefetched pages and each byte crosses the network twice.
     ///
     /// Only files a vendor format is known to keep its spectra in are read, found by name (see
     /// <see cref="GetPrefetchFilePaths"/>). Of those, the largest is read along with any other at least a
@@ -221,7 +224,10 @@ namespace pwiz.Skyline.Model.Results
                 var directory = new DirectoryInfo(Path.Combine(dataPath, Path.GetDirectoryName(pattern) ?? string.Empty));
                 if (!directory.Exists)
                     continue;
-                foreach (var file in directory.EnumerateFiles(Path.GetFileName(pattern), SearchOption.TopDirectoryOnly))
+                // Ignoring case on every file system: instruments name these files on Windows, in either
+                // case (Waters writes _FUNC001.DAT beside _func001.cdt)
+                var options = new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = false };
+                foreach (var file in directory.EnumerateFiles(Path.GetFileName(pattern), options))
                     yield return file;
             }
         }
@@ -296,6 +302,13 @@ namespace pwiz.Skyline.Model.Results
             var files = new List<PrefetchFile>();
             try
             {
+                // Pages the reader cannot get from the cache would only cross the network twice. The folder
+                // holding the data is checked once, because opening a data file with sharing different from
+                // the reader's can itself keep the reader's pages out of the cache. Other operating systems
+                // always share the page cache between handles.
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
+                    !Kernel32.SharesPageCache(Path.GetDirectoryName(_dataPath)))
+                    return;
                 // Listing a directory's files happens here rather than on the import thread
                 foreach (var filePath in GetPrefetchFilePaths(_dataPath, _centroidedMs1, _centroidedMs2))
                 {
@@ -378,6 +391,9 @@ namespace pwiz.Skyline.Model.Results
                 FileStream stream = null;
                 try
                 {
+                    // Consider: FileOptions.None instead of FileOptions.SequentialScan. Under memory pressure,
+                    // SequentialScan makes the operating system less likely to keep the pages in memory until
+                    // the reader gets to them.
                     stream = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                         FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
                     return new PrefetchFile(stream, stream.Length);

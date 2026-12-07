@@ -25,6 +25,15 @@ using pwiz.Skyline.Model;
 namespace pwiz.Skyline.Util
 {
     /// <summary>
+    /// A type of <see cref="OperationCanceledException"/> that simulates a user clicking
+    /// the Cancel button in the Skyline UI's <c>LongWaitDlg</c> so that the form goes away silently
+    /// without throwing the exception.
+    /// </summary>
+    public class CancelClickedTestException : OperationCanceledException
+    {
+    }
+
+    /// <summary>
     /// Broker communication between a long operation and the user,
     /// usually used with the Skyline UI's <c>LongWaitDlg</c>.
     /// </summary>

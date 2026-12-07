@@ -18,7 +18,7 @@
  * limitations under the License.
  */
 
-using System.Data.SQLite;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec.Tests;
@@ -214,11 +214,11 @@ public class BlibReaderTests
             Assert.AreEqual(0.3, peptide.PeptidePep);
             Assert.IsNull(peptide.PrecursorPep);
             Assert.IsNull(peptide.PeptideQValue);
-            using (var command = new SQLiteCommand("SELECT QValue FROM Proteins WHERE accession = 'P1'", reader.Connection))
-                Assert.AreEqual(0.02, (double)command.ExecuteScalar());
-            using (var command = new SQLiteCommand("SELECT QValue FROM Proteins WHERE accession = 'P2'", reader.Connection))
-                Assert.AreEqual(0.04, (double)command.ExecuteScalar());
-            using (var command = new SQLiteCommand("SELECT COUNT(*) FROM Proteins", reader.Connection))
+            using (var command = new SqliteCommand("SELECT QValue FROM Proteins WHERE accession = 'P1'", reader.Connection))
+                Assert.AreEqual(0.02, command.ExecuteScalar());
+            using (var command = new SqliteCommand("SELECT QValue FROM Proteins WHERE accession = 'P2'", reader.Connection))
+                Assert.AreEqual(0.04, command.ExecuteScalar());
+            using (var command = new SqliteCommand("SELECT COUNT(*) FROM Proteins", reader.Connection))
                 Assert.AreEqual(2L, command.ExecuteScalar());
             Assert.AreEqual(mzs.Length, peptide.NumPeaks);
             Assert.IsNull(peptide.MzBlob);
@@ -348,8 +348,8 @@ public class BlibReaderTests
             byte[] doubleIntensities = new byte[2 * sizeof(double)];
             Buffer.BlockCopy(BitConverter.GetBytes(1.0), 0, doubleIntensities, 0, sizeof(double));
             Buffer.BlockCopy(BitConverter.GetBytes(0.25), 0, doubleIntensities, sizeof(double), sizeof(double));
-            var connectionString = new SQLiteConnectionStringBuilder { DataSource = path, Version = 3 };
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 Execute(connection, "CREATE TABLE LibInfo (libLSID TEXT, createTime TEXT, numSpecs INTEGER, majorVersion INTEGER, minorVersion INTEGER)");
@@ -358,7 +358,7 @@ public class BlibReaderTests
                                     "precursorCharge INTEGER, peptideModSeq VARCHAR(200), prevAA CHAR(1), nextAA CHAR(1), copies INTEGER, numPeaks INTEGER)");
                 Execute(connection, "INSERT INTO RefSpectra VALUES (1, 'PEPTIDEK', 500.25, 2, 'PEPTIDEK', '-', '-', 1, 2)");
                 Execute(connection, "CREATE TABLE RefSpectraPeaks (RefSpectraID INTEGER, peakMZ BLOB, peakIntensity BLOB)");
-                using var insert = new SQLiteCommand("INSERT INTO RefSpectraPeaks VALUES (1, @mz, @intensity)", connection);
+                using var insert = new SqliteCommand("INSERT INTO RefSpectraPeaks VALUES (1, @mz, @intensity)", connection);
                 insert.Parameters.AddWithValue("@mz", mzBlob);
                 insert.Parameters.AddWithValue("@intensity", doubleIntensities);
                 insert.ExecuteNonQuery();
@@ -396,7 +396,7 @@ public class BlibReaderTests
             reader.Dispose();
 
             // Without the peaks table at all, the scan with peaks still runs, with null blobs.
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 Execute(connection, "DROP TABLE RefSpectraPeaks");
@@ -613,11 +613,11 @@ public class BlibReaderTests
                 writer.AddSpectrum(new BlibSpectrumRecord { PeptideSeq = "NOFILEK", PeptideModSeq = "NOFILEK", PrecursorMz = 300.1, PrecursorCharge = 1 });
                 writer.Complete();
             }
-            var connectionString = new SQLiteConnectionStringBuilder { DataSource = path, Version = 3, ReadOnly = true };
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false };
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
-                using var command = new SQLiteCommand("SELECT COUNT(*) FROM RefSpectra WHERE fileID IS NULL", connection);
+                using var command = new SqliteCommand("SELECT COUNT(*) FROM RefSpectra WHERE fileID IS NULL", connection);
                 Assert.AreEqual(1L, command.ExecuteScalar());
             }
             using (var reader = new BlibReader(path))
@@ -664,8 +664,8 @@ public class BlibReaderTests
         string path = TempPath();
         try
         {
-            var connectionString = new SQLiteConnectionStringBuilder { DataSource = path, Version = 3 };
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 Execute(connection, "CREATE TABLE IrtLibrary (id INTEGER PRIMARY KEY, PeptideModSeq TEXT, Irt REAL)");
@@ -685,7 +685,7 @@ public class BlibReaderTests
                 Assert.AreEqual(round, reader.Info.SpectrumCount, "Each in-place write starts the library's tables anew.");
                 Assert.IsTrue(reader.HasTable(BlibReader.TABLE_RETENTION_TIMES));
                 Assert.IsTrue(reader.HasTable("IrtLibrary"), "The other tool's table stays.");
-                using var count = new SQLiteCommand("SELECT COUNT(*) FROM IrtLibrary", reader.Connection);
+                using var count = new SqliteCommand("SELECT COUNT(*) FROM IrtLibrary", reader.Connection);
                 Assert.AreEqual(1L, count.ExecuteScalar());
             }
         }
@@ -706,8 +706,8 @@ public class BlibReaderTests
         string path = TempPath();
         try
         {
-            var connectionString = new SQLiteConnectionStringBuilder { DataSource = path, Version = 3 };
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = false };
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 Execute(connection, "CREATE TABLE LibInfo (libLSID TEXT, createTime TEXT, numSpecs INTEGER, majorVersion INTEGER, minorVersion INTEGER)");
@@ -732,7 +732,7 @@ public class BlibReaderTests
                 Assert.AreEqual(BlibWriter.ION_MOBILITY_TYPE_NONE, times[1].IonMobilityType);
             }
 
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 Execute(connection, "DROP TABLE RetentionTimes");
@@ -766,9 +766,9 @@ public class BlibReaderTests
 
     /// <summary>
     /// A library named by a long-path (<c>\\?\</c>) name, as Skyline names the libraries it builds
-    /// in deep test directories, is written, appended to and read under that name. System.Data.SQLite
-    /// parses a connection string with backslash escapes, which folded the prefix to <c>\?\</c> and
-    /// left BlibBuild and BlibFilter unable to open the file.
+    /// in deep test directories, is written, appended to and read under that name. A connection string
+    /// parsed with backslash escapes folds the prefix to <c>\?\</c>, which left BlibBuild and
+    /// BlibFilter unable to open the file.
     /// </summary>
     [TestMethod]
     public void Reader_AndWriter_AcceptLongPathPrefix()
@@ -814,8 +814,8 @@ public class BlibReaderTests
         try
         {
             const string lsid = "urn:lsid:proteome.gs.washington.edu:spectral_library:bibliospec:nr:it's.blib";
-            var connectionString = new SQLiteConnectionStringBuilder { DataSource = scriptPath, Version = 3 };
-            using (var connection = new SQLiteConnection(connectionString.ToString()))
+            var connectionString = new SqliteConnectionStringBuilder { DataSource = scriptPath, Pooling = false };
+            using (var connection = new SqliteConnection(connectionString.ToString()))
             {
                 connection.Open();
                 foreach (string statement in BlibSchema.CreateScript(lsid, "Thu Nov  3 17:02:18 2011"))
@@ -836,7 +836,7 @@ public class BlibReaderTests
             CollectionAssert.AreEquivalent(scriptTables, writerTables);
             CollectionAssert.AreEqual(fromWriter.ReadScoreTypes().OrderBy(t => t.Key).Select(t => t.Key + "=" + t.Value).ToList(),
                 fromScript.ReadScoreTypes().OrderBy(t => t.Key).Select(t => t.Key + "=" + t.Value).ToList());
-            using var mobilityTypes = new SQLiteCommand("SELECT id || '=' || ionMobilityType FROM IonMobilityTypes ORDER BY id", fromScript.Connection);
+            using var mobilityTypes = new SqliteCommand("SELECT id || '=' || ionMobilityType FROM IonMobilityTypes ORDER BY id", fromScript.Connection);
             using var reader = mobilityTypes.ExecuteReader();
             var scripted = new List<string>();
             while (reader.Read())
@@ -850,10 +850,10 @@ public class BlibReaderTests
         }
     }
 
-    private static List<string> TableNames(SQLiteConnection connection)
+    private static List<string> TableNames(SqliteConnection connection)
     {
         var names = new List<string>();
-        using var command = new SQLiteCommand("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", connection);
+        using var command = new SqliteCommand("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'", connection);
         using var reader = command.ExecuteReader();
         while (reader.Read())
             names.Add(reader.GetString(0));
@@ -865,15 +865,15 @@ public class BlibReaderTests
         return Path.Combine(Path.GetTempPath(), $"pwiz-sharp-blibreader-{Guid.NewGuid():N}.blib");
     }
 
-    private static void Execute(SQLiteConnection connection, string sql)
+    private static void Execute(SqliteConnection connection, string sql)
     {
-        using var command = new SQLiteCommand(sql, connection);
+        using var command = new SqliteCommand(sql, connection);
         command.ExecuteNonQuery();
     }
 
     private static void DeleteTemp(string path)
     {
-        SQLiteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
         GC.Collect();
         GC.WaitForPendingFinalizers();
         try

@@ -7,9 +7,9 @@
 // The per-file reader dispatch inside BuildLibrary() throws NotImplementedException for
 // every input type until the concrete reader subclasses are ported (Phase 2 stage 3).
 
-using System.Data.SQLite;
 using System.Globalization;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using pwiz.BiblioSpec.IO;
 
 namespace Pwiz.Tools.BiblioSpec;
@@ -683,7 +683,7 @@ public class BlibBuilder : BlibMaker
                     scoreTypes.Add(scoreType);
             }
         }
-        catch (Exception ex) when (ex is SQLiteException or InvalidDataException)
+        catch (Exception ex) when (ex is SqliteException or InvalidDataException)
         {
             // A damaged library (no RefSpectra or LibInfo, or not a database) is no known score
             // type rather than an error (which would re-hang Skyline's Build Spectral Library page).

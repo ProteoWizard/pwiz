@@ -19,13 +19,13 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Drawing;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Data.Sqlite;
 using pwiz.Common.Controls;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model;
@@ -684,7 +684,7 @@ namespace pwiz.Skyline.Controls
                                             matchTypes,
                                             searchText);
             }
-            catch (SQLiteException)
+            catch (SqliteException)
             {
                 // CONSIDER: Silent failure could be confusing.  Show a message box
                 //           about failing to open the database.

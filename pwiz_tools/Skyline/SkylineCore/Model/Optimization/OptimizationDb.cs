@@ -18,12 +18,13 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Microsoft.Data.Sqlite;
 using NHibernate;
 using NHibernate.Exceptions;
+using pwiz.Common.Database;
 using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
@@ -270,7 +271,7 @@ namespace pwiz.Skyline.Model.Optimization
                 {
                     message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_created__Perhaps_you_do_not_have_sufficient_privileges_, path);
                 }
-                catch (SQLiteException)
+                catch (SqliteException)
                 {
                     message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__is_not_a_valid_optimization_library_file_, path);
                 }
@@ -307,20 +308,19 @@ namespace pwiz.Skyline.Model.Optimization
             var precursors = new Dictionary<Target, HashSet<int>>(); // PeptideModSeq -> charges
             var optimizations = new List<Tuple<DbOptimization, double>>(); // DbOptimization, product m/z
             int maxCharge = 1;
-            using (SQLiteConnection connection = new SQLiteConnection(@"Data Source = " + path))
-            using (SQLiteCommand command = new SQLiteCommand(connection))
+            using (SqliteConnection connection = SqliteOperations.OpenConnection(path))
+            using (SqliteCommand command = connection.CreateCommand())
             {
-                connection.Open();
                 command.CommandText = @"SELECT PeptideModSeq, Charge, Mz, Value, Type FROM OptimizationLibrary";
-                using (SQLiteDataReader reader = command.ExecuteReader())
+                using (SqliteDataReader reader = command.ExecuteReader())
                 {
                     while (reader.Read())
                     {
-                        var type = (OptimizationType)reader[@"Type"];
-                        var modifiedSequence = new Target(reader[@"PeptideModSeq"].ToString());
-                        var charge = (int)reader[@"Charge"];
-                        var productMz = (double)reader[@"Mz"];
-                        var value = (double)reader[@"Value"];
+                        var modifiedSequence = new Target(reader.GetString(0));
+                        var charge = reader.GetInt32(1);
+                        var productMz = reader.GetDouble(2);
+                        var value = reader.GetDouble(3);
+                        var type = (OptimizationType)reader.GetInt32(4);
                         optimizations.Add(new Tuple<DbOptimization, double>(new DbOptimization(type, modifiedSequence, Adduct.FromChargeProtonated(charge), string.Empty, Adduct.EMPTY, value), productMz));
 
                         if (!precursors.ContainsKey(modifiedSequence))

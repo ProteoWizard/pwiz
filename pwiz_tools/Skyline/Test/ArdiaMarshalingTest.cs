@@ -31,6 +31,12 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestArdiaAccountUserConfigSettings()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => EncryptedToken.FromString("ardia token value"));
+                return;
+            }
             var ardiaAccount = new ArdiaAccount("https://ardiaserver.example.com", "ardia_username", "ardia password", EncryptedToken.FromString("ardia token value"));
 
             var remoteAccountList = new RemoteAccountList().ChangeAdd(ardiaAccount);

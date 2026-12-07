@@ -66,6 +66,8 @@ namespace pwiz.Skyline
         public static bool UseOriginalURLs { get; set; }            // Set true to use original URLs for downloading tools instead of our S3 copies
         public static string ExtraRawFileSearchFolder { get; set; } // Perf test support for avoiding extra copying of large raw files
         public static List<Exception> TestExceptions { get; set; }  // To avoid showing unexpected exception UI during tests and instead log them as failures
+        public static bool NoVendorReaders { get; set; }            // Set true to avoid calling vendor readers.
+        public static bool IsPassZero { get { return NoVendorReaders; } }   // Currently the only time NoVendorReaders gets set is pass0
 
         // Command-line results import support
         public static string ReplicateCachePath { get; set; }
