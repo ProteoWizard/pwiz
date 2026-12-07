@@ -72,6 +72,9 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>The retention time of the peak's apex, or null.</summary>
         public double? PeakApexTime { get; private set; }
 
+        /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or their sum.</summary>
+        public TransitionDisplay Transitions { get; set; }
+
         /// <summary>
         /// Fills in the curves for the selected node in the replicate. A transition shows the
         /// transitions of its precursor with it picked out, a precursor its transitions, and a
@@ -119,13 +122,14 @@ namespace pwiz.Skyline.Model.Results
                 AddPeak(group.GetChromInfo(replicateIndex, fileId));
 
                 var groupPath = selection.GetPrecursorPath(group);
-                if (precursor != null)
-                    curves.AddRange(GetTransitionCurves(group, groupPath, groupInfo, tolerance, selectedTransition));
+                var transitions = Transitions.GetTransitions(Document.Settings, group);
+                if (precursor != null && Transitions != TransitionDisplay.Total)
+                    curves.AddRange(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition));
                 else
                 {
                     var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
                     var color = colors[GraphNodeStyle.GetColorIndex(peptide, group, countLabelTypes) % colors.Count];
-                    var summed = GetSummedCurve(group, groupPath, groupInfo, tolerance, color);
+                    var summed = GetSummedCurve(group, transitions, groupPath, groupInfo, tolerance, color);
                     if (summed != null)
                         curves.Add(summed);
                 }
@@ -139,12 +143,12 @@ namespace pwiz.Skyline.Model.Results
             Status = GraphStatus.Ok;
         }
 
-        private static IEnumerable<ChromatogramCurve> GetTransitionCurves(TransitionGroupDocNode group, IdentityPath groupPath,
+        private static IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition)
         {
             var colors = ColorScheme.CurrentColorScheme.TransitionColors;
             int iColor = 0;
-            foreach (var transition in group.Transitions)
+            foreach (var transition in transitions)
             {
                 var color = colors[iColor++ % colors.Count];
                 var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
@@ -157,11 +161,11 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private static ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IdentityPath groupPath,
+        private static ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, Color color)
         {
             TimeIntensities sum = null;
-            foreach (var transition in group.Transitions)
+            foreach (var transition in transitions)
             {
                 var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
                 if (timeIntensities == null)

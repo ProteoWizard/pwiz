@@ -19,8 +19,10 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -47,11 +49,11 @@ internal sealed class ChromatogramView : GraphView
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs);
 
     protected override void Offer(LiveReportState state)
     {
-        _chromatograms = new ReplicateChromatograms(state.Document);
+        _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay };
         _chromatograms.Calculate(state.Selection.FirstOrDefault(), state.ReplicateIndex);
         if (_chromatograms.ReplicateName != null)
             SetTitle(_chromatograms.ReplicateName);
@@ -137,6 +139,12 @@ internal sealed class ChromatogramView : GraphView
 
     private static AvaloniaColor ToAvalonia(System.Drawing.Color color) =>
         AvaloniaColor.FromArgb(color.A, color.R, color.G, color.B);
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        if (_chromatograms != null)
+            options.Add(TransitionsMenu(_chromatograms.Document));
+    }
 
     protected override void WriteData(TextWriter writer)
     {
