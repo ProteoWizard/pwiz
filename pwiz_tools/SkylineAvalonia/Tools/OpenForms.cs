@@ -75,6 +75,20 @@ internal sealed class OpenForms
         return dockable == null ? null : GetGraph(dockable);
     }
 
+    /// <summary>
+    /// The window, or the content of the panel, whose form has this id, or null when none has it. A
+    /// panel behind another tab is found but is not drawn, so it has no size.
+    /// </summary>
+    public Control? FindForm(string formId)
+    {
+        var window = TopLevelWindows().FirstOrDefault(w => DescribeWindow(w).Id == formId);
+        if (window != null)
+            return window;
+        var dockable = Dockables().Select(entry => entry.Dockable)
+                                  .FirstOrDefault(d => DescribeDockable(d, DOCKED).Id == formId);
+        return (dockable switch { Document document => document.Content, Tool tool => tool.Content, _ => null }) as Control;
+    }
+
     // The panels docked in the main window, then the ones auto-hidden at its edges, then the floating ones
     private IEnumerable<(IDockable Dockable, string DockState)> Dockables()
     {

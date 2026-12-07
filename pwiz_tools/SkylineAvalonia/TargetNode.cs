@@ -16,6 +16,7 @@
  * limitations under the License.
  */
 
+using System.ComponentModel;
 using System.Globalization;
 using Avalonia.Media.Imaging;
 using pwiz.Skyline.Model;
@@ -27,9 +28,10 @@ namespace pwiz.SkylineAvalonia;
 /// transition, labelled as Skyline's SequenceTree labels it. Children are made when first asked
 /// for, which is when the node is expanded, so a large document opens quickly.
 /// </summary>
-internal sealed class TargetNode
+internal sealed class TargetNode : INotifyPropertyChanged
 {
     private IReadOnlyList<TargetNode>? _children;
+    private bool _isExpanded;
 
     private TargetNode(IdentityPath parentPath, DocNode docNode, string text, Bitmap? icon)
     {
@@ -46,6 +48,36 @@ internal sealed class TargetNode
     public Bitmap? Icon { get; }
 
     public IReadOnlyList<TargetNode> Children => _children ??= CreateChildren();
+
+    /// <summary>
+    /// Whether the node shows its children. The node keeps it, not its row in the tree, since the
+    /// tree makes rows only for the nodes in view and reuses them as it scrolls.
+    /// </summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (value == _isExpanded)
+                return;
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsExpanded)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Expands the node and every node under it, or collapses those that were made.</summary>
+    public void SetExpandedAll(bool expanded)
+    {
+        var children = expanded ? Children : _children;
+        if (children != null)
+        {
+            foreach (var child in children)
+                child.SetExpandedAll(expanded);
+        }
+        IsExpanded = expanded && children is { Count: > 0 };
+    }
 
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
     {

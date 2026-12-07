@@ -21,6 +21,10 @@
 // IJsonToolService and its models predate nullable annotations
 #nullable disable
 
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
@@ -46,6 +50,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     // How long to give the UI thread to answer. One that is free does it at once.
     private const int UI_THREAD_TIMEOUT_MILLIS = 2000;
     private const string GRAPH_FILE_PREFIX = @"skyline-graph";
+    private const string FORM_FILE_PREFIX = @"skyline-form";
     private const string EXT_PNG = @".png";
     private const string MIME_TYPE_PNG = @"image/png";
 
@@ -207,6 +212,57 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         };
     }
 
+    /// <summary>Writes the window or panel as a PNG to a file and returns its path.</summary>
+    public string GetFormImage(string formId, string filePath = null)
+    {
+        var bytes = OnUiThread(() => GetFormPng(formId));
+        filePath ??= GetMcpTmpFilePath(FORM_FILE_PREFIX, FormTitle(formId), EXT_PNG);
+        WriteFile(filePath, path => File.WriteAllBytes(path, bytes));
+        return filePath.ToForwardSlashPath();
+    }
+
+    /// <summary>
+    /// The window or panel as PNG bytes, drawn from Skyline's own controls rather than copied from the
+    /// screen, so nothing covering it shows and no other application is captured.
+    /// </summary>
+    public ImageBytesMetadata GetFormImageBytes(string formId)
+    {
+        return new ImageBytesMetadata
+        {
+            Data = OnUiThread(() => GetFormPng(formId)),
+            FilePath = GetMcpTmpFilePath(FORM_FILE_PREFIX, FormTitle(formId), EXT_PNG).ToForwardSlashPath(),
+            MimeType = MIME_TYPE_PNG,
+        };
+    }
+
+    // UI thread only
+    private byte[] GetFormPng(string formId)
+    {
+        var form = new OpenForms(_mainWindow).FindForm(formId)
+                   ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
+        var size = form.Bounds.Size;
+        if (!form.IsEffectivelyVisible || size.Width < 1 || size.Height < 1)
+            throw new ArgumentException(@"The form " + formId + @" is not shown, as when it is behind another tab. Show it first.");
+        double scale = TopLevel.GetTopLevel(form)?.RenderScaling ?? 1;
+        var pixelSize = new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
+        using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * scale, 96 * scale));
+        // Subpixel text needs an opaque background, which a bitmap of one panel lacks, so it is drawn
+        // unsmoothed unless the panel asks for plain smoothing while it is drawn
+        var textRenderingMode = TextOptions.GetTextRenderingMode(form);
+        TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
+        try
+        {
+            bitmap.Render(form);
+        }
+        finally
+        {
+            TextOptions.SetTextRenderingMode(form, textRenderingMode);
+        }
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
     private byte[] GetGraphPng(string formId)
     {
         return OnUiThread(() => FindDrawnGraph(formId).GetImageBytes()!);
@@ -365,8 +421,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));
     public ActionResult SendKeyStroke(string formId, string controlId, string keyStroke) => throw NotSupported(nameof(SendKeyStroke));
-    public string GetFormImage(string formId, string filePath = null) => throw NotSupported(nameof(GetFormImage));
-    public ImageBytesMetadata GetFormImageBytes(string formId) => throw NotSupported(nameof(GetFormImageBytes));
     public TutorialListItem[] GetAvailableTutorials() => throw NotSupported(nameof(GetAvailableTutorials));
     public TutorialMetadata GetTutorial(string name, string language = "en", string filePath = null) => throw NotSupported(nameof(GetTutorial));
     public TutorialImageMetadata GetTutorialImage(string name, string imageFilename, string language = "en", string filePath = null) => throw NotSupported(nameof(GetTutorialImage));

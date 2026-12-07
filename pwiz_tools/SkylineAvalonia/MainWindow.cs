@@ -21,10 +21,12 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia;
 using Dock.Model.Avalonia.Controls;
@@ -82,6 +84,12 @@ internal sealed class MainWindow : Window
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SkylineAvalonia/Resources/Skyline_Release.ico")));
 
         _tree.ItemTemplate = new FuncTreeDataTemplate<TargetNode>(CreateNodeView, node => node.Children);
+        // A document of thousands of proteins would otherwise make a row for each, which takes seconds
+        _tree.ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel());
+        _tree.Styles.Add(new Style(x => x.OfType<TreeViewItem>())
+        {
+            Setters = { new Setter(TreeViewItem.IsExpandedProperty, new Binding(nameof(TargetNode.IsExpanded)) { Mode = BindingMode.TwoWay }) },
+        });
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedItem as TargetNode);
@@ -192,7 +200,7 @@ internal sealed class MainWindow : Window
     /// <summary>Selects these nodes of the Targets tree, the first as the one the properties show. UI thread only.</summary>
     public void Select(IReadOnlyList<IdentityPath> paths)
     {
-        var nodes = paths.Select(FindNode).OfType<TargetNode>().ToList();
+        var nodes = paths.Select(RevealNode).OfType<TargetNode>().ToList();
         _tree.SelectedItems.Clear();
         foreach (var node in nodes)
             _tree.SelectedItems.Add(node);
@@ -208,14 +216,17 @@ internal sealed class MainWindow : Window
         _replicates.SelectedIndex = index;
     }
 
-    // The node of the tree at this path, creating the nodes on the way down as the tree would
-    private TargetNode? FindNode(IdentityPath path)
+    // The node of the tree at this path, creating the nodes on the way down as the tree would, and
+    // expanding those above it so it shows, as Skyline does when something selects a node
+    private TargetNode? RevealNode(IdentityPath path)
     {
         IReadOnlyList<TargetNode>? level = _tree.ItemsSource as IReadOnlyList<TargetNode>;
         TargetNode? node = null;
         for (int depth = 0; depth < path.Length && level != null; depth++)
         {
             var pathTo = path.GetPathTo(depth);
+            if (node != null)
+                node.IsExpanded = true;
             node = level.FirstOrDefault(n => Equals(n.Path, pathTo));
             if (node == null)
                 return null;
@@ -223,6 +234,7 @@ internal sealed class MainWindow : Window
         }
         return node;
     }
+
     private Menu CreateMenu()
     {
         var open = new MenuItem { Header = "_Open...", InputGesture = new KeyGesture(Key.O, KeyModifiers.Control) };
@@ -458,13 +470,10 @@ internal sealed class MainWindow : Window
 
     private void SetExpanded(bool expanded)
     {
-        foreach (var item in _tree.GetRealizedContainers().OfType<TreeViewItem>())
-        {
-            if (expanded)
-                _tree.ExpandSubTree(item);
-            else
-                item.IsExpanded = false;
-        }
+        if (_tree.ItemsSource is not IReadOnlyList<TargetNode> nodes)
+            return;
+        foreach (var node in nodes)
+            node.SetExpandedAll(expanded);
     }
 
     private async Task OpenWithDialogAsync()
