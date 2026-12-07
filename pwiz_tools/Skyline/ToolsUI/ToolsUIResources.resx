@@ -432,4 +432,7 @@ To enable, install the following items:
   <data name="ToolOptionsUI_ImportSettings_No_other_installed_Skyline_with_saved_settings_was_found_" xml:space="preserve">
     <value>No other installed Skyline with saved settings was found.</value>
   </data>
+  <data name="JsonToolServer_ShowFullScan_The_Full_Scan_graph_is_still_loading_the_scan_at__0__minutes_after__1__seconds_" xml:space="preserve">
+    <value>The Full-Scan graph is still loading the scan at {0} minutes after {1} seconds.</value>
+  </data>
 </root>

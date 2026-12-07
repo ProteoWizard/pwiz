@@ -76,7 +76,7 @@ namespace pwiz.Skyline.ToolsUI
         /// a managed form can be resized through the connector; see <see cref="StandaloneForm"/>.</summary>
         public virtual WindowSize ResizeWindow(int width, int height)
         {
-            throw new InvalidOperationException(LlmInstruction.Format(
+            throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                 @"The window '{0}' cannot be resized through the connector.", FormId));
         }
 

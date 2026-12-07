@@ -117,13 +117,13 @@ namespace pwiz.Skyline.ToolsUI
         /// itself, so they fail with a clear message instead of a NullReferenceException.</summary>
         public static SkylineWindow RequireMainWindow()
         {
-            return Program.MainWindow ?? throw new InvalidOperationException(LlmInstruction.Format(
+            return Program.MainWindow ?? throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                 @"This requires the main Skyline window, which is not available while the start page is showing."));
         }
 
         public static FormEx RequireMainOrStart()
         {
-            return (FormEx) Program.MainWindow ?? Program.StartWindow ?? throw new InvalidOperationException(LlmInstruction.Format(
+            return (FormEx) Program.MainWindow ?? Program.StartWindow ?? throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                 @"Neither the main Skyline window nor the Start Page are showing"));
         }
 
@@ -355,7 +355,7 @@ namespace pwiz.Skyline.ToolsUI
 
         private static Exception NoSuchElement(string elementLocator)
         {
-            return new ArgumentException(LlmInstruction.Format(
+            return new JsonToolException(LlmInstruction.Format(
                 @"No element in the document matches '{0}'. A modified peptide's locator includes its modifications (e.g. C[+57.021464]): take locators from skyline_get_selection or a report's Locator columns.",
                 elementLocator));
         }
@@ -366,11 +366,11 @@ namespace pwiz.Skyline.ToolsUI
             {
                 var document = Program.MainWindow.DocumentUI;
                 if (!document.Settings.HasResults)
-                    throw new InvalidOperationException(@"Document has no results");
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, new LlmInstruction(@"Document has no results"));
                 var chromatograms = document.Settings.MeasuredResults.Chromatograms;
                 int index = chromatograms.IndexOf(c => c.Name == replicateName);
                 if (index < 0)
-                    throw new ArgumentException(@"Replicate not found: " + replicateName);
+                    throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Replicate not found:", replicateName));
                 Program.MainWindow.SelectedResultsIndex = index;
             });
         }
@@ -394,7 +394,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 var skylineWindow = RequireMainWindow();
                 if (!skylineWindow.DocumentUI.Settings.HasResults)
-                    throw new InvalidOperationException(@"Document has no results");
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, new LlmInstruction(@"Document has no results"));
                 skylineWindow.ShowGraphChrom(skylineWindow.SelectedGraphChromName, true);
             });
         }
@@ -419,7 +419,7 @@ namespace pwiz.Skyline.ToolsUI
             var graphChrom = skylineWindow.GetGraphChrom(replicateName);
             if (graphChrom == null || !graphChrom.ShowFullScan(retentionTime, transitionId))
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"No chromatogram in replicate '{0}' can show a full scan at retention time {1}{2}. The time may be outside the chromatogram, the transition may not be displayed, a protein or several peptides may be selected, or the replicate may have no full-scan chromatograms (PRM, DDA, DIA or MS1 filtering). Select one precursor or peptide with skyline_set_selection and read its chromatogram with skyline_get_graph_data.",
                     replicateName, retentionTime, transitionLocator != null ? @" for " + transitionLocator : string.Empty));
             }
@@ -447,7 +447,7 @@ namespace pwiz.Skyline.ToolsUI
         private static TransitionRef ParseTransitionRef(string transitionLocator)
         {
             return ElementRefs.FromObjectReference(ElementLocator.Parse(transitionLocator)) as TransitionRef
-                   ?? throw new ArgumentException(LlmInstruction.Format(
+                   ?? throw new JsonToolException(LlmInstruction.Format(
                        @"'{0}' is not a transition locator. Take one from a report's TransitionLocator column or from skyline_get_selection with a transition selected.",
                        transitionLocator));
         }
@@ -485,7 +485,7 @@ namespace pwiz.Skyline.ToolsUI
                 BindingFlags.Instance | BindingFlags.NonPublic);
             var builder = field?.GetValue(zedGraph) as ZedGraphControl.ContextMenuBuilderEventHandler;
             if (builder == null)
-                throw new ArgumentException(new LlmInstruction(@"This graph has no context menu."));
+                throw new JsonToolException(new LlmInstruction(@"This graph has no context menu."));
             var centerPoint = new System.Drawing.Point(zedGraph.Width / 2, zedGraph.Height / 2);
             // menuStrip is the control's reused ContextMenuStrip, so it may still hold items from a previous
             // populate or a prior real right-click; empty it first (as ZedGraph's own contextMenuStrip1_Opening
@@ -513,7 +513,7 @@ namespace pwiz.Skyline.ToolsUI
         internal static UiElement RequireAction(UiElement element, UiAction action)
         {
             if (!action.AppliesTo(element))
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"The control '{0}' does not support the action '{1}'. It supports: {2}.",
                     element.Label ?? element.Name, action.SnakeCaseName,
                     string.Join(@", ", element.SupportedActions.Select(a => a.SnakeCaseName))));
@@ -528,14 +528,14 @@ namespace pwiz.Skyline.ToolsUI
         internal static UiElement ResolvePath(UiElementPath path, UiElement root)
         {
             if (path == null)
-                throw new ArgumentException(new LlmInstruction(@"A path is required."));
+                throw new JsonToolException(new LlmInstruction(@"A path is required."));
 
             UiElement element;
             if (path.Parent == null)
             {
                 // The root segment names a form (the caller resolved it), so its Type must be "Form" or unset.
                 if (!string.IsNullOrEmpty(path.Type) && !string.Equals(path.Type, @"Form", StringComparison.OrdinalIgnoreCase))
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"The root of a path must be a form (Type 'Form' or unset), not '{0}'.", path.Type));
                 element = root;
             }
@@ -729,7 +729,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (formId == null || formId.IndexOf(':') < 0)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Invalid form ID format: {0}. Expected 'TypeName:Title'. Use skyline_get_open_forms to get valid IDs.",
                     formId ?? string.Empty));
             }
@@ -842,7 +842,7 @@ namespace pwiz.Skyline.ToolsUI
                 return window;
             }
 
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"Form not found: {0}. Use skyline_get_open_forms to see available forms.",
                 formId));
         }

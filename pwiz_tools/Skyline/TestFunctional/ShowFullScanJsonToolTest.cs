@@ -90,17 +90,19 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(transitionLocator, server.GetSelection().Locators.Single());
 
             // Errors: a time outside the chromatogram, a locator that is not a transition, an unknown replicate
-            AssertEx.ThrowsException<ArgumentException>(() => server.ShowFullScan(1000));
-            AssertEx.ThrowsException<ArgumentException>(() => server.ShowFullScan(APEX_TIME, null, precursorLocator));
-            AssertEx.ThrowsException<ArgumentException>(() => server.ShowFullScan(APEX_TIME, @"NoSuchReplicate"));
+            AssertEx.ThrowsException<JsonToolException>(() => server.ShowFullScan(1000));
+            AssertEx.ThrowsException<JsonToolException>(() => server.ShowFullScan(APEX_TIME, null, precursorLocator));
+            AssertEx.ThrowsException<JsonToolException>(() => server.ShowFullScan(APEX_TIME, @"NoSuchReplicate"));
         }
 
         private void ShowFullScan(JsonToolServer server, double retentionTime, string transitionLocator)
         {
             var result = server.ShowFullScan(retentionTime, null, transitionLocator);
             AssertEx.IsTrue(result.Completed, @"ShowFullScan should complete: " + result.Message);
-            // The completed call describes what the graph shows, so the caller needs no image
-            Assert.IsFalse(string.IsNullOrEmpty(result.Message));
+            // Loaded within the wait, so nothing for a person to be told; the LLM gets what the graph shows, so it
+            // needs no image
+            Assert.IsNull(result.Message);
+            Assert.IsFalse(string.IsNullOrEmpty(result.Instruction));
         }
 
         /// <summary>

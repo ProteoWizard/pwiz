@@ -27,6 +27,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.ToolsUI;
 using pwiz.SkylineTestUtil;
 using SkylineTool;
 
@@ -119,7 +120,7 @@ namespace pwiz.SkylineTestFunctional
                 McpConnector.RunCommand(new[] { importArg });
                 Assert.Fail(@"RunCommand should be refused while a command is already running.");
             }
-            catch (InvalidOperationException)
+            catch (JsonToolException)
             {
                 // Expected: the running command's LongWaitDlg blocks the main window, so the command is refused.
             }

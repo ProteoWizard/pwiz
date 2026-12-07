@@ -191,7 +191,7 @@ namespace pwiz.Skyline.ToolsUI
                             // Thread ID zero means hwnd already destroyed
                             if (windowThreadId != 0 && windowThreadId != Kernel32.GetCurrentThreadId())
                             {
-                                throw new InvalidOperationException(new LlmInstruction(string.Format(@"Native window {0} is on the wrong thread", hwnd)));
+                                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, new LlmInstruction(string.Format(@"Native window {0} is on the wrong thread", hwnd)));
                             }
                         }
                         action?.Invoke();
@@ -275,7 +275,7 @@ namespace pwiz.Skyline.ToolsUI
                             if (openModals.Any(m => m.IsProgressing))
                                 noProgress = 0;
                             else if (++noProgress >= NO_PROGRESS_LIMIT)
-                                throw new InvalidOperationException(new LlmInstruction(GestureTimeoutMessage));
+                                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, new LlmInstruction(GestureTimeoutMessage));
                         }
                     }
                     if (done)
@@ -376,7 +376,7 @@ namespace pwiz.Skyline.ToolsUI
                 if (!string.IsNullOrEmpty(actionResult.Message))
                     throw new InvalidOperationException(actionResult.Message);
 
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"The operation did not complete because this dialog is open: {0}",
                     string.IsNullOrEmpty(actionResult.FormId) ? @"(unidentified window)" : actionResult.FormId));
             }

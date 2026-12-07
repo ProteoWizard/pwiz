@@ -209,7 +209,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 var typed = _toElement(element);
                 if (typed == null)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"The action '{0}' does not apply to this control.", SnakeCaseName));
                 return _invoke(typed, ToArgument(argument));
             }
@@ -228,10 +228,10 @@ namespace pwiz.Skyline.ToolsUI
                     case null when typeof(TArg) == typeof(object):
                         return default;
                     case null:
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"The action '{0}' needs a value: {1}.", SnakeCaseName, DescribeType(typeof(TArg))));
                     default:
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"The action '{0}' takes {1}, but was given {2}.",
                             SnakeCaseName, DescribeType(typeof(TArg)), DescribeType(argument.GetType())));
                 }
@@ -266,7 +266,7 @@ namespace pwiz.Skyline.ToolsUI
             public override TResult CallNow(UiElement element)
             {
                 if (!(element is TElement typed))
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"The action '{0}' does not apply to this control.", SnakeCaseName));
                 return _read(typed);
             }

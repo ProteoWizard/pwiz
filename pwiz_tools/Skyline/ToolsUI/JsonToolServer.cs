@@ -114,12 +114,41 @@ namespace pwiz.Skyline.ToolsUI
             public int Code { get; set; }
             [JsonProperty(nameof(JSON_RPC.message))]
             public string Message { get; set; }
+            [JsonProperty(nameof(JSON_RPC.data), NullValueHandling = NullValueHandling.Ignore)]
+            public JsonRpcErrorData Data { get; set; }
         }
 
-        private class JsonRpcException : Exception
+        private class JsonRpcErrorData
         {
-            public int Code { get; }
-            public JsonRpcException(int code, string message) : base(message) { Code = code; }
+            [JsonProperty(nameof(JSON_RPC.instruction), NullValueHandling = NullValueHandling.Ignore)]
+            public string Instruction { get; set; }
+            [JsonProperty(nameof(JSON_RPC.exception))]
+            public JsonRpcExceptionData Exception { get; set; }
+        }
+
+        /// <summary>
+        /// An exception and its inner exceptions, so the caller sees what went wrong inside Skyline. The exception
+        /// itself cannot cross the pipe: the caller may run on another runtime without Skyline's types.
+        /// </summary>
+        private class JsonRpcExceptionData
+        {
+            public JsonRpcExceptionData(Exception ex)
+            {
+                Type = ex.GetType().FullName;
+                Message = ex.Message;
+                StackTrace = ex.StackTrace;
+                if (ex.InnerException != null)
+                    Inner = new JsonRpcExceptionData(ex.InnerException);
+            }
+
+            [JsonProperty(nameof(JSON_RPC.type))]
+            public string Type { get; }
+            [JsonProperty(nameof(JSON_RPC.message))]
+            public string Message { get; }
+            [JsonProperty(nameof(JSON_RPC.stack_trace), NullValueHandling = NullValueHandling.Ignore)]
+            public string StackTrace { get; }
+            [JsonProperty(nameof(JSON_RPC.inner), NullValueHandling = NullValueHandling.Ignore)]
+            public JsonRpcExceptionData Inner { get; }
         }
 
         private readonly string _pipeName;
@@ -152,6 +181,21 @@ namespace pwiz.Skyline.ToolsUI
         /// deeper takes the token as a parameter.</para></summary>
         private static CancellationToken RequestCancellation =>
             _requestCancellation.Value?.Token ?? CancellationToken.None;
+
+        // ===== Connection options =====
+
+        // The options the client on THIS THREAD's connection set (SetConnectionOptions). Thread-local because each
+        // connection is served on its own thread, start to finish, so this lives exactly as long as the connection.
+        private static readonly ThreadLocal<ConnectionOptions> _connectionOptions = new ThreadLocal<ConnectionOptions>();
+
+        /// <summary>The longest a verb may wait for work it started: the connection's MaxWaitSeconds, or the verb's
+        /// own default. PRIVATE for the same reason as <see cref="RequestCancellation"/>: called anywhere but the
+        /// request's own thread, it silently answers the default.</summary>
+        private static int GetMaxWaitMillis(int defaultMillis)
+        {
+            var maxWaitSeconds = _connectionOptions.Value?.MaxWaitSeconds;
+            return maxWaitSeconds.HasValue ? maxWaitSeconds.Value * 1000 : defaultMillis;
+        }
 
         // How often the watchdog peeks the pipe while a request is in flight: free enough to run continuously, quick
         // enough that a client which gave up does not wait noticeably for the server to notice it is gone.
@@ -313,7 +357,8 @@ namespace pwiz.Skyline.ToolsUI
                     try
                     {
                         var requestBytes = ReadAllBytes(pipe);
-                        if (requestBytes.Length == 0)
+                        // A client may keep its connection open between calls, so the server can stop while it waits.
+                        if (requestBytes.Length == 0 || _stopping)
                             break;
 
                         var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
@@ -409,10 +454,9 @@ namespace pwiz.Skyline.ToolsUI
                 var request = JsonConvert.DeserializeObject<JsonRpcRequest>(json);
                 if (request?.Method == null)
                 {
-                    return SerializeError(
-                        new JsonRpcException(JsonToolConstants.ERROR_INVALID_REQUEST,
-                            @"Invalid JSON-RPC request: missing method"),
-                        id, JsonToolConstants.ERROR_INVALID_REQUEST);
+                    var invalidRequest = new JsonToolException(JsonToolConstants.ERROR_INVALID_REQUEST,
+                        new LlmInstruction(@"Invalid JSON-RPC request: missing method"));
+                    return SerializeError(invalidRequest, id, invalidRequest.Code);
                 }
                 id = request.Id;
                 JToken[] args = request.Params ?? Array.Empty<JToken>();
@@ -456,7 +500,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (!_methods.TryGetValue(method, out var methodInfo))
             {
-                throw new JsonRpcException(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
+                throw new JsonToolException(JsonToolConstants.ERROR_METHOD_NOT_FOUND,
                     LlmInstruction.SpaceSeparate(@"Unknown method:", method));
             }
 
@@ -464,8 +508,7 @@ namespace pwiz.Skyline.ToolsUI
             int requiredCount = parameters.Count(p => !p.HasDefaultValue);
             if (args.Length < requiredCount)
             {
-                throw new JsonRpcException(JsonToolConstants.ERROR_INVALID_PARAMS,
-                    LlmInstruction.Format(@"{0} requires at least {1} argument(s)",
+                throw new JsonToolException(LlmInstruction.Format(@"{0} requires at least {1} argument(s)",
                         method, requiredCount.ToString()));
             }
 
@@ -526,6 +569,13 @@ namespace pwiz.Skyline.ToolsUI
             if (measuredResults == null)
                 return Array.Empty<string>();
             return measuredResults.Chromatograms.Select(c => c.Name).ToArray();
+        }
+
+        public void SetConnectionOptions(ConnectionOptions options)
+        {
+            if (options?.MaxWaitSeconds < 0)
+                throw new JsonToolException(new LlmInstruction(@"MaxWaitSeconds must be >= 0."));
+            _connectionOptions.Value = options;
         }
 
         public string GetProcessId()
@@ -591,7 +641,7 @@ namespace pwiz.Skyline.ToolsUI
             if (!Enum.TryParse(mode, true, out SrmDocument.DOCUMENT_TYPE docType) ||
                 docType == SrmDocument.DOCUMENT_TYPE.none)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Invalid UI mode '{0}'. Must be 'proteomic', 'small_molecules', or 'mixed'.", mode));
             }
 
@@ -599,7 +649,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (ActiveModeUiForm == null)
                 {
-                    throw new InvalidOperationException(new LlmInstruction(@"No window found"));
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, new LlmInstruction(@"No window found"));
                 }
 
                 ActiveModeUiForm.SetUIMode(docType);
@@ -676,10 +726,10 @@ namespace pwiz.Skyline.ToolsUI
 
             var prop = typeof(Settings).GetProperty(propName);
             if (prop == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
             var value = prop.GetValue(Settings.Default);
             if (value == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
             var names = new List<string>();
             foreach (var item in (IEnumerable)value)
             {
@@ -762,7 +812,7 @@ namespace pwiz.Skyline.ToolsUI
                     targetDepth = 4;
                     break;
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Invalid level '{0}'. Use: group, molecule, precursor, transition.", level));
             }
 
@@ -779,13 +829,13 @@ namespace pwiz.Skyline.ToolsUI
                 var elementRef = ElementRefs.FromObjectReference(ElementLocator.Parse(rootLocator));
                 if (!(elementRef is NodeRef nodeRef))
                 {
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"The rootLocator must refer to a document node."));
                 }
                 rootPath = nodeRef.ToIdentityPath(document);
                 if (rootPath == null)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Element not found: {0}", rootLocator));
                 }
                 rootDepth = rootPath.Length;
@@ -793,7 +843,7 @@ namespace pwiz.Skyline.ToolsUI
 
             if (targetDepth <= rootDepth)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Level '{0}' must be deeper than the root element.", level));
             }
 
@@ -850,7 +900,7 @@ namespace pwiz.Skyline.ToolsUI
 
             if (string.IsNullOrEmpty(viewSpec.Name) || viewSpec.Name == JsonToolConstants.DEFAULT_REPORT_NAME)
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The 'name' field is required when adding a report."));
             }
 
@@ -958,7 +1008,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (!(standaloneWindow is TForm form))
                 {
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         $@"{formId} is a {standaloneWindow.GetType().Name} but needs to be a {typeof(TForm).Name}"));
                 }
 
@@ -1009,8 +1059,8 @@ namespace pwiz.Skyline.ToolsUI
         public object PerformAction(UiElementPath path, string action, object value)
         {
             if (path == null)
-                throw new ArgumentException(new LlmInstruction(@"A path is required."));
-            var uiAction = UiActions.ByName(action) ?? throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(new LlmInstruction(@"A path is required."));
+            var uiAction = UiActions.ByName(action) ?? throw new JsonToolException(LlmInstruction.Format(
                 @"Unsupported action '{0}'. Use get_actions to list the actions a control supports.", action));
             // The path's root names a form; resolve it (managed or native) and let it perform the action in its own
             // thread context (a managed form on the UI thread inside the dialog-watch; a native dialog on this calling
@@ -1045,7 +1095,7 @@ namespace pwiz.Skyline.ToolsUI
                 var menuStrip = element.MainToolStrip;
                 if (menuStrip == null)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"'{0}' has no menu to click an item on.", element.Label ?? element.ElementType.Name));
                 }
                 menuStrip.ClickMenuItemNow(menuPath);
@@ -1178,29 +1228,43 @@ namespace pwiz.Skyline.ToolsUI
                 JsonUiService.ShowFullScan(mainWindow.SkylineWindow, retentionTime, transitionLocator));
             if (!result.Completed)
                 return result;
-            result.Message = WaitForFullScan()
-                ? JsonUiService.InvokeOnUiThread(() => JsonUiService.DescribeFullScan(Program.MainWindow))
-                : LlmInstruction.Format(
+            int maxWaitMillis = GetMaxWaitMillis(FULL_SCAN_WAIT_DEFAULT_MILLIS);
+            if (WaitForFullScan(maxWaitMillis))
+            {
+                result.Instruction = JsonUiService.InvokeOnUiThread(() => JsonUiService.DescribeFullScan(Program.MainWindow));
+            }
+            else
+            {
+                int waitedSeconds = maxWaitMillis / 1000;
+                result.Message = string.Format(
+                    ToolsUIResources.JsonToolServer_ShowFullScan_The_Full_Scan_graph_is_still_loading_the_scan_at__0__minutes_after__1__seconds_,
+                    retentionTime, waitedSeconds);
+                result.Instruction = LlmInstruction.Format(
                     @"The Full-Scan graph was sent to the scan at {0} minutes and is still loading it after {1} seconds. Skyline finishes on its own, so carry on: read the graph with skyline_get_form_image or skyline_get_graph_image on 'GraphFullScan:Full Scan' in a few seconds, and again if it still shows 'Loading...'.",
-                    retentionTime, FULL_SCAN_WAIT_MAX_MILLIS / 1000);
+                    retentionTime, waitedSeconds);
+            }
             return result;
         }
 
-        // Short, and well inside the MCP call timeout: an LLM blocked on the UI cannot tell its user what is going on,
-        // so a slow load returns "issued, still loading" for the LLM to poll rather than holding the call.
-        private const int FULL_SCAN_WAIT_MAX_MILLIS = 10000;
+        // Long, for a caller that wants the scan showing when the call returns. A caller that polls instead, like the
+        // AI Connector, asks for a short wait with ConnectionOptions.MaxWaitSeconds.
+        private const int FULL_SCAN_WAIT_DEFAULT_MILLIS = 120000;
 
         // The click loads the spectrum in the background (seconds for ion mobility data), and only then does the
         // chromatogram draw the selection circle, so a graph read at once shows "Loading..." and no circle. Waits
         // for both, as a test's CheckFullScanSelection does, and returns false when the spectrum has not loaded in time.
-        private static bool WaitForFullScan()
+        private static bool WaitForFullScan(int maxWaitMillis)
         {
             var mainWindow = Program.MainWindow;
             if (mainWindow == null)
                 return false;
             bool IsLoaded() => mainWindow.Invoke((Func<bool>) (() => mainWindow.GraphFullScan?.IsLoaded ?? false));
-            for (int waited = 0; waited < FULL_SCAN_WAIT_MAX_MILLIS && !IsLoaded(); waited += GRAPH_POLL_MILLIS)
+            var cancellationToken = RequestCancellation; // a caller that hung up stops the wait
+            for (int waited = 0; waited < maxWaitMillis && !cancellationToken.IsCancellationRequested && !IsLoaded();
+                 waited += GRAPH_POLL_MILLIS)
+            {
                 Thread.Sleep(GRAPH_POLL_MILLIS);
+            }
             if (!IsLoaded())
                 return false;
             WaitForGraphs();
@@ -1297,10 +1361,10 @@ namespace pwiz.Skyline.ToolsUI
 
             var prop = typeof(Settings).GetProperty(propName);
             if (prop == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
             var value = prop.GetValue(Settings.Default);
             if (value == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
             foreach (var item in (IEnumerable)value)
             {
                 var keyContainer = item as IKeyContainer<string>;
@@ -1308,7 +1372,7 @@ namespace pwiz.Skyline.ToolsUI
                     continue;
                 return SerializeSettingsItem(item);
             }
-            throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Item not found:", itemName));
+            throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Item not found:", itemName));
         }
 
         public void AddSettingsListItem(string listType, string itemXml, bool overwrite = false)
@@ -1316,20 +1380,20 @@ namespace pwiz.Skyline.ToolsUI
             string propName = ResolveLlmListType(listType);
             if (propName == nameof(PersistedViews))
             {
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(
                     @"Use skyline_add_report to add reports, not AddSettingsListItem."));
             }
 
             var prop = typeof(Settings).GetProperty(propName);
             if (prop == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
             var value = prop.GetValue(Settings.Default);
             if (value == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Settings list is null:", listType));
 
             Type itemType = GetSettingsListItemType(prop.PropertyType);
             if (itemType == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Cannot determine item type for:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Cannot determine item type for:", listType));
 
             object item = DeserializeSettingsItem(itemType, itemXml);
 
@@ -1348,7 +1412,7 @@ namespace pwiz.Skyline.ToolsUI
 
             if (exists && !overwrite)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Item {0} already exists in {1}. Set overwrite to true to replace it.",
                     itemName.SingleQuote(), listType));
             }
@@ -1356,7 +1420,7 @@ namespace pwiz.Skyline.ToolsUI
             // MappedList.InsertItem handles upsert (removes existing key before inserting)
             var addMethod = value.GetType().GetMethod(@"Add", new[] { itemType });
             if (addMethod == null)
-                throw new InvalidOperationException(LlmInstruction.SpaceSeparate(@"No Add method found on:", value.GetType().Name));
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.SpaceSeparate(@"No Add method found on:", value.GetType().Name));
             addMethod.Invoke(value, new[] { item });
         }
 
@@ -1377,7 +1441,7 @@ namespace pwiz.Skyline.ToolsUI
 
             if (selector.SingleSelect && itemNames.Length != 1)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"{0} requires exactly one item.", listType));
             }
 
@@ -1395,7 +1459,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 catch (SettingsListItemNotFoundException ex)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Item {0} not found in {1}. Use skyline_add_settings_list_item to add it first.",
                         ex.ItemKey.SingleQuote(), listType));
                 }
@@ -1407,11 +1471,11 @@ namespace pwiz.Skyline.ToolsUI
             string propName = ResolveLlmListType(listType);
             var prop = typeof(Settings).GetProperty(propName);
             if (prop == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Unknown settings list type:", listType));
             var value = prop.GetValue(Settings.Default);
             if (value is ISettingsListDocumentSelection selector)
                 return selector;
-            throw new ArgumentException(LlmInstruction.SpaceSeparate(
+            throw new JsonToolException(LlmInstruction.SpaceSeparate(
                 @"Selection is not supported for settings list:", listType + @".",
                 @"Use skyline_get_document_settings to see the current document configuration."));
         }
@@ -1458,7 +1522,7 @@ namespace pwiz.Skyline.ToolsUI
             using (var saver = new FileSaver(filePath, true))
             {
                 if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
                 IProgressStatus status = new ProgressStatus(string.Empty);
                 rowFactories.ExportReport(saver.Stream, viewName, exporter,
                     Program.MainWindow, ref status);
@@ -1487,7 +1551,7 @@ namespace pwiz.Skyline.ToolsUI
             using (var saver = new FileSaver(filePath, true))
             {
                 if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
                 IProgressStatus status = new ProgressStatus(string.Empty);
                 rowFactories.ExportReport(saver.Stream, viewSpec, layout, exporter,
                     Program.MainWindow, ref status);
@@ -1568,13 +1632,13 @@ namespace pwiz.Skyline.ToolsUI
             var reports = ReportSharing.DeserializeReportList(reader);
             if (reports.Count != 1)
             {
-                throw new ArgumentException(new LlmInstruction(string.Format(
+                throw new JsonToolException(new LlmInstruction(string.Format(
                     @"The 'report_xml' field must hold exactly one report, but it has {0}.", reports.Count)));
             }
             var viewSpecLayout = reports[0].ViewSpecLayout;
             if (viewSpecLayout == null)
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The 'report_xml' field uses the old report format. Use the <views> format of a .skyr file."));
             }
             var viewSpec = viewSpecLayout.ViewSpec;
@@ -1595,7 +1659,7 @@ namespace pwiz.Skyline.ToolsUI
                 string columnName = item.Column;
                 if (string.IsNullOrWhiteSpace(columnName))
                 {
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"Each sort item must have a 'column' field."));
                 }
 
@@ -1615,7 +1679,7 @@ namespace pwiz.Skyline.ToolsUI
             if (string.Equals(direction, JsonToolConstants.SORT_DESC, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(direction, @"descending", StringComparison.OrdinalIgnoreCase))
                 return ListSortDirection.Descending;
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"Invalid sort direction {0}. Use 'asc' or 'desc'.",
                     direction.SingleQuote()));
         }
@@ -1699,12 +1763,12 @@ namespace pwiz.Skyline.ToolsUI
         private static void ValidateWindow(int offset, int count)
         {
             if (offset < 0)
-                throw new ArgumentException(new LlmInstruction(@"offset must be >= 0."));
+                throw new JsonToolException(new LlmInstruction(@"offset must be >= 0."));
             if (count < 0)
-                throw new ArgumentException(new LlmInstruction(@"count must be >= 0. Use count = 0 for shape-only introspection."));
+                throw new JsonToolException(new LlmInstruction(@"count must be >= 0. Use count = 0 for shape-only introspection."));
             if (count > MaxRowCount)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"count {0} exceeds the per-request maximum of {1}. Paginate with offset/count.",
                     count.ToString(), MaxRowCount.ToString()));
             }
@@ -1718,7 +1782,7 @@ namespace pwiz.Skyline.ToolsUI
             // reference any column in the data model, not just selected ones.
             if (string.IsNullOrEmpty(viewSpec.RowSource))
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"Cannot apply additional filters to a report without a row source."));
             }
 
@@ -1726,7 +1790,7 @@ namespace pwiz.Skyline.ToolsUI
             var rowFactories = RowFactories.GetRowFactories(CancellationToken.None, dataSchema);
             if (!rowFactories.TryGetRowSource(viewSpec.RowSource, out _, out var rowType))
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Cannot apply additional filters: unknown row source {0}.",
                     viewSpec.RowSource.SingleQuote()));
             }
@@ -1742,7 +1806,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (string.IsNullOrWhiteSpace(f.Column))
                 {
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"Each filter must have a 'column' field."));
                 }
                 if (!columnsByName.TryGetValue(f.Column, out var propertyPath))
@@ -1751,25 +1815,25 @@ namespace pwiz.Skyline.ToolsUI
                     string hint = suggestions.Count > 0
                         ? @" Did you mean: " + string.Join(@", ", suggestions.Select(s => s.SingleQuote())) + @"?"
                         : string.Empty;
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown filter column {0}.{1}", f.Column.SingleQuote(), hint));
                 }
                 if (string.IsNullOrWhiteSpace(f.Op))
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Filter on column {0} must have an 'op' field.", f.Column.SingleQuote()));
                 }
                 var operation = FilterOperations.GetOperation(f.Op);
                 if (operation == null)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown filter operation {0}.", f.Op.SingleQuote()));
                 }
                 bool isUnary = operation == FilterOperations.OP_IS_BLANK ||
                                operation == FilterOperations.OP_IS_NOT_BLANK;
                 if (!isUnary && string.IsNullOrEmpty(f.Value))
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Filter operation {0} on column {1} requires a 'value' field.",
                         f.Op.SingleQuote(), f.Column.SingleQuote()));
                 }
@@ -1786,7 +1850,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (!rowFactories.TryGetRowSource(viewSpec.RowSource, out var rowSource, out var rowSourceType))
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"The row type {0} cannot be exported.", viewSpec.RowSource.SingleQuote()));
             }
             var viewInfo = new ViewInfo(dataSchema, rowSourceType, viewSpec);
@@ -2032,7 +2096,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (!byName.TryGetValue(requested[i], out int idx))
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown column {0}. Available columns: {1}.",
                         requested[i].SingleQuote(),
                         string.Join(@", ", properties.Select(p => p.DisplayName.SingleQuote()))));
@@ -2106,7 +2170,7 @@ namespace pwiz.Skyline.ToolsUI
                 return PersistedViews.MainGroup.Id.ViewName(reportName);
             if (persistedViews.GetViewSpecList(PersistedViews.ExternalToolsGroup.Id).GetView(reportName) != null)
                 return PersistedViews.ExternalToolsGroup.Id.ViewName(reportName);
-            throw new ArgumentException(LlmInstruction.SpaceSeparate(@"Report not found:", reportName));
+            throw new JsonToolException(LlmInstruction.SpaceSeparate(@"Report not found:", reportName));
         }
 
         private string SerializeResult(object result, int id)
@@ -2120,11 +2184,23 @@ namespace pwiz.Skyline.ToolsUI
             return JsonConvert.SerializeObject(response, _snakeCaseSettings);
         }
 
+        // The message is for a person: what an external tool shows. A JsonToolException also carries an instruction
+        // for an LLM, sent in the error's data for the AI Connector to return instead. Any other exception's message
+        // is Skyline's own localized text, which serves both. The data also carries the exception and its causes.
         private string SerializeError(Exception ex, int id, int code)
         {
             var response = new JsonRpcResponse
             {
-                Error = new JsonRpcError { Code = code, Message = ex.Message },
+                Error = new JsonRpcError
+                {
+                    Code = code,
+                    Message = ex.Message,
+                    Data = new JsonRpcErrorData
+                    {
+                        Instruction = (ex as JsonToolException)?.Instruction.Value,
+                        Exception = new JsonRpcExceptionData(ex),
+                    },
+                },
                 Id = id,
                 Log = GetCurrentLogText(),
             };
@@ -2139,8 +2215,8 @@ namespace pwiz.Skyline.ToolsUI
 
         private static int GetErrorCode(Exception ex)
         {
-            if (ex is JsonRpcException rpcEx)
-                return rpcEx.Code;
+            if (ex is JsonToolException toolEx)
+                return toolEx.Code;
             if (ex is ArgumentException || ex is FormatException)
                 return JsonToolConstants.ERROR_INVALID_PARAMS;
             return JsonToolConstants.ERROR_INTERNAL;
@@ -2166,7 +2242,7 @@ namespace pwiz.Skyline.ToolsUI
             using (var saver = new FileSaver(filePath, true))
             {
                 if (!saver.CanSave())
-                    throw new IOException(LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.SpaceSeparate(@"Cannot write to", filePath));
                 using (var writer = XmlWriter.Create(saver.Stream,
                            new XmlWriterSettings { Indent = true }))
                 {
@@ -2193,7 +2269,7 @@ namespace pwiz.Skyline.ToolsUI
             var blockingModals = DialogWatcher.GetOpenModals(RequestCancellation);
             if (blockingModals.Count > 0)
             {
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"Cannot run a command while a dialog is open ({0}). Close it, or cancel a running command through its progress dialog, before running a command.",
                     string.Join(@"; ", blockingModals.Select(m => m.DetailedMessage))));
             }
@@ -2460,7 +2536,7 @@ namespace pwiz.Skyline.ToolsUI
                     string.Equals(g.Id.Name, groupName, StringComparison.OrdinalIgnoreCase));
                 if (match == null)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown report group: {0}. Valid groups: main, external_tools", groupName));
                 }
                 groups = new[] { match };
@@ -2478,7 +2554,7 @@ namespace pwiz.Skyline.ToolsUI
             var viewSpec = persistedViews.GetViewSpecList(PersistedViews.MainGroup.Id).GetView(itemName)
                            ?? persistedViews.GetViewSpecList(PersistedViews.ExternalToolsGroup.Id).GetView(itemName);
             if (viewSpec == null)
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"View not found:", itemName));
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(@"View not found:", itemName));
             return SerializeViewSpec(viewSpec);
         }
 
@@ -2523,7 +2599,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (!xml.TrimStart().StartsWith(@"<"))
             {
-                throw new ArgumentException(LlmInstruction.SpaceSeparate(
+                throw new JsonToolException(LlmInstruction.SpaceSeparate(
                     @"Expected XML content but received:",
                     xml.Substring(0, Math.Min(50, xml.Length))));
             }
@@ -2536,7 +2612,7 @@ namespace pwiz.Skyline.ToolsUI
                     null, new[] { typeof(XmlReader) }, null);
                 if (deserialize == null)
                 {
-                    throw new InvalidOperationException(LlmInstruction.SpaceSeparate(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.SpaceSeparate(
                         @"No static Deserialize(XmlReader) method found on:", itemType.Name));
                 }
                 return deserialize.Invoke(null, new object[] { reader });

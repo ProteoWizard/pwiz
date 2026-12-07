@@ -167,7 +167,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             var panes = Control.MasterPane.PaneList;
             if (panes == null || panes.Count == 0)
-                throw new ArgumentException(new LlmInstruction(@"Graph has no panes to act on."));
+                throw new JsonToolException(new LlmInstruction(@"Graph has no panes to act on."));
             return panes[0];
         }
 
@@ -176,7 +176,7 @@ namespace pwiz.Skyline.ToolsUI
         private static void RequireRectangle(SkylineTool.Rectangle bounds)
         {
             if (bounds == null)
-                throw new ArgumentException(new LlmInstruction(@"A rectangle is required."));
+                throw new JsonToolException(new LlmInstruction(@"A rectangle is required."));
         }
 
         // "NaN" and "Infinity" parse as doubles, and an axis given one draws nothing.
@@ -185,7 +185,7 @@ namespace pwiz.Skyline.ToolsUI
             foreach (var edge in new[] { bounds.Left, bounds.Top, bounds.Right, bounds.Bottom })
             {
                 if (double.IsNaN(edge) || double.IsInfinity(edge))
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"Graph coordinates have to be real numbers; NaN and Infinity are not points on an axis."));
             }
         }

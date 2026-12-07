@@ -21,6 +21,7 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
 using System;
+using System.Text;
 
 namespace SkylineTool
 {
@@ -33,14 +34,69 @@ namespace SkylineTool
     /// branch on the structured code instead of grepping the message string.
     /// Derives from <see cref="InvalidOperationException"/> for back-compat with
     /// existing catch sites that match on the legacy base type.
+    ///
+    /// <para>The <see cref="Exception.Message"/> is written for a person, fit to show in a
+    /// message box. <see cref="Instruction"/>, when Skyline sends one, says the same for an
+    /// LLM: what was wrong and what to call next.</para>
     /// </summary>
     public class JsonRpcException : InvalidOperationException
     {
         public int Code { get; }
 
-        public JsonRpcException(int code, string message) : base(message)
+        /// <summary>
+        /// The error explained for an LLM, from the JSON-RPC error's data; null when Skyline sent
+        /// none (the message then serves both), including from a Skyline that predates it.
+        /// </summary>
+        public string Instruction { get; }
+
+        /// <param name="code">The JSON-RPC error code</param>
+        /// <param name="message">The error for a person</param>
+        /// <param name="instruction">The error for an LLM, or null</param>
+        /// <param name="innerException">What caused the error, usually the <see cref="SkylineException"/>
+        /// Skyline sent</param>
+        public JsonRpcException(int code, string message, string instruction = null, Exception innerException = null)
+            : base(message, innerException)
         {
             Code = code;
+            Instruction = instruction;
+        }
+    }
+
+    /// <summary>
+    /// An exception thrown inside Skyline while it served a call, rebuilt from the JSON-RPC error's
+    /// data. Its own type cannot cross the pipe, so <see cref="TypeName"/> names it, and
+    /// <see cref="StackTrace"/> is the stack in Skyline.
+    /// </summary>
+    public class SkylineException : Exception
+    {
+        private readonly string _stackTrace;
+
+        public SkylineException(string typeName, string message, string stackTrace, Exception innerException = null)
+            : base(message, innerException)
+        {
+            TypeName = typeName;
+            _stackTrace = stackTrace;
+        }
+
+        /// <summary>The full name of the exception's type in Skyline.</summary>
+        public string TypeName { get; }
+
+        public override string StackTrace => _stackTrace;
+
+        // Written out like Exception.ToString(), with the type in Skyline in place of this one
+        public override string ToString()
+        {
+            var text = new StringBuilder(TypeName);
+            if (!string.IsNullOrEmpty(Message))
+                text.Append(": ").Append(Message);
+            if (InnerException != null)
+            {
+                text.Append(" ---> ").Append(InnerException)
+                    .AppendLine().Append("   --- End of inner exception stack trace ---");
+            }
+            if (!string.IsNullOrEmpty(_stackTrace))
+                text.AppendLine().Append(_stackTrace);
+            return text.ToString();
         }
     }
 
@@ -51,6 +107,24 @@ namespace SkylineTool
     //
     // Link-compiled into both .NET Framework 4.7.2 (Skyline) and .NET 8.0
     // (SkylineMcpServer), so must not reference any JSON library.
+
+    // --- Connection models ---
+
+    /// <summary>
+    /// How Skyline serves the calls on one connection, set with <see cref="IJsonToolService.SetConnectionOptions"/>.
+    /// Each option is independent, so a caller sets only what it needs; one left null keeps Skyline's default,
+    /// which is also what a connection that never sets options gets.
+    /// </summary>
+    public class ConnectionOptions
+    {
+        /// <summary>
+        /// The longest, in seconds, a verb waits for work it started to finish before returning. A verb that runs
+        /// out of time returns saying what is still finishing, so a caller that polls can ask for a short wait and
+        /// one that wants the work done when the call returns can ask for a long one. Null for each verb's own
+        /// default.
+        /// </summary>
+        public int? MaxWaitSeconds { get; set; }
+    }
 
     // --- Graph geometry models ---
 
@@ -397,9 +471,14 @@ namespace SkylineTool
         /// When <see cref="Completed"/> is false, a human-readable note on why -- e.g. the text of the modal
         /// dialog the action raised and left open, which the caller should now drive. When it is true, a verb may
         /// describe the result here -- what it now shows, or that it was issued and is still finishing, to poll
-        /// for. Null when there is nothing to report.
+        /// for. Written for a person, fit to show in a message box. Null when there is nothing to report.
         /// </summary>
         public string Message { get; set; }
+        /// <summary>
+        /// The result explained for an LLM -- what it now shows, what is still finishing and what to call next --
+        /// when that says more than <see cref="Message"/>. Null when <see cref="Message"/> serves both.
+        /// </summary>
+        public string Instruction { get; set; }
         /// <summary>
         /// When the action opened (or left open) a modal dialog, the id of that dialog -- the same id
         /// <see cref="FormInfo.Id"/> uses -- so the caller can drive it (get_controls / set_value / accept /

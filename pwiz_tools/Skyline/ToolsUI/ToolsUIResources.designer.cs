@@ -615,6 +615,15 @@ namespace pwiz.Skyline.ToolsUI {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The Full-Scan graph is still loading the scan at {0} minutes after {1} seconds..
+        /// </summary>
+        public static string JsonToolServer_ShowFullScan_The_Full_Scan_graph_is_still_loading_the_scan_at__0__minutes_after__1__seconds_ {
+            get {
+                return ResourceManager.GetString("JsonToolServer_ShowFullScan_The_Full_Scan_graph_is_still_loading_the_scan_at__0__minutes_after__1__seconds_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Add spectral library.
         /// </summary>
         public static string LibrarySpec_Add_spectral_library {

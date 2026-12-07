@@ -48,6 +48,14 @@ namespace SkylineTool
         /// </summary>
         string GetProcessId();
 
+        // --- Connection ---
+
+        /// <summary>
+        /// Sets how Skyline serves every later call on this connection, replacing any options set before. A new
+        /// connection starts with Skyline's defaults.
+        /// </summary>
+        void SetConnectionOptions(ConnectionOptions options);
+
         // --- Document info ---
 
         /// <summary>
@@ -572,8 +580,10 @@ namespace SkylineTool
         /// Shows the Full-Scan graph for the scan at a retention time, as clicking the selected precursor's
         /// chromatogram at that time would, and marks the scan with the selection circle on the chromatogram.
         /// The circle is on the chromatogram of the given transition, or of the transition most intense at that
-        /// time, and the Full-Scan graph zooms to that transition. Waits a few seconds for the spectrum to load;
-        /// the result's Message then describes what is shown, or says it is still loading, for the caller to poll.
+        /// time, and the Full-Scan graph zooms to that transition. Waits for the spectrum to load, up to
+        /// <see cref="ConnectionOptions.MaxWaitSeconds"/> (two minutes by default). If it is still loading, the
+        /// result's Message says so; its Instruction describes what is shown, or what is still loading and how
+        /// to poll for it.
         /// </summary>
         /// <param name="retentionTime">Measured retention time, in minutes.</param>
         /// <param name="replicateName">Replicate to show; null for the active replicate.</param>

@@ -151,6 +151,7 @@ namespace SkylineTool
         public string[] GetSettingsListTypes() { return CallTyped<string[]>(nameof(GetSettingsListTypes)); }
         public TutorialListItem[] GetAvailableTutorials() { return CallTyped<TutorialListItem[]>(nameof(GetAvailableTutorials)); }
         public string GetProcessId() { return Call(nameof(GetProcessId)); }
+        public void SetConnectionOptions(ConnectionOptions options) { Call(nameof(SetConnectionOptions), options); }
         public int ModalNestingCount() { return CallTyped<int>(nameof(ModalNestingCount)); }
         public FormInfo[] GetOpenForms() { return CallTyped<FormInfo[]>(nameof(GetOpenForms)); }
         public ControlInfo[] GetControls(string formId) { return CallTyped<ControlInfo[]>(nameof(GetControls), formId); }
@@ -395,7 +396,16 @@ namespace SkylineTool
                                codeElement.ValueKind == JsonValueKind.Number
                         ? codeElement.GetInt32()
                         : JsonToolConstants.ERROR_INTERNAL;
-                    throw new JsonRpcException(code, message);
+                    string instruction = null;
+                    Exception cause = null;
+                    if (errorElement.TryGetProperty(nameof(JSON_RPC.data), out var dataElement) &&
+                        dataElement.ValueKind == JsonValueKind.Object)
+                    {
+                        instruction = GetStringProperty(dataElement, nameof(JSON_RPC.instruction));
+                        if (dataElement.TryGetProperty(nameof(JSON_RPC.exception), out var exceptionElement))
+                            cause = ReadSkylineException(exceptionElement);
+                    }
+                    throw new JsonRpcException(code, message, instruction, cause);
                 }
 
                 if (root.TryGetProperty(nameof(JSON_RPC.result), out var resultElement))
@@ -422,6 +432,29 @@ namespace SkylineTool
             }
         }
 
+        /// <summary>
+        /// The exception Skyline sent in an error's data, with its inner exceptions; null from a Skyline that
+        /// predates sending it.
+        /// </summary>
+        private static SkylineException ReadSkylineException(JsonElement element)
+        {
+            if (element.ValueKind != JsonValueKind.Object)
+                return null;
+            var inner = element.TryGetProperty(nameof(JSON_RPC.inner), out var innerElement)
+                ? ReadSkylineException(innerElement)
+                : null;
+            return new SkylineException(GetStringProperty(element, nameof(JSON_RPC.type)),
+                GetStringProperty(element, nameof(JSON_RPC.message)),
+                GetStringProperty(element, nameof(JSON_RPC.stack_trace)), inner);
+        }
+
+        private static string GetStringProperty(JsonElement element, string name)
+        {
+            return element.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
+                ? property.GetString()
+                : null;
+        }
+
         private T CallTyped<T>(string method, params object[] args)
         {
             string json = Call(method, args);
@@ -429,6 +462,12 @@ namespace SkylineTool
                 return default(T);
             return JsonSerializer.Deserialize<T>(json, _snakeCaseOptions);
         }
+
+        /// <summary>
+        /// The pipe, for the AI Connector, which compiles this file in, to check that Skyline still holds the other
+        /// end before reusing a pooled connection. Internal, so it is not part of the API external tools see.
+        /// </summary>
+        internal PipeStream Pipe => _pipe;
 
         public void Dispose()
         {

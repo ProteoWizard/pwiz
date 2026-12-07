@@ -55,7 +55,8 @@ namespace SkylineTool
         /// <summary>JSON-RPC 2.0 protocol field names (use nameof() as keys).</summary>
         public enum JSON_RPC
         {
-            jsonrpc, method, @params, id, result, error, code, message, _log,
+            jsonrpc, method, @params, id, result, error, code, message, data, instruction, _log,
+            exception, type, stack_trace, inner,                      // error data: the exception that caused it
         }
 
         // ReSharper restore InconsistentNaming

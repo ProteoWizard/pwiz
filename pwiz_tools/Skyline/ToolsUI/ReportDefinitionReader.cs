@@ -67,12 +67,12 @@ namespace pwiz.Skyline.ToolsUI
         {
             if (definition.Select == null || definition.Select.Length == 0)
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The 'select' array is required and must not be empty."));
             }
             if (definition.Select.Any(string.IsNullOrWhiteSpace))
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"Column names in 'select' must not be empty."));
             }
 
@@ -135,7 +135,7 @@ namespace pwiz.Skyline.ToolsUI
                 case SCOPE_CANDIDATE_PEAKS:
                     return NewScopeResolver(SCOPE_CANDIDATE_PEAKS, typeof(CandidatePeakGroup));
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown scope '{0}'. Valid scopes: {1}.",
                         scope, string.Join(@", ", SCOPE_DOCUMENT_GRID, SCOPE_AUDIT_LOG,
                             SCOPE_GROUP_COMPARISONS, SCOPE_CANDIDATE_PEAKS)));
@@ -150,7 +150,7 @@ namespace pwiz.Skyline.ToolsUI
                 sublistId ?? PropertyPath.Root);
         }
 
-        private ArgumentException FormatAutoDetectError(ReportDefinition definition)
+        private Exception FormatAutoDetectError(ReportDefinition definition)
         {
             // Collect all column names across all resolvers to provide suggestions
             var allColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -172,7 +172,7 @@ namespace pwiz.Skyline.ToolsUI
                 return new UnresolvedColumnsException(unresolvedColumns);
 
             // All columns resolve in some scope but not all in the same scope
-            return new ArgumentException(new LlmInstruction(
+            return new JsonToolException(new LlmInstruction(
                 @"The selected columns span multiple scopes and cannot be resolved together. " +
                 @"Specify a 'scope' parameter: " +
                 string.Join(@", ", SCOPE_DOCUMENT_GRID, SCOPE_AUDIT_LOG,
@@ -317,14 +317,14 @@ namespace pwiz.Skyline.ToolsUI
                     string columnName = item.Column;
                     if (string.IsNullOrWhiteSpace(columnName))
                     {
-                        throw new ArgumentException(new LlmInstruction(
+                        throw new JsonToolException(new LlmInstruction(
                             @"Each filter must have a 'column' field."));
                     }
 
                     string opName = item.Op;
                     if (string.IsNullOrWhiteSpace(opName))
                     {
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Filter on column {0} must have an 'op' field.",
                             columnName.SingleQuote()));
                     }
@@ -334,12 +334,12 @@ namespace pwiz.Skyline.ToolsUI
                         var suggestions = ColumnResolver.FindSuggestions(columnName, _columnsByCaption.Keys);
                         if (suggestions.Count > 0)
                         {
-                            throw new ArgumentException(LlmInstruction.Format(
+                            throw new JsonToolException(LlmInstruction.Format(
                                 @"Unknown filter column {0}. Did you mean: {1}?",
                                 columnName.SingleQuote(),
                                 string.Join(@", ", suggestions.Select(s => s.SingleQuote()))));
                         }
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Unknown filter column {0}.", columnName.SingleQuote()));
                     }
 
@@ -349,7 +349,7 @@ namespace pwiz.Skyline.ToolsUI
                         var validOps = FilterOperations.ListOperations()
                             .Where(o => !string.IsNullOrEmpty(o.OpName))
                             .Select(o => o.OpName.SingleQuote());
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Unknown filter operation {0}. Valid operations: {1}.",
                             opName.SingleQuote(), string.Join(@", ", validOps)));
                     }
@@ -359,7 +359,7 @@ namespace pwiz.Skyline.ToolsUI
                                      operation == FilterOperations.OP_IS_NOT_BLANK;
                     if (!isUnaryOp && string.IsNullOrEmpty(operand))
                     {
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Filter operation {0} on column {1} requires a 'value' field.",
                             opName.SingleQuote(), columnName.SingleQuote()));
                     }
@@ -510,14 +510,14 @@ namespace pwiz.Skyline.ToolsUI
                     string columnName = item.Column;
                     if (string.IsNullOrWhiteSpace(columnName))
                     {
-                        throw new ArgumentException(new LlmInstruction(
+                        throw new JsonToolException(new LlmInstruction(
                             @"Each filter must have a 'column' field."));
                     }
 
                     string opName = item.Op;
                     if (string.IsNullOrWhiteSpace(opName))
                     {
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Filter on column {0} must have an 'op' field.",
                             columnName.SingleQuote()));
                     }
@@ -527,12 +527,12 @@ namespace pwiz.Skyline.ToolsUI
                         var suggestions = ColumnResolver.FindSuggestions(columnName, result.ColumnIndex.Keys);
                         if (suggestions.Count > 0)
                         {
-                            throw new ArgumentException(LlmInstruction.Format(
+                            throw new JsonToolException(LlmInstruction.Format(
                                 @"Unknown filter column {0}. Did you mean: {1}?",
                                 columnName.SingleQuote(),
                                 string.Join(@", ", suggestions.Select(s => s.SingleQuote()))));
                         }
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Unknown filter column {0}.", columnName.SingleQuote()));
                     }
 
@@ -542,7 +542,7 @@ namespace pwiz.Skyline.ToolsUI
                         var validOps = FilterOperations.ListOperations()
                             .Where(o => !string.IsNullOrEmpty(o.OpName))
                             .Select(o => o.OpName.SingleQuote());
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Unknown filter operation {0}. Valid operations: {1}.",
                             opName.SingleQuote(), string.Join(@", ", validOps)));
                     }
@@ -552,7 +552,7 @@ namespace pwiz.Skyline.ToolsUI
                                      operation == FilterOperations.OP_IS_NOT_BLANK;
                     if (!isUnaryOp && string.IsNullOrEmpty(operand))
                     {
-                        throw new ArgumentException(LlmInstruction.Format(
+                        throw new JsonToolException(LlmInstruction.Format(
                             @"Filter operation {0} on column {1} requires a 'value' field.",
                             opName.SingleQuote(), columnName.SingleQuote()));
                     }

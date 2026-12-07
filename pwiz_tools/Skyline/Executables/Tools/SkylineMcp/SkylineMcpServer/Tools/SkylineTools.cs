@@ -979,8 +979,9 @@ public static class SkylineTools
                 string.IsNullOrEmpty(replicateName) ? null : replicateName,
                 string.IsNullOrEmpty(transitionLocator) ? null : transitionLocator);
             // A completed call says what the graph shows, or that it is still loading (to poll for)
-            if (result.Completed && !string.IsNullOrEmpty(result.Message))
-                return result.Message;
+            string resultText = ForLlm(result);
+            if (result.Completed && !string.IsNullOrEmpty(resultText))
+                return resultText;
             return DescribeAction(result, $"Showing the full scan at {Coordinate(retentionTime)} minutes.");
         });
     }
@@ -1675,9 +1676,22 @@ public static class SkylineTools
         string formHint = string.IsNullOrEmpty(result.FormId)
             ? " poll skyline_get_open_forms for any dialog it opened."
             : $" it left form '{result.FormId}' open; drive it with get_controls / set_form_value / dismiss / click.";
-        return string.IsNullOrEmpty(result.Message)
+        string resultText = ForLlm(result);
+        return string.IsNullOrEmpty(resultText)
             ? $"{doneMessage} This did not complete;{formHint}"
-            : $"{doneMessage} This did not complete: {result.Message}.{formHint}";
+            : $"{doneMessage} This did not complete: {resultText}.{formHint}";
+    }
+
+    // Skyline writes Message for a person and adds an Instruction for an LLM where that says more (what to call
+    // next). The LLM gets the instruction when there is one.
+    private static string ForLlm(ActionResult result)
+    {
+        return string.IsNullOrEmpty(result.Instruction) ? result.Message : result.Instruction;
+    }
+
+    private static string ForLlm(Exception ex)
+    {
+        return ex is JsonRpcException { Instruction: { Length: > 0 } instruction } ? instruction : ex.Message;
     }
 
     /// <summary>
@@ -1749,15 +1763,15 @@ public static class SkylineTools
                 string skylineId = connection?.SkylineVersion;
                 if (!string.IsNullOrEmpty(skylineId))
                 {
-                    return $"Error: {ex.Message}\n\n" +
+                    return $"Error: {ForLlm(ex)}\n\n" +
                            $"This method is not available in {skylineId}. " +
                            "A newer version of Skyline may be required.";
                 }
             }
 
             return ErrorDetailLevel == ErrorDetail.Full
-                ? $"Error: {ex}"
-                : $"Error: {ex.Message}";
+                ? $"Error: {ForLlm(ex)}\n\n{ex}"
+                : $"Error: {ForLlm(ex)}";
         }
     }
 
@@ -1807,15 +1821,15 @@ public static class SkylineTools
                 string skylineId = connection?.SkylineVersion;
                 if (!string.IsNullOrEmpty(skylineId))
                 {
-                    return ErrorResult($"Error: {ex.Message}\n\n" +
+                    return ErrorResult($"Error: {ForLlm(ex)}\n\n" +
                                        $"This method is not available in {skylineId}. " +
                                        "A newer version of Skyline may be required.");
                 }
             }
 
             string message = ErrorDetailLevel == ErrorDetail.Full
-                ? $"Error: {ex}"
-                : $"Error: {ex.Message}";
+                ? $"Error: {ForLlm(ex)}\n\n{ex}"
+                : $"Error: {ForLlm(ex)}";
             return ErrorResult(message);
         }
     }

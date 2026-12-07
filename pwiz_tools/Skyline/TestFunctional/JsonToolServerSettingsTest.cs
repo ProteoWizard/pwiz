@@ -117,15 +117,15 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(viewNames.Length, viewNames2.Length);
 
             // Error: nonexistent list
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetSettingsListNames(@"NonexistentList"));
 
             // Error: nonexistent item
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetSettingsListItem(enzymesName, @"NotAnEnzyme"));
 
             // Error: nonexistent persisted view
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetSettingsListItem(reportsName, @"NotAView_12345"));
         }
 
@@ -156,23 +156,23 @@ namespace pwiz.SkylineTestFunctional
             Assert.IsTrue(server.GetSettingsListNames(enzymesName).Any(e => e.StartsWith(enzyme.Name)));
 
             // Error: duplicate name without overwrite
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.AddSettingsListItem(enzymesName, enzymeXml));
 
             // Overwrite: replace existing item
             server.AddSettingsListItem(enzymesName, enzymeXml, true);
 
             // Error: invalid XML
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.AddSettingsListItem(enzymesName, @"not xml"));
 
             // Error: PersistedViews should redirect to skyline_add_report
             string reportsName = JsonToolServer.GetSettingsListName<PersistedViews>();
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.AddSettingsListItem(reportsName, @"<view />"));
 
             // Error: unknown list type
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.AddSettingsListItem(@"NonexistentList", @"<item />"));
 
             // Add a structural modification to verify a second list type works
@@ -311,22 +311,22 @@ namespace pwiz.SkylineTestFunctional
             TestAllDocumentSelectors(server);
 
             // Error: unsupported list type (environment-only)
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetSettingsListSelectedItems(@"ToolList"));
 
             // Error: nonexistent item name
             string enzymesName = JsonToolServer.GetSettingsListName<EnzymeList>();
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SelectSettingsListItems(enzymesName,
                     new[] { @"NonexistentEnzyme_12345" }));
 
             // Error: multiple items for single-select list
             var twoEnzymes = Settings.Default.EnzymeList.Take(2).Select(e => e.GetKey()).ToArray();
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SelectSettingsListItems(enzymesName, twoEnzymes));
 
             // Error: empty array for single-select list
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SelectSettingsListItems(enzymesName, Array.Empty<string>()));
 
             // Clear selection: empty array for multi-select list

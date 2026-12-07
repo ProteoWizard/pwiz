@@ -18,13 +18,16 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 using SkylineTool;
 
 namespace SkylineMcpServer;
@@ -33,10 +36,31 @@ namespace SkylineMcpServer;
 /// MCP-specific connection manager for Skyline instances.
 /// Handles instance discovery, targeting, and diagnostic logging.
 /// Delegates all IJsonToolService calls to <see cref="SkylineJsonToolClient"/>.
+///
+/// <para>Connections are pooled, the way database connections are: a new one sets the options the AI Connector needs
+/// (<see cref="IJsonToolService.SetConnectionOptions"/>) once, and <see cref="Dispose"/> returns it to the pool
+/// for the next call rather than closing it. Only a connection whose last call got an answer goes back. One that
+/// timed out or broke is really closed, because dropping the connection is what tells Skyline to abandon a call it
+/// is still waiting on. Calls from the MCP client may arrive at the same time; each takes its own connection.</para>
 /// </summary>
 public class SkylineConnection : IJsonToolService, IDisposable
 {
+    // Idle connections by pipe name. Each Skyline process has its own pipe name (from a GUID), so a connection is only
+    // ever handed back to a call for the instance it is connected to.
+    private static readonly ConcurrentDictionary<string, ConcurrentBag<SkylineConnection>> _idleConnections =
+        new ConcurrentDictionary<string, ConcurrentBag<SkylineConnection>>();
+
+    // How long Skyline may wait for work a call started before returning that it is still finishing. Well inside
+    // SkylineTools.CallTimeout, so the verb's own message, which says what is unfinished, arrives before the timeout.
+    private const int MAX_WAIT_SECONDS = 10;
+
     private readonly SkylineJsonToolClient _client;
+    private readonly string _pipeName;
+    // True once a call has been answered (a result or an error from Skyline); false while a call is out, and after one
+    // that never got its answer. Only a connection left true may go back to the pool.
+    private bool _answered = true;
+    // Set while the connection belongs to no caller (pooled or closed), so a second Dispose cannot pool it twice.
+    private bool _released;
 
     /// <summary>
     /// Identity string from the connected Skyline instance (e.g.,
@@ -62,10 +86,10 @@ public class SkylineConnection : IJsonToolService, IDisposable
     /// </summary>
     public static string LastLog { get; set; }
 
-    private SkylineConnection(SkylineJsonToolClient client)
+    private SkylineConnection(SkylineJsonToolClient client, string pipeName)
     {
         _client = client;
-        _client.LoggingEnabled = LoggingEnabled;
+        _pipeName = pipeName;
     }
 
     // --- IJsonToolService delegation to SkylineJsonToolClient ---
@@ -82,6 +106,7 @@ public class SkylineConnection : IJsonToolService, IDisposable
     public TutorialListItem[] GetAvailableTutorials() { return CallClient(c => c.GetAvailableTutorials()); }
     public ReportDocTopicSummary[] GetReportDocTopics(string dataSource = null) { return CallClient(c => c.GetReportDocTopics(dataSource)); }
     public string GetProcessId() { return CallClient(c => c.GetProcessId()); }
+    public void SetConnectionOptions(ConnectionOptions options) { CallClientVoid(c => c.SetConnectionOptions(options)); }
     public int ModalNestingCount() { return CallClient(c => c.ModalNestingCount()); }
     public FormInfo[] GetOpenForms() { return CallClient(c => c.GetOpenForms()); }
     public ControlInfo[] GetControls(string formId) { return CallClient(c => c.GetControls(formId)); }
@@ -175,9 +200,19 @@ public class SkylineConnection : IJsonToolService, IDisposable
     /// </summary>
     private T CallClient<T>(Func<SkylineJsonToolClient, T> action)
     {
-        var result = action(_client);
-        LastLog = _client.LastLog;
-        return result;
+        _answered = false;
+        try
+        {
+            var result = action(_client);
+            _answered = true;
+            LastLog = _client.LastLog;
+            return result;
+        }
+        catch (JsonRpcException)
+        {
+            _answered = true; // Skyline answered with an error; the connection is fine
+            throw;
+        }
     }
 
     /// <summary>
@@ -185,13 +220,32 @@ public class SkylineConnection : IJsonToolService, IDisposable
     /// </summary>
     private void CallClientVoid(Action<SkylineJsonToolClient> action)
     {
-        action(_client);
-        LastLog = _client.LastLog;
+        CallClient<object>(c =>
+        {
+            action(c);
+            return null;
+        });
     }
 
+    /// <summary>
+    /// Returns the connection to the pool if its last call was answered and Skyline still holds the other end;
+    /// otherwise closes it, which is what tells Skyline to abandon a call that never got its answer.
+    /// </summary>
     public void Dispose()
     {
-        _client.Dispose();
+        if (_released)
+            return;
+        _released = true;
+        if (_answered && IsAlive())
+        {
+            // The caller's timeout is disposed once its call is over; the next caller sets its own.
+            _client.CancellationToken = CancellationToken.None;
+            _idleConnections.GetOrAdd(_pipeName, _ => new ConcurrentBag<SkylineConnection>()).Add(this);
+        }
+        else
+        {
+            _client.Dispose();
+        }
     }
 
     // --- MCP-specific connection management ---
@@ -218,6 +272,7 @@ public class SkylineConnection : IJsonToolService, IDisposable
     public static (SkylineConnection Connection, string Error) TryConnect()
     {
         var infos = FindConnectionFiles();
+        CloseIdleConnectionsExcept(infos);
         if (infos.Count == 0)
         {
             return (null, "No Skyline instance is connected. " +
@@ -304,23 +359,102 @@ public class SkylineConnection : IJsonToolService, IDisposable
 
     private static (SkylineConnection Connection, string Error) TryConnectToInstance(ConnectionInfo info)
     {
+        string error = null;
+        var connection = TakeIdleConnection(info.PipeName) ?? OpenConnection(info, out error);
+        if (connection == null)
+            return (null, error);
+        connection._released = false;
+        connection._client.LoggingEnabled = LoggingEnabled;
+        return (connection, null);
+    }
+
+    // An idle connection to this pipe that Skyline still holds open, or null. Closes the ones it finds dead.
+    private static SkylineConnection TakeIdleConnection(string pipeName)
+    {
+        if (!_idleConnections.TryGetValue(pipeName, out var idle))
+            return null;
+        while (idle.TryTake(out var connection))
+        {
+            if (connection.IsAlive())
+                return connection;
+            connection._client.Dispose();
+        }
+        return null;
+    }
+
+    // True while Skyline still holds its end of the pipe. PipeStream.IsConnected alone does not notice that Skyline
+    // closed its end until the next read or write fails; PeekNamedPipe fails at once.
+    private bool IsAlive()
+    {
+        var pipe = _client.Pipe;
+        try
+        {
+            return pipe.IsConnected &&
+                   PeekNamedPipe(pipe.SafePipeHandle, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        }
+        catch (Exception)
+        {
+            return false; // A closed or invalid handle is not connected
+        }
+    }
+
+    [DllImport(@"kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PeekNamedPipe(SafePipeHandle hNamedPipe, IntPtr lpBuffer, uint nBufferSize,
+        IntPtr lpBytesRead, IntPtr lpTotalBytesAvail, IntPtr lpBytesLeftThisMessage);
+
+    // Closes idle connections to Skyline instances that are gone, which would otherwise never be taken again.
+    private static void CloseIdleConnectionsExcept(ICollection<ConnectionInfo> liveInstances)
+    {
+        foreach (string pipeName in _idleConnections.Keys)
+        {
+            if (liveInstances.Any(info => info.PipeName == pipeName))
+                continue;
+            if (_idleConnections.TryRemove(pipeName, out var idle))
+            {
+                while (idle.TryTake(out var connection))
+                    connection._client.Dispose();
+            }
+        }
+    }
+
+    private static SkylineConnection OpenConnection(ConnectionInfo info, out string error)
+    {
+        error = null;
         // Connect opens the pipe for overlapped I/O, which is what lets a call that has run too long be abandoned:
         // cancelling the read releases the pipe handle, so disposing the connection actually disconnects it -- and
         // Skyline, seeing the disconnect, abandons the call. It also disposes the pipe if connecting fails.
+        SkylineJsonToolClient client;
         try
         {
-            var client = SkylineJsonToolClient.Connect(info.PipeName);
-            return (new SkylineConnection(client) { SkylineVersion = info.SkylineVersion }, null);
+            client = SkylineJsonToolClient.Connect(info.PipeName);
         }
         catch (TimeoutException)
         {
-            return (null, "Skyline is not responding. " +
-                          "It may be busy processing data or showing a dialog. Try again in a moment.");
+            error = "Skyline is not responding. " +
+                    "It may be busy processing data or showing a dialog. Try again in a moment.";
+            return null;
         }
         catch (IOException)
         {
-            return (null, null); // Connection failed silently - try next
+            return null; // Connection failed silently - try next
         }
+
+        var connection = new SkylineConnection(client, info.PipeName) { SkylineVersion = info.SkylineVersion };
+        try
+        {
+            connection.SetConnectionOptions(new ConnectionOptions { MaxWaitSeconds = MAX_WAIT_SECONDS });
+        }
+        catch (JsonRpcException e) when (e.Code == JsonToolConstants.ERROR_METHOD_NOT_FOUND)
+        {
+            // A Skyline from before SetConnectionOptions waits only briefly anyway; nothing to set.
+        }
+        catch (IOException)
+        {
+            client.Dispose();
+            return null;
+        }
+        return connection;
     }
 
     /// <summary>

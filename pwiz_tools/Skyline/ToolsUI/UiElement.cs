@@ -183,7 +183,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             VerifyFormInteractable(OwningForm, CancellationToken);
             if (!IsEnabled)
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"'{0}' is disabled.", Label ?? Name));
         }
 
@@ -202,13 +202,13 @@ namespace pwiz.Skyline.ToolsUI
                 // A modal dialog has disabled the form. If it is an alert (CommonAlertDlg), include its text so
                 // the caller sees what it says without having to capture a screenshot of it.
                 var alertMessage = DialogWatcher.BlockingAlertMessage(cancellationToken);
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"Cannot interact with form '{0}': it is blocked by an open dialog{1}. Handle the open dialog first (see skyline_get_open_forms).",
                     JsonUiService.GetFormId(form),
                     alertMessage != null ? @" which says: " + alertMessage : string.Empty));
             }
             if (!form.Enabled)
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"Form '{0}' is disabled.", JsonUiService.GetFormId(form)));
         }
 
@@ -303,7 +303,7 @@ namespace pwiz.Skyline.ToolsUI
                 // caption-less control out by. A label always wins, so a type never shadows a real caption.
                 var ofType = candidates.Where(e => e.MatchesType(text)).ToList();
                 if (ofType.Count == 0)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"No control matching '{0}' supports the action '{1}'. Use skyline_get_controls to list the controls.",
                         text, action.SnakeCaseName));
                 var single = SingleOrEnabled(ofType);
@@ -311,18 +311,18 @@ namespace pwiz.Skyline.ToolsUI
                     return single;
                 // A kind is only an answer when it picks ONE control: with three text boxes on the form,
                 // "TextBox" says nothing about which.
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"This form has {0} controls of type '{1}'. Name the one you mean by its label, or address it by its path (see skyline_get_controls).",
                     ofType.Count, text));
             }
             // Empty text means "the single element that supports the action".
             if (candidates.Count == 0)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Nothing here supports the action '{0}'.", action.SnakeCaseName));
             var only = SingleOrEnabled(candidates);
             if (only != null)
                 return only;
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"More than one control supports the action '{0}'; pass a label or name to choose one (see skyline_get_controls).",
                 action.SnakeCaseName));
         }
@@ -528,7 +528,7 @@ namespace pwiz.Skyline.ToolsUI
                 // An Index is the position among the children of an exact Type, so it is meaningless
                 // without one; Text (alone) searches all the children.
                 if (path.Index.HasValue)
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"A path Index requires a Type: it is the index among the children of that exact Type."));
                 candidates = EnumerateChildren().ToList();
             }
@@ -537,7 +537,7 @@ namespace pwiz.Skyline.ToolsUI
             if (path.Index.HasValue)
             {
                 if (path.Index < 0 || path.Index >= candidates.Count)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"No {0} at index {1}; the parent has {2} of that type.", path.Type, path.Index.Value,
                         candidates.Count));
                 var indexed = candidates[path.Index.Value];
@@ -548,7 +548,7 @@ namespace pwiz.Skyline.ToolsUI
                 // loose match rejects a symbol-bearing key by design -- so a loose-only check would fail to
                 // re-resolve a path the connector itself produced.
                 if (path.Text != null && !indexed.MatchesText(path.Text, true) && !indexed.MatchesText(path.Text, false))
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"The {0} at index {1} does not match the Text '{2}' in the path.", path.Type, path.Index.Value,
                         path.Text));
                 return indexed;
@@ -565,7 +565,7 @@ namespace pwiz.Skyline.ToolsUI
                 match = PreferInteractable(candidates);
             if (match == null)
             {
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"No control found matching the path. Use skyline_get_controls to list the controls."));
             }
             return match;
@@ -705,7 +705,7 @@ namespace pwiz.Skyline.ToolsUI
             if (!(Control is TextBoxBase || Control is ComboBox || Control is DataGridView ||
                   Control is ListControl || Control is TreeView))
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"The control '{0}' cannot be typed into: it is a {1}, which does nothing with a character. Use 'set_value' to give a control a value, or 'click' to press it.",
                     Label ?? NullIfEmpty(Name) ?? ElementType.Name, ElementType.Name));
             }
@@ -737,7 +737,7 @@ namespace pwiz.Skyline.ToolsUI
             Control.Focus();
             if (!Control.Focused)
             {
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"The control '{0}' could not be given the focus, which its tooltip needs: Windows did not let Skyline come to the front. Ask the user to click on the Skyline window, then try again.",
                     Label ?? NullIfEmpty(Name) ?? ElementType.Name));
             }
@@ -758,7 +758,7 @@ namespace pwiz.Skyline.ToolsUI
 
         protected static Exception NothingSelected()
         {
-            return new ArgumentException(new LlmInstruction(
+            return new JsonToolException(new LlmInstruction(
                 @"Nothing is selected -- select the item whose tooltip to show first."));
         }
 
@@ -789,7 +789,7 @@ namespace pwiz.Skyline.ToolsUI
         public static Keys ParseKeyStroke(string keyStroke)
         {
             if (string.IsNullOrWhiteSpace(keyStroke))
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"No key given. Name a key, with any modifiers, e.g. 'Down', 'Enter' or 'Ctrl+V'."));
 
             var keyData = Keys.None;
@@ -798,7 +798,7 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (!TryParseKeyName(segment, out var key))
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Unknown key '{0}' in '{1}'. Use a key name (A-Z, 0-9, Enter, Down, Up, Left, Right, Tab, Esc, Backspace, Delete, Home, End, PgUp, PgDn, F1-F12, Space) with optional Ctrl+, Shift+ and Alt+ modifiers.",
                         segment, keyStroke));
                 }
@@ -808,7 +808,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 else if (hasKey)
                 {
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"'{0}' names more than one key. A key stroke is a single key with modifiers, e.g. 'Ctrl+V'.",
                         keyStroke));
                 }
@@ -819,7 +819,7 @@ namespace pwiz.Skyline.ToolsUI
                 }
             }
             if (!hasKey)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"'{0}' names only modifiers. Add the key they apply to, e.g. 'Ctrl+V'.", keyStroke));
             return keyData;
         }
@@ -872,7 +872,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             VerifyFormInteractable(OwningForm, CancellationToken);
             if (!Control.Enabled)
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"Control '{0}' is disabled.", Control.Name));
         }
 
@@ -896,7 +896,7 @@ namespace pwiz.Skyline.ToolsUI
         public virtual void ClickNow()
         {
             if (!(Control is IButtonControl button))
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"The control '{0}' cannot be clicked: it is not a button. Set its value, or act on the button/menu item that triggers it.",
                     Label ?? NullIfEmpty(Name) ?? ElementType.Name));
             button.PerformClick();
@@ -947,7 +947,7 @@ namespace pwiz.Skyline.ToolsUI
             // Otherwise the control's own ContextMenuStrip, with its Opening raised so on-demand items appear.
             if (Control.ContextMenuStrip != null)
                 return OpenContextMenu(Control.ContextMenuStrip);
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"{0} has no context menu.", Label ?? NullIfEmpty(Name) ?? ElementType.Name));
         }
 
@@ -988,7 +988,7 @@ namespace pwiz.Skyline.ToolsUI
             var method = typeof(TDeclaring).GetMethod(methodName,
                 BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { eventArgs.GetType() }, null);
             if (method == null)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Could not raise {0} on {1}.", methodName, typeof(TDeclaring).Name));
             method.Invoke(target, new[] { eventArgs });
         }
@@ -1268,7 +1268,7 @@ namespace pwiz.Skyline.ToolsUI
             var zedGraph = TryGetGraphControl();
             if (zedGraph != null)
                 return (GraphElement) ElementFor(zedGraph);
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"Not a graph form: {0}. Use skyline_get_open_forms to find forms with HasGraph=True.", FormId));
         }
 
@@ -1326,7 +1326,7 @@ namespace pwiz.Skyline.ToolsUI
                 VerifyEnabled();
                 IButtonControl acceptButton = Form.AcceptButton;
                 if (acceptButton == null)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"The form '{0}' has no default (accept) button.", FormId));
                 acceptButton.PerformClick();
             });
@@ -1357,13 +1357,13 @@ namespace pwiz.Skyline.ToolsUI
                 VerifyEnabled();
                 if (Form is DockableFormEx)
                 {
-                    throw new InvalidOperationException(LlmInstruction.Format(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                         @"The window '{0}' is a pane whose size belongs to the window layout. Arrange panes with 'File > Import > Window Layout'.",
                         FormId));
                 }
                 if (Form.FormBorderStyle != FormBorderStyle.Sizable && Form.FormBorderStyle != FormBorderStyle.SizableToolWindow)
                 {
-                    throw new InvalidOperationException(LlmInstruction.Format(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                         @"The window '{0}' has a fixed size.", FormId));
                 }
                 if (Form.WindowState != FormWindowState.Normal)
@@ -1561,7 +1561,7 @@ namespace pwiz.Skyline.ToolsUI
                                         (ReferenceEquals(menu.SourceControl, Control) ||
                                          ReferenceEquals(menu.SourceControl, Control.Parent)));
             if (droppedDown == null)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"{0} has no menu open. Click it first (skyline_click_form_button) to drop its menu down.",
                     NullIfEmpty(Label) ?? NullIfEmpty(Name) ?? ElementType.Name));
             return droppedDown;
@@ -1645,7 +1645,7 @@ namespace pwiz.Skyline.ToolsUI
                 return;
             }
             if (index < 0)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"No item '{0}' in combo box {1}.", text, _comboBox.Name));
             _comboBox.SelectedIndex = index;
         }
@@ -1665,7 +1665,7 @@ namespace pwiz.Skyline.ToolsUI
             var text = value?.ToString();
             int index = Control.FindStringExact(text);
             if (index < 0)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"No item '{0}' in drop-down list {1}.", text, Control.Name));
             Control.SelectedIndex = index;
         }
@@ -1720,7 +1720,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             int index = Control.SelectedIndex;
             if (index < 0)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"No item is selected -- choose one first with set_selected_index."));
             Control.SetItemChecked(index, !Control.GetItemChecked(index));
         }
@@ -1782,7 +1782,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             var path = ToTreePath(pathValue);
             if (path.Length == 0)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The path is empty -- give an array of child names (strings) and/or indexes (integers)."));
             var nodes = Control.Nodes;
             TreeNode current = null;
@@ -1805,7 +1805,7 @@ namespace pwiz.Skyline.ToolsUI
             if (segment is int index)
             {
                 if (index < 0 || index >= nodes.Count)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Child index {0} is out of range; there are {1} children.", index, nodes.Count));
                 return nodes[index];
             }
@@ -1813,7 +1813,7 @@ namespace pwiz.Skyline.ToolsUI
             foreach (TreeNode node in nodes)
                 if (TextMatches(node.Text, text))
                     return node;
-            throw new ArgumentException(LlmInstruction.Format(@"No child node matches '{0}'.", text));
+            throw new JsonToolException(LlmInstruction.Format(@"No child node matches '{0}'.", text));
         }
 
         // The path segments from the value a tree expand/collapse action carries: an object[] of strings
@@ -1830,7 +1830,7 @@ namespace pwiz.Skyline.ToolsUI
                 case System.Collections.IEnumerable items:
                     return items.Cast<object>().Select(ToTreePathSegment).ToArray();
                 default:
-                    throw new ArgumentException(new LlmInstruction(
+                    throw new JsonToolException(new LlmInstruction(
                         @"A tree path must be an array of child names (strings) and/or indexes (integers)."));
             }
         }
@@ -1888,19 +1888,19 @@ namespace pwiz.Skyline.ToolsUI
         public void SetItemSelectedNow(string item, bool isSelected)
         {
             if (!isSelected)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The completion list has no selection to clear. Press 'Esc' on the Targets tree to close it."));
             var items = Control.Items;
             int best = ListItems.BestMatch(items.Count, i => items[i].Text, item);
             if (best < 0)
-                throw new ArgumentException(LlmInstruction.Format(@"Item not found in the completion list: {0}.", item));
+                throw new JsonToolException(LlmInstruction.Format(@"Item not found in the completion list: {0}.", item));
             ClickItem(items[best]);
         }
 
         public void SetSelectedIndexNow(int index)
         {
             if (index < 0 || index >= Control.Items.Count)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Index {0} is out of range; the completion list has {1} items.", index, Control.Items.Count));
             ClickItem(Control.Items[index]);
         }
@@ -1943,7 +1943,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             int index = Control.SelectedIndex;
             if (index < 0)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"No item is selected -- choose one first with set_selected_index."));
             PickList.ToggleItem(index);
         }
@@ -1954,7 +1954,7 @@ namespace pwiz.Skyline.ToolsUI
             var labels = PickList.ItemNames.ToList();
             int best = ListItems.BestMatch(labels.Count, i => labels[i], item);
             if (best < 0)
-                throw new ArgumentException(LlmInstruction.Format(@"Item not found in the pick list: {0}.", item));
+                throw new JsonToolException(LlmInstruction.Format(@"Item not found in the pick list: {0}.", item));
             return best;
         }
     }
@@ -1980,7 +1980,7 @@ namespace pwiz.Skyline.ToolsUI
                     FindListViewItem(listView, item).Checked = isChecked;
                     break;
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Checking items is supported for a CheckedListBox, TreeView, or ListView, not {0}.", control.Name));
             }
         }
@@ -2012,7 +2012,7 @@ namespace pwiz.Skyline.ToolsUI
                     }
                     break;
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Selecting items is supported for a ListBox, TreeView, or ListView, not {0}.", control.Name));
             }
         }
@@ -2043,7 +2043,7 @@ namespace pwiz.Skyline.ToolsUI
                     listViewItem.EnsureVisible();
                     break;
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Setting the selected index is supported for a ListBox, TreeView, or ListView, not {0}.", control.Name));
             }
         }
@@ -2071,7 +2071,7 @@ namespace pwiz.Skyline.ToolsUI
         private static void RequireIndexInRange(int index, int count, string controlName)
         {
             if (index < 0 || index >= count)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Index {0} is out of range; {1} has {2} items.", index, controlName, count));
         }
 
@@ -2089,7 +2089,7 @@ namespace pwiz.Skyline.ToolsUI
                 case ListView listView:
                     return listView.Items.Cast<ListViewItem>().Select(item => item.Text).ToList();
                 default:
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Listing options is supported for a ComboBox, ListBox or ListView, not {0}.", control.Name));
             }
         }
@@ -2099,7 +2099,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             int best = BestMatch(listBox.Items.Count, i => listBox.GetItemText(listBox.Items[i]), item);
             if (best < 0)
-                throw new ArgumentException(LlmInstruction.Format(@"Item not found in {0}: {1}.", listBox.Name, item));
+                throw new JsonToolException(LlmInstruction.Format(@"Item not found in {0}: {1}.", listBox.Name, item));
             return best;
         }
 
@@ -2108,7 +2108,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             int best = BestMatch(listView.Items.Count, i => listView.Items[i].Text, item);
             if (best < 0)
-                throw new ArgumentException(LlmInstruction.Format(@"Item not found in {0}: {1}.", listView.Name, item));
+                throw new JsonToolException(LlmInstruction.Format(@"Item not found in {0}: {1}.", listView.Name, item));
             return listView.Items[best];
         }
 
@@ -2121,7 +2121,7 @@ namespace pwiz.Skyline.ToolsUI
             var segments = (path ?? string.Empty)
                 .Split('>').Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
             if (segments.Length == 0)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Empty tree path: {0}. Expected '>'-separated node texts, e.g. 'Protein > Peptide > Precursor'.",
                     path ?? string.Empty));
             IList<TreeNode> nodes = treeView.Nodes.Cast<TreeNode>().ToList();
@@ -2137,7 +2137,7 @@ namespace pwiz.Skyline.ToolsUI
                     best = BestTreeNodeMatch(nodes, segments[i]);
                 }
                 if (best < 0)
-                    throw new ArgumentException(LlmInstruction.Format(
+                    throw new JsonToolException(LlmInstruction.Format(
                         @"Tree node not found: {0} (no match for '{1}').", path, segments[i]));
                 current = nodes[best];
                 if (i < segments.Length - 1)
@@ -2297,7 +2297,7 @@ namespace pwiz.Skyline.ToolsUI
             // reach, so the path is immaterial, and walking it would open dropdowns on a window the user could not
             // touch. (The item itself is gated by Click.InvokeNow.)
             VerifyEnabled();
-            var leaf = ResolveMenuItem(menuPath) ?? throw new ArgumentException(LlmInstruction.Format(
+            var leaf = ResolveMenuItem(menuPath) ?? throw new JsonToolException(LlmInstruction.Format(
                 @"Menu item not found: {0}. Use skyline_get_controls to see what is there.", menuPath));
             UiActions.Click.InvokeNow(leaf, null);
         }
@@ -2310,7 +2310,7 @@ namespace pwiz.Skyline.ToolsUI
                 .Split(new[] { '>' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
             if (segments.Length == 0)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Empty menu path: {0}. Expected e.g. 'File > Import > Peptide Search'.",
                     menuPath ?? string.Empty));
             return segments;
@@ -2462,12 +2462,12 @@ namespace pwiz.Skyline.ToolsUI
         {
             var cell = _dataGridView.CurrentCell;
             if (cell == null)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The grid has no current cell -- move to one first with set_current_cell_address."));
             // Setting a cell's value programmatically bypasses the read-only state the user would face, so
             // refuse a read-only cell -- the connector must not do what the user could not.
             if (cell.ReadOnly || _dataGridView.ReadOnly)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The current cell is read-only, so its value cannot be set."));
             return cell;
         }
@@ -2522,10 +2522,10 @@ namespace pwiz.Skyline.ToolsUI
         {
             var visibleColumns = VisibleColumns();
             if (column < 0 || column >= visibleColumns.Length)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Column {0} is out of range; the grid has {1} visible columns.", column, visibleColumns.Length));
             if (row < 0 || row >= _dataGridView.Rows.Count)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Row {0} is out of range; the grid has {1} rows.", row, _dataGridView.Rows.Count));
             var cell = _dataGridView.Rows[row].Cells[visibleColumns[column].Index];
             // Clicking a cell gives the grid the focus, and a focused grid puts a cell with no editing control (a
@@ -2543,15 +2543,15 @@ namespace pwiz.Skyline.ToolsUI
         {
             var cell = _dataGridView.CurrentCell;
             if (cell == null)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The grid has no current cell -- move to one first with set_current_cell_address."));
             if (!(cell is TextImageCell imageCell) || !(cell.OwningColumn is TextImageColumn column))
-                throw new ArgumentException(new LlmInstruction(@"The current cell shows no images."));
+                throw new JsonToolException(new LlmInstruction(@"The current cell shows no images."));
             // The cell draws its visible images right to left from the last, so left to right is ascending order
             var shown = Enumerable.Range(0, imageCell.Items.Length)
                 .Where(i => column.ShouldDisplay(cell.Value, i)).ToArray();
             if (index < 0 || index >= shown.Length)
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Image {0} is out of range; the current cell shows {1} images.", index, shown.Length));
             imageCell.ClickImage(shown[index]);
         }
@@ -2562,12 +2562,12 @@ namespace pwiz.Skyline.ToolsUI
         {
             var cell = _dataGridView.CurrentCell;
             if (cell == null)
-                throw new ArgumentException(new LlmInstruction(
+                throw new JsonToolException(new LlmInstruction(
                     @"The grid has no current cell -- move to one first with set_current_cell_address."));
             var args = new DataGridViewCellContextMenuStripNeededEventArgs(cell.ColumnIndex, cell.RowIndex);
             RaiseProtectedHandler(_dataGridView, @"OnCellContextMenuStripNeeded", args);
             if (args.ContextMenuStrip == null)
-                throw new ArgumentException(new LlmInstruction(@"The current cell has no context menu."));
+                throw new JsonToolException(new LlmInstruction(@"The current cell has no context menu."));
             return OpenContextMenu(args.ContextMenuStrip);
         }
 
@@ -2667,7 +2667,7 @@ namespace pwiz.Skyline.ToolsUI
                 var tab = tabs.FirstOrDefault(t => TextMatches(t.Text, tabText, true))
                           ?? tabs.FirstOrDefault(t => TextMatches(t.Text, tabText, false));
                 if (tab == null)
-                    throw new ArgumentException(LlmInstruction.Format(@"No tab matches '{0}'.", tabText));
+                    throw new JsonToolException(LlmInstruction.Format(@"No tab matches '{0}'.", tabText));
                 Control.SelectedTab = tab;
             }
     }
@@ -2692,7 +2692,7 @@ namespace pwiz.Skyline.ToolsUI
             int max = length - Control.SplitterWidth - Control.Panel2MinSize;
             if (distance < min || distance > max)
             {
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"The splitter can be moved to between {0} and {1} pixels; {2} is outside that range.", min, max, distance));
             }
             Control.SplitterDistance = distance;
@@ -2755,7 +2755,7 @@ namespace pwiz.Skyline.ToolsUI
                     Left = edges[0], Top = edges[1], Right = edges[2], Bottom = edges[3]
                 };
             }
-            throw new ArgumentException(new LlmInstruction(
+            throw new JsonToolException(new LlmInstruction(
                 @"This action needs a four-element [left, top, right, bottom] array of graph data coordinates. The gesture goes down at left/top and up at right/bottom, so equal corners are a single click."));
         }
 
@@ -2804,7 +2804,7 @@ namespace pwiz.Skyline.ToolsUI
                 if (cell.Count == 2)
                     return cell.ToArray();
             }
-            throw new ArgumentException(new LlmInstruction(
+            throw new JsonToolException(new LlmInstruction(
                 @"set_current_cell_address needs a two-element [column, row] array: the cell's visible-column index and its row index."));
         }
 
@@ -2817,7 +2817,7 @@ namespace pwiz.Skyline.ToolsUI
                 return (int) l;
             if (int.TryParse(value?.ToString(), out var parsed))
                 return parsed;
-            throw new ArgumentException(new LlmInstruction(@"This action needs an integer value."));
+            throw new JsonToolException(new LlmInstruction(@"This action needs an integer value."));
         }
     }
 

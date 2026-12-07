@@ -72,7 +72,7 @@ namespace pwiz.Skyline.ToolsUI
 
         public override ActionResult SetValue(string controlId, string value)
         {
-            throw new ArgumentException(new LlmInstruction(@"A tip has no controls to set a value on."));
+            throw new JsonToolException(new LlmInstruction(@"A tip has no controls to set a value on."));
         }
 
         public override ActionResult DismissWithAcceptButton()
@@ -87,7 +87,7 @@ namespace pwiz.Skyline.ToolsUI
 
         private static Exception NothingToDismiss()
         {
-            return new ArgumentException(new LlmInstruction(
+            return new JsonToolException(new LlmInstruction(
                 @"A tip cannot be dismissed. It goes away when the mouse moves off the item it is about -- for a Targets tree tip, when the selection changes."));
         }
 

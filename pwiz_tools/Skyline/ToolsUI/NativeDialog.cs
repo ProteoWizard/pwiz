@@ -228,7 +228,7 @@ namespace pwiz.Skyline.ToolsUI
         {
             var hwnd = FindDescendant(className, controlId);
             if (hwnd == IntPtr.Zero)
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"The native dialog '{0}' has no {1}.", FormId, description));
             return hwnd;
         }
@@ -317,7 +317,7 @@ namespace pwiz.Skyline.ToolsUI
 
         protected virtual void SetValueCore(string value)
         {
-            throw new ArgumentException(LlmInstruction.Format(
+            throw new JsonToolException(LlmInstruction.Format(
                 @"Setting values is not supported for native dialog {0}.", FormId));
         }
 
@@ -329,7 +329,7 @@ namespace pwiz.Skyline.ToolsUI
         private void VerifyNotBlocked()
         {
             if (!IsEnabled)
-                throw new InvalidOperationException(LlmInstruction.Format(
+                throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                     @"Cannot interact with native dialog '{0}' because it is blocked.", FormId));
         }
 

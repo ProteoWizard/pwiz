@@ -128,7 +128,7 @@ namespace pwiz.Skyline.ToolsUI
             // did not take.
             if (actual.Length == 0 || Equals(actual, path))
                 return;
-            throw new InvalidOperationException(LlmInstruction.Format(
+            throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                 @"Tried to set file path to '{0}' but it says '{1}'", path, actual));
         }
 

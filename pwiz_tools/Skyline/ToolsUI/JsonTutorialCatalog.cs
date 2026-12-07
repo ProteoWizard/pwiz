@@ -74,7 +74,7 @@ namespace pwiz.Skyline.ToolsUI
             if (tutorial == null)
             {
                 var known = string.Join(@", ", TutorialCatalog.Tutorials.Select(t => t.FolderName));
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Unknown tutorial: {0}. Available tutorials: {1}", name, known));
             }
 
@@ -92,10 +92,10 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException(LlmInstruction.Format(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                         @"Failed to fetch tutorial from {0}: {1}" +
                         @"\nThe tutorial wiki page is available at: {2}",
-                        url, ex.Message, t.WikiUrl), ex);
+                        url, ex.Message, t.WikiUrl), innerException: ex);
                 }
             }
 
@@ -153,9 +153,9 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException(LlmInstruction.Format(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                         @"Failed to fetch tutorial image from {0}: {1}",
-                        url, ex.Message), ex);
+                        url, ex.Message), innerException: ex);
                 }
             }
 
@@ -188,9 +188,9 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 catch (Exception ex)
                 {
-                    throw new IOException(LlmInstruction.Format(
+                    throw new JsonToolException(JsonToolConstants.ERROR_INTERNAL, LlmInstruction.Format(
                         @"Failed to fetch tutorial image from {0}: {1}",
-                        url, ex.Message), ex);
+                        url, ex.Message), innerException: ex);
                 }
             }
 
@@ -209,7 +209,7 @@ namespace pwiz.Skyline.ToolsUI
             if (tutorial == null)
             {
                 var known = string.Join(@", ", TutorialCatalog.Tutorials.Select(t => t.FolderName));
-                throw new ArgumentException(LlmInstruction.Format(
+                throw new JsonToolException(LlmInstruction.Format(
                     @"Unknown tutorial: {0}. Available tutorials: {1}", name, known));
             }
             return tutorial.Value;
@@ -218,7 +218,7 @@ namespace pwiz.Skyline.ToolsUI
         private static void ValidateTutorialImageFilename(string imageFilename)
         {
             if (imageFilename.IndexOfAny(new[] { '\\', '/' }) >= 0 || imageFilename.Contains(@".."))
-                throw new ArgumentException(new LlmInstruction(@"Image filename must not contain path separators"));
+                throw new JsonToolException(new LlmInstruction(@"Image filename must not contain path separators"));
         }
 
         private static string BuildTutorialImageUrl(TutorialInfo tutorial, string language, string imageFilename)

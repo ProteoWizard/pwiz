@@ -195,9 +195,9 @@ namespace pwiz.SkylineTestFunctional
                 // value nor one of the wrong kind may become a null string and have the action do nothing
                 // while reporting that it had done it.
                 var gridPath = server.GetControls(pasteFormId).First(c => c.Name == @"gridViewPeptides").Path;
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.PerformAction(gridPath, @"paste", null));
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.PerformAction(gridPath, @"paste", 25));
             }
             finally
@@ -552,7 +552,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(doc.MoleculeGroups.First().MoleculeCount, scopedMolecules.Length);
 
             // Error: invalid level
-            AssertEx.ThrowsException<ArgumentException>(() => server.GetLocations(@"invalid"));
+            AssertEx.ThrowsException<JsonToolException>(() => server.GetLocations(@"invalid"));
         }
 
         private void TestReplicates(JsonToolServer server)
@@ -574,7 +574,7 @@ namespace pwiz.SkylineTestFunctional
             WaitForCondition(() => server.GetReplicateName() == targetRep);
 
             // Error: nonexistent replicate
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SetReplicate(@"NonexistentReplicate_12345"));
         }
 
@@ -910,7 +910,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Error: empty select
             string tempPathBad = TestFilesDir.GetTestPath(@"report_def_bad.csv");
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.ExportReportFromDefinition(new ReportDefinition { Select = new string[0] },
                     tempPathBad, JsonToolConstants.CULTURE_INVARIANT));
 
@@ -929,7 +929,7 @@ namespace pwiz.SkylineTestFunctional
                     new ReportFilter { Column = @"NotAColumn_xyz", Op = @">", Value = @"1" }
                 }
             };
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.ExportReportFromDefinition(badFilterColDef, tempPathBad, JsonToolConstants.CULTURE_INVARIANT));
 
             // Error: unknown filter operation
@@ -941,7 +941,7 @@ namespace pwiz.SkylineTestFunctional
                     new ReportFilter { Column = COL_PROTEIN_NAME, Op = @"bogus", Value = @"1" }
                 }
             };
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                     server.ExportReportFromDefinition(badFilterOpDef, tempPathBad, JsonToolConstants.CULTURE_INVARIANT),
                 ex => AssertEx.Contains(ex.Message, @"bogus"));
 
@@ -954,7 +954,7 @@ namespace pwiz.SkylineTestFunctional
                     new ReportFilter { Column = COL_PROTEIN_NAME, Op = @">" }
                 }
             };
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.ExportReportFromDefinition(missingValDef, tempPathBad, JsonToolConstants.CULTURE_INVARIANT));
 
             // Error: invalid sort direction
@@ -966,7 +966,7 @@ namespace pwiz.SkylineTestFunctional
                     new ReportSort { Column = COL_PROTEIN_NAME, Direction = @"sideways" }
                 }
             };
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.ExportReportFromDefinition(badSortDef, tempPathBad, JsonToolConstants.CULTURE_INVARIANT));
         }
 
@@ -1188,7 +1188,7 @@ namespace pwiz.SkylineTestFunctional
             }
 
             // count cap from ValidateWindow: requests beyond the max are rejected.
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportRows(REPORT_AREAS, 0, JsonToolServer.MaxRowCount + 1,
                     null, null, false, culture));
 
@@ -1197,15 +1197,15 @@ namespace pwiz.SkylineTestFunctional
                 server.GetReportRows(@"NonexistentReport_xyz", 0, 5, null, null, false, culture));
 
             // Error: negative offset
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportRows(REPORT_AREAS, -1, 5, null, null, false, culture));
 
             // Error: negative count
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportRows(REPORT_AREAS, 0, -1, null, null, false, culture));
 
             // Error: unknown projection column
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportRows(REPORT_AREAS, 0, 1,
                     new[] { @"NotARealColumn_xyz" }, null, false, culture));
 
@@ -1214,7 +1214,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 new ReportFilter { Column = @"NotARealColumn_xyz", Op = @">", Value = @"1" }
             };
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportRows(REPORT_AREAS, 0, 1, null, badFilter, false, culture));
         }
 
@@ -1296,13 +1296,13 @@ namespace pwiz.SkylineTestFunctional
                         Assert.IsTrue(cell.Length <= cellCap);
 
             // Error: negative offset/count
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportFromDefinitionRows(def, -1, 5, false, culture));
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportFromDefinitionRows(def, 0, -1, false, culture));
 
             // Error: bad definition (empty select)
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetReportFromDefinitionRows(new ReportDefinition { Select = new string[0] },
                     0, 5, false, culture));
         }
@@ -1525,7 +1525,7 @@ namespace pwiz.SkylineTestFunctional
             // currently available. (Regression guard for #4229 - on nightly
             // machines with disconnected Remote Desktop, IsDesktopAvailable
             // returned false and short-circuited the form-existence check.)
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetFormImage(@"NonexistentForm:NoTitle",
                     TestFilesDir.GetTestPath(@"denied_invalid.png")));
 
@@ -1559,7 +1559,7 @@ namespace pwiz.SkylineTestFunctional
                 Settings.Default.AllowMcpScreenCapture = false;
                 ScreenCapture.ResetSessionPermission();
             });
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetFormImage(@"NoColonHere",
                     TestFilesDir.GetTestPath(@"malformed_test.png")));
             Assert.IsFalse(FormUtil.OpenForms.OfType<ScreenCapturePermissionDlg>().Any(),
@@ -1624,7 +1624,7 @@ namespace pwiz.SkylineTestFunctional
             }
 
             // Error: invalid form ID
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetFormImage(@"NonexistentForm:NoTitle",
                     TestFilesDir.GetTestPath(@"form_bad.png")));
 
@@ -1678,15 +1678,15 @@ namespace pwiz.SkylineTestFunctional
 
             // Error: invalid graph ID
             string badGraphPath = TestFilesDir.GetTestPath(@"graph_bad.tsv");
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetGraphData(@"NonexistentGraph:NoTitle", badGraphPath));
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetGraphImage(@"NonexistentGraph:NoTitle",
                     TestFilesDir.GetTestPath(@"graph_bad.png")));
 
             // Error: non-graph form used with graph methods
             string nonGraphId = forms.First(f => f.Type == nameof(SequenceTreeForm)).Id;
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetGraphData(nonGraphId, badGraphPath));
         }
 
@@ -1778,7 +1778,7 @@ namespace pwiz.SkylineTestFunctional
                     @"No zoom should ever leave an axis with Min == Max");
 
                 // A coordinate that is not a real number is rejected: an axis given one draws nothing.
-                AssertEx.ThrowsException<ArgumentException>(() => server.ZoomGraphTo(graphId,
+                AssertEx.ThrowsException<JsonToolException>(() => server.ZoomGraphTo(graphId,
                     new SkylineTool.Rectangle { Left = double.NaN, Top = 1, Right = 2, Bottom = 0 }));
 
                 // Back to the full range before clicking, so every bar is inside the chart rect and the
@@ -1834,7 +1834,7 @@ namespace pwiz.SkylineTestFunctional
                     bars[0].Key, bars[1].Key, selections[0]));
 
                 // Error: the geometry verbs reject a non-graph / missing form like the others.
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.GetGraphZoom(@"NonexistentGraph:NoTitle"));
 
                 // A rectangle that is not four numbers must come back as the instruction saying so. Anything
@@ -1854,7 +1854,7 @@ namespace pwiz.SkylineTestFunctional
                 {
                     // The message matters as much as the throw: it is what tells the caller what shape to
                     // send instead, and it is what a raw conversion failure would have replaced.
-                    AssertEx.ThrowsException<ArgumentException>(
+                    AssertEx.ThrowsException<JsonToolException>(
                         () => server.PerformAction(graphPath, @"zoom_graph_to", bad),
                         new LlmInstruction(
                             @"This action needs a four-element [left, top, right, bottom] array of graph data coordinates. The gesture goes down at left/top and up at right/bottom, so equal corners are a single click.").ToString());
@@ -1889,17 +1889,17 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(Keys.D1, ControlElement.ParseKeyStroke(@"1"));
             AssertEx.AreEqual(Keys.D0, ControlElement.ParseKeyStroke(@"0"));
             AssertEx.AreEqual(Keys.Control | Keys.D9, ControlElement.ParseKeyStroke(@"Ctrl+9"));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"65"));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"-65536"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"65"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"-65536"));
             // Nor does a comma-separated list, which Enum.TryParse reads as the bitwise OR of its members:
             // "Down,Enter" is 40|13 = 45, which is Keys.Insert and passes every other check.
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"Down,Enter"));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"Up,Down"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"Down,Enter"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"Up,Down"));
 
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(null));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"Ctrl+Shift"));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"Ctrl+A+B"));
-            AssertEx.ThrowsException<ArgumentException>(() => ControlElement.ParseKeyStroke(@"Wingding"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(null));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"Ctrl+Shift"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"Ctrl+A+B"));
+            AssertEx.ThrowsException<JsonToolException>(() => ControlElement.ParseKeyStroke(@"Wingding"));
 
             var peptideSettings = ShowDialog<PeptideSettingsUI>(SkylineWindow.ShowPeptideSettingsUI);
             try
@@ -1922,30 +1922,30 @@ namespace pwiz.SkylineTestFunctional
 
                 // A key that cannot be read reaches the caller as an error rather than being sent as some
                 // other key. Named by label, so that what throws is the key, not a missing control.
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.SendKeyStroke(settingsId, excludeLabel, @"Wingding"));
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.SendKeyStroke(settingsId, excludeLabel, @"65"));
 
                 // A TYPE names a control only when it picks one. This tab has three text boxes, so "TextBox"
                 // says nothing about which and must be refused.
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.SendText(settingsId, nameof(TextBox), @"25"));
 
                 // Nothing to type is an error, not a no-op reported as success: a value that is not a string
                 // arrives as its own text, so only a genuinely absent one lands here.
                 var excludePath = server.GetControls(settingsId).First(c => c.Name == @"textExcludeAAs").Path;
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.PerformAction(excludePath, @"send_text", null));
 
                 // A value of the wrong kind is an error naming what the action takes, where it used to become
                 // a null string and leave the action doing nothing.
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.PerformAction(excludePath, @"send_text", 25));
 
                 // A control that discards WM_CHAR says so rather than reporting that it typed.
                 var okPath = server.GetControls(settingsId).First(c => c.Name == @"btnOk").Path;
-                AssertEx.ThrowsException<ArgumentException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.PerformAction(okPath, @"send_text", @"nope"));
             }
             finally
@@ -2004,35 +2004,35 @@ namespace pwiz.SkylineTestFunctional
         private void TestTutorialFetchErrors(JsonToolServer server)
         {
             // Unknown tutorial name
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetTutorial(@"NonexistentTutorial"));
 
             // HTTP 404 - tutorial not found on GitHub
             string tempPath = TestFilesDir.GetTestPath(@"tutorial_404.md");
             using (HttpClientTestHelper.SimulateHttp404())
             {
-                AssertEx.ThrowsException<IOException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.GetTutorial(TUTORIAL_NAME, TUTORIAL_EN, tempPath));
             }
 
             // Network failure
             using (HttpClientTestHelper.SimulateNoNetworkInterface())
             {
-                AssertEx.ThrowsException<IOException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.GetTutorial(TUTORIAL_NAME, TUTORIAL_EN, tempPath));
             }
 
             // User cancellation
             using (HttpClientTestHelper.SimulateCancellation())
             {
-                AssertEx.ThrowsException<IOException>(() =>
+                AssertEx.ThrowsException<JsonToolException>(() =>
                     server.GetTutorial(TUTORIAL_NAME, TUTORIAL_EN, tempPath));
             }
 
             // Invalid image filename (path traversal prevention)
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetTutorialImage(TUTORIAL_NAME, @"../../../etc/passwd"));
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.GetTutorialImage(TUTORIAL_NAME, @"sub\dir\img.png"));
         }
 
@@ -2120,11 +2120,11 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(nameof(SrmDocument.DOCUMENT_TYPE.proteomic), server.GetUiMode());
 
             // Error: invalid mode
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SetUiMode(@"invalid_mode"));
 
             // Error: none is not valid
-            AssertEx.ThrowsException<ArgumentException>(() =>
+            AssertEx.ThrowsException<JsonToolException>(() =>
                 server.SetUiMode(nameof(SrmDocument.DOCUMENT_TYPE.none)));
         }
 
