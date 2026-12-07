@@ -319,7 +319,9 @@ namespace pwiz.SkylineTest
 
             // Test PathTooLongException.
             var pathTooLong = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "xxxxxxxxxx"); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
+            // Wine accepts a file name this long, and deleting a file that does not exist is not an error
+            if (!Install.IsRunningOnWine)
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(pathTooLong, true));
 
             // Only Windows refuses to delete a file that is open or read-only
