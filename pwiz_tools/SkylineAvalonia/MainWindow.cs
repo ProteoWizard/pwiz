@@ -176,6 +176,8 @@ internal sealed class MainWindow : Window
         if (startupPath != null)
             Opened += async (_, _) => await OpenAsync(startupPath);
         Closed += (_, _) => _documentContainer?.Dispose();
+        // Keeps the choices made in the graphs' menus for the next session, as Skyline does
+        Closed += (_, _) => Settings.Default.Save();
     }
 
     /// <summary>The open document with the selection and replicate, or null; safe to read on any thread.</summary>
