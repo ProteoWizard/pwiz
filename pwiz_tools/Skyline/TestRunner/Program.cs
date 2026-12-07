@@ -118,6 +118,12 @@ namespace TestRunner
             // Native heap keeps growing while tiered JIT recompiles the vendor readers' hot methods,
             // and Mobilion's SDK frees its internal HDF5 caches only periodically
             {"TestTicChromatogram", new ExpandedLeakCheck()},
+            // Native heap climbs for 15-25 iterations while tiered JIT recompiles the mzML reader's hot
+            // methods, then drops back; flat with DOTNET_TieredCompilation=0
+            {"AgilentMseChromatogramTest", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMolecules", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMoleculeMasses", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsNegativeSmallMolecules", new ExpandedLeakCheck()},
             // Tests which show the native common file dialog need more iterations to stabilize
             // because the Windows shell cache grows
             {"TestNativeFileDialog", new ExpandedLeakCheck(LeakCheckIterations * 4)},
