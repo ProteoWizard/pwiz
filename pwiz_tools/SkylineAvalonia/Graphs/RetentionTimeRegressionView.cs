@@ -39,7 +39,8 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// View > Retention Times > Regression > Score To Run: each peptide's measured retention time in the
 /// chosen replicate against its score from the retention time calculator, with the regression line
 /// through them and, when refinement leaves some out, the outliers and the line before refinement.
-/// The selected peptide is red; a click on a point selects its peptide.
+/// The selected peptide is red; a click on a point selects its peptide. Run To Run puts the measured
+/// times of an origin replicate, chosen from the context menu, along the X axis in place of the scores.
 /// </summary>
 internal sealed class RetentionTimeRegressionView : GraphView
 {
@@ -62,15 +63,22 @@ internal sealed class RetentionTimeRegressionView : GraphView
     private string _xAxisTitle = string.Empty;
     private string _yAxisTitle = string.Empty;
 
-    public RetentionTimeRegressionView()
+    // Run To Run puts another replicate's times along the X axis, not the calculator's scores
+    private readonly bool _runToRun;
+    // The replicate along the X axis of Run To Run, chosen from the context menu
+    private int _originIndex;
+    private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
+
+    public RetentionTimeRegressionView(bool runToRun = false)
     {
+        _runToRun = runToRun;
         Clicked += (_, e) => ChooseNearestPoint(e);
     }
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.RTPointsType, Settings.Default.RTRegressionMethod, Settings.Default.RTRefinePeptides,
-         Settings.Default.RTResidualRThreshold, Settings.Default.RTPredictorVisible, Settings.Default.RtCalculatorOption);
+         Settings.Default.RTResidualRThreshold, Settings.Default.RTPredictorVisible, Settings.Default.RtCalculatorOption, _originIndex);
 
     protected override void Offer(LiveReportState state)
     {
@@ -81,7 +89,10 @@ internal sealed class RetentionTimeRegressionView : GraphView
             ShowMessage("The document has no results.");
             return;
         }
-        _settings = CreateSettings(state.Document, state.ReplicateIndex);
+        _replicateNames = measuredResults.Chromatograms.Select(chrom => chrom.Name).ToList();
+        if (_originIndex >= _replicateNames.Count)
+            _originIndex = 0;
+        _settings = CreateSettings(state.Document, state.ReplicateIndex, _runToRun ? _originIndex : -1);
         _snapshot = RetentionTimeRegressionGraphData.ComputeSnapshot(_settings,
             new ProductionMonitor(CancellationToken.None, _ => { }));
         if (_snapshot.AllPoints.Count == 0)
@@ -89,7 +100,9 @@ internal sealed class RetentionTimeRegressionView : GraphView
             ShowMessage("No peptides have both a score and a measured retention time.");
             return;
         }
-        _xAxisTitle = _settings.CalculatorName?.AxisTitle
+        _xAxisTitle = _runToRun
+            ? "Measured Time (" + _replicateNames[_originIndex] + ")"
+            : _settings.CalculatorName?.AxisTitle
                       ?? (_snapshot.Calculator != null
                           ? new AlignmentTarget.Irt(_snapshot.Calculator).GetAxisTitle(RTPeptideValue.Retention)
                           : string.Empty);
@@ -98,7 +111,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
     }
 
     // The settings Skyline's graph uses for a single replicate, as the user last chose them
-    private static RetentionTimeRegressionSettings CreateSettings(SrmDocument document, int replicateIndex)
+    private static RetentionTimeRegressionSettings CreateSettings(SrmDocument document, int replicateIndex, int originIndex)
     {
         var pointsType = Helpers.ParseEnum(Settings.Default.RTPointsType, PointsTypeRT.targets);
         if (pointsType == PointsTypeRT.standards && !document.GetRetentionTimeStandards().Any())
@@ -107,9 +120,9 @@ internal sealed class RetentionTimeRegressionView : GraphView
             pointsType = PointsTypeRT.targets;
         var regressionMethod = Helpers.ParseEnum(Settings.Default.RTRegressionMethod, RegressionMethodRT.linear);
         bool canRefine = regressionMethod == RegressionMethodRT.linear || regressionMethod == RegressionMethodRT.log;
-        return new RetentionTimeRegressionSettings(document, replicateIndex, -1, false,
+        return new RetentionTimeRegressionSettings(document, replicateIndex, originIndex, false,
             Settings.Default.RTResidualRThreshold, Settings.Default.RTRefinePeptides && canRefine, pointsType,
-            regressionMethod, Settings.Default.RtCalculatorOption, false);
+            regressionMethod, Settings.Default.RtCalculatorOption, originIndex >= 0);
     }
 
     private void Draw(RegressionSnapshot snapshot, RetentionTimeRegressionSettings settings, IdentityPath? selectedPath)
@@ -134,7 +147,8 @@ internal sealed class RetentionTimeRegressionView : GraphView
         AddPoints(plot, snapshot.RefinedPoints, pointsLabel, COLOR_REFINED, POINT_SIZE);
         if (hasOutliers)
             AddPoints(plot, snapshot.Outliers, "Outliers", COLOR_OUTLIERS, POINT_SIZE);
-        var selected = snapshot.AllPoints.FirstOrDefault(point => Equals(point.IdentityPath, selectedPath));
+        // A precursor or transition selected picks out its peptide's point
+        var selected = snapshot.AllPoints.FirstOrDefault(point => IsAtOrUnder(selectedPath, point.IdentityPath));
         if (selected != null)
             AddPoints(plot, new[] { selected }, null, COLOR_SELECTED, SELECTED_POINT_SIZE);
 
@@ -205,11 +219,24 @@ internal sealed class RetentionTimeRegressionView : GraphView
 
     private static double Square(double value) => value * value;
 
+    private static bool IsAtOrUnder(IdentityPath? path, IdentityPath ancestor) =>
+        path != null && path.Length >= ancestor.Length && Equals(path.GetPathTo(ancestor.Length - 1), ancestor);
+
     protected override void AddOptions(IList<MenuItem> options)
     {
         options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
         options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
                                value => Settings.Default.RTPredictorVisible = value));
+        if (_runToRun && _replicateNames.Count > 0)
+        {
+            var origin = new MenuItem { Header = "Origin" };
+            for (int i = 0; i < _replicateNames.Count; i++)
+            {
+                int index = i;
+                origin.Items.Add(ChoiceItem(_replicateNames[i], i == _originIndex, () => _originIndex = index));
+            }
+            options.Add(origin);
+        }
     }
 
     protected override void WriteData(TextWriter writer)

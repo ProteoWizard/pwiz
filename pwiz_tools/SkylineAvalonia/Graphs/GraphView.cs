@@ -129,7 +129,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>One of a set of choices in the context menu, which chooses it and draws the graphs again.</summary>
     protected MenuItem ChoiceItem(string header, bool isChosen, Action choose)
     {
-        var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, IsChecked = isChosen };
+        var item = new MenuItem { Header = EscapeAccessKeys(header), ToggleType = MenuItemToggleType.Radio, IsChecked = isChosen };
         item.Click += (_, _) =>
         {
             choose();
@@ -141,7 +141,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>A checked item of the context menu, which sets an option and draws the graphs again.</summary>
     protected MenuItem OptionItem(string header, bool isChecked, Action<bool> setOption)
     {
-        var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = isChecked };
+        var item = new MenuItem { Header = EscapeAccessKeys(header), ToggleType = MenuItemToggleType.CheckBox, IsChecked = isChecked };
         item.Click += (_, _) =>
         {
             setOption(!isChecked);
@@ -149,6 +149,9 @@ internal abstract class GraphView : PlotView, ILiveReport
         };
         return item;
     }
+
+    // Options are named from the document, as replicates are, so an underscore in one is not an access key
+    private static string EscapeAccessKeys(string header) => header.Replace("_", "__");
 
     protected void SetTitle(string title)
     {
