@@ -25,7 +25,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32.TaskScheduler;
 using pwiz.Common.SystemUtil;
@@ -471,9 +474,9 @@ namespace SkylineTester
                 MainWindow.CommandShell.AddImmediate("# Nightly listener already exists");
             else
             {
-                // With extra logging and exception handling because the unhandled exception
-                // "a registration already exists for net.pipe://localhost/Nightly/SetEndTime"
-                // was causing SkylineTester to crash on some computers
+                // With extra logging and exception handling, because registering the listener
+                // fails when another SkylineTester already holds it (formerly crashing
+                // SkylineTester on some computers)
                 try
                 {
                     MainWindow.CommandShell.AddImmediate("# Adding nightly listener...");
@@ -863,27 +866,109 @@ namespace SkylineTester
 
         BackgroundWorker SkylineTesterWindow.IMemoryGraphContainer.UpdateWorker { get; set; }
 
-        // .NET 10 has no self-hosted WCF: ServiceHost / NetNamedPipeBinding require CoreWCF. So nothing
-        // hosts the end-time endpoint SkylineNightly calls (a WCF client) when it detects a hang, and
-        // the call fails with "no endpoint listening". This stub keeps the callers (InitNightlyListener
-        // / cleanup) in place for a .NET 10 IPC (e.g. a plain named pipe) to deliver requests to
-        // SetEndTime.
+        /// <summary>
+        /// Receives end-time requests from SkylineNightly, which moves the end of a run when it detects
+        /// a hang, so the hung process stays alive for a debugger. A plain named pipe, because .NET 10
+        /// cannot host WCF. Each request is one line, the end time in round-trip ("o") format, answered
+        /// with "OK" or an error line.
+        /// </summary>
         public class NightlyListener
         {
+            // Must match END_TIME_PIPE_NAME in SkylineNightly's Nightly.cs
+            public const string PIPE_NAME = @"SkylineNightly.SetEndTime";
+
             private readonly Action<DateTime> _setEndTime;
+            private readonly object _lock = new object();
+            private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
+            private NamedPipeServerStream _server;
+            private bool _stopped;
 
             public NightlyListener(Action<DateTime> setEndTime)
             {
                 _setEndTime = setEndTime;
+                // Created here, so that a failure (e.g. another SkylineTester already listening)
+                // reaches InitNightlyListener
+                _server = CreateServer();
+                new Thread(Listen) { IsBackground = true, Name = @"Nightly listener" }.Start();
             }
 
             public void Stop()
             {
+                lock (_lock)
+                {
+                    _stopped = true;
+                    // Ends a pending wait for a connection. Disposing the pipe alone does not, and
+                    // the pipe instance would outlive this listener.
+                    _cancel.Cancel();
+                    _server?.Dispose();
+                    _server = null;
+                }
             }
 
-            public void SetEndTime(DateTime endTime)
+            private static NamedPipeServerStream CreateServer()
             {
-                _setEndTime(endTime);
+                // Asynchronous (overlapped), so that a pending wait for a connection can be canceled
+                return new NamedPipeServerStream(PIPE_NAME, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
+
+            private void Listen()
+            {
+                while (true)
+                {
+                    NamedPipeServerStream server;
+                    lock (_lock)
+                    {
+                        if (_stopped)
+                            return;
+                        server = _server;
+                    }
+
+                    try
+                    {
+                        server.WaitForConnectionAsync(_cancel.Token).Wait();
+                        HandleRequest(server);
+                    }
+                    catch (Exception)
+                    {
+                        // Stop() canceled the wait, or the client broke the connection
+                    }
+
+                    lock (_lock)
+                    {
+                        server.Dispose();
+                        if (_stopped)
+                            return;
+                        try
+                        {
+                            _server = CreateServer();
+                        }
+                        catch (Exception)
+                        {
+                            // Nothing more can be received
+                            _server = null;
+                            return;
+                        }
+                    }
+                }
+            }
+
+            private void HandleRequest(NamedPipeServerStream server)
+            {
+                using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, true);
+                using var writer = new StreamWriter(server, new UTF8Encoding(false), 1024, true);
+                writer.AutoFlush = true;
+                var line = reader.ReadLine();
+                if (DateTime.TryParse(line, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var endTime))
+                {
+                    _setEndTime(endTime.ToLocalTime());
+                    writer.WriteLine(@"OK");
+                }
+                else
+                {
+                    writer.WriteLine(@"ERROR: Unrecognized end time " + line);
+                }
+                server.WaitForPipeDrain();
             }
         }
     }
