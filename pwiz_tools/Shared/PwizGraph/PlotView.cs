@@ -142,6 +142,9 @@ public class PlotView : Panel
     /// <summary>True while the graph is shown, false while a message stands in its place.</summary>
     public bool HasPlot => _avaPlot.IsVisible;
 
+    /// <summary>The message shown in place of the graph, or null when the graph is shown.</summary>
+    public string? Message => _message.IsVisible ? _message.Text : null;
+
     /// <summary>
     /// Whether the Y axis runs from zero to just above the highest point of the curves in the visible
     /// X range, as a spectrum or chromatogram does, rather than fitting all the data.

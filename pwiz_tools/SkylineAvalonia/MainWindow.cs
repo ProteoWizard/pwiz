@@ -249,6 +249,8 @@ internal sealed class MainWindow : Window
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
                                       () => new CalibrationCurveView()));
+        view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
+                                      () => new LibraryMatchView()));
         // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
         view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
                                       () => new ChromatogramView()));

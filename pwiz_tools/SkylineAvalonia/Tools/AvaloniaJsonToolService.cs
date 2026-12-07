@@ -209,10 +209,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
 
     private byte[] GetGraphPng(string formId)
     {
-        var bytes = OnUiThread(() => FindGraph(formId).GetImageBytes());
-        if (bytes == null)
-            throw new ArgumentException(@"The graph " + formId + @" shows a message, not a graph. See its form title in get_open_forms.");
-        return bytes;
+        return OnUiThread(() => FindDrawnGraph(formId).GetImageBytes()!);
     }
 
     /// <summary>
@@ -278,7 +275,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     {
         var graph = FindGraph(formId);
         if (!graph.HasPlot)
-            throw new ArgumentException(@"The graph " + formId + @" shows a message, not a graph. See its form title in get_open_forms.");
+            throw new ArgumentException(@"The graph " + formId + @" shows a message, not a graph: " + graph.Message);
         return graph;
     }
 

@@ -1,0 +1,380 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using pwiz.Common.Collections;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
+
+namespace pwiz.Skyline.Model.Lib
+{
+    /// <summary>
+    /// The library spectrum of the selected precursor, its peaks matched to the precursor's
+    /// fragment ions and ranked, as the Library Match graph shows it, with no drawing in it, so
+    /// any user interface can draw it. The ion types, charges and labels follow the user's
+    /// choices for that graph.
+    /// </summary>
+    public class LibraryMatchSpectrum
+    {
+        public enum GraphStatus
+        {
+            Ok,
+            NoLibraries,
+            LibrariesLoading,
+            NoSelection,
+            NoSpectrum
+        }
+
+        public LibraryMatchSpectrum(SrmDocument document)
+        {
+            Document = document;
+            Status = GraphStatus.NoSelection;
+            Peaks = ImmutableList<LibraryMatchPeak>.EMPTY;
+        }
+
+        public SrmDocument Document { get; }
+
+        public GraphStatus Status { get; private set; }
+
+        /// <summary>The library and precursor the spectrum is, as the graph's title names them.</summary>
+        public string Title { get; private set; }
+
+        public PeptideDocNode Peptide { get; private set; }
+        public TransitionGroupDocNode Precursor { get; private set; }
+        public SpectrumDisplayInfo Spectrum { get; private set; }
+        public LibraryRankedSpectrumInfo RankedSpectrum { get; private set; }
+
+        /// <summary>Every peak of the spectrum in order of m/z, the matched ones labeled.</summary>
+        public ImmutableList<LibraryMatchPeak> Peaks { get; private set; }
+
+        /// <summary>
+        /// Finds the best library spectrum of the selected precursor, or of the selected peptide's
+        /// first precursor, and matches and ranks its peaks.
+        /// </summary>
+        public void Calculate(IdentityPath selectedPath)
+        {
+            Peaks = ImmutableList<LibraryMatchPeak>.EMPTY;
+            Spectrum = null;
+            RankedSpectrum = null;
+            var settings = Document.Settings;
+            var libraries = settings.PeptideSettings.Libraries;
+            if (!libraries.HasLibraries)
+            {
+                Status = GraphStatus.NoLibraries;
+                return;
+            }
+            if (!libraries.IsLoaded)
+            {
+                Status = GraphStatus.LibrariesLoading;
+                return;
+            }
+            var selection = GraphSelection.Create(Document, selectedPath);
+            Peptide = selection?.Peptide;
+            Precursor = selection?.Precursor ?? Peptide?.TransitionGroups.FirstOrDefault();
+            if (Precursor == null)
+            {
+                Status = GraphStatus.NoSelection;
+                return;
+            }
+
+            Spectrum = GetSpectra(settings, Peptide, Precursor).FirstOrDefault();
+            if (Spectrum == null)
+            {
+                Status = GraphStatus.NoSpectrum;
+                Title = GetSequence(Peptide, Precursor);
+                return;
+            }
+            Title = GetTitle(Spectrum, Peptide, Precursor);
+            var selectedTransition = selection?.SelectedTransition;
+            RankSpectrum(settings, Peptide, Precursor, Spectrum, selectedTransition);
+            Status = GraphStatus.Ok;
+        }
+
+        // The spectra of every charge and label type of the peptide are evidence for each of its
+        // precursors, the exact precursor first, as Skyline lists them
+        private static IEnumerable<SpectrumDisplayInfo> GetSpectra(SrmSettings settings, PeptideDocNode peptide,
+            TransitionGroupDocNode precursor)
+        {
+            var lookupTarget = peptide.SourceUnmodifiedTarget;
+            var lookupMods = peptide.SourceExplicitMods;
+            if (peptide.Peptide.IsCustomMolecule)
+            {
+                return settings.GetBestSpectra(lookupTarget, precursor.PrecursorAdduct, lookupMods)
+                    .Select(spectrum => new SpectrumDisplayInfo(spectrum, precursor));
+            }
+            var libraries = settings.PeptideSettings.Libraries;
+            return settings.GetLibraryPrecursors(lookupTarget, lookupMods, precursor.PrecursorAdduct, true)
+                .OrderBy(p => p.IsPrecursor(precursor) ? 0 : 1)
+                .ThenBy(p => p.Adduct.AdductCharge == precursor.PrecursorCharge ? 0 : 1)
+                .ThenBy(p => p.Adduct.AdductCharge)
+                .SelectMany(p => libraries.GetSpectra(p.Key, p.LabelType, true)
+                    .Select(spectrum => new SpectrumDisplayInfo(spectrum, precursor, null, p.Adduct)));
+        }
+
+        private void RankSpectrum(SrmSettings settings, PeptideDocNode peptide, TransitionGroupDocNode precursor,
+            SpectrumDisplayInfo spectrum, TransitionDocNode selectedTransition)
+        {
+            var group = precursor.TransitionGroup;
+            var types = GetShowIonTypes(group.IsProteomic);
+            var adducts = (group.IsProteomic ? Transition.DEFAULT_PEPTIDE_LIBRARY_CHARGES : precursor.InUseAdducts).ToArray();
+            var charges = GetShowIonCharges(adducts);
+            var filter = settings.TransitionSettings.Filter;
+            var rankTypes = group.IsProteomic ? filter.PeptideIonTypes : filter.SmallMoleculeIonTypes;
+            var rankAdducts = group.IsProteomic ? filter.PeptideProductCharges : filter.SmallMoleculeFragmentAdducts;
+            var rankCharges = Adduct.OrderedAbsoluteChargeValues(rankAdducts);
+
+            // The types and charges of the settings lead the lists, to rank first
+            int i = 0;
+            foreach (var type in rankTypes)
+            {
+                if (types.Remove(type))
+                    types.Insert(i++, type);
+            }
+            i = 0;
+            var showAdducts = new List<Adduct>();
+            foreach (var charge in rankCharges)
+            {
+                if (charges.Remove(charge))
+                    charges.Insert(i++, charge);
+                showAdducts.AddRange(adducts.Where(a => charge == Math.Abs(a.AdductCharge)));
+            }
+            showAdducts.AddRange(adducts.Where(a => charges.Contains(Math.Abs(a.AdductCharge)) && !showAdducts.Contains(a)));
+
+            double? score = (spectrum.SpectrumInfo as SpectrumInfoLibrary)?.SpectrumHeaderInfo?.Score;
+            RankedSpectrum = LibraryRankedSpectrumInfo.NewLibraryRankedSpectrumInfo(spectrum.SpectrumPeaksInfo,
+                spectrum.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
+                showAdducts, types, rankAdducts, rankTypes, score);
+
+            var labeler = new PeakLabeler(types, charges, peptide.IsProteomic, selectedTransition);
+            Peaks = ImmutableList.ValueOf(RankedSpectrum.Peaks.Select(labeler.MakePeak));
+        }
+
+        // The ion types the user chose to see, in the order they rank
+        private static IList<IonType> GetShowIonTypes(bool isProteomic)
+        {
+            var set = Settings.Default;
+            var types = new List<IonType>();
+            if (isProteomic)
+            {
+                AddItem(types, IonType.y, set.ShowYIons);
+                AddItem(types, IonType.b, set.ShowBIons);
+                AddItem(types, IonType.z, set.ShowZIons);
+                AddItem(types, IonType.zh, set.ShowZHIons);
+                AddItem(types, IonType.zhh, set.ShowZHHIons);
+                AddItem(types, IonType.c, set.ShowCIons);
+                AddItem(types, IonType.x, set.ShowXIons);
+                AddItem(types, IonType.a, set.ShowAIons);
+                AddItem(types, IonType.precursor, set.ShowPrecursorIon);
+                AddItem(types, IonType.custom, set.ShowSpecialIons);
+            }
+            else
+            {
+                AddItem(types, IonType.custom, set.ShowFragmentIons);
+                AddItem(types, IonType.precursor, set.ShowPrecursorIon);
+            }
+            return types;
+        }
+
+        // The fragment charges the user chose to see, by the absolute value of their charge
+        private static IList<int> GetShowIonCharges(IEnumerable<Adduct> adductPriority)
+        {
+            var set = Settings.Default;
+            var show = new[] { set.ShowCharge1, set.ShowCharge2, set.ShowCharge3, set.ShowCharge4 };
+            return Adduct.OrderedAbsoluteChargeValues(adductPriority)
+                .Take(show.Length)
+                .Where((charge, index) => show[index])
+                .ToList();
+        }
+
+        private static void AddItem<TItem>(ICollection<TItem> items, TItem item, bool add)
+        {
+            if (add)
+                items.Add(item);
+        }
+
+        private static string GetTitle(SpectrumDisplayInfo spectrum, PeptideDocNode peptide, TransitionGroupDocNode precursor)
+        {
+            var labelType = spectrum.LabelType;
+            var adduct = spectrum.Adduct ?? precursor.PrecursorAdduct;
+            var title = new StringBuilder();
+            if (!string.IsNullOrEmpty(spectrum.Name))
+                title.Append(spectrum.Name).Append(@" - ");
+            title.Append(GetSequence(peptide, precursor));
+            if (peptide.Peptide.IsCustomMolecule)
+                title.Append(adduct);
+            else
+                title.Append(@", Charge ").Append(adduct.AdductCharge.ToString(CultureInfo.CurrentCulture));
+            if (!labelType.IsLight)
+                title.Append(@" (").Append(labelType).Append(@")");
+            return title.ToString();
+        }
+
+        private static string GetSequence(PeptideDocNode peptide, TransitionGroupDocNode precursor)
+        {
+            if (peptide.Peptide.IsCustomMolecule)
+                return precursor.CustomMolecule.DisplayName;
+            if (peptide.CrosslinkStructure.HasCrosslinks)
+                return peptide.GetCrosslinkedSequence();
+            return peptide.ModifiedTarget.DisplayName;
+        }
+
+        // Labels a peak with its visible matched ions, as Skyline's graph does
+        private class PeakLabeler
+        {
+            private readonly ICollection<IonType> _types;
+            private readonly ICollection<int> _charges;
+            private readonly bool _isProteomic;
+            private readonly TransitionDocNode _selectedTransition;
+            private readonly bool _showRanks;
+            private readonly bool _showMz;
+            private readonly bool _showObservedMz;
+            private readonly bool _showDuplicates;
+
+            public PeakLabeler(ICollection<IonType> types, ICollection<int> charges, bool isProteomic,
+                TransitionDocNode selectedTransition)
+            {
+                _types = types;
+                _charges = charges;
+                _isProteomic = isProteomic;
+                _selectedTransition = selectedTransition;
+                _showRanks = Settings.Default.ShowRanks;
+                _showMz = Settings.Default.ShowIonMz;
+                _showObservedMz = Settings.Default.ShowObservedMz;
+                _showDuplicates = Settings.Default.ShowDuplicateIons;
+            }
+
+            public LibraryMatchPeak MakePeak(LibraryRankedSpectrumInfo.RankedMI rmi)
+            {
+                if (rmi.MatchedIons == null || !IsVisibleIon(rmi))
+                    return new LibraryMatchPeak(rmi.ObservedMz, rmi.Intensity, rmi.Rank, null, null, false);
+                var ion = rmi.MatchedIons.First(IsVisibleIon);
+                bool isSelected = _selectedTransition != null &&
+                                  rmi.MatchedIons.Any(mfi => mfi.PredictedMz == _selectedTransition.Mz);
+                // Small molecule fragments are only labeled when they rank
+                string label = ion.IonType == IonType.custom && rmi.Rank == 0 && !rmi.HasAnnotations && !_isProteomic
+                    ? null
+                    : GetLabel(rmi);
+                return new LibraryMatchPeak(rmi.ObservedMz, rmi.Intensity, rmi.Rank, ion,
+                    label, isSelected);
+            }
+
+            private bool IsVisibleIon(LibraryRankedSpectrumInfo.RankedMI rmi)
+            {
+                if (_showDuplicates && rmi.MatchedIons.Count == 1)
+                    return false;
+                return rmi.MatchedIons.Any(IsVisibleIon);
+            }
+
+            private bool IsVisibleIon(MatchedFragmentIon mfi)
+            {
+                return (mfi.Ordinal > 0 || IonType.custom.Equals(mfi.IonType)) && _types.Contains(mfi.IonType) &&
+                       mfi.HasVisibleLoss(null) &&
+                       (mfi.IonType == IonType.precursor || _charges.Contains(Math.Abs(mfi.Charge.AdductCharge)));
+            }
+
+            private string GetLabel(LibraryRankedSpectrumInfo.RankedMI rmi)
+            {
+                var visibleIons = rmi.MatchedIons.Where(IsVisibleIon).ToList();
+                bool showMzInLabel = _showMz && visibleIons.Select(mfi => DisplayMz(mfi.PredictedMz)).Distinct().Count() > 1;
+                var sb = new StringBuilder();
+                foreach (var mfi in visibleIons)
+                {
+                    if (sb.Length > 0)
+                        sb.AppendLine();
+                    sb.Append(GetIonLabel(mfi, sb.Length == 0 ? rmi.Rank : 0, showMzInLabel));
+                }
+                if (_showMz && !showMzInLabel)
+                    sb.AppendLine().Append(DisplayMz(visibleIons.First().PredictedMz));
+                if (_showObservedMz)
+                    sb.AppendLine().Append(DisplayMz(rmi.ObservedMz));
+                return sb.ToString();
+            }
+
+            private string GetIonLabel(MatchedFragmentIon mfi, int rank, bool showMz)
+            {
+                var label = new StringBuilder(string.IsNullOrEmpty(mfi.FragmentName) ? mfi.IonType.GetLocalizedString() : mfi.FragmentName);
+                if (string.IsNullOrEmpty(mfi.FragmentName) && !Transition.IsPrecursor(mfi.IonType))
+                    label.Append(mfi.Ordinal.ToString(CultureInfo.CurrentCulture));
+                if (mfi.Losses != null)
+                    label.Append(@" -").Append(Math.Round(mfi.Losses.Mass, 1).ToString(CultureInfo.CurrentCulture));
+                if (!mfi.Charge.Equals(Adduct.SINGLY_PROTONATED))
+                    label.Append(Transition.GetChargeIndicator(mfi.Charge));
+                if (showMz)
+                    label.Append(string.Format(CultureInfo.CurrentCulture, @" = {0:F01}", mfi.PredictedMz));
+                if (rank > 0 && _showRanks)
+                {
+                    label.Append(TextUtil.SEPARATOR_SPACE)
+                        .Append(string.Format(@"({0})", string.Format(Resources.AbstractSpectrumGraphItem_GetLabel_rank__0__, rank)));
+                }
+                return label.ToString();
+            }
+
+            private static string DisplayMz(double mz) => Math.Round(mz, 4).ToString(CultureInfo.CurrentCulture);
+        }
+    }
+
+    /// <summary>One peak of a library spectrum, and the ion it matches, if any, with its label.</summary>
+    public class LibraryMatchPeak
+    {
+        public LibraryMatchPeak(double mz, double intensity, int rank, MatchedFragmentIon ion, string label, bool isSelected)
+        {
+            Mz = mz;
+            Intensity = intensity;
+            Rank = rank;
+            Ion = ion;
+            Label = label;
+            IsSelected = isSelected;
+        }
+
+        public double Mz { get; }
+        public double Intensity { get; }
+        public int Rank { get; }
+
+        /// <summary>The first visible ion the peak matches, or null when it matches none shown.</summary>
+        public MatchedFragmentIon Ion { get; }
+
+        /// <summary>The peak's label, or null when it is drawn unlabeled.</summary>
+        public string Label { get; }
+
+        /// <summary>True when the peak matches the transition selected in the document.</summary>
+        public bool IsSelected { get; }
+
+        public bool IsMatched => Ion != null;
+
+        /// <summary>The color of the ion type the peak matches, red for the selected transition.</summary>
+        public Color Color
+        {
+            get
+            {
+                if (IsSelected)
+                    return Color.Red;
+                return IsMatched ? IonTypeExtension.GetTypeColor(Ion.IonType, Rank) : Color.Gray;
+            }
+        }
+    }
+}
