@@ -371,6 +371,8 @@ internal sealed class MainWindow : Window
                                                 "Retention Times - Replicate Comparison", () => new RetentionTimeReplicateView()));
         retentionTimes.Items.Add(LiveReportItem("_Peptide Comparison", "GraphSummary:RetentionTimePeptide",
                                                 "Retention Times - Peptide Comparison", () => new RetentionTimePeptideView()));
+        retentionTimes.Items.Add(LiveReportItem("_Scheduling", "GraphSummary:RetentionTimeScheduling",
+                                                "Retention Times - Scheduling", () => new RetentionTimeSchedulingView()));
         return retentionTimes;
     }
 
