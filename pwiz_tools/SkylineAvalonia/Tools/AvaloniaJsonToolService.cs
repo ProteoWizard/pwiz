@@ -40,6 +40,9 @@ namespace pwiz.SkylineAvalonia.Tools;
 /// </summary>
 internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolService
 {
+    // How long to give the UI thread to list the windows. One that is free does it at once.
+    private const int UI_THREAD_TIMEOUT_MILLIS = 2000;
+
     private readonly MainWindow _mainWindow;
 
     public AvaloniaJsonToolService(MainWindow mainWindow, string toolServiceName) : base(toolServiceName)
@@ -157,11 +160,17 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     }
 
     /// <summary>
-    /// None of Avalonia Skyline's windows can be driven through the form verbs yet.
+    /// The windows and docked panels, described on the UI thread. The form verbs cannot drive them yet.
     /// </summary>
     public FormInfo[] GetOpenForms()
     {
-        return Array.Empty<FormInfo>();
+        var forms = Dispatcher.UIThread.InvokeAsync(() => new OpenForms(_mainWindow).GetForms()).GetTask();
+        if (!forms.Wait(UI_THREAD_TIMEOUT_MILLIS))
+        {
+            throw new TimeoutException(LlmInstruction.SpaceSeparate(@"Skyline's user interface is busy and did",
+                @"not list its windows in time. Try again."));
+        }
+        return forms.Result;
     }
 
     // ===== Verbs that need Skyline's other windows =====

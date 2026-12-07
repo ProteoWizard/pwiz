@@ -28,6 +28,7 @@ using Avalonia.Platform.Storage;
 using Dock.Avalonia.Controls;
 using Dock.Model.Avalonia;
 using Dock.Model.Avalonia.Controls;
+using Dock.Model.Controls;
 using Dock.Model.Core;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
@@ -61,6 +62,7 @@ internal sealed class MainWindow : Window
     private readonly MenuItem _groupComparisonsMenu = new() { Header = "_Group Comparisons" };
     private readonly MenuItem _listsMenu = new() { Header = "_Lists" };
     private readonly Factory _factory = new();
+    private readonly IRootDock _dockLayout;
     private readonly DocumentDock _documents;
     private readonly Document _summaryDocument;
     private readonly Dictionary<string, (Document Dockable, LiveReportView View)> _liveReports = new();
@@ -129,6 +131,7 @@ internal sealed class MainWindow : Window
         rootDock.DefaultDockable = layout;
         rootDock.ActiveDockable = layout;
         factory.InitLayout(rootDock);
+        _dockLayout = rootDock;
         var dockControl = new DockControl { Factory = factory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
         factory.DockableClosed += (_, e) =>
         {
@@ -179,6 +182,9 @@ internal sealed class MainWindow : Window
 
     /// <summary>The open document with the selection and replicate, or null; safe to read on any thread.</summary>
     public LiveReportState? State => _state;
+
+    /// <summary>The docked panels and the windows floating from this one. UI thread only.</summary>
+    public IRootDock DockLayout => _dockLayout;
 
     /// <summary>The text of the selected node in the Targets tree. UI thread only.</summary>
     public string? SelectedNodeText => (_tree.SelectedItem as TargetNode)?.Text;
