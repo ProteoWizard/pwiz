@@ -317,6 +317,13 @@ namespace pwiz.Skyline.Model.Tools
                         ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                         toolInfo.PackageName, Program.Name, manifest.MinSkylineVersion, skylineVersion));
                 }
+                var platform = ToolManifestMenuItem.CurrentPlatform;
+                if (!manifest.RunsOn(platform, skylineVersion))
+                {
+                    throw new ToolExecutionException(string.Format(
+                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                        toolInfo.PackageName, ToolManifestMenuItem.GetPlatformDisplayName(platform)));
+                }
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.
@@ -386,7 +393,7 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (var menuItem in manifest.MenuItems.Where(item => item.AppliesTo(skylineVersion)))
+                foreach (var menuItem in manifest.GetMenuItems(skylineVersion, platform))
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
                     AddTool(menuItem, manifest.Programs, retval, toolInfo, null, tempToolPath, reportRenameMapping);

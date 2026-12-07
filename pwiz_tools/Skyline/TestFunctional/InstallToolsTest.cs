@@ -378,7 +378,8 @@ namespace pwiz.SkylineTestFunctional
 
         /// <summary>
         /// A tool with a tool-inf/tool.json installs the menu items it lists for this version of
-        /// Skyline, with their translated titles, and not the .properties items older versions get.
+        /// Skyline and this platform, with their translated titles, and not the .properties items
+        /// older versions get.
         /// </summary>
         private void TestToolManifest()
         {
@@ -394,7 +395,10 @@ namespace pwiz.SkylineTestFunctional
                     NewManifestMenuItem("Reduced", null, new Version(1, 0)),
                     NewManifestMenuItem("Full", new Version(1, 0), null),
                     NewManifestMenuItem("Current", null, nextMajorVersion),
-                    NewManifestMenuItem("Future", nextMajorVersion, null)
+                    NewManifestMenuItem("Future", nextMajorVersion, null),
+                    NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX),
+                    NewManifestMenuItem("Everywhere", null, null, ToolManifestMenuItem.PLATFORM_WINDOWS,
+                        ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX)
                 }
             };
             manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
@@ -406,7 +410,7 @@ namespace pwiz.SkylineTestFunctional
             WriteToolInfFile(toolPath, "Fallback.properties", "Title = Fallback", "Command = https://example.com/fallback");
 
             var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
-            AssertEx.AreEqual("Full, Current", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+            AssertEx.AreEqual("Full, Current, Everywhere", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
 
             var fullTool = retval.ValidToolsFound[0];
             Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
@@ -428,16 +432,29 @@ namespace pwiz.SkylineTestFunctional
                 string.Format(
                     ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                     manifest.Name.Text, Skyline.Program.Name, nextMajorVersion, skylineVersion));
+
+            // Nor does it install a tool whose menu items run only on other platforms
+            manifest.MinSkylineVersion = null;
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(NewManifestMenuItem("Mac", null, null, ToolManifestMenuItem.PLATFORM_MACOS));
+            manifest.MenuItems.Add(NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX));
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifest.Name.Text, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
         }
 
-        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion)
+        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion,
+            params string[] platforms)
         {
             return new ToolManifestMenuItem
             {
                 Title = new LocalizedText(title),
                 Command = "https://example.com/" + title,
                 MinSkylineVersion = minSkylineVersion,
-                BeforeSkylineVersion = beforeSkylineVersion
+                BeforeSkylineVersion = beforeSkylineVersion,
+                Platforms = platforms.Length > 0 ? platforms.ToList() : null
             };
         }
 

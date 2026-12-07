@@ -134,6 +134,25 @@ namespace pwiz.Skyline.Model.Tools
         {
             return MinSkylineVersion == null || MinSkylineVersion <= skylineVersion;
         }
+
+        /// <summary>
+        /// The menu items a version of Skyline installs on a platform.
+        /// </summary>
+        public IEnumerable<ToolManifestMenuItem> GetMenuItems(Version skylineVersion, string platform)
+        {
+            return MenuItems.Where(item => item.AppliesTo(skylineVersion) && item.RunsOn(platform));
+        }
+
+        /// <summary>
+        /// False when the version of Skyline would install menu items from the tool, but none of them
+        /// on this platform. A tool without menu items, which adds only reports or annotations, runs
+        /// everywhere.
+        /// </summary>
+        public bool RunsOn(string platform, Version skylineVersion)
+        {
+            var menuItems = MenuItems.Where(item => item.AppliesTo(skylineVersion)).ToList();
+            return menuItems.Count == 0 || menuItems.Any(item => item.RunsOn(platform));
+        }
     }
 
     /// <summary>
@@ -169,10 +188,59 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public Version BeforeSkylineVersion { get; set; }
 
+        public const string PLATFORM_WINDOWS = @"windows";
+        public const string PLATFORM_MACOS = @"macos";
+        public const string PLATFORM_LINUX = @"linux";
+
+        /// <summary>
+        /// The operating systems the item's command runs on: any of "windows", "macos" and "linux".
+        /// Left out, the item runs on Windows only, as every tool did before Skyline ran anywhere
+        /// else. A tool that runs on several gives each its own menu item where the commands differ.
+        /// </summary>
+        public List<string> Platforms { get; set; }
+
         public bool AppliesTo(Version skylineVersion)
         {
             return (MinSkylineVersion == null || MinSkylineVersion <= skylineVersion) &&
                    (BeforeSkylineVersion == null || skylineVersion < BeforeSkylineVersion);
+        }
+
+        public bool RunsOn(string platform)
+        {
+            if (Platforms == null || Platforms.Count == 0)
+                return platform == PLATFORM_WINDOWS;
+            return Platforms.Contains(platform, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The platform name of the operating system Skyline is running on.
+        /// </summary>
+        public static string CurrentPlatform
+        {
+            get
+            {
+                if (OperatingSystem.IsMacOS())
+                    return PLATFORM_MACOS;
+                if (OperatingSystem.IsLinux())
+                    return PLATFORM_LINUX;
+                return PLATFORM_WINDOWS;
+            }
+        }
+
+        /// <summary>
+        /// The name of a platform as the user knows it.
+        /// </summary>
+        public static string GetPlatformDisplayName(string platform)
+        {
+            switch (platform)
+            {
+                case PLATFORM_MACOS:
+                    return @"macOS";
+                case PLATFORM_LINUX:
+                    return @"Linux";
+                default:
+                    return @"Windows";
+            }
         }
     }
 

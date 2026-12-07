@@ -121,7 +121,10 @@ namespace pwiz.Skyline.ToolsUI
             else
                 buttonInstallUpdate.Text = ToolsUIResources.ToolStoreDlg_UpdateDisplayedTool_Install;
             // Installing would fail, with the message the description already shows
-            buttonInstallUpdate.Enabled = toolStoreItem.Manifest?.AppliesTo(ToolInstaller.GetSkylineVersion()) ?? true;
+            var manifest = toolStoreItem.Manifest;
+            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            buttonInstallUpdate.Enabled = manifest == null || (manifest.AppliesTo(skylineVersion) &&
+                manifest.RunsOn(ToolManifestMenuItem.CurrentPlatform, skylineVersion));
 
             RequestManifest(toolStoreItem);
         }
@@ -190,13 +193,20 @@ namespace pwiz.Skyline.ToolsUI
                 return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                     manifest.Name?.GetText(CultureInfo.CurrentUICulture), Program.Name, manifest.MinSkylineVersion, skylineVersion);
             }
+            var platform = ToolManifestMenuItem.CurrentPlatform;
+            if (!manifest.RunsOn(platform, skylineVersion))
+            {
+                return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifest.Name?.GetText(CultureInfo.CurrentUICulture), ToolManifestMenuItem.GetPlatformDisplayName(platform));
+            }
             var lines = new List<string>();
             if (manifest.MinSkylineVersion != null)
             {
                 lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
                     Program.Name, manifest.MinSkylineVersion));
             }
-            var newerMenuItemVersion = manifest.MenuItems.Select(item => item.MinSkylineVersion)
+            var newerMenuItemVersion = manifest.MenuItems.Where(item => item.RunsOn(platform))
+                .Select(item => item.MinSkylineVersion)
                 .Where(version => version != null && version > skylineVersion).Min();
             if (newerMenuItemVersion != null)
             {
