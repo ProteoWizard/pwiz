@@ -23,7 +23,7 @@ using SkiaSharp;
 namespace Pwiz.Graph;
 
 /// <summary>
-/// Text of one or more lines, each centered on the widest, measured and drawn on a Skia canvas in
+/// Text of one or more lines, centered on the widest or lined up on one edge, measured and drawn on a Skia canvas in
 /// the plot's pixels.
 /// </summary>
 internal sealed class PlotText : IDisposable
@@ -43,14 +43,23 @@ internal sealed class PlotText : IDisposable
     public float Width { get; }
     public float Height { get; }
 
-    /// <summary>Draws the text with its top left corner at a point.</summary>
-    public void Draw(SKCanvas canvas, float left, float top, SKColor color)
+    /// <summary>
+    /// Draws the text with its top left corner at a point, its lines centered on the widest, or lined
+    /// up on its left or right edge.
+    /// </summary>
+    public void Draw(SKCanvas canvas, float left, float top, SKColor color, SKTextAlign align = SKTextAlign.Center)
     {
         using var paint = new SKPaint { Color = color, IsAntialias = true };
         float baseline = top - _font.Metrics.Ascent;
         foreach (var line in _lines)
         {
-            canvas.DrawText(line, left + Width / 2, baseline, SKTextAlign.Center, _font, paint);
+            float x = align switch
+            {
+                SKTextAlign.Left => left,
+                SKTextAlign.Right => left + Width,
+                _ => left + Width / 2,
+            };
+            canvas.DrawText(line, x, baseline, align, _font, paint);
             baseline += _font.Spacing;
         }
     }

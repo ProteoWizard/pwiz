@@ -93,7 +93,7 @@ public abstract record GraphAnnotation(CoordinateFrame Frame, Color Color)
 public sealed record GraphLine(double X1, double Y1, double X2, double Y2, CoordinateFrame Frame, Color Color,
                                double Width = 1, LineDash Dash = LineDash.Solid) : GraphAnnotation(Frame, Color);
 
-/// <summary>Text, of one or more lines, each centered on the widest.</summary>
+/// <summary>Text, of one or more lines, lined up on the side it is anchored by, or centered.</summary>
 /// <param name="Text">The text, its lines separated by newlines.</param>
 /// <param name="X">The X of the point the text is placed at.</param>
 /// <param name="Y">The Y of the point the text is placed at.</param>

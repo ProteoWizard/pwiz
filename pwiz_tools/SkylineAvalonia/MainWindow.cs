@@ -358,6 +358,10 @@ internal sealed class MainWindow : Window
     private MenuItem CreateRetentionTimesMenu()
     {
         var retentionTimes = new MenuItem { Header = "_Retention Times" };
+        var regression = new MenuItem { Header = "R_egression" };
+        regression.Items.Add(LiveReportItem("_Score To Run", "GraphSummary:RetentionTimeRegression",
+                                            "Retention Times - Score To Run Regression", () => new RetentionTimeRegressionView()));
+        retentionTimes.Items.Add(regression);
         // The title makes the form id the one Skyline gives this graph: GraphSummary:Retention Times - Replicate Comparison
         retentionTimes.Items.Add(LiveReportItem("_Replicate Comparison", "GraphSummary:RetentionTimeReplicate",
                                                 "Retention Times - Replicate Comparison", () => new RetentionTimeReplicateView()));

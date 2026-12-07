@@ -111,6 +111,9 @@ internal abstract class GraphView : PlotView, ILiveReport
         TitleChanged?.Invoke(title);
     }
 
+    /// <summary>Selects a target in the document, as a click on its point in the graph does.</summary>
+    protected void ChooseTarget(IdentityPath path) => TargetChosen?.Invoke(path);
+
     /// <summary>Clears the plot for drawing; call <see cref="PlotView.ShowPlot"/> when done.</summary>
     protected Plot BeginPlot()
     {

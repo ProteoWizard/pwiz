@@ -68,11 +68,12 @@ public sealed class XRangeChangedEventArgs : EventArgs
 public sealed class PlotClickedEventArgs : EventArgs
 {
     /// <summary>A click at a point in data units.</summary>
-    public PlotClickedEventArgs(double x, double y, double unitsPerPixelX)
+    public PlotClickedEventArgs(double x, double y, double unitsPerPixelX, double unitsPerPixelY)
     {
         X = x;
         Y = y;
         UnitsPerPixelX = unitsPerPixelX;
+        UnitsPerPixelY = unitsPerPixelY;
     }
 
     /// <summary>Where the click was, in data units.</summary>
@@ -82,6 +83,9 @@ public sealed class PlotClickedEventArgs : EventArgs
 
     /// <summary>The width of a pixel in X data units, to say how near a point must be to count.</summary>
     public double UnitsPerPixelX { get; }
+
+    /// <summary>The height of a pixel in Y data units.</summary>
+    public double UnitsPerPixelY { get; }
 }
 
 /// <summary>
@@ -281,7 +285,7 @@ public class PlotView : Panel
         var limits = Plot.Axes.GetLimits();
         if (x < x0 || x > x1 || y < limits.Bottom || y > limits.Top)
             return false;
-        Clicked?.Invoke(this, new PlotClickedEventArgs(x, y, (x1 - x0) / dataRect.Width));
+        Clicked?.Invoke(this, new PlotClickedEventArgs(x, y, (x1 - x0) / dataRect.Width, limits.VerticalSpan / dataRect.Height));
         return true;
     }
 
@@ -502,7 +506,8 @@ public class PlotView : Panel
         {
             var (x0, x1) = VisibleXRange();
             Clicked?.Invoke(this, new PlotClickedEventArgs(ToDataX(dataRect, _dragStart.X), ToDataY(dataRect, _dragStart.Y),
-                                                           (x1 - x0) / dataRect.Width));
+                                                           (x1 - x0) / dataRect.Width,
+                                                           Plot.Axes.GetLimits().VerticalSpan / dataRect.Height));
         }
     }
 

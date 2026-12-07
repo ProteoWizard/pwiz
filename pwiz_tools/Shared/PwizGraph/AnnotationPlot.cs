@@ -124,7 +124,13 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
             using var background = new SKPaint { Color = SKColors.White };
             rp.Canvas.DrawRect(left - 1, top, formatted.Width + 2, formatted.Height, background);
         }
-        formatted.Draw(rp.Canvas, left, top, CurvePlot.ToSkia(text.Color));
+        var align = text.AnchorX switch
+        {
+            TextAnchorX.Left => SKTextAlign.Left,
+            TextAnchorX.Right => SKTextAlign.Right,
+            _ => SKTextAlign.Center,
+        };
+        formatted.Draw(rp.Canvas, left, top, CurvePlot.ToSkia(text.Color), align);
     }
 
     // A fraction's Y is measured down from the top of the plot area
