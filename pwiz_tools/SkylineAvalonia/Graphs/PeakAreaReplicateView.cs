@@ -39,7 +39,8 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.AreaNormalizeOption.PersistedName, Settings.Default.ShowQuantitativeOnly,
-         Settings.Default.AreaLogScale, GroupingKey());
+         Settings.Default.AreaLogScale, GroupingKey(), Settings.Default.ShowLibraryPeakArea,
+         Settings.Default.PeakAreaDotpDisplay, Settings.Default.PeakAreaDotpCutoffShow);
 
     protected override void Offer(LiveReportState state)
     {
@@ -63,7 +64,7 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
         bool logScale = Settings.Default.AreaLogScale &&
                         Settings.Default.AreaNormalizeOption.Constrain(state.Document.Settings).AllowLogScale;
         DrawBars(_peakAreas.ReplicateNames, _peakAreas.Series, _peakAreas.IsStacked, _peakAreas.YAxisTitle,
-                 state.ReplicateIndex, logScale, CurrentGrouping(state.Document));
+                 state.ReplicateIndex, logScale, CurrentGrouping(state.Document), GetExpectation(_peakAreas));
     }
 
     protected override void AddOptions(IList<MenuItem> options)
@@ -72,6 +73,36 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
             return;
         options.Add(NormalizedToMenu(_document, true));
         AddReplicateOptions(options, _document, true);
+        AddExpectationOptions(options);
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));
+    }
+
+    /// <summary>
+    /// Show Library, or Show Expected for an isotope distribution, and Show Dot Product, for a
+    /// precursor with an expectation, as Skyline offers them.
+    /// </summary>
+    private void AddExpectationOptions(IList<MenuItem> options)
+    {
+        var expected = _peakAreas?.Expected ?? ExpectedSource.None;
+        if (expected == ExpectedSource.None)
+            return;
+        options.Add(OptionItem(expected == ExpectedSource.Library ? "Show Library" : "Show Expected",
+            Settings.Default.ShowLibraryPeakArea, value => Settings.Default.ShowLibraryPeakArea = value));
+        var dotProduct = new MenuItem { Header = "Show Dot Product" };
+        dotProduct.Items.Add(ChoiceItem("None", Settings.Default.PeakAreaDotpDisplay == DOTP_NONE,
+            () => Settings.Default.PeakAreaDotpDisplay = DOTP_NONE));
+        dotProduct.Items.Add(ChoiceItem("Line", Settings.Default.PeakAreaDotpDisplay == DOTP_LINE,
+            () => Settings.Default.PeakAreaDotpDisplay = DOTP_LINE));
+        options.Add(dotProduct);
+    }
+
+    private static ReplicateExpectation? GetExpectation(ReplicatePeakAreas peakAreas)
+    {
+        if (peakAreas.Expected == ExpectedSource.None)
+            return null;
+        bool library = peakAreas.Expected == ExpectedSource.Library;
+        return new ReplicateExpectation(library ? "Library" : "Expected", peakAreas.ExpectedValues,
+            peakAreas.DotProductLabel, peakAreas.DotProducts,
+            library ? Settings.Default.PeakAreaDotpCutoffValue : Settings.Default.PeakAreaIDotpCutoffValue);
     }
 }

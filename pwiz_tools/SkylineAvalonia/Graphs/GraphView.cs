@@ -82,7 +82,10 @@ internal abstract class GraphView : PlotView, ILiveReport
             if (position < 0)
                 return;
             if (position < _replicatesAtPositions.Count)
-                ReplicateChosen?.Invoke(_replicatesAtPositions[position]);
+            {
+                if (_replicatesAtPositions[position] >= 0)
+                    ReplicateChosen?.Invoke(_replicatesAtPositions[position]);
+            }
             else if (position < _targetPaths.Count)
                 TargetChosen?.Invoke(_targetPaths[position]);
         };
@@ -183,6 +186,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
         Plot.Axes.Bottom.MinimumSize = 0;
+        Plot.Axes.Right.Label.Text = string.Empty;
         return Plot;
     }
 
@@ -385,11 +389,16 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// Labels the bottom axis with one replicate name per whole number, standing on end, or one
     /// group name, when the replicates are grouped.
     /// </summary>
-    protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names, ReplicateGrouping? grouping = null)
+    /// <param name="plot">The plot to label</param>
+    /// <param name="names">The names along the axis, the leading ones first</param>
+    /// <param name="grouping">The order and grouping of the replicates, or null for each in document order</param>
+    /// <param name="leading">How many positions before the replicates are not replicates, such as a library's</param>
+    protected void SetReplicateTicks(Plot plot, IReadOnlyList<string> names, ReplicateGrouping? grouping = null, int leading = 0)
     {
-        _replicatesAtPositions = grouping == null
-            ? Enumerable.Range(0, names.Count).ToList()
-            : grouping.ReplicateIndexes.Select(indexes => indexes.Last()).ToList();
+        var replicates = grouping == null
+            ? Enumerable.Range(0, names.Count - leading)
+            : grouping.ReplicateIndexes.Select(indexes => indexes.Last());
+        _replicatesAtPositions = Enumerable.Repeat(-1, leading).Concat(replicates).ToList();
         _targetPaths = Array.Empty<IdentityPath>();
         SetNameTicks(plot, names, grouping?.AxisTitle ?? "Replicate");
     }

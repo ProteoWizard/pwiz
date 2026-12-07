@@ -36,9 +36,14 @@ internal abstract class ReplicateBarView : GraphView
 {
     // The width of a replicate's bars, of the space between replicates
     private const double BAR_GROUP_WIDTH = 0.8;
+    // The persisted names of the WinForms DotProductDisplayOption values offered
+    protected const string DOTP_NONE = "none";
+    protected const string DOTP_LINE = "line";
 
     private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
     private IReadOnlyList<ReplicateSeries> _series = Array.Empty<ReplicateSeries>();
+    private IReadOnlyList<double?>? _dotProducts;
+    private string? _dotProductLabel;
 
     /// <summary>
     /// Draws the bars. Values that may be negative, such as errors, need room below zero;
@@ -47,12 +52,15 @@ internal abstract class ReplicateBarView : GraphView
     /// </summary>
     protected void DrawBars(IReadOnlyList<string> replicateNames, IReadOnlyList<ReplicateSeries> series,
                             bool isStacked, string yAxisTitle, int selectedReplicate, bool logScale = false,
-                            ReplicateGrouping? grouping = null)
+                            ReplicateGrouping? grouping = null, ReplicateExpectation? expectation = null)
     {
+        var dotProducts = expectation?.DotProducts;
         if (grouping != null)
         {
             replicateNames = grouping.Names;
             selectedReplicate = grouping.GroupOf(selectedReplicate);
+            if (dotProducts != null)
+                dotProducts = grouping.ReplicateIndexes.Select(indexes => Mean(indexes.Select(i => dotProducts[i]))).ToList();
             if (grouping.GroupBy != null && Settings.Default.ShowPeptideCV)
             {
                 // Variations do not add up, so they stand side by side
@@ -66,8 +74,26 @@ internal abstract class ReplicateBarView : GraphView
                 series = series.Select(grouping.Group).ToList();
             }
         }
+        // The expected bar stands before the replicates, as tall as the tallest of them, as
+        // Skyline shows it, only where the transitions stack
+        int leading = 0;
+        if (expectation != null && Settings.Default.ShowLibraryPeakArea && isStacked && !logScale && replicateNames.Count > 0)
+        {
+            leading = 1;
+            var expectedValues = ScaleToTallest(expectation.Values, series, replicateNames.Count);
+            replicateNames = new[] { expectation.BarLabel }.Concat(replicateNames).ToList();
+            series = series.Select((s, i) => new ReplicateSeries(s.Label, s.Color, s.IdentityPath, s.IsSelected,
+                new double?[] { expectedValues[i] }.Concat(s.Values),
+                s.Errors == null ? null : new double?[] { null }.Concat(s.Errors))).ToList();
+            if (selectedReplicate >= 0)
+                selectedReplicate += leading;
+            if (dotProducts != null)
+                dotProducts = new double?[] { null }.Concat(dotProducts).ToList();
+        }
         _replicateNames = replicateNames;
         _series = series;
+        _dotProducts = dotProducts;
+        _dotProductLabel = expectation?.DotProductLabel;
         var plot = BeginPlot();
         int replicateCount = replicateNames.Count;
         ShadePosition(plot, selectedReplicate, replicateCount);
@@ -111,9 +137,13 @@ internal abstract class ReplicateBarView : GraphView
 
         foreach (var oneSeries in series)
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
+        bool showDotProducts = expectation != null && dotProducts != null &&
+                               Settings.Default.PeakAreaDotpDisplay == DOTP_LINE && dotProducts.Any(dotp => dotp.HasValue);
+        if (showDotProducts)
+            DrawDotProducts(plot, dotProducts!, expectation!.DotProductLabel, expectation.Cutoff);
         plot.ShowLegend(Alignment.UpperRight);
 
-        SetReplicateTicks(plot, replicateNames, grouping);
+        SetReplicateTicks(plot, replicateNames, grouping, leading);
         plot.YLabel(yAxisTitle);
         if (logScale)
             SetLogValueAxis(plot, yAxisTitle);
@@ -121,8 +151,75 @@ internal abstract class ReplicateBarView : GraphView
             plot.Add.HorizontalLine(0, 1, Colors.Black);
         else
             plot.Axes.Margins(bottom: 0);
+        // Dot products run from 0 to 1.1, set after the margins, which scale every axis to its data
+        if (showDotProducts)
+            plot.Axes.SetLimitsY(0, 1.1, plot.Axes.Right);
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
+    }
+
+    /// <summary>
+    /// The expected values scaled so that their stack is as tall as the tallest replicate's, as
+    /// Skyline draws a library spectrum beside the measured areas.
+    /// </summary>
+    private static IReadOnlyList<double> ScaleToTallest(IReadOnlyList<double> expected, IReadOnlyList<ReplicateSeries> series,
+                                                        int replicateCount)
+    {
+        double tallest = Enumerable.Range(0, replicateCount)
+            .Max(i => series.Sum(s => Math.Max(s.Values[i] ?? 0, 0)));
+        double total = expected.Sum();
+        double scale = total > 0 ? tallest / total : 0;
+        return expected.Select(value => value * scale).ToList();
+    }
+
+    /// <summary>
+    /// The dot product of each replicate with the expectation, as a dashed line on the right axis
+    /// from 0 to 1.1, those at or below the cutoff marked red, as Skyline draws them.
+    /// </summary>
+    private static void DrawDotProducts(Plot plot, IReadOnlyList<double?> dotProducts, string label, double cutoff)
+    {
+        var points = dotProducts.Select((dotp, i) => (Position: (double)i, DotProduct: dotp))
+            .Where(point => point.DotProduct.HasValue).ToList();
+        var dimGray = Colors.DimGray;
+        var line = plot.Add.Scatter(points.Select(p => p.Position).ToArray(), points.Select(p => p.DotProduct!.Value).ToArray(), dimGray);
+        line.LineWidth = 2;
+        line.LinePattern = LinePattern.Dashed;
+        line.MarkerShape = MarkerShape.FilledDiamond;
+        line.MarkerSize = 7;
+        line.Axes.YAxis = plot.Axes.Right;
+        plot.Legend.ManualItems.Add(new LegendItem
+        {
+            LabelText = label, LineColor = dimGray, LineWidth = 2, LinePattern = LinePattern.Dashed,
+            MarkerShape = MarkerShape.FilledDiamond, MarkerColor = dimGray,
+        });
+        plot.Axes.Right.Label.Text = label;
+        if (!Settings.Default.PeakAreaDotpCutoffShow)
+            return;
+
+        var below = points.Where(p => p.DotProduct <= cutoff).ToList();
+        if (below.Count > 0)
+        {
+            var marks = plot.Add.Scatter(below.Select(p => p.Position).ToArray(), below.Select(p => p.DotProduct!.Value).ToArray(), Colors.Red);
+            marks.LineWidth = 0;
+            marks.MarkerShape = MarkerShape.FilledDiamond;
+            marks.MarkerSize = 11;
+            marks.Axes.YAxis = plot.Axes.Right;
+        }
+        var cutoffLine = plot.Add.HorizontalLine(cutoff, 1, Colors.Red);
+        cutoffLine.Axes.YAxis = plot.Axes.Right;
+        string cutoffLabel = string.Format(CultureInfo.CurrentCulture, "{0} cutoff - {1:F2}", label, cutoff);
+        plot.Legend.ManualItems.Add(new LegendItem { LabelText = cutoffLabel, LineColor = Colors.Red, LineWidth = 1 });
+        var count = plot.Add.Annotation(string.Format(CultureInfo.CurrentCulture, "Replicates above {0} cutoff: {1}, below cutoff: {2}",
+            label, points.Count - below.Count, below.Count), Alignment.UpperLeft);
+        count.LabelBackgroundColor = Colors.Transparent;
+        count.LabelBorderColor = Colors.Transparent;
+        count.LabelShadowColor = Colors.Transparent;
+    }
+
+    private static double? Mean(IEnumerable<double?> values)
+    {
+        var present = values.OfType<double>().ToList();
+        return present.Count == 0 ? null : present.Average();
     }
 
     /// <summary>A line per replicate, a column per series, as the bars show them.</summary>
@@ -131,14 +228,45 @@ internal abstract class ReplicateBarView : GraphView
         if (_series.Count == 0)
             return;
         var withErrors = _series.Where(s => s.Errors != null).ToList();
-        writer.WriteLine(string.Join("\t", new[] { "Replicate" }.Concat(_series.Select(s => s.Label))
-                                         .Concat(withErrors.Select(s => s.Label + " Std Dev"))));
+        var header = new[] { "Replicate" }.Concat(_series.Select(s => s.Label))
+            .Concat(withErrors.Select(s => s.Label + " Std Dev"));
+        if (_dotProducts != null)
+            header = header.Append(_dotProductLabel!);
+        writer.WriteLine(string.Join("\t", header));
         for (int iReplicate = 0; iReplicate < _replicateNames.Count; iReplicate++)
         {
             int i = iReplicate;
-            var values = _series.Select(s => s.Values[i]?.ToString(CultureInfo.CurrentCulture) ?? string.Empty);
-            var errors = withErrors.Select(s => s.Errors![i]?.ToString(CultureInfo.CurrentCulture) ?? string.Empty);
-            writer.WriteLine(string.Join("\t", new[] { _replicateNames[iReplicate] }.Concat(values).Concat(errors)));
+            var values = _series.Select(s => Format(s.Values[i]));
+            var errors = withErrors.Select(s => Format(s.Errors![i]));
+            var cells = new[] { _replicateNames[iReplicate] }.Concat(values).Concat(errors);
+            if (_dotProducts != null)
+                cells = cells.Append(Format(_dotProducts[i]));
+            writer.WriteLine(string.Join("\t", cells));
         }
     }
+
+    private static string Format(double? value) => value?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+}
+
+/// <summary>
+/// What a precursor's transitions are expected to measure, drawn beside the replicates: a bar of
+/// the expected values, and each replicate's dot product with them, against a cutoff.
+/// </summary>
+internal sealed class ReplicateExpectation
+{
+    public ReplicateExpectation(string barLabel, IReadOnlyList<double> values, string dotProductLabel,
+                                IReadOnlyList<double?> dotProducts, double cutoff)
+    {
+        BarLabel = barLabel;
+        Values = values;
+        DotProductLabel = dotProductLabel;
+        DotProducts = dotProducts;
+        Cutoff = cutoff;
+    }
+
+    public string BarLabel { get; }
+    public IReadOnlyList<double> Values { get; }
+    public string DotProductLabel { get; }
+    public IReadOnlyList<double?> DotProducts { get; }
+    public double Cutoff { get; }
 }

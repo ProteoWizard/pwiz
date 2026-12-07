@@ -74,6 +74,24 @@ namespace pwiz.Skyline.Model.Results
         public string YAxisTitle { get; private set; }
 
         /// <summary>
+        /// What a precursor's transitions are expected to measure, as Skyline shows it beside the
+        /// replicates: its library spectrum, or for full-scan MS1 its isotope distribution.
+        /// </summary>
+        public ExpectedSource Expected { get; private set; }
+
+        /// <summary>The expected value of each series, when there is an expectation.</summary>
+        public ImmutableList<double> ExpectedValues { get; private set; }
+
+        /// <summary>
+        /// How well each replicate matches the expectation: its dot product with the library
+        /// spectrum or the isotope distribution, or null where it has none.
+        /// </summary>
+        public ImmutableList<double?> DotProducts { get; private set; }
+
+        /// <summary>The name of the dot product, as Skyline labels it: dotp or idotp.</summary>
+        public string DotProductLabel => Expected == ExpectedSource.IsotopeDistribution ? @"idotp" : @"dotp";
+
+        /// <summary>
         /// Fills in the series for the selected node. A transition shows the transitions of its
         /// precursor with it picked out, a precursor its transitions, and a peptide its precursor,
         /// or its precursors side by side when it has more than one.
@@ -82,6 +100,9 @@ namespace pwiz.Skyline.Model.Results
         {
             Series = ImmutableList<ReplicateSeries>.EMPTY;
             IsStacked = false;
+            Expected = ExpectedSource.None;
+            ExpectedValues = ImmutableList<double>.EMPTY;
+            DotProducts = ImmutableList<double?>.EMPTY;
             var measuredResults = Document.Settings.MeasuredResults;
             if (measuredResults == null)
             {
@@ -111,10 +132,10 @@ namespace pwiz.Skyline.Model.Results
                 var precursorPath = selection.GetPrecursorPath(precursor);
                 var colors = ColorScheme.CurrentColorScheme.TransitionColors;
                 int iColor = 0;
-                foreach (var transition in precursor.Transitions)
+                var transitions = precursor.Transitions
+                    .Where(transition => !QuantitativeOnly || transition.IsQuantitative(Document.Settings)).ToList();
+                foreach (var transition in transitions)
                 {
-                    if (QuantitativeOnly && !transition.IsQuantitative(Document.Settings))
-                        continue;
                     bool isSelected = ReferenceEquals(transition, selectedTransition);
                     var color = isSelected ? ColorScheme.ChromGraphItemSelected : colors[iColor % colors.Count];
                     iColor++;
@@ -129,6 +150,9 @@ namespace pwiz.Skyline.Model.Results
                 // The standard's own areas are not ratios
                 if (NormalizationMethod.RatioToLabel.Matches(normalizationMethod, precursor.LabelType))
                     YAxisTitle = Resources.AreaReplicateGraphPane_UpdateGraph_Peak_Area;
+                // Ratios have nothing to expect
+                if (IsStacked)
+                    CalculateExpected(precursor, transitions, measuredResults.Chromatograms.Count);
             }
             else
             {
@@ -150,6 +174,37 @@ namespace pwiz.Skyline.Model.Results
             Series = ImmutableList.ValueOf(series);
             Status = GraphStatus.Ok;
         }
+
+        /// <summary>
+        /// The expectation Skyline shows for a precursor: the isotope distribution when only its
+        /// full-scan MS1 transitions are shown, or else its library spectrum.
+        /// </summary>
+        private void CalculateExpected(TransitionGroupDocNode precursor, IList<TransitionDocNode> transitions, int replicateCount)
+        {
+            bool showsMs1 = transitions.Any(transition => transition.IsMs1);
+            bool showsMsMs = transitions.Any(transition => !transition.IsMs1);
+            if (Document.Settings.TransitionSettings.FullScan.IsEnabledMs && showsMs1)
+            {
+                if (showsMsMs || !precursor.HasIsotopeDist)
+                    return;
+                Expected = ExpectedSource.IsotopeDistribution;
+                ExpectedValues = ImmutableList.ValueOf(transitions.Select(transition =>
+                    transition.HasDistInfo ? (double)transition.IsotopeDistInfo.Proportion : 0));
+                DotProducts = ImmutableList.ValueOf(Enumerable.Range(0, replicateCount)
+                    .Select(i => DotProduct(precursor.GetIsotopeDotProduct(i))));
+            }
+            else if (precursor.HasLibInfo)
+            {
+                Expected = ExpectedSource.Library;
+                ExpectedValues = ImmutableList.ValueOf(transitions.Select(transition =>
+                    transition.HasLibInfo ? (double)transition.LibInfo.Intensity : 0));
+                DotProducts = ImmutableList.ValueOf(Enumerable.Range(0, replicateCount)
+                    .Select(i => DotProduct(precursor.GetLibraryDotProduct(i))));
+            }
+        }
+
+        private static double? DotProduct(float? value) =>
+            value.HasValue && !float.IsNaN(value.Value) ? value.Value : (double?)null;
 
         private NormalizeOption GetEffectiveNormalizeOption() => GetEffectiveNormalizeOption(NormalizeOption, Document);
 
@@ -185,6 +240,14 @@ namespace pwiz.Skyline.Model.Results
                 return null;
             return present.Average();
         }
+    }
+
+    /// <summary>What a precursor's transitions are expected to measure, if anything.</summary>
+    public enum ExpectedSource
+    {
+        None,
+        Library,
+        IsotopeDistribution
     }
 
     /// <summary>One series of bars, a value or none for each replicate.</summary>
