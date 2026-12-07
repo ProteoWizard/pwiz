@@ -96,8 +96,12 @@ public class PlotView : Panel
     // The headroom above the highest visible point when the Y axis follows the X zoom
     private const double Y_HEADROOM = 1.1;
     private static readonly string[] PNG_PATTERNS = { "*.png" };
+    // The image size of a graph never yet shown, as when it opened behind another tab
+    private static readonly Size DEFAULT_IMAGE_SIZE = new(800, 600);
 
     private readonly AvaPlot _avaPlot = new();
+    // The size the graph was last shown at, which its image keeps while the graph is hidden
+    private Size _imageSize = DEFAULT_IMAGE_SIZE;
     private readonly GestureLayer _gestures;
     private readonly TextBlock _message = new()
     {
@@ -294,13 +298,24 @@ public class PlotView : Panel
         return true;
     }
 
-    /// <summary>The graph as a PNG of the size it is shown at, or null while a message is shown.</summary>
+    /// <summary>Keeps the size the graph is shown at, for its image while it is hidden.</summary>
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (e.NewSize.Width >= 1 && e.NewSize.Height >= 1)
+            _imageSize = e.NewSize;
+    }
+
+    /// <summary>
+    /// The graph as a PNG of the size it is shown at, or of the size it was last shown at while it is
+    /// hidden behind another tab, or null while a message is shown.
+    /// </summary>
     public byte[]? GetImageBytes()
     {
         if (!HasPlot)
             return null;
-        int width = Math.Max(1, (int)Math.Round(Bounds.Width));
-        int height = Math.Max(1, (int)Math.Round(Bounds.Height));
+        int width = (int)Math.Round(_imageSize.Width);
+        int height = (int)Math.Round(_imageSize.Height);
         return Plot.GetImage(width, height).GetImageBytes(ImageFormat.Png);
     }
 
