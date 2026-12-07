@@ -50,12 +50,33 @@ internal abstract class PeptideComparisonView : GraphView
     /// <summary>How the comparison normalizes its areas; only a graph of areas needs any.</summary>
     protected virtual NormalizeOption AreaNormalizeOption => NormalizeOption.NONE;
 
+    // The persisted names of the WinForms SummaryPeptideOrder and AreaScope values, which all the
+    // Peptide Comparison graphs share
+    private static readonly (string Name, PeptideOrder Order, string Caption)[] ORDERS =
+    {
+        ("document", PeptideOrder.Document, "Document"),
+        ("time", PeptideOrder.Time, "Retention Time"),
+        ("area", PeptideOrder.Area, "Peak Area"),
+        ("mass_error", PeptideOrder.MassError, "Mass Error"),
+    };
+    private const string SCOPE_PROTEIN = "protein";
+    private const string SCOPE_DOCUMENT = "document";
+
+    private static PeptideOrder Order =>
+        ORDERS.FirstOrDefault(order => order.Name == Settings.Default.AreaPeptideOrderEnum).Order;
+    private static bool ProteinOnly => Settings.Default.PeakAreaScope == SCOPE_PROTEIN;
+
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Order, ProteinOnly);
 
     protected override void Offer(LiveReportState state)
     {
-        Comparison = new PeptideComparison(state.Document) { NormalizeOption = AreaNormalizeOption };
+        Comparison = new PeptideComparison(state.Document)
+        {
+            NormalizeOption = AreaNormalizeOption,
+            Order = Order,
+            ProteinOnly = ProteinOnly,
+        };
         Comparison.Calculate(state.ReplicateIndex, state.Selection.FirstOrDefault());
         if (Comparison.Status == PeptideComparison.GraphStatus.NoResults)
         {
@@ -87,6 +108,18 @@ internal abstract class PeptideComparisonView : GraphView
     }
 
     protected abstract string YAxisTitle { get; }
+
+    protected override void AddOptions(IList<MenuItem> options)
+    {
+        var order = new MenuItem { Header = "Order" };
+        foreach (var (name, value, caption) in ORDERS)
+            order.Items.Add(ChoiceItem(caption, Order == value, () => Settings.Default.AreaPeptideOrderEnum = name));
+        options.Add(order);
+        var scope = new MenuItem { Header = "Scope" };
+        scope.Items.Add(ChoiceItem("Document", !ProteinOnly, () => Settings.Default.PeakAreaScope = SCOPE_DOCUMENT));
+        scope.Items.Add(ChoiceItem("Protein", ProteinOnly, () => Settings.Default.PeakAreaScope = SCOPE_PROTEIN));
+        options.Add(scope);
+    }
 
     /// <summary>Starts the value axis at zero, for values that are never negative.</summary>
     protected virtual void FinishValueAxis(Plot plot)
@@ -188,6 +221,7 @@ internal sealed class PeakAreaPeptideView : PeptideBarView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
+        base.AddOptions(options);
         if (Comparison != null)
             options.Add(NormalizedToMenu(Comparison.Document, false));
         options.Add(OptionItem("Log Scale", Settings.Default.AreaLogScale, value => Settings.Default.AreaLogScale = value));

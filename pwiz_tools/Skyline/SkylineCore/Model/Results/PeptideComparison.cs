@@ -20,6 +20,7 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.DocSettings;
@@ -59,6 +60,12 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>How the areas are normalized: the document's default when not set.</summary>
         public NormalizeOption NormalizeOption { get; set; }
 
+        /// <summary>The order of the peptides along the X axis.</summary>
+        public PeptideOrder Order { get; set; }
+
+        /// <summary>Whether to show only the peptides of the selected protein, when one is selected.</summary>
+        public bool ProteinOnly { get; set; }
+
         /// <summary>What the areas are, as the value axis names them.</summary>
         public string AreaTitle { get; private set; }
 
@@ -91,44 +98,61 @@ namespace pwiz.Skyline.Model.Results
                 new UniquePrefixGenerator.TargetLabel(peptide.ModifiedTarget.DisplayName, peptide.IsProteomic)), MIN_LABEL_LENGTH);
             var labelTypes = Document.MoleculeTransitionGroups.Select(group => group.TransitionGroup.LabelType)
                 .Distinct().OrderBy(labelType => labelType.SortOrder).ToList();
-            var areas = labelTypes.Select(_ => new List<double?>()).ToList();
-            var retentionTimes = labelTypes.Select(_ => new List<RetentionTimeRange>()).ToList();
-            var massErrors = labelTypes.Select(_ => new List<double?>()).ToList();
-            var positions = new List<PeptidePosition>();
+            var entries = new List<Entry>();
             var selection = GraphSelection.Create(Document, selectedPath);
+            // The protein of the selection, when the graph shows only its peptides
+            var scopeProtein = ProteinOnly && selectedPath != null && selectedPath.Length > (int)SrmDocument.Level.MoleculeGroups
+                ? Document.FindNode(selectedPath.GetPathTo((int)SrmDocument.Level.MoleculeGroups)) as PeptideGroupDocNode
+                : null;
 
             foreach (var protein in Document.MoleculeGroups)
             {
+                if (scopeProtein != null && !ReferenceEquals(protein, scopeProtein))
+                    continue;
                 foreach (var peptide in protein.Molecules)
                 {
                     var charges = peptide.TransitionGroups.Select(group => group.TransitionGroup.PrecursorAdduct).Distinct().ToList();
                     foreach (var charge in charges)
                     {
                         var groups = peptide.TransitionGroups.Where(group => Equals(group.TransitionGroup.PrecursorAdduct, charge)).ToList();
-                        string label = prefixes.GetUniquePrefix(peptide.ModifiedTarget.DisplayName, peptide.IsProteomic) +
-                                       (charges.Count > 1 ? Transition.GetChargeIndicator(charge) : string.Empty);
-                        var peptidePath = new IdentityPath(protein.PeptideGroup, peptide.Peptide);
-                        if (selection != null && ReferenceEquals(selection.Peptide, peptide) &&
-                            (selection.Precursor == null || Equals(selection.Precursor.TransitionGroup.PrecursorAdduct, charge)))
+                        var entry = new Entry
                         {
-                            if (SelectedIndex < 0)
-                                SelectedIndex = positions.Count;
-                        }
-                        positions.Add(new PeptidePosition(label, peptidePath));
-                        for (int iType = 0; iType < labelTypes.Count; iType++)
+                            Label = prefixes.GetUniquePrefix(peptide.ModifiedTarget.DisplayName, peptide.IsProteomic) +
+                                    (charges.Count > 1 ? Transition.GetChargeIndicator(charge) : string.Empty),
+                            Path = new IdentityPath(protein.PeptideGroup, peptide.Peptide),
+                            IsSelected = selection != null && ReferenceEquals(selection.Peptide, peptide) &&
+                                         (selection.Precursor == null || Equals(selection.Precursor.TransitionGroup.PrecursorAdduct, charge)),
+                            SortKey = SortKey(groups),
+                        };
+                        if (Order == PeptideOrder.Time)
+                            entry.Label += string.Format(CultureInfo.CurrentCulture, @" ({0:F01})", entry.SortKey ?? 0);
+                        foreach (var labelType in labelTypes)
                         {
-                            var group = groups.FirstOrDefault(g => Equals(g.TransitionGroup.LabelType, labelTypes[iType]));
+                            var group = groups.FirstOrDefault(g => Equals(g.TransitionGroup.LabelType, labelType));
                             var datas = group == null
                                 ? new List<TransitionGroupChromInfoData>()
                                 : TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, group)[replicateIndex]
                                     .Where(data => data.OptimizationStep == 0).ToList();
-                            areas[iType].Add(Mean(datas.Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
-                            retentionTimes[iType].Add(RetentionTimeRange.Mean(datas.Select(data => data.GetRetentionTimes())));
-                            massErrors[iType].Add(Mean(datas.Select(data => (double?)data.ChromInfo.MassError)));
+                            entry.Areas.Add(Mean(datas.Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
+                            entry.RetentionTimes.Add(RetentionTimeRange.Mean(datas.Select(data => data.GetRetentionTimes())));
+                            entry.MassErrors.Add(Mean(datas.Select(data => (double?)data.ChromInfo.MassError)));
                         }
+                        entries.Add(entry);
                     }
                 }
             }
+
+            // Sorted as Skyline sorts them: the largest areas first, the earliest times and the
+            // lowest mass errors first; in document order where they are equal
+            if (Order == PeptideOrder.Area)
+                entries = entries.OrderByDescending(entry => entry.SortKey ?? 0).ToList();
+            else if (Order != PeptideOrder.Document)
+                entries = entries.OrderBy(entry => entry.SortKey ?? 0).ToList();
+            SelectedIndex = entries.FindIndex(entry => entry.IsSelected);
+            var positions = entries.Select(entry => new PeptidePosition(entry.Label, entry.Path)).ToList();
+            var areas = labelTypes.Select((_, i) => entries.Select(entry => entry.Areas[i]).ToList()).ToList();
+            var retentionTimes = labelTypes.Select((_, i) => entries.Select(entry => entry.RetentionTimes[i]).ToList()).ToList();
+            var massErrors = labelTypes.Select((_, i) => entries.Select(entry => entry.MassErrors[i]).ToList()).ToList();
 
             var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
             Positions = ImmutableList.ValueOf(positions);
@@ -140,6 +164,37 @@ namespace pwiz.Skyline.Model.Results
             Status = GraphStatus.Ok;
         }
 
+        /// <summary>
+        /// What a peptide and charge is sorted by, from its measurements in every replicate: the
+        /// mean retention time of its precursors, or the mean area or mass error of the first of them.
+        /// </summary>
+        private double? SortKey(IList<TransitionGroupDocNode> groups)
+        {
+            switch (Order)
+            {
+                case PeptideOrder.Time:
+                    return Mean(groups.Select(group => Mean(group.ChromInfos.Select(info => (double?)info.RetentionTime))));
+                case PeptideOrder.Area:
+                    return Mean(groups.First().ChromInfos.Select(info => (double?)info.Area));
+                case PeptideOrder.MassError:
+                    return Mean(groups.First().ChromInfos.Select(info => (double?)info.MassError));
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>A peptide and charge, and its values in each series, before they are sorted.</summary>
+        private class Entry
+        {
+            public string Label { get; set; }
+            public IdentityPath Path { get; set; }
+            public bool IsSelected { get; set; }
+            public double? SortKey { get; set; }
+            public List<double?> Areas { get; } = new List<double?>();
+            public List<RetentionTimeRange> RetentionTimes { get; } = new List<RetentionTimeRange>();
+            public List<double?> MassErrors { get; } = new List<double?>();
+        }
+
         private static double? Mean(IEnumerable<double?> values)
         {
             var present = values.OfType<double>().ToList();
@@ -147,6 +202,15 @@ namespace pwiz.Skyline.Model.Results
                 return null;
             return present.Average();
         }
+    }
+
+    /// <summary>The orders Skyline offers for the peptides of a Peptide Comparison graph.</summary>
+    public enum PeptideOrder
+    {
+        Document,
+        Time,
+        Area,
+        MassError
     }
 
     /// <summary>A peptide and charge along the X axis.</summary>
