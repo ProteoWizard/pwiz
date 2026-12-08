@@ -54,6 +54,7 @@ namespace SkylineAiConnector
         private RemoteClient _remoteClient;
         private bool _mcpConnected; // Skyline supports AI connections and has started one
         private bool _claudePartlyRegistered; // The Claude checkbox shows its third state
+        private bool _claudeLastAttemptFailed; // Registering or removing Claude last threw
         private Timer _skylineMonitorTimer;
 
         public MainForm(string[] args)
@@ -289,13 +290,18 @@ namespace SkylineAiConnector
 
         // -- Checkbox handlers --
 
+        private const string CLAUDE_PARTLY_REGISTERED =
+            "Claude: Skyline is registered for some Claude apps but not all. Click Claude to finish.";
+
         private void checkClaude_CheckedChanged(object sender, EventArgs e)
         {
             if (_suppressCheckEvents)
                 return;
             // A click on the partly registered state finishes the registration. Left to itself the
-            // checkbox would go from there to unchecked, and remove what is registered.
-            bool register = checkClaude.Checked || _claudePartlyRegistered;
+            // checkbox would go from there to unchecked, and remove what is registered. When the
+            // last attempt failed and left it partly registered, the click removes instead, so
+            // there is always a way out of that state.
+            bool register = checkClaude.Checked || (_claudePartlyRegistered && !_claudeLastAttemptFailed);
             if (!EnsureClaudeDesktopStopped())
             {
                 ShowClaudeRegistration();
@@ -304,33 +310,32 @@ namespace SkylineAiConnector
             try
             {
                 if (register)
-                {
                     ChatAppRegistry.AddToClaude();
-                    labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
-                }
                 else
-                {
                     ChatAppRegistry.RemoveFromClaude();
+                _claudeLastAttemptFailed = false;
+                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
+                else if (register)
+                    labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
+                else
                     labelSetupStatus.Text = "Claude: Removed.";
-                }
-                string status = labelSetupStatus.Text;
-                ShowClaudeRegistration();
-                labelSetupStatus.Text = status;
             }
             catch (Exception ex)
             {
                 // Part of it may have been done, so show what is there now
-                ShowClaudeRegistration();
+                _claudeLastAttemptFailed = true;
                 labelSetupStatus.Text = "Claude: " + ex.Message;
+                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text += " Click Claude again to remove Skyline from Claude.";
             }
         }
 
         /// <summary>
         /// Sets the Claude checkbox from what is registered, without firing its handler: checked
-        /// for every Claude app present, unchecked for none, the third state for some of them,
-        /// with a status line saying how to finish.
+        /// for every Claude app present, unchecked for none, the third state for some of them.
         /// </summary>
-        private void ShowClaudeRegistration()
+        private CheckState ShowClaudeRegistration()
         {
             bool suppressed = _suppressCheckEvents;
             _suppressCheckEvents = true;
@@ -339,8 +344,7 @@ namespace SkylineAiConnector
                 var registration = ChatAppRegistry.GetClaudeRegistration();
                 _claudePartlyRegistered = registration == CheckState.Indeterminate;
                 checkClaude.CheckState = registration;
-                if (_claudePartlyRegistered)
-                    labelSetupStatus.Text = "Claude: Skyline is registered for some Claude apps but not all. Click Claude to finish.";
+                return registration;
             }
             finally
             {
@@ -497,10 +501,10 @@ namespace SkylineAiConnector
                 // Claude: Claude Desktop (chat and Code tab) and the Claude Code command line
                 bool claudeInstalled = ChatAppRegistry.IsClaudeInstalled();
                 checkClaude.Enabled = claudeInstalled;
-                if (claudeInstalled)
-                    ShowClaudeRegistration();
-                else
+                if (!claudeInstalled)
                     checkClaude.Text = "Claude (not installed)";
+                else if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
 
                 // Gemini / Antigravity
                 bool geminiInstalled = ChatAppRegistry.IsGeminiCliInstalled();

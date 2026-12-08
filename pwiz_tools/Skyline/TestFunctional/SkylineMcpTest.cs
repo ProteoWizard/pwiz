@@ -522,8 +522,8 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             // Verify the connection file contains the Skyline version that
             // SkylineTools.Invoke uses to enrich the error message. The wrapper
             // reads this during TryConnect and stores it as SkylineVersion,
-            // which gets included in the enriched error:
-            // "This method is not available in {skylineId}."
+            // which gets included in the enriched error (SkylineTools.MethodNotFoundMessage):
+            // "This tool is not available in {skylineId}, the Skyline this session is connected to."
             string connectionJson = File.ReadAllText(
                 JsonToolConstants.GetConnectionFilePath(server.PipeName));
             AssertEx.Contains(connectionJson, Install.BareVersion);
