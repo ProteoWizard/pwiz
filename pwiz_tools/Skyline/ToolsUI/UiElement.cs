@@ -20,13 +20,16 @@
 using JetBrains.Annotations;
 using Newtonsoft.Json.Linq;
 using pwiz.Common.Controls;
+using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -390,9 +393,10 @@ namespace pwiz.Skyline.ToolsUI
                 // Match the raw text or its normalized form (the mnemonic '&' and trailing punctuation/space
                 // removed -- see NormalizeLabel), so the label GetControls/get_children report (which is the
                 // normalized one) is matchable even when it carries a symbol of its own, which disables the
-                // symbol-insensitive loose match below.
+                // symbol-insensitive loose match below. The key is normalized too, so a caller who types the
+                // caption as the user reads it ("Add..." for "&Add...") matches it.
                 return string.Equals(candidate, key, StringComparison.Ordinal)
-                    || string.Equals(NormalizeLabel(candidate), key, StringComparison.Ordinal);
+                    || string.Equals(NormalizeLabel(candidate), NormalizeLabel(key), StringComparison.Ordinal);
             if (HasSymbol(key))
                 return false;
             return string.Equals(StripToAlphanumeric(candidate), StripToAlphanumeric(key),
@@ -918,7 +922,22 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
-        protected string PrecedingLabel => (Control.FindForm()?.GetNextControl(Control, false) as Label)?.Text;
+        // The control before this one in tab order. For the first control in a panel that is the panel itself, which
+        // a user does not see as a field, so the walk goes on past it to whatever comes before the panel, and past
+        // what the user cannot see, such as the controls of another tab.
+        protected string PrecedingLabel
+        {
+            get
+            {
+                var form = Control.FindForm();
+                if (form == null)
+                    return null;
+                var previous = form.GetNextControl(Control, false);
+                while (previous != null && previous != form && (previous.Contains(Control) || !previous.Visible))
+                    previous = form.GetNextControl(previous, false);
+                return (previous as Label)?.Text;
+            }
+        }
 
         public override UiElement GetChild(UiElementPath path)
         {
@@ -1260,8 +1279,33 @@ namespace pwiz.Skyline.ToolsUI
         // transparent container the walk descends through to reach the inner grid.
         internal GridElement FindGrid(string controlId)
         {
+            if (string.IsNullOrEmpty(controlId))
+            {
+                // A report's grid of rows is THE grid of its form, even while another grid shows beside it
+                // (the replicate grid of a report that pivots replicates)
+                var grids = SelfAndDescendants().OfType<GridElement>().ToList();
+                var mainGrids = grids.Where(grid => grid.IsMainGrid).ToList();
+                if (grids.Count > 1 && mainGrids.Count == 1)
+                    return mainGrids[0];
+            }
             return (GridElement) FindElement(controlId ?? string.Empty, UiActions.SetGridText);
         }
+
+        /// <summary>The header of a column of one of the form's grids, by its caption matched at the given
+        /// strictness, or null when no grid has the column. A report's grid of rows is searched first.</summary>
+        internal ColumnHeaderElement FindColumnHeader(string caption, bool strict)
+        {
+            return Grids().Select(grid => grid.FindColumnHeader(caption, strict)).FirstOrDefault(header => header != null);
+        }
+
+        /// <summary>The captions of the columns of the form's grids, for an error to list.</summary>
+        internal IEnumerable<string> ColumnCaptions => Grids().SelectMany(grid => grid.ColumnCaptions);
+
+        /// <summary>True when every grid of the form shows rows that are up to date.</summary>
+        internal bool AreGridsComplete => Grids().All(grid => grid.IsComplete);
+
+        private IList<GridElement> Grids() =>
+            SelfAndDescendants().OfType<GridElement>().OrderBy(grid => grid.IsMainGrid ? 0 : 1).ToList();
 
         // The form's single graph, which is why the graph verbs take a formId and no graph id. Found by the
         // form's graph property rather than by the control walk, so a graph on a background dock tab - whose
@@ -1335,16 +1379,22 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
-        // Like DismissWithAcceptButton, but clicks the form's cancel button (or closes the form when it has none),
-        // the same way. Must be called off the UI thread.
+        // Like DismissWithAcceptButton, but clicks the form's cancel button (or closes the form when it has none
+        // the user can see), the same way. Must be called off the UI thread.
         public override ActionResult DismissWithCancelButton()
         {
             return OkDialog(() =>
             {
                 VerifyEnabled();
+                // A cancel button the form hides, as the live Edit Group Comparison hides its buttons, is no
+                // button the user can press, and PerformClick would do nothing
                 var cancelButton = Form.CancelButton;
-                if (cancelButton != null)
+                if (cancelButton != null && (cancelButton as Control)?.Visible != false)
                     cancelButton.PerformClick();
+                // A pane of the main window closes as the close button on its tab closes it, which only hides
+                // a pane that is kept for showing again
+                else if (Form is DigitalRune.Windows.Docking.DockableForm { HideOnClose: true } dockableForm && !Form.Modal)
+                    dockableForm.Hide();
                 else
                     Form.Close();
             });
@@ -1593,7 +1643,14 @@ namespace pwiz.Skyline.ToolsUI
         private readonly CheckBox _checkBox;
         public CheckBoxElement(CheckBox checkBox, CancellationToken cancellationToken) : base(checkBox, cancellationToken) { _checkBox = checkBox; }
         public override object GetValueNow() => _checkBox.Checked;
-        public override void SetValueNow(object value) => _checkBox.Checked = UiValue.ParseBool(value);
+
+        // Clicked when it needs to change, as a user does: a box that does not check itself (AutoCheck false,
+        // e.g. the Audit Log's Enable audit logging) changes only through its Click handler.
+        public override void SetValueNow(object value)
+        {
+            if (_checkBox.Checked != UiValue.ParseBool(value))
+                ClickNow();
+        }
     }
 
     /// <summary>A radio button: clicking/setting it checks it (WinForms unchecks its siblings).</summary>
@@ -1602,7 +1659,15 @@ namespace pwiz.Skyline.ToolsUI
         private readonly RadioButton _radioButton;
         public RadioButtonElement(RadioButton radioButton, CancellationToken cancellationToken) : base(radioButton, cancellationToken) { _radioButton = radioButton; }
         public override object GetValueNow() => _radioButton.Checked;
-        public override void SetValueNow(object value) => _radioButton.Checked = UiValue.ParseBool(value);
+        // Checked by a click, as a user checks one. A user cannot uncheck one at all, but a caller still may.
+        public override void SetValueNow(object value)
+        {
+            bool isChecked = UiValue.ParseBool(value);
+            if (isChecked && !_radioButton.Checked)
+                ClickNow();
+            else if (!isChecked)
+                _radioButton.Checked = false;
+        }
     }
 
     /// <summary>A text box -- a caption-less field named by its adjacent label.</summary>
@@ -1676,7 +1741,8 @@ namespace pwiz.Skyline.ToolsUI
 
     /// <summary>A ListControl -- a ListBox or CheckedListBox. Select an item by index
     /// (set_selected_index) or by its text (select_item / unselect_item).</summary>
-    internal class ListControlElement<T> : ControlElement<T>, ISelectItemsElement, IOptionsElement, ITooltipElement
+    internal class ListControlElement<T> : ControlElement<T>, ISelectItemsElement, IOptionsElement, ITooltipElement,
+        IValueElement
         where T : ListControl
     {
         public ListControlElement(T control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
@@ -1704,6 +1770,15 @@ namespace pwiz.Skyline.ToolsUI
             : Control.Text;
         // Every choice the list offers (get_options), regardless of selection/checked state.
         public virtual IEnumerable<string> GetOptions() => ListItems.GetOptions(Control);
+
+        /// <summary>Selects exactly the items named, one per line, as clicking them does (Ctrl+click after the
+        /// first in a list that selects several).</summary>
+        public virtual void SetValueNow(object value)
+        {
+            if (!(Control is ListBox listBox))
+                throw new ArgumentException(LlmInstruction.Format(@"The control {0} has no items to select.", Control.Name));
+            ListItems.SetSelectedItems(listBox, UiValue.SplitLines(value));
+        }
     }
 
     /// <summary>A CheckedListBox. Besides the ListControl actions, an item is checked/unchecked by its text
@@ -1716,6 +1791,20 @@ namespace pwiz.Skyline.ToolsUI
         public override object GetValueNow() =>
             string.Join(Environment.NewLine, Control.CheckedItems.Cast<object>().Select(Control.GetItemText));
         public void SetItemCheckedNow(string item, bool isChecked) => ListItems.SetChecked(Control, item, isChecked);
+
+        /// <summary>Checks exactly the items named, one per line, and unchecks the rest, each the way a user's
+        /// click on its box does (so the list's ItemCheck handlers run).</summary>
+        public override void SetValueNow(object value)
+        {
+            var toCheck = ListItems.FindListItemIndexes(Control, UiValue.SplitLines(value));
+            for (int i = 0; i < Control.Items.Count; i++)
+            {
+                bool isChecked = toCheck.Contains(i);
+                if (Control.GetItemChecked(i) != isChecked)
+                    Control.SetItemChecked(i, isChecked);
+            }
+        }
+
         // A click toggles the checked state of the selected item, the way a user's click/space does (move to
         // the item first with set_selected_index). A CheckedListBox is not an IButtonControl, so the base gesture
         // would refuse it -- override ClickNow (not Click), so the two cannot disagree.
@@ -1742,21 +1831,65 @@ namespace pwiz.Skyline.ToolsUI
     }
 
     /// <summary>A ListView -- its items' text is read with get_options (e.g. the files in Import Results Files).</summary>
-    internal sealed class ListViewElement : ItemContainerElement<ListView>, IOptionsElement
+    internal sealed class ListViewElement : ItemContainerElement<ListView>, IOptionsElement, IValueElement
     {
         public ListViewElement(ListView control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
-        // The selected items' text, one per line
+
+        // The checked items' text when the items have boxes, else the selected items', one per line
         public override object GetValueNow() =>
-            string.Join(Environment.NewLine, Control.SelectedItems.Cast<ListViewItem>().Select(item => item.Text));
+            string.Join(Environment.NewLine, (Control.CheckBoxes
+                ? Control.CheckedItems.Cast<ListViewItem>()
+                : Control.SelectedItems.Cast<ListViewItem>()).Select(item => item.Text));
+
         public IEnumerable<string> GetOptions() => ListItems.GetOptions(Control);
+
+        /// <summary>Checks exactly the items named, one per line, when the items have boxes; otherwise selects
+        /// exactly them.</summary>
+        public void SetValueNow(object value)
+        {
+            var lines = UiValue.SplitLines(value);
+            if (!Control.CheckBoxes)
+            {
+                ListItems.SetSelectedItems(Control, lines);
+                return;
+            }
+            var toCheck = new HashSet<ListViewItem>(lines.Select(line => ListItems.FindListViewItem(Control, line)));
+            foreach (ListViewItem item in Control.Items)
+            {
+                bool isChecked = toCheck.Contains(item);
+                if (item.Checked != isChecked)
+                    item.Checked = isChecked;
+            }
+        }
     }
 
     /// <summary>A TreeView. Besides checking/selecting a node by text, a node is expanded or collapsed
     /// (expand/collapse) by a path: an array whose segments select a child at each level -- a string is the
     /// first child whose text matches it, an integer is the child at that index.</summary>
-    internal class TreeViewElement : ItemContainerElement<TreeView>, IExpandCollapseElement, ITooltipElement
+    internal class TreeViewElement : ItemContainerElement<TreeView>, IExpandCollapseElement, ITooltipElement,
+        IValueElement, IOptionsElement
     {
         public TreeViewElement(TreeView control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
+
+        /// <summary>The selected node, as the '>'-separated path of the node texts from the top of the tree
+        /// down to it (e.g. "Proteins > Peptides"), or null when none is selected.</summary>
+        public override object GetValueNow() =>
+            Control.SelectedNode == null ? null : ListItems.TreePathText(Control.SelectedNode);
+
+        /// <summary>Selects the node at a '>'-separated path of node texts, opening the nodes above it, as a
+        /// user's click on it does.</summary>
+        public void SetValueNow(object value) => ListItems.SetSelected(Control, value?.ToString(), true);
+
+        /// <summary>The texts of the nodes beneath the selected one (opening it, as a user does to see them),
+        /// or of the top nodes when none is selected.</summary>
+        public IEnumerable<string> GetOptions()
+        {
+            var selected = Control.SelectedNode;
+            if (selected == null)
+                return Control.Nodes.Cast<TreeNode>().Select(node => node.Text).ToList();
+            selected.Expand();
+            return selected.Nodes.Cast<TreeNode>().Select(node => node.Text).ToList();
+        }
 
         public void ShowTooltipNow()
         {
@@ -2067,6 +2200,20 @@ namespace pwiz.Skyline.ToolsUI
         // so read them there -- and return ALL of them (get_options), not just the checked ones that Value reports.
         public override IEnumerable<string> GetOptions() => PickList.ItemNames.ToList();
         public void SetItemCheckedNow(string item, bool isChecked) => PickList.SetItemChecked(FindPickListIndex(item), isChecked);
+
+        // Presents as a CheckedListBox, so its value is set the same way: exactly the items named are checked
+        public override void SetValueNow(object value)
+        {
+            var pickList = PickList;
+            var toCheck = new HashSet<int>(UiValue.SplitLines(value).Select(FindPickListIndex));
+            int count = pickList.ItemNames.Count();
+            for (int i = 0; i < count; i++)
+            {
+                bool isChecked = toCheck.Contains(i);
+                if (pickList.GetItemChecked(i) != isChecked)
+                    pickList.SetItemChecked(i, isChecked);
+            }
+        }
         // A click toggles the selected item's check, like a user's click/space (move to the item first with
         // set_selected_index). Not an IButtonControl, so override ClickNow (not Click) -- see CheckedListBoxElement.
         public override void ClickNow()
@@ -2145,6 +2292,59 @@ namespace pwiz.Skyline.ToolsUI
                     throw new ArgumentException(LlmInstruction.Format(
                         @"Selecting items is supported for a ListBox, TreeView, or ListView, not {0}.", control.Name));
             }
+        }
+
+        /// <summary>Selects exactly the items named, the first as a click and the rest as Ctrl+clicks, which leaves
+        /// the first current. A list that selects one item at a time takes only one.</summary>
+        public static void SetSelectedItems(ListBox listBox, IList<string> items)
+        {
+            var indexes = items.Select(item => FindListItemIndex(listBox, item)).Distinct().ToList();
+            RequireSelectable(indexes.Count, listBox.SelectionMode != SelectionMode.One, listBox.Name);
+            listBox.ClearSelected();
+            foreach (int index in indexes)
+                listBox.SetSelected(index, true);
+            if (indexes.Count > 0)
+                MakeCurrent(listBox, indexes[0]);
+        }
+
+        /// <summary>Selects exactly the items named in a list view, the first made current.</summary>
+        public static void SetSelectedItems(ListView listView, IList<string> items)
+        {
+            var listViewItems = items.Select(item => FindListViewItem(listView, item)).Distinct().ToList();
+            RequireSelectable(listViewItems.Count, listView.MultiSelect, listView.Name);
+            listView.SelectedItems.Clear();
+            foreach (var listViewItem in listViewItems)
+                listViewItem.Selected = true;
+            if (listViewItems.Count > 0)
+            {
+                MakeCurrent(listViewItems[0]);
+                listViewItems[0].EnsureVisible();
+            }
+        }
+
+        private static void RequireSelectable(int count, bool multiSelect, string controlName)
+        {
+            if (count > 1 && !multiSelect)
+            {
+                throw new ArgumentException(LlmInstruction.Format(
+                    @"{0} selects one item at a time, but {1} were named.", controlName, count));
+            }
+        }
+
+        /// <summary>The indexes of the items named in a list box, each the best match for its text.</summary>
+        public static HashSet<int> FindListItemIndexes(ListBox listBox, IEnumerable<string> items)
+        {
+            return new HashSet<int>(items.Select(item => FindListItemIndex(listBox, item)));
+        }
+
+        /// <summary>The node texts from the top of the tree down to <paramref name="node"/>, '>'-separated, the
+        /// form <see cref="FindTreeNode"/> reads.</summary>
+        public static string TreePathText(TreeNode node)
+        {
+            var texts = new List<string>();
+            for (var current = node; current != null; current = current.Parent)
+                texts.Insert(0, current.Text);
+            return string.Join(@" > ", texts);
         }
 
         // Selects only the item at the given index, clearing any other selection -- what set_selected_index
@@ -2234,7 +2434,7 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         // The best-matching item (by its text) in a ListView. Throws if none.
-        private static ListViewItem FindListViewItem(ListView listView, string item)
+        public static ListViewItem FindListViewItem(ListView listView, string item)
         {
             int best = BestMatch(listView.Items.Count, i => listView.Items[i].Text, item);
             if (best < 0)
@@ -2348,6 +2548,8 @@ namespace pwiz.Skyline.ToolsUI
         // on-demand items appear), so there is no ToolStrip to point at, only the control that owns it. Both are
         // walked as a list of ToolStripItems, which is what lets one menu path resolve against either.
         private readonly ToolStrip _toolStrip;
+        // The item whose drop-down this is, or null for a toolstrip or a context menu
+        private ToolStripItemElement _dropDownItem;
 
         private ToolStripElement(Control control, ToolStrip toolStrip, ControlElement owner,
             CancellationToken cancellationToken) : base(control, cancellationToken)
@@ -2370,6 +2572,14 @@ namespace pwiz.Skyline.ToolsUI
                 { FormElement = owner.FormElement };
         }
 
+        /// <summary>The menu a toolbar or menu item drops down (e.g. the Document Grid's "Reports" or
+        /// "Group/Total"), presented as a toolstrip so a menu path resolves against it the same way.</summary>
+        internal static ToolStripElement ForDropDownItem(ToolStripItemElement dropDownItem, Control owner)
+        {
+            return new ToolStripElement(owner, null, null, dropDownItem.CancellationToken)
+                { FormElement = dropDownItem.FormElement, _dropDownItem = dropDownItem };
+        }
+
         /// <summary>The control whose context menu this is; null when this is a real toolstrip.</summary>
         public ControlElement Owner { get; }
 
@@ -2378,6 +2588,8 @@ namespace pwiz.Skyline.ToolsUI
 
         public override IEnumerable<UiElement> EnumerateChildren()
         {
+            if (_dropDownItem != null)
+                return _dropDownItem.EnumerateChildren();
             var items = _toolStrip != null ? _toolStrip.Items : Owner.BuildContextMenu()?.Items;
             if (items == null)
                 return Enumerable.Empty<UiElement>();
@@ -2531,6 +2743,10 @@ namespace pwiz.Skyline.ToolsUI
 
         public void ClickNow() => _item.PerformClick();
 
+        // A toolbar or menu item that drops down a menu offers that menu; any other item has none
+        public override ToolStripElement MainToolStrip =>
+            _item is ToolStripDropDownItem && _item.Owner != null ? ToolStripElement.ForDropDownItem(this, _item.Owner) : null;
+
         // Opens / closes this item's dropdown (a menu/toolbar dropdown item), so a menu walk can populate
         // items built on DropDownOpening before matching the next path segment. A no-op for a leaf item.
         public void ShowDropDown() => (_item as ToolStripDropDownItem)?.ShowDropDown();
@@ -2664,6 +2880,56 @@ namespace pwiz.Skyline.ToolsUI
             if (cell.EditType == null)
                 _dataGridView.Focus();
             _dataGridView.CurrentCell = cell;
+            // A click on a cell showing a link follows it, as a target's name selects that target in Skyline
+            if (cell.Value is ILinkValue)
+            {
+                RaiseProtectedHandler(_dataGridView, @"OnCellContentClick",
+                    new DataGridViewCellEventArgs(cell.ColumnIndex, cell.RowIndex));
+            }
+        }
+
+        /// <summary>The header of the visible column whose caption matches <paramref name="caption"/> at the given
+        /// strictness, or null.</summary>
+        public ColumnHeaderElement FindColumnHeader(string caption, bool strict)
+        {
+            var column = VisibleColumns().FirstOrDefault(col => TextMatches(col.HeaderText, caption, strict));
+            return column == null ? null : new ColumnHeaderElement(this, column);
+        }
+
+        /// <summary>The captions of the visible columns, in display order.</summary>
+        public IEnumerable<string> ColumnCaptions => VisibleColumns().Select(col => col.HeaderText);
+
+        /// <summary>Whether this is the grid of rows of a <see cref="DataboundGridControl"/>, as opposed to another
+        /// grid beside it (the replicate grid shown when replicates are pivoted).</summary>
+        public bool IsMainGrid
+        {
+            get
+            {
+                for (var parent = _dataGridView.Parent; parent != null; parent = parent.Parent)
+                {
+                    if (parent is DataboundGridControl databoundGridControl)
+                        return ReferenceEquals(databoundGridControl.DataGridView, _dataGridView);
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Whether the rows the grid shows are up to date: false while its report is still running, or has
+        /// yet to see the latest document.</summary>
+        public bool IsComplete
+        {
+            get
+            {
+                if (!(_dataGridView.DataSource is BindingListSource bindingListSource))
+                    return true;
+                if (!bindingListSource.IsComplete)
+                    return false;
+                // A group comparison's rows come from fold changes computed in the background after each change
+                if (_dataGridView.FindForm() is Controls.GroupComparison.FoldChangeForm { IsComplete: false })
+                    return false;
+                return !(bindingListSource.ViewContext?.DataSchema is SkylineDataSchema dataSchema) ||
+                       dataSchema.IsDocumentUpToDate();
+            }
         }
 
         // Clicks one of the images drawn in the current cell (e.g. the Audit Log's undo arrow or magnifying
@@ -2712,6 +2978,36 @@ namespace pwiz.Skyline.ToolsUI
         private static string CellDisplayText(DataGridViewCell cell)
         {
             return (cell.FormattedValue ?? cell.Value)?.ToString() ?? string.Empty;
+        }
+    }
+
+    /// <summary>The header of a grid's column, named by its caption. Its menu is the one a click on the header
+    /// shows (Sort Ascending, Filter..., Number Format...), built the way that click builds it.</summary>
+    internal sealed class ColumnHeaderElement : ControlElement<DataGridView>
+    {
+        private readonly DataGridViewColumn _column;
+
+        public ColumnHeaderElement(GridElement grid, DataGridViewColumn column)
+            : base(grid.DataGridView, grid.CancellationToken)
+        {
+            _column = column;
+            FormElement = grid.FormElement;
+        }
+
+        public override string Name => _column.Name;
+        public override Type ElementType => typeof(DataGridViewColumnHeaderCell);
+        public override string Label => _column.HeaderText;
+
+        public override ContextMenuStrip BuildContextMenu()
+        {
+            var args = new DataGridViewCellContextMenuStripNeededEventArgs(_column.Index, -1);
+            RaiseProtectedHandler(Control, @"OnCellContextMenuStripNeeded", args);
+            if (args.ContextMenuStrip == null)
+            {
+                throw new ArgumentException(LlmInstruction.Format(@"The column '{0}' has no menu.",
+                    _column.HeaderText));
+            }
+            return OpenContextMenu(args.ContextMenuStrip);
         }
     }
 
@@ -2788,8 +3084,10 @@ namespace pwiz.Skyline.ToolsUI
     internal sealed class TabElement : ControlElement<TabControl>, ISelectTabElement
     {
         public TabElement(TabControl control, CancellationToken cancellationToken) : base(control, cancellationToken) { }
-        // The tab contents are flattened to the form, so the TabControl itself has no children.
-        public override IEnumerable<UiElement> EnumerateChildren() => Enumerable.Empty<UiElement>();
+        // The tab contents are flattened to the form, so the TabControl's children are only its tabs' headers,
+        // which a user clicks to choose a tab.
+        public override IEnumerable<UiElement> EnumerateChildren() =>
+            Control.TabPages.Cast<TabPage>().Select(page => new TabHeaderElement(this, page));
         public void SelectTabNow(string tabText)
             {
                 var tabs = Control.TabPages.Cast<TabPage>().ToList();
@@ -2800,6 +3098,30 @@ namespace pwiz.Skyline.ToolsUI
                     throw new ArgumentException(LlmInstruction.Format(@"No tab matches '{0}'.", tabText));
                 Control.SelectedTab = tab;
             }
+    }
+
+    /// <summary>The header of one tab of a TabControl - what a user clicks to show that tab, so it is named by
+    /// the tab's text and clicking it selects the tab.</summary>
+    internal sealed class TabHeaderElement : UiComponent, IClickableElement
+    {
+        private readonly TabElement _tabControl;
+        private readonly TabPage _page;
+
+        public TabHeaderElement(TabElement tabControl, TabPage page) : base(tabControl.CancellationToken)
+        {
+            _tabControl = tabControl;
+            _page = page;
+            FormElement = tabControl.FormElement;
+        }
+
+        public override string Name => _page.Name;
+        public override Type ElementType => typeof(TabPage);
+        public override string Label => _page.Text;
+        public override bool IsEnabled => _tabControl.IsEnabled;
+        public override object GetValueNow() => ReferenceEquals(_tabControl.Control.SelectedTab, _page);
+        internal override Form OwningForm => _tabControl.Control.FindForm();
+
+        public void ClickNow() => _tabControl.Control.SelectedTab = _page;
     }
 
     /// <summary>A SplitContainer's splitter, which a user drags to share the space between its two panels. Its
@@ -2844,6 +3166,10 @@ namespace pwiz.Skyline.ToolsUI
 
         public static string NormalizeNewlines(string value) =>
             value == null ? null : Regex.Replace(value, @"\r\n?|\n", "\r\n");
+
+        // The items a list's value names, one per line; blank lines name nothing.
+        public static IList<string> SplitLines(object value) =>
+            (value?.ToString() ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
         // The graph rectangle a zoom_graph_to / click_graph value carries, in DATA coordinates. A typed
         // caller passes the SkylineTool.Rectangle itself; over the wire it is the four-element JSON array
