@@ -131,7 +131,11 @@ internal sealed class ColumnsTab : UserControl
         _updating = true;
         try
         {
-            _columns.ItemsSource = visible.Select(column => new ColumnItem(column)).ToList();
+            // Each column is named as the report names it in its grid, from the row the report reads, as
+            // Skyline names it: "Precursor", not the "Precursors" of the tree's document-wide path
+            var reported = VisibleColumns(_editor.ViewInfo);
+            _columns.ItemsSource = visible.Select((column, i) =>
+                new ColumnItem(column, reported.Count == visible.Count ? reported[i] : column)).ToList();
             _columns.SelectedItems?.Clear();
             var items = (IList<ColumnItem>)_columns.ItemsSource;
             foreach (var index in selection.Where(i => i >= 0 && i < items.Count))
@@ -255,13 +259,13 @@ internal sealed class ColumnsTab : UserControl
 
     private sealed class ColumnItem
     {
-        public ColumnItem(DisplayColumn column)
+        public ColumnItem(DisplayColumn column, DisplayColumn reported)
         {
             Column = column;
-            Text = column.GetColumnCaption(null, ColumnCaptionType.localized);
+            Text = reported.GetColumnCaption(null, ColumnCaptionType.localized);
             HasCaption = !string.IsNullOrEmpty(column.ColumnSpec.Caption);
-            if (HasCaption && column.ColumnDescriptor != null)
-                DefaultCaption = column.DataSchema.GetColumnCaption(column.ColumnDescriptor).GetCaption(column.DataSchema.DataSchemaLocalizer);
+            if (HasCaption && reported.ColumnDescriptor != null)
+                DefaultCaption = reported.DataSchema.GetColumnCaption(reported.ColumnDescriptor).GetCaption(reported.DataSchema.DataSchemaLocalizer);
         }
 
         public DisplayColumn Column { get; }

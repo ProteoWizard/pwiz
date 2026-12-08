@@ -112,5 +112,29 @@ namespace pwiz.SkylineTestPortable
             Assert.IsInstanceOfType(selectedPath.Child, typeof(pwiz.Skyline.Model.Peptide), selectedPath.ToString());
             Assert.AreEqual(expectedSequence, ((pwiz.Skyline.Model.Peptide)selectedPath.Child).Sequence);
         }
+
+        /// <summary>Selects the first target after the selected one whose text contains <paramref name="text"/>, with Edit > Find.</summary>
+        protected void FindTarget(string text)
+        {
+            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
+            Completed(find.SetValue("Find what", text));
+            Completed(find.ClickButton("Find Next"));
+            Completed(find.DismissWithButton("Close"));
+        }
+
+        /// <summary>
+        /// The Peak Areas graph View > Peak Areas > Replicate Comparison shows, or brings forward when a document's
+        /// layout has already shown it. It is told from the other summary graphs by the menu's own text in its title.
+        /// </summary>
+        protected IUiWindow ShowPeakAreaReplicateComparison()
+        {
+            const string peakAreas = "Peak Areas";
+            Completed(App.ClickMainMenuItem(TreePath("View", peakAreas, "Replicate Comparison")));
+            var windows = App.OpenWindows.Where(window => window.FormId.StartsWith("GraphSummary:") &&
+                                                          window.FormId.Contains(peakAreas)).ToList();
+            Assert.AreEqual(1, windows.Count, @"Expecting one {0} graph among {1}", peakAreas,
+                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
+            return windows[0];
+        }
     }
 }

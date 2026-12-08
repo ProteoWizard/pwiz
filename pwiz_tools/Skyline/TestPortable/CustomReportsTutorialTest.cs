@@ -367,19 +367,6 @@ namespace pwiz.SkylineTestPortable
             return Opened(App.ClickMainMenuItem("File > Export > Report..."), "ExportLiveReportDlg");
         }
 
-        private void FindTarget(string text)
-        {
-            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
-            Completed(find.SetValue("Find what", text));
-            Completed(find.ClickButton("Find Next"));
-            Completed(find.DismissWithButton("Close"));
-        }
-
-        private IUiWindow ShowPeakAreaReplicateComparison()
-        {
-            return Shown(() => App.ClickMainMenuItem("View > Peak Areas > Replicate Comparison"), "GraphSummary");
-        }
-
         private void CheckColumn(IUiWindow viewEditor, params string[] captions)
         {
             Completed(viewEditor.CheckItem("TreeView", TreePath(captions), true));

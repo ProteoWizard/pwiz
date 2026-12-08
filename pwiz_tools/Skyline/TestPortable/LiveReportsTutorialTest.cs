@@ -103,6 +103,10 @@ namespace pwiz.SkylineTestPortable
         private void EnableAuditLog()
         {
             Completed(App.ClickMainMenuItem("View > Live Reports > Audit Log"));
+            // Until it has bound its report, the WinForms audit log is titled with its type's name, and it renames
+            // itself, so it is acted on once it has its title
+            WaitForCondition(() => !FindWindow("AuditLogForm").FormId.EndsWith(@":AuditLogForm"),
+                message: @"Expecting the audit log to show its report");
             var auditLog = FindWindow("AuditLogForm");
             Assert.IsFalse(App.Document.Settings.DataSettings.AuditLogging);
             Completed(auditLog.SetValue("Enable audit logging", true.ToString()));

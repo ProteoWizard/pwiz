@@ -199,7 +199,7 @@ namespace pwiz.SkylineTestTutorial
 
             // Check iRT values and update to defined values p. 7-8
             var irtDefinitionPath = GetTestPath("iRT definition.xlsx"); // Not L10N
-            string irtDefText = GetExcelFileText(irtDefinitionPath, "iRT-C18", 2, true); // Not L10N
+            string irtDefText = ExcelTestUtil.GetExcelFileText(irtDefinitionPath, "iRT-C18", 2, true); // Not L10N
 
             RunUI(() =>
                       {

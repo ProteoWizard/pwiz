@@ -59,12 +59,6 @@
     <PackageReference Include="log4net" Version="3.4.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
-    <!-- Modern ExcelDataReader (namespace ExcelDataReader) replaces the Framework-only
-         Excel.4.5 v2.1 fork (namespace Excel), which NREs in AsDataSet() at runtime on net8.
-         The .DataSet package supplies the AsDataSet() extension; System.Text.Encoding.CodePages
-         supplies CodePagesEncodingProvider, required to read legacy .xls (BIFF) files on net8. -->
-    <PackageReference Include="ExcelDataReader" Version="3.7.0" />
-    <PackageReference Include="ExcelDataReader.DataSet" Version="3.7.0" />
     <!-- The on-disk ClrMD is the net40 build, assembly version 0.8.31, and it was carried into
          the net8 group unchanged when the other legacy DLLs here moved to packages. It has no
          GCRoot type at all, so it cannot answer "what is still rooting this object". 3.1.512801

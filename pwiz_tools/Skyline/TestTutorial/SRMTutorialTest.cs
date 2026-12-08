@@ -345,7 +345,7 @@ namespace pwiz.SkylineTestTutorial
                 false);
 
             var importDialog3 = ShowDialog<InsertTransitionListDlg>(SkylineWindow.ShowPasteTransitionListDlg);
-            string impliedLabeled = GetExcelFileText(GetTestPath("Tutorial-4_Parameters\\transition_list_for_CEO.xlsx"), "Sheet1", 3,
+            string impliedLabeled = ExcelTestUtil.GetExcelFileText(GetTestPath("Tutorial-4_Parameters\\transition_list_for_CEO.xlsx"), "Sheet1", 3,
                 false);
             var col4Dlg = ShowDialog<ImportTransitionListColumnSelectDlg>(() => importDialog3.TransitionListText = impliedLabeled);
             WaitForConditionUI(() => col4Dlg.AssociateProteinsPreviewCompleted); // Wait for initial associate proteins to complete

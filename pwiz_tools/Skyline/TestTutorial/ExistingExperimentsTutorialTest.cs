@@ -164,7 +164,7 @@ namespace pwiz.SkylineTestTutorial
                 RunUI(() => importDialog.Size = ScaledSize(importDialog, 600, 300));
                 PauseForScreenShot<InsertTransitionListDlg>("Insert Transition List form");
                 var filePath = GetTestPath(@"MRMer\silac_1_to_4.xls"); // Not L10N
-                string text1 = GetExcelFileText(filePath, "Fixed", 3, false); // Not L10N
+                string text1 = ExcelTestUtil.GetExcelFileText(filePath, "Fixed", 3, false); // Not L10N
                 var colDlg = ShowDialog<ImportTransitionListColumnSelectDlg>(() => importDialog.TransitionListText = text1);
                 WaitForConditionUI(() => colDlg.AssociateProteinsPreviewCompleted); // Wait for associate proteins to complete
                 Assert.IsTrue(colDlg.checkBoxAssociateProteins.Checked);

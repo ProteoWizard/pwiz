@@ -1,0 +1,385 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.DataBinding;
+using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestPortable
+{
+    /// <summary>
+    /// The Grouped Studies tutorial, as TestTutorial's GroupedStudies1TutorialTest walks it, through
+    /// <see cref="ISkylineApp"/> alone, so it runs against every user interface. Importing results and
+    /// the peak editing that follows are left out: after the first look at the document, the test opens
+    /// the finished document the tutorial ships, as its Review Statistics section does, and walks the
+    /// reports, the peak areas graph and the group comparison on it. Steps that only take screenshots
+    /// are left out. The method is not named TestGroupedStudies1Tutorial because TestRunner requires
+    /// test names to be unique.
+    /// </summary>
+    [TestClass]
+    public class GroupedStudies1TutorialTest : AbstractTutorialAppTest
+    {
+        private const string TRUNCATED_PRECURSORS = "Truncated Precursors";
+        private const string MISSING_PEAKS = "Missing Peaks";
+        private const string SUBJECT_ID = "SubjectId";
+        private const string BIO_REPLICATE = "BioReplicate";
+        private const string CONDITION = "Condition";
+        private const string MISSING_DATA = "MissingData";
+        private const string HEALTHY = "Healthy";
+        private const string DISEASED = "Diseased";
+        private const string COMPARISON_NAME = "Healthy v. Diseased";
+        private const string IDENTITY_ANNOTATION = "Identity annotation (for technical replicates)";
+        private const string KEPT_PEPTIDE = "VVLSGSDATLAYSAFK";
+        // Precursor results in the finished document with a truncated peak, and the peptides they belong to
+        private const int TRUNCATED_ROW_COUNT = 163;
+        private const int MISSING_DATA_PEPTIDE_COUNT = 33;
+
+        [TestMethod]
+        public void TestGroupedStudies1TutorialPortable()
+        {
+            TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/GroupedStudies1Mzml.zip" };
+            RunSkylineAppTest();
+        }
+
+        private string GetTestPath(string relativePath)
+        {
+            return TestFilesDirs[0].GetTestPath(Path.Combine("GroupedStudies1Mzml", relativePath));
+        }
+
+        protected override void DoTest()
+        {
+            App.OpenDocument(GetTestPath(@"Heart Failure\raw\Rat_plasma.sky"));
+            WaitForDocumentLoaded();
+            AssertEx.IsDocumentState(App.Document, null, 49, 137, 137, 789);
+            SortPrecursorsByLibrary();
+            OpenFinishedDocument();
+            ReviewAnnotations();
+            PasteReplicateAnnotations();
+            AddTruncatedPrecursorsReport();
+            MarkMissingData();
+            AddMissingPeaksReport();
+            ReviewMissingPeaks();
+            ShowPeakAreasByCondition();
+            CompareGroups();
+            ChangeComparisonSettings();
+            DeletePeptides();
+        }
+
+        private void SortPrecursorsByLibrary()
+        {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Precursors));
+            Completed(DocumentGrid.ClickMenuItem(ColumnCaptions.LibraryName, "Sort Descending"));
+            int libraryColumn = ColumnIndex(DocumentGrid, ColumnCaptions.LibraryName);
+            var rows = Rows(DocumentGrid);
+            Assert.AreEqual(137, rows.Length);
+            Assert.AreEqual("Rat (NIST) (Rat_plasma2)", rows[48][libraryColumn]);
+            Assert.AreEqual("Rat (GPM) (Rat_plasma2)", rows[49][libraryColumn]);
+            Assert.AreEqual(string.Empty, rows[80][libraryColumn]);
+            Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        private void OpenFinishedDocument()
+        {
+            var openDialog = Opened(App.ClickMainMenuItem("File > Open..."), "Dialog:");
+            Completed(openDialog.SetValue("File name", GetTestPath(@"Heart Failure\Rat_plasma.sky.zip")));
+            Completed(openDialog.DismissWithAcceptButton());
+            string extractedPath = GetTestPath(@"Heart Failure\Rat_plasma\Rat_plasma.sky");
+            WaitForCondition(() => Equals(extractedPath, App.DocumentFilePath), message: @"Expecting " + extractedPath);
+            WaitForDocumentLoaded();
+            AssertEx.IsDocumentState(App.Document, null, 48, 125, 125, 721);
+            Assert.AreEqual(42, App.Document.Settings.MeasuredResults.Chromatograms.Count);
+        }
+
+        private void ReviewAnnotations()
+        {
+            var documentSettings = Opened(App.ClickMainMenuItem("Settings > Document Settings"), "DocumentSettingsDlg");
+            Completed(documentSettings.ClickButton("Annotations"));
+            var annotationNames = new[] { SUBJECT_ID, BIO_REPLICATE, CONDITION, MISSING_DATA };
+            Assert.AreEqual(TabSeparate(annotationNames), TabSeparate(documentSettings.GetOptions("CheckedListBox")));
+            // The finished document uses every annotation, so each is checked
+            Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue("CheckedListBox"));
+            Completed(documentSettings.DismissWithCancelButton());
+
+            var annotationDefs = App.Document.Settings.DataSettings.AnnotationDefs;
+            var condition = annotationDefs.Single(def => def.Name == CONDITION);
+            CollectionAssert.AreEqual(new[] { HEALTHY, DISEASED }, condition.Items.ToArray());
+            var missingData = annotationDefs.Single(def => def.Name == MISSING_DATA);
+            Assert.AreEqual(AnnotationDef.AnnotationType.true_false, missingData.Type);
+            CollectionAssert.AreEqual(new[] { AnnotationDef.AnnotationTarget.peptide }, missingData.AnnotationTargets.ToArray());
+        }
+
+        private void PasteReplicateAnnotations()
+        {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates));
+            int subjectIdColumn = ColumnIndex(DocumentGrid, SUBJECT_ID);
+            Assert.AreEqual(BIO_REPLICATE, Header(DocumentGrid)[subjectIdColumn + 1]);
+            Assert.AreEqual(CONDITION, Header(DocumentGrid)[subjectIdColumn + 2]);
+            string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"Heart Failure\raw\Annotations.xlsx"), "Sheet1", 3, true);
+            var lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+            Assert.AreEqual(42, lines.Length);
+            // The finished document already has these values, so the paste must leave each replicate as it was
+            Completed(DocumentGrid.SetCurrentCellAddress(null, subjectIdColumn, 0));
+            Completed(DocumentGrid.SetGridText(null, text));
+            var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
+            var rows = Rows(DocumentGrid);
+            Assert.AreEqual(lines.Length, chromatograms.Count);
+            Assert.AreEqual(lines.Length, rows.Length);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var annotations = chromatograms[i].Annotations;
+                Assert.AreEqual(lines[i], TabSeparate(annotations.GetAnnotation(SUBJECT_ID),
+                    annotations.GetAnnotation(BIO_REPLICATE), annotations.GetAnnotation(CONDITION)), chromatograms[i].Name);
+                Assert.AreEqual(lines[i], TabSeparate(rows[i].Skip(subjectIdColumn).Take(3).ToArray()));
+            }
+            Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        private void AddTruncatedPrecursorsReport()
+        {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Precursors));
+            var viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Customize Report..."), "ViewEditor");
+            Completed(viewEditor.SetValue("Report Name", TRUNCATED_PRECURSORS));
+            var columns = viewEditor.GetOptions("ListBox");
+            Completed(viewEditor.SetValue("ListBox", TextUtil.LineSeparate(columns.Skip(2))));
+            Completed(viewEditor.ClickButton("Remove"));
+            Completed(viewEditor.CheckItem("TreeView", ColumnCaptions.Replicates, true));
+            string countTruncatedPath = TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, ColumnCaptions.Precursors,
+                ColumnCaptions.PrecursorResults, ColumnCaptions.CountTruncated);
+            Completed(viewEditor.CheckItem("TreeView", countTruncatedPath, true));
+            Assert.AreEqual(TabSeparate(ColumnCaptions.Precursor, ColumnCaptions.Replicate, ColumnCaptions.CountTruncated, ColumnCaptions.Peptide),
+                TabSeparate(viewEditor.GetOptions("ListBox")));
+            Completed(viewEditor.ClickButton("Filter"));
+            Completed(viewEditor.SetValue("TreeView", countTruncatedPath));
+            Completed(viewEditor.ClickButton("Add >>"));
+            Completed(viewEditor.SetCurrentCellAddress(null, 1, 0));
+            Completed(viewEditor.SetGridText(null, FilterOperations.OP_IS_GREATER_THAN.DisplayName));
+            Completed(viewEditor.SetCurrentCellAddress(null, 2, 0));
+            Completed(viewEditor.SetGridText(null, 0.ToString(CultureInfo.CurrentCulture)));
+            Completed(viewEditor.DismissWithAcceptButton());
+            Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + TRUNCATED_PRECURSORS), DocumentGrid.FormId);
+            Assert.AreEqual(TRUNCATED_ROW_COUNT, Rows(DocumentGrid).Length);
+            Completed(DocumentGrid.ClickMenuItem(ColumnCaptions.CountTruncated, "Sort Descending"));
+            int countTruncatedColumn = ColumnIndex(DocumentGrid, ColumnCaptions.CountTruncated);
+            var counts = Rows(DocumentGrid).Select(row => int.Parse(row[countTruncatedColumn], CultureInfo.CurrentCulture)).ToList();
+            Assert.AreEqual(TRUNCATED_ROW_COUNT, counts.Count);
+            Assert.IsTrue(counts.All(count => count > 0));
+            CollectionAssert.AreEqual(counts.OrderByDescending(count => count).ToList(), counts);
+        }
+
+        private void MarkMissingData()
+        {
+            var viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Edit Report..."), "ViewEditor");
+            Completed(viewEditor.CheckItem("TreeView", TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, MISSING_DATA), true));
+            Completed(viewEditor.DismissWithAcceptButton());
+            int missingDataColumn = ColumnIndex(DocumentGrid, MISSING_DATA);
+            int rowCount = Rows(DocumentGrid).Length;
+            Assert.AreEqual(TRUNCATED_ROW_COUNT, rowCount);
+            // The finished document marks every peptide with a truncated peak as missing data
+            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
+            Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
+            Completed(DocumentGrid.SetGridText(null, @"FALSE"));
+            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT - 1, MissingDataPeptideCount());
+            Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
+            Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(Enumerable.Repeat(@"TRUE", rowCount))));
+            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
+            Assert.AreEqual(1, Rows(DocumentGrid).Select(row => row[missingDataColumn]).Distinct().Count());
+            Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        private void AddMissingPeaksReport()
+        {
+            var exportReport = Opened(App.ClickMainMenuItem("File > Export > Report..."), "ExportLiveReportDlg");
+            var manageReports = Opened(exportReport.ClickButton("Edit list..."), "ManageViewsForm");
+            Completed(manageReports.SetValue("ListBox", TRUNCATED_PRECURSORS));
+            Completed(manageReports.ClickButton("Copy..."));
+            var viewEditor = Opened(manageReports.ClickMenuItem("Copy...", "Open Report Editor..."), "ViewEditor");
+            Completed(viewEditor.SetValue("Report Name", MISSING_PEAKS));
+            Completed(viewEditor.SetValue("ListBox", TextUtil.LineSeparate(ColumnCaptions.Precursor, ColumnCaptions.CountTruncated)));
+            Completed(viewEditor.ClickButton("Remove"));
+            Assert.AreEqual(TabSeparate(ColumnCaptions.Replicate, ColumnCaptions.Peptide, MISSING_DATA), TabSeparate(viewEditor.GetOptions("ListBox")));
+            Completed(viewEditor.SetValue("Pivot Replicate Name", true.ToString()));
+            Completed(viewEditor.ClickButton("Filter"));
+            var filter = Rows(viewEditor).Single();
+            Assert.AreEqual(ColumnCaptions.CountTruncated, filter[0]);
+            Assert.AreEqual(FilterOperations.OP_IS_GREATER_THAN.DisplayName, filter[1]);
+            Completed(viewEditor.SetCurrentCellAddress(null, 0, 0));
+            Completed(viewEditor.ClickButton("Delete"));
+            Assert.AreEqual(0, Rows(viewEditor).Length);
+            Completed(viewEditor.SetValue("TreeView", TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, ColumnCaptions.Precursors,
+                ColumnCaptions.PrecursorResults, ColumnCaptions.TotalArea)));
+            Completed(viewEditor.ClickButton("Add >>"));
+            Completed(viewEditor.SetCurrentCellAddress(null, 1, 0));
+            Completed(viewEditor.SetGridText(null, FilterOperations.OP_IS_BLANK.DisplayName));
+            Completed(viewEditor.DismissWithAcceptButton());
+            CollectionAssert.Contains(manageReports.GetOptions("ListBox"), MISSING_PEAKS);
+            Completed(manageReports.DismissWithAcceptButton());
+            Completed(exportReport.DismissWithCancelButton());
+        }
+
+        private void ReviewMissingPeaks()
+        {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", MISSING_PEAKS));
+            Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + MISSING_PEAKS), DocumentGrid.FormId);
+            var header = Header(DocumentGrid);
+            Assert.AreEqual(ColumnCaptions.Peptide, header[0]);
+            Assert.AreEqual(MISSING_DATA, header[1]);
+            // A column per replicate with a peak missing
+            Assert.AreEqual(TextUtil.SpaceSeparate("D_102_REP1", ColumnCaptions.Replicate), header[2]);
+            int rowCount = Rows(DocumentGrid).Length;
+            Assert.AreEqual(10, rowCount);
+
+            // Unmarking and marking again the last two peptides, as the tutorial does to look at them
+            string lastTwo = TextUtil.LineSeparate(@"FALSE", @"FALSE");
+            Completed(DocumentGrid.SetCurrentCellAddress(null, 1, rowCount - 2));
+            Completed(DocumentGrid.SetGridText(null, lastTwo));
+            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT - 2, MissingDataPeptideCount());
+            Completed(DocumentGrid.SetCurrentCellAddress(null, 1, rowCount - 2));
+            Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(@"TRUE", @"TRUE")));
+            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
+            Assert.AreEqual(rowCount, Rows(DocumentGrid).Length);
+            Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        private void ShowPeakAreasByCondition()
+        {
+            FindTarget("DVFSQQADLSR");
+            AssertPeptideSelected("DVFSQQADLSR");
+            var peakAreas = ShowPeakAreaReplicateComparison();
+            Completed(peakAreas.ClickMenuItem(null, "Transitions > Total"));
+            Completed(peakAreas.ClickMenuItem(null, "Normalized To > " + NormalizeOption.GLOBAL_STANDARDS.Caption));
+            Completed(peakAreas.ClickMenuItem(null, "Group By > " + SUBJECT_ID));
+            Completed(peakAreas.ClickMenuItem(null, "CV Values"));
+            Assert.AreEqual(TransitionDisplay.Total.ToPersistedString(), Settings.Default.ShowTransitionGraphs);
+            Assert.AreEqual(NormalizeOption.GLOBAL_STANDARDS, Settings.Default.AreaNormalizeOption);
+            Assert.AreEqual(AnnotationDef.GetColumnName(SUBJECT_ID), Settings.Default.GroupByReplicateAnnotation);
+            Assert.IsTrue(Settings.Default.ShowPeptideCV);
+            Completed(peakAreas.ClickMenuItem(null, "Group By > " + CONDITION));
+            Completed(peakAreas.ClickMenuItem(null, "CV Values"));
+            Assert.AreEqual(AnnotationDef.GetColumnName(CONDITION), Settings.Default.GroupByReplicateAnnotation);
+            Assert.IsFalse(Settings.Default.ShowPeptideCV);
+            Completed(peakAreas.DismissWithCancelButton());
+        }
+
+        private void CompareGroups()
+        {
+            var editGroupComparison = Opened(App.ClickMainMenuItem("View > Live Reports > Group Comparisons > Add..."), "EditGroupComparisonDlg");
+            Completed(editGroupComparison.SetValue("Control group annotation", CONDITION));
+            Completed(editGroupComparison.SetValue("Control group value", HEALTHY));
+            Completed(editGroupComparison.SetValue("Value to compare against", DISEASED));
+            Completed(editGroupComparison.SetValue(IDENTITY_ANNOTATION, SUBJECT_ID));
+            Completed(editGroupComparison.SetValue("Normalization method", NormalizeOption.GLOBAL_STANDARDS.ToString()));
+            Completed(editGroupComparison.SetValue("Confidence level", 99.ToString(CultureInfo.CurrentCulture)));
+            Completed(editGroupComparison.ClickButton("Protein"));
+            Completed(editGroupComparison.SetValue("Name", COMPARISON_NAME));
+            Completed(editGroupComparison.DismissWithAcceptButton());
+            var groupComparisonDef = App.Document.Settings.DataSettings.GroupComparisonDefs.Single();
+            Assert.AreEqual(COMPARISON_NAME, groupComparisonDef.Name);
+            Assert.AreEqual(CONDITION, groupComparisonDef.ControlAnnotation);
+            Assert.AreEqual(HEALTHY, groupComparisonDef.ControlValue);
+            Assert.AreEqual(DISEASED, groupComparisonDef.CaseValue);
+            Assert.AreEqual(SUBJECT_ID, groupComparisonDef.IdentityAnnotation);
+            Assert.AreEqual(NormalizeOption.GLOBAL_STANDARDS, groupComparisonDef.NormalizationMethod);
+            Assert.AreEqual(0.99, groupComparisonDef.ConfidenceLevel, 1e-9);
+            Assert.IsTrue(groupComparisonDef.PerProtein);
+
+            Completed(App.ClickMainMenuItem("View > Live Reports > Group Comparisons > " + COMPARISON_NAME));
+            var grid = FindWindow("FoldChangeGrid");
+            Assert.AreEqual(48, Rows(grid).Length);
+            Completed(grid.ClickButton("Bar Graph"));
+            Completed(grid.ClickMenuItem(ColumnCaptions.FoldChangeResult, "Sort Ascending"));
+            Assert.AreEqual(48, Rows(grid).Length);
+            FilterAdjustedPValue(grid, FilterOperations.OP_IS_LESS_THAN);
+            Assert.AreEqual(11, Rows(grid).Length);
+        }
+
+        private void ChangeComparisonSettings()
+        {
+            var grid = FindWindow("FoldChangeGrid");
+            var settings = Shown(() => grid.ClickButton("Settings"), "EditGroupComparisonDlg");
+            Completed(settings.SetValue(IDENTITY_ANNOTATION, string.Empty));
+            Assert.IsTrue(string.IsNullOrEmpty(App.Document.Settings.DataSettings.GroupComparisonDefs.Single().IdentityAnnotation));
+            Assert.AreEqual(37, Rows(grid).Length);
+            Completed(settings.SetValue(IDENTITY_ANNOTATION, SUBJECT_ID));
+            Assert.AreEqual(11, Rows(grid).Length);
+            App.SaveDocument(Path.Combine(Path.GetDirectoryName(App.DocumentFilePath) ?? string.Empty, "Rat_plasma_diff.sky"));
+            Completed(settings.ClickButton("Peptide"));
+            Assert.IsFalse(App.Document.Settings.DataSettings.GroupComparisonDefs.Single().PerProtein);
+            FilterAdjustedPValue(grid, FilterOperations.OP_IS_GREATER_THAN);
+            Assert.AreEqual(92, Rows(grid).Length);
+            Completed(settings.DismissWithCancelButton());
+            Assert.IsFalse(App.OpenWindows.Any(window => window.FormId.StartsWith("EditGroupComparisonDlg:")));
+        }
+
+        private void DeletePeptides()
+        {
+            var grid = FindWindow("FoldChangeGrid");
+            int peptideColumn = ColumnIndex(grid, ColumnCaptions.Peptide);
+            var rows = Rows(grid);
+            int keep = rows.ToList().FindIndex(row => row[peptideColumn] == KEPT_PEPTIDE);
+            Assert.AreNotEqual(-1, keep);
+            int peptidesBefore = App.Document.MoleculeCount;
+            Completed(grid.SelectGridRows(null, Enumerable.Range(0, rows.Length).Where(i => i != keep).ToArray()));
+            // Each user interface has its own kind of alert, so any window the click opens is the confirmation
+            var confirm = Opened(grid.ClickButton("Delete"), string.Empty);
+            Completed(confirm.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.MoleculeCount != peptidesBefore, message: @"Expecting the peptides to be deleted");
+            Assert.AreEqual(peptidesBefore - rows.Length + 1, App.Document.MoleculeCount);
+            Assert.IsTrue(App.Document.Molecules.Any(molecule => molecule.Target.Sequence == KEPT_PEPTIDE));
+            Assert.AreEqual(1, Rows(grid).Length);
+            Completed(FindWindow("FoldChangeBarGraph").DismissWithCancelButton());
+            Completed(grid.DismissWithCancelButton());
+        }
+
+        private void FilterAdjustedPValue(IUiWindow grid, IFilterOperation filterOperation)
+        {
+            var quickFilter = Opened(grid.ClickMenuItem(ColumnCaptions.AdjustedPValue, "Filter..."), "QuickFilterForm");
+            Completed(quickFilter.SetValue("Filter type", filterOperation.DisplayName));
+            Completed(quickFilter.SetValue("TextBox[0]", 0.01.ToString(CultureInfo.CurrentCulture)));
+            Completed(quickFilter.DismissWithAcceptButton());
+        }
+
+        private int MissingDataPeptideCount()
+        {
+            return App.Document.Molecules.Count(molecule => molecule.Annotations.GetAnnotation(MISSING_DATA) != null);
+        }
+
+        private static int ColumnIndex(IUiWindow window, string caption)
+        {
+            var header = Header(window);
+            int column = Array.IndexOf(header, caption);
+            Assert.AreNotEqual(-1, column, @"No column {0} among {1}", caption, TabSeparate(header));
+            return column;
+        }
+    }
+}

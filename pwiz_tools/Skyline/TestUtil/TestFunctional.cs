@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -32,7 +31,6 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
-using ExcelDataReader;
 using JetBrains.Annotations;
 using Microsoft.Data.Sqlite;
 // using Microsoft.Diagnostics.Runtime; only needed for stack dump logic, which is currently disabled
@@ -698,79 +696,7 @@ namespace pwiz.SkylineTestUtil
 
         protected static void SetExcelFileClipboardText(string filePath, string page, int columns, bool hasHeader)
         {
-            SetClipboardText(GetExcelFileText(filePath, page, columns, hasHeader));
-        }
-
-        private static bool _excelCodePagesRegistered;
-
-        // Modern ExcelDataReader throws NotSupportedException ("No data is available for
-        // encoding 1252.") on net8 when reading legacy .xls (BIFF) files unless the code-pages
-        // provider is registered first. .NET Framework registered these by default; net8 does not.
-        private static void EnsureExcelCodePagesRegistered()
-        {
-            if (_excelCodePagesRegistered)
-                return;
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            _excelCodePagesRegistered = true;
-        }
-
-        protected static string GetExcelFileText(string filePath, string page, int columns, bool hasHeader)
-        {
-            EnsureExcelCodePagesRegistered();
-            bool[] legacyFileValues = new[] {false};
-            if (filePath.EndsWith(".xls"))
-            {
-                legacyFileValues = new[] {true, false};
-            }
-
-            foreach (bool legacyFile in legacyFileValues)
-            {
-                using (var stream = File.OpenRead(filePath))
-                {
-                    using var newTmpDir = new TempDir(); // Causes ExcelReaderFactory to drop its tempfiles in a place that we can clean up on Dispose
-                    IExcelDataReader excelDataReader;
-                    if (legacyFile)
-                    {
-                        excelDataReader = ExcelReaderFactory.CreateBinaryReader(stream);
-                    }
-                    else
-                    {
-                        excelDataReader = ExcelReaderFactory.CreateOpenXmlReader(stream);
-                    }
-                    if (excelDataReader == null)
-                    {
-                        continue;
-                    }
-                    return GetExcelReaderText(excelDataReader, page, columns, hasHeader);
-                }
-            }
-            throw new InvalidDataException("Unable to read Excel file " + filePath);
-        }
-
-        private static string GetExcelReaderText(IExcelDataReader excelDataReader, string page, int columns, bool hasHeader)
-        {
-            var dataSet = excelDataReader.AsDataSet();
-            foreach (DataTable dataTable in dataSet.Tables)
-            {
-                if (dataTable.TableName != page)
-                {
-                    continue;
-                }
-                var sb = new StringBuilder();
-                for (int iRow = hasHeader ? 1 : 0; iRow < dataTable.Rows.Count; iRow++)
-                {
-                    DataRow row = dataTable.Rows[iRow];
-                    for (int i = 0; i < columns; i++)
-                    {
-                        if (i > 0)
-                            sb.Append('\t');
-                        sb.Append(row[i]);
-                    }
-                    sb.AppendLine();
-                }
-                return sb.ToString();
-            }
-            throw new ArgumentException("Could not find page " + page);
+            SetClipboardText(ExcelTestUtil.GetExcelFileText(filePath, page, columns, hasHeader));
         }
 
         private static IEnumerable<Form> OpenForms
