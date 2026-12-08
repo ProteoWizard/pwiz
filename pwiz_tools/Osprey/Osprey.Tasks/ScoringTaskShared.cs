@@ -23,6 +23,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -160,6 +161,22 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// Before a stage's own read of an input file in a vendor format, reads the file front to back
+        /// into the operating system's file cache (<see cref="SpectrumFileReader.ReadIntoFileCache"/>),
+        /// unless <see cref="OspreyEnvironment.ReadWarm"/> is 0. The reads <see cref="SpectraPrefetcher"/>
+        /// makes do this themselves, a file ahead.
+        /// </summary>
+        internal static void WarmBeforeRead(string inputFile, PipelineContext ctx)
+        {
+            if (OspreyEnvironment.ReadWarm <= 0 || !SpectrumFileReader.CanReadIntoFileCache(inputFile))
+                return;
+            var sw = Stopwatch.StartNew();
+            long bytes = SpectrumFileReader.ReadIntoFileCache(inputFile);
+            ctx.LogInfo(LogTag.TIMING, @"Read {0}: {1:F2} GB into the file cache in {2:F1}s",
+                Path.GetFileName(inputFile), bytes / 1024.0 / 1024.0 / 1024.0, sw.Elapsed.TotalSeconds);
+        }
+
+        /// <summary>
         /// Ensure a valid <c>.spectra.bin</c> cache exists for the input and return a
         /// streaming <see cref="SpectraWindowIndex"/> over it (per-window MS2 offsets, plus
         /// MS1 and the run's isolation windows) WITHOUT materializing the full MS2
@@ -254,6 +271,7 @@ namespace pwiz.Osprey.Tasks
                 s_mzmlReadGate.Wait();
             try
             {
+                WarmBeforeRead(inputFile, ctx);
                 mzmlResult = SpectrumFileReader.LoadAllSpectra(inputFile, demultiplex);
             }
             finally
@@ -387,6 +405,7 @@ namespace pwiz.Osprey.Tasks
                 }
                 if (cached != null)
                     return cached;
+                WarmBeforeRead(inputFile, ctx);
                 var spectra = SpectrumFileReader.LoadAllSpectra(inputFile);
                 return SpectraWindowIndex.FromSpectra(spectra.Ms2Spectra, spectra.Ms1Spectra, loadMs1);
             }

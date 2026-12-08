@@ -290,7 +290,7 @@ namespace pwiz.Osprey.Tasks
             for (int i = order; i < end; i++)
             {
                 string path = _inputs[i];
-                if (_warms.ContainsKey(i) || _skipped.Contains(path) || !FileWarm.Applies(path))
+                if (_warms.ContainsKey(i) || _skipped.Contains(path) || !SpectrumFileReader.CanReadIntoFileCache(path))
                     continue;
                 var warm = new FileWarm(path, _ctx);
                 _warms[i] = warm;
@@ -404,8 +404,6 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         private sealed class FileWarm
         {
-            private const int BUFFER_BYTES = 4 * 1024 * 1024;
-
             private readonly string _path;
             private readonly PipelineContext _ctx;
             private readonly ManualResetEventSlim _done = new ManualResetEventSlim(false);
@@ -417,49 +415,17 @@ namespace pwiz.Osprey.Tasks
                 _ctx = ctx;
             }
 
-            /// <summary>
-            /// A single file in a binary vendor format. An mzML is parsed front to back as it is, and a
-            /// vendor format that is a folder has no one file to read.
-            /// </summary>
-            public static bool Applies(string path)
-            {
-                if (path.EndsWith(@".mzML", StringComparison.OrdinalIgnoreCase) ||
-                    path.EndsWith(@".mzML.gz", StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
-                return File.Exists(path);
-            }
-
             public void Run()
             {
-                var sw = Stopwatch.StartNew();
-                long bytes = 0;
                 try
                 {
-                    if (_cancelled)
-                        return;
-                    using (var stream = new FileStream(_path, FileMode.Open, FileAccess.Read,
-                               FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan))
-                    {
-                        var buffer = new byte[BUFFER_BYTES];
-                        int read;
-                        while (!_cancelled && (read = stream.Read(buffer, 0, buffer.Length)) > 0)
-                            bytes += read;
-                    }
+                    var sw = Stopwatch.StartNew();
+                    long bytes = SpectrumFileReader.ReadIntoFileCache(_path, () => _cancelled);
                     if (!_cancelled)
                     {
                         _ctx.LogInfo(LogTag.TIMING, @"Read ahead {0}: {1:F2} GB into the file cache in {2:F1}s",
                             Path.GetFileName(_path), ToGb(bytes), sw.Elapsed.TotalSeconds);
                     }
-                }
-                catch (IOException)
-                {
-                    // The decode reads the file itself and reports what is wrong with it.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // As above.
                 }
                 finally
                 {
