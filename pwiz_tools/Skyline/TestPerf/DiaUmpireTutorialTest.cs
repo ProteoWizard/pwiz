@@ -936,14 +936,24 @@ namespace TestPerf
             // "*-diaumpire*" catches the pseudo-spectra plus all per-file MSFragger and Percolator
             // outputs (.pepXML, .pin, fixed.pin); the remaining globs catch the fixed-name
             // intermediates left when the search keeps or fails to delete them.
-            foreach (var pattern in new[] { "*-diaumpire*", "msfragger.params", "crux.*" })
-                foreach (var file in Directory.GetFiles(diaDir, pattern))
-                    FileEx.SafeDelete(file);
-            DirectoryEx.SafeDelete(Path.Combine(diaDir, "crux-output"));
+            // Either dir may be gone: the framework calls CleanupPersistentDir again after a passing
+            // test, and on a CI VM the first cleanup deletes the persistent dir.
+            if (Directory.Exists(diaDir))
+            {
+                foreach (var pattern in new[] { "*-diaumpire*", "msfragger.params", "crux.*" })
+                {
+                    foreach (var file in Directory.GetFiles(diaDir, pattern))
+                        FileEx.SafeDelete(file);
+                }
+                DirectoryEx.SafeDelete(Path.Combine(diaDir, "crux-output"));
+            }
             // MSFragger writes a decoy database and its .pepindex files next to the search FASTA,
             // which has no decoys of its own
-            foreach (var file in Directory.GetFiles(ddaSearchDir, "decoy_*"))
-                FileEx.SafeDelete(file);
+            if (Directory.Exists(ddaSearchDir))
+            {
+                foreach (var file in Directory.GetFiles(ddaSearchDir, "decoy_*"))
+                    FileEx.SafeDelete(file);
+            }
         }
 
         private void PrintAnalysisSettingsAndResultSummary(IDictionary<string, object> diaUmpireParameters, SearchSettingsControl.DdaSearchSettings searchSettings, AnalysisValues analysisValues)
