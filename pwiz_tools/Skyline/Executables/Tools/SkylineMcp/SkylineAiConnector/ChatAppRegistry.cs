@@ -237,6 +237,10 @@ namespace SkylineAiConnector
         {
             if (IsOnPath(CLAUDE_CLI_EXE))
             {
+                // The command refuses to add a server that is already there ("already exists in
+                // user config"), as it is when only Claude Desktop's registration was missing.
+                if (IsRegisteredInClaudeCode())
+                    RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
                 string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
                 // Quoted so a user profile path with a space stays one argument
                 RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
