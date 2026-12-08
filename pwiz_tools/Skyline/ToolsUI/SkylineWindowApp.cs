@@ -65,7 +65,8 @@ namespace pwiz.Skyline.ToolsUI
 
         public void OpenDocument(string path)
         {
-            if (!JsonUiService.InvokeOnUiThread(() => Window.OpenFile(path)))
+            // As File > Open does: a shared .sky.zip is extracted, then the document it holds opened
+            if (!JsonUiService.InvokeOnUiThread(() => Window.OpenDocumentFilePath(path)))
                 throw new InvalidOperationException(LlmInstruction.Format(@"Failed to open {0}.", path));
         }
 

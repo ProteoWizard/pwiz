@@ -32,6 +32,7 @@ using Dock.Model.Avalonia;
 using Dock.Model.Avalonia.Controls;
 using Dock.Model.Controls;
 using Dock.Model.Core;
+using Ionic.Zip;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
@@ -755,7 +756,11 @@ internal sealed class MainWindow : Window
         var path = await FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
         {
             DefaultExt = SrmDocument.EXT,
-            Filter = TextUtil.FileDialogFiltersAll(SrmDocument.FILTER_DOC),
+            // As Skyline's File > Open, without the .skyp files it can open
+            Filter = TextUtil.FileDialogFiltersAll(
+                TextUtil.FileDialogFilter(ModelResources.SrmDocument_FILTER_DOC_AND_SKY_ZIP_Skyline_Files,
+                                          SrmDocument.EXT, SrmDocumentSharing.EXT_SKY_ZIP),
+                SrmDocumentSharing.FILTER_SHARING),
         });
         if (path != null)
             await OpenAsync(path);
@@ -769,6 +774,12 @@ internal sealed class MainWindow : Window
         {
             await Task.Run(() => OpenDocument(path));
         }
+        catch (SharedFileException e)
+        {
+            _status.Text = "Failed to open " + Path.GetFileName(path) + ": " + e.Message;
+            await MessageDialog.ShowAsync(this, e.Message, AppName);
+            return;
+        }
         catch (Exception e)
         {
             _status.Text = "Failed to open " + Path.GetFileName(path) + ": " + e.Message;
@@ -780,9 +791,13 @@ internal sealed class MainWindow : Window
     /// <summary>
     /// Opens the document at <paramref name="path"/> in place of the one open, and returns it loaded. Not on
     /// the UI thread: the document loads on the calling thread, and the window is updated on the UI thread.
+    /// A shared .sky.zip is extracted beside itself, as Skyline extracts one, and the document it holds opened.
     /// </summary>
     public SrmDocument OpenDocument(string path)
     {
+        // As Skyline's OpenDocumentFilePath: a .zip by name, or a zip renamed, as a download can be
+        if (PathEx.HasExtension(path, SrmDocumentSharing.EXT) || SrmDocumentSharing.IsZipFile(path))
+            path = ExtractSharedFile(path);
         var (document, container) = LoadDocument(path);
         var nodes = TargetNode.ForDocument(document);
         Dispatcher.UIThread.Invoke(() => ReplaceDocument(container, nodes, path));
@@ -1076,6 +1091,62 @@ internal sealed class MainWindow : Window
         finally
         {
             _settingReplicates = false;
+        }
+    }
+
+    /// <summary>
+    /// Extracts a shared .sky.zip into a new folder beside it, as Skyline's OpenSharedFile does, and returns
+    /// the path of the document it held. The status bar shows how far it has got. Throws
+    /// <see cref="SharedFileException"/> with Skyline's message when the zip cannot be extracted.
+    /// </summary>
+    private string ExtractSharedFile(string zipPath)
+    {
+        var sharing = new SrmDocumentSharing(zipPath);
+        try
+        {
+            sharing.Extract(new StatusBarProgressMonitor(this));
+        }
+        catch (ZipException zipException)
+        {
+            throw new SharedFileException(string.Format(SkylineResources.SkylineWindow_OpenSharedFile_The_zip_file__0__cannot_be_read,
+                                                        zipPath), zipException);
+        }
+        catch (Exception e)
+        {
+            throw new SharedFileException(TextUtil.LineSeparate(string.Format(
+                Skyline.Properties.Resources.SkylineWindow_OpenSharedFile_Failure_extracting_Skyline_document_from_zip_file__0__,
+                zipPath), e.Message), e);
+        }
+        return sharing.DocumentPath;
+    }
+
+    /// <summary>A shared file that could not be extracted, with the message Skyline shows for it.</summary>
+    private sealed class SharedFileException : IOException
+    {
+        public SharedFileException(string message, Exception innerException) : base(message, innerException)
+        {
+        }
+    }
+
+    /// <summary>Shows the progress of work on another thread in the status bar.</summary>
+    private sealed class StatusBarProgressMonitor : IProgressMonitor
+    {
+        private readonly MainWindow _mainWindow;
+
+        public StatusBarProgressMonitor(MainWindow mainWindow)
+        {
+            _mainWindow = mainWindow;
+        }
+
+        public bool IsCanceled => false;
+
+        public bool HasUI => true;
+
+        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+        {
+            string message = string.Format(CultureInfo.CurrentCulture, "{0} ({1}%)", status.Message, status.PercentComplete);
+            Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(message));
+            return UpdateProgressResponse.normal;
         }
     }
 
