@@ -24,7 +24,7 @@ using pwiz.Common.DataBinding.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 
 namespace pwiz.Skyline.Controls.Databinding.RowActions
@@ -163,101 +163,23 @@ namespace pwiz.Skyline.Controls.Databinding.RowActions
 
         public static void DeleteSkylineDocNodes(SkylineWindow skylineWindow, BoundDataGridView dataGridView, IEnumerable<SkylineDocNode> docNodesToDelete)
         {
-            var docNodes = (ICollection<SkylineDocNode>) DistinctNodes(docNodesToDelete).ToList();
-            if (docNodes.Count == 0)
+            var deleter = new DocNodeDeleter(docNodesToDelete);
+            if (deleter.DocNodes.Count == 0)
             {
                 return;
             }
 
             var owner = FormUtil.FindTopLevelOwner(dataGridView);
-            var confirmationMessages = docNodes.Select(node => node.GetDeleteConfirmation(docNodes.Count)).Distinct()
-                .ToArray();
-            string message = confirmationMessages.Length == 1
-                ? confirmationMessages[0]
-                : SkylineDocNode.GetGenericDeleteConfirmation(docNodes.Count);
-            if (MultiButtonMsgDlg.Show(owner, message, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
+            if (MultiButtonMsgDlg.Show(owner, deleter.ConfirmationMessage, MultiButtonMsgDlg.BUTTON_OK) != DialogResult.OK)
             {
                 return;
             }
-            DeleteIdentityPaths(skylineWindow, new HashSet<IdentityPath>(docNodes.Select(node => node.IdentityPath)));
+            deleter.Delete(skylineWindow, RowActionsResources.SkylineViewContext_DeleteDocNodes_Delete_items);
         }
-
 
         public static void DeleteIdentityPaths(SkylineWindow skylineWindow, HashSet<IdentityPath> identityPaths)
         {
-            if (null != skylineWindow)
-            {
-                List<IdentityPath> deletedNodePaths = null;
-                skylineWindow.ModifyDocument(RowActionsResources.SkylineViewContext_DeleteDocNodes_Delete_items,
-                    doc => DeleteNodes(doc, identityPaths, out deletedNodePaths),
-                    docPair => AuditLogEntry.CreateDeleteNodesEntry(docPair,
-                        deletedNodePaths.Select(i => AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(i)).ToString()), deletedNodePaths.Count));
-            }
-        }
-
-        private static SrmDocument DeleteNodes(SrmDocument document, HashSet<IdentityPath> identityPathsToDelete, out List<IdentityPath> deletedPaths)
-        {
-            var newDocument = (SrmDocument)DeleteChildren(document, IdentityPath.ROOT, identityPathsToDelete, out deletedPaths);
-            if (newDocument != null)
-            {
-                return newDocument;
-            }
-            return (SrmDocument)document.ChangeChildren(new DocNode[0]);
-        }
-
-        private static DocNode DeleteChildren(DocNode parent, IdentityPath identityPath, HashSet<IdentityPath> pathsToDelete, out List<IdentityPath> deletedPaths)
-        {
-            deletedPaths = new List<IdentityPath>();
-            var docNodeParent = parent as DocNodeParent;
-            if (docNodeParent == null)
-            {
-                return parent;
-            }
-            if (docNodeParent.Children.Count == 0)
-            {
-                return parent;
-            }
-            var newChildren = new List<DocNode>();
-            foreach (var child in docNodeParent.Children)
-            {
-                var childPath = new IdentityPath(identityPath, child.Id);
-                if (pathsToDelete.Contains(childPath))
-                {
-                    deletedPaths.Add(childPath);
-                    continue;
-                }
-
-                List<IdentityPath> deletedChildPaths;
-                var newChild = DeleteChildren(child, childPath, pathsToDelete, out deletedChildPaths);
-                if (newChild != null)
-                    newChildren.Add(newChild);
-                deletedPaths.AddRange(deletedChildPaths);
-            }
-            if (newChildren.Count == 0)
-            {
-                deletedPaths.Clear();
-                deletedPaths.Add(identityPath);
-                return null;
-            }
-
-            if (docNodeParent.AutoManageChildren && docNodeParent.Children.Count != newChildren.Count)
-            {
-                docNodeParent = docNodeParent.ChangeAutoManageChildren(false);
-            }
-            return docNodeParent.ChangeChildren(newChildren);
-        }
-
-
-        private static IEnumerable<SkylineDocNode> DistinctNodes(IEnumerable<SkylineDocNode> nodes)
-        {
-            var identityPaths = new HashSet<IdentityPath>();
-            foreach (var node in nodes)
-            {
-                if (identityPaths.Add(node.IdentityPath))
-                {
-                    yield return node;
-                }
-            }
+            DocNodeDeleter.DeleteIdentityPaths(skylineWindow, RowActionsResources.SkylineViewContext_DeleteDocNodes_Delete_items, identityPaths);
         }
     }
 }

@@ -32,6 +32,7 @@ using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.Controls.GroupComparison;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 using Transition = pwiz.Skyline.Model.Databinding.Entities.Transition;
 
@@ -79,6 +80,9 @@ internal abstract class LiveReportView : ReportGridView, ILiveReport
 internal sealed class DocumentGridView : LiveReportView
 {
     protected override IViewTransformer ViewTransformer { get; } = new DocumentViewTransformer();
+
+    /// <summary>As DocumentGridViewContext.DeleteEnabled: the rows of a report of targets can be deleted.</summary>
+    protected override bool CanDeleteRows => ReportRowType is { } rowType && typeof(SkylineDocNode).IsAssignableFrom(rowType);
 
     protected override void Offer(LiveReportState state)
     {
@@ -329,12 +333,18 @@ internal sealed class ListGridView : LiveReportView
 internal sealed class GroupComparisonView : LiveReportView
 {
     private readonly string _name;
+    private LiveReportState? _state;
+    private EditGroupComparisonDlg? _settingsDlg;
 
     public GroupComparisonView(string name)
     {
         _name = name;
         DataGridTitle = new DataGridId(DataGridType.GROUP_COMPARISON, name).ToString();
-        // FoldChangeGrid's tool strip button, which shows the FoldChangeBarGraph
+        // FoldChangeGrid's tool strip buttons: Settings, which edits the group comparison, and Bar Graph, which
+        // shows the FoldChangeBarGraph
+        var changeSettings = new Button { Content = "Settings", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+        changeSettings.Click += (_, _) => ShowChangeSettings();
+        AddToolbarItem(changeSettings);
         var showGraph = new Button { Content = "Bar Graph", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
         showGraph.Click += (_, _) => ShowGraph();
         AddToolbarItem(showGraph);
@@ -342,6 +352,36 @@ internal sealed class GroupComparisonView : LiveReportView
 
     /// <summary>The name of the group comparison the grid shows.</summary>
     public string GroupComparisonName => _name;
+
+    /// <summary>As FoldChangeGrid.DeleteEnabled: deleting rows deletes their peptides, or their proteins.</summary>
+    protected override bool CanDeleteRows => true;
+
+    /// <summary>As GroupComparisonViewContext.Delete: a row stands for its peptide, or its protein when it has none.</summary>
+    protected override IEnumerable<SkylineDocNode> DocNodesOf(IEnumerable<object?> rowValues) =>
+        rowValues.OfType<FoldChangeRow>().Select(row => (SkylineDocNode?)row.Peptide ?? row.Protein);
+
+    /// <summary>
+    /// As FoldChangeForm.ShowChangeSettings: the dialog that edits the group comparison in place, beside the
+    /// grid, activated if it is already showing.
+    /// </summary>
+    public void ShowChangeSettings()
+    {
+        if (_settingsDlg != null)
+        {
+            _settingsDlg.Activate();
+            return;
+        }
+        if (_state is not { } state || state.DataSchema.SkylineWindow is not { } documentWindow || OwnerWindow is not { } owner)
+            return;
+        var dlg = new EditGroupComparisonDlg(documentWindow, state.Document, _name);
+        dlg.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_settingsDlg, dlg))
+                _settingsDlg = null;
+        };
+        _settingsDlg = dlg;
+        dlg.Show(owner);
+    }
 
     /// <summary>Raised by Bar Graph, for the window to show the bar graph of the grid's rows.</summary>
     public event Action<GroupComparisonView>? ShowGraphRequested;
@@ -355,6 +395,8 @@ internal sealed class GroupComparisonView : LiveReportView
 
     protected override void Offer(LiveReportState state)
     {
+        _state = state;
+        _settingsDlg?.ShowDocument(state.Document);
         var ds = state.DataSchema;
         var def = state.Document.Settings.DataSettings.GroupComparisonDefs.FirstOrDefault(d => d.Name == _name);
         if (def == null)

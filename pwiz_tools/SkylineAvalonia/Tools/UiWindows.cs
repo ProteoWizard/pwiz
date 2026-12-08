@@ -394,6 +394,15 @@ internal sealed class UiWindows
             return _windows.Gesture(() => grid.SetCurrentCell(gridId, column, row));
         }
 
+        /// <summary>Selects rows of a live report's grid of rows, as clicking and Ctrl+clicking them does.</summary>
+        public ActionResult SelectGridRows(string gridId, int[] rows)
+        {
+            var grid = _windows.WaitForReport(FormId);
+            if (_windows.OnUiThread(() => grid.IsReplicateGrid(gridId)))
+                throw new ArgumentException(@"The rows of " + ReportGridView.REPLICATE_GRID_NAME + @" cannot be selected.");
+            return _windows.Gesture(() => grid.SelectRows(rows));
+        }
+
         public ActionResult SetGridText(string gridId, string text)
         {
             if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&

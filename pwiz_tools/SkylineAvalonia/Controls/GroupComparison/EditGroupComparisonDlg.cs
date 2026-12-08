@@ -25,10 +25,14 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.SkylineAvalonia.Controls.GroupComparison;
 
@@ -39,15 +43,23 @@ namespace pwiz.SkylineAvalonia.Controls.GroupComparison;
 /// level and the scope, and, under Advanced, the summary method, zero for missing peaks and a q-value
 /// cutoff. Each choice changes the definition at once, and the choices offered follow it, as WinForms'
 /// UpdateSettings does. Closing with OK gives the definition; Cancel gives null.
+/// Shown by a group comparison grid's Settings button, it edits the document's group comparison in place,
+/// as WinForms' EditGroupComparisonDlg(FoldChangeBindingSource) does: without the name or the buttons, each
+/// choice is a change of the document, which the grid shows at once, and a change of the document from
+/// elsewhere shows in the dialog.
 /// </summary>
 internal sealed class EditGroupComparisonDlg : Window
 {
-    private readonly SrmDocument _document;
     private readonly GroupComparisonDef _originalGroupComparisonDef;
     private readonly IReadOnlyList<GroupComparisonDef> _existingGroupComparisons;
+    // The window whose document each choice changes, or null for a dialog that gives the definition on OK
+    private readonly ISkylineDocumentWindow? _documentWindow;
+    private SrmDocument _document;
     private GroupComparisonDef _groupComparisonDef;
     private bool _inChangeSettings;
 
+    private readonly StackPanel _namePanel = new() { Spacing = 3 };
+    private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBox _name = new() { MinWidth = 300 };
     private readonly ComboBox _controlAnnotation = new() { MinWidth = 300 };
     private readonly ComboBox _controlValue = new() { MinWidth = 300 };
@@ -69,8 +81,28 @@ internal sealed class EditGroupComparisonDlg : Window
     /// <param name="existingGroupComparisons">The definitions there are, whose names a new one must not repeat.</param>
     public EditGroupComparisonDlg(SrmDocument document, GroupComparisonDef groupComparisonDef,
                                   IEnumerable<GroupComparisonDef> existingGroupComparisons)
+        : this(document, groupComparisonDef, existingGroupComparisons, null)
+    {
+    }
+
+    /// <summary>Edits the document's group comparison named <paramref name="groupComparisonName"/> in place.</summary>
+    /// <param name="documentWindow">The window whose document each choice changes.</param>
+    /// <param name="document">The window's document.</param>
+    /// <param name="groupComparisonName">The name of the group comparison to edit.</param>
+    public EditGroupComparisonDlg(ISkylineDocumentWindow documentWindow, SrmDocument document, string groupComparisonName)
+        : this(document, FindGroupComparisonDef(document, groupComparisonName) ?? GroupComparisonDef.EMPTY.ChangeName(groupComparisonName),
+               Array.Empty<GroupComparisonDef>(), documentWindow)
+    {
+        Title = TextUtil.ColonSeparate(Title, groupComparisonName);
+        _namePanel.IsVisible = false;
+        _buttons.IsVisible = false;
+    }
+
+    private EditGroupComparisonDlg(SrmDocument document, GroupComparisonDef groupComparisonDef,
+                                   IEnumerable<GroupComparisonDef> existingGroupComparisons, ISkylineDocumentWindow? documentWindow)
     {
         _document = document;
+        _documentWindow = documentWindow;
         _originalGroupComparisonDef = groupComparisonDef;
         _groupComparisonDef = groupComparisonDef;
         _existingGroupComparisons = existingGroupComparisons.ToList();
@@ -123,9 +155,8 @@ internal sealed class EditGroupComparisonDlg : Window
         ok.Click += (_, _) => OkDialog();
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close(null);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        buttons.Children.Add(ok);
-        buttons.Children.Add(cancel);
+        _buttons.Children.Add(ok);
+        _buttons.Children.Add(cancel);
 
         var panel = new StackPanel { Margin = new Thickness(10), Spacing = 3 };
         void AddField(StackPanel parent, string label, Control control)
@@ -134,7 +165,8 @@ internal sealed class EditGroupComparisonDlg : Window
             control.HorizontalAlignment = HorizontalAlignment.Left;
             parent.Children.Add(control);
         }
-        AddField(panel, "Name:", _name);
+        AddField(_namePanel, "Name:", _name);
+        panel.Children.Add(_namePanel);
         AddField(panel, "Control group annotation:", _controlAnnotation);
         AddField(panel, "Control group value:", _controlValue);
         AddField(panel, "Value to compare against:", _caseValue);
@@ -166,7 +198,7 @@ internal sealed class EditGroupComparisonDlg : Window
         _qValueCutoff.HorizontalAlignment = HorizontalAlignment.Left;
         _advancedPanel.Children.Add(_qValueCutoff);
         panel.Children.Add(_advancedPanel);
-        panel.Children.Add(buttons);
+        panel.Children.Add(_buttons);
         Content = panel;
 
         OnModelChanged();
@@ -188,6 +220,29 @@ internal sealed class EditGroupComparisonDlg : Window
     public NormalizeOption NormalizeOption =>
         (_normalizationMethod.SelectedItem as NormalizationItem)?.NormalizeOption ?? NormalizeOption.NONE;
 
+    /// <summary>
+    /// Shows the window's document as it is now, for a dialog that edits the document's group comparison in
+    /// place: its group comparison, and the choices the document leaves. Closes when the document no longer
+    /// has the group comparison.
+    /// </summary>
+    public void ShowDocument(SrmDocument document)
+    {
+        if (_documentWindow == null || ReferenceEquals(document, _document))
+            return;
+        _document = document;
+        var def = FindGroupComparisonDef(document, _originalGroupComparisonDef.Name);
+        if (def == null)
+        {
+            Close();
+            return;
+        }
+        _groupComparisonDef = def;
+        OnModelChanged();
+    }
+
+    private static GroupComparisonDef? FindGroupComparisonDef(SrmDocument document, string? name) =>
+        document.Settings.DataSettings.GroupComparisonDefs.FirstOrDefault(def => def.Name == name);
+
     private void ChangeDef(Func<GroupComparisonDef, GroupComparisonDef> change)
     {
         if (_inChangeSettings)
@@ -197,6 +252,17 @@ internal sealed class EditGroupComparisonDlg : Window
             return;
         _groupComparisonDef = def;
         OnModelChanged();
+        if (_documentWindow != null)
+            ChangeDocument(_documentWindow, def);
+    }
+
+    /// <summary>As EditGroupComparisonDlg.ChangeGroupComparisonDef, pushing the change to the document.</summary>
+    private void ChangeDocument(ISkylineDocumentWindow documentWindow, GroupComparisonDef def)
+    {
+        string? name = _originalGroupComparisonDef.Name;
+        documentWindow.ModifyDocument("Change Group Comparison",
+            doc => GroupComparisonModel.ApplyChangesToDocument(doc, name, def), AuditLogEntry.SettingsLogFunction);
+        Settings.Default.GroupComparisonDefList = Settings.Default.GroupComparisonDefList.ChangeAdd(def);
     }
 
     private void OnModelChanged()

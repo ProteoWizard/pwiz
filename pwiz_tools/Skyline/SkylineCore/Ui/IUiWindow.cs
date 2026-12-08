@@ -70,6 +70,13 @@ namespace pwiz.Skyline.Ui
         /// <summary>Makes a cell of a grid its current cell, where a paste starts.</summary>
         ActionResult SetCurrentCellAddress(string gridId, int column, int row);
 
+        /// <summary>
+        /// Selects these rows of a grid and no others, as clicking the first row's header and Ctrl+clicking the
+        /// others' does, so that what acts on the selected rows, such as the Delete button, acts on them. A row
+        /// is numbered as in <see cref="GetGridText"/>, from 0 for the first row after the headers.
+        /// </summary>
+        ActionResult SelectGridRows(string gridId, int[] rows);
+
         /// <summary>Pastes tab separated text into a grid at its current cell.</summary>
         ActionResult SetGridText(string gridId, string text);
 

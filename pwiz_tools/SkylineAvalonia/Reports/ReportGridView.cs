@@ -32,10 +32,12 @@ using pwiz.Common.DataBinding.Internal;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
+using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports.Editor;
 
@@ -70,6 +72,8 @@ internal class ReportGridView : UserControl
     private readonly TextBlock _reportName = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 8, 0) };
     private readonly SplitButton _groupButton = new() { Content = "⊞", Margin = new Thickness(0, 0, 8, 0) };
     private readonly SplitButton _clusterButton = new() { Content = "▦", Margin = new Thickness(0, 0, 8, 0) };
+    // As the NavBar's Delete button, shown when the rows are of targets
+    private readonly Button _deleteButton = new() { Content = "Delete", IsVisible = false, Margin = new Thickness(0, 0, 8, 0) };
     private readonly TextBox _find = new() { Width = 200 };
     private readonly TextBlock _records = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), Foreground = Brushes.DimGray };
     private readonly TextBlock _note = new() { Margin = new Thickness(6, 0, 6, 4), Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -115,6 +119,16 @@ internal class ReportGridView : UserControl
         _clusterButton.Click += (_, _) => _clusterButton.Flyout.ShowAt(_clusterButton);
         _table =new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true, Name = MAIN_GRID_NAME };
         _table.SelectionChanged += (_, _) => SelectedRowChanged?.Invoke(this, EventArgs.Empty);
+        _deleteButton.Click += (_, _) => DeleteSelectedRows();
+        // As BoundDataGridView, whose Delete key deletes the selected rows' targets
+        _table.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Delete && e.KeyModifiers == Avalonia.Input.KeyModifiers.None && CanDeleteRows)
+            {
+                DeleteSelectedRows();
+                e.Handled = true;
+            }
+        };
         _find.TextChanged += (_, _) =>
         {
             if (!_settingFind)
@@ -127,6 +141,7 @@ internal class ReportGridView : UserControl
         DockPanel.SetDock(_reportName, PanelDock.Left);
         DockPanel.SetDock(_groupButton, PanelDock.Left);
         DockPanel.SetDock(_clusterButton, PanelDock.Left);
+        DockPanel.SetDock(_deleteButton, PanelDock.Left);
         // The label first, so it names the box
         var find = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         find.Children.Add(new TextBlock { Text = "Find:", VerticalAlignment = VerticalAlignment.Center });
@@ -136,6 +151,7 @@ internal class ReportGridView : UserControl
         toolbar.Children.Add(_reportName);
         toolbar.Children.Add(_groupButton);
         toolbar.Children.Add(_clusterButton);
+        toolbar.Children.Add(_deleteButton);
         toolbar.Children.Add(find);
         DockPanel.SetDock(_records, PanelDock.Left);
         toolbar.Children.Add(_records);
@@ -602,7 +618,11 @@ internal class ReportGridView : UserControl
     /// <summary>The cell a paste starts at, as a column index and an index into the rows shown.</summary>
     public (int Column, int Row) CurrentCell { get; private set; }
 
-    private bool IsReplicateGrid(string? gridId)
+    /// <summary>
+    /// True when <paramref name="gridId"/> names the grid of the replicates' own columns, which throws when
+    /// the grid shows none; false for the grid of rows.
+    /// </summary>
+    public bool IsReplicateGrid(string? gridId)
     {
         if (!string.Equals(gridId, REPLICATE_GRID_NAME, StringComparison.OrdinalIgnoreCase))
             return false;
@@ -658,6 +678,59 @@ internal class ReportGridView : UserControl
         _table.SelectedIndex = row;
         _table.ScrollIntoView(row);
         ClickCell(_shown[row], _shownColumns[column]);
+    }
+
+    /// <summary>
+    /// Selects these rows, numbered as the rows shown, and no others, as clicking the first one and Ctrl+clicking
+    /// the others does; the first one's first cell becomes the current cell.
+    /// </summary>
+    public void SelectRows(IReadOnlyList<int> rows)
+    {
+        foreach (int row in rows)
+            CheckCell(0, row, Math.Max(1, _shownColumns.Count), _shown.Count);
+        var selectedItems = _table.SelectedItems ?? throw new InvalidOperationException(@"The grid cannot select rows.");
+        selectedItems.Clear();
+        foreach (int row in rows)
+            selectedItems.Add(_shown[row]);
+        if (rows.Count > 0)
+        {
+            CurrentCell = (0, rows[0]);
+            _table.ScrollIntoView(rows[0]);
+        }
+    }
+
+    /// <summary>
+    /// True when the Delete button and the Delete key delete the targets of the selected rows, as a view
+    /// context's DeleteEnabled.
+    /// </summary>
+    protected virtual bool CanDeleteRows => false;
+
+    /// <summary>The type of the rows of the report shown, as a Peptide, or null.</summary>
+    protected Type? ReportRowType => _current?.ViewInfo.ParentColumn.PropertyType;
+
+    /// <summary>The targets that rows of the report stand for, which deleting the rows deletes.</summary>
+    protected virtual IEnumerable<SkylineDocNode> DocNodesOf(IEnumerable<object?> rowValues) => rowValues.OfType<SkylineDocNode>();
+
+    /// <summary>
+    /// As a view context's Delete: asks, as DeleteNodesAction.DeleteSkylineDocNodes does, whether to delete the
+    /// targets of the selected rows, or of the current row when none is selected, then deletes them from the
+    /// document as one change.
+    /// </summary>
+    public void DeleteSelectedRows()
+    {
+        if (!CanDeleteRows || IsRunning || DataSchema is not SkylineDataSchema { SkylineWindow: { } documentWindow } || OwnerWindow is not { } owner)
+            return;
+        var rows = (_table.SelectedItems?.OfType<ReportRow>() ?? Enumerable.Empty<ReportRow>()).ToList();
+        if (rows.Count == 0 && CurrentCell.Row < _shown.Count)
+            rows.Add(_shown[CurrentCell.Row]);
+        var deleter = new DocNodeDeleter(DocNodesOf(rows.Select(row => row.Item.Value)));
+        if (deleter.DocNodes.Count == 0)
+            return;
+        MultiButtonMsgDlg.ShowOkCancel(owner, deleter.ConfirmationMessage).ContinueWith(task =>
+        {
+            if (task.Result)
+                deleter.Delete(documentWindow, @"Delete items");
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>True for a grid the user adds rows to, as a list's: a paste past its rows adds rows.</summary>
@@ -799,6 +872,7 @@ internal class ReportGridView : UserControl
             ShowFindText();
         }
         _current = choice;
+        _deleteButton.IsVisible = CanDeleteRows;
         _reportName.Text = choice.Name;
         ReportNameChanged?.Invoke(choice.Name);
         Requery();
@@ -850,6 +924,7 @@ internal class ReportGridView : UserControl
     private void ShowEmpty()
     {
         _current = null;
+        _deleteButton.IsVisible = false;
         _reportName.Text = string.Empty;
         ReportNameChanged?.Invoke(null);
         Show(new TransformResults(null, null, ReportResults.EMPTY));

@@ -58,11 +58,12 @@ public enum MessageResult
 /// A modal message with a choice of buttons, the counterpart of WinForms' MessageBox.
 /// The text is selectable, so it can be copied.
 /// </summary>
-public sealed class MessageDialog : Window
+public class MessageDialog : Window
 {
     private MessageResult _result = MessageResult.None;
 
-    private MessageDialog(string text, string title, MessageButtons buttons, MessageResult defaultResult)
+    /// <summary>A message, with these buttons, the one for <paramref name="defaultResult"/> pressed by Enter.</summary>
+    protected MessageDialog(string text, string title, MessageButtons buttons, MessageResult defaultResult)
     {
         Title = title;
         CanResize = false;
@@ -143,6 +144,15 @@ public sealed class MessageDialog : Window
         var dialog = new MessageDialog(text, title, buttons, defaultResult);
         await dialog.ShowDialog(owner);
         return dialog._result;
+    }
+
+    /// <summary>
+    /// Shows this message modally over <paramref name="owner"/>; the task gives the button pressed. A subclass,
+    /// named for the kind of message it is, shows itself this way.
+    /// </summary>
+    public Task<MessageResult> ShowMessage(Window owner)
+    {
+        return ShowDialog(owner).ContinueWith(_ => _result, TaskScheduler.Default);
     }
 
     /// <summary>Asks a Yes/No question; true for Yes.</summary>

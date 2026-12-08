@@ -1407,15 +1407,17 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
-        // Like DismissWithAcceptButton, but clicks the form's cancel button (or closes the form when it has none),
-        // the same way. Must be called off the UI thread.
+        // Like DismissWithAcceptButton, but clicks the form's cancel button (or closes the form when it has none
+        // the user can see), the same way. Must be called off the UI thread.
         public override ActionResult DismissWithCancelButton()
         {
             return OkDialog(() =>
             {
                 VerifyEnabled();
+                // A cancel button the form hides, as the live Edit Group Comparison hides its buttons, is no
+                // button the user can press, and PerformClick would do nothing
                 var cancelButton = Form.CancelButton;
-                if (cancelButton != null)
+                if (cancelButton != null && (cancelButton as Control)?.Visible != false)
                     cancelButton.PerformClick();
                 // A pane of the main window closes as the close button on its tab closes it, which only hides
                 // a pane that is kept for showing again
@@ -2924,6 +2926,24 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
+        // Selects these rows and no others, as clicking the first row's header and Ctrl+clicking the others' does:
+        // the first row's first visible cell becomes the current cell.
+        public void SelectRowsNow(IList<int> rows)
+        {
+            foreach (int row in rows)
+            {
+                if (row < 0 || row >= _dataGridView.Rows.Count)
+                    throw new ArgumentException(LlmInstruction.Format(
+                        @"Row {0} is out of range; the grid has {1} rows.", row, _dataGridView.Rows.Count));
+            }
+            var visibleColumns = VisibleColumns();
+            if (rows.Count > 0 && visibleColumns.Length > 0)
+                _dataGridView.CurrentCell = _dataGridView.Rows[rows[0]].Cells[visibleColumns[0].Index];
+            _dataGridView.ClearSelection();
+            foreach (int row in rows)
+                _dataGridView.Rows[row].Selected = true;
+        }
+
         /// <summary>The header of the visible column whose caption matches <paramref name="caption"/> at the given
         /// strictness, or null.</summary>
         public ColumnHeaderElement FindColumnHeader(string caption, bool strict)
@@ -2959,6 +2979,9 @@ namespace pwiz.Skyline.ToolsUI
                 if (!(_dataGridView.DataSource is BindingListSource bindingListSource))
                     return true;
                 if (!bindingListSource.IsComplete)
+                    return false;
+                // A group comparison's rows come from fold changes computed in the background after each change
+                if (_dataGridView.FindForm() is Controls.GroupComparison.FoldChangeForm { IsComplete: false })
                     return false;
                 return !(bindingListSource.ViewContext?.DataSchema is SkylineDataSchema dataSchema) ||
                        dataSchema.IsDocumentUpToDate();

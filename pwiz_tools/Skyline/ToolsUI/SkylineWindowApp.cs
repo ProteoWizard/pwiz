@@ -233,6 +233,12 @@ namespace pwiz.Skyline.ToolsUI
                 UiActions.SetCurrentCellAddress.InvokeNow(form.FindGrid(gridId), new[] { column, row }));
         }
 
+        public ActionResult SelectGridRows(string gridId, int[] rows)
+        {
+            WhenGridComplete(gridId, null);
+            return InvokeOnForm(form => form.FindGrid(gridId).SelectRowsNow(rows));
+        }
+
         public ActionResult SetGridText(string gridId, string text)
         {
             return InvokeOnForm(form =>
