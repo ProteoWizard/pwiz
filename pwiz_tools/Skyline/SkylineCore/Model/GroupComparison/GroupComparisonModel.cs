@@ -77,8 +77,17 @@ namespace pwiz.Skyline.Model.GroupComparison
 
         public SrmDocument ApplyChangesToDocument(SrmDocument doc, GroupComparisonDef groupDef)
         {
+            return ApplyChangesToDocument(doc, GroupComparisonName, groupDef);
+        }
+
+        /// <summary>
+        /// The document with <paramref name="groupDef"/> in place of its group comparison named
+        /// <paramref name="groupComparisonName"/>, or the document as it was when it has none by that name.
+        /// </summary>
+        public static SrmDocument ApplyChangesToDocument(SrmDocument doc, string groupComparisonName, GroupComparisonDef groupDef)
+        {
             var groupComparisons = doc.Settings.DataSettings.GroupComparisonDefs.ToList();
-            int index = groupComparisons.FindIndex(def => def.Name == GroupComparisonName);
+            int index = groupComparisons.FindIndex(def => def.Name == groupComparisonName);
             if (index < 0 || Equals(groupDef, groupComparisons[index]))
                 return doc;
 
