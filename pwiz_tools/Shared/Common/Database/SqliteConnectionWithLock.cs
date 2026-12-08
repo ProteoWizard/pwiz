@@ -34,8 +34,19 @@ namespace pwiz.Common.Database
     {
         private readonly ReaderWriterLock _lock;
         private readonly bool _writeLock;
+        private readonly CancellationTokenRegistration _cancellationRegistration;
 
         public SqliteConnectionWithLock(string path, ReaderWriterLock readerWriterLock, bool writeLock)
+            : this(path, readerWriterLock, writeLock, CancellationToken.None)
+        {
+        }
+
+        /// <summary>
+        /// A connection whose running statement stops, throwing a <see cref="SqliteException"/>,
+        /// when <paramref name="cancellationToken"/> is canceled.
+        /// </summary>
+        public SqliteConnectionWithLock(string path, ReaderWriterLock readerWriterLock, bool writeLock,
+            CancellationToken cancellationToken)
         {
             _lock = readerWriterLock;
             _writeLock = writeLock;
@@ -61,6 +72,8 @@ namespace pwiz.Common.Database
                 ReleaseLock();
                 throw;
             }
+            var connection = Connection;
+            _cancellationRegistration = cancellationToken.Register(() => SQLitePCL.raw.sqlite3_interrupt(connection.Handle));
         }
 
         public SqliteConnection Connection { get; }
@@ -71,6 +84,8 @@ namespace pwiz.Common.Database
             // connection on the format's object and its clones would wait forever.
             try
             {
+                // Waits for an interrupt already running, so it never reaches a closed connection
+                _cancellationRegistration.Dispose();
                 Connection.Dispose();
             }
             finally

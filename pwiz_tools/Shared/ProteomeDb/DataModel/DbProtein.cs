@@ -18,17 +18,22 @@
  */
 using System;
 using System.Collections.Generic;
-// ReSharper disable VirtualMemberCallInConstructor
 
 namespace pwiz.ProteomeDatabase.DataModel
 {
+    /// <summary>
+    /// A row of the <see cref="TABLE"/> table, with the rows of
+    /// <see cref="DbProteinName.TABLE"/> that refer to it when they have been read.
+    /// </summary>
     public class DbProtein : DbEntity<DbProtein>
     {
+        public const string TABLE = @"ProteomeDbProtein";
+
         public DbProtein()
         {
             Names = new List<DbProteinName>();
         }
-        public virtual ICollection<DbProteinName> Names { get; set; }
-        public virtual String Sequence { get; set; }
+        public ICollection<DbProteinName> Names { get; set; }
+        public String Sequence { get; set; }
     }
 }

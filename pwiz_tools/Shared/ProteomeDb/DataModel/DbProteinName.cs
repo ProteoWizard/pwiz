@@ -21,8 +21,14 @@ using pwiz.ProteomeDatabase.API;
 
 namespace pwiz.ProteomeDatabase.DataModel
 {
+    /// <summary>
+    /// A row of the <see cref="TABLE"/> table: a name of the protein whose id is in its
+    /// <see cref="Protein"/> column, with the metadata found for it.
+    /// </summary>
     public class DbProteinName : DbEntity<DbProteinName>
     {
+        public const string TABLE = @"ProteomeDbProteinName";
+
         private ProteinMetadata _proteinMetadata;
 
         public DbProteinName()
@@ -32,57 +38,55 @@ namespace pwiz.ProteomeDatabase.DataModel
 
         public DbProteinName(DbProtein protein, ProteinMetadata proteinMetadata)
         {
-            // ReSharper disable DoNotCallOverridableMethodsInConstructor
             IsPrimary = (protein==null);
             Protein = protein;
-            // ReSharper restore DoNotCallOverridableMethodsInConstructor
             _proteinMetadata = proteinMetadata ?? ProteinMetadata.EMPTY;
         }
 
-        public virtual bool IsPrimary { get; set; }
-        public virtual DbProtein Protein { get; set; } 
+        public bool IsPrimary { get; set; }
+        public DbProtein Protein { get; set; }
 
-        public virtual String Name { get { return _proteinMetadata.Name; } set { _proteinMetadata = _proteinMetadata.ChangeName(value); } }
-        public virtual String Description { get { return _proteinMetadata.Description; } set { _proteinMetadata = _proteinMetadata.ChangeDescription(value); } }
-        public virtual String PreferredName { get { return _proteinMetadata.PreferredName; } set { _proteinMetadata = _proteinMetadata.ChangePreferredName(value); } }
-        public virtual String Accession { get { return _proteinMetadata.Accession; } set { _proteinMetadata = _proteinMetadata.ChangeAccession(value); } }
-        public virtual String Gene { get { return _proteinMetadata.Gene; } set { _proteinMetadata = _proteinMetadata.ChangeGene(value); } }
-        public virtual String Species { get { return _proteinMetadata.Species; } set { _proteinMetadata = _proteinMetadata.ChangeSpecies(value); } }
-        public virtual WebSearchInfo WebSearchInfo { get { return _proteinMetadata.WebSearchInfo; } set { _proteinMetadata = _proteinMetadata.ChangeWebSearchInfo(value); } }
+        public String Name { get { return _proteinMetadata.Name; } set { _proteinMetadata = _proteinMetadata.ChangeName(value); } }
+        public String Description { get { return _proteinMetadata.Description; } set { _proteinMetadata = _proteinMetadata.ChangeDescription(value); } }
+        public String PreferredName { get { return _proteinMetadata.PreferredName; } set { _proteinMetadata = _proteinMetadata.ChangePreferredName(value); } }
+        public String Accession { get { return _proteinMetadata.Accession; } set { _proteinMetadata = _proteinMetadata.ChangeAccession(value); } }
+        public String Gene { get { return _proteinMetadata.Gene; } set { _proteinMetadata = _proteinMetadata.ChangeGene(value); } }
+        public String Species { get { return _proteinMetadata.Species; } set { _proteinMetadata = _proteinMetadata.ChangeSpecies(value); } }
+        public WebSearchInfo WebSearchInfo { get { return _proteinMetadata.WebSearchInfo; } set { _proteinMetadata = _proteinMetadata.ChangeWebSearchInfo(value); } }
 
-        // String-based version is really only for use with protDB read/write 
-        public virtual String WebSearchStatus
+        // String-based version is really only for use with protDB read/write
+        public String WebSearchStatus
         {
             get { return _proteinMetadata.WebSearchInfo.ToString(); }
             set { _proteinMetadata = _proteinMetadata.ChangeWebSearchInfo(WebSearchInfo.FromString(value)); }
         }
 
-        public virtual ProteinMetadata GetProteinMetadata() { return _proteinMetadata; }
+        public ProteinMetadata GetProteinMetadata() { return _proteinMetadata; }
 
-        public virtual void SetWebSearchCompleted()
+        public void SetWebSearchCompleted()
         {
             // Prepend the "done" tag to the searchterm/history.
             _proteinMetadata = _proteinMetadata.SetWebSearchCompleted();
         }
 
-        public virtual void SetWebSearchTerm(WebSearchTerm search)
+        public void SetWebSearchTerm(WebSearchTerm search)
         {
             _proteinMetadata = _proteinMetadata.SetWebSearchTerm(search);
         }
 
-        public virtual ProteinMetadata MergeProteinMetadata(DbProteinName other)
+        public ProteinMetadata MergeProteinMetadata(DbProteinName other)
         {
             _proteinMetadata = _proteinMetadata.Merge(other.GetProteinMetadata());
             return _proteinMetadata;
         }
 
-        public virtual ProteinMetadata ChangeProteinMetadata(ProteinMetadata other)
+        public ProteinMetadata ChangeProteinMetadata(ProteinMetadata other)
         {
             _proteinMetadata = other;
             return _proteinMetadata;
         }
 
-        public virtual ProteinMetadata ClearWebSearchInfo()
+        public ProteinMetadata ClearWebSearchInfo()
         {
             // Sometimes you really just want to initialize, not have a search history.
             _proteinMetadata = _proteinMetadata.ClearWebSearchInfo();

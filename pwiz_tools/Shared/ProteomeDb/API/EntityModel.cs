@@ -17,7 +17,6 @@
  * limitations under the License.
  */
 using System;
-using NHibernate;
 using pwiz.ProteomeDatabase.DataModel;
 using pwiz.ProteomeDatabase.Util;
 
@@ -34,10 +33,6 @@ namespace pwiz.ProteomeDatabase.API
 
         public EntityModel(ProteomeDb proteomeDb, T entity) : this(proteomeDb.ProteomeDbPath, entity)
         {
-        }
-        public T GetEntity(ISession session)
-        {
-            return session.Get<T>(_entity.Id);
         }
         public long Id
         {

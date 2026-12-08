@@ -3,7 +3,7 @@
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
  * Copyright 2009 University of Washington - Seattle, WA
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -20,7 +20,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using NHibernate;
+using Microsoft.Data.Sqlite;
+using pwiz.Common.Database;
 using pwiz.ProteomeDatabase.DataModel;
 
 namespace pwiz.ProteomeDatabase.API
@@ -44,26 +45,26 @@ namespace pwiz.ProteomeDatabase.API
             return GetProteinsWithSequences(new[] { sequence }, CancellationToken.None)[sequence];
         }
 
-        public List<Protein> GetProteinsWithSequence(IStatelessSession session, String sequence)
+        /// <param name="connection">A connection from <see cref="API.ProteomeDb.OpenConnection"/>, for a caller looking up many sequences one at a time</param>
+        /// <param name="sequence">The sequence to look for</param>
+        public List<Protein> GetProteinsWithSequence(SqliteConnectionWithLock connection, String sequence)
         {
-            return GetProteinsWithSequences(session, new[] {sequence}, CancellationToken.None)[sequence];
+            return GetProteinsWithSequences(connection, new[] {sequence}, CancellationToken.None)[sequence];
         }
 
         public IDictionary<String, List<Protein>> GetProteinsWithSequences(IEnumerable<string> sequences,  CancellationToken cancellationToken)
         {
-            using (var session = ProteomeDb.OpenStatelessSession(false))
-            {
-                return GetProteinsWithSequences(session, sequences, cancellationToken);
-            }
+            using var connection = ProteomeDb.OpenConnection();
+            return GetProteinsWithSequences(connection, sequences, cancellationToken);
         }
 
-        public IDictionary<String, List<Protein>> GetProteinsWithSequences(IStatelessSession session,
+        public IDictionary<String, List<Protein>> GetProteinsWithSequences(SqliteConnectionWithLock connection,
             IEnumerable<string> sequences, CancellationToken cancellationToken)
         {
             var sequenceList = sequences.Where(s => !string.IsNullOrEmpty(s)).ToArray();
-            var proteinIds = GetProteinIdsThatMightHaveSequence(session, sequenceList);
+            var proteinIds = GetProteinIdsThatMightHaveSequence(connection.Connection, sequenceList);
             var results = new Dictionary<string, List<Protein>>();
-            var proteins = GetProteinsWithIds(session, proteinIds);
+            var proteins = ProteomeDb.GetProteinsWithIds(connection.Connection, proteinIds);
             var count = 0;
             foreach (var s in sequenceList.Distinct())
             {
@@ -76,7 +77,7 @@ namespace pwiz.ProteomeDatabase.API
             return results;
         }
 
-        internal IList<long> GetProteinIdsThatMightHaveSequence(IStatelessSession session, ICollection<string> sequencesToLookFor)
+        internal IList<long> GetProteinIdsThatMightHaveSequence(SqliteConnection connection, ICollection<string> sequencesToLookFor)
         {
             Func<ICollection<String>, IEnumerable<long>> functionToCall;
             IList<String> uniqueStrings;
@@ -87,18 +88,18 @@ namespace pwiz.ProteomeDatabase.API
             }
             else
             {
-                useSubsequenceTable = ProteomeDb.HasSubsequencesTable(()=>session.Connection) &&
+                useSubsequenceTable = ProteomeDb.Schema.IsDigested &&
                                       !sequencesToLookFor.Any(s => s.Length < ProteomeDb.MIN_SEQUENCE_LENGTH);
             }
             if (useSubsequenceTable)
             {
-                functionToCall = batchedArgs => QuerySubsequencesTableForSubstrings(session, batchedArgs);
+                functionToCall = batchedArgs => QuerySubsequencesTableForSubstrings(connection, batchedArgs);
                 uniqueStrings = RemoveSuperstrings(sequencesToLookFor
                     .Select(s => s.Substring(0, Math.Min(s.Length, ProteomeDb.MAX_SEQUENCE_LENGTH))));
             }
             else
             {
-                functionToCall = batchedArgs => QueryProteinTableForSubstrings(session, batchedArgs);
+                functionToCall = batchedArgs => QueryProteinTableForSubstrings(connection, batchedArgs);
                 uniqueStrings = RemoveSuperstrings(sequencesToLookFor);
             }
             return ProteomeDb.BatchUpArgumentsForFunction(functionToCall, uniqueStrings, 500).Distinct().ToArray();
@@ -111,9 +112,9 @@ namespace pwiz.ProteomeDatabase.API
         {
             IGrouping<int, String>[] stringsByLength = strings.Distinct().ToLookup(s => s.Length).ToArray();
             Array.Sort(stringsByLength, (group1, group2)=>group1.Key.CompareTo(group2.Key));
-            
+
             List<String> returnedStrings = new List<string>();
-            // Add strings in order from shortest to longest. 
+            // Add strings in order from shortest to longest.
             // Skip any string which contains a string that is already going to be return.
             foreach (IGrouping<int, String> grouping in stringsByLength)
             {
@@ -138,79 +139,52 @@ namespace pwiz.ProteomeDatabase.API
 
         /// <summary>
         /// Use the ProteomeDbSubsequences table to find the protein ids which might contain
-        /// one of the specified strings.
+        /// one of the specified strings. A subsequence holds at most
+        /// <see cref="API.ProteomeDb.MAX_SEQUENCE_LENGTH"/> residues, so a string that long is
+        /// looked up exactly, a shorter one as the start of a subsequence, and one shorter than
+        /// <see cref="API.ProteomeDb.MIN_SEQUENCE_LENGTH"/> anywhere in it.
         /// </summary>
-        private IEnumerable<long> QuerySubsequencesTableForSubstrings(IStatelessSession session, ICollection<string> sequenceList)
+        private IEnumerable<long> QuerySubsequencesTableForSubstrings(SqliteConnection connection, ICollection<string> sequenceList)
         {
-            IQuery query = MakeQueryForSubsequencesTable(session, sequenceList);
-            return query.List<byte[]>().SelectMany(DbSubsequence.BytesToProteinIds);
-        }
-
-        // ReSharper disable LocalizableElement
-        private IList<Protein> GetProteinsWithIds(IStatelessSession session, IList<long> ids)
-        {
-            return ProteomeDb.GetProteinsWithIds(session, ids);
-        }
-
-        private IEnumerable<long> QueryProteinTableForSubstrings(IStatelessSession session, ICollection<string> sequenceList)
-        {
-            List<String> likeClauses = new List<string>();
-            foreach (String seq in sequenceList)
-            {
-                likeClauses.Add("p.Sequence LIKE '%" + seq + "%'");
-            }
-            String hql = "SELECT p.Id FROM " + typeof(DbProtein) + " p WHERE\n"
-                + String.Join("\nOR ", likeClauses);
-            IQuery query = session.CreateQuery(hql);
-            return query.List<long>();
-        }
-
-        private IQuery MakeQueryForSubsequencesTable(IStatelessSession session, ICollection<string> sequenceList)
-        {
-            String hql;
-            IQuery query;
-            if (sequenceList.All(s=>s.Length >= ProteomeDb.MAX_SEQUENCE_LENGTH))
-            {
-                hql = "SELECT ProteinIdBytes"
-                    + "\nFROM " + typeof(DbSubsequence) + " ss"
-                    + "\nWHERE ss.Sequence IN (:Sequences)";
-                query = session.CreateQuery(hql);
-                query.SetParameterList("Sequences", sequenceList);
-                return query;
-            }
-            List<String> likeClauses = new List<string>();
-            List<String> exactMatches = new List<string>();
+            var exactMatches = new List<string>();
+            var likePatterns = new List<string>();
             foreach (String seq in sequenceList)
             {
                 if (seq.Length >= ProteomeDb.MAX_SEQUENCE_LENGTH)
-                {
                     exactMatches.Add(seq);
-                }
+                else if (seq.Length >= ProteomeDb.MIN_SEQUENCE_LENGTH)
+                    likePatterns.Add(seq + @"%");
                 else
-                {
-                    if (seq.Length >= ProteomeDb.MIN_SEQUENCE_LENGTH)
-                    {
-                        likeClauses.Add("ss.Sequence LIKE '" + seq + "%'");
-                    }
-                    else
-                    {
-                        likeClauses.Add("ss.Sequence LIKE '%" + seq + "%'");
-                    }
-                }
+                    likePatterns.Add(@"%" + seq + @"%");
             }
-            hql = "SELECT ProteinIdBytes FROM " + typeof(DbSubsequence) + " ss WHERE ";
-            hql = hql + String.Join("\nOR ", likeClauses);
-            if (exactMatches.Any())
-            {
-                hql += "\nOR ss.Sequence IN (:exactMatches)";
-            }
-            query = session.CreateQuery(hql);
-            if (exactMatches.Any())
-            {
-                query.SetParameterList("exactMatches", exactMatches);
-            }
-            return query;
+            var schema = ProteomeDb.Schema;
+            using var cmd = SqliteOperations.CreateCommand(connection,
+                schema.SelectSubsequenceProteinIds(exactMatches.Count, likePatterns.Count));
+            for (int i = 0; i < exactMatches.Count; i++)
+                SqliteOperations.SetParameter(cmd, schema.SequenceParameter(i), exactMatches[i]);
+            for (int i = 0; i < likePatterns.Count; i++)
+                SqliteOperations.SetParameter(cmd, schema.PatternParameter(i), likePatterns[i]);
+            var proteinIds = new List<long>();
+            using var reader = new SqliteRowReader(cmd);
+            int iBytes = reader.Ordinal(nameof(DbSubsequence.ProteinIdBytes));
+            while (reader.Read())
+                proteinIds.AddRange(DbSubsequence.BytesToProteinIds(reader.GetBlob(iBytes)));
+            return proteinIds;
         }
-        // ReSharper restore LocalizableElement
+
+        private IEnumerable<long> QueryProteinTableForSubstrings(SqliteConnection connection, ICollection<string> sequenceList)
+        {
+            var schema = ProteomeDb.Schema;
+            using var cmd = SqliteOperations.CreateCommand(connection, schema.SelectProteinIdsWithSubstrings(sequenceList.Count));
+            int i = 0;
+            foreach (String seq in sequenceList)
+                SqliteOperations.SetParameter(cmd, schema.PatternParameter(i++), @"%" + seq + @"%");
+            var proteinIds = new List<long>();
+            using var reader = new SqliteRowReader(cmd);
+            int iId = reader.Ordinal(nameof(DbProtein.Id));
+            while (reader.Read())
+                proteinIds.Add(reader.GetInt64(iId));
+            return proteinIds;
+        }
     }
 }

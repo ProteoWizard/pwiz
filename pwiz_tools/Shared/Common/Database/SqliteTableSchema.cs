@@ -64,11 +64,19 @@ namespace pwiz.Common.Database
         {
             Name = tableName;
             Columns = columns.ToList();
+            UniqueKeys = new List<string[]>();
         }
 
         public string Name { get; }
 
         public IReadOnlyList<SqliteColumnSchema> Columns { get; }
+
+        /// <summary>
+        /// Groups of columns whose values together are unique, for <see cref="CreateStatement"/>;
+        /// a single unique column is <see cref="SqliteColumnSchema.Unique"/> instead. Not read from
+        /// a file.
+        /// </summary>
+        public IList<string[]> UniqueKeys { get; set; }
 
         public bool Exists
         {
@@ -90,7 +98,9 @@ namespace pwiz.Common.Database
         /// <summary>
         /// The CREATE TABLE statement of the columns. A single primary key column that
         /// auto-increments is declared inline, since SQLite allows AUTOINCREMENT nowhere else;
-        /// any other primary key is a table constraint.
+        /// any other primary key is a table constraint, followed by the <see cref="UniqueKeys"/>
+        /// and then the foreign keys, in the order NHibernate wrote them, so that SQLite numbers
+        /// the indexes it makes for them as it did in files NHibernate created.
         /// </summary>
         public string CreateStatement()
         {
@@ -107,9 +117,15 @@ namespace pwiz.Common.Database
                     sql.Append(@" PRIMARY KEY AUTOINCREMENT");
                 if (column.NotNull)
                     sql.Append(@" NOT NULL");
+                if (column.Unique)
+                    sql.Append(@" UNIQUE");
             }
             if (!inlineKey && keys.Count > 0)
                 sql.Append(@", PRIMARY KEY (").Append(string.Join(@", ", keys.Select(c => c.Name))).Append(')');
+            foreach (var uniqueKey in UniqueKeys)
+                sql.Append(@", UNIQUE (").Append(string.Join(@", ", uniqueKey)).Append(')');
+            foreach (var column in Columns.Where(c => c.References != null))
+                sql.Append(@", FOREIGN KEY (").Append(column.Name).Append(@") REFERENCES ").Append(column.References);
             return sql.Append(')').ToString();
         }
 
@@ -147,6 +163,15 @@ namespace pwiz.Common.Database
         public bool NotNull { get; set; }
         public bool PrimaryKey { get; set; }
         public bool AutoIncrement { get; set; }
+
+        /// <summary>Whether no two rows may have the same value. Known only for a declared column.</summary>
+        public bool Unique { get; set; }
+
+        /// <summary>
+        /// The table whose primary key this column refers to, or null. Known only for a declared
+        /// column.
+        /// </summary>
+        public string References { get; set; }
 
         /// <summary>The column as a file reports it: name, type, NOT NULL and primary key, for comparing a declared table with a file's.</summary>
         public override string ToString()

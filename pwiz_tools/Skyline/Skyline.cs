@@ -35,7 +35,6 @@ using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.Common.DataBinding.Documentation;
 using pwiz.Common.SystemUtil;
-using pwiz.ProteomeDatabase.Util;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs;
@@ -1203,8 +1202,6 @@ namespace pwiz.Skyline
             {
                 menuControl.Dispose();
             }
-
-            DatabaseResources.ReleaseAll(); // Let go of protDB SessionFactories
 
             foreach (var loader in BackgroundLoaders.ToList())
             {

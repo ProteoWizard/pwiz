@@ -23,13 +23,19 @@ using Google.Protobuf;
 
 namespace pwiz.ProteomeDatabase.DataModel
 {
-    public class DbSubsequence 
+    /// <summary>
+    /// A row of the <see cref="TABLE"/> table: a short sequence and the ids of the proteins that
+    /// contain it.
+    /// </summary>
+    public class DbSubsequence
     {
-        public virtual string Sequence { get; set; }
+        public const string TABLE = @"ProteomeDbSubsequence";
 
-        public virtual byte[] ProteinIdBytes { get; set; }
+        public string Sequence { get; set; }
 
-        public virtual long[] ProteinIds
+        public byte[] ProteinIdBytes { get; set; }
+
+        public long[] ProteinIds
         {
             get { return BytesToProteinIds(ProteinIdBytes); }
             set { ProteinIdBytes = ProteinIdsToBytes(value); }

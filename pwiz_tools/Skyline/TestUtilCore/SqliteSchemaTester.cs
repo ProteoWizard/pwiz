@@ -65,13 +65,15 @@ namespace pwiz.SkylineTestUtil
 
         /// <summary>
         /// The tables of the database, each column with its declared type, NOT NULL and primary
-        /// key position, and its indexes with their columns, one per line, to compare the schema
-        /// a format's code creates with the schema of a file an earlier version wrote.
+        /// key position, its indexes with their columns, and its foreign keys, one per line, to compare the schema
+        /// a format's code creates with the schema of a file an earlier version wrote. The tables
+        /// ANALYZE writes its statistics to are left out: whether a file has them depends on
+        /// whether it was analyzed, and by which SQLite.
         /// </summary>
         public static string DescribeSchema(SqliteConnection connection)
         {
             var lines = new List<string>();
-            foreach (var table in ReadColumn(connection, @"SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"))
+            foreach (var table in ReadColumn(connection, @"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\_stat%' ESCAPE '\' ORDER BY name"))
             {
                 lines.Add(@"TABLE " + table);
                 using (var command = connection.CreateCommand())
@@ -90,6 +92,8 @@ namespace pwiz.SkylineTestUtil
                     var columns = ReadColumn(connection, @"SELECT name FROM pragma_index_info('" + index + @"') ORDER BY seqno");
                     lines.Add(string.Format(@"  INDEX {0} ({1})", index, string.Join(@", ", columns)));
                 }
+                lines.AddRange(ReadColumn(connection,
+                    @"SELECT '  FOREIGN KEY (' || ""from"" || ') REFERENCES ' || ""table"" FROM pragma_foreign_key_list('" + table + @"') ORDER BY ""from"""));
             }
             return CommonTextUtil.LineSeparate(lines);
         }

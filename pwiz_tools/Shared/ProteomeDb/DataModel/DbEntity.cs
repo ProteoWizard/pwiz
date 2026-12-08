@@ -22,8 +22,13 @@ namespace pwiz.ProteomeDatabase.DataModel
 {
     public class DbEntity<T> where T : DbEntity<T>, new()
     {
-        public virtual long? Id { get; set; }
-        public virtual int Version { get; set; }
+        public long? Id { get; set; }
+
+        /// <summary>
+        /// The number of times the row has been written, which an update checks so it never
+        /// overwrites a change it did not read.
+        /// </summary>
+        public int Version { get; set; }
         public override bool Equals(Object o)
         {
             if (Id == null)

@@ -173,7 +173,7 @@ namespace pwiz.Skyline.Model.Proteome
                     using (FileSaver fs = new FileSaver(originalBackgroundProteome.DatabasePath, StreamManager))
                     {
                         File.Copy(originalBackgroundProteome.DatabasePath, fs.SafeName, true);
-                        var digestHelper = new DigestHelper(this, container, docCurrent, name, fs.SafeName, true);
+                        var digestHelper = new DigestHelper(this, container, docCurrent, name, fs.SafeName);
 
                         bool success = digestHelper.LookupProteinMetadata(ref progressStatus);
                         if (digestHelper.IsCanceled || !success)
@@ -191,7 +191,6 @@ namespace pwiz.Skyline.Model.Proteome
                             {
                                 if (File.GetLastWriteTime(fs.RealName) <= File.GetLastWriteTime(fs.SafeName)) // Don't overwrite if foreground task has already updated
                                 {
-                                    proteomeDb.CloseDbConnection(); // Get rid of any file handles
                                     if (!fs.Commit())
                                     {
                                         if (docCurrent != null)
@@ -294,7 +293,6 @@ namespace pwiz.Skyline.Model.Proteome
             private readonly SrmDocument _document;
             private readonly string _nameProteome;
             private readonly string _pathProteome;
-            private readonly bool _isTemporary;  // Are we doing this work on a temporary copy of the DB?
 
             private IProgressStatus _progressStatus;
 
@@ -302,21 +300,19 @@ namespace pwiz.Skyline.Model.Proteome
                                 IDocumentContainer container,
                                 SrmDocument document,
                                 string nameProteome,
-                                string pathProteome,
-                                bool isTemporary)
+                                string pathProteome)
             {
                 _manager = manager;
                 _container = container;
                 _document = document;
                 _nameProteome = nameProteome;
                 _pathProteome = pathProteome;
-                _isTemporary = isTemporary;
             }
 
             public bool LookupProteinMetadata(ref IProgressStatus progressStatus)
             {
 
-                using (var proteomeDb = ProteomeDb.OpenProteomeDb(_pathProteome, _isTemporary))
+                using (var proteomeDb = ProteomeDb.OpenProteomeDb(_pathProteome))
                 {
                     _progressStatus = progressStatus.ChangeMessage(
                         string.Format(ProteomeResources.BackgroundProteomeManager_LoadBackground_Resolving_protein_details_for__0__proteome,_nameProteome));

@@ -20,8 +20,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using NHibernate;
-using pwiz.ProteomeDatabase.DataModel;
+using Microsoft.Data.Sqlite;
 using pwiz.ProteomeDatabase.Util;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
@@ -104,7 +103,7 @@ namespace pwiz.ProteomeDatabase.API
         /// Executes the query (which must be a query on the DbProtein table), and adds
         /// all of the rows in that query to the ProteinMatches.
         /// </summary>
-        private void AddProteinMatches(IStatelessSession session, Func<IEnumerable<long>> proteinIdQuery)
+        private void AddProteinMatches(ProteomeDb proteomeDb, SqliteConnection connection, Func<IEnumerable<long>> proteinIdQuery)
         {
             Dictionary<long, ProteinMatch> newMatches = new Dictionary<long, ProteinMatch>();
             lock (this)
@@ -132,17 +131,14 @@ namespace pwiz.ProteomeDatabase.API
             {
                 return;
             }
-            using (var proteomeDb = ProteomeDb.OpenProteomeDb(Settings.ProteomeDbPath.FilePath, CancellationToken))
+            // We fetched the protein ids.  Now fetch all the protein rows themselves.
+            var proteins = proteomeDb.GetProteinsWithIds(connection, newProteinIds);
+            foreach (var protein in proteins)
             {
-                // We fetched the protein ids.  Now fetch all the protein rows themselves.
-                var proteins = proteomeDb.GetProteinsWithIds(session, newProteinIds);
-                foreach (var protein in proteins)
-                {
-                    var proteinMatch = new ProteinMatch(Settings, protein);
-                    newMatches.Add(protein.Id, proteinMatch);
-                }
-                SetProteinMatches(newMatches);
+                var proteinMatch = new ProteinMatch(Settings, protein);
+                newMatches.Add(protein.Id, proteinMatch);
             }
+            SetProteinMatches(newMatches);
         }
         /// <summary>
         /// Updates the set of proteins that match the search text, and notify the callback with the new results.
@@ -204,13 +200,13 @@ namespace pwiz.ProteomeDatabase.API
             {
                 ProteinMatchTypes matchTypesRemaining = Settings.MatchTypes;
                 using (var proteomeDb = ProteomeDb.OpenProteomeDb(Settings.ProteomeDbPath.FilePath, CancellationToken))
-                using (var session = proteomeDb.OpenStatelessSession(false))
+                using (var connectionWithLock = proteomeDb.OpenConnection())
                 {
-
+                    var connection = connectionWithLock.Connection;
                     if (matchTypesRemaining.Contains(ProteinMatchType.sequence) && IsAminoAcidSequence(Settings.SearchText))
                     {
-                        AddProteinMatches(session, () => proteomeDb.GetDigestion()
-                            .GetProteinIdsThatMightHaveSequence(session, new[] {Settings.SearchText}));
+                        AddProteinMatches(proteomeDb, connection, () => proteomeDb.GetDigestion()
+                            .GetProteinIdsThatMightHaveSequence(connection, new[] {Settings.SearchText}));
                     }
                     matchTypesRemaining = matchTypesRemaining.Except(ProteinMatchType.sequence);
 
@@ -224,25 +220,9 @@ namespace pwiz.ProteomeDatabase.API
                             matchTypesRemaining = matchTypesRemaining.Except(ProteinMatchType.description, ProteinMatchType.species);
                         }
 
-                        var exprLike = new List<string>();
-                        foreach (ProteinMatchType matchType in matchTypesRemaining)
-                        {
-                            exprLike.Add(String.Format(@"pn.{0} LIKE :expr", ProteinMatchTypeDbFieldName(matchType)));
-                        }
-
-                        String hql = @"SELECT distinct pn.Protein FROM " + typeof(DbProteinName) + @" pn "
-                                        // ReSharper disable LocalizableElement
-                                        + String.Format("\nWHERE {0}", String.Join(" OR ", exprLike))
-                                        + "\nORDER BY pn.IsPrimary DESC, pn.Name";
-                                        // ReSharper restore LocalizableElement
-                        IQuery query = session.CreateQuery(hql).SetParameter(@"expr", pattern);
-                        query.SetMaxResults(MaxResults);
-                        AddProteinMatches(session, () =>
-                        {
-                            return query.List<DbProtein>()
-                                .Where(dbProtein => null != dbProtein)
-                                .Select(dbProtein => dbProtein.Id.Value);
-                        });
+                        var columns = matchTypesRemaining.Select(ProteinMatchTypeDbFieldName).ToArray();
+                        AddProteinMatches(proteomeDb, connection,
+                            () => proteomeDb.GetProteinIdsMatching(connection, columns, pattern, MaxResults));
 
                     }
                 }

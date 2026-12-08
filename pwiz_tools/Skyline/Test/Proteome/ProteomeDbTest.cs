@@ -161,8 +161,7 @@ namespace pwiz.SkylineTest.Proteome
             {
                 using (var db = ProteomeDb.OpenProteomeDb(protDbPath))
                 {
-                    using (var session = db.OpenSession())
-                        session.Close();
+                    db.GetProteinCount();
                     Assert.Fail("should not be able to open a version 9999 protdb file."); // Not L10N
                 }
             }

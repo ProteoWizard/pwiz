@@ -96,6 +96,18 @@ namespace pwiz.Common.Database
             return IsNull(ordinal) ? (int?) null : _reader.GetInt32(ordinal);
         }
 
+        /// <summary>The value of an INTEGER column, or null for NULL or a column the query lacks.</summary>
+        public long? GetNullableInt64(int ordinal)
+        {
+            return IsNull(ordinal) ? (long?) null : _reader.GetInt64(ordinal);
+        }
+
+        /// <summary>The bytes of a BLOB column, or null for NULL or a column the query lacks.</summary>
+        public byte[] GetBlob(int ordinal)
+        {
+            return IsNull(ordinal) ? null : _reader.GetFieldValue<byte[]>(ordinal);
+        }
+
         /// <summary>Whether an INTEGER column is not 0; throws on NULL.</summary>
         public bool GetBoolean(int ordinal)
         {

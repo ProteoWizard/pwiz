@@ -21,8 +21,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
-using NHibernate;
 using pwiz.Common.Collections;
+using pwiz.Common.Database;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -181,7 +181,7 @@ namespace pwiz.Skyline.SettingsUI
             int totalPeptides = _libraryPepInfos.Count;
 
             ProteomeDb proteomeDb = null;
-            IStatelessSession session = null;
+            SqliteConnectionWithLock connection = null;
             try
             {
                 foreach (ViewLibraryPepInfo pepInfo in _libraryPepInfos)
@@ -224,12 +224,12 @@ namespace pwiz.Skyline.SettingsUI
                                     if (proteomeDb == null)
                                     {
                                         proteomeDb = _backgroundProteome.OpenProteomeDb(broker.CancellationToken);
-                                        session = proteomeDb.OpenStatelessSession(false);
+                                        connection = proteomeDb.OpenConnection();
                                     }
                                     var digestion = proteomeDb.GetDigestion();
                                     if (sequence.Length >= MIN_PEPTIDE_LENGTH)
                                     {
-                                        matchedProteins = digestion.GetProteinsWithSequence(session, sequence)
+                                        matchedProteins = digestion.GetProteinsWithSequence(connection, sequence)
                                             .Select(protein => new ProteinInfo(protein)).ToList();
                                     }
                                     if (matchedProteins == null || matchedProteins.Count > MAX_PROTEIN_MATCHES)
@@ -274,7 +274,7 @@ namespace pwiz.Skyline.SettingsUI
             finally
             {
                 using (proteomeDb)
-                using (session)
+                using (connection)
                 {
                     
                 }

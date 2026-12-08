@@ -26,7 +26,9 @@ namespace pwiz.ProteomeDatabase.DataModel
     /// </summary>
     public class DbVersionInfo : DbEntity<DbVersionInfo>
     {
-        public virtual int SchemaVersionMajor { get; set; }
-        public virtual int SchemaVersionMinor { get; set; }
+        public const string TABLE = @"ProteomeDbSchemaVersion";
+
+        public int SchemaVersionMajor { get; set; }
+        public int SchemaVersionMinor { get; set; }
     }
 }

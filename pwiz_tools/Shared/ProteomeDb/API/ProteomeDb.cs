@@ -3,7 +3,7 @@
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
  * Copyright 2009 University of Washington - Seattle, WA
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,15 +18,11 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.Data.Sqlite;
-using NHibernate;
-using NHibernate.Criterion;
 using pwiz.Common.Database;
-using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.DataModel;
 using pwiz.ProteomeDatabase.Fasta;
@@ -41,7 +37,6 @@ namespace pwiz.ProteomeDatabase.API
     {
         public const string EXT_PROTDB = ".protdb";
 
-        internal static readonly Type TYPE_DB = typeof(DbVersionInfo);
         public const int SCHEMA_VERSION_MAJOR_0 = 0;
         public const int SCHEMA_VERSION_MINOR_0 = 0;
         public const int SCHEMA_VERSION_MINOR_1 = 1;
@@ -54,15 +49,9 @@ namespace pwiz.ProteomeDatabase.API
         public const int MIN_SEQUENCE_LENGTH = 4;
         public const int MAX_SEQUENCE_LENGTH = 6;
         private DatabaseResource _databaseResource;
-        private readonly bool _isTmp; // We won't hang onto the global session factory if we know we're temporary
 
-        private ProteomeDb(String path, CancellationToken cancellationToken, bool isTmp)
+        private ProteomeDb(String path, CancellationToken cancellationToken)
         {
-            _schemaVersionMajor = -1; // unknown
-            _schemaVersionMinor = -1; // unknown
-            _schemaVersionMajorAsRead = -1; // unknown
-            _schemaVersionMinorAsRead = -1; // unknown
-            _isTmp = isTmp;
             if (!File.Exists(path))
             {
                 // Do not try to open the file if it does not exist, because that would create a zero byte file.
@@ -70,30 +59,36 @@ namespace pwiz.ProteomeDatabase.API
             }
             _databaseResource = DatabaseResource.GetDbResource(path);
             CancellationToken = cancellationToken;
-            using (var session = OpenSession())
+            try
             {
-                // Is this even a proper protDB file? (https://skyline.ms/announcements/home/issues/exceptions/thread.view?rowId=14893)
-                if (!SqliteOperations.TableExists(session.Connection, @"ProteomeDbProteinName"))
+                using (var connection = OpenConnection())
+                {
+                    // Is this even a proper protDB file? (https://skyline.ms/announcements/home/issues/exceptions/thread.view?rowId=14893)
+                    if (!SqliteOperations.TableExists(connection.Connection, DbProteinName.TABLE))
+                    {
+                        throw new FileLoadException(
+                            String.Format(Resources.ProteomeDb_ProteomeDb__0__does_not_appear_to_be_a_valid___protDB__background_proteome_file_, path));
+                    }
+                    Schema = new ProteomeDbSchema(connection.Connection);
+                    ReadVersion(connection.Connection);
+                }
+                // The columns decide whether the file needs upgrading. The version is checked only
+                // to refuse a file written by a newer Skyline.
+                if (_schemaVersionMajor != SCHEMA_VERSION_MAJOR_CURRENT)
                 {
                     throw new FileLoadException(
-                        String.Format(Resources.ProteomeDb_ProteomeDb__0__does_not_appear_to_be_a_valid___protDB__background_proteome_file_, path));
+                        String.Format(Resources.SessionFactoryFactory_EnsureVersion_Background_proteome_file__0__has_a_format_which_is_newer_than_the_current_software___Please_update_to_the_latest_software_version_and_try_again_,
+                            Path));
                 }
-
-                // Do we need to update the db to current version?
-                ReadVersion(session);
-            }
-            if (_schemaVersionMajor != SCHEMA_VERSION_MAJOR_CURRENT)
-            {
-                throw new FileLoadException(
-                    String.Format(Resources.SessionFactoryFactory_EnsureVersion_Background_proteome_file__0__has_a_format_which_is_newer_than_the_current_software___Please_update_to_the_latest_software_version_and_try_again_,
-                        Path));
-            }
-            else if (_schemaVersionMinor < SCHEMA_VERSION_MINOR_CURRENT)
-            {
-                using (var session = OpenWriteSession())
+                if (Schema.UpgradeStatements(new ProteomeDbSchema()).Count > 0)
                 {
-                    UpdateSchema(session);
+                    UpdateSchema();
                 }
+            }
+            catch (Exception)
+            {
+                Dispose();
+                throw;
             }
         }
 
@@ -108,33 +103,31 @@ namespace pwiz.ProteomeDatabase.API
 
         public CancellationToken CancellationToken { get; private set; }
 
-        // Close all file handles
-        public void CloseDbConnection()
-        {
-            _databaseResource.SessionFactory.Close();
-        }
+        /// <summary>
+        /// The tables of the file as this object last read them: after any upgrade, and after a
+        /// <see cref="Digest"/> has added the subsequence table.
+        /// </summary>
+        internal ProteomeDbSchema Schema { get; private set; }
 
-        private void ReadVersion(ISession session)
+        private void ReadVersion(SqliteConnection connection)
         {
             // do we even have a version? 0th-gen protdb doesn't have this.
-            if (!SqliteOperations.TableExists(session.Connection, @"ProteomeDbSchemaVersion"))
+            if (!Schema.VersionInfo.Exists)
             {
                 _schemaVersionMajor = SCHEMA_VERSION_MAJOR_0; // an ancient, unversioned file
                 _schemaVersionMinor = SCHEMA_VERSION_MINOR_0; // an ancient, unversioned file
             }
             else
             {
-                using (IDbCommand cmd2 = session.Connection.CreateCommand())
+                _schemaVersionMajor = _schemaVersionMinor = 0;
+                using var cmd = SqliteOperations.CreateCommand(connection, Schema.SelectVersionInfo);
+                using var reader = new SqliteRowReader(cmd);
+                int iMajor = reader.Ordinal(nameof(DbVersionInfo.SchemaVersionMajor));
+                int iMinor = reader.Ordinal(nameof(DbVersionInfo.SchemaVersionMinor));
+                if (reader.Read())
                 {
-                    cmd2.CommandText = @"SELECT SchemaVersionMajor FROM ProteomeDbSchemaVersion";
-                    var obj2 = cmd2.ExecuteScalar();
-                    _schemaVersionMajor = Convert.ToInt32(obj2);
-                }
-                using (IDbCommand cmd3 = session.Connection.CreateCommand())
-                {
-                    cmd3.CommandText = @"SELECT SchemaVersionMinor FROM ProteomeDbSchemaVersion";
-                    var obj3 = cmd3.ExecuteScalar();
-                    _schemaVersionMinor = Convert.ToInt32(obj3);
+                    _schemaVersionMajor = reader.GetNullableInt32(iMajor) ?? 0;
+                    _schemaVersionMinor = reader.GetNullableInt32(iMinor) ?? 0;
                 }
             }
             _schemaVersionMajorAsRead = _schemaVersionMajor;
@@ -143,40 +136,40 @@ namespace pwiz.ProteomeDatabase.API
 
         public bool IsDigested()
         {
-            using (var session = OpenSession())
-            {
-                return CheckHasSubsequenceTable(session.Connection);
-            }
+            using var connection = OpenConnection();
+            return new ProteomeDbSchema(connection.Connection).IsDigested;
         }
 
         public void Digest(IProgressMonitor progressMonitor, ref IProgressStatus progressStatus)
         {
             try
             {
-                using (var session = OpenStatelessSession(true))
+                using var connection = new SqliteConnectionWithLock(Path, DatabaseLock, true, CancellationToken);
+                using (var transaction = connection.Connection.BeginTransaction())
                 {
-                    using (var transation = session.BeginTransaction())
+                    var noNames = new DbProteinName[0];
+                    var proteinSequences = new Dictionary<string, ProtIdNames>();
+                    using (var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectProteinSequencesAndIds))
+                    using (var reader = new SqliteRowReader(cmd))
                     {
-                        var noNames = new DbProteinName[0];
-                        var proteinSequences =
-                            session.CreateQuery(@"SELECT P.Sequence, P.Id FROM " + typeof(DbProtein) + @" P")
-                                .List<object[]>()
-                                .ToDictionary(row => (string) row[0], row => new ProtIdNames((long) row[1], noNames));
-
-                        if (!HasSubsequencesTable(() => session.Connection))
-                        {
-                            session.CreateSQLQuery(
-                                    @"CREATE TABLE ProteomeDbSubsequence (Sequence TEXT not null, ProteinIdBytes BLOB, primary key (Sequence));")
-                                .ExecuteUpdate();
-                        }
-                        DigestProteins(session.Connection, proteinSequences, progressMonitor, ref progressStatus);
-                        if (progressMonitor.IsCanceled)
-                        {
-                            return;
-                        }
-                        transation.Commit();
+                        int iSequence = reader.Ordinal(nameof(DbProtein.Sequence));
+                        int iId = reader.Ordinal(nameof(DbProtein.Id));
+                        while (reader.Read())
+                            proteinSequences.Add(reader.GetString(iSequence), new ProtIdNames(reader.GetInt64(iId), noNames));
                     }
+
+                    if (!new ProteomeDbSchema(connection.Connection).IsDigested)
+                    {
+                        SqliteOperations.ExecuteNonQuery(connection.Connection, new ProteomeDbSchema().Subsequence.CreateStatement());
+                    }
+                    DigestProteins(connection.Connection, proteinSequences, progressMonitor, ref progressStatus);
+                    if (progressMonitor.IsCanceled)
+                    {
+                        return;
+                    }
+                    transaction.Commit();
                 }
+                Schema = new ProteomeDbSchema(connection.Connection);
             }
             catch (Exception)
             {
@@ -187,34 +180,36 @@ namespace pwiz.ProteomeDatabase.API
             }
         }
 
-        private void UpdateSchema(ISession session)
+        /// <summary>
+        /// Adds the protein metadata columns and the version table to a file written before them.
+        /// </summary>
+        private void UpdateSchema()
         {
-            ReadVersion(session);  // Recheck version, in case another thread got here before us
-            if ((_schemaVersionMajor == SCHEMA_VERSION_MAJOR_0) &&
-                (_schemaVersionMinor < SCHEMA_VERSION_MINOR_1))
+            using var connection = OpenWriteConnection();
+            // Read the tables again, in case another thread upgraded the file first
+            var schema = new ProteomeDbSchema(connection.Connection);
+            var current = new ProteomeDbSchema();
+            var statements = schema.UpgradeStatements(current);
+            if (statements.Count > 0)
             {
-                using (var transaction = session.BeginTransaction())
-                using (IDbCommand command = session.Connection.CreateCommand())
-                {
-                    foreach (
-                        var col in
-                            new[] {@"PreferredName", @"Accession", @"Gene", @"Species", @"WebSearchStatus"})
-                        // new protein metadata for v2
-                    {
-                        command.CommandText =
-                            String.Format(@"ALTER TABLE ProteomeDbProteinName ADD COLUMN {0} TEXT", col);
-                        command.ExecuteNonQuery();
-                    }
-                    command.CommandText =
-                        @"CREATE TABLE ProteomeDbSchemaVersion (Id integer primary key autoincrement, SchemaVersionMajor INT, SchemaVersionMinor INT )";
-                    command.ExecuteNonQuery();
-                    _schemaVersionMajor = SCHEMA_VERSION_MAJOR_0;
-                    _schemaVersionMinor = SCHEMA_VERSION_MINOR_1;
-                    session.Save(new DbVersionInfo { SchemaVersionMajor = _schemaVersionMajor , SchemaVersionMinor = _schemaVersionMinor });
-                    transaction.Commit();
-                }
+                using var transaction = connection.Connection.BeginTransaction();
+                foreach (var sql in statements)
+                    SqliteOperations.ExecuteNonQuery(connection.Connection, sql);
+                if (!schema.VersionInfo.Exists)
+                    InsertVersionInfo(connection.Connection, current);
+                transaction.Commit();
             }
-            // else unhandled schema version update - let downstream process issue detailed exceptions about missing fields etc
+            Schema = new ProteomeDbSchema(connection.Connection);
+            _schemaVersionMajor = SCHEMA_VERSION_MAJOR_CURRENT;
+            _schemaVersionMinor = SCHEMA_VERSION_MINOR_CURRENT;
+        }
+
+        private static void InsertVersionInfo(SqliteConnection connection, ProteomeDbSchema schema)
+        {
+            using var cmd = SqliteOperations.CreateCommand(connection, schema.InsertVersionInfo);
+            SqliteOperations.SetParameter(cmd, nameof(DbVersionInfo.SchemaVersionMajor), SCHEMA_VERSION_MAJOR_CURRENT);
+            SqliteOperations.SetParameter(cmd, nameof(DbVersionInfo.SchemaVersionMinor), SCHEMA_VERSION_MINOR_CURRENT);
+            cmd.ExecuteNonQuery();
         }
 
         public void Dispose()
@@ -222,30 +217,32 @@ namespace pwiz.ProteomeDatabase.API
             DatabaseResource databaseResource = Interlocked.Exchange(ref _databaseResource, null);
             if (null != databaseResource)
             {
-                databaseResource.Release(_isTmp);
+                databaseResource.Release();
             }
         }
 
-
-        public ISession OpenSession()
+        /// <summary>
+        /// A connection holding the read side of the lock this object shares with every other
+        /// open on the same file, whose running statement stops when <see cref="CancellationToken"/>
+        /// is canceled.
+        /// </summary>
+        public SqliteConnectionWithLock OpenConnection()
         {
-            var session = new SessionWithLock(SessionFactory.OpenSession(), DatabaseLock, false, CancellationToken);
-            return session;
+            return new SqliteConnectionWithLock(Path, DatabaseLock, false, CancellationToken);
         }
 
-        public IStatelessSession OpenStatelessSession(bool write)
+        /// <summary>
+        /// A connection holding the write side of the lock. The version reported as read becomes
+        /// the version this object has upgraded the file to.
+        /// </summary>
+        private SqliteConnectionWithLock OpenWriteConnection()
         {
-            return new StatelessSessionWithLock(SessionFactory.OpenStatelessSession(), DatabaseLock, write, CancellationToken);
-        }
-
-        public ISession OpenWriteSession()
-        {
-            var session = new SessionWithLock(SessionFactory.OpenSession(), DatabaseLock, true, CancellationToken);
+            var connection = new SqliteConnectionWithLock(Path, DatabaseLock, true, CancellationToken);
             _schemaVersionMajorAsRead = _schemaVersionMajor; // now it's natively current version
             _schemaVersionMinorAsRead = _schemaVersionMinor; // now it's natively current version
-            return session;
+            return connection;
         }
-        
+
         public ReaderWriterLock DatabaseLock { get { return _databaseResource.DatabaseLock; } }
         public String Path { get { return _databaseResource.Path; } }
         public ProteomeDbPath ProteomeDbPath {get { return new ProteomeDbPath(Path);}}
@@ -270,38 +267,34 @@ namespace pwiz.ProteomeDatabase.API
             bool delayAnalyzeDb, out int duplicateSequenceCount)
         {
             Dictionary<string, ProtIdNames> proteinIds = new Dictionary<string, ProtIdNames>();
-            using (IStatelessSession session = SessionFactory.OpenStatelessSession()) // This is a long session, but there's no harm since db is useless till its done
+            // Not locked: this is a long connection, but there's no harm since db is useless till its done
+            using (var connection = SqliteOperations.OpenConnection(Path, true))
             {
-                var proteinNames = session.CreateCriteria<DbProteinName>().List<DbProteinName>().ToLookup(name => name.Id.Value);
-                foreach (DbProtein protein in session.CreateCriteria(typeof(DbProtein)).List())
+                var schema = new ProteomeDbSchema(connection);
+                ILookup<long, DbProteinName> proteinNames;
+                using (var cmd = SqliteOperations.CreateCommand(connection, schema.SelectNames))
                 {
-                    if (protein.Id.HasValue)
-                        proteinIds.Add(protein.Sequence, new ProtIdNames(protein.Id.Value, proteinNames[protein.Id.Value].ToArray()));
+                    proteinNames = ReadNames(cmd).Where(name => name.Protein != null)
+                        .ToLookup(name => name.Protein.Id.Value);
+                }
+                using (var cmd = SqliteOperations.CreateCommand(connection, schema.SelectProteinSequencesAndIds))
+                using (var proteinReader = new SqliteRowReader(cmd))
+                {
+                    int iSequence = proteinReader.Ordinal(nameof(DbProtein.Sequence));
+                    int iId = proteinReader.Ordinal(nameof(DbProtein.Id));
+                    while (proteinReader.Read())
+                    {
+                        long id = proteinReader.GetInt64(iId);
+                        proteinIds.Add(proteinReader.GetString(iSequence), new ProtIdNames(id, proteinNames[id].ToArray()));
+                    }
                 }
                 int proteinCount = 0;
                 duplicateSequenceCount = 0;
-                using (var transaction = session.BeginTransaction())
-                using (IDbCommand insertProtein = session.Connection.CreateCommand())
-                using (IDbCommand insertName = session.Connection.CreateCommand())
+                using (var transaction = connection.BeginTransaction())
+                using (var insertProtein = SqliteOperations.CreateCommand(connection, schema.InsertProtein))
+                using (var insertName = SqliteOperations.CreateCommand(connection, schema.InsertName))
                 {
                     WebEnabledFastaImporter fastaImporter = new WebEnabledFastaImporter(new WebEnabledFastaImporter.DelayedWebSearchProvider()); // just parse, no search for now
-                    insertProtein.CommandText =
-                        @"INSERT INTO ProteomeDbProtein (Version, Sequence) Values (1,@Sequence);select last_insert_rowid();";
-                    insertProtein.Parameters.Add(new SqliteParameter(@"@Sequence", null));
-                    insertName.CommandText =
-                        @"INSERT INTO ProteomeDbProteinName (Version, Protein, IsPrimary, Name, Description, PreferredName, Accession, Gene, Species, WebSearchStatus) " +
-                        @"Values(1,@Protein,@IsPrimary,@Name,@Description,@PreferredName,@Accession,@Gene,@Species,@WebSearchStatus)";
-                    insertName.Parameters.Add(new SqliteParameter(@"@Protein", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@IsPrimary", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@Name", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@Description", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@PreferredName", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@Accession", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@Gene", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@Species", null));
-                    insertName.Parameters.Add(new SqliteParameter(@"@WebSearchStatus", null));
-
-
                     foreach (DbProtein protein in fastaImporter.Import(reader))
                     {
                         int iProgress = (int)(reader.BaseStream.Position * 100 / (reader.BaseStream.Length + 1));
@@ -318,7 +311,7 @@ namespace pwiz.ProteomeDatabase.API
                         }
                         else
                         {
-                            ((SqliteParameter)insertProtein.Parameters[0]).Value = SqliteValue.Of(protein.Sequence);
+                            SqliteOperations.SetParameter(insertProtein, nameof(DbProtein.Sequence), protein.Sequence);
                             proteinIdNames = new ProtIdNames(Convert.ToInt64(insertProtein.ExecuteScalar()), new DbProteinName[0]);
                             proteinIds.Add(protein.Sequence, proteinIdNames);
                             proteinCount++;
@@ -331,15 +324,9 @@ namespace pwiz.ProteomeDatabase.API
 
                             try
                             {
-                                ((SqliteParameter)insertName.Parameters[0]).Value = SqliteValue.Of(proteinIdNames.Id);
-                                ((SqliteParameter)insertName.Parameters[1]).Value = SqliteValue.Of(proteinName.IsPrimary && !existingProtein);
-                                ((SqliteParameter)insertName.Parameters[2]).Value = SqliteValue.Of(proteinName.Name);
-                                ((SqliteParameter)insertName.Parameters[3]).Value = SqliteValue.Of(proteinName.Description);
-                                ((SqliteParameter)insertName.Parameters[4]).Value = SqliteValue.Of(proteinName.PreferredName);
-                                ((SqliteParameter)insertName.Parameters[5]).Value = SqliteValue.Of(proteinName.Accession);
-                                ((SqliteParameter)insertName.Parameters[6]).Value = SqliteValue.Of(proteinName.Gene);
-                                ((SqliteParameter)insertName.Parameters[7]).Value = SqliteValue.Of(proteinName.Species);
-                                ((SqliteParameter)insertName.Parameters[8]).Value = SqliteValue.Of(proteinName.WebSearchStatus); // represent as a string for ease of serialization
+                                SqliteOperations.SetParameter(insertName, nameof(DbProteinName.Protein), proteinIdNames.Id);
+                                SqliteOperations.SetParameter(insertName, nameof(DbProteinName.IsPrimary), proteinName.IsPrimary && !existingProtein);
+                                SetNameParameters(insertName, proteinName);
                                 insertName.ExecuteNonQuery();
                             }
                             catch (Exception exception)
@@ -353,9 +340,9 @@ namespace pwiz.ProteomeDatabase.API
                         return;
                     }
 
-                    if (HasSubsequencesTable(() => session.Connection))
+                    if (schema.IsDigested)
                     {
-                        DigestProteins(session.Connection, proteinIds, progressMonitor, ref status);
+                        DigestProteins(connection, proteinIds, progressMonitor, ref status);
                     }
                     if (progressMonitor.IsCanceled)
                     {
@@ -365,33 +352,41 @@ namespace pwiz.ProteomeDatabase.API
                 }
                 if (!delayAnalyzeDb)
                 {
-                    AnalyzeDb(session.Connection); // NB This runs asynchronously and may interfere with further writes
+                    AnalyzeDb(connection);
                 }
-                UpdateProgressAndCheckForCancellation(progressMonitor, ref status, 
+                UpdateProgressAndCheckForCancellation(progressMonitor, ref status,
                     string.Format(Resources.ProteomeDb_AddFastaFile_Finished_importing__0__proteins, proteinCount), 100);
             }
         }
 
         /// <summary>
-        /// Executes the "analyze" command to update statistics about indexes in the database.
-        /// This should be called after a large number of records have been inserted.
-        /// Note that this runs asynchronously and may interfere with writes, so use judiciously
+        /// Sets the parameters of an insert or update of a protein name for its metadata columns,
+        /// which a file of an older format may not have.
         /// </summary>
-        private static void AnalyzeDb(IDbConnection connection)
+        private static void SetNameParameters(SqliteCommand command, DbProteinName name)
         {
-            using(IDbCommand command = connection.CreateCommand())
-            {
-                command.CommandText = @"Analyze;";
-                command.ExecuteNonQuery();
-            }
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.Name), name.Name);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.Description), name.Description);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.PreferredName), name.PreferredName);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.Accession), name.Accession);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.Gene), name.Gene);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.Species), name.Species);
+            SqliteOperations.SetParameter(command, nameof(DbProteinName.WebSearchStatus), name.WebSearchStatus); // represent as a string for ease of serialization
+        }
+
+        /// <summary>
+        /// Updates the statistics SQLite uses to choose indexes.
+        /// This should be called after a large number of records have been inserted.
+        /// </summary>
+        private void AnalyzeDb(SqliteConnection connection)
+        {
+            SqliteOperations.ExecuteNonQuery(connection, Schema.Analyze);
         }
 
         public void AnalyzeDb()
         {
-            using (var session = OpenWriteSession())
-            {
-                AnalyzeDb(session.Connection);
-            }
+            using var connection = OpenWriteConnection();
+            AnalyzeDb(connection.Connection);
         }
 
         public int GetSchemaVersionMajor()
@@ -406,71 +401,49 @@ namespace pwiz.ProteomeDatabase.API
 
         public int GetProteinCount()
         {
-            using (var session = OpenSession())
-            {
-                return
-                    Convert.ToInt32(
-                        session.CreateQuery(@"SELECT Count(P.Id) From " + typeof(DbProtein) + @" P").UniqueResult());
-            }
+            using var connection = OpenConnection();
+            using var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.CountProteins);
+            return Convert.ToInt32(cmd.ExecuteScalar());
         }
 
-        private ISessionFactory SessionFactory { get { return _databaseResource.SessionFactory; } }
-        public static ProteomeDb OpenProteomeDb(String path, bool isTemporary=false)
+        public static ProteomeDb OpenProteomeDb(String path)
         {
-            return new ProteomeDb(path, CancellationToken.None, isTemporary);
+            return new ProteomeDb(path, CancellationToken.None);
         }
 
         public static ProteomeDb OpenProteomeDb(String path, CancellationToken cancellationToken)
         {
-            return new ProteomeDb(path, cancellationToken, false);
+            return new ProteomeDb(path, cancellationToken);
         }
 
         public static ProteomeDb CreateProteomeDb(String path)
         {
-            using (var sessionFactory = SessionFactoryFactory.CreateSessionFactory(path, TYPE_DB, true))
+            using (var connection = SqliteOperations.OpenConnection(path, true))
+            using (var transaction = connection.BeginTransaction())
             {
-                using (var session = new SessionWithLock(sessionFactory.OpenSession(), new ReaderWriterLock(), true))
-                using (var transaction = session.BeginTransaction())
-                {
-                    session.Save(new DbVersionInfo { SchemaVersionMajor = SCHEMA_VERSION_MAJOR_CURRENT, SchemaVersionMinor = SCHEMA_VERSION_MINOR_CURRENT });
-                    transaction.Commit();
-                }
+                var schema = new ProteomeDbSchema();
+                schema.Create(connection);
+                InsertVersionInfo(connection, schema);
+                transaction.Commit();
             }
 
             return OpenProteomeDb(path);
         }
 
-        internal static bool CheckHasSubsequenceTable(IDbConnection connection)
-        {
-            return SqliteOperations.TableExists(connection, @"ProteomeDbSubsequence");
-        }
-
-        private bool? _hasSubsequencesTable;
-        internal bool HasSubsequencesTable(Func<IDbConnection> getConnectionFunc)
-        {
-            if (!_hasSubsequencesTable.HasValue)
-            {
-                _hasSubsequencesTable = CheckHasSubsequenceTable(getConnectionFunc());
-            }
-            return _hasSubsequencesTable.Value;
-        }
-
         public bool HasProteinNamesWithUnresolvedMetadata()
         {
             // Get a list of proteins with unresolved metadata websearches
-            using (var session = OpenSession())
+            using var connection = OpenConnection();
+            using var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectWebSearchStatus);
+            using var reader = new SqliteRowReader(cmd);
+            int iStatus = reader.Ordinal(nameof(DbProteinName.WebSearchStatus));
+            while (reader.Read())
             {
-                var hql = @"SELECT WebSearchStatus FROM " + typeof (DbProteinName);
-                var query = session.CreateQuery(hql);
-                foreach (var value in query.List())
+                var webSearchInfo = WebSearchInfo.FromString(reader.GetString(iStatus) ?? string.Empty);
+                if (webSearchInfo.GetPendingSearchTerm().Length > 0 || // Protein not yet searched
+                    webSearchInfo.IsEmpty()) // Protein has never been considered for metadata search
                 {
-                    var term = value == null ? string.Empty : value.ToString();
-                    var webSearchInfo = WebSearchInfo.FromString(term);
-                    if (webSearchInfo.GetPendingSearchTerm().Length > 0 || // Protein not yet searched
-                        webSearchInfo.IsEmpty()) // Protein has never been considered for metadata search
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
             return false;
@@ -478,33 +451,37 @@ namespace pwiz.ProteomeDatabase.API
 
         public IList<Protein> ListProteinSequences()
         {
-            using (ISession session = OpenSession())
+            using var connection = OpenConnection();
+            using var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectProteins);
+            using var reader = new SqliteRowReader(cmd);
+            int iId = reader.Ordinal(nameof(DbProtein.Id));
+            int iVersion = reader.Ordinal(nameof(DbProtein.Version));
+            int iSequence = reader.Ordinal(nameof(DbProtein.Sequence));
+            List<Protein> proteins = new List<Protein>();
+            while (reader.Read())
             {
-                List<Protein> proteins = new List<Protein>();
-                foreach (DbProtein dbProtein in session.CreateCriteria(typeof(DbProtein)).List())
+                var dbProtein = new DbProtein
                 {
-                    proteins.Add(new Protein(ProteomeDbPath, dbProtein));
-                }
-                return proteins;
+                    Id = reader.GetInt64(iId),
+                    Version = reader.GetInt32(iVersion),
+                    Sequence = reader.GetString(iSequence)
+                };
+                proteins.Add(new Protein(ProteomeDbPath, dbProtein));
             }
+            return proteins;
         }
+
         public IList<Protein> ListProteinsWithPrefix(String prefix, int maxResults)
         {
-            using (ISession session = OpenSession())
+            using var connection = OpenConnection();
+            IList<DbProteinName> proteinNames;
+            using (var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectNamesWithPrefix))
             {
-                List<DbProteinName> proteinNames = new List<DbProteinName>();
-                ICriteria criteria = session.CreateCriteria(typeof(DbProteinName))
-                    .Add(Restrictions.InsensitiveLike(@"Name", prefix + @"%"))
-                    .AddOrder(Order.Asc(@"Name"))
-                    .SetMaxResults(maxResults);
-                criteria.List(proteinNames);
-                List<Protein> result = new List<Protein>();
-                foreach (var dbProteinName in proteinNames)
-                {
-                    result.Add(new Protein(ProteomeDbPath, dbProteinName.Protein, dbProteinName));
-                }
-                return result;
+                SqliteOperations.SetParameter(cmd, Schema.PrefixParameter, prefix + @"%");
+                SqliteOperations.SetParameter(cmd, Schema.MaxResultsParameter, maxResults);
+                proteinNames = ReadNames(cmd);
             }
+            return MakeProteinsOfNames(connection.Connection, proteinNames);
         }
 
         /// <summary>
@@ -515,15 +492,13 @@ namespace pwiz.ProteomeDatabase.API
         {
             if (!String.IsNullOrEmpty(name))
             {
-                using (ISession session = OpenSession())
+                using var connection = OpenConnection();
+                var proteinName = GetProteinName(connection.Connection, name);
+                if (proteinName == null)
                 {
-                    var proteinName = GetProteinName(session, name);
-                    if (proteinName == null)
-                    {
-                        return null;
-                    }
-                    return new Protein(ProteomeDbPath, proteinName.Protein, proteinName);
+                    return null;
                 }
+                return MakeProteinsOfNames(connection.Connection, new[] { proteinName }).FirstOrDefault();
             }
             return null;
         }
@@ -536,37 +511,121 @@ namespace pwiz.ProteomeDatabase.API
         {
             if (!String.IsNullOrEmpty(name))
             {
-                using (ISession session = OpenSession())
-                {
-                    var proteinName = GetProteinName(session, name);
-                    if (proteinName == null)
-                    {
-                        return null;
-                    }
-                    return proteinName.GetProteinMetadata();
-                }
+                using var connection = OpenConnection();
+                return GetProteinName(connection.Connection, name)?.GetProteinMetadata();
             }
             return null;
         }
 
-        private static DbProteinName GetProteinName(ISession session, string searchName)
+        private DbProteinName GetProteinName(SqliteConnection connection, string searchName)
         {
-            ICriteria criteriaName = session.CreateCriteria(typeof(DbProteinName))
-                .Add(Restrictions.Eq(@"Name", searchName));
-            DbProteinName proteinName = (DbProteinName)criteriaName.UniqueResult();
-            if (proteinName != null)
-                return proteinName;
-            string[] hints = {@"Accession", @"Gene", @"PreferredName"};
-            var criterion = Restrictions.Disjunction();
-            foreach (var name in hints)
+            foreach (var sql in new[] { Schema.SelectNameByName, Schema.SelectNameByOtherNames })
             {
-                criterion.Add(Restrictions.Eq(name, searchName));
+                using var cmd = SqliteOperations.CreateCommand(connection, sql);
+                SqliteOperations.SetParameter(cmd, nameof(DbProteinName.Name), searchName);
+                var proteinName = ReadNames(cmd).FirstOrDefault();
+                if (proteinName != null)
+                    return proteinName;
             }
-            List<DbProteinName> proteinNames = new List<DbProteinName>();
-            ICriteria criteria = session.CreateCriteria(typeof(DbProteinName))
-                .Add(criterion).SetMaxResults(1);
-            criteria.List(proteinNames);
-            return proteinNames.Any() ? proteinNames[0] : null;
+            return null;
+        }
+
+        /// <summary>
+        /// The protein of each name, with the metadata of that name and every other name of the
+        /// protein as its alternatives. A name of no protein is skipped.
+        /// </summary>
+        private IList<Protein> MakeProteinsOfNames(SqliteConnection connection, IList<DbProteinName> proteinNames)
+        {
+            var proteinIds = proteinNames.Where(name => name.Protein != null).Select(name => name.Protein.Id.Value).Distinct().ToArray();
+            var proteins = ReadProteinsWithNames(connection, proteinIds).ToDictionary(protein => protein.Id.Value);
+            var result = new List<Protein>();
+            foreach (var proteinName in proteinNames)
+            {
+                if (proteinName.Protein != null && proteins.TryGetValue(proteinName.Protein.Id.Value, out var dbProtein))
+                {
+                    proteinName.Protein = dbProtein;
+                    result.Add(new Protein(ProteomeDbPath, dbProtein, proteinName));
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The names of the protein with <paramref name="proteinId"/>.</summary>
+        internal IList<DbProteinName> GetNamesOfProtein(long proteinId)
+        {
+            using var connection = OpenConnection();
+            using var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectNamesOfProtein);
+            SqliteOperations.SetParameter(cmd, nameof(DbProteinName.Protein), proteinId);
+            return ReadNames(cmd);
+        }
+
+        /// <summary>
+        /// The protein names a query returns. The query may lack the id and version of the
+        /// names, and the metadata columns of a file of an older format.
+        /// </summary>
+        private static IList<DbProteinName> ReadNames(SqliteCommand command)
+        {
+            var names = new List<DbProteinName>();
+            using var reader = new SqliteRowReader(command);
+            var nameReader = new ProteinNameReader(reader);
+            while (reader.Read())
+                names.Add(nameReader.Read());
+            return names;
+        }
+
+        /// <summary>
+        /// Reads protein names from the rows of a query, looking up the ordinals of their columns
+        /// once.
+        /// </summary>
+        private sealed class ProteinNameReader
+        {
+            private readonly SqliteRowReader _reader;
+            private readonly int _id;
+            private readonly int _version;
+            private readonly int _protein;
+            private readonly int _isPrimary;
+            private readonly int _name;
+            private readonly int _description;
+            private readonly int _preferredName;
+            private readonly int _accession;
+            private readonly int _gene;
+            private readonly int _species;
+            private readonly int _webSearchStatus;
+
+            public ProteinNameReader(SqliteRowReader reader)
+            {
+                _reader = reader;
+                _id = reader.OptionalOrdinal(nameof(DbProteinName.Id));
+                _version = reader.OptionalOrdinal(nameof(DbProteinName.Version));
+                _protein = reader.Ordinal(nameof(DbProteinName.Protein));
+                _isPrimary = reader.Ordinal(nameof(DbProteinName.IsPrimary));
+                _name = reader.Ordinal(nameof(DbProteinName.Name));
+                _description = reader.Ordinal(nameof(DbProteinName.Description));
+                _preferredName = reader.OptionalOrdinal(nameof(DbProteinName.PreferredName));
+                _accession = reader.OptionalOrdinal(nameof(DbProteinName.Accession));
+                _gene = reader.OptionalOrdinal(nameof(DbProteinName.Gene));
+                _species = reader.OptionalOrdinal(nameof(DbProteinName.Species));
+                _webSearchStatus = reader.OptionalOrdinal(nameof(DbProteinName.WebSearchStatus));
+            }
+
+            public DbProteinName Read()
+            {
+                var proteinId = _reader.GetNullableInt64(_protein);
+                return new DbProteinName
+                {
+                    Id = _reader.GetNullableInt64(_id),
+                    Version = _reader.GetNullableInt32(_version) ?? 0,
+                    Protein = proteinId.HasValue ? new DbProtein { Id = proteinId } : null,
+                    IsPrimary = (_reader.GetNullableInt32(_isPrimary) ?? 0) != 0,
+                    Name = _reader.GetString(_name),
+                    Description = _reader.GetString(_description),
+                    PreferredName = _reader.GetString(_preferredName),
+                    Accession = _reader.GetString(_accession),
+                    Gene = _reader.GetString(_gene),
+                    Species = _reader.GetString(_species),
+                    WebSearchStatus = _reader.GetString(_webSearchStatus),
+                };
+            }
         }
 
         public Digestion GetDigestion()
@@ -575,7 +634,7 @@ namespace pwiz.ProteomeDatabase.API
         }
 
         // ReSharper disable once UnusedMethodReturnValue.Local
-        private bool DigestProteins(IDbConnection connection, IDictionary<String, ProtIdNames> protSequences, IProgressMonitor progressMonitor, ref IProgressStatus status)
+        private bool DigestProteins(SqliteConnection connection, IDictionary<String, ProtIdNames> protSequences, IProgressMonitor progressMonitor, ref IProgressStatus status)
         {
             progressMonitor.UpdateProgress(status = status.ChangeMessage(Resources.ProteomeDb_DigestProteins_Analyzing_protein_sequences));
             Dictionary<String, byte[]> subsequenceProteinIds = new Dictionary<string, byte[]>();
@@ -610,18 +669,12 @@ namespace pwiz.ProteomeDatabase.API
                     }
                 }
             }
-            using (var cmd = connection.CreateCommand())
-            {
-                cmd.CommandText = @"DELETE FROM ProteomeDbSubsequence";
-                cmd.ExecuteNonQuery();
-            }
+            var current = new ProteomeDbSchema();
+            SqliteOperations.ExecuteNonQuery(connection, current.DeleteSubsequences);
             var tuples = subsequenceProteinIds.ToArray();
             Array.Sort(tuples, (t1, t2) => StringComparer.Ordinal.Compare(t1.Key, t2.Key));
-            using (var insertCommand = connection.CreateCommand())
+            using (var insertCommand = SqliteOperations.CreateCommand(connection, current.InsertSubsequence))
             {
-                insertCommand.CommandText = @"INSERT INTO ProteomeDbSubsequence (Sequence, ProteinIdBytes) VALUES(@Sequence,@ProteinIdBytes)";
-                insertCommand.Parameters.Add(new SqliteParameter(@"@Sequence", null));
-                insertCommand.Parameters.Add(new SqliteParameter(@"@ProteinIdBytes", null));
                 for (int iTuple = 0; iTuple < tuples.Length; iTuple++)
                 {
                     if (!UpdateProgressAndCheckForCancellation(progressMonitor, ref status,
@@ -630,14 +683,8 @@ namespace pwiz.ProteomeDatabase.API
                         return false;
                     }
                     var tuple = tuples[iTuple];
-                    // Now write to db
-                    DbSubsequence dbSubsequence = new DbSubsequence
-                    {
-                        Sequence = tuple.Key,
-                        ProteinIdBytes = tuple.Value
-                    };
-                    ((SqliteParameter) insertCommand.Parameters[0]).Value = SqliteValue.Of(dbSubsequence.Sequence);
-                    ((SqliteParameter) insertCommand.Parameters[1]).Value = SqliteValue.Of(dbSubsequence.ProteinIdBytes);
+                    SqliteOperations.SetParameter(insertCommand, nameof(DbSubsequence.Sequence), tuple.Key);
+                    SqliteOperations.SetParameter(insertCommand, nameof(DbSubsequence.ProteinIdBytes), tuple.Value);
                     insertCommand.ExecuteNonQuery();
                 }
             }
@@ -657,26 +704,24 @@ namespace pwiz.ProteomeDatabase.API
 
         public IEnumerable<MinimalProteinInfo> GetMinimalProteinInfo()
         {
-            using (var session = OpenSession())
+            using var connection = OpenConnection();
+            using var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectMinimalProteinInfo);
+            using var reader = new SqliteRowReader(cmd);
+            int iSequence = reader.Ordinal(nameof(DbProtein.Sequence));
+            int iId = reader.Ordinal(nameof(DbProtein.Id));
+            int iGene = reader.Ordinal(nameof(DbProteinName.Gene));
+            int iSpecies = reader.Ordinal(nameof(DbProteinName.Species));
+            while (reader.Read())
             {
-                // ReSharper disable LocalizableElement
-                var hql = "SELECT p.Sequence, p.Id, pn.Gene, pn.Species \n" +
-                          "FROM " + typeof(DbProtein) + " p, " + typeof(DbProteinName) + " pn\n" +
-                          // ReSharper restore LocalizableElement
-                          @"WHERE p.Id = pn.Protein.Id AND pn.IsPrimary <> 0";
-                var query = session.CreateQuery(hql);
-                foreach (object[] values in query.List())
+                yield return new MinimalProteinInfo
                 {
-                    yield return new MinimalProteinInfo
-                    {
-                        Sequence = (string)values[0],
-                        Id = (long)values[1],
-                        Gene = (string)values[2],
-                        Species = (string)values[3]
-                    };
-                }
-                yield return null; // Done
+                    Sequence = reader.GetString(iSequence),
+                    Id = reader.GetInt64(iId),
+                    Gene = reader.GetString(iGene),
+                    Species = reader.GetString(iSpecies)
+                };
             }
+            yield return null; // Done
         }
 
         /// <summary>
@@ -696,14 +741,19 @@ namespace pwiz.ProteomeDatabase.API
             // If we're here, it's because the background loader is done digesting and has moved on to protein metadata,
             // or because the PeptideSettingsUI thread needs to have protein metadata resolved for uniqueness purposes before
             // it can proceed.   Either way, we should be working on a temp copy and be the only one needing write access, so get a lock now
-            using (ISession session = OpenWriteSession()) // We may update the protdb file with web search results
+            using (var connection = OpenWriteConnection()) // We may update the protdb file with web search results
             {
                 if (!UpdateProgressAndCheckForCancellation(progressMonitor, ref status, Resources.ProteomeDb_LookupProteinMetadata_looking_for_unresolved_protein_details, 0))
                 {
                     return false;
                 }
                 // get a list of proteins with unresolved metadata websearches
-                var proteinNames = session.CreateCriteria(typeof (DbProteinName)).List<DbProteinName>().Where(x => x.WebSearchInfo.NeedsSearch()).ToList();
+                IList<DbProteinName> allNames;
+                using (var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectNames))
+                {
+                    allNames = ReadNames(cmd);
+                }
+                var proteinNames = allNames.Where(x => x.WebSearchInfo.NeedsSearch()).ToList();
                 var proteinsToSearch =
                     proteinNames.Where(proteinName => (proteinName.GetProteinMetadata().GetPendingSearchTerm().Length > 0))
                         .ToList();
@@ -729,49 +779,33 @@ namespace pwiz.ProteomeDatabase.API
                         proteinsToSearch.Add(untaggedProtein); // add to the list of things to commit back to the db
                 }
                 // Get the lengths of the sequences without getting the sequences themselves, for best speed
-                var proteinIds = proteinsToSearch.Select(name => name.Protein.Id.Value).Distinct().ToArray();
+                var proteinIds = proteinsToSearch.Where(name => name.Protein != null)
+                    .Select(name => name.Protein.Id.Value).Distinct().ToArray();
                 var proteinLengths = new Dictionary<long, int>();
-                using (var cmd = session.Connection.CreateCommand())
+                using (var cmd = SqliteOperations.CreateCommand(connection.Connection, Schema.SelectProteinSequenceLengths(proteinIds)))
+                using (var reader = new SqliteRowReader(cmd))
                 {
-                    string sql = @"SELECT Id, LENGTH(Sequence) AS SequenceLength FROM ProteomeDbProtein P";
-                    if (proteinIds.Length < 1000)
+                    while (reader.Read())
                     {
-                        sql += @" WHERE P.Id IN (" +
-                        string.Join(@",", proteinIds) + @")";
-                    }
-                    cmd.CommandText = sql;
-                    using (var reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
+                        proteinLengths.Add(reader.GetInt64(0), reader.GetNullableInt32(1) ?? 0);
+                        if (proteinLengths.Count % 100 == 0)  // Periodic cancellation check
                         {
-                            var id = reader.GetValue(0);
-                            var len = reader.GetValue(1);
-                            proteinLengths.Add(Convert.ToInt64(id), Convert.ToInt32(len));
-                            if (proteinLengths.Count % 100 == 0)  // Periodic cancellation check
-                            {
-                                if (!UpdateProgressAndCheckForCancellation(progressMonitor, ref status, Resources.ProteomeDb_LookupProteinMetadata_looking_for_unresolved_protein_details, 0))
-                                    return false;
-                            }
+                            if (!UpdateProgressAndCheckForCancellation(progressMonitor, ref status, Resources.ProteomeDb_LookupProteinMetadata_looking_for_unresolved_protein_details, 0))
+                                return false;
                         }
                     }
                 }
                 foreach (var p in proteinsToSearch)
                 {
-                    int length;
-                    proteinLengths.TryGetValue(p.Protein.Id.GetValueOrDefault(), out length);
+                    int length = 0;
+                    if (p.Protein?.Id != null)
+                        proteinLengths.TryGetValue(p.Protein.Id.Value, out length);
                     unsearchedProteins.Add(new ProteinSearchInfo(p, length));
                 }
 
-                if (untaggedProteins.Any(untagged => !untagged.GetProteinMetadata().NeedsSearch())) // did any get set as unsearchable?
-                {
-                    // Write back the ones that were formerly without search terms, but which now indicate no search is possible
-                    using (var transaction = session.BeginTransaction())
-                    {
-                        foreach (var untagged in untaggedProteins.Where(untagged => !untagged.GetProteinMetadata().NeedsSearch()))
-                            session.SaveOrUpdate(untagged); // update the metadata
-                        transaction.Commit();
-                    }
-                }
+                // Write back the names never considered for search before, now tagged with what was found
+                // or that no search is possible
+                UpdateNames(connection.Connection, untaggedProteins);
 
                 if (unsearchedProteins.Any() && !parseOnly)
                 {
@@ -802,15 +836,7 @@ namespace pwiz.ProteomeDatabase.API
                                 results.Add(result.ProteinDbInfo);
                             }
                         }
-                        if (results.Any()) // save this batch
-                        {
-                            using (var transaction = session.BeginTransaction())
-                            {
-                                foreach (var result in results)
-                                    session.SaveOrUpdate(result); 
-                                transaction.Commit();
-                            }
-                        }
+                        UpdateNames(connection.Connection, results); // save this batch
                         // Edit this list rather than rederive with database access
                         var hits = unsearchedProteins.Where(p => !p.GetProteinMetadata().NeedsSearch()).ToList();
                         foreach (var hit in hits)
@@ -820,11 +846,40 @@ namespace pwiz.ProteomeDatabase.API
                     }
                 }
                 done = !unsearchedProteins.Any();
-            } // End writesession
+            } // End write connection
             return true;
         }
 
-        internal IList<Protein> GetProteinsWithIds(IStatelessSession session, IList<long> proteinIds)
+        /// <summary>
+        /// Writes the metadata of protein names read from the file, in one transaction, counting
+        /// up the version of each. Throws <see cref="StaleRowException"/> when a name was changed
+        /// since it was read.
+        /// </summary>
+        private void UpdateNames(SqliteConnection connection, ICollection<DbProteinName> names)
+        {
+            if (names.Count == 0)
+                return;
+            using var transaction = connection.BeginTransaction();
+            using var cmd = SqliteOperations.CreateCommand(connection, Schema.UpdateName);
+            foreach (var name in names)
+            {
+                SqliteOperations.SetParameter(cmd, nameof(DbProteinName.Id), name.Id);
+                SqliteOperations.SetParameter(cmd, nameof(DbProteinName.Version), name.Version);
+                SqliteOperations.SetParameter(cmd, nameof(DbProteinName.Protein), name.Protein?.Id);
+                SqliteOperations.SetParameter(cmd, nameof(DbProteinName.IsPrimary), name.IsPrimary);
+                SetNameParameters(cmd, name);
+                StaleRowException.ExecuteOnOneRow(cmd);
+            }
+            transaction.Commit();
+            foreach (var name in names)
+                name.Version++;
+        }
+
+        /// <summary>
+        /// The proteins with <paramref name="proteinIds"/> that have a name, each with every
+        /// name it has.
+        /// </summary>
+        internal IList<Protein> GetProteinsWithIds(SqliteConnection connection, IList<long> proteinIds)
         {
             if (proteinIds.Count == 0)
             {
@@ -832,29 +887,68 @@ namespace pwiz.ProteomeDatabase.API
             }
 
             return BatchUpArgumentsForFunction(ids =>
-            {
-                // ReSharper disable LocalizableElement
-                var hql = "SELECT p, pn"
-                  + "\nFROM " + typeof(DbProtein) + " p, " + typeof(DbProteinName) + " pn"
-                  + "\nWHERE p.Id = pn.Protein.Id AND p.Id IN (:Ids)";
-                var query = session.CreateQuery(hql);
-                query.SetParameterList("Ids", ids);
-                // ReSharper restore LocalizableElement
-                var proteins = new List<Protein>();
-
-                var rowsByProteinId = query.List().Cast<object[]>().ToLookup(row => ((DbProtein) row[0]).Id.Value);
-                foreach (var grouping in rowsByProteinId)
-                {
-                    var protein = (DbProtein) grouping.First()[0];
-                    var names = grouping.Select(row => row[1]).Cast<DbProteinName>();
-                    proteins.Add(new Protein(ProteomeDbPath, protein, names));
-                }
-                return proteins;
-            }, proteinIds, 1000);
+                ReadProteinsWithNames(connection, ids).Select(protein => new Protein(ProteomeDbPath, protein, protein.Names)),
+                proteinIds, 1000);
         }
 
+        /// <summary>
+        /// The proteins with <paramref name="proteinIds"/> that have a name, with their names, in
+        /// the order the file returns them.
+        /// </summary>
+        private IList<DbProtein> ReadProteinsWithNames(SqliteConnection connection, ICollection<long> proteinIds)
+        {
+            var proteins = new List<DbProtein>();
+            if (proteinIds.Count == 0)
+                return proteins;
+            var proteinsById = new Dictionary<long, DbProtein>();
+            using var cmd = SqliteOperations.CreateCommand(connection, Schema.SelectProteinsWithNames(proteinIds.Count));
+            int i = 0;
+            foreach (var id in proteinIds)
+                SqliteOperations.SetParameter(cmd, Schema.IdParameter(i++), id);
+            using var reader = new SqliteRowReader(cmd);
+            int iProteinId = reader.Ordinal(Schema.ProteinIdColumn);
+            int iProteinVersion = reader.Ordinal(Schema.ProteinVersionColumn);
+            int iSequence = reader.Ordinal(nameof(DbProtein.Sequence));
+            var nameReader = new ProteinNameReader(reader);
+            while (reader.Read())
+            {
+                long proteinId = reader.GetInt64(iProteinId);
+                if (!proteinsById.TryGetValue(proteinId, out var protein))
+                {
+                    protein = new DbProtein
+                    {
+                        Id = proteinId,
+                        Version = reader.GetInt32(iProteinVersion),
+                        Sequence = reader.GetString(iSequence)
+                    };
+                    proteinsById.Add(proteinId, protein);
+                    proteins.Add(protein);
+                }
+                var name = nameReader.Read();
+                name.Protein = protein;
+                protein.Names.Add(name);
+            }
+            return proteins;
+        }
 
-        internal IList<TResult> BatchUpArgumentsForFunction<TArg, TResult>(Func<ICollection<TArg>, IEnumerable<TResult>> function, 
+        /// <summary>
+        /// The ids of the proteins with a name one of whose <paramref name="columns"/> is LIKE
+        /// <paramref name="pattern"/>, primary names first and then by name, at most
+        /// <paramref name="maxResults"/>.
+        /// </summary>
+        internal IList<long> GetProteinIdsMatching(SqliteConnection connection, IEnumerable<string> columns, string pattern, int maxResults)
+        {
+            using var cmd = SqliteOperations.CreateCommand(connection, Schema.SelectProteinIdsMatching(columns));
+            SqliteOperations.SetParameter(cmd, Schema.PatternParameter(0), pattern);
+            SqliteOperations.SetParameter(cmd, Schema.MaxResultsParameter, maxResults);
+            var ids = new List<long>();
+            using var reader = new SqliteRowReader(cmd);
+            while (reader.Read())
+                ids.Add(reader.GetInt64(0));
+            return ids;
+        }
+
+        internal IList<TResult> BatchUpArgumentsForFunction<TArg, TResult>(Func<ICollection<TArg>, IEnumerable<TResult>> function,
             IList<TArg> arguments, int maxBatchSize)
         {
             var processedArgumentCount = 0;
