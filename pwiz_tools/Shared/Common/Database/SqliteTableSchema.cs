@@ -112,6 +112,21 @@ namespace pwiz.Common.Database
                 sql.Append(@", PRIMARY KEY (").Append(string.Join(@", ", keys.Select(c => c.Name))).Append(')');
             return sql.Append(')').ToString();
         }
+
+        /// <summary>
+        /// The statements that give this table, as a file has it, the columns of
+        /// <paramref name="current"/>: the CREATE TABLE of <paramref name="current"/> when the
+        /// file lacks the table, otherwise an ADD COLUMN for each column it lacks. A column the
+        /// file has keeps its type, and a column only the file has stays. SQLite can add only a
+        /// column that may be NULL and is not part of the key.
+        /// </summary>
+        public IEnumerable<string> UpgradeStatements(SqliteTableSchema current)
+        {
+            if (!Exists)
+                return new[] { current.CreateStatement() };
+            return current.Columns.Where(column => !HasColumn(column.Name))
+                .Select(column => $@"ALTER TABLE {Name} ADD COLUMN {column.Name} {column.Type}").ToList();
+        }
     }
 
     /// <summary>

@@ -19,13 +19,14 @@
 
 namespace pwiz.Skyline.Model.Irt
 {
+    /// <summary>
+    /// The row of the <see cref="TABLE"/> table of an iRT database. Skyline writes it and never
+    /// reads it: <see cref="IrtDbSchema"/> reads what a file has from its columns.
+    /// </summary>
     public class DbVersionInfo
     {
-        /*
-        CREATE TABLE VersionInfo (
-            SchemaVersion INT
-        )
-        */
-        public virtual int SchemaVersion { get; set; }
+        public const string TABLE = @"VersionInfo";
+
+        public int SchemaVersion { get; set; }
     }
 }

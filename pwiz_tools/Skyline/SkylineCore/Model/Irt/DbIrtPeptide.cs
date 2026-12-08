@@ -45,8 +45,8 @@ namespace pwiz.Skyline.Model.Irt
             _peptideModSeq = other._peptideModSeq;
         }
 
-        // For NHibernate use
-        public virtual string PeptideModSeq
+        /// <summary>The target as the database stores it.</summary>
+        public string PeptideModSeq
         {
             get { return _peptideModSeq.ToSerializableString(); }
             set
@@ -55,7 +55,7 @@ namespace pwiz.Skyline.Model.Irt
             }
         }
 
-        public virtual Target ModifiedTarget
+        public Target ModifiedTarget
         {
             get { return _peptideModSeq; }
             set
@@ -65,41 +65,39 @@ namespace pwiz.Skyline.Model.Irt
             }
         }
 
-        public virtual Target Target { get { return ModifiedTarget; } }
+        public Target Target { get { return ModifiedTarget; } }
 
-        public virtual Target GetNormalizedModifiedSequence()
+        public Target GetNormalizedModifiedSequence()
         {
             return _peptideModSeq;
         }
     }
 
+    /// <summary>
+    /// A row of the <see cref="TABLE"/> table of an iRT database, whose columns
+    /// <see cref="IrtDbSchema"/> names by these properties: <see cref="DbEntity.Id"/>,
+    /// <see cref="DbAbstractPeptide.PeptideModSeq"/>, <see cref="Irt"/>, <see cref="Standard"/>
+    /// and <see cref="TimeSource"/>.
+    /// </summary>
     public class DbIrtPeptide : DbAbstractPeptide
     {
+        public const string TABLE = @"IrtLibrary";
+
         public override Type EntityClass
         {
             get { return typeof(DbIrtPeptide); }
         }
 
-        /*
-        CREATE TABLE RetentionTimes (
-            Id id INTEGER PRIMARY KEY autoincrement not null,
-            PeptideModSeq VARCHAR(200),
-            iRT REAL,
-            Standard BIT,
-            TimeSource INT null
-        )
-        */
-        // public virtual long? ID { get; set; } // in DbEntity
-        public virtual double Irt { get; set; }
-        public virtual bool Standard { get; set; }
-        public virtual int? TimeSource { get; set; } // null = unknown, 0 = scan, 1 = peak
-
+        public double Irt { get; set; }
+        public bool Standard { get; set; }
+        public int? TimeSource { get; set; } // null = unknown, 0 = scan, 1 = peak
 
         /// <summary>
-        /// For NHibernate only
+        /// For reading a row. Not public: a public parameterless constructor would let a
+        /// grid bound to a list of these add rows of its own.
         /// </summary>
-        protected DbIrtPeptide()
-        {            
+        internal DbIrtPeptide()
+        {
         }
 
         public DbIrtPeptide(DbIrtPeptide other) : base(other)
@@ -193,7 +191,7 @@ namespace pwiz.Skyline.Model.Irt
 
         #region object overrides
 
-        public virtual bool Equals(DbIrtPeptide other)
+        public bool Equals(DbIrtPeptide other)
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;

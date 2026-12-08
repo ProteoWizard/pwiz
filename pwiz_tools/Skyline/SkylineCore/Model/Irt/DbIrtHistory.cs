@@ -24,19 +24,23 @@ using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Irt
 {
+    /// <summary>
+    /// A row of the <see cref="TABLE"/> table of a redundant iRT database: an earlier iRT of the
+    /// library peptide <see cref="PeptideId"/>. <see cref="IrtDbSchema"/> names the columns by
+    /// these properties.
+    /// </summary>
     public class DbIrtHistory : DbEntity
     {
+        public const string TABLE = @"IrtHistory";
+
         public override Type EntityClass => typeof(DbIrtHistory);
 
-        // public virtual long? Id { get; set; } // in DbEntity
-        public virtual long PeptideId { get; set; }
-        public virtual double Irt { get; set; }
-        public virtual string SaveTime { get; set; }
+        public long PeptideId { get; set; }
+        public double Irt { get; set; }
+        public string SaveTime { get; set; }
 
-        /// <summary>
-        /// For NHibernate only
-        /// </summary>
-        protected DbIrtHistory()
+        /// <summary>For reading a row.</summary>
+        internal DbIrtHistory()
         {
         }
 
@@ -58,7 +62,7 @@ namespace pwiz.Skyline.Model.Irt
 
         #region object overrides
 
-        public virtual bool Equals(DbIrtHistory other)
+        public bool Equals(DbIrtHistory other)
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;

@@ -18,9 +18,7 @@
  */
 
 using Microsoft.Data.Sqlite;
-using NHibernate;
 using pwiz.Common.Database;
-using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -126,9 +124,14 @@ namespace pwiz.Skyline.Model.Irt
             set => _dictLibrary = new TargetMap<TargetInfo>(value);
         }
 
-        private ISession OpenWriteSession(ISessionFactory sessionFactory)
+        private SqliteConnectionWithLock OpenReadConnection()
         {
-            return new SessionWithLock(sessionFactory.OpenSession(), _databaseLock, true);
+            return new SqliteConnectionWithLock(_path, _databaseLock, false);
+        }
+
+        private SqliteConnectionWithLock OpenWriteConnection()
+        {
+            return new SqliteConnectionWithLock(_path, _databaseLock, true);
         }
 
         public IEnumerable<Target> StandardPeptides => DictStandards.Keys;
@@ -183,69 +186,108 @@ namespace pwiz.Skyline.Model.Irt
 
         public IList<DbIrtPeptide> ReadPeptides()
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = new StatelessSessionWithLock(sessionFactory.OpenStatelessSession(), _databaseLock, false, CancellationToken.None))
-            {
-                return session.CreateCriteria(typeof(DbIrtPeptide)).List<DbIrtPeptide>();
-            }
+            using var connection = OpenReadConnection();
+            return ReadPeptides(connection.Connection, new IrtDbSchema(connection.Connection));
         }
 
+        /// <summary>The earlier iRTs of the library peptides, or null when the database is not redundant.</summary>
         public IList<DbIrtHistory> ReadHistories()
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = new StatelessSessionWithLock(sessionFactory.OpenStatelessSession(), _databaseLock, false, CancellationToken.None))
-            {
-                return SqliteOperations.TableExists(session.Connection, @"IrtHistory")
-                    ? session.CreateCriteria(typeof(DbIrtHistory)).List<DbIrtHistory>()
-                    : null;
-            }
+            using var connection = OpenReadConnection();
+            return ReadHistories(connection.Connection, new IrtDbSchema(connection.Connection));
         }
 
-        public string ReadDocumentXml()
+        /// <summary>
+        /// The peptides of the database. A peptide without a <see cref="DbIrtPeptide.TimeSource"/>
+        /// column reads as of unknown time source.
+        /// </summary>
+        private static List<DbIrtPeptide> ReadPeptides(SqliteConnection connection, IrtDbSchema schema)
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = new StatelessSessionWithLock(sessionFactory.OpenStatelessSession(), _databaseLock, false, CancellationToken.None))
+            var peptides = new List<DbIrtPeptide>();
+            using var command = SqliteOperations.CreateCommand(connection, schema.SelectPeptides);
+            using var reader = new SqliteRowReader(command);
+            int id = reader.Ordinal(nameof(DbIrtPeptide.Id));
+            int peptideModSeq = reader.Ordinal(nameof(DbIrtPeptide.PeptideModSeq));
+            int irt = reader.Ordinal(nameof(DbIrtPeptide.Irt));
+            int standard = reader.Ordinal(nameof(DbIrtPeptide.Standard));
+            int timeSource = reader.OptionalOrdinal(nameof(DbIrtPeptide.TimeSource));
+            while (reader.Read())
             {
-                if (!SqliteOperations.TableExists(session.Connection, @"DocumentXml"))
-                    return null;
-
-                using (var cmd = session.Connection.CreateCommand())
+                peptides.Add(new DbIrtPeptide
                 {
-                    cmd.CommandText = @"SELECT Xml FROM DocumentXml";
-                    return Convert.ToString(cmd.ExecuteScalar());
-                }
+                    Id = reader.GetInt64(id),
+                    PeptideModSeq = reader.GetString(peptideModSeq),
+                    Irt = reader.GetDouble(irt),
+                    Standard = reader.GetBoolean(standard),
+                    TimeSource = reader.GetNullableInt32(timeSource),
+                });
             }
+            return peptides;
         }
 
-        public IrtRegressionType ReadRegressionType()
+        private static List<DbIrtHistory> ReadHistories(SqliteConnection connection, IrtDbSchema schema)
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = new StatelessSessionWithLock(sessionFactory.OpenStatelessSession(), _databaseLock, false, CancellationToken.None))
+            if (!schema.IsRedundant)
+                return null;
+            var histories = new List<DbIrtHistory>();
+            using var command = SqliteOperations.CreateCommand(connection, schema.SelectHistories);
+            using var reader = new SqliteRowReader(command);
+            int id = reader.Ordinal(nameof(DbIrtHistory.Id));
+            int peptideId = reader.Ordinal(nameof(DbIrtHistory.PeptideId));
+            int irt = reader.Ordinal(nameof(DbIrtHistory.Irt));
+            int saveTime = reader.Ordinal(nameof(DbIrtHistory.SaveTime));
+            while (reader.Read())
             {
-                if (!SqliteOperations.TableExists(session.Connection, @"DocumentXml") ||
-                    !SqliteOperations.ColumnExists(session.Connection, @"DocumentXml", @"RegressionType"))
-                    return null;
-
-                using (var cmd = session.Connection.CreateCommand())
+                histories.Add(new DbIrtHistory
                 {
-                    cmd.CommandText = @"SELECT RegressionType FROM DocumentXml";
-                    return IrtRegressionType.FromName(Convert.ToString(cmd.ExecuteScalar()));
-                }
+                    Id = reader.GetInt64(id),
+                    PeptideId = reader.GetInt64(peptideId),
+                    Irt = reader.GetDouble(irt),
+                    SaveTime = reader.GetString(saveTime),
+                });
             }
+            return histories;
+        }
+
+        private static string ReadDocumentXml(SqliteConnection connection, IrtDbSchema schema)
+        {
+            if (!schema.DocumentXml.HasColumn(IrtDbSchema.COLUMN_XML))
+                return null;
+            using var command = SqliteOperations.CreateCommand(connection, schema.SelectXml);
+            return Convert.ToString(command.ExecuteScalar());
+        }
+
+        private static IrtRegressionType ReadRegressionType(SqliteConnection connection, IrtDbSchema schema)
+        {
+            if (!schema.DocumentXml.HasColumn(IrtDbSchema.COLUMN_REGRESSION_TYPE))
+                return null;
+            using var command = SqliteOperations.CreateCommand(connection, schema.SelectRegressionType);
+            return IrtRegressionType.FromName(Convert.ToString(command.ExecuteScalar()));
         }
 
         #region Property change methods
 
         private IrtDb Load(IProgressMonitor loadMonitor, IProgressStatus status, out IList<DbIrtPeptide> dbPeptides)
         {
-            var rawPeptides = dbPeptides = ReadPeptides();
-            var history = ReadHistories();
+            List<DbIrtPeptide> rawPeptides;
+            List<DbIrtHistory> history;
+            string documentXml;
+            IrtRegressionType regressionType;
+            using (var connection = OpenReadConnection())
+            {
+                var schema = new IrtDbSchema(connection.Connection);
+                rawPeptides = ReadPeptides(connection.Connection, schema);
+                history = ReadHistories(connection.Connection, schema);
+                documentXml = ReadDocumentXml(connection.Connection, schema);
+                regressionType = ReadRegressionType(connection.Connection, schema);
+            }
+            dbPeptides = rawPeptides;
             var result = ChangeProp(ImClone(this), im =>
             {
                 im.LoadPeptides(rawPeptides, history);
                 im.Redundant = history != null;
-                im.DocumentXml = ReadDocumentXml();
-                im.RegressionType = ReadRegressionType();
+                im.DocumentXml = documentXml;
+                im.RegressionType = regressionType;
             });
             // Not really possible to show progress, unless we switch to raw reading
             loadMonitor?.UpdateProgress(status.ChangePercentComplete(100));
@@ -267,18 +309,22 @@ namespace pwiz.Skyline.Model.Irt
 
         public IrtDb UpdatePeptides(ICollection<DbIrtPeptide> newPeptides, IProgressMonitor monitor, ref IProgressStatus status)
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = OpenWriteSession(sessionFactory))
-            using (var transaction = session.BeginTransaction())
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
+                var schema = new IrtDbSchema(connection.Connection);
+                using var delete = SqliteOperations.CreateCommand(connection.Connection, schema.DeletePeptide);
+                using var insert = SqliteOperations.CreateCommand(connection.Connection, schema.InsertPeptide);
+                using var update = SqliteOperations.CreateCommand(connection.Connection, schema.UpdatePeptide);
+
                 var newTargets = newPeptides.Select(pep => pep.ModifiedTarget).ToHashSet();
                 var existingPeps = new Dictionary<Target, DbIrtPeptide>();
-                foreach (var pep in session.CreateCriteria(typeof(DbIrtPeptide)).List<DbIrtPeptide>())
+                foreach (var pep in ReadPeptides(connection.Connection, schema))
                 {
                     // Remove peptides that are no longer in the list
                     if (!newTargets.Contains(pep.ModifiedTarget))
                     {
-                        session.Delete(pep);
+                        DeletePeptide(delete, pep);
                         continue;
                     }
 
@@ -289,7 +335,7 @@ namespace pwiz.Skyline.Model.Irt
                     else if (pep.Standard && !tryGetPep.Standard)
                     {
                         // Delete library peptide if it is also a standard
-                        session.Delete(tryGetPep);
+                        DeletePeptide(delete, tryGetPep);
                         existingPeps[pep.ModifiedTarget] = pep;
                     }
                 }
@@ -313,18 +359,19 @@ namespace pwiz.Skyline.Model.Irt
                         pepExisting.Irt = pep.Irt;
                         pepExisting.Standard = pep.Standard;
                         pepExisting.TimeSource = pep.TimeSource;
-                        session.Update(pepExisting);
+                        SetPeptideParameters(update, pepExisting);
+                        SqliteOperations.SetParameter(update, nameof(DbIrtPeptide.Id), pepExisting.Id.Value);
+                        StaleRowException.ExecuteOnOneRow(update);
                     }
                     else
                     {
-                        // Create a new instance, because not doing this causes a BindingSource leak
-                        var pepDisconnected = new DbIrtPeptide(pep) { Id = null };
-                        pep.Id = (long?)session.Save(pepDisconnected);
+                        SetPeptideParameters(insert, pep);
+                        pep.Id = (long) insert.ExecuteScalar();
                     }
                 }
 
-                if (Redundant)
-                    RemoveUnusedHistories(session);
+                if (schema.IsRedundant)
+                    SqliteOperations.ExecuteNonQuery(connection.Connection, schema.DeleteUnusedHistories);
 
                 transaction.Commit();
             }
@@ -346,17 +393,21 @@ namespace pwiz.Skyline.Model.Irt
                 histories = new TargetMap<double>(histories.Select(h => new KeyValuePair<Target, double>(h.Key, h.Value)));
 
             var newDict = new Dictionary<Target, TargetInfo>(DictLibrary.Count);
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = OpenWriteSession(sessionFactory))
-            using (var transaction = session.BeginTransaction())
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
+                var schema = new IrtDbSchema(connection.Connection);
+                using var insert = SqliteOperations.CreateCommand(connection.Connection, schema.InsertHistory);
                 foreach (var existing in DictLibrary)
                 {
                     var info = existing.Value;
                     if (histories.TryGetValue(existing.Key, out var addHistory))
                     {
                         var histObj = new DbIrtHistory(info.DbId, addHistory, saveTime);
-                        session.Save(histObj);
+                        SqliteOperations.SetParameter(insert, nameof(DbIrtHistory.PeptideId), histObj.PeptideId);
+                        SqliteOperations.SetParameter(insert, nameof(DbIrtHistory.Irt), histObj.Irt);
+                        SqliteOperations.SetParameter(insert, nameof(DbIrtHistory.SaveTime), histObj.SaveTime);
+                        insert.ExecuteNonQuery();
 
                         info = new TargetInfo(info, addHistory);
                     }
@@ -413,19 +464,15 @@ namespace pwiz.Skyline.Model.Irt
         {
             var documentXml = GenerateDocumentXml(StandardPeptides, doc, oldXml);
 
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = OpenWriteSession(sessionFactory))
-            using (var transaction = session.BeginTransaction())
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
-                EnsureDocumentXmlTable(session);
-
-                using (var cmd = session.Connection.CreateCommand())
+                var schema = UpgradeDocumentXml(connection.Connection);
+                using (var command = SqliteOperations.CreateCommand(connection.Connection, schema.UpdateXml))
                 {
-                    cmd.CommandText = @"UPDATE DocumentXml SET Xml = @Xml";
-                    cmd.Parameters.Add(new SqliteParameter(@"@Xml", SqliteValue.Of(documentXml)));
-                    cmd.ExecuteNonQuery();
+                    SqliteOperations.SetParameter(command, IrtDbSchema.COLUMN_XML, documentXml);
+                    command.ExecuteNonQuery();
                 }
-
                 transaction.Commit();
             }
 
@@ -434,19 +481,15 @@ namespace pwiz.Skyline.Model.Irt
 
         public IrtDb SetRegressionType(IrtRegressionType regressionType)
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = OpenWriteSession(sessionFactory))
-            using (var transaction = session.BeginTransaction())
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
-                EnsureDocumentXmlTable(session);
-
-                using (var cmd = session.Connection.CreateCommand())
+                var schema = UpgradeDocumentXml(connection.Connection);
+                using (var command = SqliteOperations.CreateCommand(connection.Connection, schema.UpdateRegressionType))
                 {
-                    cmd.CommandText = "UPDATE DocumentXml SET RegressionType = @RegressionType";
-                    cmd.Parameters.Add(new SqliteParameter(@"@RegressionType", SqliteValue.Of(regressionType.Name)));
-                    cmd.ExecuteNonQuery();
+                    SqliteOperations.SetParameter(command, IrtDbSchema.COLUMN_REGRESSION_TYPE, regressionType.Name);
+                    command.ExecuteNonQuery();
                 }
-
                 transaction.Commit();
             }
 
@@ -458,20 +501,20 @@ namespace pwiz.Skyline.Model.Irt
             if (redundant == Redundant)
                 return this;
 
-            if (redundant)
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
-                // Create the IrtHistory table
-                var config = SessionFactoryFactory.GetConfiguration(_path, typeof(IrtDb), false);
-                using var connection = SqliteOperations.OpenConnection(_path);
-                SessionFactoryFactory.CreateMissingTables(config, connection);
-            }
-            else
-            {
-                using var sessionFactory = GetSessionFactory(_path);
-                using (var session = OpenWriteSession(sessionFactory))
+                var schema = new IrtDbSchema(connection.Connection);
+                if (redundant && !schema.IsRedundant)
                 {
-                    SqliteOperations.DropTable(session.Connection, @"IrtHistory");
+                    foreach (var sql in new IrtDbSchema().CreateHistoryStatements)
+                        SqliteOperations.ExecuteNonQuery(connection.Connection, sql);
                 }
+                else if (!redundant && schema.IsRedundant)
+                {
+                    SqliteOperations.ExecuteNonQuery(connection.Connection, schema.DropHistory);
+                }
+                transaction.Commit();
             }
 
             return ChangeProp(ImClone(this), im => im.Redundant = redundant);
@@ -509,31 +552,23 @@ namespace pwiz.Skyline.Model.Irt
 
         public static IrtDb CreateIrtDb(string path)
         {
-            using (var sessionFactory = SessionFactoryFactory.CreateSessionFactory(path, typeof(IrtDb), true))
+            using (var connection = SqliteOperations.OpenConnection(path, true))
+            using (var transaction = connection.BeginTransaction())
             {
-                using (var session = new SessionWithLock(sessionFactory.OpenSession(), new ReaderWriterLock(), true))
-                using (var transaction = session.BeginTransaction())
+                var schema = new IrtDbSchema();
+                schema.Create(connection);
+                var versionInfo = new DbVersionInfo { SchemaVersion = SCHEMA_VERSION_CURRENT };
+                using (var insert = SqliteOperations.CreateCommand(connection, schema.InsertVersionInfo))
                 {
-                    // Newly created IrtDbs start without IrtHistory table
-                    SqliteOperations.DropTable(session.Connection, @"IrtHistory");
-
-                    session.Save(new DbVersionInfo { SchemaVersion = SCHEMA_VERSION_CURRENT });
-                    transaction.Commit();
+                    SqliteOperations.SetParameter(insert, nameof(DbVersionInfo.SchemaVersion), versionInfo.SchemaVersion);
+                    insert.ExecuteNonQuery();
                 }
+                transaction.Commit();
             }
 
             // Use null monitor to throw on error (just created, so failure is unexpected)
             IProgressStatus status = new ProgressStatus();
             return GetIrtDb(path, null, ref status);
-        }
-
-        /// <summary>
-        /// Maintains a single string globally for each path, in order to keep from
-        /// having two threads accessing the same database at the same time.
-        /// </summary>
-        private static ISessionFactory GetSessionFactory(string path)
-        {
-            return SessionFactoryFactory.CreateSessionFactory(path, typeof(IrtDb), false);
         }
 
         /// <summary>
@@ -763,40 +798,21 @@ namespace pwiz.Skyline.Model.Irt
             return (PeptideDocNode)nodePep.ChangeChildrenChecked(new[] { nodeGroup });
         }
 
-        private static void EnsureDocumentXmlTable(ISession session)
+        /// <summary>
+        /// Gives the database the current <see cref="IrtDbSchema.DocumentXml"/> table, with its
+        /// one row, and returns the schema it then has.
+        /// </summary>
+        private static IrtDbSchema UpgradeDocumentXml(SqliteConnection connection)
         {
-            if (!SqliteOperations.TableExists(session.Connection, @"DocumentXml"))
+            foreach (var sql in new IrtDbSchema(connection).UpgradeDocumentXmlStatements(new IrtDbSchema()))
+                SqliteOperations.ExecuteNonQuery(connection, sql);
+            var schema = new IrtDbSchema(connection);
+            using (var count = SqliteOperations.CreateCommand(connection, schema.CountDocumentXmlRows))
             {
-                using (var cmd = session.Connection.CreateCommand())
-                {
-                    cmd.CommandText = @"CREATE TABLE IF NOT EXISTS DocumentXml (Xml TEXT, RegressionType TEXT)";
-                    cmd.ExecuteNonQuery();
-                }
+                if (Convert.ToInt64(count.ExecuteScalar()) == 0)
+                    SqliteOperations.ExecuteNonQuery(connection, schema.InsertDocumentXmlRow);
             }
-            else if (!SqliteOperations.ColumnExists(session.Connection, @"DocumentXml", @"RegressionType"))
-            {
-                using (var cmd = session.Connection.CreateCommand())
-                {
-                    cmd.CommandText = @"ALTER TABLE DocumentXml ADD COLUMN RegressionType TEXT";
-                    cmd.ExecuteNonQuery();
-                }
-            }
-
-            // create row if it doesn't exist
-            bool rowExists;
-            using (var cmd = session.Connection.CreateCommand())
-            {
-                cmd.CommandText = @"SELECT COUNT(*) FROM DocumentXml";
-                rowExists = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
-            }
-            if (!rowExists)
-            {
-                using (var cmd = session.Connection.CreateCommand())
-                {
-                    cmd.CommandText = @"INSERT INTO DocumentXml (Xml, RegressionType) VALUES (NULL, NULL)";
-                    cmd.ExecuteNonQuery();
-                }
-            }
+            return schema;
         }
 
         public static HashSet<Target> CheckForDuplicates(IEnumerable<DbIrtPeptide> standards, IEnumerable<DbIrtPeptide> library)
@@ -807,29 +823,33 @@ namespace pwiz.Skyline.Model.Irt
 
         public IrtDb RemoveDuplicateLibraryPeptides()
         {
-            using var sessionFactory = GetSessionFactory(_path);
-            using (var session = OpenWriteSession(sessionFactory))
+            using (var connection = OpenWriteConnection())
+            using (var transaction = connection.Connection.BeginTransaction())
             {
-                using (var cmd = session.Connection.CreateCommand())
-                {
-                    cmd.CommandText = @"DELETE FROM IrtLibrary WHERE Standard = 0 and PeptideModSeq IN (SELECT PeptideModSeq FROM IrtLibrary WHERE Standard = 1)";
-                    cmd.ExecuteNonQuery();
-                }
-                RemoveUnusedHistories(session);
+                var schema = new IrtDbSchema(connection.Connection);
+                SqliteOperations.ExecuteNonQuery(connection.Connection, schema.DeleteLibraryPeptidesThatAreStandards);
+                if (schema.IsRedundant)
+                    SqliteOperations.ExecuteNonQuery(connection.Connection, schema.DeleteUnusedHistories);
+                transaction.Commit();
             }
             return ChangeProp(ImClone(this), im => { im.LoadPeptides(ReadPeptides(), ReadHistories()); });
         }
 
-        private static void RemoveUnusedHistories(ISession session)
+        private static void DeletePeptide(SqliteCommand delete, DbIrtPeptide peptide)
         {
-            if (SqliteOperations.TableExists(session.Connection, @"IrtHistory"))
-            {
-                using (var cmd = session.Connection.CreateCommand())
-                {
-                    cmd.CommandText = @"DELETE FROM IrtHistory WHERE PeptideId NOT IN (SELECT Id FROM IrtLibrary WHERE Standard = 0)";
-                    cmd.ExecuteNonQuery();
-                }
-            }
+            SqliteOperations.SetParameter(delete, nameof(DbIrtPeptide.Id), peptide.Id.Value);
+            StaleRowException.ExecuteOnOneRow(delete);
+        }
+
+        /// <summary>
+        /// Sets every column of a peptide; the statement uses those the database has.
+        /// </summary>
+        private static void SetPeptideParameters(SqliteCommand command, DbIrtPeptide peptide)
+        {
+            SqliteOperations.SetParameter(command, nameof(DbIrtPeptide.PeptideModSeq), peptide.PeptideModSeq);
+            SqliteOperations.SetParameter(command, nameof(DbIrtPeptide.Irt), peptide.Irt);
+            SqliteOperations.SetParameter(command, nameof(DbIrtPeptide.Standard), peptide.Standard);
+            SqliteOperations.SetParameter(command, nameof(DbIrtPeptide.TimeSource), peptide.TimeSource);
         }
 
         private class TargetInfo

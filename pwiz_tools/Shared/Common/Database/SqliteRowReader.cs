@@ -50,8 +50,8 @@ namespace pwiz.Common.Database
 
         /// <summary>
         /// The ordinal of <paramref name="column"/> in the result, or -1 when the query does not
-        /// select it because the file lacks it; <see cref="GetString"/> and <see cref="GetDouble"/>
-        /// read -1 as NULL.
+        /// select it because the file lacks it; <see cref="GetString"/>, <see cref="GetDouble"/>
+        /// and <see cref="GetNullableInt32"/> read -1 as NULL.
         /// </summary>
         public int OptionalOrdinal(string column)
         {
@@ -88,6 +88,18 @@ namespace pwiz.Common.Database
         public long GetInt64(int ordinal)
         {
             return _reader.GetInt64(ordinal);
+        }
+
+        /// <summary>The value of an INTEGER column, or null for NULL or a column the query lacks.</summary>
+        public int? GetNullableInt32(int ordinal)
+        {
+            return IsNull(ordinal) ? (int?) null : _reader.GetInt32(ordinal);
+        }
+
+        /// <summary>Whether an INTEGER column is not 0; throws on NULL.</summary>
+        public bool GetBoolean(int ordinal)
+        {
+            return _reader.GetInt64(ordinal) != 0;
         }
 
         public void Dispose()

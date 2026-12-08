@@ -150,7 +150,11 @@ namespace pwiz.Skyline.Model.Optimization
     {
         public const string TABLE = @"OptimizationLibrary";
 
-        public DbOptimization()
+        /// <summary>
+        /// For reading a row. Not public: a public parameterless constructor would let a
+        /// grid bound to a list of these add rows of its own.
+        /// </summary>
+        internal DbOptimization()
         {
             Key = new OptimizationKey();
         }

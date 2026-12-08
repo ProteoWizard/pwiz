@@ -444,7 +444,7 @@ namespace pwiz.SkylineTestFunctional
             RunDlg<MessageDlg>(createIrtError.OkDialog, messageDlg =>
             {
                 Assert.AreEqual(messageDlg.Message, string.Format(Resources.CreateIrtCalculatorDlg_OkDialog_Failed_to_open_the_database_file___0_,
-                                                                  string.Format(Resources.IrtDb_GetIrtDb_The_file__0__could_not_be_opened, textConflict)));
+                                                                  string.Format(Skyline.Model.Irt.IrtResources.IrtDb_GetIrtDb_The_file__0__is_not_a_valid_iRT_database_file, textConflict)));
                 messageDlg.OkDialog();
             });
 
@@ -457,7 +457,7 @@ namespace pwiz.SkylineTestFunctional
             RunDlg<MessageDlg>(createIrtError.OkDialog, messageDlg =>
             {
                 Assert.AreEqual(messageDlg.Message, string.Format(Resources.CreateIrtCalculatorDlg_OkDialog_Failed_to_open_the_database_file___0_,
-                                                                  string.Format(Resources.IrtDb_GetIrtDb_The_file__0__could_not_be_opened, irtFileCorrupted)));
+                                                                  string.Format(Skyline.Model.Irt.IrtResources.IrtDb_GetIrtDb_The_file__0__is_not_a_valid_iRT_database_file, irtFileCorrupted)));
                 messageDlg.OkDialog();
             });
 
