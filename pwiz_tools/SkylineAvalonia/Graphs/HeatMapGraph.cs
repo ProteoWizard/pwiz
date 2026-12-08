@@ -20,11 +20,10 @@
 
 using Avalonia.Threading;
 using Pwiz.Graph;
-using pwiz.Common.DataAnalysis.Clustering;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Clustering;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
+using pwiz.Skyline.Controls.Clustering;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
@@ -229,87 +228,44 @@ internal sealed class HeatMapGraph : GraphView, IDisposable
     }
 
     /// <summary>
-    /// What the heat map draws, as WinForms' ClusterGraphResults, made as its ClusterInput.GetClusterGraphResults
-    /// makes them, without the dendrograms.
+    /// What the heat map draws: SkylineCore's ClusterGraphResults, made by ClusterInput as WinForms' heat map
+    /// makes them (its dendrograms are not drawn here), and the axis titles.
     /// </summary>
     private sealed class HeatMapResults
     {
-        public sealed record Point(int RowIndex, int ColumnIndex, System.Drawing.Color? Color, IdentityPath? IdentityPath, string? ReplicateName);
-
-        private HeatMapResults(IReadOnlyList<string> rowHeaders, IReadOnlyList<string> columnHeaders, string rowTitle,
-                               string columnTitle, IReadOnlyList<Point> points)
+        private HeatMapResults(ClusterGraphResults graphResults, string rowTitle, string columnTitle)
         {
-            RowHeaders = rowHeaders;
-            ColumnHeaders = columnHeaders;
+            RowHeaders = graphResults.RowHeaders.Select(header => header.Caption).ToList();
+            ColumnHeaders = graphResults.ColumnGroups.SelectMany(group => group.Headers.Select(header => header.Caption)).ToList();
             RowTitle = rowTitle;
             ColumnTitle = columnTitle;
-            Points = points;
+            Points = graphResults.Points;
         }
 
         public IReadOnlyList<string> RowHeaders { get; }
         public IReadOnlyList<string> ColumnHeaders { get; }
         public string RowTitle { get; }
         public string ColumnTitle { get; }
-        public IReadOnlyList<Point> Points { get; }
+        public IReadOnlyList<ClusterGraphResults.Point> Points { get; }
 
         public static HeatMapResults? Calculate(CancellationToken cancellationToken, DataSchema dataSchema, ReportResults reportResults)
         {
-            var clusterer = Clusterer.CreateClusterer(cancellationToken, ClusteringSpec.DEFAULT, reportResults);
-            if (clusterer == null)
+            var clusterInput = new ClusterInput(dataSchema, reportResults, ClusteringSpec.DEFAULT, null);
+            var clusterResults = clusterInput.GetClusterResultsTuple(new ProgressHandler(cancellationToken));
+            if (clusterResults == null)
                 return null;
-            var clusteredResults = clusterer.GetClusteredResults(new ProgressHandler(cancellationToken));
+            var clusteredResults = clusterResults.Item2;
             var colorScheme = ReportColorScheme.FromClusteredResults(cancellationToken, clusteredResults);
+            var graphResults = clusterInput.GetClusterGraphResults(cancellationToken, clusteredResults, colorScheme);
+
             var localizer = dataSchema.DataSchemaLocalizer;
-
-            var columnHeaders = new List<string>();
-            var columnSeries = new List<PivotedProperties.Series>();
-            var cellLocators = new List<CellLocator>();
-            string columnTitle = string.Empty;
             var groups = clusteredResults.PivotedProperties.SeriesGroups;
-            foreach (var group in groups)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var groupColumnHeaders = clusteredResults.ClusteredProperties.GetColumnHeaders(group).ToList();
-                var groupHeaders = Enumerable.Range(0, group.PivotKeys.Count)
-                    .Select(i => group.PivotCaptions[i].GetCaption(localizer)).ToList();
-                foreach (var series in group.SeriesList)
-                {
-                    if (clusteredResults.ClusteredProperties.GetColumnRole(series) is not ClusterRole.Transform)
-                        continue;
-                    columnSeries.Add(series);
-                    columnHeaders.AddRange(groupHeaders);
-                    for (int iProperty = 0; iProperty < series.PropertyIndexes.Count; iProperty++)
-                    {
-                        var headers = groupColumnHeaders.Prepend(series).Select(s => s.PropertyDescriptors[iProperty]).ToList();
-                        cellLocators.Add(CellLocator.ForColumn(headers, clusteredResults.ItemProperties));
-                    }
-                }
-                if (groups.Count == 1)
-                    columnTitle = string.Join(" ", groupColumnHeaders.Select(series => series.SeriesCaption.GetCaption(localizer)));
-            }
-
-            var rowHeaders = new List<string>();
-            var points = new List<Point>();
-            for (int iRow = 0; iRow < clusteredResults.RowCount; iRow++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var rowItem = clusteredResults.RowItems[iRow];
-                var parts = clusteredResults.ClusteredProperties.RowHeaders.Select(header => header.GetValue(rowItem)).ToList();
-                rowHeaders.Add(CaptionComponentList.SpaceSeparate(parts).GetCaption(DataSchemaLocalizer.INVARIANT));
-                int iCol = 0;
-                foreach (var series in columnSeries)
-                {
-                    foreach (var color in colorScheme.GetSeriesColors(series, rowItem))
-                    {
-                        var locator = iCol < cellLocators.Count ? cellLocators[iCol] : null;
-                        points.Add(new Point(iRow, iCol, color, locator?.GetSkylineDocNode(rowItem)?.IdentityPath,
-                                             locator?.GetReplicate(rowItem)?.Name));
-                        iCol++;
-                    }
-                }
-            }
+            string columnTitle = groups.Count == 1
+                ? string.Join(" ", clusteredResults.ClusteredProperties.GetColumnHeaders(groups[0])
+                    .Select(series => series.SeriesCaption.GetCaption(localizer)))
+                : string.Empty;
             string rowTitle = string.Join(" ", clusteredResults.ClusteredProperties.RowHeaders.Select(header => header.DisplayName));
-            return new HeatMapResults(rowHeaders, columnHeaders, rowTitle, columnTitle, points);
+            return new HeatMapResults(graphResults, rowTitle, columnTitle);
         }
     }
 }
