@@ -41,6 +41,12 @@ internal sealed class WindowDataSchema : SkylineDataSchema
 
     public override ISkylineDocumentWindow SkylineWindow => _window;
 
+    /// <summary>A click on a target's name in a grid selects the target, as in Skyline.</summary>
+    public override void SelectDocNode(IdentityPath identityPath)
+    {
+        _window.SelectedPath = identityPath;
+    }
+
     private static MemoryDocumentContainer Container(SrmDocument document)
     {
         var container = new MemoryDocumentContainer();

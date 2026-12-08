@@ -70,7 +70,7 @@ internal sealed class MenuClicker
 
     private MenuItem Find(string menuPath)
     {
-        var segments = menuPath.Split(PATH_SEPARATOR).Select(segment => segment.Trim()).ToArray();
+        var segments = menuPath.Split(PATH_SEPARATOR).Select(segment => Normalize(segment.Trim())).ToArray();
         if (segments.Any(segment => segment.Length == 0))
             throw new ArgumentException(@"The menu path " + menuPath + @" has an empty segment. Separate the items with '>'.");
 
@@ -107,7 +107,12 @@ internal sealed class MenuClicker
         if (item.Header is not string header)
             return string.Empty;
         // An underscore marks the access key; a doubled one is a literal underscore
-        var text = header.Replace(@"__", "\0").Replace(@"_", string.Empty).Replace("\0", @"_");
+        return Normalize(header.Replace(@"__", "\0").Replace(@"_", string.Empty).Replace("\0", @"_"));
+    }
+
+    /// <summary>A path's segment, as a user may write it, or an item's text, without a trailing ellipsis.</summary>
+    private static string Normalize(string text)
+    {
         if (text.EndsWith(ELLIPSIS, StringComparison.Ordinal))
             text = text.Substring(0, text.Length - ELLIPSIS.Length);
         else if (text.EndsWith(ELLIPSIS_CHAR, StringComparison.Ordinal))

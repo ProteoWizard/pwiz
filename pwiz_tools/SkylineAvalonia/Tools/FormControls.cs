@@ -24,6 +24,8 @@ using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
+using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Reports.Editor;
 using SkylineTool;
 
 namespace pwiz.SkylineAvalonia.Tools;
@@ -41,10 +43,13 @@ internal sealed class FormControls
     private const string TYPE_TEXT_BOX = @"TextBox";
     private const string TYPE_COMBO_BOX = @"ComboBox";
     private const string TYPE_LIST_BOX = @"ListBox";
+    private const string TYPE_CHECKED_LIST_BOX = @"CheckedListBox";
+    private const string TYPE_GRID = @"Grid";
     private const string TYPE_NUMERIC = @"NumericUpDown";
     private const string TYPE_TAB = @"Tab";
     // A label longer than this is a sentence of the form, not the name of a field
     private const int MAX_LABEL_LENGTH = 60;
+    private static readonly System.Text.RegularExpressions.Regex PATH_REGEX = new(@"^(\w+)\[(\d+)\]$");
 
     private readonly string _formId;
     private readonly List<Entry> _entries;
@@ -74,8 +79,8 @@ internal sealed class FormControls
 
     /// <summary>
     /// The control a user would mean by <paramref name="id"/>: its text or label, ignoring an access key,
-    /// a trailing colon or ellipsis, and case, else its name, else its type when the form has one control of
-    /// that type. Null for the form's only control that <paramref name="accepts"/>.
+    /// a trailing colon or ellipsis, and case, else its name, else its path or its type (see <see cref="TryFind"/>).
+    /// Null for the form's only control that <paramref name="accepts"/>.
     /// </summary>
     public Control Find(string? id, Func<Control, bool> accepts, string what)
     {
@@ -87,18 +92,54 @@ internal sealed class FormControls
             throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
                 @"The form {0} has {1} {2}s. Name the one to use: {3}", _formId, candidates.Count, what, List(candidates)));
         }
-        string wanted = Normalize(id);
-        var match = candidates.FirstOrDefault(entry => entry.Label != null && Normalize(entry.Label) == wanted)
-                    ?? candidates.FirstOrDefault(entry => string.Equals(entry.Control.Name, id, StringComparison.OrdinalIgnoreCase))
-                    ?? candidates.Where(entry => string.Equals(entry.Type, id, StringComparison.OrdinalIgnoreCase))
-                                 .Take(2).ToList() switch { { Count: 1 } single => single[0], _ => null };
-        if (match == null)
-        {
-            throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
-                @"No {0} {1} on the form {2}. Its {0}s are: {3}", what, id, _formId, List(candidates)));
-        }
-        return match.Control;
+        return TryFind(id, accepts) ?? throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
+            @"No {0} {1} on the form {2}. Its {0}s are: {3}", what, id, _formId, List(candidates)));
     }
+
+    /// <summary>
+    /// The control <paramref name="id"/> names, as <see cref="Find"/> finds it, or null when none matches. An
+    /// enabled control wins over a disabled one with the same label. An id with no label of its own may be a
+    /// path as GetControls lists it, as "TextBox[1]": the control's place among the form's controls of that
+    /// type, in reading order, counted from 0. Else it is a type, which names the form's one control of that
+    /// type, or its one enabled one, or the one of that type no label names.
+    /// </summary>
+    public Control? TryFind(string id, Func<Control, bool> accepts)
+    {
+        var candidates = _entries.Where(entry => accepts(entry.Control)).ToList();
+        string wanted = Normalize(id);
+        var match = SingleOrEnabled(candidates.Where(entry => entry.Label != null && Normalize(entry.Label) == wanted).ToList(), true)
+                    ?? candidates.FirstOrDefault(entry => string.Equals(entry.Control.Name, id, StringComparison.OrdinalIgnoreCase))
+                    ?? AtPath(id, accepts);
+        if (match != null)
+            return match.Control;
+        var ofType = candidates.Where(entry => string.Equals(entry.Type, id, StringComparison.OrdinalIgnoreCase)).ToList();
+        return (SingleOrEnabled(ofType, false) ?? SingleOrEnabled(ofType.Where(entry => entry.Label == null).ToList(), false))?.Control;
+    }
+
+    // "Type[n]": the n-th control of that type, as GetControls numbers them
+    private Entry? AtPath(string id, Func<Control, bool> accepts)
+    {
+        var path = PATH_REGEX.Match(id);
+        if (!path.Success)
+            return null;
+        int index = int.Parse(path.Groups[2].Value, CultureInfo.InvariantCulture);
+        var entry = _entries.FirstOrDefault(e => string.Equals(e.Type, path.Groups[1].Value, StringComparison.OrdinalIgnoreCase) && e.Index == index);
+        return entry != null && accepts(entry.Control) ? entry : null;
+    }
+
+    // The one entry, or the one enabled among several; with firstIfAmbiguous, the first when that does not decide
+    private static Entry? SingleOrEnabled(IReadOnlyList<Entry> entries, bool firstIfAmbiguous)
+    {
+        if (entries.Count <= 1)
+            return entries.FirstOrDefault();
+        var enabled = entries.Where(entry => entry.Control.IsEffectivelyEnabled).ToList();
+        if (enabled.Count == 1)
+            return enabled[0];
+        return firstIfAmbiguous ? enabled.FirstOrDefault() ?? entries[0] : null;
+    }
+
+    /// <summary>The labels of the controls <paramref name="accepts"/>, for an error to list.</summary>
+    public string ListOf(Func<Control, bool> accepts) => List(_entries.Where(entry => accepts(entry.Control)));
 
     /// <summary>The form's default button, the one Enter presses, or null.</summary>
     public Button? DefaultButton => _entries.Select(entry => entry.Control).OfType<Button>().FirstOrDefault(button => button.IsDefault);
@@ -106,21 +147,58 @@ internal sealed class FormControls
     /// <summary>The form's cancel button, the one Escape presses, or null.</summary>
     public Button? CancelButton => _entries.Select(entry => entry.Control).OfType<Button>().FirstOrDefault(button => button.IsCancel);
 
-    public static bool IsClickable(Control control) => control is Button or TabItem;
+    public static bool IsClickable(Control control) => control is Button or SplitButton or TabItem;
 
     /// <summary>A button whose click drops down a menu.</summary>
-    public static bool HasMenu(Control control) => control is Button { Flyout: MenuFlyout };
+    public static bool HasMenu(Control control) => control is Button { Flyout: MenuFlyout } or SplitButton { Flyout: MenuFlyout };
 
     public static bool IsValued(Control control) =>
-        control is TextBox or ComboBox or ListBox or NumericUpDown or ToggleButton;
+        control is TextBox or ComboBox or ListBox or NumericUpDown or ToggleButton or ITextValueControl;
 
-    public static bool IsList(Control control) => control is ComboBox or ListBox;
+    public static bool IsList(Control control) => control is ComboBox or ListBox or ITextValueControl;
+
+    /// <summary>A list or tree whose items have check boxes.</summary>
+    public static bool IsCheckList(Control control) => control is CheckedListBox or FieldTree { ShowCheckBoxes: true };
+
+    /// <summary>
+    /// Checks or unchecks one item, as a click on its box does: an item of a checked list by its text, a node of
+    /// a field tree by its path of captions. The other items keep their checks.
+    /// </summary>
+    public static void CheckItem(Control control, string item, bool isChecked)
+    {
+        if (!control.IsEffectivelyEnabled)
+            throw new InvalidOperationException(@"The control " + TextOf(control) + @" is disabled.");
+        switch (control)
+        {
+            case CheckedListBox checkedListBox:
+                var text = checkedListBox.Texts.FirstOrDefault(t => string.Equals(t, item, StringComparison.CurrentCultureIgnoreCase))
+                           ?? throw new ArgumentException(@"No item " + item + @" in the list. The items are: " + string.Join(@", ", checkedListBox.Texts));
+                var checkedTexts = checkedListBox.CheckedTexts.ToHashSet();
+                if (isChecked)
+                    checkedTexts.Add(text);
+                else
+                    checkedTexts.Remove(text);
+                checkedListBox.SetCheckedTexts(checkedTexts);
+                break;
+            case FieldTree fieldTree:
+                fieldTree.CheckNode(item, isChecked);
+                break;
+            default:
+                throw new InvalidOperationException(@"The control " + TextOf(control) + @" has no items to check.");
+        }
+    }
 
     /// <summary>Clicks a button or toggles a check box, as the user's click does.</summary>
     public static void Click(Control control)
     {
         if (!control.IsEffectivelyEnabled)
             throw new InvalidOperationException(@"The control " + TextOf(control) + @" is disabled.");
+        // The button part of a split button, not its drop-down
+        if (control is SplitButton splitButton)
+        {
+            splitButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(SplitButton.ClickEvent));
+            return;
+        }
         var peer = ControlAutomationPeer.CreatePeerForElement(control);
         if (peer.GetProvider<IInvokeProvider>() is { } invoke)
             invoke.Invoke();
@@ -134,15 +212,22 @@ internal sealed class FormControls
             throw new InvalidOperationException(@"The control " + TextOf(control) + @" cannot be clicked.");
     }
 
-    /// <summary>The control's value as text: its text, the selected item, or "True" or "False".</summary>
+    /// <summary>
+    /// The control's value as text: its text, the selected item, the checked items of a checked list one
+    /// per line, or "True" or "False".
+    /// </summary>
     public static string? GetValue(Control control)
     {
         switch (control)
         {
+            case ITextValueControl valueControl:
+                return valueControl.ValueText;
             case TextBox textBox:
                 return textBox.Text;
             case ComboBox comboBox:
                 return comboBox.SelectedItem == null ? null : ItemText(comboBox.SelectedItem);
+            case CheckedListBox checkedListBox:
+                return string.Join(Environment.NewLine, checkedListBox.CheckedTexts);
             case ListBox listBox:
                 return string.Join(Environment.NewLine, (listBox.SelectedItems?.Cast<object>() ?? Enumerable.Empty<object>()).Select(ItemText));
             case NumericUpDown numeric:
@@ -156,7 +241,8 @@ internal sealed class FormControls
 
     /// <summary>
     /// Sets the control's value as typing or choosing does: the text of a text box, the item of a combo box
-    /// or list (one per line for a list that selects several), "true" or "false" for a check box.
+    /// or list (one per line for a list that selects several), the items to check of a checked list, one per
+    /// line, the rest unchecked, "true" or "false" for a check box.
     /// </summary>
     public static void SetValue(Control control, string value)
     {
@@ -164,6 +250,9 @@ internal sealed class FormControls
             throw new InvalidOperationException(@"The control " + TextOf(control) + @" is disabled.");
         switch (control)
         {
+            case ITextValueControl valueControl:
+                valueControl.SetValueText(value);
+                break;
             case TextBox textBox:
                 if (textBox.IsReadOnly)
                     throw new InvalidOperationException(@"The text box is read-only.");
@@ -174,6 +263,13 @@ internal sealed class FormControls
                 if (index < 0)
                     throw new ArgumentException(@"No item " + value + @" to choose. The items are: " + string.Join(@", ", Options(comboBox)));
                 comboBox.SelectedIndex = index;
+                break;
+            case CheckedListBox checkedListBox:
+                var toCheck = value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(line => checkedListBox.Texts.FirstOrDefault(text => string.Equals(text, line, StringComparison.CurrentCultureIgnoreCase))
+                                    ?? throw new ArgumentException(@"No item " + line + @" in the list. The items are: " + string.Join(@", ", checkedListBox.Texts)))
+                    .ToHashSet();
+                checkedListBox.SetCheckedTexts(toCheck);
                 break;
             case ListBox listBox:
                 var selected = listBox.SelectedItems ?? throw new InvalidOperationException(@"The list cannot select items.");
@@ -201,6 +297,8 @@ internal sealed class FormControls
     /// <summary>Every item a combo box or list offers, as its text.</summary>
     public static string[] Options(Control control)
     {
+        if (control is ITextValueControl valueControl)
+            return valueControl.OptionTexts.ToArray();
         var items = control switch
         {
             ComboBox comboBox => comboBox.Items,
@@ -268,8 +366,10 @@ internal sealed class FormControls
             string type = TypeOf(control);
             typeCounts.TryGetValue(type, out int index);
             typeCounts[type] = index + 1;
-            string? label = control is ContentControl ? TextOf(control) : pendingLabel ?? Watermark(control);
-            if (control is not ContentControl)
+            // A button is named by its own text; a field, and a grid, by the label in front of it
+            bool ownText = control is ContentControl and not (EditableGrid or TextGrid or ITextValueControl);
+            string? label = ownText ? TextOf(control) : pendingLabel ?? Watermark(control);
+            if (!ownText)
                 pendingLabel = null;
             entries.Add(new Entry(control, type, string.IsNullOrEmpty(label) ? null : label, index));
         }
@@ -280,11 +380,11 @@ internal sealed class FormControls
     private static bool IsUnselectedTab(ILogical logical) => logical is TabItem { IsSelected: false };
 
     private static bool IsAcceptedControl(ILogical logical) =>
-        logical is Button or TextBox or ComboBox or ListBox or NumericUpDown;
+        logical is not TableView && (logical is Button or SplitButton or TextBox or ComboBox or ListBox or NumericUpDown or EditableGrid or TextGrid or ITextValueControl);
 
-    // Controls whose content is not the form's own: menus, and the items of lists and trees
+    // Controls whose content is not the form's own: menus, the items of lists and trees, and the cells of grids
     private static bool IsOpaque(ILogical logical) =>
-        logical is MenuBase or MenuItem or TreeView or ComboBox or ListBox or NumericUpDown;
+        logical is MenuBase or MenuItem or TreeView or ComboBox or ListBox or NumericUpDown or EditableGrid or TextGrid or ITextValueControl or TableView;
 
     private static string TypeOf(Control control)
     {
@@ -292,10 +392,13 @@ internal sealed class FormControls
         {
             CheckBox => TYPE_CHECK_BOX,
             RadioButton => TYPE_RADIO_BUTTON,
-            Button => TYPE_BUTTON,
+            Button or SplitButton => TYPE_BUTTON,
+            ITextValueControl valueControl => valueControl.ControlType,
             TextBox => TYPE_TEXT_BOX,
             ComboBox => TYPE_COMBO_BOX,
+            CheckedListBox => TYPE_CHECKED_LIST_BOX,
             ListBox => TYPE_LIST_BOX,
+            EditableGrid or TextGrid => TYPE_GRID,
             NumericUpDown => TYPE_NUMERIC,
             TabItem => TYPE_TAB,
             _ => control.GetType().Name,

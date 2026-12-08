@@ -26,6 +26,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Pwiz.Gui.Dialogs;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Documentation;
 using pwiz.Skyline.Model;
@@ -36,11 +37,11 @@ using pwiz.Skyline.Util;
 namespace pwiz.SkylineAvalonia.Reports.Editor;
 
 /// <summary>
-/// Edits a report, as Skyline's ViewEditor (Edit Report): its name, its columns, its filters, and for
+/// Edits a report, as Skyline's ViewEditor (Customize Report): its name, its columns, its filters, and for
 /// the Document Grid's reports whether replicates and isotope labels are pivoted into columns. Every
 /// change can be undone. Closing with OK gives the edited report; Cancel gives null.
 /// </summary>
-internal sealed class ViewEditorWindow : Window
+internal sealed class ViewEditor : Window
 {
     private readonly IViewTransformer? _transformer;
     private readonly ISet<string> _otherNames;
@@ -54,22 +55,20 @@ internal sealed class ViewEditorWindow : Window
     private readonly TextBox _name = new() { MinWidth = 260 };
     private readonly Button _undo = new() { Content = "Undo" };
     private readonly Button _redo = new() { Content = "Redo" };
-    private readonly ToggleButton _hiddenFields = new() { Content = "Show Hidden Fields" };
+    private readonly ToggleButton _hiddenFields = new() { Content = "Show Hidden Columns" };
     private readonly ToggleButton _alphabeticalButton = new() { Content = "Alphabetical" };
     private readonly ComboBox _uiMode = new() { MinWidth = 140 };
-    private readonly TextBox _find = new() { Width = 180, PlaceholderText = "Find column" };
     private readonly TabControl _tabs = new();
     private readonly ColumnsTab _columnsTab;
     private readonly FilterTab _filterTab;
     private readonly TextBox _source = new() { IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono,Consolas,DejaVu Sans Mono,Menlo,monospace"), FontSize = 11 };
     private readonly CheckBox _pivotReplicate = new() { Content = "Pivot Replicate Name" };
     private readonly CheckBox _pivotIsotopeLabel = new() { Content = "Pivot Isotope Label", IsThreeState = true };
-    private readonly TextBlock _error = new() { Foreground = Brushes.DarkRed, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
 
     /// <param name="viewInfo">The report to edit, on the row type its grid shows.</param>
     /// <param name="transformer">How the Document Grid shows replicate columns, or null.</param>
     /// <param name="existingNames">The names of the saved reports, which a new name must not repeat.</param>
-    public ViewEditorWindow(ViewInfo viewInfo, IViewTransformer? transformer, IEnumerable<string> existingNames)
+    public ViewEditor(ViewInfo viewInfo, IViewTransformer? transformer, IEnumerable<string> existingNames)
     {
         _transformer = transformer;
         _originalName = string.IsNullOrEmpty(viewInfo.Name) ? null : viewInfo.Name;
@@ -81,6 +80,7 @@ internal sealed class ViewEditorWindow : Window
         MinWidth = 640;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
 
         _columnsTab = new ColumnsTab(this);
         _filterTab = new FilterTab(this);
@@ -96,18 +96,18 @@ internal sealed class ViewEditorWindow : Window
             if (!_updating && _uiMode.SelectedItem is UiModeChoice choice)
                 ChangeUiMode(choice.Name);
         };
-        var findNext = new Button { Content = "Find Next" };
-        findNext.Click += (_, _) => FindNext();
-        _find.KeyDown += (_, e) =>
+        var find = new Button { Content = "Find Column" };
+        find.Click += (_, _) => ShowFindDialog();
+        KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter)
+            if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
             {
-                FindNext();
+                ShowFindDialog();
                 e.Handled = true;
             }
         };
-        var documentation = new Button { Content = "Documentation" };
-        ToolTip.SetTip(documentation, "Describe every column of this report's rows, in a web browser");
+        var documentation = new Button { Content = "?" };
+        ToolTip.SetTip(documentation, "Show Column Documentation");
         documentation.Click += (_, _) => ShowDocumentation();
         _pivotReplicate.IsCheckedChanged += (_, _) =>
         {
@@ -121,11 +121,11 @@ internal sealed class ViewEditorWindow : Window
         };
 
         var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 8, 8, 4) };
-        nameRow.Children.Add(new TextBlock { Text = "Report name:", VerticalAlignment = VerticalAlignment.Center });
+        nameRow.Children.Add(new TextBlock { Text = "Report Name:", VerticalAlignment = VerticalAlignment.Center });
         nameRow.Children.Add(_name);
 
         var toolbar = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
-        foreach (var control in new Control[] { _undo, _redo, _hiddenFields, _alphabeticalButton, _uiMode, _find, findNext, documentation })
+        foreach (var control in new Control[] { _undo, _redo, find, _alphabeticalButton, _hiddenFields, documentation, _uiMode })
         {
             control.Margin = new Thickness(0, 0, 6, 4);
             toolbar.Children.Add(control);
@@ -136,6 +136,18 @@ internal sealed class ViewEditorWindow : Window
             new TabItem { Header = "Columns", Content = _columnsTab },
             new TabItem { Header = "Filter", Content = _filterTab },
             new TabItem { Header = "Source", Content = new Border { Margin = new Thickness(6), Child = _source } },
+        };
+        // The tree of the tab shown selects the field the tree of the tab left had selected, as in Skyline
+        FieldTree? lastFields = _columnsTab.Fields;
+        _tabs.SelectionChanged += (_, e) =>
+        {
+            // The selection changes of the lists inside the tabs bubble up to here
+            if (!ReferenceEquals(e.Source, _tabs) || _tabs.SelectedIndex > 1)
+                return;
+            var fields = ActiveFields;
+            if (lastFields != null && !ReferenceEquals(lastFields, fields) && lastFields.SelectedNode is { } node)
+                fields.SelectColumn(node.ValueColumn.PropertyPath);
+            lastFields = fields;
         };
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
@@ -150,10 +162,8 @@ internal sealed class ViewEditorWindow : Window
         var pivots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, IsVisible = transformer != null };
         pivots.Children.Add(_pivotReplicate);
         pivots.Children.Add(_pivotIsotopeLabel);
-        DockPanel.SetDock(pivots, PanelDock.Left);
         bottom.Children.Add(buttons);
         bottom.Children.Add(pivots);
-        bottom.Children.Add(_error);
 
         var panel = new DockPanel();
         DockPanel.SetDock(nameRow, PanelDock.Top);
@@ -320,46 +330,63 @@ internal sealed class ViewEditorWindow : Window
 
     private FieldTree ActiveFields => _tabs.SelectedIndex == 1 ? _filterTab.Fields : _columnsTab.Fields;
 
+    /// <summary>As ViewEditor.ShowFindDialog: the Find Column window, opened once and kept beside the editor.</summary>
+    private void ShowFindDialog()
+    {
+        var findColumnDlg = OwnedWindows.OfType<FindColumnDlg>().FirstOrDefault();
+        if (findColumnDlg != null)
+        {
+            findColumnDlg.Activate();
+            return;
+        }
+        new FindColumnDlg(this).Show(this);
+    }
+
     /// <summary>
-    /// Selects the next column, in the order a breadth-first walk of the tree meets them, whose caption
-    /// has the text in it. As FindColumnDlg, the walk stops after a limit, since the columns can go on
-    /// forever.
+    /// Selects the next column, or the one before, in the order a breadth-first walk of the tree meets them,
+    /// whose caption has the text in it, going round past the last. As FindColumnDlg, the walk stops after a
+    /// limit, since the columns can go on forever. False when no column has the text.
     /// </summary>
-    private void FindNext()
+    public bool FindColumn(string text, bool matchCase, bool forward)
     {
         const int MAX_COLUMNS_TO_SEARCH = 100000;
-        var text = _find.Text?.Trim();
         var fields = ActiveFields;
         if (string.IsNullOrEmpty(text) || fields.RootColumn == null)
-            return;
+            return false;
         if (_tabs.SelectedIndex > 1)
             _tabs.SelectedIndex = 0;
+        var comparison = matchCase ? StringComparison.CurrentCulture : StringComparison.CurrentCultureIgnoreCase;
         var selected = fields.SelectedNode?.TreeColumn.PropertyPath;
-        bool pastSelected = selected == null;
-        PropertyPath? first = null;
+        var matches = new List<PropertyPath>();
+        int selectedIndex = -1;
         var queue = new Queue<ColumnDescriptor>(fields.ListChildren(fields.RootColumn));
         for (int count = 0; queue.Count > 0 && count < MAX_COLUMNS_TO_SEARCH; count++)
         {
             var column = queue.Dequeue();
-            bool isSelected = Equals(column.PropertyPath, selected);
-            if (column.GetColumnCaption(ColumnCaptionType.localized).Contains(text, StringComparison.CurrentCultureIgnoreCase) && !isSelected)
-            {
-                if (pastSelected)
-                {
-                    fields.SelectColumn(column.PropertyPath);
-                    _error.Text = string.Empty;
-                    return;
-                }
-                first ??= column.PropertyPath;
-            }
-            pastSelected |= isSelected;
+            if (Equals(column.PropertyPath, selected))
+                selectedIndex = matches.Count;
+            if (column.GetColumnCaption(ColumnCaptionType.localized).Contains(text, comparison))
+                matches.Add(column.PropertyPath);
+            // Searching forward needs only the first match past the selected column
+            if (forward && (selected == null ? matches.Count > 0 : selectedIndex >= 0 && matches.Count > selectedIndex + 1))
+                break;
             foreach (var child in fields.ListChildren(column))
                 queue.Enqueue(child);
         }
-        // Past the last match, go round to the first.
-        if (first != null)
-            fields.SelectColumn(first);
-        _error.Text = first == null ? "No column has \"" + text + "\" in its name." : string.Empty;
+        if (matches.Count == 0)
+            return false;
+        bool selectedMatches = selectedIndex >= 0 && selectedIndex < matches.Count && Equals(matches[selectedIndex], selected);
+        int index;
+        if (forward)
+            index = selectedIndex < 0 ? 0 : selectedMatches ? selectedIndex + 1 : selectedIndex;
+        else
+            index = selectedIndex < 0 ? matches.Count - 1 : selectedIndex - 1;
+        if (index >= matches.Count)
+            index = 0;
+        if (index < 0)
+            index = matches.Count - 1;
+        fields.SelectColumn(matches[index]);
+        return true;
     }
 
     private void ShowDocumentation()
@@ -374,16 +401,20 @@ internal sealed class ViewEditorWindow : Window
     {
         var name = _name.Text?.Trim() ?? string.Empty;
         if (name.Length == 0)
-            _error.Text = "Report name cannot be blank.";
+            ShowError("Report name cannot be blank.");
         else if (_otherNames.Contains(name))
-            _error.Text = "There is already a report named '" + name + "'.";
+            ShowError("There is already a report named '" + name + "'.");
         else
         {
             Settings.Default.AlphabeticalReportEditor = Alphabetical;
             Close(ViewInfo.GetViewSpec().SetName(name));
-            return;
         }
+    }
+
+    private void ShowError(string message)
+    {
         _name.Focus();
+        _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
     }
 
     private sealed record UiModeChoice(string Name, string Label)

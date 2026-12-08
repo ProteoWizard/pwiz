@@ -733,38 +733,6 @@ namespace pwiz.SkylineTestTutorial
         }
     }
 
-    public class TestTimeProvider : AuditLogEntry.ITimeProvider, IDisposable
-    {
-        private readonly AuditLogEntry.ITimeProvider _previousProvider;
-        private readonly DateTime _startTime;
-        private TimeSpan _elapsedTime = TimeSpan.Zero;
-        private Random _random = new Random(1); // A consistent random series
-
-        public TestTimeProvider(DateTime? startTime = null)
-        {
-            _previousProvider = AuditLogEntry.TimeProvider;
-            // Start with a consistent local time of 2025-1-1 at 9:35 AM
-            var localTime = startTime ?? new DateTime(2025, 1, 1, 9, 35, 0, DateTimeKind.Local);
-            // The audit logging system expects a UTC time.
-            _startTime = localTime.ToUniversalTime();
-            AuditLogEntry.TimeProvider = this;
-        }
-
-        public DateTime Now
-        {
-            get
-            {
-                _elapsedTime += TimeSpan.FromSeconds(_random.Next(2, 10));  // Random time from 2 to 10 seconds
-                return _startTime.Add(_elapsedTime);
-            }
-        }
-
-        public void Dispose()
-        {
-            AuditLogEntry.TimeProvider = _previousProvider;
-        }
-    }
-
     public class TestVersionProvider : AuditLogEntry.IVersionProvider, IDisposable
     {
         private readonly AuditLogEntry.IVersionProvider _previousProvider;

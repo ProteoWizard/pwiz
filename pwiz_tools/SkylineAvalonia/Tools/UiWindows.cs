@@ -26,6 +26,7 @@ using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports;
 using SkylineTool;
 
@@ -130,6 +131,11 @@ internal sealed class UiWindows
                 WaitForUiIdle();
                 if (!OnUiThread(() => window.IsVisible))
                     break;
+                // A dialog that stays open to show a window, as one does to say what is wrong with its
+                // values, leaves that window for the caller to answer
+                var opened = OnUiThread(() => ResultAfter(before));
+                if (!opened.Completed)
+                    return opened;
                 if (stopwatch.ElapsedMilliseconds > DISMISS_TIMEOUT_MILLIS)
                 {
                     return new ActionResult
@@ -214,11 +220,31 @@ internal sealed class UiWindows
     // UI thread only
     private ReportGridView FindReportGrid(string formId)
     {
-        var form = FindFormControl(formId);
-        return form as ReportGridView
-               ?? form.GetLogicalDescendants().OfType<ReportGridView>().FirstOrDefault()
+        return TryFindReportGrid(formId)
                ?? throw new ArgumentException(LlmInstruction.SpaceSeparate(@"The form", formId,
                    @"has no grid. Open one from View > Live Reports, such as the Document Grid."));
+    }
+
+    // UI thread only
+    private ReportGridView? TryFindReportGrid(string formId)
+    {
+        var form = FindFormControl(formId);
+        return form as ReportGridView ?? form.GetLogicalDescendants().OfType<ReportGridView>().FirstOrDefault();
+    }
+
+    /// <summary>The grid a user types into in a dialog, as the List Designer's, or null when the form has none.</summary>
+    // UI thread only
+    private EditableGrid? FindEditableGrid(string formId)
+    {
+        var form = FindFormControl(formId);
+        return form as EditableGrid ?? form.GetLogicalDescendants().OfType<EditableGrid>().FirstOrDefault();
+    }
+
+    /// <summary>The read-only grid of a dialog that has no grid to type into, as the Rule Editor's preview, or null.</summary>
+    // UI thread only
+    private TextGrid? FindTextGrid(string formId)
+    {
+        return FindFormControl(formId).GetLogicalDescendants().OfType<TextGrid>().FirstOrDefault();
     }
 
     /// <summary>A window or panel, found by its form id each time it is acted on.</summary>
@@ -268,14 +294,25 @@ internal sealed class UiWindows
             return _windows.OnUiThread(() => FormControls.Options(_windows.Controls(FormId).Find(controlId, FormControls.IsList, @"list")));
         }
 
+        public ActionResult CheckItem(string controlId, string item, bool isChecked)
+        {
+            return _windows.Gesture(() => FormControls.CheckItem(
+                _windows.Controls(FormId).Find(controlId, FormControls.IsCheckList, @"list with check boxes"), item, isChecked));
+        }
+
         /// <summary>
-        /// Clicks an item of a graph's right-click menu, the only menu a graph has, so the control may be
-        /// empty or name the graph; or of a form's drop-down menu, which the control names, or may leave out
-        /// when the form has one. A graph's menu is built as a right-click builds it, a drop-down is opened as
-        /// its button opens it, and the click is posted.
+        /// Clicks an item of a menu, opened as a user opens it, and posts the click:
+        /// a graph's right-click menu, the only menu a graph has, so the control may be empty or name the graph;
+        /// a form's drop-down menu, which the control names, as "Reports", or may leave out when the form has
+        /// one, or, when the control is empty, the path's first item names, as "Reports > Peptides";
+        /// a live report's column menu, the one a click on the column's header shows, which the control names
+        /// by the column's caption, as ClickMenuItem("Peptide", "Sort Ascending").
         /// </summary>
         public ActionResult ClickMenuItem(string control, string menuPath)
         {
+            // A column's menu is there once the report shows its columns, as a user sees them
+            if (!string.IsNullOrEmpty(control) && _windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) != null)
+                _windows.WaitForReport(FormId);
             return _windows.Gesture(() =>
             {
                 if (new OpenForms(_windows._mainWindow).FindGraph(FormId) is { } graph)
@@ -283,36 +320,91 @@ internal sealed class UiWindows
                     new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
                     return;
                 }
-                var button = (Button)_windows.Controls(FormId).Find(control, FormControls.HasMenu, @"drop-down menu");
-                var flyout = (MenuFlyout)button.Flyout!;
-                flyout.ShowAt(button);
-                new MenuClicker(flyout, @"the drop-down menu").Click(menuPath, flyout.Hide);
+                var controls = _windows.Controls(FormId);
+                var reportGrid = _windows.TryFindReportGrid(FormId);
+                Control? dropDown = null;
+                if (!string.IsNullOrEmpty(control))
+                {
+                    dropDown = controls.TryFind(control, FormControls.HasMenu);
+                }
+                else
+                {
+                    int separator = menuPath.IndexOf('>');
+                    if (separator > 0 && controls.TryFind(menuPath.Substring(0, separator).Trim(), FormControls.HasMenu) is { } named)
+                    {
+                        dropDown = named;
+                        menuPath = menuPath.Substring(separator + 1);
+                    }
+                    else if (reportGrid == null)
+                    {
+                        dropDown = controls.Find(control, FormControls.HasMenu, @"drop-down menu");
+                    }
+                }
+                if (dropDown != null)
+                {
+                    var flyout = (MenuFlyout)(dropDown is Button button ? button.Flyout : ((SplitButton)dropDown).Flyout)!;
+                    flyout.ShowAt(dropDown);
+                    new MenuClicker(flyout, @"the drop-down menu").Click(menuPath, flyout.Hide);
+                    return;
+                }
+                if (reportGrid != null && !string.IsNullOrEmpty(control) && reportGrid.ColumnMenu(control) is { } columnMenu)
+                {
+                    new MenuClicker(columnMenu, @"the menu of the column " + control).Click(menuPath);
+                    return;
+                }
+                throw new ArgumentException(LlmInstruction.SpaceSeparate(@"No drop-down menu or column", control, @"on the form", FormId + @".",
+                    @"Its drop-down menus are:", controls.ListOf(FormControls.HasMenu) + @".",
+                    reportGrid == null ? string.Empty : @"Its grid's columns are: " + string.Join(@", ", reportGrid.ColumnCaptions) + @"."));
             });
         }
 
-        // A live report window has one grid, so the grid's name may be left out, and is not checked.
+        // A dialog with a grid to type into has one grid, so the grid's name may be left out, and is not
+        // checked. A dialog with a grid to type into and a preview, as the Rule Set Editor, reads the grid
+        // typed into; one with only a preview, as the Rule Editor, reads the preview. A live report reads its
+        // grid of rows, or, named "replicatePivotDataGridView", the grid of the replicates' own columns it
+        // shows when replicates are pivoted.
 
         public string GetGridText(string gridId)
         {
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null)
+            {
+                if (_windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
+                    return _windows.OnUiThread(editableGrid.GetText);
+                if (_windows.OnUiThread(() => _windows.FindTextGrid(FormId)) is { } textGrid)
+                    return _windows.OnUiThread(textGrid.GetText);
+            }
             var grid = _windows.WaitForReport(FormId);
             return _windows.OnUiThread(() => grid.Message is { } message
                 ? throw new InvalidOperationException(@"The grid shows no rows. It says: " + message)
-                : grid.GetText());
+                : grid.GetText(gridId));
         }
 
+        /// <summary>
+        /// Makes a cell current, as a user's click on it does. In a live report the click follows the
+        /// cell's link, as a target's name selects that target, and a replicate's selects the replicate.
+        /// </summary>
         public ActionResult SetCurrentCellAddress(string gridId, int column, int row)
         {
-            var grid = _windows.WaitForReport(FormId);
-            _windows.OnUiThread(() =>
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
+                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
             {
-                grid.SetCurrentCell(column, row);
-                return true;
-            });
-            return new ActionResult { Completed = true };
+                return _windows.Gesture(() => editableGrid.SetCurrentCell(column, row));
+            }
+            var grid = _windows.WaitForReport(FormId);
+            return _windows.Gesture(() => grid.SetCurrentCell(gridId, column, row));
         }
 
         public ActionResult SetGridText(string gridId, string text)
         {
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
+                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
+            {
+                int pasted = 0;
+                var result = _windows.Gesture(() => pasted = editableGrid.Paste(text));
+                return result.Completed
+                    ? new ActionResult { Completed = true, Message = string.Format(CultureInfo.InvariantCulture, @"Set {0} cells.", pasted) }
+                    : result;
+            }
             var grid = _windows.WaitForReport(FormId);
             int cellCount = _windows.OnUiThread(() => grid.Paste(text));
             return new ActionResult
@@ -336,8 +428,23 @@ internal sealed class UiWindows
                     @"click_form_button or dismiss_with_button."))));
         }
 
+        /// <summary>
+        /// Closes a dialog as its Cancel button does, or, for a panel of the main window that can be closed,
+        /// as a graph, closes the panel as the close button on its tab does.
+        /// </summary>
         public ActionResult DismissWithCancelButton()
         {
+            if (_windows.OnUiThread(() => new OpenForms(_windows._mainWindow).FindDockable(FormId)) is { } dockable)
+            {
+                return _windows.Gesture(() =>
+                {
+                    if (!_windows._mainWindow.ClosePanel(dockable))
+                    {
+                        throw new InvalidOperationException(LlmInstruction.SpaceSeparate(@"The panel", FormId,
+                            @"cannot be closed."));
+                    }
+                });
+            }
             return _windows.Dismiss(FormId, controls =>
             {
                 if (controls.CancelButton is { } cancel)

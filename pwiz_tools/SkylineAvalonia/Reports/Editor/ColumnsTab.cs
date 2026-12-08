@@ -35,7 +35,7 @@ namespace pwiz.SkylineAvalonia.Reports.Editor;
 /// </summary>
 internal sealed class ColumnsTab : UserControl
 {
-    private readonly ViewEditorWindow _editor;
+    private readonly ViewEditor _editor;
     private readonly FieldTree _fields = new(true);
     private readonly ListBox _columns = new() { SelectionMode = SelectionMode.Multiple };
     private readonly Button _up = new() { Content = "Up", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -44,7 +44,7 @@ internal sealed class ColumnsTab : UserControl
     private readonly TextBox _caption = new() { PlaceholderText = "Caption" };
     private bool _updating;
 
-    public ColumnsTab(ViewEditorWindow editor)
+    public ColumnsTab(ViewEditor editor)
     {
         _editor = editor;
         _fields.NodeChecked += (node, isChecked) =>
@@ -63,14 +63,12 @@ internal sealed class ColumnsTab : UserControl
         });
         _columns.SelectionChanged += (_, _) =>
         {
-            if (!_updating)
-                UpdateButtons();
-        };
-        // Double-clicking a column shows it in the tree.
-        _columns.DoubleTapped += (_, _) =>
-        {
-            if (_columns.SelectedItem is ColumnItem item)
-                _fields.SelectColumn(item.Column.PropertyPath);
+            if (_updating)
+                return;
+            // Selecting one column shows it in the tree, as in Skyline
+            if (_columns.SelectedItems?.Count == 1 && _columns.SelectedItem is ColumnItem selected)
+                _fields.SelectColumn(selected.Column.PropertyPath);
+            UpdateButtons();
         };
         _up.Click += (_, _) => MoveColumns(true);
         _down.Click += (_, _) => MoveColumns(false);
@@ -85,19 +83,22 @@ internal sealed class ColumnsTab : UserControl
             }
         };
 
+
         var buttons = new StackPanel { Spacing = 4, Width = 80, Margin = new Thickness(6, 0), VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(_up);
         buttons.Children.Add(_down);
         buttons.Children.Add(_remove);
 
-        var right = new DockPanel();
+        // The list after its label, so the label names it, and the caption box after the list
+        var right = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
         var columnsLabel = new TextBlock { Text = "Columns:", Margin = new Thickness(0, 0, 0, 4) };
-        DockPanel.SetDock(columnsLabel, PanelDock.Top);
-        DockPanel.SetDock(_caption, PanelDock.Bottom);
+        var columnsBorder = new Border { BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), Child = _columns };
+        Grid.SetRow(columnsBorder, 1);
+        Grid.SetRow(_caption, 2);
         _caption.Margin = new Thickness(0, 4, 0, 0);
         right.Children.Add(columnsLabel);
+        right.Children.Add(columnsBorder);
         right.Children.Add(_caption);
-        right.Children.Add(new Border { BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), Child = _columns });
 
         var left = new DockPanel();
         var fieldsLabel = new TextBlock { Text = "Available fields:", Margin = new Thickness(0, 0, 0, 4) };
@@ -170,7 +171,8 @@ internal sealed class ColumnsTab : UserControl
         var selection = SelectedIndexes();
         int index = selection.Count == 0 ? columns.Count : selection.Min();
         columns.Insert(index, new ColumnSpec(propertyPath));
-        SetColumnSpecs(columns, new[] { index });
+        // As ChooseColumnsTab, the selected columns stay selected, so columns added one after another keep their order
+        SetColumnSpecs(columns, selection.Select(i => i + 1).ToList());
     }
 
     public void RemoveColumn(PropertyPath propertyPath)
@@ -266,5 +268,7 @@ internal sealed class ColumnsTab : UserControl
         public string Text { get; }
         public bool HasCaption { get; }
         public string? DefaultCaption { get; }
+
+        public override string ToString() => Text;
     }
 }

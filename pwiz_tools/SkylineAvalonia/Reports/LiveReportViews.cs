@@ -16,12 +16,16 @@
  * limitations under the License.
  */
 
+using Avalonia.Controls;
+using Pwiz.Gui.Dialogs;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.AuditLog.Databinding;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Collections;
 using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Results;
@@ -148,12 +152,82 @@ internal sealed class ResultsGridView : LiveReportView
     }
 }
 
-/// <summary>View > Live Reports > Audit Log: the document's audit log, with AuditLogForm's three views.</summary>
+/// <summary>
+/// View > Live Reports > Audit Log: the document's audit log, with AuditLogForm's three views, and its
+/// Enable audit logging check box, which turns the log on and off as a change of the document.
+/// </summary>
 internal sealed class AuditLogView : LiveReportView
 {
+    private readonly CheckBox _enableAuditLogging = new() { Content = "Enable audit logging", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+    private SkylineDataSchema? _dataSchema;
+    private bool _showingAuditLogging;
+
+    public AuditLogView()
+    {
+        _enableAuditLogging.IsCheckedChanged += (_, _) =>
+        {
+            if (_showingAuditLogging)
+                return;
+            // As AuditLogForm's, whose check box does not check itself: it shows the document's setting
+            bool enable = _enableAuditLogging.IsChecked == true;
+            ShowAuditLogging(!enable);
+            EnableAuditLogging(enable);
+        };
+        AddToolbarItem(_enableAuditLogging);
+    }
+
+    /// <summary>
+    /// As AuditLogForm.EnableAuditLogging: turning the log off asks first when there is a log to lose, and
+    /// turning it on gives the document a new GUID.
+    /// </summary>
+    public void EnableAuditLogging(bool enable)
+    {
+        var dataSchema = _dataSchema;
+        if (dataSchema == null)
+            return;
+        if (!enable && !dataSchema.Document.AuditLog.AuditLogEntries.IsRoot && OwnerWindow is { } owner)
+        {
+            MessageDialog.ShowAsync(owner,
+                "This will clear the audit log and delete it permanently once the document gets saved. Do you want to proceed?",
+                MainWindow.AppName, MessageButtons.YesNo).ContinueWith(task =>
+            {
+                if (task.Result == MessageResult.Yes)
+                    ChangeAuditLogging(dataSchema, false);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+            return;
+        }
+        ChangeAuditLogging(dataSchema, enable);
+    }
+
+    private static void ChangeAuditLogging(SkylineDataSchema dataSchema, bool enable)
+    {
+        dataSchema.SkylineWindow.ModifyDocument(enable ? "Enable audit logging" : "Disable audit logging", doc =>
+        {
+            var dataSettings = doc.Settings.DataSettings.ChangeAuditLogging(enable);
+            if (enable)
+                dataSettings = dataSettings.ChangeDocumentGuid();
+            return doc.ChangeSettings(doc.Settings.ChangeDataSettings(dataSettings));
+        }, AuditLogEntry.SettingsLogFunction);
+    }
+
+    private void ShowAuditLogging(bool enabled)
+    {
+        _showingAuditLogging = true;
+        try
+        {
+            _enableAuditLogging.IsChecked = enabled;
+        }
+        finally
+        {
+            _showingAuditLogging = false;
+        }
+    }
+
     protected override void Offer(LiveReportState state)
     {
         var ds = state.DataSchema;
+        _dataSchema = ds;
+        ShowAuditLogging(ds.Document.Settings.DataSettings.AuditLogging);
         var rows = new StaticRowSource(ds.Document.AuditLog.AuditLogEntries.Enumerate()
                                          .Select((entry, i) => new AuditLogRow(ds, entry, i + 1)).ToList());
         var reports = new List<ReportChoice>
@@ -165,7 +239,7 @@ internal sealed class AuditLogView : LiveReportView
         reports.AddRange(ReportViews.Saved(ds, typeof(AuditLogRow), rows));
         SetReports(reports, "All Info");
         if (ds.Document.AuditLog.AuditLogEntries.Count == 0)
-            ShowMessage("This document has no audit log. Skyline keeps one when it is turned on in Settings > Document Settings.");
+            ShowMessage("This document has no audit log. Skyline keeps one when Enable audit logging is checked.");
     }
 
     /// <summary>As AuditLogForm.CreateAuditLogViewInfo.</summary>
@@ -187,6 +261,23 @@ internal sealed class ListGridView : LiveReportView
     public ListGridView(string listName)
     {
         _listName = listName;
+    }
+
+    protected override bool CanAddRows => true;
+
+    protected override RowItem NewRow() => new(ListItem.NewRecord(ListItemTypes.INSTANCE.GetListItemType(_listName)));
+
+    /// <summary>As ListViewContext.CommitAddNew: a new row with any value becomes an item of the list.</summary>
+    protected override void CommitNewRow(SkylineDataSchema dataSchema, RowItem rowItem)
+    {
+        var values = ((ListItem.NewRecordData)((ListItem)rowItem.Value).GetRecord()).UncommittedValues;
+        if (values.Count == 0)
+            return;
+        dataSchema.ModifyDocument(EditDescription.Message(ListRef.PROTOTYPE.ChangeName(_listName), @"Add new item to list " + _listName), doc =>
+        {
+            var listData = doc.Settings.DataSettings.FindList(_listName).AddRow(values, out _);
+            return doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.ReplaceList(listData)));
+        });
     }
 
     protected override void Offer(LiveReportState state)
@@ -219,7 +310,25 @@ internal sealed class GroupComparisonView : LiveReportView
     public GroupComparisonView(string name)
     {
         _name = name;
+        DataGridTitle = new DataGridId(DataGridType.GROUP_COMPARISON, name).ToString();
+        // FoldChangeGrid's tool strip button, which shows the FoldChangeBarGraph
+        var showGraph = new Button { Content = "Bar Graph", Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+        showGraph.Click += (_, _) => ShowGraph();
+        AddToolbarItem(showGraph);
     }
+
+    /// <summary>The name of the group comparison the grid shows.</summary>
+    public string GroupComparisonName => _name;
+
+    /// <summary>Raised by Bar Graph, for the window to show the bar graph of the grid's rows.</summary>
+    public event Action<GroupComparisonView>? ShowGraphRequested;
+
+    /// <summary>As FoldChangeGrid.ShowGraph: shows the bar graph of the fold changes the grid shows.</summary>
+    public void ShowGraph() => ShowGraphRequested?.Invoke(this);
+
+    /// <summary>The fold changes in the order the grid shows them, as FoldChangeForm.GetFoldChangeRows.</summary>
+    public IReadOnlyList<FoldChangeRow> FoldChangeRows =>
+        RowValues.OfType<AbstractFoldChangeRow>().SelectMany(row => row.GetFoldChangeRows()).ToList();
 
     protected override void Offer(LiveReportState state)
     {

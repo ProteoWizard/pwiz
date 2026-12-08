@@ -20,30 +20,45 @@
 
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using pwiz.Common.DataBinding;
+using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia.Reports.Editor;
 
 /// <summary>
-/// The Filter tab of the report editor, as the WinForms FilterTab: a filter is added for the column
-/// chosen in the tree (Add, or a double-click), starting as "has any value". Each filter's operation
-/// is chosen from those its column's type allows, and its operand is read as the column's type reads
-/// it. A filter Skyline cannot apply is shown in red, with the reason as its tooltip.
+/// The Filter tab of the report editor, as the WinForms FilterTab: Add adds a filter for the column chosen
+/// in the tree (as does a double-click), starting as "has any value", and Delete deletes the filter of the
+/// grid's current row. The grid has a row for each filter: its column, its operation, chosen from those its
+/// column's type allows, and its operand, read as the column's type reads it.
 /// </summary>
 internal sealed class FilterTab : UserControl
 {
-    private static readonly IBrush ERROR_BRUSH = new SolidColorBrush(Color.FromRgb(0xFF, 0xD0, 0xD0));
-    private readonly ViewEditorWindow _editor;
+    private const int COLUMN_OPERATION = 1;
+    private const int COLUMN_OPERAND = 2;
+    private readonly ViewEditor _editor;
     private readonly FieldTree _fields = new(false);
-    private readonly Button _add = new() { Content = "Add >", IsEnabled = false, Width = 80 };
-    private readonly Grid _filters = new() { ColumnDefinitions = new ColumnDefinitions("2*,1.5*,2*,Auto") };
+    private readonly Button _add = new() { Content = "Add >>", IsEnabled = false, Width = 80 };
+    private readonly Button _delete = new() { Content = "Delete", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly EditableGrid _filters;
+    private IReadOnlyList<FilterInfo> _filterInfos = Array.Empty<FilterInfo>();
+    private bool _showing;
 
-    public FilterTab(ViewEditorWindow editor)
+    public FilterTab(ViewEditor editor)
     {
         _editor = editor;
+        _filters = new EditableGrid(new[]
+        {
+            new EditableGridColumn("Column", "2*", IsReadOnly: true),
+            new EditableGridColumn("Operation", "1.5*", RowChoices: row => Operations(row).Select(op => op.DisplayName).ToList()),
+            new EditableGridColumn("Value", "2*"),
+        }, false);
+        _filters.CellsChanged += (_, _) =>
+        {
+            if (!_showing)
+                ApplyCells();
+        };
         _fields.SelectedNodeChanged += (_, _) => _add.IsEnabled = _fields.SelectedNode != null;
         _fields.NodeDoubleTapped += (_, node) => AddFilter(node.ValueColumn);
         _fields.ShowHiddenFieldsRequested += (_, _) => _editor.ShowHiddenFields = true;
@@ -52,6 +67,7 @@ internal sealed class FilterTab : UserControl
             if (_fields.SelectedNode is { } node)
                 AddFilter(node.ValueColumn);
         };
+        _delete.Click += (_, _) => DeleteFilter(_filters.CurrentCell.Row);
 
         var left = new DockPanel();
         var fieldsLabel = new TextBlock { Text = "Available fields:", Margin = new Thickness(0, 0, 0, 4) };
@@ -62,12 +78,11 @@ internal sealed class FilterTab : UserControl
         var right = new DockPanel();
         var filtersLabel = new TextBlock { Text = "Filters:", Margin = new Thickness(0, 0, 0, 4) };
         DockPanel.SetDock(filtersLabel, PanelDock.Top);
+        _delete.Margin = new Thickness(0, 4, 0, 0);
+        DockPanel.SetDock(_delete, PanelDock.Bottom);
         right.Children.Add(filtersLabel);
-        right.Children.Add(new Border
-        {
-            BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1),
-            Child = new ScrollViewer { Content = _filters, Padding = new Thickness(2) },
-        });
+        right.Children.Add(_delete);
+        right.Children.Add(_filters);
 
         _add.Margin = new Thickness(6, 0);
         _add.VerticalAlignment = VerticalAlignment.Center;
@@ -89,94 +104,59 @@ internal sealed class FilterTab : UserControl
         _fields.Alphabetical = _editor.Alphabetical;
         _fields.RootColumn = viewInfo.ParentColumn;
         _fields.SublistId = viewInfo.SublistId;
-        _filters.Children.Clear();
-        _filters.RowDefinitions.Clear();
-        AddHeader("Column", 0);
-        AddHeader("Operation", 1);
-        AddHeader("Value", 2);
-        _filters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        for (int i = 0; i < viewInfo.Filters.Count; i++)
+        _filterInfos = viewInfo.Filters.ToList();
+        var rows = _filterInfos.Select(RowValues).ToList();
+        _delete.IsEnabled = rows.Count > 0;
+        // The cells a user is typing in are left alone when they already say what the filters are
+        if (rows.Count == _filters.Rows.Count && rows.Zip(_filters.Rows).All(pair => pair.First.SequenceEqual(pair.Second)))
+            return;
+        _showing = true;
+        try
         {
-            _filters.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            AddFilterRow(viewInfo.Filters[i], i, i + 1);
+            _filters.SetRows(rows);
+        }
+        finally
+        {
+            _showing = false;
         }
     }
 
-    private void AddHeader(string text, int column)
-    {
-        var header = new TextBlock { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 2) };
-        Grid.SetColumn(header, column);
-        _filters.Children.Add(header);
-    }
-
-    private void AddFilterRow(FilterInfo filterInfo, int index, int row)
+    private static IReadOnlyList<string> RowValues(FilterInfo filterInfo)
     {
         var columnDescriptor = filterInfo.ColumnDescriptor;
         var predicate = filterInfo.FilterSpec.Predicate;
-        var columnText = new TextBlock
+        return new[]
         {
-            Text = columnDescriptor == null ? filterInfo.FilterSpec.Column : columnDescriptor.GetColumnCaption(ColumnCaptionType.localized),
-            TextDecorations = columnDescriptor == null ? TextDecorations.Strikethrough : null,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(4, 2),
+            columnDescriptor == null ? filterInfo.FilterSpec.Column : columnDescriptor.GetColumnCaption(ColumnCaptionType.localized),
+            predicate.FilterOperation.DisplayName,
+            columnDescriptor == null ? string.Empty : predicate.GetOperandDisplayText(columnDescriptor),
         };
-        ToolTip.SetTip(columnText, columnDescriptor == null ? "This column does not exist." : columnText.Text);
-        // Double-clicking a filter's column shows it in the tree.
-        columnText.DoubleTapped += (_, _) => _fields.SelectColumn(filterInfo.FilterSpec.ColumnId);
+    }
 
-        var operations = FilterOperations.ListOperations()
-            .Where(op => op == predicate.FilterOperation || columnDescriptor == null || op.IsValidFor(columnDescriptor))
+    // The operations a filter's column allows, its own among them
+    private IReadOnlyList<IFilterOperation> Operations(int row)
+    {
+        if (row >= _filterInfos.Count)
+            return Array.Empty<IFilterOperation>();
+        var filterInfo = _filterInfos[row];
+        return FilterOperations.ListOperations()
+            .Where(op => op == filterInfo.FilterSpec.Predicate.FilterOperation || filterInfo.ColumnDescriptor == null || op.IsValidFor(filterInfo.ColumnDescriptor))
             .ToList();
-        var operation = new ComboBox
-        {
-            ItemsSource = operations.Select(op => op.DisplayName).ToList(),
-            SelectedIndex = operations.IndexOf(predicate.FilterOperation),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(2),
-            IsEnabled = columnDescriptor != null,
-        };
-        var operand = new TextBox
-        {
-            Text = columnDescriptor == null ? string.Empty : predicate.GetOperandDisplayText(columnDescriptor),
-            IsEnabled = columnDescriptor != null && predicate.FilterOperation.HasOperand(),
-            Margin = new Thickness(2),
-        };
-        operation.SelectionChanged += (_, _) =>
-        {
-            if (operation.SelectedIndex >= 0 && operations[operation.SelectedIndex] != predicate.FilterOperation)
-                SetFilter(index, columnDescriptor!, operations[operation.SelectedIndex], operand.Text);
-        };
-        void CommitOperand()
-        {
-            if (operand.Text != predicate.GetOperandDisplayText(columnDescriptor!))
-                SetFilter(index, columnDescriptor!, predicate.FilterOperation, operand.Text);
-        }
-        operand.LostFocus += (_, _) => CommitOperand();
-        operand.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                CommitOperand();
-                e.Handled = true;
-            }
-        };
-        var delete = new Button { Content = "✕", Padding = new Thickness(6, 2), Margin = new Thickness(2), VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(delete, "Delete this filter");
-        delete.Click += (_, _) => DeleteFilter(index);
+    }
 
-        var cells = new Control[] { columnText, operation, operand, delete };
-        for (int column = 0; column < cells.Length; column++)
+    // A user's change to an operation or an operand changes that filter
+    private void ApplyCells()
+    {
+        var rows = _filters.Rows;
+        for (int i = 0; i < rows.Count && i < _filterInfos.Count; i++)
         {
-            Control cell = cells[column];
-            if (filterInfo.Error != null && column < 3)
-            {
-                cell = new Border { Background = ERROR_BRUSH, Child = cells[column] };
-                ToolTip.SetTip(cell, filterInfo.Error);
-            }
-            Grid.SetRow(cell, row);
-            Grid.SetColumn(cell, column);
-            _filters.Children.Add(cell);
+            var filterInfo = _filterInfos[i];
+            if (filterInfo.ColumnDescriptor == null || RowValues(filterInfo).SequenceEqual(rows[i]))
+                continue;
+            var operation = Operations(i).FirstOrDefault(op => op.DisplayName == rows[i][COLUMN_OPERATION])
+                            ?? filterInfo.FilterSpec.Predicate.FilterOperation;
+            SetFilter(i, filterInfo.ColumnDescriptor, operation, operation.HasOperand() ? rows[i][COLUMN_OPERAND] : null);
+            return;
         }
     }
 
@@ -190,6 +170,8 @@ internal sealed class FilterTab : UserControl
     private void DeleteFilter(int index)
     {
         var viewSpec = _editor.TransformedViewInfo.GetViewSpec();
+        if (index < 0 || index >= viewSpec.Filters.Count)
+            return;
         _editor.SetTransformedViewSpec(viewSpec.SetFilters(viewSpec.Filters.Where((_, i) => i != index)));
     }
 
@@ -197,7 +179,7 @@ internal sealed class FilterTab : UserControl
     {
         var viewSpec = _editor.TransformedViewInfo.GetViewSpec();
         var filters = viewSpec.Filters.ToArray();
-        // An operand the column's type cannot read is kept as typed, and the filter shows the error.
+        // An operand the column's type cannot read is kept as typed
         var predicate = FilterPredicate.SafeParse(columnDescriptor.DataSchema, columnDescriptor.PropertyType, filterOperation, operand);
         filters[index] = filters[index].SetPredicate(predicate);
         _editor.SetTransformedViewSpec(viewSpec.SetFilters(filters));

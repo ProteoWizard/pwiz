@@ -25,14 +25,18 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Pwiz.Gui.Dialogs;
 using pwiz.Common.DataBinding;
+using pwiz.Common.DataBinding.Attributes;
 using pwiz.Common.DataBinding.Internal;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
+using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports.Editor;
 
 namespace pwiz.SkylineAvalonia.Reports;
@@ -44,16 +48,29 @@ internal sealed record ReportChoice(string Name, ViewInfo ViewInfo, ViewLayout? 
 }
 
 /// <summary>
-/// A Skyline live report: a choice of reports at the top, as Skyline's grid has, and the rows of
-/// the chosen one below. The report is run by pwiz.Common's <see cref="SynchronousQuery"/> -
-/// the same query a report export runs - which applies its filters, sorts and pivots, and the
-/// cells are formatted as an export formats them. Click a header to sort by it; the Find box
-/// keeps the rows with the text in any column.
+/// A Skyline live report, as Skyline's DataboundGridControl: a tool bar like its NavBar, with the Reports
+/// drop-down, the Group/Total button that pivots the rows, and Find; then the rows of the chosen report. The
+/// report is run by pwiz.Common's query, as a grid's BindingListSource runs it, with the grid's transforms -
+/// the pivots of the Pivot Editor, and the sorts and filters of the column headers' menu - on top of what
+/// the report itself filters, sorts and pivots, and the cells are formatted as an export formats them, with
+/// the number formats chosen for the columns. Clicking a column header shows its menu, as in Skyline, and
+/// clicking a link in a cell, as a target's name, selects that target.
+/// When the replicates are pivoted into columns, the columns that are the same in every row, as the
+/// replicate's own, are shown in a grid of their own above the rows, as Skyline shows them.
 /// </summary>
 internal class ReportGridView : UserControl
 {
-    private readonly ComboBox _reports = new() { MinWidth = 220, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBox _find = new() { Width = 200, PlaceholderText = "Find" };
+    /// <summary>The name the AI Connector knows the grid of rows by, its name in Skyline.</summary>
+    public const string MAIN_GRID_NAME = "boundDataGridView";
+    /// <summary>The name the AI Connector knows the grid of replicate columns by, its name in Skyline.</summary>
+    public const string REPLICATE_GRID_NAME = "replicatePivotDataGridView";
+    private const int MAX_PIVOT_COLUMN_COUNT = 2000;
+
+    private readonly Button _reportsButton = new() { Content = "Reports", Margin = new Thickness(0, 0, 6, 0) };
+    private readonly TextBlock _reportName = new() { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 8, 0) };
+    private readonly SplitButton _groupButton = new() { Content = "⊞", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly SplitButton _clusterButton = new() { Content = "▦", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly TextBox _find = new() { Width = 200 };
     private readonly TextBlock _records = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), Foreground = Brushes.DimGray };
     private readonly TextBlock _note = new() { Margin = new Thickness(6, 0, 6, 4), Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _message = new()
@@ -61,61 +78,89 @@ internal class ReportGridView : UserControl
         Margin = new Thickness(24), Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
     };
+    private readonly TextGrid _replicateGrid = new() { Name = REPLICATE_GRID_NAME, MaxHeight = 160, IsVisible = false, Margin = new Thickness(0, 0, 0, 4) };
     private readonly TableView _table;
     private readonly AvaloniaList<ReportRow> _shown = new();
     private readonly DsvWriter _formatter = new(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, '\t');
-    private List<ReportRow> _allRows = new();
+    private readonly DockPanel _toolbar = new() { Margin = new Thickness(4) };
+    private IReadOnlyList<ReportChoice> _reports = Array.Empty<ReportChoice>();
+    private ReportChoice? _current;
+    private TransformStack _transformStack = TransformStack.EMPTY;
+    private ColumnFormats _columnFormats = new();
+    private TransformResults? _transformResults;
     private ItemProperties _columns = ItemProperties.EMPTY;
-    private int _sortColumn = -1;
-    private bool _sortDescending;
+    // The columns the grid of rows shows, as indexes into _columns: all but the replicates' own columns
+    // when those have a grid of their own
+    private IReadOnlyList<int> _shownColumns = Array.Empty<int>();
+    private object?[][] _replicateValues = Array.Empty<object?[]>();
     private CancellationTokenSource? _running;
-    private bool _settingReports;
     private string? _preferredReport;
-    private string? _currentCellReport;
-    private readonly MenuItem _editReport = new() { Header = "_Edit Report..." };
-    private readonly MenuItem _copyReport = new() { Header = "_Copy Report..." };
-    private readonly MenuItem _deleteReport = new() { Header = "_Delete Report" };
+    private bool _settingFind;
 
     public ReportGridView()
     {
-        _editReport.Click += (_, _) => EditReport(false);
-        _copyReport.Click += (_, _) => EditReport(true);
-        _deleteReport.Click += (_, _) => DeleteReport();
-        var reportMenu = new Button { Content = "▾", Padding = new Thickness(6, 2), Margin = new Thickness(0, 0, 8, 0) };
-        ToolTip.SetTip(reportMenu, "Edit, copy or delete the report");
-        var flyout = new MenuFlyout { Items = { _editReport, _copyReport, _deleteReport } };
-        flyout.Opening += (_, _) => UpdateReportMenu();
-        reportMenu.Flyout = flyout;
-        _table = new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true };
+        _reportsButton.Flyout = new MenuFlyout();
+        ((MenuFlyout)_reportsButton.Flyout).Opening += (_, _) => FillReportsMenu();
+        ToolTip.SetTip(_groupButton, "Group/Total");
+        _groupButton.Flyout = new MenuFlyout();
+        ((MenuFlyout)_groupButton.Flyout).Opening += (_, _) => FillGroupTotalMenu();
+        _groupButton.Click += (_, _) => ShowPivotEditor(false);
+        // As DataboundGridControl adds to its NavBar's ClusterSplitButton
+        ToolTip.SetTip(_clusterButton, "Cluster");
+        var clusterMenu = new MenuFlyout();
+        var showHeatMap = new MenuItem { Header = "Show Heat Map" };
+        showHeatMap.Click += (_, _) => ShowHeatMap();
+        clusterMenu.Items.Add(showHeatMap);
+        _clusterButton.Flyout = clusterMenu;
+        _clusterButton.Click += (_, _) => _clusterButton.Flyout.ShowAt(_clusterButton);
+        _table =new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true, Name = MAIN_GRID_NAME };
         _table.SelectionChanged += (_, _) => SelectedRowChanged?.Invoke(this, EventArgs.Empty);
-        _reports.SelectionChanged += (_, _) =>
+        _find.TextChanged += (_, _) =>
         {
-            if (!_settingReports && _reports.SelectedItem is ReportChoice choice)
-                Run(choice);
+            if (!_settingFind)
+                SetRowFilter(TopRowFilter.SetText(_find.Text, false));
         };
-        _find.TextChanged += (_, _) => ApplyFindAndSort();
+        _replicateGrid.CellTapped += (column, row) => ClickReplicateCell(column, row);
 
-        var toolbar = new DockPanel { Margin = new Thickness(4) };
-        var reportsLabel = new TextBlock { Text = "Reports:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-        DockPanel.SetDock(reportsLabel, PanelDock.Left);
-        DockPanel.SetDock(_reports, PanelDock.Left);
-        DockPanel.SetDock(reportMenu, PanelDock.Left);
-        DockPanel.SetDock(_find, PanelDock.Right);
-        toolbar.Children.Add(reportsLabel);
-        toolbar.Children.Add(_reports);
-        toolbar.Children.Add(reportMenu);
-        toolbar.Children.Add(_find);
+        var toolbar = _toolbar;
+        DockPanel.SetDock(_reportsButton, PanelDock.Left);
+        DockPanel.SetDock(_reportName, PanelDock.Left);
+        DockPanel.SetDock(_groupButton, PanelDock.Left);
+        DockPanel.SetDock(_clusterButton, PanelDock.Left);
+        // The label first, so it names the box
+        var find = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        find.Children.Add(new TextBlock { Text = "Find:", VerticalAlignment = VerticalAlignment.Center });
+        find.Children.Add(_find);
+        DockPanel.SetDock(find, PanelDock.Right);
+        toolbar.Children.Add(_reportsButton);
+        toolbar.Children.Add(_reportName);
+        toolbar.Children.Add(_groupButton);
+        toolbar.Children.Add(_clusterButton);
+        toolbar.Children.Add(find);
         DockPanel.SetDock(_records, PanelDock.Left);
         toolbar.Children.Add(_records);
 
         var panel = new DockPanel();
         DockPanel.SetDock(toolbar, PanelDock.Top);
         DockPanel.SetDock(_note, PanelDock.Top);
+        DockPanel.SetDock(_replicateGrid, PanelDock.Top);
         panel.Children.Add(toolbar);
         panel.Children.Add(_note);
+        panel.Children.Add(_replicateGrid);
         // A message, when there is one, stands in the middle of the empty grid.
         panel.Children.Add(new Panel { Children = { _table, _message } });
         Content = panel;
+    }
+
+    /// <summary>
+    /// Adds a control at the right end of the tool bar, left of Find, as a form of Skyline's adds one to
+    /// its grid's navigation bar.
+    /// </summary>
+    protected void AddToolbarItem(Control control)
+    {
+        DockPanel.SetDock(control, PanelDock.Right);
+        // Before the records count, the last child, which fills what is left
+        _toolbar.Children.Insert(_toolbar.Children.Count - 1, control);
     }
 
     /// <summary>The row selected in the grid, as the report's row object (a Peptide, an AuditLogRow...).</summary>
@@ -124,38 +169,78 @@ internal class ReportGridView : UserControl
     public event EventHandler? SelectedRowChanged;
 
     /// <summary>
+    /// Raised when the grid shows the rows of a report, as after it ran again, was sorted or filtered, for
+    /// the graphs drawn from the rows, as WinForms' BindingListSource.ListChanged.
+    /// </summary>
+    public event Action? RowsShown;
+
+    /// <summary>Raised when the grid shows another report, with its name, or null when it shows none.</summary>
+    public event Action<string?>? ReportNameChanged;
+
+    /// <summary>Raised by the Cluster button's Show Heat Map, for the window to show the heat map of the rows.</summary>
+    public event Action<ReportGridView>? HeatMapRequested;
+
+    /// <summary>The report's row objects (a FoldChangeRow, a Peptide...) in the order the grid shows them.</summary>
+    public IReadOnlyList<object?> RowValues => _allRows.Select(row => row.Item.Value).ToList();
+
+    /// <summary>The rows the grid shows with their columns, as BindingListSource.ReportResults, or null before a report ran.</summary>
+    public ReportResults? Results => _current == null ? null : _transformResults?.PivotedRows;
+
+    /// <summary>The name of the report shown, or null.</summary>
+    public string? ReportName => _current?.Name;
+
+    /// <summary>True when the report shown is one the user saved, not one the grid has built in.</summary>
+    public bool IsSavedReport => _current != null && IsSaved(_current);
+
+    /// <summary>The data schema of the report shown, or null.</summary>
+    public DataSchema? ReportDataSchema => DataSchema;
+
+    /// <summary>
+    /// What the grid is, as WinForms' DataGridId names it in the title of a heat map of it, such as
+    /// "Document Grid" or "Group Comparison (name)".
+    /// </summary>
+    public string DataGridTitle { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The window the grid's dialogs belong to when the grid is not shown in one, as when another panel's
+    /// tab is in front of it.
+    /// </summary>
+    public Window? DefaultOwner { get; set; }
+
+    /// <summary>The window the grid's dialogs belong to: the one showing it, else <see cref="DefaultOwner"/>.</summary>
+    protected Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window ?? DefaultOwner;
+
+    /// <summary>As DataboundGridControl.ShowHeatMap: asks the window to show the heat map of the rows shown.</summary>
+    public void ShowHeatMap()
+    {
+        if (Results != null && !IsRunning)
+            HeatMapRequested?.Invoke(this);
+    }
+
+    /// <summary>
     /// Offers these reports, keeping the one shown if it is still among them (by name), else
     /// showing <paramref name="defaultName"/> or the first.
     /// </summary>
     public void SetReports(IReadOnlyList<ReportChoice> reports, string? defaultName = null)
     {
-        var current = _preferredReport ?? (_reports.SelectedItem as ReportChoice)?.Name;
+        var current = _preferredReport ?? _current?.Name;
         _preferredReport = null;
+        _reports = reports;
         var choice = reports.FirstOrDefault(r => r.Name == current)
                      ?? reports.FirstOrDefault(r => r.Name == defaultName)
                      ?? reports.FirstOrDefault();
-        _settingReports = true;
-        try
-        {
-            _reports.ItemsSource = reports;
-            _reports.SelectedItem = choice;
-        }
-        finally
-        {
-            _settingReports = false;
-        }
         if (choice != null)
             Run(choice);
         else
-            Show(ReportResults.EMPTY, null);
+            ShowEmpty();
     }
 
     /// <summary>Shows a message in place of rows, for a grid that has nothing to show yet.</summary>
     public void ShowMessage(string message)
     {
         _running?.Cancel();
-        _reports.ItemsSource = null;
-        Show(ReportResults.EMPTY, null);
+        _reports = Array.Empty<ReportChoice>();
+        ShowEmpty();
         _records.Text = string.Empty;
         _message.Text = message;
         _message.IsVisible = true;
@@ -188,33 +273,63 @@ internal class ReportGridView : UserControl
         _preferredReport = reportName;
     }
 
-    private ReportChoice? CurrentReport => _reports.SelectedItem as ReportChoice;
-
     private static bool IsSaved(ReportChoice choice) => Equals(choice.ViewInfo.ViewGroup, PersistedViews.MainGroup);
 
-    private void UpdateReportMenu()
+    private DataSchema? DataSchema => _current?.ViewInfo.DataSchema;
+
+    // ===== The Reports drop-down, as NavBar.NavBarButtonViewsOnDropDownOpening =====
+
+    private void FillReportsMenu()
     {
-        var current = CurrentReport;
-        _editReport.IsEnabled = _copyReport.IsEnabled = current != null;
-        _deleteReport.IsEnabled = current != null && IsSaved(current);
+        var menu = (MenuFlyout)_reportsButton.Flyout!;
+        menu.Items.Clear();
+        var builtIn = _reports.Where(choice => !IsSaved(choice)).ToList();
+        var saved = _reports.Where(IsSaved).ToList();
+        foreach (var group in new[] { builtIn, saved }.Where(group => group.Count > 0))
+        {
+            foreach (var choice in group)
+            {
+                var item = new MenuItem
+                {
+                    Header = choice.Name, ToggleType = MenuItemToggleType.CheckBox, IsChecked = ReferenceEquals(choice, _current),
+                    FontStyle = IsSaved(choice) ? FontStyle.Italic : FontStyle.Normal,
+                };
+                var chosen = choice;
+                item.Click += (_, _) => Run(chosen);
+                menu.Items.Add(item);
+            }
+            menu.Items.Add(new Separator());
+        }
+        if (_current == null)
+            return;
+        bool isSaved = IsSaved(_current);
+        var edit = new MenuItem { Header = isSaved ? "Edit Report..." : "Customize Report..." };
+        edit.Click += (_, _) => EditReport();
+        menu.Items.Add(edit);
+        if (isSaved)
+        {
+            var delete = new MenuItem { Header = "Delete Report" };
+            delete.Click += (_, _) => DeleteReport();
+            menu.Items.Add(delete);
+        }
     }
 
     /// <summary>
-    /// Edits the report shown, as the grid's Edit Report and Copy Report do: a built-in report, or a copy,
-    /// is edited as a new report without a name, and is saved among the user's reports (the Main group).
+    /// Edits the report shown, as NavBar.CustomizeView: a built-in report is edited as a new report without a
+    /// name, and is saved among the user's reports (the Main group).
     /// </summary>
-    private void EditReport(bool copy)
+    private void EditReport()
     {
-        var current = CurrentReport;
-        if (current == null || TopLevel.GetTopLevel(this) is not Window owner)
+        var current = _current;
+        if (current == null || OwnerWindow is not { } owner)
             return;
-        bool saved = IsSaved(current) && !copy;
+        bool saved = IsSaved(current);
         var viewSpec = current.ViewInfo.GetViewSpec();
         if (!saved)
             viewSpec = viewSpec.SetName(string.Empty);
         var viewInfo = new ViewInfo(current.ViewInfo.ParentColumn, viewSpec);
         var savedReports = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id) ?? ViewSpecList.EMPTY;
-        var editor = new ViewEditorWindow(viewInfo, ViewTransformer, savedReports.ViewSpecs.Select(spec => spec.Name));
+        var editor = new ViewEditor(viewInfo, ViewTransformer, savedReports.ViewSpecs.Select(spec => spec.Name));
         string? originalName = saved ? current.Name : null;
         editor.ShowDialog<ViewSpec?>(owner).ContinueWith(task =>
         {
@@ -230,7 +345,7 @@ internal class ReportGridView : UserControl
 
     private void DeleteReport()
     {
-        var current = CurrentReport;
+        var current = _current;
         if (current == null || !IsSaved(current))
             return;
         var list = Settings.Default.PersistedViews.GetViewSpecList(PersistedViews.MainGroup.Id) ?? ViewSpecList.EMPTY;
@@ -248,6 +363,213 @@ internal class ReportGridView : UserControl
         Settings.Default.Save();
     }
 
+    // ===== The Group/Total button, as NavBar.UpdateGroupTotalDropdown and PivotEditor.ShowPivotEditor =====
+
+    private void FillGroupTotalMenu()
+    {
+        var menu = (MenuFlyout)_groupButton.Flyout!;
+        menu.Items.Clear();
+        var dataSchema = DataSchema;
+        if (!_transformStack.IsEmpty && dataSchema != null)
+        {
+            var transforms = new MenuItem { Header = "Transforms" };
+            for (int i = 0; i <= _transformStack.RowTransforms.Count; i++)
+            {
+                var stack = _transformStack.ChangeStackIndex(i);
+                var transform = stack.CurrentTransform;
+                var item = new MenuItem
+                {
+                    Header = transform == null ? "No Transforms" : transform.Summary,
+                    ToggleType = MenuItemToggleType.CheckBox,
+                    IsChecked = i == _transformStack.StackIndex,
+                };
+                if (transform != null)
+                    ToolTip.SetTip(item, transform.GetDescription(dataSchema));
+                item.Click += (_, _) => SetTransformStack(stack);
+                transforms.Items.Add(item);
+            }
+            menu.Items.Add(transforms);
+        }
+        var newPivot = new MenuItem { Header = "New Pivot..." };
+        newPivot.Click += (_, _) => ShowPivotEditor(true);
+        menu.Items.Add(newPivot);
+        if (_transformStack.CurrentTransform is PivotSpec)
+        {
+            var modifyPivot = new MenuItem { Header = "Modify Current Pivot..." };
+            modifyPivot.Click += (_, _) => ShowPivotEditor(false);
+            menu.Items.Add(modifyPivot);
+        }
+    }
+
+    /// <summary>
+    /// Shows the Pivot Editor, as PivotEditor.ShowPivotEditor: it changes the pivot on top of the grid's
+    /// transforms, or, when there is none or <paramref name="alwaysAddNewLevel"/>, adds one on top.
+    /// </summary>
+    private void ShowPivotEditor(bool alwaysAddNewLevel)
+    {
+        var transformResults = _transformResults;
+        var dataSchema = DataSchema;
+        if (transformResults == null || dataSchema == null || IsRunning || OwnerWindow is not { } owner)
+            return;
+        var currentPivotSpec = alwaysAddNewLevel ? null : transformResults.RowTransform as PivotSpec;
+        var allProperties = currentPivotSpec == null
+            ? transformResults.PivotedRows.ItemProperties
+            : transformResults.Parent.PivotedRows.ItemProperties;
+        if (allProperties.Count > MAX_PIVOT_COLUMN_COUNT)
+        {
+            _ = MessageDialog.ShowAsync(owner, string.Format(CultureInfo.CurrentCulture,
+                "The Pivot Editor cannot be shown because there are more than {0} columns.", MAX_PIVOT_COLUMN_COUNT), MainWindow.AppName);
+            return;
+        }
+        var stackBefore = _transformStack;
+        var editor = new PivotEditor(dataSchema, allProperties, currentPivotSpec ?? PivotSpec.EMPTY);
+        editor.ShowDialog<PivotSpec?>(owner).ContinueWith(task =>
+        {
+            var pivotSpec = task.Result;
+            if (pivotSpec == null)
+                return;
+            SetTransformStack(currentPivotSpec == null
+                ? stackBefore.PushTransform(pivotSpec)
+                : stackBefore.Predecessor.PushTransform(pivotSpec));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // ===== The grid's transforms =====
+
+    /// <summary>The filter on top of the grid's transforms, as BindingListView.RowFilter: Find's text, and the column headers' sorts and filters.</summary>
+    private RowFilter TopRowFilter => _transformStack.CurrentTransform as RowFilter ?? RowFilter.Empty;
+
+    /// <summary>Changes the filter on top of the grid's transforms, or adds one there, as BindingListView.RowFilter.</summary>
+    private void SetRowFilter(RowFilter rowFilter)
+    {
+        if (Equals(TopRowFilter, rowFilter))
+            return;
+        if (_transformStack.CurrentTransform is RowFilter)
+        {
+            SetTransformStack(rowFilter.IsEmpty
+                ? _transformStack.Predecessor.TrimTop()
+                : _transformStack.Predecessor.PushTransform(rowFilter));
+        }
+        else
+        {
+            SetTransformStack(_transformStack.PushTransform(rowFilter));
+        }
+    }
+
+    private void SetTransformStack(TransformStack transformStack)
+    {
+        _transformStack = transformStack;
+        ShowFindText();
+        Requery();
+    }
+
+    private void ShowFindText()
+    {
+        _settingFind = true;
+        try
+        {
+            _find.Text = TopRowFilter.Text ?? string.Empty;
+        }
+        finally
+        {
+            _settingFind = false;
+        }
+    }
+
+    /// <summary>Sorts by a column first, keeping the other sorts after it, as DataboundGridControl.SetSortDirection.</summary>
+    private void SetSortDirection(DataPropertyDescriptor propertyDescriptor, ListSortDirection direction)
+    {
+        var sorts = new List<ListSortDescription> { new(propertyDescriptor, direction) };
+        sorts.AddRange(TopRowFilter.GetListSortDescriptionCollection(_columns).OfType<ListSortDescription>()
+            .Where(sort => sort.PropertyDescriptor?.Name != propertyDescriptor.Name));
+        SetRowFilter(TopRowFilter.ChangeListSortDescriptionCollection(new ListSortDescriptionCollection(sorts.ToArray())));
+    }
+
+    // ===== A column's menu, as DataboundGridControl's contextMenuStrip =====
+
+    /// <summary>The captions of the columns the grid of rows shows, in order.</summary>
+    public IReadOnlyList<string> ColumnCaptions => _shownColumns.Select(i => _columns[i].DisplayName).ToList();
+
+    /// <summary>The menu of the shown column with this caption, as clicking its header shows it, or null when no column has it.</summary>
+    public MenuFlyout? ColumnMenu(string caption)
+    {
+        int index = _shownColumns.FirstOrDefault(i => string.Equals(_columns[i].DisplayName, caption, StringComparison.CurrentCultureIgnoreCase), -1);
+        return index < 0 ? null : BuildColumnMenu(index);
+    }
+
+    /// <summary>As DataboundGridControl.UpdateContextMenuItems, for one of <see cref="_columns"/>.</summary>
+    private MenuFlyout BuildColumnMenu(int column)
+    {
+        var propertyDescriptor = _columns[column];
+        var rowFilter = TopRowFilter;
+        bool sortable = !propertyDescriptor.Attributes.OfType<ExpensiveAttribute>().Any();
+        var columnId = ColumnId.GetColumnId(propertyDescriptor);
+        var firstSort = rowFilter.ColumnSorts.FirstOrDefault();
+        ListSortDirection? sortDirection = Equals(firstSort?.ColumnId, columnId) ? firstSort!.ListSortDirection : null;
+        var menu = new MenuFlyout();
+        MenuItem Add(string header, bool enabled, Action action, bool? isChecked = null)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = enabled };
+            if (isChecked.HasValue)
+            {
+                item.ToggleType = MenuItemToggleType.CheckBox;
+                item.IsChecked = isChecked.Value;
+            }
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+            return item;
+        }
+        Add("Sort Ascending", sortable, () => SetSortDirection(propertyDescriptor, ListSortDirection.Ascending), sortDirection == ListSortDirection.Ascending);
+        Add("Sort Descending", sortable, () => SetSortDirection(propertyDescriptor, ListSortDirection.Descending), sortDirection == ListSortDirection.Descending);
+        Add("Clear Sort", sortable && rowFilter.ColumnSorts.Count > 0,
+            () => SetRowFilter(TopRowFilter.ChangeListSortDescriptionCollection(new ListSortDescriptionCollection())));
+        menu.Items.Add(new Separator());
+        Add("Filter...", sortable, () => ShowQuickFilter(propertyDescriptor));
+        Add("Clear Filter", sortable && rowFilter.ColumnFilters.Any(filter => Equals(filter.ColumnId, columnId)),
+            () => SetRowFilter(TopRowFilter.SetColumnFilters(TopRowFilter.ColumnFilters.Where(filter => !Equals(filter.ColumnId, columnId)))));
+        Add("Clear All Filters", !rowFilter.IsEmptyFilter, () => SetRowFilter(RowFilter.Empty.SetColumnFilters(Array.Empty<RowFilter.ColumnFilter>())
+            .ChangeListSortDescriptionCollection(TopRowFilter.GetListSortDescriptionCollection(_columns))));
+        menu.Items.Add(new Separator());
+        Add("Number Format...", IsFormattable(propertyDescriptor), () => ShowFormatDialog(propertyDescriptor));
+        return menu;
+    }
+
+    private bool IsFormattable(PropertyDescriptor propertyDescriptor)
+    {
+        var dataSchema = DataSchema;
+        return dataSchema != null && typeof(IFormattable).IsAssignableFrom(dataSchema.GetWrappedValueType(propertyDescriptor.PropertyType));
+    }
+
+    /// <summary>As DataboundGridControl's Filter...: the Quick Filter for the column, which changes the grid's filter on OK.</summary>
+    private void ShowQuickFilter(DataPropertyDescriptor propertyDescriptor)
+    {
+        if (OwnerWindow is not { } owner)
+            return;
+        var form = new QuickFilterForm(propertyDescriptor, TopRowFilter);
+        form.ShowDialog<RowFilter?>(owner).ContinueWith(task =>
+        {
+            if (task.Result != null)
+                SetRowFilter(task.Result);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>As DataboundGridControl's Number Format...: chooses the format the column's numbers are shown in.</summary>
+    private void ShowFormatDialog(DataPropertyDescriptor propertyDescriptor)
+    {
+        if (OwnerWindow is not { } owner)
+            return;
+        var columnId = ColumnId.GetColumnId(propertyDescriptor);
+        var columnFormat = _columnFormats.GetFormat(columnId);
+        var dlg = new ChooseFormatDlg(columnFormat.Format);
+        dlg.ShowDialog<bool>(owner).ContinueWith(task =>
+        {
+            if (!task.Result)
+                return;
+            _columnFormats.SetFormat(columnId, columnFormat.ChangeFormat(string.IsNullOrEmpty(dlg.FormatText) ? null : dlg.FormatText));
+            ShowRows();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     // ===== The grid as the AI Connector drives it =====
 
     /// <summary>Whether a report is still running, so the rows shown are not yet its rows.</summary>
@@ -259,40 +581,114 @@ internal class ReportGridView : UserControl
     /// <summary>The cell a paste starts at, as a column index and an index into the rows shown.</summary>
     public (int Column, int Row) CurrentCell { get; private set; }
 
-    /// <summary>The column headers and the rows shown, as tab-separated columns and newline-separated rows.</summary>
-    public string GetText()
+    private bool IsReplicateGrid(string? gridId)
     {
-        var lines = new List<string> { string.Join('\t', _columns.Select(column => column.DisplayName)) };
-        lines.AddRange(_shown.Select(row => string.Join('\t', Enumerable.Range(0, _columns.Count).Select(column => Text(row, column)))));
-        return string.Join(Environment.NewLine, lines);
+        if (!string.Equals(gridId, REPLICATE_GRID_NAME, StringComparison.OrdinalIgnoreCase))
+            return false;
+        if (!_replicateGrid.IsVisible)
+            throw new InvalidOperationException(@"The grid shows no " + REPLICATE_GRID_NAME + @": it shows one when replicates are pivoted into columns.");
+        return true;
     }
 
-    /// <summary>Makes a cell the current one, selecting its row and scrolling to it.</summary>
-    public void SetCurrentCell(int column, int row)
+    /// <summary>
+    /// The grid as Skyline's Copy All copies it, tab-separated, each line ending in a newline: the column headers
+    /// and the rows, after, when the replicates' own columns have a grid of their own, a band of those columns
+    /// lined up over each replicate's columns and an empty line. For <see cref="REPLICATE_GRID_NAME"/>, the column
+    /// headers and rows of the grid of the replicates' own columns.
+    /// </summary>
+    public string GetText(string? gridId = null)
     {
-        if (column < 0 || column >= _columns.Count)
+        if (IsReplicateGrid(gridId))
+            return _replicateGrid.GetText();
+        var localizer = DataSchema?.DataSchemaLocalizer ?? DataSchemaLocalizer.INVARIANT;
+        // As SkylineViewContext.CreateDsvReportExporter
+        var dsvWriter = new DsvWriter(localizer.FormatProvider, localizer.Language, '\t');
+        if (ReferenceEquals(localizer, DataSchemaLocalizer.INVARIANT))
+            dsvWriter.NumberFormatOverride = Formats.RoundTrip;
+        var rows = new RowItemList(_transformResults?.PivotedRows.RowItems ?? ReportResults.EMPTY.RowItems)
         {
-            throw new ArgumentOutOfRangeException(nameof(column), string.Format(CultureInfo.InvariantCulture,
-                @"The grid has {0} columns, numbered from 0.", _columns.Count));
-        }
-        if (row < 0 || row >= _shown.Count)
+            ItemProperties = _columns,
+            ColumnFormats = _columnFormats,
+        };
+        var writer = new StringWriter();
+        new ReplicatePivotDsvReportExporter(dsvWriter).ExportToTextWriter(writer, rows);
+        return writer.ToString();
+    }
+
+    /// <summary>
+    /// Makes a cell the current one, selecting its row and scrolling to it, and clicks it, as a user's click
+    /// does: a cell showing a link, as a target's name, selects that target. A column index counts the columns
+    /// the grid shows. For <see cref="REPLICATE_GRID_NAME"/>, clicks a cell of the replicates' grid, whose
+    /// Replicate row selects the replicate.
+    /// </summary>
+    public void SetCurrentCell(string? gridId, int column, int row)
+    {
+        if (IsReplicateGrid(gridId))
         {
-            throw new ArgumentOutOfRangeException(nameof(row), string.Format(CultureInfo.InvariantCulture,
-                @"The grid shows {0} rows, numbered from 0.", _shown.Count));
+            CheckCell(column, row, _replicateValues.Length == 0 ? 0 : _replicateValues[0].Length, _replicateValues.Length);
+            ClickReplicateCell(column, row);
+            return;
         }
+        // A grid the user adds rows to has a new row after the rows, where a paste adds them
+        CheckCell(column, row, _shownColumns.Count, _shown.Count + (CanAddRows ? 1 : 0));
         CurrentCell = (column, row);
+        if (row == _shown.Count)
+            return;
         _table.SelectedIndex = row;
         _table.ScrollIntoView(row);
+        ClickCell(_shown[row], _shownColumns[column]);
+    }
+
+    /// <summary>True for a grid the user adds rows to, as a list's: a paste past its rows adds rows.</summary>
+    protected virtual bool CanAddRows => false;
+
+    /// <summary>A new row, whose values a paste sets before <see cref="CommitNewRow"/> adds it.</summary>
+    protected virtual RowItem NewRow() => throw new InvalidOperationException(@"The grid has no new row.");
+
+    /// <summary>Adds a new row the paste set values of, as a change of the document through its schema.</summary>
+    protected virtual void CommitNewRow(SkylineDataSchema dataSchema, RowItem rowItem)
+    {
+    }
+
+    private static void CheckCell(int column, int row, int columnCount, int rowCount)
+    {
+        if (column < 0 || column >= columnCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(column), string.Format(CultureInfo.InvariantCulture,
+                @"The grid has {0} columns, numbered from 0.", columnCount));
+        }
+        if (row < 0 || row >= rowCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(row), string.Format(CultureInfo.InvariantCulture,
+                @"The grid shows {0} rows, numbered from 0.", rowCount));
+        }
+    }
+
+    /// <summary>A click on a cell: one showing a link, as BoundDataGridView.OnCellContentClick, follows it.</summary>
+    private void ClickCell(ReportRow row, int column)
+    {
+        if (Value(row, column) is ILinkValue link)
+            link.ClickEventHandler?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ClickReplicateCell(int column, int row)
+    {
+        if (row >= 0 && row < _replicateValues.Length && column >= 0 && column < _replicateValues[row].Length &&
+            _replicateValues[row][column] is ILinkValue link)
+        {
+            link.ClickEventHandler?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>
     /// Pastes tab-separated text at the current cell, filling down and to the right as Skyline's grid does:
-    /// read-only columns are skipped, and text past the last row or column is left out. The cells change
-    /// together, as one change of the document. Returns how many cells were set.
+    /// read-only columns are skipped, and text past the last column is left out, as is text past the last row
+    /// unless the grid adds rows for it. The cells change together, as one change of the document. Returns how
+    /// many cells were set.
     /// </summary>
     public int Paste(string text)
     {
-        var report = CurrentReport ?? throw new InvalidOperationException(@"The grid shows no report.");
+        var report = _current ?? throw new InvalidOperationException(@"The grid shows no report.");
         if (IsRunning)
             throw new InvalidOperationException(@"The report is still running. Try again when it shows its rows.");
         if (report.ViewInfo.DataSchema is not SkylineDataSchema dataSchema)
@@ -303,18 +699,21 @@ internal class ReportGridView : UserControl
         dataSchema.BeginBatchModifyDocument();
         try
         {
-            for (int i = 0; i < lines.Length && firstRow + i < _shown.Count; i++)
+            for (int i = 0; i < lines.Length && (CanAddRows || firstRow + i < _shown.Count); i++)
             {
-                var item = _shown[firstRow + i].Item;
+                bool isNewRow = firstRow + i >= _shown.Count;
+                var item = isNewRow ? NewRow() : _shown[firstRow + i].Item;
                 var values = lines[i].Split('\t');
-                for (int j = 0; j < values.Length && firstColumn + j < _columns.Count; j++)
+                for (int j = 0; j < values.Length && firstColumn + j < _shownColumns.Count; j++)
                 {
-                    var descriptor = _columns[firstColumn + j];
+                    var descriptor = _columns[_shownColumns[firstColumn + j]];
                     if (descriptor.IsReadOnly)
                         continue;
                     descriptor.SetValue(item, ConvertValue(values[j], descriptor));
                     cellCount++;
                 }
+                if (isNewRow)
+                    CommitNewRow(dataSchema, item);
             }
             if (cellCount == 0)
             {
@@ -362,15 +761,37 @@ internal class ReportGridView : UserControl
         }
     }
 
+    // ===== Running the report =====
+
+    /// <summary>
+    /// Shows a report. Another report than the one shown starts with the transforms and formats of its saved
+    /// layout; the one shown runs again, as after a change of the document, with the grid's.
+    /// </summary>
     private void Run(ReportChoice choice)
     {
+        if (choice.Name != _current?.Name)
+        {
+            _transformStack = new TransformStack(choice.Layout?.RowTransforms ?? Enumerable.Empty<IRowTransform>(), 0);
+            _columnFormats = new ColumnFormats();
+            choice.Layout?.ApplyFormats(_columnFormats);
+            CurrentCell = (0, 0);
+            ShowFindText();
+        }
+        _current = choice;
+        _reportName.Text = choice.Name;
+        ReportNameChanged?.Invoke(choice.Name);
+        Requery();
+    }
+
+    private void Requery()
+    {
+        var choice = _current;
+        if (choice == null)
+            return;
         _running?.Cancel();
         IsRunning = true;
-        // The current cell stays where it was while the same report runs again, as after a paste
-        if (choice.Name != _currentCellReport)
-            CurrentCell = (0, 0);
-        _currentCellReport = choice.Name;
         var cancellation = _running = new CancellationTokenSource();
+        var transformStack = _transformStack;
         _records.Text = "Running " + choice.Name + "...";
         ShowStatus(string.Empty);
         _message.IsVisible = false;
@@ -379,11 +800,11 @@ internal class ReportGridView : UserControl
         {
             try
             {
-                var results = SynchronousQuery.GetReportResults(token, choice.ViewInfo, choice.Layout, choice.RowSource);
+                var results = new GridQuery().Run(token, choice.ViewInfo, transformStack, choice.RowSource);
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (!token.IsCancellationRequested)
-                        Show(results, choice.Layout);
+                        Show(results);
                 });
             }
             catch (OperationCanceledException)
@@ -396,7 +817,7 @@ internal class ReportGridView : UserControl
                 {
                     if (!token.IsCancellationRequested)
                     {
-                        Show(ReportResults.EMPTY, null);
+                        ShowEmpty();
                         _message.Text = "Error: " + e.Message;
                         _message.IsVisible = true;
                     }
@@ -405,32 +826,120 @@ internal class ReportGridView : UserControl
         }, token);
     }
 
-    private void Show(ReportResults results, ViewLayout? layout)
+    private void ShowEmpty()
+    {
+        _current = null;
+        _reportName.Text = string.Empty;
+        ReportNameChanged?.Invoke(null);
+        Show(new TransformResults(null, null, ReportResults.EMPTY));
+    }
+
+    private void Show(TransformResults results)
     {
         IsRunning = false;
-        _columns = results.ItemProperties;
-        var formats = new ColumnFormats();
-        layout?.ApplyFormats(formats);
-        _formatter.ColumnFormats = formats;
-        _allRows = results.RowItems.Select(item => new ReportRow(item, _columns.Count)).ToList();
-        _sortColumn = -1;
+        _transformResults = results;
+        _columns = results.PivotedRows.ItemProperties;
+        var rows = results.PivotedRows.RowItems;
+        _formatter.ColumnFormats = _columnFormats;
+        var replicateColumns = ReplicatePivotColumns.FromItemProperties(_columns);
+        var hidden = replicateColumns != null && replicateColumns.HasConstantAndVariableColumns()
+            ? replicateColumns.GetReplicateColumnGroups().SelectMany(group => group.Where(replicateColumns.IsConstantColumn)).ToHashSet()
+            : new HashSet<ColumnPropertyDescriptor>();
+        _shownColumns = Enumerable.Range(0, _columns.Count).Where(i => !(_columns[i] is ColumnPropertyDescriptor column && hidden.Contains(column))).ToList();
+        _allRows = rows.Select(item => new ReportRow(item, _columns.Count)).ToList();
+        ShowReplicateGrid(hidden.Count == 0 ? null : replicateColumns);
+        ShowRows();
+        if (CurrentCell.Row >= _shown.Count || CurrentCell.Column >= _shownColumns.Count)
+            CurrentCell = (0, 0);
+        _records.Text = string.Format(CultureInfo.CurrentCulture, "Records: {0:N0}", _shown.Count);
+        if (results.RowTransform is RowFilter && results.Parent != null &&
+            results.Parent.PivotedRows.RowCount != results.PivotedRows.RowCount)
+        {
+            _records.Text += string.Format(CultureInfo.CurrentCulture, " (Filtered from {0:N0})", results.Parent.PivotedRows.RowCount);
+        }
+        RowsShown?.Invoke();
+    }
+
+    private List<ReportRow> _allRows = new();
+
+    /// <summary>Shows the rows again, as after their columns' formats changed.</summary>
+    private void ShowRows()
+    {
+        foreach (var row in _allRows)
+            Array.Clear(row.Cells);
         RebuildColumns();
-        ApplyFindAndSort();
+        _shown.Clear();
+        _shown.AddRange(_allRows);
+    }
+
+    /// <summary>
+    /// As DataboundGridControl.PopulateReplicateDataGridView: a column for each replicate, after one naming the
+    /// replicates' columns, and a row for each of those columns.
+    /// </summary>
+    private void ShowReplicateGrid(ReplicatePivotColumns? replicateColumns)
+    {
+        if (replicateColumns == null)
+        {
+            _replicateGrid.IsVisible = false;
+            _replicateValues = Array.Empty<object?[]>();
+            _replicateGrid.SetRows(Array.Empty<string>(), Array.Empty<IReadOnlyList<string>>());
+            return;
+        }
+        var groups = replicateColumns.GetReplicateColumnGroups().ToList();
+        var rowPaths = new List<PropertyPath>();
+        var rowCaptions = new List<string>();
+        foreach (var column in groups.SelectMany(group => group).Where(replicateColumns.IsConstantColumn))
+        {
+            var propertyPath = column.DisplayColumn.PropertyPath;
+            if (rowPaths.Contains(propertyPath))
+                continue;
+            rowPaths.Add(propertyPath);
+            rowCaptions.Add(column.DisplayColumn.ColumnDescriptor?.GetColumnCaption(ColumnCaptionType.localized) ?? propertyPath.ToString());
+        }
+        var values = new object?[rowPaths.Count][];
+        var texts = new List<IReadOnlyList<string>>();
+        for (int row = 0; row < rowPaths.Count; row++)
+        {
+            values[row] = new object?[groups.Count + 1];
+            values[row][0] = rowCaptions[row];
+            for (int i = 0; i < groups.Count; i++)
+            {
+                var column = groups[i].FirstOrDefault(pd => Equals(pd.DisplayColumn.PropertyPath, rowPaths[row]) && replicateColumns.IsConstantColumn(pd));
+                if (column == null)
+                    continue;
+                try
+                {
+                    values[row][i + 1] = replicateColumns.GetConstantColumnValue(column);
+                }
+                catch (Exception)
+                {
+                    values[row][i + 1] = null;
+                }
+            }
+            texts.Add(values[row].Select(value => value?.ToString() ?? string.Empty).ToList());
+        }
+        _replicateValues = values;
+        _replicateGrid.SetRows(new[] { string.Empty }.Concat(groups.Select(group => group.Key.ToString())).ToList(), texts);
+        _replicateGrid.IsVisible = true;
     }
 
     private void RebuildColumns()
     {
         _table.Columns.Clear();
-        for (int i = 0; i < _columns.Count; ++i)
+        var firstSort = TopRowFilter.ColumnSorts.FirstOrDefault();
+        foreach (int i in _shownColumns)
         {
             int column = i;
             var descriptor = _columns[i];
             bool numeric = IsNumeric(descriptor.PropertyType);
+            string sortMark = Equals(firstSort?.ColumnId, ColumnId.GetColumnId(descriptor))
+                ? (firstSort!.ListSortDirection == ListSortDirection.Descending ? " ▼" : " ▲")
+                : string.Empty;
             // The header is text, and its template makes a control for each presenter that shows it:
             // the table can show a header in a new presenter, and a control can have only one parent.
             _table.Columns.Add(new TableViewColumn
             {
-                Header = descriptor.DisplayName + (_sortColumn == column ? (_sortDescending ? " ▼" : " ▲") : string.Empty),
+                Header = descriptor.DisplayName + sortMark,
                 HeaderTemplate = new FuncDataTemplate<string>((text, _) =>
                 {
                     var header = new TextBlock
@@ -440,28 +949,44 @@ internal class ReportGridView : UserControl
                         TextTrimming = TextTrimming.CharacterEllipsis,
                     };
                     ToolTip.SetTip(header, descriptor.DisplayName);
-                    header.Tapped += (_, _) =>
-                    {
-                        if (_sortColumn == column)
-                            _sortDescending = !_sortDescending;
-                        else
-                            (_sortColumn, _sortDescending) = (column, false);
-                        RebuildColumns();
-                        ApplyFindAndSort();
-                    };
+                    // A click on a header shows the column's menu, as in Skyline
+                    header.Tapped += (_, _) => BuildColumnMenu(column).ShowAt(header);
                     return header;
                 }),
                 Width = new GridLength(Math.Clamp(descriptor.DisplayName.Length * 7 + 24, 70, 220)),
                 MinWidth = 30,
                 CanUserResize = true,
-                CellTemplate = new FuncDataTemplate<ReportRow>((row, _) => new TextBlock
+                CellTemplate = new FuncDataTemplate<ReportRow>((row, _) =>
                 {
-                    Text = row == null ? string.Empty : Text(row, column),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    HorizontalAlignment = numeric ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-                    Margin = new Thickness(3, 0),
+                    var cell = new TextBlock
+                    {
+                        Text = row == null ? string.Empty : Text(row, column),
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        HorizontalAlignment = numeric ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                        Margin = new Thickness(3, 0),
+                    };
+                    if (row != null && Value(row, column) is ILinkValue)
+                    {
+                        cell.Foreground = Brushes.Blue;
+                        cell.TextDecorations = TextDecorations.Underline;
+                        cell.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+                        cell.Tapped += (_, _) => ClickCell(row, column);
+                    }
+                    return cell;
                 }),
             });
+        }
+    }
+
+    private object? Value(ReportRow row, int column)
+    {
+        try
+        {
+            return _columns[column].GetValue(row.Item);
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -482,54 +1007,6 @@ internal class ReportGridView : UserControl
         return cells[column]!;
     }
 
-    private void ApplyFindAndSort()
-    {
-        IEnumerable<ReportRow> rows = _allRows;
-        var find = _find.Text;
-        if (!string.IsNullOrEmpty(find))
-        {
-            rows = rows.Where(row => Enumerable.Range(0, _columns.Count)
-                .Any(c => Text(row, c).Contains(find, StringComparison.CurrentCultureIgnoreCase)));
-        }
-        if (_sortColumn >= 0 && _sortColumn < _columns.Count)
-        {
-            var descriptor = _columns[_sortColumn];
-            int column = _sortColumn;
-            Func<ReportRow, object?> key = row => SortKey(row, descriptor, column);
-            var comparer = Comparer<object?>.Create(CompareValues);
-            rows = _sortDescending ? rows.OrderByDescending(key, comparer) : rows.OrderBy(key, comparer);
-        }
-        _shown.Clear();
-        _shown.AddRange(rows.ToList());
-        if (CurrentCell.Row >= _shown.Count || CurrentCell.Column >= _columns.Count)
-            CurrentCell = (0, 0);
-        _records.Text = _shown.Count == _allRows.Count
-            ? string.Format(CultureInfo.CurrentCulture, "Records: {0:N0}", _allRows.Count)
-            : string.Format(CultureInfo.CurrentCulture, "Records: {0:N0} of {1:N0}", _shown.Count, _allRows.Count);
-    }
-
-    private object? SortKey(ReportRow row, PropertyDescriptor descriptor, int column)
-    {
-        try
-        {
-            var value = descriptor.GetValue(row.Item);
-            return value is IComparable ? value : Text(row, column);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private static int CompareValues(object? x, object? y)
-    {
-        if (x == null || y == null)
-            return x == null ? (y == null ? 0 : -1) : 1;
-        if (x.GetType() == y.GetType() && x is IComparable comparable)
-            return comparable.CompareTo(y);
-        return string.Compare(x.ToString(), y.ToString(), StringComparison.CurrentCultureIgnoreCase);
-    }
-
     private static bool IsNumeric(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
@@ -547,5 +1024,18 @@ internal class ReportGridView : UserControl
 
         public RowItem Item { get; }
         public string?[] Cells { get; }
+    }
+
+    /// <summary>A report's query with the grid's transforms, as a grid's BindingListSource runs it, on the calling thread.</summary>
+    private sealed class GridQuery : AbstractQuery
+    {
+        public TransformResults Run(CancellationToken cancellationToken, ViewInfo viewInfo, TransformStack transformStack, IRowSource rowSource)
+        {
+            var parameters = QueryParameters.Empty.ChangeViewInfo(viewInfo).ChangeTransformStack(transformStack);
+            var queryResults = QueryResults.Empty
+                .SetParameters(parameters)
+                .SetSourceRows(new RowSourceWrapper(rowSource).ListRowItems());
+            return RunAll(cancellationToken, queryResults).TransformResults;
+        }
     }
 }

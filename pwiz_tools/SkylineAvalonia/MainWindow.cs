@@ -38,8 +38,11 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.Tools;
@@ -149,7 +152,11 @@ internal sealed class MainWindow : Window
         factory.DockableClosed += (_, e) =>
         {
             foreach (var entry in _liveReports.Where(entry => ReferenceEquals(entry.Value.Dockable, e.Dockable)).ToList())
+            {
                 _liveReports.Remove(entry.Key);
+                // A graph of a grid's rows stops following the grid
+                (entry.Value.View as IDisposable)?.Dispose();
+            }
         };
 
         // The replicate chooser of Skyline's main toolbar: the replicate the grids show.
@@ -252,6 +259,12 @@ internal sealed class MainWindow : Window
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
+        var exportReport = new MenuItem { Header = "_Report..." };
+        exportReport.Click += (_, _) => ShowExportReportDialog();
+        var export = new MenuItem { Header = "_Export" };
+        export.Items.Add(exportReport);
+        file.Items.Add(export);
+        file.Items.Add(new Separator());
         file.Items.Add(exit);
 
         _undoItem.InputGesture = new KeyGesture(Key.Z, KeyModifiers.Control);
@@ -308,10 +321,141 @@ internal sealed class MainWindow : Window
         // The rest of Skyline's menu bar, for the look of it.
         menu.Items.Add(new MenuItem { Header = "_Refine", IsEnabled = false });
         menu.Items.Add(view);
-        menu.Items.Add(new MenuItem { Header = "_Settings", IsEnabled = false });
+        var peptideSettings = new MenuItem { Header = "_Peptide Settings..." };
+        peptideSettings.Click += (_, _) => ShowPeptideSettingsUI();
+        var documentSettings = new MenuItem { Header = "_Document Settings..." };
+        documentSettings.Click += (_, _) => ShowDocumentSettingsDialog();
+        var settings = new MenuItem { Header = "_Settings" };
+        settings.Items.Add(peptideSettings);
+        settings.Items.Add(documentSettings);
+        menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
         menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
         return menu;
+    }
+
+    /// <summary>
+    /// Settings > Document Settings: chooses the document's annotations, lists, result file rules and
+    /// reports, and on OK changes the document, logged as Skyline logs a change of its settings.
+    /// </summary>
+    private void ShowDocumentSettingsDialog()
+    {
+        if (Document is not { } document)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        var dlg = new SettingsUI.DocumentSettingsDlg(document);
+        dlg.ShowDialog<bool>(this).ContinueWith(task =>
+        {
+            if (!task.Result || Document == null)
+                return;
+            try
+            {
+                _documentWindow.ModifyDocument("Change document settings", dlg.ChangeDocument,
+                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _status.Text = "Failed to change the document settings: " + e.Message;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Settings > Peptide Settings, as SkylineWindow.ShowPeptideSettingsUI: on OK the document takes the
+    /// settings chosen, logged as Skyline logs a change of its settings.
+    /// </summary>
+    private void ShowPeptideSettingsUI()
+    {
+        if (Document is not { } document)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        var dlg = new SettingsUI.PeptideSettingsUI(document);
+        dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationSettings?>(this).ContinueWith(task =>
+        {
+            var quantification = task.Result;
+            if (quantification == null || Document == null)
+                return;
+            try
+            {
+                _documentWindow.ModifyDocument("Changing peptide settings",
+                    doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, quantification),
+                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _status.Text = "Failed to change the peptide settings: " + e.Message;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// View > Live Reports > Group Comparisons > Add..., as SkylineWindow.AddGroupComparison: the group
+    /// comparison defined is added to the user's and the document's.
+    /// </summary>
+    private void AddGroupComparison()
+    {
+        if (Document is not { } document)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        var dlg = new Controls.GroupComparison.EditGroupComparisonDlg(document, GroupComparisonDef.EMPTY,
+            Settings.Default.GroupComparisonDefList);
+        dlg.ShowDialog<GroupComparisonDef?>(this).ContinueWith(task =>
+        {
+            var def = task.Result;
+            if (def == null || Document == null)
+                return;
+            try
+            {
+                Settings.Default.GroupComparisonDefList = Settings.Default.GroupComparisonDefList.ChangeAdd(def);
+                _documentWindow.ModifyDocument("Add Fold Change",
+                    doc => doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.AddGroupComparisonDef(def))),
+                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _status.Text = "Failed to add the group comparison: " + e.Message;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>As SkylineWindow.ShowGroupComparisonWindow: the grid of a group comparison's fold changes. UI thread only.</summary>
+    public void ShowGroupComparisonWindow(string name)
+    {
+        ShowLiveReport("FoldChangeGrid:" + name, name + ":Grid", () => new GroupComparisonView(name));
+    }
+
+    /// <summary>As FoldChangeGrid.ShowGraph: the bar graph of a group comparison grid's rows, beside it.</summary>
+    private void ShowFoldChangeBarGraph(GroupComparisonView grid)
+    {
+        string name = grid.GroupComparisonName;
+        ShowLiveReport("FoldChangeBarGraph:" + name, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+    }
+
+    /// <summary>
+    /// As DataboundGridControl.ShowHeatMap: the heat map of a grid's rows, one per grid, titled as
+    /// WinForms titles its HeatMapGraph.
+    /// </summary>
+    private void ShowHeatMap(string gridId, ReportGridView grid)
+    {
+        ShowLiveReport("HeatMapGraph:" + gridId, HeatMapGraph.MakeTitle(grid), () => new HeatMapGraph(grid));
+    }
+
+    /// <summary>
+    /// Closes a panel of the main window, as the close button on its tab does. False for a panel that cannot
+    /// be closed, as the Targets tree. UI thread only.
+    /// </summary>
+    public bool ClosePanel(IDockable dockable)
+    {
+        if (!dockable.CanClose)
+            return false;
+        _factory.CloseDockable(dockable);
+        return true;
     }
 
     /// <summary>
@@ -353,6 +497,14 @@ internal sealed class MainWindow : Window
         {
             _status.Text = "Failed to start " + tool.DisplayTitle + ": " + e.Message;
         }
+    }
+
+    /// <summary>File > Export > Report..., as Skyline's ShowExportReportDialog.</summary>
+    private void ShowExportReportDialog()
+    {
+        if (Document == null)
+            return;
+        new ExportLiveReportDlg(this).ShowDialog(this);
     }
 
     private void InstallToolFromFile()
@@ -443,8 +595,19 @@ internal sealed class MainWindow : Window
     private void UpdateDocumentMenus(SrmDocument? document)
     {
         var dataSettings = document?.Settings.DataSettings;
-        FillSubmenu(_groupComparisonsMenu, dataSettings?.GroupComparisonDefs.Select(def => def.Name), "(none)",
-                    name => ShowLiveReport("FoldChangeGrid:" + name, name + ":Grid", () => new GroupComparisonView(name)));
+        // As ViewMenu.groupComparisonsMenuItem_DropDownOpening: the document's, then Add...
+        _groupComparisonsMenu.Items.Clear();
+        foreach (var name in dataSettings?.GroupComparisonDefs.Select(def => def.Name) ?? Enumerable.Empty<string>())
+        {
+            var item = new MenuItem { Header = name.Replace("_", "__") };
+            item.Click += (_, _) => ShowGroupComparisonWindow(name);
+            _groupComparisonsMenu.Items.Add(item);
+        }
+        if (_groupComparisonsMenu.Items.Count > 0)
+            _groupComparisonsMenu.Items.Add(new Separator());
+        var addGroupComparison = new MenuItem { Header = "_Add..." };
+        addGroupComparison.Click += (_, _) => AddGroupComparison();
+        _groupComparisonsMenu.Items.Add(addGroupComparison);
         FillSubmenu(_listsMenu, dataSettings?.Lists.Select(list => list.ListName), "(none)",
                     name => ShowLiveReport("ListGridForm:" + name, name, () => new ListGridView(name)));
     }
@@ -469,6 +632,19 @@ internal sealed class MainWindow : Window
         {
             var view = create();
             var dockable = new Document { Id = id, Title = title, Content = view };
+            if (view is ReportGridView grid)
+            {
+                if (string.IsNullOrEmpty(grid.DataGridTitle))
+                    grid.DataGridTitle = title;
+                grid.DefaultOwner = this;
+                string gridId = id;
+                grid.HeatMapRequested += g => ShowHeatMap(gridId, g);
+                // As DocumentGridForm, whose title, and the Audit Log's, names the report shown
+                if (view is DocumentGridView or AuditLogView)
+                    grid.ReportNameChanged += reportName => dockable.Title = reportName == null ? title : title + ": " + reportName;
+            }
+            if (view is GroupComparisonView groupComparison)
+                groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
             if (view is GraphView graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
@@ -756,13 +932,23 @@ internal sealed class MainWindow : Window
         if (document == null)
             throw new InvalidOperationException("No document is open.");
         var output = new StringWriter();
+        SrmDocument saved;
         using (var commandLine = new CommandLine(new CommandStatusWriter(output), document, oldPath))
-            commandLine.SaveDocument(document, path, output);
+            saved = commandLine.SaveDocument(document, path, output);
         Dispatcher.UIThread.Invoke(() =>
         {
-            _savedRevisionIndex = document.UserRevisionIndex;
+            _savedRevisionIndex = saved.UserRevisionIndex;
             if (_documentContainer != null)
+            {
                 _documentContainer.DocumentFilePath = path;
+                // A Save As renamed the document library for the new file: show the document as saved,
+                // or, if it changed while it was saved, the change with its library renamed too
+                if (!ReferenceEquals(saved, document))
+                {
+                    var current = _documentContainer.Document;
+                    SetDocument(ReferenceEquals(current, document) ? saved : RenamedDocumentLibrary.ChangeDocumentLibraryName(current, path), current);
+                }
+            }
             if (_state != null)
                 SetState(_state with { DocumentPath = path });
             ShowDocumentDetails(_documentContainer?.Document ?? document, path);

@@ -31,6 +31,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using pwiz.Common.DataBinding;
+using pwiz.SkylineAvalonia.Controls;
 
 namespace pwiz.SkylineAvalonia.Reports.Editor;
 
@@ -38,10 +39,13 @@ namespace pwiz.SkylineAvalonia.Reports.Editor;
 /// The columns a report can show, as a tree, as the WinForms AvailableFieldsTree shows them: a node's
 /// children are made when it is first shown, since the columns of a type can go on forever. Advanced
 /// columns are in grey italics and obsolete ones struck out, and both are left out unless hidden fields
-/// are shown. A node is shaded when a column beneath it is checked.
+/// are shown. A node is shaded when a column beneath it is checked. Its value, as the AI Connector reads
+/// and sets it, is the selected node's path of captions from the top, as "Proteins > Peptides".
 /// </summary>
-internal sealed class FieldTree : UserControl
+internal sealed class FieldTree : UserControl, ITextValueControl
 {
+    private const string PATH_SEPARATOR = " > ";
+
     private readonly TreeView _tree = new();
     private readonly List<FieldNode> _roots = new();
     private ColumnDescriptor? _rootColumn;
@@ -161,16 +165,81 @@ internal sealed class FieldTree : UserControl
         }
         if (node == null)
             return false;
-        for (var parent = node.Parent; parent != null; parent = parent.Parent)
-            parent.IsExpanded = true;
-        // The nodes' containers are made by the next layout.
-        Dispatcher.UIThread.Post(() =>
-        {
-            _tree.SelectedItem = node;
-            _tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(item => item.DataContext == node)?.BringIntoView();
-        }, DispatcherPriority.Background);
+        SelectNode(node);
         return true;
     }
+
+    /// <summary>Selects a node shown in the tree, opening the nodes above it, as a user's click does.</summary>
+    public void SelectNode(FieldNode node)
+    {
+        for (var parent = node.Parent; parent != null; parent = parent.Parent)
+            parent.IsExpanded = true;
+        _tree.SelectedItem = node;
+        // The nodes' containers are made by the next layout, which may lose a selection made before it
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(_tree.SelectedItem, node))
+                _tree.SelectedItem = node;
+            _tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(item => item.DataContext == node)?.BringIntoView();
+        }, DispatcherPriority.Background);
+    }
+
+    string ITextValueControl.ControlType => @"TreeView";
+
+    string? ITextValueControl.ValueText => SelectedNode == null ? null : PathText(SelectedNode);
+
+    /// <summary>The captions of the nodes from the top of the tree down to this one.</summary>
+    public static string PathText(FieldNode node)
+    {
+        var captions = new List<string>();
+        for (FieldNode? n = node; n != null; n = n.Parent)
+            captions.Insert(0, n.Caption);
+        return string.Join(PATH_SEPARATOR, captions);
+    }
+
+    /// <summary>Selects the node at a path of captions, each among the nodes the tree shows beneath the one before.</summary>
+    void ITextValueControl.SetValueText(string value)
+    {
+        SelectNode(FindNodeAtPath(value));
+    }
+
+    /// <summary>
+    /// Checks or unchecks the node at a path of captions, as a click on its check box does, opening the
+    /// nodes above it.
+    /// </summary>
+    public void CheckNode(string path, bool isChecked)
+    {
+        if (!ShowCheckBoxes)
+            throw new InvalidOperationException(@"The fields of this tree have no check boxes.");
+        var node = FindNodeAtPath(path);
+        for (var parent = node.Parent; parent != null; parent = parent.Parent)
+            parent.IsExpanded = true;
+        if (node.IsChecked == isChecked)
+            return;
+        NodeChecked?.Invoke(node, isChecked);
+        node.Refresh();
+    }
+
+    private FieldNode FindNodeAtPath(string value)
+    {
+        IReadOnlyList<FieldNode> nodes = _roots;
+        FieldNode? node = null;
+        foreach (var caption in value.Split('>').Select(segment => segment.Trim()))
+        {
+            if (node != null)
+                nodes = node.Children;
+            node = nodes.FirstOrDefault(n => string.Equals(n.Caption, caption, StringComparison.CurrentCultureIgnoreCase))
+                   ?? throw new ArgumentException(@"No field " + caption + (node == null ? @" at the top of the tree" : @" under " + PathText(node)) +
+                                                  @". The fields there are: " + string.Join(@", ", nodes.Select(n => n.Caption)));
+        }
+        if (node == null)
+            throw new ArgumentException(@"Name a field by its path, as Proteins > Peptides.");
+        return node;
+    }
+
+    /// <summary>The captions of the nodes beneath the selected one, or of the top nodes when none is selected.</summary>
+    IReadOnlyList<string> ITextValueControl.OptionTexts =>
+        (SelectedNode?.Children ?? _roots).Select(node => node.Caption).ToList();
 
     /// <summary>Asks the editor to show hidden fields, which every tree of the editor then does.</summary>
     public event EventHandler? ShowHiddenFieldsRequested;

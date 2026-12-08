@@ -20,8 +20,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
+using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Ui;
@@ -125,6 +127,10 @@ namespace pwiz.Skyline.ToolsUI
     /// </summary>
     internal sealed class WinFormsUiWindow : IUiWindow
     {
+        // How long a grid read waits for its report to run, and how often it looks
+        private const int REPORT_TIMEOUT_MILLIS = 20000;
+        private const int REPORT_POLL_MILLIS = 100;
+
         private readonly CancellationToken _cancellationToken;
         // What the form was when it was listed, if it was
         private readonly FormInfo _listed;
@@ -140,11 +146,24 @@ namespace pwiz.Skyline.ToolsUI
 
         private StandaloneWindow Resolve() => JsonUiService.ResolveForm(FormId, _cancellationToken);
 
-        public FormInfo GetFormInfo() => _listed ?? Resolve().GetFormInfo();
+        // Described on the main thread, as GetOpenForms describes every form: off it, only the identifying
+        // fields are filled in, and HasGraph is false even for a graph
+        public FormInfo GetFormInfo()
+        {
+            if (_listed != null)
+                return _listed;
+            var window = Resolve();
+            return JsonUiService.InvokeOnUiThread(() => window.GetFormInfo());
+        }
 
         public ControlInfo[] GetControls() => Resolve().GetControls();
 
-        public ActionResult ClickButton(string button) => Resolve().ClickButton(button);
+        public ActionResult ClickButton(string button)
+        {
+            var window = Resolve();
+            WaitUntilReadyForClick(window);
+            return window.ClickButton(button);
+        }
 
         public ActionResult SetValue(string controlId, string value) => Resolve().SetValue(controlId, value);
 
@@ -152,18 +171,38 @@ namespace pwiz.Skyline.ToolsUI
 
         public string[] GetOptions(string controlId) => Resolve().GetOptions(controlId);
 
+        public ActionResult CheckItem(string controlId, string item, bool isChecked)
+        {
+            var action = isChecked ? UiActions.CheckItem : UiActions.UncheckItem;
+            var window = Resolve();
+            return window.PerformAction(() => action.InvokeNow(window.FindElement(controlId ?? string.Empty, action), item));
+        }
+
         public ActionResult ClickMenuItem(string control, string menuPath)
         {
+            // A column's menu is there once the report shows its columns, as a user sees them
+            if (!string.IsNullOrEmpty(control))
+                WhenFormReady(form => form.AreGridsComplete);
             return InvokeOnForm(form =>
             {
                 // Which menu is meant follows from what "control" names, and MainToolStrip is exactly that dispatch:
                 // the form itself gives its menu bar (else its first toolbar, else its right-click menu), a toolstrip
-                // gives itself, and any other control gives its right-click menu -- the only menu it has. Look the
-                // control up by GetChildren, not Click: what OWNS a menu (a grid, a tree, a graph) need not itself
-                // be clickable.
+                // gives itself, a toolbar or menu item gives the menu it drops down, a column's caption gives the
+                // menu a click on the column's header shows, and any other control gives its right-click menu --
+                // the only menu it has. Look the control up by GetChildren, not Click: what OWNS a menu (a grid, a
+                // tree, a graph) need not itself be clickable. A column is looked for first, since the menus of
+                // the form hold items named for columns too (Group/Total > Freeze columns up to).
                 var element = string.IsNullOrEmpty(control)
                     ? form
-                    : form.FindElement(control, UiActions.GetChildren);
+                    : (UiElement) form.FindColumnHeader(control, true)
+                      ?? form.FindElementOrNull(control, UiActions.GetChildren)
+                      ?? form.FindColumnHeader(control, false);
+                if (element == null)
+                {
+                    throw new ArgumentException(LlmInstruction.Format(
+                        @"Nothing named '{0}' has a menu on the form {1}. Name a control (see skyline_get_controls) or the caption of a grid column; the columns are: {2}.",
+                        control, FormId, string.Join(@", ", form.ColumnCaptions)));
+                }
                 var menuStrip = element.MainToolStrip;
                 if (menuStrip == null)
                 {
@@ -174,17 +213,21 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
+        /// <summary>The grid's text once its report has finished running, as a user waits for the rows to
+        /// appear. Waits off the UI thread, and says so when the report is still running.</summary>
         public string GetGridText(string gridId)
         {
             string text = null;
-            DialogWatcher.EnsureCompleted(InvokeOnForm(form => text = form.FindGrid(gridId).GetGridText()));
+            WhenGridComplete(gridId, grid => text = grid.GetGridText());
             return text;
         }
 
         // Inside InvokeOnForm these already run ON the grid's UI thread, so they go straight to InvokeNow --
-        // which gates the grid on the way through.
+        // which gates the grid on the way through. A click waits, as a user does, for rows a sort or filter
+        // is still putting in order.
         public ActionResult SetCurrentCellAddress(string gridId, int column, int row)
         {
+            WhenGridComplete(gridId, null);
             return InvokeOnForm(form =>
                 UiActions.SetCurrentCellAddress.InvokeNow(form.FindGrid(gridId), new[] { column, row }));
         }
@@ -200,6 +243,59 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult DismissWithAcceptButton() => Resolve().DismissWithAcceptButton();
 
         public ActionResult DismissWithCancelButton() => Resolve().DismissWithCancelButton();
+
+        /// <summary>Waits off the UI thread until the grid's report has finished running, then calls
+        /// <paramref name="read"/>, if any, on the grid in the same trip to the UI thread.</summary>
+        private void WhenGridComplete(string gridId, Action<GridElement> read)
+        {
+            WhenFormReady(form =>
+            {
+                var grid = form.FindGrid(gridId);
+                if (!grid.IsComplete)
+                    return false;
+                read?.Invoke(grid);
+                return true;
+            });
+        }
+
+        // Asks the form on its UI thread until it says it is ready, as a user waits for a report to show its rows
+        private void WhenFormReady(Func<StandaloneForm, bool> isReady)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (true)
+            {
+                bool complete = false;
+                DialogWatcher.EnsureCompleted(InvokeOnForm(form => complete = isReady(form)));
+                if (complete)
+                    return;
+                if (stopwatch.ElapsedMilliseconds > REPORT_TIMEOUT_MILLIS)
+                {
+                    throw new TimeoutException(LlmInstruction.Format(
+                        @"The report in {0} is still running after {1} seconds. Try again in a few seconds.",
+                        FormId, REPORT_TIMEOUT_MILLIS / 1000));
+                }
+                Thread.Sleep(REPORT_POLL_MILLIS);
+            }
+        }
+
+        /// <summary>Waits until the form is ready for a click: Find Column searches on a timer, showing a wait
+        /// cursor on Find Next until it knows the next match, and a click before then finds nothing.</summary>
+        private void WaitUntilReadyForClick(StandaloneWindow window)
+        {
+            if (!(window is StandaloneForm { Form: FindColumnDlg findColumnDlg }))
+                return;
+            var stopwatch = Stopwatch.StartNew();
+            while (!JsonUiService.InvokeOnUiThread(() => findColumnDlg.IsReadyToSearch()))
+            {
+                if (stopwatch.ElapsedMilliseconds > REPORT_TIMEOUT_MILLIS)
+                {
+                    throw new TimeoutException(LlmInstruction.Format(
+                        @"{0} is still searching after {1} seconds. Try again in a few seconds.",
+                        FormId, REPORT_TIMEOUT_MILLIS / 1000));
+                }
+                Thread.Sleep(REPORT_POLL_MILLIS);
+            }
+        }
 
         private ActionResult InvokeOnForm(Action<StandaloneForm> action)
         {

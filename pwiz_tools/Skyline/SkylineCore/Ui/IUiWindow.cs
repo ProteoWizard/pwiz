@@ -52,6 +52,13 @@ namespace pwiz.Skyline.Ui
         string[] GetOptions(string controlId);
 
         /// <summary>
+        /// Checks or unchecks one item of a list or tree whose items have check boxes, as a click on the item's box
+        /// does: an item of a checked list by its text, a node of a tree by the path of node texts from the top,
+        /// as "Proteins > Peptides". The other items keep their checks.
+        /// </summary>
+        ActionResult CheckItem(string controlId, string item, bool isChecked);
+
+        /// <summary>
         /// Clicks an item of a control's menu: the window's own menu for an empty <paramref name="control"/>,
         /// else the drop-down or right-click menu of the control named.
         /// </summary>

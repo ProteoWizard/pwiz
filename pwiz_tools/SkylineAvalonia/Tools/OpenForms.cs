@@ -90,6 +90,12 @@ internal sealed class OpenForms
         return (dockable switch { Document document => document.Content, Tool tool => tool.Content, _ => null }) as Control;
     }
 
+    /// <summary>The panel whose form has this id, or null when no open panel has it.</summary>
+    public IDockable? FindDockable(string formId)
+    {
+        return Dockables().Select(entry => entry.Dockable).FirstOrDefault(d => DescribeDockable(d, DOCKED).Id == formId);
+    }
+
     // The panels docked in the main window, then the ones auto-hidden at its edges, then the floating ones
     private IEnumerable<(IDockable Dockable, string DockState)> Dockables()
     {
@@ -111,10 +117,17 @@ internal sealed class OpenForms
     // A window floating a panel out of the main window is reported as the panel, not as a window
     private IEnumerable<Window> TopLevelWindows()
     {
-        var windows = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows;
-        return (windows ?? Array.Empty<Window>())
+        // An application started without a desktop lifetime, as a test starts one, has no list of its
+        // windows; the dialogs are then found as the windows the main window owns, and they own
+        IEnumerable<Window>? windows = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows;
+        return (windows ?? SelfAndOwnedWindows(_mainWindow))
             .Where(window => window.IsVisible && !(window is HostWindow))
             .Reverse();
+    }
+
+    private static IEnumerable<Window> SelfAndOwnedWindows(Window window)
+    {
+        return new[] { window }.Concat(window.OwnedWindows.SelectMany(SelfAndOwnedWindows));
     }
 
     /// <summary>The top-level windows, newest first, the windows panels float in left out.</summary>

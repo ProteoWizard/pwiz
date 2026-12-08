@@ -55,6 +55,10 @@ namespace pwiz.SkylineTestUtil
                 RunFunctionalTest();
             }
 
+            // A tutorial's audit log is recorded for its TestTutorial test; the other hosts have no such check,
+            // so a portable test named for a tutorial is not held to it here either
+            public override bool AuditLogCompareLogs => false;
+
             protected override void DoTest()
             {
                 // The files this test unzipped are the ones the hosted test reads
