@@ -115,6 +115,42 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Imputed.
+        /// </summary>
+        public static string PeakImputationResult_ImputationStatus_Imputed {
+            get {
+                return ResourceManager.GetString("PeakImputationResult_ImputationStatus_Imputed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Missing.
+        /// </summary>
+        public static string PeakImputationResult_ImputationStatus_Missing {
+            get {
+                return ResourceManager.GetString("PeakImputationResult_ImputationStatus_Missing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked.
+        /// </summary>
+        public static string PeakImputationResult_ImputationStatus_Picked {
+            get {
+                return ResourceManager.GetString("PeakImputationResult_ImputationStatus_Picked", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to User set.
+        /// </summary>
+        public static string PeakImputationResult_ImputationStatus_User_set {
+            get {
+                return ResourceManager.GetString("PeakImputationResult_ImputationStatus_User_set", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Are you sure you want to delete the molecule &apos;{0}&apos;?.
         /// </summary>
         public static string Peptide_GetDeleteConfirmation_Are_you_sure_you_want_to_delete_the_molecule___0___ {

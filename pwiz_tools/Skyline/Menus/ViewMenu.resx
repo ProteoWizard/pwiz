@@ -291,6 +291,24 @@
   <data name="candidatePeaksToolStripMenuItem.Text" xml:space="preserve">
     <value>&amp;Candidate Peaks</value>
   </data>
+  <data name="peakImputationMenuItem.Enabled" type="System.Boolean, mscorlib">
+    <value>False</value>
+  </data>
+  <data name="peakImputationMenuItem.Size" type="System.Drawing.Size, System.Drawing">
+    <value>191, 22</value>
+  </data>
+  <data name="peakImputationMenuItem.Text" xml:space="preserve">
+    <value>&amp;Peak Imputation</value>
+  </data>
+  <data name="peakImputationReplicatesMenuItem.Enabled" type="System.Boolean, mscorlib">
+    <value>False</value>
+  </data>
+  <data name="peakImputationReplicatesMenuItem.Size" type="System.Drawing.Size, System.Drawing">
+    <value>191, 22</value>
+  </data>
+  <data name="peakImputationReplicatesMenuItem.Text" xml:space="preserve">
+    <value>Peak Imp&amp;utation Replicates</value>
+  </data>
   <data name="defineNewListMenuItem.Size" type="System.Drawing.Size, System.Drawing">
     <value>165, 22</value>
   </data>
@@ -1093,6 +1111,18 @@
     <value>candidatePeaksToolStripMenuItem</value>
   </data>
   <data name="&gt;&gt;candidatePeaksToolStripMenuItem.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ToolStripMenuItem, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;peakImputationMenuItem.Name" xml:space="preserve">
+    <value>peakImputationMenuItem</value>
+  </data>
+  <data name="&gt;&gt;peakImputationMenuItem.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ToolStripMenuItem, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;peakImputationReplicatesMenuItem.Name" xml:space="preserve">
+    <value>peakImputationReplicatesMenuItem</value>
+  </data>
+  <data name="&gt;&gt;peakImputationReplicatesMenuItem.Type" xml:space="preserve">
     <value>System.Windows.Forms.ToolStripMenuItem, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </data>
   <data name="&gt;&gt;listsMenuItem.Name" xml:space="preserve">

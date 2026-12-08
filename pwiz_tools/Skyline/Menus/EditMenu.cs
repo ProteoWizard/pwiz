@@ -29,9 +29,9 @@ using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.SystemUtil;
-using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs;
 using ReplicateValue = pwiz.Skyline.Model.Results.ReplicateValue;
 using pwiz.Skyline.Controls.SeqNode;
@@ -47,7 +47,6 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
-using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
@@ -769,6 +768,7 @@ namespace pwiz.Skyline.Menus
                     AddGroupByMenuItems(null, groupApplyToByToolStripMenuItem, replicateValue => Settings.Default.GroupApplyToBy = replicateValue?.ToPersistedString(), false, Settings.Default.GroupApplyToBy, ref i);
                 }
                 removePeakToolStripMenuItem.Enabled = canRemove;
+                imputePeakBoundariesMenuItem.Enabled = canApply;
                 integrationToolStripMenuItem.Enabled = true;
             }
             synchronizedIntegrationToolStripMenuItem.Checked = synchronizedIntegration;
@@ -943,42 +943,29 @@ namespace pwiz.Skyline.Menus
             ImputePeakBoundaries();
         }
 
+        /// <summary>
+        /// Uses the peak in the selected replicate as the exemplary peak for the selected molecules, and
+        /// sets the peaks in every other replicate to its boundaries aligned to that replicate.
+        /// </summary>
         public void ImputePeakBoundaries()
         {
-            lock (SkylineWindow.GetDocumentChangeLock())
+            CanApplyOrRemovePeak(null, null, out var canApply, out _);
+            if (!canApply)
             {
-                var originalDocument = DocumentUI;
-                var imputationSettings = DocumentUI.Settings.PeptideSettings.Imputation;
-                if (!imputationSettings.HasImputation)
-                {
-                    MessageDlg.Show(SkylineWindow,
-                        MenusResources.EditMenu_ImputePeakBoundaries_);
-                    return;
-                }
-                var peptidePaths =
-                    SkylineWindow.SequenceTree.SelectedPaths.SelectMany(path =>
-                        originalDocument.EnumeratePathsAtLevel(path, SrmDocument.Level.Molecules)).Distinct().ToList();
-                if (peptidePaths.Count == 0)
-                {
-                    return;
-                }
-
-                var peakImputer = new PeakBoundaryImputer(originalDocument);
-                using var longWait = new LongWaitDlg(SkylineWindow);
-                ModifiedDocument modifiedDocument = null;
-                longWait.Text = MenusResources.EditMenu_ImputePeakBoundaries_Imputing_peak_boundaries;
-                longWait.PerformWork(SkylineWindow, 100, longWaitBroker =>
-                {
-                    var productionMonitor = new ProductionMonitor(longWaitBroker.CancellationToken,
-                        progress => longWaitBroker.ProgressValue = progress);
-                    modifiedDocument = peakImputer.ImputePeakBoundaries(originalDocument, productionMonitor, peptidePaths);
-                });
-                if (longWait.IsCanceled || modifiedDocument == null)
-                {
-                    return;
-                }
-                SkylineWindow.ModifyDocument(MenusResources.EditMenu_ImputePeakBoundaries_Imputed_peak_boundaries, DocumentModifier.FromResult(originalDocument, modifiedDocument));
+                return;
             }
+
+            var document = DocumentUI;
+            var resultsIndex = SelectedResultsIndex;
+            var chromSet = document.MeasuredResults.Chromatograms[resultsIndex];
+            var filePath = SkylineWindow.GetGraphChrom(chromSet.Name)?.FilePath;
+            if (filePath == null)
+            {
+                return;
+            }
+
+            var peptidePaths = PeakImputationActions.GetPeptidePaths(document, SkylineWindow.SequenceTree.SelectedPaths);
+            PeakImputationActions.ImputeFromFile(SkylineWindow, peptidePaths, resultsIndex, filePath);
         }
 
 

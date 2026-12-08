@@ -52,7 +52,8 @@ namespace pwiz.SkylineTest.Reporting
         private static readonly IList<Type> STARTING_TYPES = ImmutableList.ValueOf(new[]
         {
             typeof(SkylineDocument), typeof(FoldChangeRow), typeof(AuditLogRow),
-            typeof(CandidatePeakGroup), typeof(MatchingPrecursors), typeof(SpectrumClass)
+            typeof(CandidatePeakGroup), typeof(MatchingPrecursors), typeof(SpectrumClass),
+            typeof(MoleculePeakImputation), typeof(PeakImputationResult)
         });
         /// <summary>
         /// This test method just outputs the entire text that should go in "ColumnCaptions.resx".

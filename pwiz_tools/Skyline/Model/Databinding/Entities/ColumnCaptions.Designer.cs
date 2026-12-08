@@ -700,6 +700,33 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Current End Time.
+        /// </summary>
+        public static string CurrentEndTime {
+            get {
+                return ResourceManager.GetString("CurrentEndTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Current Peak.
+        /// </summary>
+        public static string CurrentPeak {
+            get {
+                return ResourceManager.GetString("CurrentPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Current Start Time.
+        /// </summary>
+        public static string CurrentStartTime {
+            get {
+                return ResourceManager.GetString("CurrentStartTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cv.
         /// </summary>
         public static string Cv {
@@ -957,6 +984,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string ExcludeFromCalibration {
             get {
                 return ResourceManager.GetString("ExcludeFromCalibration", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Exemplary.
+        /// </summary>
+        public static string Exemplary {
+            get {
+                return ResourceManager.GetString("Exemplary", resourceCulture);
             }
         }
         
@@ -1357,6 +1393,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Imputation Status.
+        /// </summary>
+        public static string ImputationStatus {
+            get {
+                return ResourceManager.GetString("ImputationStatus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Imputed End Time.
         /// </summary>
         public static string ImputedEndTime {
@@ -1371,6 +1416,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string ImputedPeak {
             get {
                 return ResourceManager.GetString("ImputedPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Imputed Peak Count.
+        /// </summary>
+        public static string ImputedPeakCount {
+            get {
+                return ResourceManager.GetString("ImputedPeakCount", resourceCulture);
             }
         }
         
@@ -2266,6 +2320,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Missing Peak Count.
+        /// </summary>
+        public static string MissingPeakCount {
+            get {
+                return ResourceManager.GetString("MissingPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Model Score.
         /// </summary>
         public static string ModelScore {
@@ -3000,6 +3063,69 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string PeptideSpectrumMatchCount {
             get {
                 return ResourceManager.GetString("PeptideSpectrumMatchCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked End Time.
+        /// </summary>
+        public static string PickedEndTime {
+            get {
+                return ResourceManager.GetString("PickedEndTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Peak.
+        /// </summary>
+        public static string PickedPeak {
+            get {
+                return ResourceManager.GetString("PickedPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Peak Acceptable.
+        /// </summary>
+        public static string PickedPeakAcceptable {
+            get {
+                return ResourceManager.GetString("PickedPeakAcceptable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Peak Count.
+        /// </summary>
+        public static string PickedPeakCount {
+            get {
+                return ResourceManager.GetString("PickedPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Retention Time.
+        /// </summary>
+        public static string PickedRetentionTime {
+            get {
+                return ResourceManager.GetString("PickedRetentionTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Score.
+        /// </summary>
+        public static string PickedScore {
+            get {
+                return ResourceManager.GetString("PickedScore", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked Start Time.
+        /// </summary>
+        public static string PickedStartTime {
+            get {
+                return ResourceManager.GetString("PickedStartTime", resourceCulture);
             }
         }
         
@@ -4579,6 +4705,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Unacceptable Picked Peak Count.
+        /// </summary>
+        public static string UnacceptablePickedPeakCount {
+            get {
+                return ResourceManager.GetString("UnacceptablePickedPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Undo Redo Message.
         /// </summary>
         public static string UndoRedoMessage {
@@ -4611,6 +4746,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string UserSetPeak {
             get {
                 return ResourceManager.GetString("UserSetPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to User Set Peak Count.
+        /// </summary>
+        public static string UserSetPeakCount {
+            get {
+                return ResourceManager.GetString("UserSetPeakCount", resourceCulture);
             }
         }
         

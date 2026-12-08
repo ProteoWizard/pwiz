@@ -955,6 +955,10 @@ namespace pwiz.Skyline.Menus
 
             if (candidatePeaksToolStripMenuItem.Enabled != enable)
                 candidatePeaksToolStripMenuItem.Enabled = enable;
+            if (peakImputationMenuItem.Enabled != enable)
+                peakImputationMenuItem.Enabled = enable;
+            if (peakImputationReplicatesMenuItem.Enabled != enable)
+                peakImputationReplicatesMenuItem.Enabled = enable;
 
             if (peakAreasMenuItem.Enabled != enable)
             {
@@ -1043,6 +1047,16 @@ namespace pwiz.Skyline.Menus
         private void candidatePeaksToolStripMenuItem_Click(object sender, EventArgs e)
         {
             SkylineWindow.ShowCandidatePeaks();
+        }
+
+        private void peakImputationMenuItem_Click(object sender, EventArgs e)
+        {
+            SkylineWindow.ShowPeakImputationForm();
+        }
+
+        private void peakImputationReplicatesMenuItem_Click(object sender, EventArgs e)
+        {
+            SkylineWindow.ShowPeakImputationReplicatesForm();
         }
 
         private void viewTargetsMenuItem_click(object sender, EventArgs e)

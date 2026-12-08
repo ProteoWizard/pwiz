@@ -191,4 +191,46 @@
   <data name="SkylineViewContext_SaveViewSpecList_Change_Document_Reports" xml:space="preserve">
     <value>Change Document Reports</value>
   </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_picked_peaks" xml:space="preserve">
+    <value>Use picked peaks</value>
+  </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_imputed_peaks" xml:space="preserve">
+    <value>Use imputed peaks</value>
+  </data>
+  <data name="PeakImputationActions_ChoosePeaks_Use_automatic_peak_imputation" xml:space="preserve">
+    <value>Use automatic peak imputation</value>
+  </data>
+  <data name="PeakImputationActions_ImputeFromFile_Impute_peak_boundaries" xml:space="preserve">
+    <value>Impute peak boundaries</value>
+  </data>
+  <data name="PeakImputationFormBase_Use_Picked_Peaks" xml:space="preserve">
+    <value>Use Picked Peaks</value>
+  </data>
+  <data name="PeakImputationFormBase_Use_Picked_Peaks_ToolTip" xml:space="preserve">
+    <value>Use the peaks chosen by peak picking, even where they are far from the imputed peak.</value>
+  </data>
+  <data name="PeakImputationFormBase_Use_Imputed_Peaks" xml:space="preserve">
+    <value>Use Imputed Peaks</value>
+  </data>
+  <data name="PeakImputationFormBase_Use_Imputed_Peaks_ToolTip" xml:space="preserve">
+    <value>Use the imputed peaks, even where the picked peak is close to them.</value>
+  </data>
+  <data name="PeakImputationFormBase_Automatic_Imputation" xml:space="preserve">
+    <value>Automatic Imputation</value>
+  </data>
+  <data name="PeakImputationFormBase_Automatic_Imputation_ToolTip" xml:space="preserve">
+    <value>Use the picked peak where it is close to the imputed peak and the imputed peak elsewhere, as when results are imported. Undoes peaks set by the user.</value>
+  </data>
+  <data name="PeakImputationForm_Peak_Imputation" xml:space="preserve">
+    <value>Peak Imputation</value>
+  </data>
+  <data name="PeakImputationReplicatesForm_Peak_Imputation_Replicates" xml:space="preserve">
+    <value>Peak Imputation Replicates</value>
+  </data>
+  <data name="PeakImputationReplicatesForm_Impute_From_This_Replicate" xml:space="preserve">
+    <value>Impute From This Replicate</value>
+  </data>
+  <data name="PeakImputationReplicatesForm_Impute_From_This_Replicate_ToolTip" xml:space="preserve">
+    <value>Use the peak in the current row as the exemplary peak, and set the peaks in all other replicates to its boundaries aligned to each replicate.</value>
+  </data>
 </root>

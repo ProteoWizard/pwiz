@@ -39,6 +39,8 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         private readonly Dictionary<LibraryInfoKey, LibraryInfo> _libraryInfos = new Dictionary<LibraryInfoKey, LibraryInfo>();
         private readonly Dictionary<MsDataFileUri, AlignmentFunction> _alignmentFunctions =
             new Dictionary<MsDataFileUri, AlignmentFunction>();
+        private readonly Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>> _bestScoredPeaks =
+            new Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>>();
 
         public PeakBoundaryImputer(SrmSettings settings) : this(settings, null)
         {
@@ -285,10 +287,36 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             //     sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.EndTime),
             //     targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(exemplaryPeak.PeakBounds.EndTime)));
 
-            var imputedBounds = new PeakBounds(
-                targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(exemplaryPeak.Peak.StartTime)),
-                targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(exemplaryPeak.Peak.EndTime)));
-            return new ImputedPeak(imputedBounds, exemplaryPeak);
+            return new ImputedPeak(AlignPeakBounds(sourceAlignmentFunction, exemplaryPeak.Peak.PeakBounds, targetAlignmentFunction), exemplaryPeak);
+        }
+
+        private static PeakBounds AlignPeakBounds(AlignmentFunction sourceAlignmentFunction, PeakBounds peakBounds,
+            AlignmentFunction targetAlignmentFunction)
+        {
+            return new PeakBounds(
+                targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(peakBounds.StartTime)),
+                targetAlignmentFunction.GetY(sourceAlignmentFunction.GetX(peakBounds.EndTime)));
+        }
+
+        /// <summary>
+        /// Translates peak boundaries in one data file to the corresponding times in another data file
+        /// using the run-to-run alignment that peak imputation uses.
+        /// Returns null if either file has no alignment.
+        /// </summary>
+        public PeakBounds AlignPeakBounds(PeakBounds peakBounds, MsDataFileUri sourceFile, MsDataFileUri targetFile)
+        {
+            if (Equals(sourceFile, targetFile))
+            {
+                return peakBounds;
+            }
+            var sourceAlignment = GetAlignmentFunction(CancellationToken.None, sourceFile);
+            var targetAlignment = GetAlignmentFunction(CancellationToken.None, targetFile);
+            if (sourceAlignment == null || targetAlignment == null)
+            {
+                return null;
+            }
+
+            return AlignPeakBounds(sourceAlignment, peakBounds, targetAlignment);
         }
 
         private bool IsAcceptable(ImputationSettings imputationSettings, PeakBounds peakBounds, ImputedPeak imputedPeak)
@@ -324,12 +352,21 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
 
         public bool IsAcceptable(ChromPeak chromPeak, ImputedPeak imputedPeak)
         {
-            if (!Settings.PeptideSettings.Imputation.HasImputation)
+            var peakBounds = chromPeak.IsEmpty ? null : new PeakBounds(chromPeak.StartTime, chromPeak.EndTime);
+            return IsAcceptable(peakBounds, imputedPeak);
+        }
+
+        /// <summary>
+        /// Returns true if the peak is close enough to the imputed peak that the imputed peak would not replace it.
+        /// A null peakBounds means there is no peak. Any peak is acceptable if there is no imputed peak.
+        /// </summary>
+        public bool IsAcceptable(PeakBounds peakBounds, ImputedPeak imputedPeak)
+        {
+            if (imputedPeak == null || !Settings.PeptideSettings.Imputation.HasImputation)
             {
                 return true;
             }
 
-            var peakBounds = chromPeak.IsEmpty ? null : new PeakBounds(chromPeak.StartTime, chromPeak.EndTime);
             return IsAcceptable(Settings.PeptideSettings.Imputation, peakBounds, imputedPeak);
         }
 
@@ -429,6 +466,28 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         /// Returns the best scoring peak from 
         /// </summary>
         private IList<SourcedPeak> GetBestScoredPeaks(CancellationToken cancellationToken, PeptideDocNode peptideDocNode, IList<string> batchNames)
+        {
+            // The answer is the same for every replicate in a batch, so remember it rather than
+            // looking at every replicate again for each data file.
+            var key = Tuple.Create(ReferenceValue.Of(peptideDocNode), ImmutableList.ValueOf(batchNames));
+            lock (_bestScoredPeaks)
+            {
+                if (_bestScoredPeaks.TryGetValue(key, out var cachedPeaks))
+                {
+                    return cachedPeaks;
+                }
+            }
+
+            var bestScoredPeaks = FindBestScoredPeaks(peptideDocNode, batchNames);
+            lock (_bestScoredPeaks)
+            {
+                _bestScoredPeaks[key] = bestScoredPeaks;
+            }
+
+            return bestScoredPeaks;
+        }
+
+        private IList<SourcedPeak> FindBestScoredPeaks(PeptideDocNode peptideDocNode, IList<string> batchNames)
         {
             Dictionary<MsDataFileUri, SourcedPeak> scoredPeaks;
             if (MProphetResultsHandler == null)
@@ -618,117 +677,6 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         public SourcedPeak GetExemplaryPeak(PeptideDocNode peptideDocNode)
         {
             return GetImputedPeakBounds(CancellationToken.None, peptideDocNode, null, null)?.ExemplaryPeak;
-        }
-
-        public SrmDocument ImputePeak(CancellationToken cancellationToken, SrmDocument document, IdentityPath peptideIdentityPath)
-        {
-            var peptideDocNode = (PeptideDocNode)document.FindNode(peptideIdentityPath);
-            if (peptideDocNode == null)
-            {
-                return document;
-            }
-
-            var measuredResults = document.Settings.MeasuredResults;
-            if (measuredResults == null)
-            {
-                return document;
-            }
-            for (int iReplicate = 0; iReplicate < measuredResults.Chromatograms.Count; iReplicate++)
-            {
-                var chromatogramSet = measuredResults.Chromatograms[iReplicate];
-                foreach (var chromFileInfo in chromatogramSet.MSDataFileInfos)
-                {
-                    var peakBounds = GetPeakBounds(peptideDocNode, iReplicate, chromFileInfo.FileId);
-                    var imputedPeak = GetImputedPeak(cancellationToken, peptideDocNode, chromatogramSet, chromFileInfo.FilePath, peakBounds);
-                    if (imputedPeak != null)
-                    {
-                        foreach (var transitionGroupDocNode in peptideDocNode.TransitionGroups)
-                        {
-                            var groupPath = new IdentityPath(peptideIdentityPath,
-                                transitionGroupDocNode.TransitionGroup);
-                            document = document.ChangePeak(groupPath, chromatogramSet.Name, chromFileInfo.FilePath,
-                                null, imputedPeak.PeakBounds.StartTime, imputedPeak.PeakBounds.EndTime,
-                                UserSet.REINTEGRATED, null, false);
-                        }
-                    }
-                }
-            }
-
-            return document;
-        }
-
-        private PeakBounds GetPeakBounds(PeptideDocNode peptideDocNode, int replicateIndex,
-            ChromFileInfoId chromFileInfoId)
-        {
-            double minStartTime = double.MaxValue;
-            double maxEndTime = double.MinValue;
-            foreach (var transitionGroupChromInfo in peptideDocNode.TransitionGroups.SelectMany(tg =>
-                         tg.GetSafeChromInfo(replicateIndex)))
-            {
-                if (!ReferenceEquals(chromFileInfoId, transitionGroupChromInfo.FileId))
-                {
-                    continue;
-                }
-
-                if (transitionGroupChromInfo.StartRetentionTime.HasValue)
-                {
-                    minStartTime = Math.Min(transitionGroupChromInfo.StartRetentionTime.Value, minStartTime);
-                }
-
-                if (transitionGroupChromInfo.EndRetentionTime.HasValue)
-                {
-                    maxEndTime = Math.Max(maxEndTime, transitionGroupChromInfo.EndRetentionTime.Value);
-                }
-            }
-
-            if (minStartTime >= maxEndTime)
-            {
-                return null;
-            }
-
-            return new PeakBounds(minStartTime, maxEndTime);
-        }
-
-        public ModifiedDocument ImputePeakBoundaries(SrmDocument document, ProductionMonitor productionMonitor, List<IdentityPath> peptidePaths)
-        {
-            var originalDocument = document;
-            var changedPaths = new List<PropertyName>();
-            document = document.BeginDeferSettingsChanges();
-            for (int iPeptide = 0; iPeptide < peptidePaths.Count; iPeptide++)
-            {
-                productionMonitor.CancellationToken.ThrowIfCancellationRequested();
-                productionMonitor.SetProgress(iPeptide * 100 / peptidePaths.Count);
-                var peptidePath = peptidePaths[iPeptide];
-                var newDoc = ImputePeak(productionMonitor.CancellationToken, document, peptidePath);
-                if (!ReferenceEquals(document, newDoc))
-                {
-                    document = newDoc;
-                    var auditLogProperty = PropertyName.ROOT
-                        .SubProperty(document.FindNode(peptidePath.GetIdentity(0)).AuditLogText)
-                        .SubProperty(document.FindNode(peptidePath).AuditLogText);
-                    changedPaths.Add(auditLogProperty);
-                }
-            }
-
-            if (changedPaths.Count == 0)
-            {
-                return null;
-            }
-            var messageType = MessageType.imputed_boundaries;
-            AuditLogEntry auditLogEntry;
-            if (changedPaths.Count == 1)
-            {
-                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, originalDocument.DocumentType, changedPaths[0].ToString());
-            }
-            else
-            {
-                auditLogEntry = AuditLogEntry.CreateSimpleEntry(messageType, originalDocument.DocumentType, MessageArgs.Create(changedPaths.Count).Args);
-            }
-
-
-            return new ModifiedDocument(document.EndDeferSettingsChanges(originalDocument,
-                new SrmSettingsChangeMonitor(new SilentProgressMonitor(productionMonitor.CancellationToken),
-                    string.Empty, new ProgressStatus()))).ChangeAuditLogEntry(auditLogEntry);
         }
 
         private class LibraryInfoKey

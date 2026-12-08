@@ -330,16 +330,6 @@
   <data name="RefineMenu_ShowGenerateDecoysDlg_Add_Decoys" xml:space="preserve">
     <value>添加诱饵</value>
   </data>
-  <data name="EditMenu_ImputePeakBoundaries_" xml:space="preserve">
-    <value>此文档未选择任何划定选项。
-请转到肽段设置中的预测选项卡，选择一些划定选项。</value>
-  </data>
-  <data name="EditMenu_ImputePeakBoundaries_Imputing_peak_boundaries" xml:space="preserve">
-    <value>正在划定峰边界</value>
-  </data>
-  <data name="EditMenu_ImputePeakBoundaries_Imputed_peak_boundaries" xml:space="preserve">
-    <value>划定的峰边界</value>
-  </data>
   <data name="RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading" xml:space="preserve">
     <value>正在等待文档加载完成</value>
   </data>

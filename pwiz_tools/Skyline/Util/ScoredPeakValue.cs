@@ -88,6 +88,7 @@ namespace pwiz.Skyline.Util
                 RetentionTime = sourcedPeak.Peak.ApexTime,
                 StartTime = sourcedPeak.Peak.StartTime,
                 EndTime = sourcedPeak.Peak.EndTime,
+                Score = sourcedPeak.Peak.Score,
                 FilePath = sourcedPeak.Source.FilePath,
                 LibraryName = sourcedPeak.Source.LibraryName,
                 ReplicateName = sourcedPeak.Source.ReplicateName

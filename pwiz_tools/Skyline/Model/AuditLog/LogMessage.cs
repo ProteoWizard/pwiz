@@ -203,7 +203,14 @@ namespace pwiz.Skyline.Model.AuditLog
         files_tree_optimization_library_update,
         files_tree_ion_mobility_library_update,
         files_tree_spectral_library_update,
-        reordered_elements
+        reordered_elements,
+        imputed_boundaries_peptides,
+        used_picked_peaks,
+        used_picked_peaks_peptides,
+        used_imputed_peaks,
+        used_imputed_peaks_peptides,
+        used_automatic_peaks,
+        used_automatic_peaks_peptides,
     } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
 
     /// <summary>

@@ -139,6 +139,18 @@
     <value>HEO:</value>
     <comment>Compact representation of "High Energy Ion Mobility Offset Offset"</comment>
   </data>
+  <data name="PeakImputationResult_ImputationStatus_Imputed" xml:space="preserve">
+    <value>Imputed</value>
+  </data>
+  <data name="PeakImputationResult_ImputationStatus_Missing" xml:space="preserve">
+    <value>Missing</value>
+  </data>
+  <data name="PeakImputationResult_ImputationStatus_Picked" xml:space="preserve">
+    <value>Picked</value>
+  </data>
+  <data name="PeakImputationResult_ImputationStatus_User_set" xml:space="preserve">
+    <value>User set</value>
+  </data>
   <data name="Peptide_GetDeleteConfirmation_Are_you_sure_you_want_to_delete_the_molecule___0___" xml:space="preserve">
     <value>Are you sure you want to delete the molecule '{0}'?</value>
   </data>

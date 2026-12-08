@@ -732,4 +732,25 @@ For reference, the audit log is located here: "{0}"</value>
   <data name="reordered_elements" xml:space="preserve">
     <value>Ordering of elements in document changed</value>
   </data>
+  <data name="imputed_boundaries_peptides" xml:space="preserve">
+    <value>Imputed boundaries for {0} peptides</value>
+  </data>
+  <data name="used_picked_peaks" xml:space="preserve">
+    <value>Used picked peaks for '{0}'</value>
+  </data>
+  <data name="used_picked_peaks_peptides" xml:space="preserve">
+    <value>Used picked peaks for {0} peptides</value>
+  </data>
+  <data name="used_imputed_peaks" xml:space="preserve">
+    <value>Used imputed peaks for '{0}'</value>
+  </data>
+  <data name="used_imputed_peaks_peptides" xml:space="preserve">
+    <value>Used imputed peaks for {0} peptides</value>
+  </data>
+  <data name="used_automatic_peaks" xml:space="preserve">
+    <value>Used automatic peak imputation for '{0}'</value>
+  </data>
+  <data name="used_automatic_peaks_peptides" xml:space="preserve">
+    <value>Used automatic peak imputation for {0} peptides</value>
+  </data>
 </root>

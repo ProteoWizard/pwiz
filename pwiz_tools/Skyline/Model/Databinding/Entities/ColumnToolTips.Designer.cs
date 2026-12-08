@@ -716,6 +716,33 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to End time of the integration boundaries the document has now.
+        /// </summary>
+        public static string CurrentEndTime {
+            get {
+                return ResourceManager.GetString("CurrentEndTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Integration boundaries the document has now.
+        /// </summary>
+        public static string CurrentPeak {
+            get {
+                return ResourceManager.GetString("CurrentPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start time of the integration boundaries the document has now.
+        /// </summary>
+        public static string CurrentStartTime {
+            get {
+                return ResourceManager.GetString("CurrentStartTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cv.
         /// </summary>
         public static string Cv {
@@ -979,6 +1006,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string ExcludeFromCalibration {
             get {
                 return ResourceManager.GetString("ExcludeFromCalibration", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate.
+        /// </summary>
+        public static string Exemplary {
+            get {
+                return ResourceManager.GetString("Exemplary", resourceCulture);
             }
         }
         
@@ -1386,6 +1422,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Whether the current peak is the picked peak, the imputed peak, a peak set by the user, or missing.
+        /// </summary>
+        public static string ImputationStatus {
+            get {
+                return ResourceManager.GetString("ImputationStatus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to End time of the peak from the best-scoring replicate mapped using retention time alignment to this replicate.
         /// </summary>
         public static string ImputedEndTime {
@@ -1400,6 +1445,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string ImputedPeak {
             get {
                 return ResourceManager.GetString("ImputedPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Number of replicates where the current peak is the imputed peak instead of the picked peak.
+        /// </summary>
+        public static string ImputedPeakCount {
+            get {
+                return ResourceManager.GetString("ImputedPeakCount", resourceCulture);
             }
         }
         
@@ -2327,6 +2381,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Number of replicates where there is no peak.
+        /// </summary>
+        public static string MissingPeakCount {
+            get {
+                return ResourceManager.GetString("MissingPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to The sum of the feature values weighted according to the currently selected peak scoring model..
         /// </summary>
         public static string ModelScore {
@@ -3084,6 +3147,69 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string PeptideSpectrumMatchCount {
             get {
                 return ResourceManager.GetString("PeptideSpectrumMatchCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to End time of the peak chosen by peak picking.
+        /// </summary>
+        public static string PickedEndTime {
+            get {
+                return ResourceManager.GetString("PickedEndTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Peak chosen by peak picking: by the peak scoring model if the document has been reintegrated, otherwise when the results were imported.
+        /// </summary>
+        public static string PickedPeak {
+            get {
+                return ResourceManager.GetString("PickedPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to True if the picked peak is within the retention time shift and peak width variation allowed by the peak imputation settings, so that automatic imputation keeps it.
+        /// </summary>
+        public static string PickedPeakAcceptable {
+            get {
+                return ResourceManager.GetString("PickedPeakAcceptable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Number of replicates where the current peak is the peak chosen by peak picking.
+        /// </summary>
+        public static string PickedPeakCount {
+            get {
+                return ResourceManager.GetString("PickedPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Apex retention time of the peak chosen by peak picking.
+        /// </summary>
+        public static string PickedRetentionTime {
+            get {
+                return ResourceManager.GetString("PickedRetentionTime", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Score of the peak chosen by peak picking.
+        /// </summary>
+        public static string PickedScore {
+            get {
+                return ResourceManager.GetString("PickedScore", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start time of the peak chosen by peak picking.
+        /// </summary>
+        public static string PickedStartTime {
+            get {
+                return ResourceManager.GetString("PickedStartTime", resourceCulture);
             }
         }
         
@@ -4722,6 +4848,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Number of replicates where the picked peak is farther from the imputed peak than the peak imputation settings allow.
+        /// </summary>
+        public static string UnacceptablePickedPeakCount {
+            get {
+                return ResourceManager.GetString("UnacceptablePickedPeakCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Description of the change.
         /// </summary>
         public static string UndoRedoMessage {
@@ -4754,6 +4889,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string UserSetPeak {
             get {
                 return ResourceManager.GetString("UserSetPeak", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Number of replicates where the current peak was set by the user, or by Apply Peak or Import Peak Boundaries, and is not the picked peak.
+        /// </summary>
+        public static string UserSetPeakCount {
+            get {
+                return ResourceManager.GetString("UserSetPeakCount", resourceCulture);
             }
         }
         

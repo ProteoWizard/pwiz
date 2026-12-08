@@ -327,6 +327,15 @@ specific default collision energy equation within Skyline</value>
 boundary at either end of the acquisition time range, where intensity at the end is
 greater than 25% of the background-subtracted peak height higher than the other extent.</value>
   </data>
+  <data name="CurrentEndTime" xml:space="preserve">
+    <value>End time of the integration boundaries the document has now</value>
+  </data>
+  <data name="CurrentPeak" xml:space="preserve">
+    <value>Integration boundaries the document has now</value>
+  </data>
+  <data name="CurrentStartTime" xml:space="preserve">
+    <value>Start time of the integration boundaries the document has now</value>
+  </data>
   <data name="Cv">
     <value>Cv</value>
   </data>
@@ -419,6 +428,9 @@ containing protein sequence, or #N/A if no protein sequence is available</value>
   </data>
   <data name="ExcludeFromCalibration">
     <value>Whether the results in the replicate should be excluded from the peptide's calibration curve calculation.</value>
+  </data>
+  <data name="Exemplary" xml:space="preserve">
+    <value>True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate</value>
   </data>
   <data name="ExemplaryEndTime">
     <value>Normalized end retention time of the peak from the best-scoring replicate or library file</value>
@@ -559,11 +571,17 @@ boundaries.</value>
     <value>True if a MS/MS peptide identification exists for the result file at a time
 between the peak integration boundaries.</value>
   </data>
+  <data name="ImputationStatus" xml:space="preserve">
+    <value>Whether the current peak is the picked peak, the imputed peak, a peak set by the user, or missing</value>
+  </data>
   <data name="ImputedEndTime">
     <value>End time of the peak from the best-scoring replicate mapped using retention time alignment to this replicate</value>
   </data>
   <data name="ImputedPeak">
     <value>Peak boundaries of the best-scoring replicate mapped using retention time alignment to this replicate</value>
+  </data>
+  <data name="ImputedPeakCount" xml:space="preserve">
+    <value>Number of replicates where the current peak is the imputed peak instead of the picked peak</value>
   </data>
   <data name="ImputedStartTime">
     <value>Start time of the peak from the best-scoring replicate mapped using retention time alignment to this replicate</value>
@@ -895,6 +913,9 @@ edited all transitions for a precursor use the same integration boundaries</valu
   <data name="MissedCleavages">
     <value>The number of missed cleavage sites in the peptide sequence</value>
   </data>
+  <data name="MissingPeakCount" xml:space="preserve">
+    <value>Number of replicates where there is no peak</value>
+  </data>
   <data name="ModelScore">
     <value>The sum of the feature values weighted according to the currently selected peak scoring model.</value>
   </data>
@@ -1168,6 +1189,27 @@ Edit menu</value>
   </data>
   <data name="PeptideSpectrumMatchCount">
     <value>Number of spectra in the spectral library which match the peptide and result file.</value>
+  </data>
+  <data name="PickedEndTime" xml:space="preserve">
+    <value>End time of the peak chosen by peak picking</value>
+  </data>
+  <data name="PickedPeak" xml:space="preserve">
+    <value>Peak chosen by peak picking: by the peak scoring model if the document has been reintegrated, otherwise when the results were imported</value>
+  </data>
+  <data name="PickedPeakAcceptable" xml:space="preserve">
+    <value>True if the picked peak is within the retention time shift and peak width variation allowed by the peak imputation settings, so that automatic imputation keeps it</value>
+  </data>
+  <data name="PickedPeakCount" xml:space="preserve">
+    <value>Number of replicates where the current peak is the peak chosen by peak picking</value>
+  </data>
+  <data name="PickedRetentionTime" xml:space="preserve">
+    <value>Apex retention time of the peak chosen by peak picking</value>
+  </data>
+  <data name="PickedScore" xml:space="preserve">
+    <value>Score of the peak chosen by peak picking</value>
+  </data>
+  <data name="PickedStartTime" xml:space="preserve">
+    <value>Start time of the peak chosen by peak picking</value>
   </data>
   <data name="PointCount">
     <value>Number of data points that were used in the curve fit.</value>
@@ -1760,6 +1802,9 @@ higher than the other extent.</value>
   <data name="TValue">
     <value>The estimated value of the linear fit by the standard error.</value>
   </data>
+  <data name="UnacceptablePickedPeakCount" xml:space="preserve">
+    <value>Number of replicates where the picked peak is farther from the imputed peak than the peak imputation settings allow</value>
+  </data>
   <data name="UndoRedoMessage">
     <value>Description of the change</value>
   </data>
@@ -1771,6 +1816,9 @@ higher than the other extent.</value>
   </data>
   <data name="UserSetPeak">
     <value>True if the default choice of peak or its boundaries was manually altered</value>
+  </data>
+  <data name="UserSetPeakCount" xml:space="preserve">
+    <value>Number of replicates where the current peak was set by the user, or by Apply Peak or Import Peak Boundaries, and is not the picked peak</value>
   </data>
   <data name="UserSetTotal">
     <value>True if the default choice of peak or its boundaries was manually altered.</value>

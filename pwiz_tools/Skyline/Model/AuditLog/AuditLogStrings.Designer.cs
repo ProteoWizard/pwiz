@@ -960,6 +960,15 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Imputed boundaries for {0} peptides.
+        /// </summary>
+        public static string imputed_boundaries_peptides {
+            get {
+                return ResourceManager.GetString("imputed_boundaries_peptides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Inserted Peptides/Proteins.
         /// </summary>
         public static string inserted_data {
@@ -1886,6 +1895,60 @@ namespace pwiz.Skyline.Model.AuditLog {
         public static string upgraded_background_proteome {
             get {
                 return ResourceManager.GetString("upgraded_background_proteome", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used automatic peak imputation for &apos;{0}&apos;.
+        /// </summary>
+        public static string used_automatic_peaks {
+            get {
+                return ResourceManager.GetString("used_automatic_peaks", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used automatic peak imputation for {0} peptides.
+        /// </summary>
+        public static string used_automatic_peaks_peptides {
+            get {
+                return ResourceManager.GetString("used_automatic_peaks_peptides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used imputed peaks for &apos;{0}&apos;.
+        /// </summary>
+        public static string used_imputed_peaks {
+            get {
+                return ResourceManager.GetString("used_imputed_peaks", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used imputed peaks for {0} peptides.
+        /// </summary>
+        public static string used_imputed_peaks_peptides {
+            get {
+                return ResourceManager.GetString("used_imputed_peaks_peptides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used picked peaks for &apos;{0}&apos;.
+        /// </summary>
+        public static string used_picked_peaks {
+            get {
+                return ResourceManager.GetString("used_picked_peaks", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Used picked peaks for {0} peptides.
+        /// </summary>
+        public static string used_picked_peaks_peptides {
+            get {
+                return ResourceManager.GetString("used_picked_peaks_peptides", resourceCulture);
             }
         }
     }

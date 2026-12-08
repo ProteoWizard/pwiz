@@ -330,6 +330,15 @@
   <data name="CountTruncated">
     <value>Count Truncated</value>
   </data>
+  <data name="CurrentEndTime" xml:space="preserve">
+    <value>Current End Time</value>
+  </data>
+  <data name="CurrentPeak" xml:space="preserve">
+    <value>Current Peak</value>
+  </data>
+  <data name="CurrentStartTime" xml:space="preserve">
+    <value>Current Start Time</value>
+  </data>
   <data name="Cv">
     <value>Cv</value>
   </data>
@@ -416,6 +425,9 @@
   </data>
   <data name="ExcludeFromCalibration">
     <value>Exclude From Calibration</value>
+  </data>
+  <data name="Exemplary" xml:space="preserve">
+    <value>Exemplary</value>
   </data>
   <data name="ExemplaryEndTime">
     <value>Exemplary End Time</value>
@@ -549,11 +561,17 @@
   <data name="Identified">
     <value>Identified</value>
   </data>
+  <data name="ImputationStatus" xml:space="preserve">
+    <value>Imputation Status</value>
+  </data>
   <data name="ImputedEndTime">
     <value>Imputed End Time</value>
   </data>
   <data name="ImputedPeak">
     <value>Imputed Peak</value>
+  </data>
+  <data name="ImputedPeakCount" xml:space="preserve">
+    <value>Imputed Peak Count</value>
   </data>
   <data name="ImputedStartTime">
     <value>Imputed Start Time</value>
@@ -852,6 +870,9 @@
   <data name="MissedCleavages">
     <value>Missed Cleavages</value>
   </data>
+  <data name="MissingPeakCount" xml:space="preserve">
+    <value>Missing Peak Count</value>
+  </data>
   <data name="ModelScore">
     <value>Model Score</value>
   </data>
@@ -1097,6 +1118,27 @@
   </data>
   <data name="PeptideSpectrumMatchCount">
     <value>Peptide Spectrum Match Count</value>
+  </data>
+  <data name="PickedEndTime" xml:space="preserve">
+    <value>Picked End Time</value>
+  </data>
+  <data name="PickedPeak" xml:space="preserve">
+    <value>Picked Peak</value>
+  </data>
+  <data name="PickedPeakAcceptable" xml:space="preserve">
+    <value>Picked Peak Acceptable</value>
+  </data>
+  <data name="PickedPeakCount" xml:space="preserve">
+    <value>Picked Peak Count</value>
+  </data>
+  <data name="PickedRetentionTime" xml:space="preserve">
+    <value>Picked Retention Time</value>
+  </data>
+  <data name="PickedScore" xml:space="preserve">
+    <value>Picked Score</value>
+  </data>
+  <data name="PickedStartTime" xml:space="preserve">
+    <value>Picked Start Time</value>
   </data>
   <data name="PointCount">
     <value>Point Count</value>
@@ -1623,6 +1665,9 @@
   <data name="TValue">
     <value>T-Value</value>
   </data>
+  <data name="UnacceptablePickedPeakCount" xml:space="preserve">
+    <value>Unacceptable Picked Peak Count</value>
+  </data>
   <data name="UndoRedoMessage">
     <value>Undo Redo Message</value>
   </data>
@@ -1634,6 +1679,9 @@
   </data>
   <data name="UserSetPeak">
     <value>User Set Peak</value>
+  </data>
+  <data name="UserSetPeakCount" xml:space="preserve">
+    <value>User Set Peak Count</value>
   </data>
   <data name="UserSetTotal">
     <value>User Set Total</value>

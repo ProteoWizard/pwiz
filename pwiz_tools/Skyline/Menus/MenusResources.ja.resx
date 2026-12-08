@@ -330,16 +330,6 @@
   <data name="RefineMenu_ShowGenerateDecoysDlg_Add_Decoys" xml:space="preserve">
     <value>デコイを追加</value>
   </data>
-  <data name="EditMenu_ImputePeakBoundaries_" xml:space="preserve">
-    <value>このドキュメントでは補完オプションが選択されていません。
-補完オプションを選択するには、[ペプチド設定]の[予測]タブに移動します。</value>
-  </data>
-  <data name="EditMenu_ImputePeakBoundaries_Imputing_peak_boundaries" xml:space="preserve">
-    <value>ピーク境界を補完中</value>
-  </data>
-  <data name="EditMenu_ImputePeakBoundaries_Imputed_peak_boundaries" xml:space="preserve">
-    <value>補完後のピーク境界</value>
-  </data>
   <data name="RefineMenu_ShowReintegrateDialog_Waiting_for_document_to_finish_loading" xml:space="preserve">
     <value>ドキュメントの読み込み終了を待機中</value>
   </data>
