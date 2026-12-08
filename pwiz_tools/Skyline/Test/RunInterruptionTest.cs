@@ -21,6 +21,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.SkylineTestUtil;
 using SkylineNightly;
@@ -195,16 +196,29 @@ namespace pwiz.SkylineTest
                 CollectionAssert.Contains(requestedIds, record.Id);
                 Assert.IsTrue(record.Time >= since.AddMinutes(-1));
             }
-            // A machine that builds these tests has the .NET SDK, which installs a shared runtime. A
-            // parallel test worker in a container runs on the runtime staged beside the tests and
-            // has none installed, which is reported as "none".
+            // The runtime this test is running on says what the answer must be. From the machine's
+            // installation, as on a machine that builds these tests with the .NET SDK, it must be
+            // listed by its version. A parallel test worker in a container runs on the runtime
+            // staged beside the tests; if the machine has none installed, that is "none".
             string runtimes = MachineState.DescribeInstalledRuntimes();
             string sharedDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"dotnet", @"shared");
-            if (Directory.Exists(sharedDir))
+            // The running runtime's folder is shared\Microsoft.NETCore.App\[version] under its root
+            string runningDir = RuntimeEnvironment.GetRuntimeDirectory().TrimEnd(Path.DirectorySeparatorChar);
+            Assert.IsTrue(Directory.Exists(runningDir), runningDir);
+            if (runningDir.StartsWith(sharedDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                AssertEx.Contains(runtimes,
+                    Path.GetFileName(Path.GetDirectoryName(runningDir)) + @" " + Path.GetFileName(runningDir));
+            }
+            else if (Directory.Exists(sharedDir))
+            {
                 AssertEx.Contains(runtimes, @"Microsoft.NETCore.App ");
+            }
             else
+            {
                 Assert.AreEqual(@"none", runtimes);
+            }
             MachineState.IsRestartPending();
         }
 

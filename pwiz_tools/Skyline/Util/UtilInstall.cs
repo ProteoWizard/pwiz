@@ -328,10 +328,13 @@ namespace pwiz.Skyline.Util
                             {
                                 fileSaver.Commit();
                             }
-                            catch (IOException) when (useCachedDownloads && File.Exists(downloadFilename))
+                            catch (IOException) when (useCachedDownloads && IsSameSizeFile(downloadFilename, fileSaver.SafeName))
                             {
-                                // Tests running in parallel share the download cache. Another one
-                                // downloaded this file while this one did, and its copy is used.
+                                // Tests running in parallel share the download cache, and another one
+                                // downloaded this file while this one did. The failed rename is what
+                                // says so: checking for the file first and then renaming would leave
+                                // a moment between the two for the other test to finish in. Its copy
+                                // is used, being the size of the one downloaded here.
                             }
                         }
 
@@ -399,6 +402,13 @@ namespace pwiz.Skyline.Util
                 }
             }
             return true;
+        }
+
+        private static bool IsSameSizeFile(string path1, string path2)
+        {
+            var file1 = new FileInfo(path1);
+            var file2 = new FileInfo(path2);
+            return file1.Exists && file2.Exists && file1.Length == file2.Length;
         }
 
         public static string GetCachedDownloadsDirectory()
