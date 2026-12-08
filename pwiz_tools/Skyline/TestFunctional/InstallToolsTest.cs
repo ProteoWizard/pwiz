@@ -397,7 +397,7 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual("InfoPackage", string.Join(", ", packages.Select(package => package.Name)));
             foreach (var tool in retval.ValidToolsFound)
             {
-                Settings.Default.ToolList.Remove(tool);
+                Settings.Default.ToolList = Settings.Default.ToolList.ChangeRemove(tool);
             }
         }
 
