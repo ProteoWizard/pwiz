@@ -57,7 +57,7 @@ namespace pwiz.Skyline.Model.Databinding
             IList<PropertyPath> crossTabExclude;
             IList<PropertyPath> crosstabValueStartsWith;
             IList<PropertyPath> crosstabValueExact;
-            if (viewSpec.RowSource == typeof (Precursor).FullName)
+            if (viewSpec.RowSource == typeof (Entities.Precursor).FullName)
             {
                 pivotKey = PropertyPath.Root.Property("IsotopeLabelType");
                 groupBy = new[]
@@ -69,7 +69,7 @@ namespace pwiz.Skyline.Model.Databinding
                 crosstabValueExact = PrecursorCrosstabValueExact;
                 crossTabExclude = new []{PropertyPath.Parse("Results!*.Value.PeptideResult")};
             }
-            else if (viewSpec.RowSource == typeof (Transition).FullName)
+            else if (viewSpec.RowSource == typeof (Entities.Transition).FullName)
             {
                 pivotKey = PropertyPath.Root.Property("Precursor").Property("IsotopeLabelType");
                 groupBy = new[]
