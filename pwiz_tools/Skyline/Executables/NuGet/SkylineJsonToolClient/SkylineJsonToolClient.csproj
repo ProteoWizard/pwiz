@@ -28,7 +28,9 @@
     <Compile Include="..\..\..\SkylineTool\JsonToolConstants.cs" Link="JsonToolConstants.cs" />
     <Compile Include="..\..\..\SkylineTool\JsonToolModels.cs" Link="JsonToolModels.cs" />
     <Compile Include="..\..\..\SkylineTool\SkylineJsonSerializerContext.cs" Link="SkylineJsonSerializerContext.cs" />
-    <Compile Include="..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />  </ItemGroup>
+    <Compile Include="..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
+    <Compile Include="..\..\..\SkylineTool\SupportedOSPlatformAttribute.cs" Link="SupportedOSPlatformAttribute.cs" />
+  </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Text.Json" Version="10.0.0" />

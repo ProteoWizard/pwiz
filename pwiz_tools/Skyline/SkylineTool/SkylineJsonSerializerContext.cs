@@ -28,6 +28,9 @@ namespace SkylineTool
     /// serializers at run time. A type missing here fails at run time with a
     /// <see cref="System.NotSupportedException"/> naming it.
     ///
+    /// <para>Public so that a tool referencing the ProteoWizard.Skyline.JsonToolClient package, such as
+    /// the AOT-published MCP server, can read and write these types the same way.</para>
+    ///
     /// <para>Kept apart from IJsonToolService.cs and JsonToolModels.cs, which reference no JSON library.</para>
     /// </summary>
     [JsonSourceGenerationOptions(
@@ -61,7 +64,7 @@ namespace SkylineTool
     [JsonSerializable(typeof(TutorialMetadata))]
     [JsonSerializable(typeof(UndoRedoEntry[]))]
     [JsonSerializable(typeof(WindowSize))]
-    internal partial class SkylineJsonSerializerContext : JsonSerializerContext
+    public partial class SkylineJsonSerializerContext : JsonSerializerContext
     {
     }
 }
