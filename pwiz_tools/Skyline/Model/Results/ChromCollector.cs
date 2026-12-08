@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util;
@@ -660,7 +661,7 @@ namespace pwiz.Skyline.Model.Results
         private readonly SpillFile[] _spillFiles;
         private readonly int _spillFileCount;
         private readonly int _spillBufferSize;
-        private bool _isSpillBufferReleased;
+        private int _isSpillBufferReleased; // 0 or 1, set with Interlocked so only one Dispose releases
         private readonly int[] _idToGroupId;
         private SpillFile _cachedSpillFile;
         private byte[] _bytesFromSpillFile;
@@ -735,23 +736,26 @@ namespace pwiz.Skyline.Model.Results
         {
             if (_spillFiles != null)
             {
-                string cachePath = null;
-                for (int i = 0; i < _spillFiles.Length; i++)
+                try
                 {
-                    if (_spillFiles[i].FileName != null)
+                    string cachePath = null;
+                    for (int i = 0; i < _spillFiles.Length; i++)
                     {
-                        cachePath = _spillFiles[i].FileName;
+                        if (_spillFiles[i].FileName != null)
+                        {
+                            cachePath = _spillFiles[i].FileName;
+                        }
+                        _spillFiles[i].CloseStream();
                     }
-                    _spillFiles[i].CloseStream();
+
+                    if (cachePath != null)
+                        DirectoryEx.SafeDelete(Path.GetDirectoryName(cachePath));
                 }
-
-                if (cachePath != null)
-                    DirectoryEx.SafeDelete(Path.GetDirectoryName(cachePath));
-
-                if (!_isSpillBufferReleased)
+                finally
                 {
-                    SpillBufferBudget.Release(_spillFileCount, _spillBufferSize);
-                    _isSpillBufferReleased = true;
+                    // Dispose can run on the import thread and on a cancelling thread at once
+                    if (Interlocked.Exchange(ref _isSpillBufferReleased, 1) == 0)
+                        SpillBufferBudget.Release(_spillFileCount, _spillBufferSize);
                 }
             }
         }
