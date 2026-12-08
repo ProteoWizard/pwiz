@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -47,7 +48,7 @@ public class ToolAvailability
     // The methods the client was last given a tool list for; null when that list was unfiltered
     private HashSet<string> _listedMethods;
 
-    public ToolAvailability(Type toolType)
+    public ToolAvailability([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods)] Type toolType)
     {
         _requiredMethods = new Dictionary<string, string[]>();
         foreach (var method in toolType.GetMethods(BindingFlags.Public | BindingFlags.Static))
