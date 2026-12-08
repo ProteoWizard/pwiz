@@ -24,7 +24,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
-using NHibernate;
+using pwiz.Common.Database;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
@@ -337,7 +337,7 @@ namespace pwiz.Skyline.SettingsUI
                 textDatabase.Focus();
                 return;
             }
-            catch (StaleStateException)
+            catch (StaleRowException)
             {
                 // CONSIDER: Not sure if this is the right thing to do.  It would
                 //           be nice to solve whatever is causing this, but this is

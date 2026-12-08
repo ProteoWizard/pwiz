@@ -1,0 +1,142 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Microsoft.Data.Sqlite;
+
+namespace pwiz.Common.Database
+{
+    /// <summary>
+    /// The columns of one table: either as a file on disk has them, read from the file itself,
+    /// or as the code that writes the format declares them. What a file holds is decided by the
+    /// columns it has, never by a version number it records, because files are also written by
+    /// hand and by other tools, and their version numbers and columns do not always agree.
+    /// </summary>
+    public class SqliteTableSchema
+    {
+        /// <summary>
+        /// The table <paramref name="tableName"/> as the database of <paramref name="connection"/>
+        /// has it. A table the database lacks has no columns and does not <see cref="Exists"/>.
+        /// </summary>
+        public SqliteTableSchema(SqliteConnection connection, string tableName)
+        {
+            Name = tableName;
+            var columns = new List<SqliteColumnSchema>();
+            using (var command = SqliteOperations.CreateCommand(connection,
+                       @"SELECT name, type, ""notnull"", pk FROM pragma_table_info(@table) ORDER BY cid"))
+            {
+                command.Parameters.AddWithValue(@"@table", tableName);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    columns.Add(new SqliteColumnSchema(reader.GetString(0), reader.GetString(1))
+                    {
+                        NotNull = reader.GetInt32(2) != 0,
+                        PrimaryKey = reader.GetInt32(3) != 0,
+                    });
+                }
+            }
+            Columns = columns;
+        }
+
+        /// <summary>The table <paramref name="tableName"/> with the columns the code declares for it.</summary>
+        public SqliteTableSchema(string tableName, IEnumerable<SqliteColumnSchema> columns)
+        {
+            Name = tableName;
+            Columns = columns.ToList();
+        }
+
+        public string Name { get; }
+
+        public IReadOnlyList<SqliteColumnSchema> Columns { get; }
+
+        public bool Exists
+        {
+            get { return Columns.Count > 0; }
+        }
+
+        /// <summary>Whether the table has <paramref name="column"/>, compared without case, as SQLite compares names.</summary>
+        public bool HasColumn(string column)
+        {
+            return Columns.Any(c => string.Equals(c.Name, column, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>The columns of <paramref name="columns"/> the table has, in the order given.</summary>
+        public IList<string> ColumnsPresent(IEnumerable<string> columns)
+        {
+            return columns.Where(HasColumn).ToList();
+        }
+
+        /// <summary>
+        /// The CREATE TABLE statement of the columns. A single primary key column that
+        /// auto-increments is declared inline, since SQLite allows AUTOINCREMENT nowhere else;
+        /// any other primary key is a table constraint.
+        /// </summary>
+        public string CreateStatement()
+        {
+            var sql = new StringBuilder(@"CREATE TABLE ").Append(Name).Append(@" (");
+            var keys = Columns.Where(c => c.PrimaryKey).ToList();
+            bool inlineKey = keys.Count == 1 && keys[0].AutoIncrement;
+            for (int i = 0; i < Columns.Count; i++)
+            {
+                var column = Columns[i];
+                if (i > 0)
+                    sql.Append(@", ");
+                sql.Append(column.Name).Append(' ').Append(column.Type);
+                if (inlineKey && column.PrimaryKey)
+                    sql.Append(@" PRIMARY KEY AUTOINCREMENT");
+                if (column.NotNull)
+                    sql.Append(@" NOT NULL");
+            }
+            if (!inlineKey && keys.Count > 0)
+                sql.Append(@", PRIMARY KEY (").Append(string.Join(@", ", keys.Select(c => c.Name))).Append(')');
+            return sql.Append(')').ToString();
+        }
+    }
+
+    /// <summary>
+    /// One column of a <see cref="SqliteTableSchema"/>: its name and declared type, and whether it
+    /// is NOT NULL or part of the primary key. Whether a key auto-increments is known only for a
+    /// declared column: a file does not report it.
+    /// </summary>
+    public class SqliteColumnSchema
+    {
+        public SqliteColumnSchema(string name, string type)
+        {
+            Name = name;
+            Type = type;
+        }
+
+        public string Name { get; }
+        public string Type { get; }
+        public bool NotNull { get; set; }
+        public bool PrimaryKey { get; set; }
+        public bool AutoIncrement { get; set; }
+
+        /// <summary>The column as a file reports it: name, type, NOT NULL and primary key, for comparing a declared table with a file's.</summary>
+        public override string ToString()
+        {
+            return Name + @" " + Type + (NotNull ? @" NOT NULL" : string.Empty) + (PrimaryKey ? @" PRIMARY KEY" : string.Empty);
+        }
+    }
+}

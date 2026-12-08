@@ -43,10 +43,10 @@
     <Compile Remove="ProtocolBuffers\GeneratedCode\**" />
   </ItemGroup>
 
-  <!-- NHibernate mapping XMLs. Five Skyline models use NHibernate for
+  <!-- NHibernate mapping XMLs. Four Skyline models use NHibernate for
        persistence (ChromLib chromatogram libs, IonMobility libraries, Irt
-       tables, Midas libs, Optimization libraries; the BlibData spectral
-       libraries moved onto BiblioSpec.IO). Each has a DataModel-adjacent
+       tables, Midas libs; the BlibData spectral libraries moved onto
+       BiblioSpec.IO, Optimization libraries onto plain SQL). Each has a DataModel-adjacent
        mapping.xml that must be embedded, not deployed - SessionFactoryFactory
        loads via assembly.GetManifestResourceStream. SDK default globs don't
        include .xml as EmbeddedResource. -->
@@ -55,7 +55,6 @@
     <EmbeddedResource Include="Model\Irt\mapping.xml" />
     <EmbeddedResource Include="Model\Lib\ChromLib\Data\mapping.xml" />
     <EmbeddedResource Include="Model\Lib\Midas\mapping.xml" />
-    <EmbeddedResource Include="Model\Optimization\mapping.xml" />
   </ItemGroup>
 
   <!-- KoinaConfig.xml holds the Koina server config. The real (secret) file is dropped in for

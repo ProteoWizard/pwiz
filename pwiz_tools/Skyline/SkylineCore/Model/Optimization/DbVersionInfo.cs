@@ -3,7 +3,7 @@
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
  * Copyright 2013 University of Washington - Seattle, WA
- * 
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -18,13 +18,13 @@
  */
 namespace pwiz.Skyline.Model.Optimization
 {
+    /// <summary>
+    /// A row of the VersionInfo table, which names its columns in <see cref="OptimizationDbSchema"/>.
+    /// </summary>
     public class DbVersionInfo
     {
-        /*
-        CREATE TABLE VersionInfo (
-            SchemaVersion INT
-        )
-        */
-        public virtual int SchemaVersion { get; set; }
+        public const string TABLE = @"VersionInfo";
+
+        public int SchemaVersion { get; set; }
     }
 }

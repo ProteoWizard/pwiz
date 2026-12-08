@@ -22,10 +22,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Microsoft.Data.Sqlite;
-using NHibernate;
-using NHibernate.Exceptions;
 using pwiz.Common.Database;
-using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -81,39 +78,53 @@ namespace pwiz.Skyline.Model.Optimization
             }
         }
 
-        private ISession OpenWriteSession()
-        {
-            // Each session owns the factory it was opened from, so nothing retains one. NHibernate
-            // roots every SessionFactory in the static SessionFactoryObjectFactory.Instances
-            // dictionary until Dispose() removes it, so a retained factory never becomes
-            // collectible - which is what leaked once the NHibernate upgrade stopped these two
-            // disposing after Load. (IrtDb closes the same hole differently, passing a
-            // caller-scoped factory into OpenWriteSession; that shape cannot leak here at all.)
-            //
-            // Ownership does not transfer until the constructor RETURNS, so the window between
-            // has to be guarded: OpenSession() throws if SQLite cannot open the file, and
-            // AbstractSessionWithLock's constructor throws by design when this thread already
-            // holds a read lock. Without the catch the factory is registered, owned by nobody,
-            // and the leak comes back on exactly the error paths no test looks at.
-            var sessionFactory = GetSessionFactory(_path);
-            try
-            {
-                return new SessionWithLock(sessionFactory.OpenSession(), _databaseLock, true, sessionFactory);
-            }
-            catch
-            {
-                sessionFactory.Dispose();
-                throw;
-            }
-        }
-
         public IEnumerable<DbOptimization> GetOptimizations()
         {
-            using (var sessionFactory = GetSessionFactory(_path))
-            using (var session = new SessionWithLock(sessionFactory.OpenSession(), _databaseLock, false))
+            using var connection = new SqliteConnectionWithLock(_path, _databaseLock, false);
+            return ReadOptimizations(connection.Connection);
+        }
+
+        /// <summary>
+        /// The rows of the library, each column it lacks read as NULL; the id, sequence and type
+        /// it must have.
+        /// </summary>
+        private static List<DbOptimization> ReadOptimizations(SqliteConnection connection)
+        {
+            var optimizations = new List<DbOptimization>();
+            var schema = new OptimizationDbSchema(connection);
+            using var command = SqliteOperations.CreateCommand(connection, schema.SelectOptimizations);
+            using var rows = new SqliteRowReader(command);
+            int id = rows.Ordinal(nameof(DbOptimization.Id));
+            int peptideModSeq = rows.Ordinal(nameof(DbOptimization.PeptideModSeq));
+            int charge = rows.OptionalOrdinal(nameof(DbOptimization.Charge));
+            int fragmentIon = rows.OptionalOrdinal(nameof(DbOptimization.FragmentIon));
+            int productCharge = rows.OptionalOrdinal(nameof(DbOptimization.ProductCharge));
+            int value = rows.OptionalOrdinal(nameof(DbOptimization.Value));
+            int type = rows.Ordinal(nameof(DbOptimization.Type));
+            while (rows.Read())
             {
-                return session.CreateCriteria(typeof(DbOptimization)).List<DbOptimization>();
+                optimizations.Add(new DbOptimization
+                {
+                    Id = rows.GetInt64(id),
+                    PeptideModSeq = rows.GetString(peptideModSeq),
+                    Charge = rows.GetString(charge),
+                    FragmentIon = rows.GetString(fragmentIon),
+                    ProductCharge = rows.GetString(productCharge),
+                    Value = rows.GetDouble(value),
+                    Type = rows.GetInt32(type),
+                });
             }
+            return optimizations;
+        }
+
+        /// <summary>
+        /// Whether the library is of the old format, with a product m/z, which
+        /// <see cref="ConvertFromOldFormat"/> reads.
+        /// </summary>
+        private static bool IsOldFormat(string path)
+        {
+            using var connection = SqliteOperations.OpenConnection(path, true);
+            return new OptimizationDbSchema(connection).HasProductMz;
         }
 
         #region Property change methods
@@ -137,9 +148,15 @@ namespace pwiz.Skyline.Model.Optimization
                     dictOld.Add(opt.Key, opt);
             }
 
-            using (var session = OpenWriteSession())
-            using (var transaction = session.BeginTransaction())
+            using (var connection = new SqliteConnectionWithLock(_path, _databaseLock, true))
+            using (var transaction = connection.Connection.BeginTransaction())
             {
+                // A column the library lacks is not written, as it was not read
+                var schema = new OptimizationDbSchema(connection.Connection);
+                using var delete = SqliteOperations.CreateCommand(connection.Connection, schema.DeleteOptimization);
+                using var insert = SqliteOperations.CreateCommand(connection.Connection, schema.InsertOptimization);
+                using var update = SqliteOperations.CreateCommand(connection.Connection, schema.UpdateOptimization);
+
                 // Remove optimizations that are no longer in the list
                 foreach (var optimization in oldOptimizations)
                 {
@@ -147,7 +164,10 @@ namespace pwiz.Skyline.Model.Optimization
                         continue;
 
                     if (!setNew.Contains(optimization.Id.Value))
-                        session.Delete(optimization);
+                    {
+                        SqliteOperations.SetParameter(delete, nameof(DbOptimization.Id), optimization.Id.Value);
+                        StaleRowException.ExecuteOnOneRow(delete);
+                    }
                 }
 
                 // Add or update optimizations that have changed from the old list
@@ -158,15 +178,33 @@ namespace pwiz.Skyline.Model.Optimization
                             Equals(optimization, optimizationOld))
                         continue;
 
-                    // Create a new instance, because not doing this causes a BindingSource leak
-                    var optimizationNewDisconnected = new DbOptimization(optimization);
-                    session.SaveOrUpdate(optimizationNewDisconnected);
+                    if (optimization.Id.HasValue)
+                    {
+                        SqliteOperations.SetParameter(update, nameof(DbOptimization.Id), optimization.Id.Value);
+                        SetOptimizationParameters(update, optimization);
+                        StaleRowException.ExecuteOnOneRow(update);
+                    }
+                    else
+                    {
+                        SetOptimizationParameters(insert, optimization);
+                        insert.ExecuteNonQuery();
+                    }
                 }
 
                 transaction.Commit();
             }
 
             return ChangeProp(ImClone(this), im => im.LoadOptimizations(newOptimizations));
+        }
+
+        private static void SetOptimizationParameters(SqliteCommand command, DbOptimization optimization)
+        {
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.PeptideModSeq), optimization.PeptideModSeq);
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.Charge), optimization.Charge);
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.FragmentIon), optimization.FragmentIon);
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.ProductCharge), optimization.ProductCharge);
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.Value), optimization.Value);
+            SqliteOperations.SetParameter(command, nameof(DbOptimization.Type), optimization.Type);
         }
 
         public OptimizationDictionary DictLibrary
@@ -212,26 +250,21 @@ namespace pwiz.Skyline.Model.Optimization
 
         public static OptimizationDb CreateOptimizationDb(string path)
         {
-            using (var sessionFactory = SessionFactoryFactory.CreateSessionFactory(path, typeof(OptimizationDb), true))
+            using (var connection = SqliteOperations.OpenConnection(path, true))
+            using (var transaction = connection.BeginTransaction())
             {
-                using (var session = new SessionWithLock(sessionFactory.OpenSession(), new ReaderWriterLock(), true))
-                using (var transaction = session.BeginTransaction())
+                var schema = new OptimizationDbSchema();
+                schema.Create(connection);
+                var versionInfo = new DbVersionInfo { SchemaVersion = SCHEMA_VERSION_CURRENT };
+                using (var insert = SqliteOperations.CreateCommand(connection, schema.InsertVersionInfo))
                 {
-                    session.Save(new DbVersionInfo { SchemaVersion = SCHEMA_VERSION_CURRENT });
-                    transaction.Commit();
+                    SqliteOperations.SetParameter(insert, nameof(DbVersionInfo.SchemaVersion), versionInfo.SchemaVersion);
+                    insert.ExecuteNonQuery();
                 }
+                transaction.Commit();
             }
 
             return GetOptimizationDb(path, null, null);
-        }
-
-        /// <summary>
-        /// Maintains a single string globally for each path, in order to keep from
-        /// having two threads accessing the same database at the same time.
-        /// </summary>
-        private static ISessionFactory GetSessionFactory(string path)
-        {
-            return SessionFactoryFactory.CreateSessionFactory(path, typeof(OptimizationDb), false);
         }
 
         //Throws DatabaseOpeningException
@@ -249,15 +282,13 @@ namespace pwiz.Skyline.Model.Optimization
                 if (!File.Exists(path))
                     throw new OptimizationsOpeningException(String.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__does_not_exist_, path));
 
-                string message;
+                string message = null;
+                bool isOldFormat = false;
                 try
                 {
-                    //Check for a valid SQLite file and that it has our schema
-                    //Allow only one thread at a time to read from the same path
-                    // NOTE: sessionFactory ownership transfers to OptimizationDb - do
-                    // NOT `using` it. See IonMobilityDb.GetIonMobilityDb for the same
-                    // net472→net8 NHibernate lifecycle fix.
-                    return new OptimizationDb(path).Load(loadMonitor, status);
+                    isOldFormat = IsOldFormat(path);
+                    if (!isOldFormat)
+                        return new OptimizationDb(path).Load(loadMonitor, status);
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -275,7 +306,12 @@ namespace pwiz.Skyline.Model.Optimization
                 {
                     message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__is_not_a_valid_optimization_library_file_, path);
                 }
-                catch (GenericADOException)
+                catch (Exception e)
+                {
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened___1_, path, e.Message);
+                }
+
+                if (isOldFormat)
                 {
                     try
                     {
@@ -285,10 +321,6 @@ namespace pwiz.Skyline.Model.Optimization
                     {
                         message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened__conversion_from_old_format_failed____1_, path, e.Message);
                     }
-                }
-                catch (Exception e)
-                {
-                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened___1_, path, e.Message);
                 }
 
                 throw new OptimizationsOpeningException(message);
@@ -311,7 +343,7 @@ namespace pwiz.Skyline.Model.Optimization
             using (SqliteConnection connection = SqliteOperations.OpenConnection(path))
             using (SqliteCommand command = connection.CreateCommand())
             {
-                command.CommandText = @"SELECT PeptideModSeq, Charge, Mz, Value, Type FROM OptimizationLibrary";
+                command.CommandText = new OptimizationDbSchema(connection).SelectOptimizationsWithProductMz;
                 using (SqliteDataReader reader = command.ExecuteReader())
                 {
                     while (reader.Read())

@@ -140,9 +140,17 @@ namespace pwiz.Skyline.Model.Optimization
         }
     }
 
+    /// <summary>
+    /// A row of the OptimizationLibrary table. Its column names are the names of the properties
+    /// <see cref="OptimizationDbSchema"/> stores: <see cref="DbEntity.Id"/>,
+    /// <see cref="PeptideModSeq"/>, <see cref="Charge"/>, <see cref="FragmentIon"/>,
+    /// <see cref="ProductCharge"/>, <see cref="Value"/> and <see cref="Type"/>.
+    /// </summary>
     public class DbOptimization : DbEntity, IPeptideData
     {
-        protected DbOptimization()
+        public const string TABLE = @"OptimizationLibrary";
+
+        public DbOptimization()
         {
             Key = new OptimizationKey();
         }
@@ -151,16 +159,16 @@ namespace pwiz.Skyline.Model.Optimization
             get { return typeof(DbOptimization); }
         }
 
-        public virtual OptimizationKey Key { get; set; }
-        public virtual double Value { get; set; }
+        public OptimizationKey Key { get; set; }
+        public double Value { get; set; }
 
-        public virtual string PeptideModSeq
+        public string PeptideModSeq
         {
             get { return Key.PeptideModSeq.ToSerializableString(); }
             set { Key.PeptideModSeq = Target.FromSerializableString(value); }
         }
-        public virtual Adduct Adduct { get { return Key.PrecursorAdduct; } set { Key.PrecursorAdduct = value; } }
-        public virtual string Charge
+        public Adduct Adduct { get { return Key.PrecursorAdduct; } set { Key.PrecursorAdduct = value; } }
+        public string Charge
         {
             get
             {
@@ -171,9 +179,9 @@ namespace pwiz.Skyline.Model.Optimization
                 Key.PrecursorAdduct = int.TryParse(value, out _) ? Adduct.FromStringAssumeProtonated(value) : Adduct.FromStringAssumeProtonatedNonProteomic(value);
             }
         }
-        public virtual string FragmentIon { get { return Key.FragmentIon; } set { Key.FragmentIon = value; } }
-        public virtual Adduct ProductAdduct { get { return Key.ProductAdduct; } set { Key.ProductAdduct = value; } }
-        public virtual string ProductCharge
+        public string FragmentIon { get { return Key.FragmentIon; } set { Key.FragmentIon = value; } }
+        public Adduct ProductAdduct { get { return Key.ProductAdduct; } set { Key.ProductAdduct = value; } }
+        public string ProductCharge
         {
             get
             {
@@ -184,7 +192,7 @@ namespace pwiz.Skyline.Model.Optimization
                 Key.ProductAdduct = int.TryParse(value, out _) ? Adduct.FromStringAssumeProtonated(value) : Adduct.FromStringAssumeProtonatedNonProteomic(value);
             }
         }
-        public virtual int Type
+        public int Type
         {
             get
             {
@@ -197,7 +205,7 @@ namespace pwiz.Skyline.Model.Optimization
             }
         }
 
-        public virtual Target Target { get { return Key.PeptideModSeq; } }
+        public Target Target { get { return Key.PeptideModSeq; } }
 
         public DbOptimization(OptimizationKey key, double value)
             : this(key.OptType, key.PeptideModSeq, key.PrecursorAdduct, key.FragmentIon, key.ProductAdduct, value)
@@ -216,7 +224,7 @@ namespace pwiz.Skyline.Model.Optimization
             Value = value;
         }
 
-        protected void CheckEnumValue(int type)
+        private void CheckEnumValue(int type)
         {
             if (!Enum.IsDefined(typeof (OptimizationType), type))
             {

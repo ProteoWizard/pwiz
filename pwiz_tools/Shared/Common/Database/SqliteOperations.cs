@@ -118,7 +118,18 @@ namespace pwiz.Common.Database
 
         public static SqliteConnection OpenConnection(string path)
         {
-            var conn = new SqliteConnection(SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(path).ToString());
+            return OpenConnection(path, false);
+        }
+
+        /// <summary>
+        /// Opens a connection to the database file at <paramref name="path"/>, enforcing foreign keys
+        /// when <paramref name="foreignKeys"/> is true, as NHibernate did on its connections.
+        /// </summary>
+        public static SqliteConnection OpenConnection(string path, bool foreignKeys)
+        {
+            var connectionString = SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(path);
+            connectionString.ForeignKeys = foreignKeys;
+            var conn = new SqliteConnection(connectionString.ToString());
             try
             {
                 conn.Open();
@@ -129,6 +140,36 @@ namespace pwiz.Common.Database
                 throw;
             }
             return conn;
+        }
+
+        public static void ExecuteNonQuery(SqliteConnection connection, string sql)
+        {
+            using var cmd = CreateCommand(connection, sql);
+            cmd.ExecuteNonQuery();
+        }
+
+        /// <summary>
+        /// A command for <paramref name="sql"/>, in the connection's transaction if one is open.
+        /// </summary>
+        public static SqliteCommand CreateCommand(SqliteConnection connection, string sql)
+        {
+            var cmd = connection.CreateCommand();
+            cmd.CommandText = sql;
+            return cmd;
+        }
+
+        /// <summary>
+        /// Sets the parameter <c>@column</c> of <paramref name="command"/>, adding it the first
+        /// time, so a command run for many rows reuses its parameters. The value is stored as
+        /// <see cref="SqliteValue"/> says: null and NaN as NULL.
+        /// </summary>
+        public static void SetParameter(SqliteCommand command, string column, object value)
+        {
+            string name = @"@" + column;
+            if (command.Parameters.Contains(name))
+                command.Parameters[name].Value = SqliteValue.Of(value);
+            else
+                command.Parameters.AddWithValue(name, SqliteValue.Of(value));
         }
     }
 }
