@@ -156,7 +156,8 @@ namespace pwiz.Osprey.Test
         /// One output spectrum per bin of every acquired spectrum, in order, whatever it holds: an acquired spectrum of
         /// zeros gives empty spectra in place, not missing ones. And the output does not depend on the thread count,
         /// also for a run that starts mid-pass, whose passes the window-repeat rule alone would split between cycles
-        /// and so between two blocks of one batch (at 4 threads, not at 1).
+        /// and so between two blocks of one batch (at 4 threads, not at 1). Each output has its own scan number in its
+        /// nativeID, as msconvert's demultiplex filter writes them (see <see cref="AssertOutputIds"/>).
         /// </summary>
         [TestMethod]
         public void TestStaggeredJointThreadsAndEmptySpectra()
@@ -183,6 +184,30 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(0, pipeline.Peaks(output).Mz.Length, string.Format(@"output {0}", output));
             for (int output = 1; output < pipeline.OutputCount; output++)
                 Assert.IsTrue(pipeline.BaseIndex(output) >= pipeline.BaseIndex(output - 1), string.Format(@"output {0}", output));
+            AssertOutputIds(pipeline);
+        }
+
+        /// <summary>
+        /// Every output's nativeID: scan= its own number (index + 1), so no two share one, as readers that key spectra
+        /// by scan number (DIA-NN) need; originalScan= its acquired spectrum's scan number; demux= its part of that
+        /// spectrum, 0 for a pass-through MS1 spectrum and counting up across one MS2 spectrum's bins.
+        /// </summary>
+        private static void AssertOutputIds(StaggeredDemuxPipeline pipeline)
+        {
+            Assert.AreEqual(@"controllerType=0 controllerNumber=1 originalScan=7 demux=1 scan=12",
+                StaggeredDemuxPipeline.InjectScanId(@"controllerType=0 controllerNumber=1 scan=7", 12, 1));
+            var scans = new HashSet<string>();
+            for (int output = 0; output < pipeline.OutputCount; output++)
+            {
+                int acquired = pipeline.BaseIndex(output);
+                string id = pipeline.OutputId(string.Format(@"controllerType=0 controllerNumber=1 scan={0}", acquired + 1), output);
+                int part = pipeline.IsPassThrough(output) ? 0 : pipeline.PartOf(output);
+                Assert.AreEqual(string.Format(@"controllerType=0 controllerNumber=1 originalScan={0} demux={1} scan={2}",
+                    acquired + 1, part, output + 1), id);
+                Assert.IsTrue(scans.Add(id.Substring(id.LastIndexOf(@"scan=", StringComparison.Ordinal))), id);
+                if (output > 0 && pipeline.BaseIndex(output - 1) == acquired)
+                    Assert.AreEqual(pipeline.PartOf(output - 1) + 1, part, id);
+            }
         }
 
         /// <summary>

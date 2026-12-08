@@ -19,7 +19,6 @@
  */
 
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using Pwiz.Analysis;
 using Pwiz.Data.Common.Cv;
@@ -89,7 +88,7 @@ namespace pwiz.Osprey.DemuxTool
             return new SpectrumIdentity
             {
                 Index = index,
-                Id = OutputId(identity.Id, index),
+                Id = _pipeline.OutputId(identity.Id, index),
                 SpotId = identity.SpotId,
                 SourceFilePosition = identity.SourceFilePosition,
             };
@@ -143,9 +142,9 @@ namespace pwiz.Osprey.DemuxTool
             if (JointDemuxProfile.Enabled)
                 _sourceTicks += Stopwatch.GetTimestamp() - t0;
             spectrum.Index = index;
+            spectrum.Id = _pipeline.OutputId(spectrum.Id, index);
             if (passThrough)
                 return spectrum;
-            spectrum.Id = OutputId(spectrum.Id, index);
             var demuxBin = _pipeline.BinOf(index);
             var window = spectrum.Precursors[0].IsolationWindow;
             window.Set(CVID.MS_isolation_window_target_m_z, demuxBin.Center, CVID.MS_m_z);
@@ -165,13 +164,6 @@ namespace pwiz.Osprey.DemuxTool
                 counts[i] = ions[i] * perIon;
             spectrum.SetMZIntensityArrays(mz, counts, CVID.MS_number_of_detector_counts);
             return spectrum;
-        }
-
-        private string OutputId(string id, int index)
-        {
-            if (_pipeline.IsPassThrough(index))
-                return id;
-            return id + @" demux=" + _pipeline.PartOf(index).ToString(CultureInfo.InvariantCulture);
         }
     }
 }

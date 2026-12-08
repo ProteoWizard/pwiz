@@ -483,7 +483,10 @@ the raw data into +5% identifications (below). The simulation is in pwiz-ai
 ### Output: staggered data
 
 As in the overlap demultiplexer and msconvert, each acquired spectrum becomes one spectrum per
-narrow bin its window covers. The ids take a ` demux=k` suffix, and each **observed peak is
+narrow bin its window covers. Each output spectrum gets its own scan number, as msconvert writes
+them: the id `... scan=N` becomes `... originalScan=N demux=k scan=M`, M the output spectrum's
+index + 1 (an MS1 spectrum is `demux=0`). Readers that key spectra by scan number, DIA-NN among
+them, would otherwise keep only one bin of each acquired spectrum. Each **observed peak is
 apportioned**:
 - Each peak is split among its window's bins by the solution's shares at that spectrum's time.
   The share of a bin is its transmission times its solved intensity, over the sum across the

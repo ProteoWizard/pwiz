@@ -863,6 +863,29 @@ namespace pwiz.Osprey.Demux
     /// </summary>
     public sealed class StaggeredDemuxPipeline : DemuxPipeline
     {
+        /// <summary>
+        /// A nativeID rewritten as msconvert's demultiplex filter writes it (SpectrumListDemux.InjectScanId): its
+        /// scan=N becomes originalScan=N demux=part scan=scanNumber, and its other tokens are kept.
+        /// </summary>
+        public static string InjectScanId(string id, int scanNumber, int part)
+        {
+            var tokens = new List<string>();
+            foreach (var token in id.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (token.StartsWith(@"scan=", StringComparison.Ordinal))
+                {
+                    tokens.Add(@"originalScan=" + token.Substring(5));
+                    tokens.Add(@"demux=" + part.ToString(CultureInfo.InvariantCulture));
+                    tokens.Add(@"scan=" + scanNumber.ToString(CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    tokens.Add(token);
+                }
+            }
+            return string.Join(@" ", tokens);
+        }
+
         private readonly StaggeredDemuxPlan _staggered;
 
         /// <param name="source">The acquisition.</param>
@@ -910,10 +933,21 @@ namespace pwiz.Osprey.Demux
             return _staggered.IntensityPerIon(index);
         }
 
-        /// <summary>A demultiplexed spectrum's place among its window's bins, from 0 (its id's demux= suffix).</summary>
+        /// <summary>A demultiplexed spectrum's place among its window's bins, from 0 (its id's demux= value).</summary>
         public int PartOf(int index)
         {
             return _staggered.PartOf(index);
+        }
+
+        /// <summary>
+        /// An output spectrum's nativeID, from its acquired spectrum's: the output's own scan number (its index + 1),
+        /// the acquired one kept as originalScan=, and its part of that spectrum as demux= (0 for one passed through).
+        /// The parts of one acquired spectrum must not share its scan number: readers that key spectra by scan number
+        /// (DIA-NN) keep only one of them.
+        /// </summary>
+        public string OutputId(string acquiredId, int index)
+        {
+            return InjectScanId(acquiredId, index + 1, IsPassThrough(index) ? 0 : PartOf(index));
         }
     }
 }
