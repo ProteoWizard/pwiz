@@ -1718,7 +1718,7 @@ public static class SkylineTools
             {
                 string skylineId = connection?.SkylineVersion;
                 if (!string.IsNullOrEmpty(skylineId))
-                    return MethodNotFoundMessage(ex, skylineId);
+                    return ToolUnavailableMessage(skylineId);
             }
 
             return ErrorDetailLevel == ErrorDetail.Full
@@ -1729,16 +1729,65 @@ public static class SkylineTools
 
     /// <summary>
     /// What a tool answers when the connected Skyline is older than the tool. Every tool is listed
-    /// for every Skyline, so this is where the caller learns one cannot run, and what to do: the
-    /// user may have a newer Skyline running beside this one.
+    /// for every Skyline, so this is where the caller learns one cannot run. It is given what this
+    /// computer has, a newer Skyline running or installed, and a suggestion, not an order: the
+    /// caller may have another tool that serves, and may be working without a user to ask.
     /// </summary>
-    private static string MethodNotFoundMessage(Exception ex, string skylineId)
+    private static string ToolUnavailableMessage(string skylineId)
     {
-        return $"Error: {ex.Message}\n\n" +
-               $"This tool is not available in {skylineId}, the Skyline this session is connected to. " +
-               "It needs a newer Skyline. If a newer Skyline or Skyline-daily is running " +
-               "(skyline_get_instances), switch to it with skyline_set_instance and try again. " +
-               "Otherwise tell the user that this tool needs an update of Skyline.";
+        var sb = new StringBuilder();
+        sb.Append($"This tool is not available in {skylineId}, the version this session is connected to. " +
+                  "The tool was added in a later version of Skyline.");
+        const string informUser = "If you need this tool, you may want to inform the user that it is unavailable in the " +
+                                  "Skyline you are working with";
+        const string askToOpen = ", and ask whether they would like to open the document you are working with in the " +
+                                 "newer version, which may have the tool.";
+        var connectedVersion = ParseSkylineVersion(skylineId);
+        var running = SkylineConnection.GetAvailableInstances()
+            .Where(instance => IsNewerSkyline(instance.SkylineVersion, connectedVersion))
+            .Select(instance => $"{instance.SkylineVersion} (process {instance.ProcessId}), with " +
+                                $"{instance.DocumentPath ?? "an unsaved document"} open")
+            .ToList();
+        if (running.Count > 0)
+        {
+            sb.Append("\n\nA newer version is running: " + string.Join("; ", running) + ".");
+            sb.Append("\n\n" + informUser + askToOpen +
+                      " Switching to that instance yourself would move this session to the document it has open.");
+            return sb.ToString();
+        }
+        var installed = SkylineInstallation.FindAll()
+            .Where(install => IsNewerSkyline(install.Version, connectedVersion))
+            .Select(install => $"{install.Release} {install.Version}")
+            .Distinct().ToList();
+        if (installed.Count > 0)
+        {
+            sb.Append("\n\nA newer version is installed on this computer, but not running: " +
+                      string.Join("; ", installed) + ".");
+            sb.Append("\n\n" + informUser + askToOpen);
+            return sb.ToString();
+        }
+        sb.Append("\n\nNo newer version is running or installed on this computer. " + informUser +
+                  ", and that it needs a newer version of Skyline.");
+        return sb.ToString();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SKYLINE_VERSION =
+        new System.Text.RegularExpressions.Regex(@"\d+\.\d+\.\d+\.\d+");
+
+    /// <summary>
+    /// The four-part version in a string such as "Skyline-daily (64-bit) 26.1.1.340 (6b4e7d3f16)"
+    /// or "26.1.2.342-f6f747602e", or null.
+    /// </summary>
+    private static Version ParseSkylineVersion(string text)
+    {
+        var match = SKYLINE_VERSION.Match(text ?? string.Empty);
+        return match.Success && Version.TryParse(match.Value, out var version) ? version : null;
+    }
+
+    private static bool IsNewerSkyline(string text, Version than)
+    {
+        var version = ParseSkylineVersion(text);
+        return version != null && than != null && version > than;
     }
 
     private static bool IsMethodNotFound(Exception ex)
@@ -1786,7 +1835,7 @@ public static class SkylineTools
             {
                 string skylineId = connection?.SkylineVersion;
                 if (!string.IsNullOrEmpty(skylineId))
-                    return ErrorResult(MethodNotFoundMessage(ex, skylineId));
+                    return ErrorResult(ToolUnavailableMessage(skylineId));
             }
 
             string message = ErrorDetailLevel == ErrorDetail.Full
