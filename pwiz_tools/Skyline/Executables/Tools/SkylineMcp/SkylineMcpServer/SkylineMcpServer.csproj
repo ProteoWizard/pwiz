@@ -7,6 +7,9 @@
     <AssemblyName>SkylineMcpServer</AssemblyName>
     <LangVersion>latest</LangVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Published as one native executable that needs no .NET runtime: the chat app, not Skyline,
+         starts this server, so it cannot count on finding the runtime Skyline itself runs on. -->
+    <PublishAot>true</PublishAot>
     <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
     <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
     <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
@@ -27,6 +30,15 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
     <!-- From the local feed (..\..\NuGet.config): "*" is the package built from this commit -->
     <PackageReference Include="ProteoWizard.Skyline.JsonToolClient" Version="*" />
+  </ItemGroup>
+
+  <!-- Raises the ILCompiler that PublishAot brings in to 10.0.14, which fixes GHSA-p3jp-9v83-76w9
+       (NU1903 on restore); the reasons for overriding KnownILCompilerPack rather than adding a
+       PackageReference are in pwiz\utility\bindings\NativeAot\MsData.NativeAot.csproj. -->
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '10.0.14'))">10.0.14</ILCompilerPackVersion>
+    </KnownILCompilerPack>
   </ItemGroup>
 
   <ItemGroup>

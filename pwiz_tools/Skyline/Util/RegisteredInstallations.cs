@@ -104,8 +104,24 @@ namespace pwiz.Skyline.Util
         /// </summary>
         public bool IsInstallationFolder(string folder)
         {
+            return IsRegisteredFolder(folder, RegistryHive.CurrentUser, RegistryHive.LocalMachine);
+        }
+
+        /// <summary>
+        /// Whether the installation in the folder is the current user's own, installed "for me"
+        /// and registered under HKEY_CURRENT_USER, which an installer can replace without
+        /// administrator rights; one installed for everyone is registered under
+        /// HKEY_LOCAL_MACHINE.
+        /// </summary>
+        public bool IsCurrentUserInstallationFolder(string folder)
+        {
+            return IsRegisteredFolder(folder, RegistryHive.CurrentUser);
+        }
+
+        private static bool IsRegisteredFolder(string folder, params RegistryHive[] hives)
+        {
             folder = NormalizeFolder(folder);
-            return folder != null && ReadUninstallEntries().Any(entry =>
+            return folder != null && ReadUninstallEntries(hives).Any(entry =>
                 string.Equals(NormalizeFolder(entry.InstallLocation), folder, StringComparison.OrdinalIgnoreCase));
         }
 
@@ -115,8 +131,13 @@ namespace pwiz.Skyline.Util
         /// </summary>
         private static IEnumerable<UninstallEntry> ReadUninstallEntries()
         {
+            return ReadUninstallEntries(RegistryHive.CurrentUser, RegistryHive.LocalMachine);
+        }
+
+        private static IEnumerable<UninstallEntry> ReadUninstallEntries(params RegistryHive[] hives)
+        {
             var entries = new List<UninstallEntry>();
-            foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+            foreach (var hive in hives)
             {
                 foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
                     ReadUninstallEntries(hive, view, entries);

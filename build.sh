@@ -233,7 +233,8 @@ for proj in "${TEST_TARGET[@]}"; do
         TEST_ARGS+=(--blame-hang --blame-hang-timeout 10m --blame-hang-dump-type none)
     fi
     printf '+'; [ ${#TEST_ENV[@]} -gt 0 ] && printf ' %q' "${TEST_ENV[@]}"; printf ' dotnet'; printf ' %q' "${TEST_ARGS[@]}"; printf '\n'
-    env "${TEST_ENV[@]}" dotnet "${TEST_ARGS[@]}"
+    # The ${...+...} form, because bash before 4.4 calls an empty array unbound under set -u
+    env ${TEST_ENV[@]+"${TEST_ENV[@]}"} dotnet "${TEST_ARGS[@]}"
     TEST_RC=$?
     # Hand the trx to TeamCity so per-test results show up in the UI. Done even when the run
     # failed -- that is exactly when the individual failures matter.

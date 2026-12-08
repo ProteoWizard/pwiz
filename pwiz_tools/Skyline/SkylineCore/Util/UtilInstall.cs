@@ -208,6 +208,22 @@ namespace pwiz.Skyline.Util
     {
         private static readonly string SKYLINE_TOOL_TESTING_MIRROR_URL = @"https://ci.skyline.ms/skyline_tool_testing_mirror";
 
+        // The UI thread and a functional test's thread can both add a tool at once, and each
+        // replaces the whole list, so an addition made between another's read and write would be lost
+        private static readonly object _searchToolListLock = new object();
+
+        private static void AddSearchTool(FileDownloadInfo requiredFile, bool onlyIfMissing)
+        {
+            lock (_searchToolListLock)
+            {
+                var searchTools = Settings.Default.SearchToolList;
+                if (onlyIfMissing && searchTools.ContainsKey(requiredFile.ToolType))
+                    return;
+                Settings.Default.SearchToolList = searchTools.ChangeAdd(new SearchTool(requiredFile.ToolType,
+                    requiredFile.ToolPath, requiredFile.ToolExtraArgs, requiredFile.InstallPath, true));
+            }
+        }
+
         public static bool FileAlreadyDownloaded(FileDownloadInfo requiredFile)
         {
             string requiredFilePath;
@@ -232,8 +248,7 @@ namespace pwiz.Skyline.Util
             if (!alreadyDownloaded)
                 return false;
             
-            if (!Settings.Default.SearchToolList.ContainsKey(requiredFile.ToolType))
-                Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(requiredFile.ToolType, requiredFile.ToolPath, requiredFile.ToolExtraArgs, requiredFile.InstallPath, true));
+            AddSearchTool(requiredFile, true);
             return true;
         }
 
@@ -280,7 +295,7 @@ namespace pwiz.Skyline.Util
                 void addSearchToolsForRequiredFilesGroup(IEnumerable<FileDownloadInfo> requiredFiles)
                 {
                     foreach(var requiredFile in requiredFiles)
-                        Settings.Default.SearchToolList = Settings.Default.SearchToolList.ChangeAdd(new SearchTool(requiredFile.ToolType, requiredFile.ToolPath, requiredFile.ToolExtraArgs, requiredFile.InstallPath, true));
+                        AddSearchTool(requiredFile, false);
                 }
 
                 foreach (var requiredFileGroup in filesNotAlreadyDownloaded.GroupBy(f => f.Filename))
