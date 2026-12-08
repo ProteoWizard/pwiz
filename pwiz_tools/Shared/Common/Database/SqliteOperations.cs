@@ -158,10 +158,17 @@ namespace pwiz.Common.Database
             return cmd;
         }
 
+        /// <summary>The parameter of a column of a table declared by a column enum; see <see cref="SetParameter(SqliteCommand,string,object)"/>.</summary>
+        public static void SetParameter<TColumn>(SqliteCommand command, TColumn column, object value) where TColumn : struct, Enum
+        {
+            SetParameter(command, column.ToString(), value);
+        }
+
         /// <summary>
         /// Sets the parameter <c>@column</c> of <paramref name="command"/>, adding it the first
-        /// time, so a command run for many rows reuses its parameters. The value is stored as
-        /// <see cref="SqliteValue"/> says: null and NaN as NULL.
+        /// time. The value is stored as <see cref="SqliteValue"/> says: null and NaN as NULL. For
+        /// a command run for many rows, <see cref="SqliteColumnParameters{TColumn}"/> keeps its
+        /// parameters instead of looking them up by name.
         /// </summary>
         public static void SetParameter(SqliteCommand command, string column, object value)
         {

@@ -21,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using Microsoft.Data.Sqlite;
 
@@ -142,6 +143,71 @@ namespace pwiz.Common.Database
                 return new[] { current.CreateStatement() };
             return current.Columns.Where(column => !HasColumn(column.Name))
                 .Select(column => $@"ALTER TABLE {Name} ADD COLUMN {column.Name} {column.Type}").ToList();
+        }
+    }
+
+    /// <summary>
+    /// A table whose columns are the members of <typeparamref name="TColumn"/>: an enum that names
+    /// the table with <see cref="SqliteTableAttribute"/> and declares each column of the current
+    /// format with <see cref="SqliteColumnAttribute"/>, in the order of the table. Its methods take
+    /// the enum, so a column of another table does not compile.
+    /// </summary>
+    public class SqliteTableSchema<TColumn> : SqliteTableSchema where TColumn : struct, Enum
+    {
+        /// <summary>The table as the code declares it for the current format.</summary>
+        public SqliteTableSchema() : base(TableNameOf(typeof(TColumn)), DeclaredColumns())
+        {
+            foreach (var uniqueKey in typeof(TColumn).GetCustomAttributes<SqliteUniqueKeyAttribute>())
+            {
+                foreach (var column in uniqueKey.Columns)
+                {
+                    if (!Enum.IsDefined(typeof(TColumn), column))
+                        throw new InvalidOperationException(string.Format(@"Unique key column {0} is not a member of {1}", column, typeof(TColumn)));
+                }
+                UniqueKeys.Add(uniqueKey.Columns);
+            }
+        }
+
+        /// <summary>The table as the database of <paramref name="connection"/> has it.</summary>
+        public SqliteTableSchema(SqliteConnection connection) : base(connection, TableNameOf(typeof(TColumn)))
+        {
+        }
+
+        public bool HasColumn(TColumn column)
+        {
+            return HasColumn(column.ToString());
+        }
+
+        /// <summary>The columns of <paramref name="columns"/> the table has, in the order given.</summary>
+        public IList<TColumn> ColumnsPresent(IEnumerable<TColumn> columns)
+        {
+            return columns.Where(HasColumn).ToList();
+        }
+
+        /// <summary>The columns of the enum, in the order its members are declared.</summary>
+        private static IEnumerable<SqliteColumnSchema> DeclaredColumns()
+        {
+            var fields = typeof(TColumn).GetFields(BindingFlags.Public | BindingFlags.Static)
+                .OrderBy(field => field.MetadataToken);
+            foreach (var field in fields)
+            {
+                var attribute = field.GetCustomAttribute<SqliteColumnAttribute>() ??
+                                throw new InvalidOperationException(string.Format(@"{0}.{1} has no SqliteColumn attribute", typeof(TColumn), field.Name));
+                yield return new SqliteColumnSchema(field.Name, attribute.Type)
+                {
+                    NotNull = attribute.NotNull,
+                    PrimaryKey = attribute.PrimaryKey,
+                    AutoIncrement = attribute.AutoIncrement,
+                    Unique = attribute.Unique,
+                    References = attribute.References == null ? null : TableNameOf(attribute.References),
+                };
+            }
+        }
+
+        private static string TableNameOf(Type columnEnum)
+        {
+            return columnEnum.GetCustomAttribute<SqliteTableAttribute>()?.Name ??
+                   throw new InvalidOperationException(string.Format(@"{0} has no SqliteTable attribute", columnEnum));
         }
     }
 

@@ -27,19 +27,17 @@ namespace pwiz.ProteomeDatabase.DataModel
 {
     /// <summary>
     /// The tables of a background proteome (.protdb), and every SQL statement the .protdb code
-    /// issues against them. A schema made with no arguments is the current format; a schema read
-    /// from a file is what that file has, decided by its tables and columns. The protein metadata
-    /// columns of <see cref="ProteinName"/> and the <see cref="VersionInfo"/> table were added
-    /// later, and <see cref="UpgradeStatements"/> adds them to a file that lacks them. The
+    /// issues against them. A schema made with no arguments is the current format, as the column
+    /// enums in ProteomeDbColumns.cs declare it; a schema read from a file is what that file has,
+    /// decided by its tables and columns. The protein metadata columns of
+    /// <see cref="ProteinName"/> and the <see cref="VersionInfo"/> table were added later, and
+    /// <see cref="UpgradeStatements"/> adds them to a file that lacks them. The
     /// <see cref="Subsequence"/> table exists only in a file that has been digested. Files
     /// written before the subsequence table also have tables of an older digestion, which no
     /// code reads. A test prepares every statement against files of every format Skyline reads.
     /// </summary>
     public class ProteomeDbSchema
     {
-        public const string TABLE_PROTEIN_ANNOTATION = @"ProteomeDbProteinAnnotation";
-        private const string COLUMN_ANNOTATION_NAME = @"Name";
-        private const string COLUMN_ANNOTATION_VALUE = @"Value";
         private const string INDEX_PROTEIN = @"Protein";
         private const string PREFIX_PARAMETER = @"Prefix";
         private const string MAX_RESULTS_PARAMETER = @"MaxResults";
@@ -50,81 +48,38 @@ namespace pwiz.ProteomeDatabase.DataModel
         private const string PROTEIN_VERSION_ALIAS = @"ProteinVersion";
 
         /// <summary>The columns of a protein name, besides its id and version, in the order the table has them.</summary>
-        private static readonly string[] NAME_COLUMNS =
+        private static readonly ProteinNameColumn[] NAME_COLUMNS =
         {
-            nameof(DbProteinName.Protein), nameof(DbProteinName.IsPrimary), nameof(DbProteinName.Name),
-            nameof(DbProteinName.Description), nameof(DbProteinName.PreferredName), nameof(DbProteinName.Accession),
-            nameof(DbProteinName.Gene), nameof(DbProteinName.Species), nameof(DbProteinName.WebSearchStatus),
+            ProteinNameColumn.Protein, ProteinNameColumn.IsPrimary, ProteinNameColumn.Name,
+            ProteinNameColumn.Description, ProteinNameColumn.PreferredName, ProteinNameColumn.Accession,
+            ProteinNameColumn.Gene, ProteinNameColumn.Species, ProteinNameColumn.WebSearchStatus,
         };
 
-        /// <summary>
-        /// The current format, as NHibernate created it from the mapping every released Skyline
-        /// used.
-        /// </summary>
+        /// <summary>The current format, as NHibernate created it from the mapping every released Skyline used.</summary>
         public ProteomeDbSchema()
         {
-            VersionInfo = new SqliteTableSchema(DbVersionInfo.TABLE, new[]
-            {
-                IdColumn(),
-                new SqliteColumnSchema(nameof(DbVersionInfo.SchemaVersionMajor), @"INT"),
-                new SqliteColumnSchema(nameof(DbVersionInfo.SchemaVersionMinor), @"INT"),
-            });
-            Protein = new SqliteTableSchema(DbProtein.TABLE, new[]
-            {
-                IdColumn(),
-                VersionColumn(),
-                new SqliteColumnSchema(nameof(DbProtein.Sequence), @"TEXT") { Unique = true },
-            });
-            ProteinName = new SqliteTableSchema(DbProteinName.TABLE, new[]
-            {
-                IdColumn(),
-                VersionColumn(),
-                new SqliteColumnSchema(nameof(DbProteinName.Protein), @"BIGINT") { References = DbProtein.TABLE },
-                new SqliteColumnSchema(nameof(DbProteinName.IsPrimary), @"BOOL"),
-                new SqliteColumnSchema(nameof(DbProteinName.Name), @"TEXT") { Unique = true },
-                new SqliteColumnSchema(nameof(DbProteinName.Description), @"TEXT"),
-                new SqliteColumnSchema(nameof(DbProteinName.PreferredName), @"TEXT"),
-                new SqliteColumnSchema(nameof(DbProteinName.Accession), @"TEXT"),
-                new SqliteColumnSchema(nameof(DbProteinName.Gene), @"TEXT"),
-                new SqliteColumnSchema(nameof(DbProteinName.Species), @"TEXT"),
-                new SqliteColumnSchema(nameof(DbProteinName.WebSearchStatus), @"TEXT"),
-            });
-            ProteinAnnotation = new SqliteTableSchema(TABLE_PROTEIN_ANNOTATION, new[]
-            {
-                IdColumn(),
-                VersionColumn(),
-                new SqliteColumnSchema(nameof(DbProteinName.Protein), @"BIGINT") { References = DbProtein.TABLE },
-                new SqliteColumnSchema(COLUMN_ANNOTATION_NAME, @"TEXT"),
-                new SqliteColumnSchema(COLUMN_ANNOTATION_VALUE, @"TEXT"),
-            })
-            {
-                UniqueKeys = { new[] { nameof(DbProteinName.Protein), COLUMN_ANNOTATION_NAME } }
-            };
-            Subsequence = new SqliteTableSchema(DbSubsequence.TABLE, new[]
-            {
-                new SqliteColumnSchema(nameof(DbSubsequence.Sequence), @"TEXT") { NotNull = true, PrimaryKey = true },
-                new SqliteColumnSchema(nameof(DbSubsequence.ProteinIdBytes), @"BLOB"),
-            });
+            VersionInfo = new SqliteTableSchema<SchemaVersionColumn>();
+            Protein = new SqliteTableSchema<ProteinColumn>();
+            ProteinName = new SqliteTableSchema<ProteinNameColumn>();
+            ProteinAnnotation = new SqliteTableSchema<ProteinAnnotationColumn>();
+            Subsequence = new SqliteTableSchema<SubsequenceColumn>();
         }
 
         /// <summary>The tables of the proteome open on <paramref name="connection"/>, as it has them.</summary>
         public ProteomeDbSchema(SqliteConnection connection)
         {
-            VersionInfo = new SqliteTableSchema(connection, DbVersionInfo.TABLE);
-            Protein = new SqliteTableSchema(connection, DbProtein.TABLE);
-            ProteinName = new SqliteTableSchema(connection, DbProteinName.TABLE);
-            ProteinAnnotation = new SqliteTableSchema(connection, TABLE_PROTEIN_ANNOTATION);
-            Subsequence = new SqliteTableSchema(connection, DbSubsequence.TABLE);
+            VersionInfo = new SqliteTableSchema<SchemaVersionColumn>(connection);
+            Protein = new SqliteTableSchema<ProteinColumn>(connection);
+            ProteinName = new SqliteTableSchema<ProteinNameColumn>(connection);
+            ProteinAnnotation = new SqliteTableSchema<ProteinAnnotationColumn>(connection);
+            Subsequence = new SqliteTableSchema<SubsequenceColumn>(connection);
         }
 
-        public SqliteTableSchema VersionInfo { get; }
-        public SqliteTableSchema Protein { get; }
-        public SqliteTableSchema ProteinName { get; }
-
-        /// <summary>A table every released Skyline created and none has read or written.</summary>
-        public SqliteTableSchema ProteinAnnotation { get; }
-
-        public SqliteTableSchema Subsequence { get; }
+        public SqliteTableSchema<SchemaVersionColumn> VersionInfo { get; }
+        public SqliteTableSchema<ProteinColumn> Protein { get; }
+        public SqliteTableSchema<ProteinNameColumn> ProteinName { get; }
+        public SqliteTableSchema<ProteinAnnotationColumn> ProteinAnnotation { get; }
+        public SqliteTableSchema<SubsequenceColumn> Subsequence { get; }
 
         /// <summary>Whether the proteome has been digested into <see cref="Subsequence"/>.</summary>
         public bool IsDigested
@@ -141,14 +96,14 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                foreach (var table in new[] { ProteinAnnotation, ProteinName, Protein, VersionInfo, Subsequence })
+                foreach (var table in new SqliteTableSchema[] { ProteinAnnotation, ProteinName, Protein, VersionInfo, Subsequence })
                     yield return $@"DROP TABLE IF EXISTS {table.Name}";
                 yield return VersionInfo.CreateStatement();
                 yield return Protein.CreateStatement();
                 yield return ProteinName.CreateStatement();
                 yield return ProteinAnnotation.CreateStatement();
                 yield return Subsequence.CreateStatement();
-                yield return $@"CREATE INDEX {INDEX_PROTEIN} ON {DbProteinName.TABLE} ({nameof(DbProteinName.Protein)})";
+                yield return $@"CREATE INDEX {INDEX_PROTEIN} ON {ProteinName.Name} ({ProteinNameColumn.Protein})";
             }
         }
 
@@ -193,7 +148,7 @@ namespace pwiz.ProteomeDatabase.DataModel
                 yield return SelectNamesWithPrefix;
                 yield return SelectWebSearchStatus;
                 yield return SelectMinimalProteinInfo;
-                yield return SelectProteinIdsMatching(new[] { nameof(DbProteinName.Name), nameof(DbProteinName.Gene) });
+                yield return SelectProteinIdsMatching(new[] { ProteinNameColumn.Name, ProteinNameColumn.Gene });
                 yield return InsertName;
                 yield return UpdateName;
                 yield return Analyze;
@@ -216,7 +171,7 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                return $@"SELECT {nameof(DbVersionInfo.SchemaVersionMajor)}, {nameof(DbVersionInfo.SchemaVersionMinor)} FROM {DbVersionInfo.TABLE}";
+                return $@"SELECT {SchemaVersionColumn.SchemaVersionMajor}, {SchemaVersionColumn.SchemaVersionMinor} FROM {VersionInfo.Name}";
             }
         }
 
@@ -224,24 +179,24 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                return $@"INSERT INTO {DbVersionInfo.TABLE} ({nameof(DbVersionInfo.SchemaVersionMajor)}, {nameof(DbVersionInfo.SchemaVersionMinor)}) " +
-                       $@"VALUES (@{nameof(DbVersionInfo.SchemaVersionMajor)}, @{nameof(DbVersionInfo.SchemaVersionMinor)})";
+                return $@"INSERT INTO {VersionInfo.Name} ({SchemaVersionColumn.SchemaVersionMajor}, {SchemaVersionColumn.SchemaVersionMinor}) " +
+                       $@"VALUES (@{SchemaVersionColumn.SchemaVersionMajor}, @{SchemaVersionColumn.SchemaVersionMinor})";
             }
         }
 
         public string CountProteins
         {
-            get { return $@"SELECT COUNT({nameof(DbProtein.Id)}) FROM {DbProtein.TABLE}"; }
+            get { return $@"SELECT COUNT({ProteinColumn.Id}) FROM {Protein.Name}"; }
         }
 
         public string SelectProteins
         {
-            get { return $@"SELECT {nameof(DbProtein.Id)}, {nameof(DbProtein.Version)}, {nameof(DbProtein.Sequence)} FROM {DbProtein.TABLE}"; }
+            get { return $@"SELECT {ProteinColumn.Id}, {ProteinColumn.Version}, {ProteinColumn.Sequence} FROM {Protein.Name}"; }
         }
 
         public string SelectProteinSequencesAndIds
         {
-            get { return $@"SELECT {nameof(DbProtein.Sequence)}, {nameof(DbProtein.Id)} FROM {DbProtein.TABLE}"; }
+            get { return $@"SELECT {ProteinColumn.Sequence}, {ProteinColumn.Id} FROM {Protein.Name}"; }
         }
 
         /// <summary>
@@ -250,9 +205,9 @@ namespace pwiz.ProteomeDatabase.DataModel
         /// </summary>
         public string SelectProteinSequenceLengths(ICollection<long> proteinIds)
         {
-            string sql = $@"SELECT {nameof(DbProtein.Id)}, LENGTH({nameof(DbProtein.Sequence)}) FROM {DbProtein.TABLE}";
+            string sql = $@"SELECT {ProteinColumn.Id}, LENGTH({ProteinColumn.Sequence}) FROM {Protein.Name}";
             if (proteinIds.Count < 1000)
-                sql += $@" WHERE {nameof(DbProtein.Id)} IN ({string.Join(@",", proteinIds)})";
+                sql += $@" WHERE {ProteinColumn.Id} IN ({string.Join(@",", proteinIds)})";
             return sql;
         }
 
@@ -261,8 +216,8 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                return $@"INSERT INTO {DbProtein.TABLE} ({nameof(DbProtein.Version)}, {nameof(DbProtein.Sequence)}) " +
-                       $@"VALUES (1, @{nameof(DbProtein.Sequence)}) RETURNING {nameof(DbProtein.Id)}";
+                return $@"INSERT INTO {Protein.Name} ({ProteinColumn.Version}, {ProteinColumn.Sequence}) " +
+                       $@"VALUES (1, @{ProteinColumn.Sequence}) RETURNING {ProteinColumn.Id}";
             }
         }
 
@@ -272,8 +227,8 @@ namespace pwiz.ProteomeDatabase.DataModel
         /// </summary>
         public string SelectProteinIdsWithSubstrings(int count)
         {
-            var likes = Enumerable.Range(0, count).Select(i => $@"{nameof(DbProtein.Sequence)} LIKE @{PatternParameter(i)}");
-            return $@"SELECT {nameof(DbProtein.Id)} FROM {DbProtein.TABLE} WHERE {string.Join(@" OR ", likes)}";
+            var likes = Enumerable.Range(0, count).Select(i => $@"{ProteinColumn.Sequence} LIKE @{PatternParameter(i)}");
+            return $@"SELECT {ProteinColumn.Id} FROM {Protein.Name} WHERE {string.Join(@" OR ", likes)}";
         }
 
         /// <summary>
@@ -285,10 +240,10 @@ namespace pwiz.ProteomeDatabase.DataModel
         public string SelectProteinsWithNames(int count)
         {
             var ids = Enumerable.Range(0, count).Select(i => @"@" + IdParameter(i));
-            return $@"SELECT p.{nameof(DbProtein.Id)} AS {PROTEIN_ID_ALIAS}, p.{nameof(DbProtein.Version)} AS {PROTEIN_VERSION_ALIAS}, " +
-                   $@"p.{nameof(DbProtein.Sequence)}, {string.Join(@", ", NameColumnsPresent.Select(column => @"pn." + column))} " +
-                   $@"FROM {DbProtein.TABLE} p JOIN {DbProteinName.TABLE} pn ON p.{nameof(DbProtein.Id)} = pn.{nameof(DbProteinName.Protein)} " +
-                   $@"WHERE p.{nameof(DbProtein.Id)} IN ({string.Join(@", ", ids)})";
+            return $@"SELECT p.{ProteinColumn.Id} AS {PROTEIN_ID_ALIAS}, p.{ProteinColumn.Version} AS {PROTEIN_VERSION_ALIAS}, " +
+                   $@"p.{ProteinColumn.Sequence}, {string.Join(@", ", NameColumnsPresent.Select(column => @"pn." + column))} " +
+                   $@"FROM {Protein.Name} p JOIN {ProteinName.Name} pn ON p.{ProteinColumn.Id} = pn.{ProteinNameColumn.Protein} " +
+                   $@"WHERE p.{ProteinColumn.Id} IN ({string.Join(@", ", ids)})";
         }
 
         public string ProteinIdColumn
@@ -331,19 +286,19 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                var columns = NameColumnsPresent.Prepend(nameof(DbProteinName.Version)).Prepend(nameof(DbProteinName.Id));
-                return $@"SELECT {string.Join(@", ", columns)} FROM {DbProteinName.TABLE}";
+                var columns = NameColumnsPresent.Prepend(ProteinNameColumn.Version).Prepend(ProteinNameColumn.Id);
+                return $@"SELECT {string.Join(@", ", columns)} FROM {ProteinName.Name}";
             }
         }
 
         public string SelectNamesOfProtein
         {
-            get { return SelectNames + $@" WHERE {nameof(DbProteinName.Protein)} = @{nameof(DbProteinName.Protein)}"; }
+            get { return SelectNames + $@" WHERE {ProteinNameColumn.Protein} = @{ProteinNameColumn.Protein}"; }
         }
 
         public string SelectNameByName
         {
-            get { return SelectNames + $@" WHERE {nameof(DbProteinName.Name)} = @{nameof(DbProteinName.Name)}"; }
+            get { return SelectNames + $@" WHERE {ProteinNameColumn.Name} = @{ProteinNameColumn.Name}"; }
         }
 
         /// <summary>The first name whose accession, gene or preferred name is the name searched for.</summary>
@@ -351,8 +306,8 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                var matches = new[] { nameof(DbProteinName.Accession), nameof(DbProteinName.Gene), nameof(DbProteinName.PreferredName) }
-                    .Select(column => $@"{column} = @{nameof(DbProteinName.Name)}");
+                var matches = new[] { ProteinNameColumn.Accession, ProteinNameColumn.Gene, ProteinNameColumn.PreferredName }
+                    .Select(column => $@"{column} = @{ProteinNameColumn.Name}");
                 return SelectNames + $@" WHERE {string.Join(@" OR ", matches)} LIMIT 1";
             }
         }
@@ -362,14 +317,14 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                return SelectNames + $@" WHERE lower({nameof(DbProteinName.Name)}) LIKE lower(@{PREFIX_PARAMETER}) " +
-                       $@"ORDER BY {nameof(DbProteinName.Name)} LIMIT @{MAX_RESULTS_PARAMETER}";
+                return SelectNames + $@" WHERE lower({ProteinNameColumn.Name}) LIKE lower(@{PREFIX_PARAMETER}) " +
+                       $@"ORDER BY {ProteinNameColumn.Name} LIMIT @{MAX_RESULTS_PARAMETER}";
             }
         }
 
         public string SelectWebSearchStatus
         {
-            get { return $@"SELECT {nameof(DbProteinName.WebSearchStatus)} FROM {DbProteinName.TABLE}"; }
+            get { return $@"SELECT {ProteinNameColumn.WebSearchStatus} FROM {ProteinName.Name}"; }
         }
 
         /// <summary>The sequence and id of each protein, with the gene and species of its primary name.</summary>
@@ -377,9 +332,9 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                return $@"SELECT p.{nameof(DbProtein.Sequence)}, p.{nameof(DbProtein.Id)}, pn.{nameof(DbProteinName.Gene)}, pn.{nameof(DbProteinName.Species)} " +
-                       $@"FROM {DbProtein.TABLE} p JOIN {DbProteinName.TABLE} pn ON p.{nameof(DbProtein.Id)} = pn.{nameof(DbProteinName.Protein)} " +
-                       $@"WHERE pn.{nameof(DbProteinName.IsPrimary)} <> 0";
+                return $@"SELECT p.{ProteinColumn.Sequence}, p.{ProteinColumn.Id}, pn.{ProteinNameColumn.Gene}, pn.{ProteinNameColumn.Species} " +
+                       $@"FROM {Protein.Name} p JOIN {ProteinName.Name} pn ON p.{ProteinColumn.Id} = pn.{ProteinNameColumn.Protein} " +
+                       $@"WHERE pn.{ProteinNameColumn.IsPrimary} <> 0";
             }
         }
 
@@ -388,12 +343,12 @@ namespace pwiz.ProteomeDatabase.DataModel
         /// <see cref="PatternParameter"/> 0, primary names first and then by name, at most
         /// <see cref="MaxResultsParameter"/>.
         /// </summary>
-        public string SelectProteinIdsMatching(IEnumerable<string> columns)
+        public string SelectProteinIdsMatching(IEnumerable<ProteinNameColumn> columns)
         {
             var likes = columns.Select(column => $@"{column} LIKE @{PatternParameter(0)}");
-            return $@"SELECT DISTINCT {nameof(DbProteinName.Protein)} FROM {DbProteinName.TABLE} " +
-                   $@"WHERE {nameof(DbProteinName.Protein)} IS NOT NULL AND ({string.Join(@" OR ", likes)}) " +
-                   $@"ORDER BY {nameof(DbProteinName.IsPrimary)} DESC, {nameof(DbProteinName.Name)} LIMIT @{MAX_RESULTS_PARAMETER}";
+            return $@"SELECT DISTINCT {ProteinNameColumn.Protein} FROM {ProteinName.Name} " +
+                   $@"WHERE {ProteinNameColumn.Protein} IS NOT NULL AND ({string.Join(@" OR ", likes)}) " +
+                   $@"ORDER BY {ProteinNameColumn.IsPrimary} DESC, {ProteinNameColumn.Name} LIMIT @{MAX_RESULTS_PARAMETER}";
         }
 
         /// <summary>Inserts the columns of <see cref="NAME_COLUMNS"/> the table has, as the first version of the name.</summary>
@@ -402,7 +357,7 @@ namespace pwiz.ProteomeDatabase.DataModel
             get
             {
                 var columns = NameColumnsPresent;
-                return $@"INSERT INTO {DbProteinName.TABLE} ({nameof(DbProteinName.Version)}, {string.Join(@", ", columns)}) " +
+                return $@"INSERT INTO {ProteinName.Name} ({ProteinNameColumn.Version}, {string.Join(@", ", columns)}) " +
                        $@"VALUES (1, {string.Join(@", ", columns.Select(column => @"@" + column))})";
             }
         }
@@ -415,10 +370,10 @@ namespace pwiz.ProteomeDatabase.DataModel
         {
             get
             {
-                var assignments = NameColumnsPresent.Select(column => column + @" = @" + column)
-                    .Prepend($@"{nameof(DbProteinName.Version)} = @{nameof(DbProteinName.Version)} + 1");
-                return $@"UPDATE {DbProteinName.TABLE} SET {string.Join(@", ", assignments)} " +
-                       $@"WHERE {nameof(DbProteinName.Id)} = @{nameof(DbProteinName.Id)} AND {nameof(DbProteinName.Version)} = @{nameof(DbProteinName.Version)}";
+                var assignments = NameColumnsPresent.Select(column => $@"{column} = @{column}")
+                    .Prepend($@"{ProteinNameColumn.Version} = @{ProteinNameColumn.Version} + 1");
+                return $@"UPDATE {ProteinName.Name} SET {string.Join(@", ", assignments)} " +
+                       $@"WHERE {ProteinNameColumn.Id} = @{ProteinNameColumn.Id} AND {ProteinNameColumn.Version} = @{ProteinNameColumn.Version}";
             }
         }
 
@@ -436,42 +391,32 @@ namespace pwiz.ProteomeDatabase.DataModel
         public string SelectSubsequenceProteinIds(int exactCount, int likeCount)
         {
             var conditions = Enumerable.Range(0, likeCount)
-                .Select(i => $@"{nameof(DbSubsequence.Sequence)} LIKE @{PatternParameter(i)}").ToList();
+                .Select(i => $@"{SubsequenceColumn.Sequence} LIKE @{PatternParameter(i)}").ToList();
             if (exactCount > 0)
             {
                 var exacts = Enumerable.Range(0, exactCount).Select(i => @"@" + SequenceParameter(i));
-                conditions.Add($@"{nameof(DbSubsequence.Sequence)} IN ({string.Join(@", ", exacts)})");
+                conditions.Add($@"{SubsequenceColumn.Sequence} IN ({string.Join(@", ", exacts)})");
             }
-            return $@"SELECT {nameof(DbSubsequence.ProteinIdBytes)} FROM {DbSubsequence.TABLE} WHERE {string.Join(@" OR ", conditions)}";
+            return $@"SELECT {SubsequenceColumn.ProteinIdBytes} FROM {Subsequence.Name} WHERE {string.Join(@" OR ", conditions)}";
         }
 
         public string DeleteSubsequences
         {
-            get { return $@"DELETE FROM {DbSubsequence.TABLE}"; }
+            get { return $@"DELETE FROM {Subsequence.Name}"; }
         }
 
         public string InsertSubsequence
         {
             get
             {
-                return $@"INSERT INTO {DbSubsequence.TABLE} ({nameof(DbSubsequence.Sequence)}, {nameof(DbSubsequence.ProteinIdBytes)}) " +
-                       $@"VALUES (@{nameof(DbSubsequence.Sequence)}, @{nameof(DbSubsequence.ProteinIdBytes)})";
+                return $@"INSERT INTO {Subsequence.Name} ({SubsequenceColumn.Sequence}, {SubsequenceColumn.ProteinIdBytes}) " +
+                       $@"VALUES (@{SubsequenceColumn.Sequence}, @{SubsequenceColumn.ProteinIdBytes})";
             }
         }
 
-        private IList<string> NameColumnsPresent
+        private IList<ProteinNameColumn> NameColumnsPresent
         {
             get { return ProteinName.ColumnsPresent(NAME_COLUMNS); }
-        }
-
-        private static SqliteColumnSchema IdColumn()
-        {
-            return new SqliteColumnSchema(nameof(DbProtein.Id), @"INTEGER") { PrimaryKey = true, AutoIncrement = true };
-        }
-
-        private static SqliteColumnSchema VersionColumn()
-        {
-            return new SqliteColumnSchema(nameof(DbProtein.Version), @"INT") { NotNull = true };
         }
     }
 }

@@ -22,13 +22,11 @@ using pwiz.ProteomeDatabase.API;
 namespace pwiz.ProteomeDatabase.DataModel
 {
     /// <summary>
-    /// A row of the <see cref="TABLE"/> table: a name of the protein whose id is in its
-    /// <see cref="Protein"/> column, with the metadata found for it.
+    /// A row of the <see cref="ProteinNameColumn"/> table: a name of the protein whose id is in
+    /// its <see cref="Protein"/> column, with the metadata found for it.
     /// </summary>
     public class DbProteinName : DbEntity<DbProteinName>
     {
-        public const string TABLE = @"ProteomeDbProteinName";
-
         private ProteinMetadata _proteinMetadata;
 
         public DbProteinName()

@@ -166,7 +166,7 @@ namespace pwiz.ProteomeDatabase.API
                 SqliteOperations.SetParameter(cmd, schema.PatternParameter(i), likePatterns[i]);
             var proteinIds = new List<long>();
             using var reader = new SqliteRowReader(cmd);
-            int iBytes = reader.Ordinal(nameof(DbSubsequence.ProteinIdBytes));
+            int iBytes = reader.Ordinal(SubsequenceColumn.ProteinIdBytes);
             while (reader.Read())
                 proteinIds.AddRange(DbSubsequence.BytesToProteinIds(reader.GetBlob(iBytes)));
             return proteinIds;
@@ -181,7 +181,7 @@ namespace pwiz.ProteomeDatabase.API
                 SqliteOperations.SetParameter(cmd, schema.PatternParameter(i++), @"%" + seq + @"%");
             var proteinIds = new List<long>();
             using var reader = new SqliteRowReader(cmd);
-            int iId = reader.Ordinal(nameof(DbProtein.Id));
+            int iId = reader.Ordinal(ProteinColumn.Id);
             while (reader.Read())
                 proteinIds.Add(reader.GetInt64(iId));
             return proteinIds;

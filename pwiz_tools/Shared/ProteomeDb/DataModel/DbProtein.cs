@@ -22,13 +22,11 @@ using System.Collections.Generic;
 namespace pwiz.ProteomeDatabase.DataModel
 {
     /// <summary>
-    /// A row of the <see cref="TABLE"/> table, with the rows of
-    /// <see cref="DbProteinName.TABLE"/> that refer to it when they have been read.
+    /// A row of the <see cref="ProteinColumn"/> table, with the rows of the
+    /// <see cref="ProteinNameColumn"/> table that refer to it when they have been read.
     /// </summary>
     public class DbProtein : DbEntity<DbProtein>
     {
-        public const string TABLE = @"ProteomeDbProtein";
-
         public DbProtein()
         {
             Names = new List<DbProteinName>();

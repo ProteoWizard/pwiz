@@ -24,13 +24,11 @@ using Google.Protobuf;
 namespace pwiz.ProteomeDatabase.DataModel
 {
     /// <summary>
-    /// A row of the <see cref="TABLE"/> table: a short sequence and the ids of the proteins that
-    /// contain it.
+    /// A row of the <see cref="SubsequenceColumn"/> table: a short sequence and the ids of the
+    /// proteins that contain it.
     /// </summary>
     public class DbSubsequence
     {
-        public const string TABLE = @"ProteomeDbSubsequence";
-
         public string Sequence { get; set; }
 
         public byte[] ProteinIdBytes { get; set; }

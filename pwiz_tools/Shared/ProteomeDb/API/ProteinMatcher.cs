@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Microsoft.Data.Sqlite;
+using pwiz.ProteomeDatabase.DataModel;
 using pwiz.ProteomeDatabase.Util;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
@@ -54,26 +55,25 @@ namespace pwiz.ProteomeDatabase.API
         {
             get; private set;
         }
-        public static String ProteinMatchTypeDbFieldName(ProteinMatchType type)
+        /// <summary>The column of a protein name a match type searches; sequences are searched in another table.</summary>
+        private static ProteinNameColumn NameColumnOf(ProteinMatchType type)
         {
             switch (type)
             {
                 case ProteinMatchType.name:
-                    return @"Name";
+                    return ProteinNameColumn.Name;
                 case ProteinMatchType.description:
-                    return @"Description";
-                case ProteinMatchType.sequence:
-                    return @"Sequence";
+                    return ProteinNameColumn.Description;
                 case ProteinMatchType.accession:
-                    return @"Accession";
+                    return ProteinNameColumn.Accession;
                 case ProteinMatchType.preferredName:
-                    return @"PreferredName";
+                    return ProteinNameColumn.PreferredName;
                 case ProteinMatchType.gene:
-                    return @"Gene";
+                    return ProteinNameColumn.Gene;
                 case ProteinMatchType.species:
-                    return @"Species";
+                    return ProteinNameColumn.Species;
                 default:
-                    return String.Empty;
+                    throw new ArgumentOutOfRangeException(nameof(type), type, null);
             }
         }
 
@@ -220,7 +220,7 @@ namespace pwiz.ProteomeDatabase.API
                             matchTypesRemaining = matchTypesRemaining.Except(ProteinMatchType.description, ProteinMatchType.species);
                         }
 
-                        var columns = matchTypesRemaining.Select(ProteinMatchTypeDbFieldName).ToArray();
+                        var columns = matchTypesRemaining.Select(NameColumnOf).ToArray();
                         AddProteinMatches(proteomeDb, connection,
                             () => proteomeDb.GetProteinIdsMatching(connection, columns, pattern, MaxResults));
 

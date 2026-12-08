@@ -58,11 +58,11 @@ namespace pwiz.SkylineTest.Proteome
             {
                 var ancient = new ProteomeDbSchema(connection);
                 Assert.IsFalse(ancient.VersionInfo.Exists);
-                Assert.IsFalse(ancient.ProteinName.HasColumn(nameof(DbProteinName.Gene)));
+                Assert.IsFalse(ancient.ProteinName.HasColumn(ProteinNameColumn.Gene));
             }
             var upgraded = AssertStatementsPrepare(ancientPath);
             Assert.IsTrue(upgraded.VersionInfo.Exists);
-            Assert.IsTrue(upgraded.ProteinName.HasColumn(nameof(DbProteinName.Gene)));
+            Assert.IsTrue(upgraded.ProteinName.HasColumn(ProteinNameColumn.Gene));
             Assert.IsFalse(upgraded.IsDigested);
 
             Assert.IsFalse(AssertStatementsPrepare(uniqueDir.GetTestPath(OLD_DIGESTION_FILE)).IsDigested);

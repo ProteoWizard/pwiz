@@ -63,6 +63,18 @@ namespace pwiz.Common.Database
             return -1;
         }
 
+        /// <summary>The ordinal of a column of a table declared by a column enum; see <see cref="Ordinal(string)"/>.</summary>
+        public int Ordinal<TColumn>(TColumn column) where TColumn : struct, Enum
+        {
+            return Ordinal(column.ToString());
+        }
+
+        /// <summary>The ordinal of a column of a table declared by a column enum; see <see cref="OptionalOrdinal(string)"/>.</summary>
+        public int OptionalOrdinal<TColumn>(TColumn column) where TColumn : struct, Enum
+        {
+            return OptionalOrdinal(column.ToString());
+        }
+
         public bool Read()
         {
             return _reader.Read();
