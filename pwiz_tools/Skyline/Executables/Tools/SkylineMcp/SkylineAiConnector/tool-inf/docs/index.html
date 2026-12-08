@@ -16,8 +16,8 @@
         tutorials directly in your running Skyline instance.
     </p>
     <p>
-        Supported AI client applications include Claude Desktop, Claude Code, Codex (ChatGPT), Gemini CLI, Antigravity,
-        VS Code (Copilot), and Cursor.
+        Supported AI client applications include Claude (Claude Desktop and Claude Code), Codex (ChatGPT),
+        Gemini CLI, Antigravity, VS Code (Copilot), and Cursor.
     </p>
 
     <h1>Prerequisites</h1>
@@ -72,6 +72,11 @@
         Code session that is already open in a terminal does not see a new registration; start a new one.
     </p>
     <p>
+        If the <b>Claude</b> checkbox shows a filled box instead of a check mark, Skyline is registered with
+        some of the Claude apps but not all of them, as it can be after updating the AI Connector. Click the
+        checkbox to finish the registration.
+    </p>
+    <p>
         In this example, registering with <b>Claude</b> is shown. If Claude Desktop is running when you
         check the box, the connector offers to close it, since Claude Desktop must be restarted to pick up
         configuration changes and keeps running in the background after its window is closed.
@@ -105,18 +110,10 @@
 
     <h1>Verifying the Connection</h1>
     <p>
-        To verify the connection in Claude Desktop, open <b>Settings</b> from the menu in the lower-left
-        corner of the Claude Desktop window.
-    </p>
-    <p>
-        <img alt="Claude Desktop settings button" src="s-09.png" />
-    </p>
-    <p>
-        Navigate to <b>Developer</b> at the bottom of the settings panel. You should see
-        <b>skyline</b> listed as a local MCP server with status <b>running</b>.
-    </p>
-    <p>
-        <img alt="Developer settings with Skyline MCP running" src="s-10.png" />
+        The quickest check works the same way in every AI client: with Skyline running, start a new chat or
+        session and ask, for example, <i>"What version of Skyline are you connected to?"</i> The AI answers
+        with the version of your running Skyline. If it says it has no Skyline tools, see
+        <b>Troubleshooting</b> below.
     </p>
 
     <h1>Your First Interaction</h1>
@@ -161,14 +158,17 @@
             has been launched (or auto-connect is enabled). Restart the AI client after registering.</li>
         <li><b>"Skyline does not support AI connections"</b> &mdash; Update to Skyline-daily 26.1.1.083 or
             later. Older versions do not include the MCP server infrastructure.</li>
-        <li><b>Claude checkbox disabled</b> &mdash; Neither Claude Desktop nor Claude Code was found in its usual install
-            locations. Start Claude Desktop at least once, then reopen the AI Connector. If the checkbox is
-            still disabled, create the file <code>%APPDATA%\Claude\claude_desktop_config.json</code>
-            containing <code>{}</code> and reopen the AI Connector.</li>
-        <li><b>Claude Desktop chat does not list Skyline after registering</b> &mdash; Claude Desktop builds
-            since late 2026 keep <code>claude_desktop_config.json</code> in a folder of
-            <code>%LOCALAPPDATA%\Claude-Data</code>. Older versions of the AI Connector do not write it
-            there; update the AI Connector from the Tool Store.</li>
+        <li><b>Claude checkbox disabled</b> &mdash; Neither Claude Desktop nor Claude Code was found. Start
+            Claude Desktop, or run <code>claude</code>, at least once, then reopen the AI Connector.</li>
+        <li><b>Claude does not see Skyline after registering</b> &mdash; Claude Desktop keeps running in the
+            background after its window is closed, and does not read the registration until it has been
+            restarted. Uncheck and check <b>Claude</b> again and let the connector close Claude Desktop, then
+            start it again. In Claude Code, start a new session. If Claude was registered with an AI Connector
+            older than 26.1.2.341, update the AI Connector from the Tool Store: Claude Desktop has since moved
+            its configuration, and older versions do not write it where current Claude Desktop looks.</li>
+        <li><b>The AI says a tool needs a newer Skyline</b> &mdash; Every Skyline tool is offered whichever
+            Skyline is running, and some were added after Skyline-daily 26.1.1.083. Update Skyline, or, with
+            more than one Skyline running, ask the AI to switch to the newer one.</li>
         <li><b>Codex asks before every Skyline tool call</b> &mdash; This is the Codex default for MCP servers. To
             skip the prompts, add <code>default_tools_approval_mode = "approve"</code> under
             <code>[mcp_servers.skyline]</code> in the Codex <code>config.toml</code>.</li>
