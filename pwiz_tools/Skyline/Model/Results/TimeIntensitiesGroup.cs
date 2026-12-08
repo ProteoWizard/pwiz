@@ -297,13 +297,13 @@ namespace pwiz.Skyline.Model.Results
                 chromSources);
         }
 
-        public ArrayBackedImmutableList<float> GetInterpolatedTimes()
+        public ArrayImmutableList<float> GetInterpolatedTimes()
         {
             if (InterpolationParams == null)
             {
                 return TransitionTimeIntensities.First().Times;
             }
-            return ArrayBackedImmutableList<float>.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
+            return ArrayImmutableList<float>.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
         }
         
         public override void WriteToStream(Stream stream)
@@ -370,7 +370,7 @@ namespace pwiz.Skyline.Model.Results
             // Array-backed, as TimeIntensities stores its times, so that every chromatogram sharing a time
             // list shares this one copy
             var timeLists = chromatogramGroupData.TimeLists
-                .Select(timeList => ArrayBackedImmutableList<float>.ValueOf(timeList.Times)).ToArray();
+                .Select(timeList => ArrayImmutableList<float>.ValueOf(timeList.Times)).ToArray();
             var scanIdLists = chromatogramGroupData.ScanIdLists
                 .Select(scanIdList => ImmutableList.ValueOf(scanIdList.ScanIds)).ToArray();
             foreach (var chromatogram in chromatogramGroupData.Chromatograms)

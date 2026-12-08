@@ -73,7 +73,7 @@ namespace pwiz.Common.Collections
     /// </summary>
     public abstract class ImmutableList<T> : IReadOnlyList<T>, IList<T>
     {
-        public static readonly ImmutableList<T> EMPTY = new ArrayBackedImmutableList<T>(new T[0]);
+        public static readonly ImmutableList<T> EMPTY = new ArrayImmutableList<T>(new T[0]);
         public static ImmutableList<T> ValueOf(IEnumerable<T> values)
         {
             if (values == null)
@@ -98,7 +98,7 @@ namespace pwiz.Common.Collections
             {
                 return Singleton(elements[0]);
             }
-            return new ArrayBackedImmutableList<T>(arrayCopy ?? elements.ToArray());
+            return new ArrayImmutableList<T>(arrayCopy ?? elements.ToArray());
         }
 
         public static ImmutableList<T> ValueOf(int expectedCount, IEnumerable<T> values)
@@ -126,7 +126,7 @@ namespace pwiz.Common.Collections
             {
                 return Singleton(array[0]);
             }
-            return new ArrayBackedImmutableList<T>(array);
+            return new ArrayImmutableList<T>(array);
         }
 
         public static ImmutableList<T> Singleton(T value)
@@ -325,28 +325,28 @@ namespace pwiz.Common.Collections
     /// Declaring a list as this type, rather than as <see cref="ImmutableList{T}"/>, guarantees at compile
     /// time that <see cref="AsSpan"/> is a view of the array and never a copy.
     /// </summary>
-    public sealed class ArrayBackedImmutableList<T> : ImmutableList<T>
+    public sealed class ArrayImmutableList<T> : ImmutableList<T>
     {
         /// <summary>
-        /// Returns the values as an <see cref="ArrayBackedImmutableList{T}"/>, without copying if they already are
+        /// Returns the values as an <see cref="ArrayImmutableList{T}"/>, without copying if they already are
         /// one, or null if <paramref name="values"/> is null. No values gives the shared empty list.
         /// </summary>
-        public new static ArrayBackedImmutableList<T> ValueOf(IEnumerable<T> values)
+        public new static ArrayImmutableList<T> ValueOf(IEnumerable<T> values)
         {
             if (values == null)
             {
                 return null;
             }
-            if (values is ArrayBackedImmutableList<T> arrayList)
+            if (values is ArrayImmutableList<T> arrayList)
             {
                 return arrayList;
             }
             var array = values.ToArray();
             if (array.Length == 0)
             {
-                return (ArrayBackedImmutableList<T>) EMPTY;
+                return (ArrayImmutableList<T>) EMPTY;
             }
-            return new ArrayBackedImmutableList<T>(array);
+            return new ArrayImmutableList<T>(array);
         }
 
         private readonly T[] _items;
@@ -354,7 +354,7 @@ namespace pwiz.Common.Collections
         /// <summary>
         /// Takes ownership of the array, which must not be changed afterward
         /// </summary>
-        internal ArrayBackedImmutableList(T[] items)
+        internal ArrayImmutableList(T[] items)
         {
             _items = items;
         }
@@ -405,7 +405,7 @@ namespace pwiz.Common.Collections
             }
             var newArray = (T[])_items.Clone();
             newArray[index] = value;
-            return new ArrayBackedImmutableList<T>(newArray);
+            return new ArrayImmutableList<T>(newArray);
         }
     }
 

@@ -334,8 +334,8 @@ namespace pwiz.Skyline.Model.Results.Scoring
         /// Each chromatogram's intensities in sorted order, shared by all of its candidate peaks, and
         /// released along with the intensities
         /// </summary>
-        private static readonly ConditionalWeakTable<ArrayBackedImmutableList<float>, float[]> _sortedIntensities =
-            new ConditionalWeakTable<ArrayBackedImmutableList<float>, float[]>();
+        private static readonly ConditionalWeakTable<ArrayImmutableList<float>, float[]> _sortedIntensities =
+            new ConditionalWeakTable<ArrayImmutableList<float>, float[]>();
 
         protected AbstractNextGenSignalNoiseCalc(string headerName) : base(headerName) { }
 
@@ -409,9 +409,9 @@ namespace pwiz.Skyline.Model.Results.Scoring
         public static double GetNoiseMedian(IList<float> intensityValues, int peakStart, int peakEnd,
             int noiseStart, int noiseEnd)
         {
-            // An ArrayBackedImmutableList, as chromatogram intensities are, gives a span without copying
+            // An ArrayImmutableList, as chromatogram intensities are, gives a span without copying
             // and a key for the shared sort. Any other list takes the general path below.
-            var intensityList = intensityValues as ArrayBackedImmutableList<float>;
+            var intensityList = intensityValues as ArrayImmutableList<float>;
             int beforeCount = Math.Max(peakStart - noiseStart, 0);
             int afterCount = Math.Max(noiseEnd - peakEnd, 0);
             int noiseCount = beforeCount + afterCount;
@@ -466,7 +466,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             if (destination.Length == 0)
                 return;
-            if (intensityValues is ArrayBackedImmutableList<float> intensityList)
+            if (intensityValues is ArrayImmutableList<float> intensityList)
                 intensityList.AsSpan().Slice(start, destination.Length).CopyTo(destination);
             else if (intensityValues is float[] intensityArray)
                 intensityArray.AsSpan(start, destination.Length).CopyTo(destination);
@@ -477,7 +477,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
             }
         }
 
-        private static float[] SortIntensities(ArrayBackedImmutableList<float> intensities)
+        private static float[] SortIntensities(ArrayImmutableList<float> intensities)
         {
             var sorted = intensities.ToArray();
             Array.Sort(sorted);

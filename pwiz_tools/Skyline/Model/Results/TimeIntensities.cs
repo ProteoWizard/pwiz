@@ -36,8 +36,8 @@ namespace pwiz.Skyline.Model.Results
         
         public TimeIntensities(IEnumerable<float> times, IEnumerable<float> intensities, IEnumerable<float> massErrors, IEnumerable<int> scanIds)
         {
-            Times = ArrayBackedImmutableList<float>.ValueOf(times);
-            Intensities = ArrayBackedImmutableList<float>.ValueOf(intensities);
+            Times = ArrayImmutableList<float>.ValueOf(times);
+            Intensities = ArrayImmutableList<float>.ValueOf(intensities);
             MassErrors = ImmutableList<float>.ValueOf(massErrors);
             ScanIds = ImmutableList<int>.ValueOf(scanIds);
         }
@@ -45,8 +45,8 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>
         /// Stored as arrays, so that peak picking and scoring can read them as spans without copying
         /// </summary>
-        public ArrayBackedImmutableList<float> Times { get; private set; }
-        public ArrayBackedImmutableList<float> Intensities { get; private set; }
+        public ArrayImmutableList<float> Times { get; private set; }
+        public ArrayImmutableList<float> Intensities { get; private set; }
         public ImmutableList<float> MassErrors { get; private set; }
         public ImmutableList<int> ScanIds { get; private set; }
         public int NumPoints { get { return Times.Count; } }
@@ -63,7 +63,7 @@ namespace pwiz.Skyline.Model.Results
 
         public TimeIntensities ChangeIntensities(IEnumerable<float> intensities)
         {
-            return ChangeProp(ImClone(this), im => im.Intensities = ArrayBackedImmutableList<float>.ValueOf(intensities));
+            return ChangeProp(ImClone(this), im => im.Intensities = ArrayImmutableList<float>.ValueOf(intensities));
         }
 
         public TimeIntensities Interpolate(IList<float> timesNew, bool inferZeros)

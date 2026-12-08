@@ -263,9 +263,9 @@ namespace pwiz.SkylineTest
             }
 
             // The array-backed list gives its items as a span of its own array, without copying
-            var arrayList = ArrayBackedImmutableList<T>.ValueOf(enumerable);
+            var arrayList = ArrayImmutableList<T>.ValueOf(enumerable);
             CollectionAssert.AreEqual(enumerable.ToList(), arrayList.AsSpan().ToArray());
-            Assert.AreSame(arrayList, ArrayBackedImmutableList<T>.ValueOf(arrayList));
+            Assert.AreSame(arrayList, ArrayImmutableList<T>.ValueOf(arrayList));
             if (count == 0)
             {
                 Assert.AreSame(ImmutableList<T>.EMPTY, arrayList);

@@ -27,12 +27,12 @@ namespace pwiz.Skyline.Model.Results
     {
         public MedianPeakShape(IEnumerable<float> times, IEnumerable<float> intensities)
         {
-            Times = ArrayBackedImmutableList<float>.ValueOf(times);
-            Intensities = ArrayBackedImmutableList<float>.ValueOf(intensities);
+            Times = ArrayImmutableList<float>.ValueOf(times);
+            Intensities = ArrayImmutableList<float>.ValueOf(intensities);
         }
 
-        public ArrayBackedImmutableList<float> Times { get; }
-        public ArrayBackedImmutableList<float> Intensities { get; }
+        public ArrayImmutableList<float> Times { get; }
+        public ArrayImmutableList<float> Intensities { get; }
 
         public static MedianPeakShape GetMedianPeakShape(float startTime, float endTime,
             IEnumerable<TimeIntensities> chromatograms)
