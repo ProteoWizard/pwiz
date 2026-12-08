@@ -1157,10 +1157,12 @@ public static class SkylineTools
     [McpServerTool(Name = "skyline_list_installed"),
      Description("Enumerate Skyline releases installed on this machine. Returns one tab-separated row per install with columns " +
         "Release\tVersion\tScope\tGuiPath\tCliPath\tRunnerPath. " +
-        "Scope is 'system_admin' for installs under %ProgramFiles% or 'user_clickonce' for per-user ClickOnce installs (both may coexist for the same release). " +
-        "GuiPath launches the Skyline UI: directly for admin installs, or via shell-execute of the .appref-ms shortcut for ClickOnce. " +
+        "Version is the installed version, e.g. 26.1.2.342-f6f747602e; compare versions to tell which install is newer. " +
+        "Scope is 'system_admin' for installs for everyone under %ProgramFiles%, 'user_installer' for an installer's install for this user only " +
+        "(by default under %LOCALAPPDATA%\\Programs), or 'user_clickonce' for per-user ClickOnce installs (several may coexist for the same release). " +
+        "GuiPath launches the Skyline UI: directly for installer installs, or via shell-execute of the .appref-ms shortcut for ClickOnce. " +
         "For batch/CLI use from a shell or Python script, every install exposes exactly one of CliPath or RunnerPath:\n\n" +
-        "  - CliPath (admin installs only) is SkylineCmd.exe next to Skyline.exe. SkylineCmd.exe uses its OWN user.config separate from the GUI, " +
+        "  - CliPath (installer installs: system_admin and user_installer) is SkylineCmd.exe next to Skyline.exe. SkylineCmd.exe uses its OWN user.config separate from the GUI, " +
         "so custom reports / default-settings presets created in the GUI are not visible by default. To make them visible, run the relevant commands once " +
         "with --save-settings appended (e.g. '--report-add=my.skyr --save-settings'), which persists the in-memory Settings.Default at the end of the run. " +
         "(SkylineCmd --ui opens a GUI for manual configuration as a human escape hatch.)\n" +
@@ -1175,8 +1177,8 @@ public static class SkylineTools
         if (installs.Count == 0)
         {
             return "No Skyline release detected. " +
-                   "Install Skyline from https://skyline.ms or check that the install location is one of " +
-                   "%ProgramFiles%\\Skyline[-daily] or the per-user ClickOnce location under Start Menu Programs.";
+                   "Install Skyline from https://skyline.ms. Looked for installs registered in Programs and Features, " +
+                   "%ProgramFiles%\\Skyline[-daily], and the per-user ClickOnce location under Start Menu Programs.";
         }
 
         var sb = new StringBuilder();
