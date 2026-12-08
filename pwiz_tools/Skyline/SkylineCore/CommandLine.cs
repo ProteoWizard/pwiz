@@ -4688,7 +4688,12 @@ namespace pwiz.Skyline
             return true;
         }
 
-        public void SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
+        /// <summary>
+        /// Saves <paramref name="doc"/> to <paramref name="outFile"/> and returns the document saved: on a
+        /// "Save As", one whose document-specific spectral library is renamed for the new file, as the
+        /// library files are copied to that name.
+        /// </summary>
+        public SrmDocument SaveDocument(SrmDocument doc, string outFile, TextWriter outText)
         {
             // Make sure the containing directory is created
             string dirPath = Path.GetDirectoryName(outFile);
@@ -4699,14 +4704,21 @@ namespace pwiz.Skyline
             using (var saver = new FileSaver(outFile))
             {
                 saver.CheckException();
-                doc.SerializeToFile(saver.SafeName, outFile, SkylineVersion.CURRENT, progressMonitor);
-                // If the user has chosen "Save As", and the document has a
-                // document specific spectral library, copy this library to 
-                // the new name.
+                // If the user has chosen "Save As", and the document has a document specific
+                // spectral library, copy this library to the new name and save the document
+                // referring to it by that name, as Skyline's Save As does. The copied library
+                // is committed only once the document is written; otherwise it is deleted.
+                RenamedDocumentLibrary renamedLibrary = null;
                 if (_skylineFile != null && !Equals(_skylineFile, outFile))
-                    SaveDocumentLibraryAs(outFile);
-
-                saver.Commit();
+                    renamedLibrary = RenamedDocumentLibrary.CopyForSaveAs(doc, outFile);
+                using (renamedLibrary)
+                {
+                    if (renamedLibrary != null)
+                        doc = renamedLibrary.Document;
+                    doc.SerializeToFile(saver.SafeName, outFile, SkylineVersion.CURRENT, progressMonitor);
+                    renamedLibrary?.Commit();
+                    saver.Commit();
+                }
 
                 var settings = doc.Settings;
                 if (settings.HasResults)
@@ -4726,42 +4738,7 @@ namespace pwiz.Skyline
                     FileEx.SafeDelete(cachePath, true);
                 }
             }
-        }
-
-        private void SaveDocumentLibraryAs(string outFile)
-        {
-            string oldDocLibFile = BiblioSpecLiteSpec.GetLibraryFileName(_skylineFile);
-            string oldRedundantDocLibFile = BiblioSpecLiteSpec.GetRedundantName(oldDocLibFile);
-            // If the document has a document-specific library, and the files for it
-            // exist on disk
-            var document = Document;
-            if (document.Settings.PeptideSettings.Libraries.HasDocumentLibrary
-                && File.Exists(oldDocLibFile))
-            {
-                string newDocLibFile = BiblioSpecLiteSpec.GetLibraryFileName(outFile);
-                using (var saverLib = new FileSaver(newDocLibFile))
-                {
-                    FileSaver saverRedundant = null;
-                    if (File.Exists(oldRedundantDocLibFile))
-                    {
-                        string newRedundantDocLibFile = BiblioSpecLiteSpec.GetRedundantName(outFile);
-                        saverRedundant = new FileSaver(newRedundantDocLibFile);
-                    }
-                    using (saverRedundant)
-                    {
-                        saverLib.CopyFile(oldDocLibFile);
-                        if (saverRedundant != null)
-                        {
-                            saverRedundant.CopyFile(oldRedundantDocLibFile);
-                        }
-                        saverLib.Commit();
-                        if (saverRedundant != null)
-                        {
-                            saverRedundant.Commit();
-                        }
-                    }
-                }
-            }
+            return doc;
         }
 
         /// <summary>

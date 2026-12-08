@@ -56,7 +56,7 @@ namespace TestRunnerLib
         /// </summary>
         public static readonly string[] DEFAULT_PROJECTS =
         {
-            "Skyline", "CommonTest", "Test", "TestUI", "TestData", "TestFunctional", "TestConnected",
+            "Skyline", "CommonTest", "Test", "TestUI", "TestData", "TestFunctional", "TestPortable", "TestConnected",
             "TestRunner", "TestTutorial", "TestPerf"
         };
 

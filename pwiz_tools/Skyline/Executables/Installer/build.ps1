@@ -175,7 +175,7 @@ $binFiles = Get-ChildItem $SkylineBinDir -Recurse -File
 $testAssemblies = @('AutoQCTest', 'CommonTest', 'ExampleArgCollector', 'SharedBatchTest',
     'SkylineBatchTest', 'SkylineNightly', 'SkylineNightlyShim', 'SkylineTester', 'Test',
     'TestArgCollector', 'TestCommandLineInteractiveTool', 'TestConnected', 'TestData',
-    'TestFunctional', 'TestHarness', 'TestInteractiveTool', 'TestPerf', 'TestRunner',
+    'TestFunctional', 'TestHarness', 'TestInteractiveTool', 'TestPerf', 'TestPortable', 'TestRunner',
     'TestRunnerLib', 'TestTutorial', 'TestUtil')
 $testPatterns = @('Microsoft.VisualStudio.TestPlatform.*', 'Microsoft.TestPlatform.*',
     'Microsoft.Testing.*', 'Microsoft.VisualStudio.CodeCoverage.*', 'testhost*')

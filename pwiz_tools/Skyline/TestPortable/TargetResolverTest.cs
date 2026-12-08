@@ -30,7 +30,7 @@ namespace pwiz.SkylineTestPortable
         [TestMethod]
         public void TestTargetResolver()
         {
-            TestFilesZip = @"TestFunctional\TargetResolverTest.zip";
+            TestFilesZip = @"TestPortable\TargetResolverTest.zip";
             RunSkylineAppTest();
         }
 

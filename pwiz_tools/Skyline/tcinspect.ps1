@@ -85,6 +85,7 @@ param(
         'TestData\TestData.csproj'
         'TestFunctional\TestFunctional.csproj'
         'TestConnected\TestConnected.csproj'
+        'TestPortable\TestPortable.csproj'
         'TestTutorial\TestTutorial.csproj'
         'TestPerf\TestPerf.csproj'
         'TestRunner\TestRunner.csproj'

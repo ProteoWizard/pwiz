@@ -48,6 +48,7 @@
     <SkylineBuildProject Include="TestData\TestData.csproj" />
     <SkylineBuildProject Include="TestFunctional\TestFunctional.csproj" />
     <SkylineBuildProject Include="TestConnected\TestConnected.csproj" />
+    <SkylineBuildProject Include="TestPortable\TestPortable.csproj" />
     <SkylineBuildProject Include="TestTutorial\TestTutorial.csproj" />
     <SkylineBuildProject Include="TestPerf\TestPerf.csproj" />
     <SkylineBuildProject Include="TestRunner\TestRunner.csproj" />
