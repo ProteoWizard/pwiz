@@ -26,6 +26,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Forms;
 
 namespace SkylineAiConnector
 {
@@ -68,15 +69,21 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// True if the server is registered with every Claude app that is installed, so that
-        /// registering again completes a partial registration.
+        /// How much of Claude the server is registered with: every Claude app that is installed
+        /// (Checked), none (Unchecked), or some of them (Indeterminate). Someone who registered
+        /// with an earlier connector is in the last state when its Claude Desktop entry is in a
+        /// folder current builds do not read.
         /// </summary>
-        public static bool IsRegisteredInClaude()
+        public static CheckState GetClaudeRegistration()
         {
-            bool desktop = IsClaudeDesktopInstalled(), code = IsClaudeCodeInstalled();
-            return (desktop || code) &&
-                   (!desktop || IsRegisteredInClaudeDesktop()) &&
-                   (!code || IsRegisteredInClaudeCode());
+            var registered = new List<bool>();
+            if (IsClaudeDesktopInstalled())
+                registered.Add(IsRegisteredInClaudeDesktop());
+            if (IsClaudeCodeInstalled())
+                registered.Add(IsRegisteredInClaudeCode());
+            if (!registered.Contains(true))
+                return CheckState.Unchecked;
+            return registered.Contains(false) ? CheckState.Indeterminate : CheckState.Checked;
         }
 
         public static void AddToClaude()
