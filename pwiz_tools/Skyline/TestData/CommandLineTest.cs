@@ -43,6 +43,7 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
@@ -168,6 +169,47 @@ namespace pwiz.SkylineTestData
             AssertEx.FileExists(outFilesDir.GetTestPath("BSA_Protea_label_free_20100323_meth3_multi.sky"));
             // Let base class handle cleanup
             TestFilesDirs = new[] { testFilesDir, outFilesDir };
+        }
+
+        /// <summary>
+        /// Saving to a new name with --out copies the document library to that name, and the saved
+        /// document must refer to the library by the new name on each precursor's spectrum header info,
+        /// as Skyline's Save As does. A stale name there forces a slow settings update every time the
+        /// new document is opened.
+        /// </summary>
+        [TestMethod]
+        public void ConsoleSaveAsDocumentLibraryTest()
+        {
+            TestFilesDir = new TestFilesDir(TestContext, @"TestFunctional\ManageLibraryRunsTest.zip");
+            string docPath = TestFilesDir.GetTestPath("ManageLibraryRunsTest.sky");
+            const string oldName = "ManageLibraryRunsTest";
+            AssertDocumentLibraryName(ResultsUtil.DeserializeDocument(docPath), oldName);
+
+            const string newName = "Renamed";
+            string outPath = TestFilesDir.GetTestPath(newName + SrmDocument.EXT);
+            RunCommand("--in=" + docPath, "--out=" + outPath);
+
+            AssertEx.FileExists(BiblioSpecLiteSpec.GetLibraryFileName(outPath));
+            AssertDocumentLibraryName(ResultsUtil.DeserializeDocument(outPath), newName);
+
+            // The original document and its library are left as they were.
+            AssertDocumentLibraryName(ResultsUtil.DeserializeDocument(docPath), oldName);
+            AssertEx.FileExists(BiblioSpecLiteSpec.GetLibraryFileName(docPath));
+        }
+
+        /// <summary>
+        /// Asserts that the document has a document library, and that every precursor with library
+        /// information, of which there must be at least one, refers to it by <paramref name="expectedName"/>.
+        /// </summary>
+        private static void AssertDocumentLibraryName(SrmDocument document, string expectedName)
+        {
+            AssertEx.IsTrue(document.Settings.PeptideSettings.Libraries.HasDocumentLibrary);
+            var libInfoNames = document.MoleculeTransitionGroups
+                .Where(nodeGroup => nodeGroup.LibInfo != null)
+                .Select(nodeGroup => nodeGroup.LibInfo.LibraryName).ToList();
+            AssertEx.AreNotEqual(0, libInfoNames.Count, @"No precursor has library information");
+            foreach (var libInfoName in libInfoNames)
+                AssertEx.AreEqual(expectedName, libInfoName);
         }
 
         [TestMethod]
