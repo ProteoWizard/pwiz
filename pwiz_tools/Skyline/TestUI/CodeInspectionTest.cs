@@ -1197,6 +1197,11 @@ namespace pwiz.SkylineTest
             return forms;
         }
 
+        /// <summary>
+        /// Returns the pwiz_tools\Skyline folder this test was built from, or null when that
+        /// source is not on disk (an install with no code in it). A source build whose folder
+        /// cannot be found fails rather than silently inspecting nothing.
+        /// </summary>
         private string GetCodeBaseRoot(out string thisFile)
         {
             thisFile = new StackTrace(true).GetFrame(0).GetFileName();
@@ -1204,8 +1209,19 @@ namespace pwiz.SkylineTest
             {
                 AssertEx.Fail("Could not get Skyline directory name for code inspection");
             }
-            // ReSharper disable once PossibleNullReferenceException
-            return thisFile.Replace("\\Test\\CodeInspectionTest.cs", string.Empty);
+            if (!File.Exists(thisFile))
+            {
+                return null;
+            }
+            for (var dir = Path.GetDirectoryName(thisFile); dir != null; dir = Path.GetDirectoryName(dir))
+            {
+                if (File.Exists(Path.Combine(dir, "Skyline.csproj")))
+                {
+                    return dir;
+                }
+            }
+            AssertEx.Fail("Could not find the folder containing Skyline.csproj above " + thisFile);
+            return null;
         }
 
         private void PerformInspections()
@@ -1246,9 +1262,9 @@ namespace pwiz.SkylineTest
             }
 
             var root = GetCodeBaseRoot(out var thisFile);
-            if (!Directory.Exists(root))
+            if (root == null)
             {
-                return; // Don't fail, this might be an install with no code in it
+                return; // Don't fail, this is an install with no code in it
             }
 
             var results = CheckFormsWithoutTestRunnerLookups();
@@ -1573,7 +1589,7 @@ namespace pwiz.SkylineTest
                 // PInvoke API and associated check are allowed to use [DllImport]
                 @"SystemUtil\PInvoke",
                 @"TestRunnerLib\PInvoke",
-                @"Test\CodeInspectionTest.cs",
+                @"TestUI\CodeInspectionTest.cs",
                 @"Test\PlatformNeutralPInvokeTest.cs",
                 
                 // Classes allowed limited use of the [DllImport] attribute outside the PInvoke API.
