@@ -34,7 +34,17 @@ internal sealed class TextTree : UserControl, ITextValueControl
     public TextTree()
     {
         _tree.ItemTemplate = new FuncTreeDataTemplate<TextTreeNode>((node, _) => new TextBlock { Text = node.Text }, node => node.Children);
-        _tree.SelectionChanged += (_, _) => SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
+        _tree.SelectionChanged += (_, e) =>
+        {
+            // As a WinForms TreeView whose BeforeSelect cancels the selection, a node that cannot be selected
+            // leaves the one selected before
+            if (SelectedNode is { } node && CanSelect != null && !CanSelect(node))
+            {
+                _tree.SelectedItem = e.RemovedItems.OfType<TextTreeNode>().FirstOrDefault();
+                return;
+            }
+            SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
+        };
         _tree.ContainerPrepared += (_, e) =>
         {
             if (e.Container is TreeViewItem item)
@@ -60,6 +70,9 @@ internal sealed class TextTree : UserControl, ITextValueControl
     }
 
     public event EventHandler? SelectedNodeChanged;
+
+    /// <summary>Which nodes the user can select, or null for every node.</summary>
+    public Func<TextTreeNode, bool>? CanSelect { get; set; }
 
     string ITextValueControl.ControlType => @"TreeView";
 

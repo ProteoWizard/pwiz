@@ -140,14 +140,15 @@ internal sealed class OpenForms
     public FormInfo DescribeWindow(Window window)
     {
         bool isMainWindow = ReferenceEquals(window, _mainWindow);
-        string type = isMainWindow ? MAIN_WINDOW_TYPE : window.GetType().Name;
+        var formType = window as IFormType;
+        string type = isMainWindow ? MAIN_WINDOW_TYPE : formType?.FormType ?? window.GetType().Name;
         string title = string.IsNullOrEmpty(window.Title) ? type : window.Title;
         string? message = isMainWindow ? null : FormControls.WindowText(window);
         if (message != null && message.Length > MAX_MESSAGE_LENGTH)
             message = message.Substring(0, MAX_MESSAGE_LENGTH) + @"...";
         return new FormInfo
         {
-            Type = type, Title = title, Id = type + @":" + title, DockState = DIALOG,
+            Type = type, SubType = formType?.FormSubType, Title = title, Id = type + @":" + title, DockState = DIALOG,
             DetailedMessage = string.IsNullOrEmpty(message) ? null : message,
         };
     }

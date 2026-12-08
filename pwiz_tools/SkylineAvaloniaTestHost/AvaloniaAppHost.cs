@@ -56,6 +56,8 @@ public class AvaloniaAppHost : ISkylineAppHost
         test.UnzipTestFiles();
         var app = Dispatcher.UIThread.Invoke(AvaloniaSkylineApp.ShowMainWindow);
         app.UiThreadTimeoutMillis = UI_THREAD_TIMEOUT_MILLIS;
+        // A test drives file dialogs as it drives the WinForms Skyline's native ones, headless too
+        app.InAppFileDialogs = true;
         try
         {
             doTest(app);

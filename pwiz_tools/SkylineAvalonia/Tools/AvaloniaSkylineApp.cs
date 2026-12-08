@@ -59,6 +59,16 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
         set => _windows.UiThreadTimeoutMillis = value;
     }
 
+    /// <summary>
+    /// True to ask for files in a window of Skyline's own, which a caller drives as the WinForms Skyline's
+    /// native file dialogs, rather than in the operating system's picker.
+    /// </summary>
+    public bool InAppFileDialogs
+    {
+        get => OnUiThread(() => _mainWindow.FileDialogs.InApp);
+        set => OnUiThread(() => _mainWindow.FileDialogs.InApp = value);
+    }
+
     /// <summary>Closes the main window without offering to save changes.</summary>
     // Not through OnUiThread, which gives up when the window closes, as this closes it
     public void Close() => Dispatcher.UIThread.Invoke(_mainWindow.CloseDiscardingChanges);

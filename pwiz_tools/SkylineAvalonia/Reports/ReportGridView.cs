@@ -207,6 +207,16 @@ internal class ReportGridView : UserControl
     /// </summary>
     public Window? DefaultOwner { get; set; }
 
+    /// <summary>
+    /// False for a grid that shows only the report it was given, as a preview of a report does, without the
+    /// Reports drop-down.
+    /// </summary>
+    public bool ShowReportsMenu
+    {
+        get => _reportsButton.IsVisible;
+        set => _reportsButton.IsVisible = value;
+    }
+
     /// <summary>The window the grid's dialogs belong to: the one showing it, else <see cref="DefaultOwner"/>.</summary>
     protected Window? OwnerWindow => TopLevel.GetTopLevel(this) as Window ?? DefaultOwner;
 
@@ -312,6 +322,22 @@ internal class ReportGridView : UserControl
             delete.Click += (_, _) => DeleteReport();
             menu.Items.Add(delete);
         }
+        if (DataSchema is SkylineDataSchema && DefaultOwner is MainWindow)
+        {
+            var manage = new MenuItem { Header = "Manage Reports..." };
+            manage.Click += (_, _) => ManageReports();
+            menu.Items.Add(manage);
+        }
+    }
+
+    /// <summary>As NavBar.ManageViews: the user's saved reports, offered again once the dialog closes.</summary>
+    private void ManageReports()
+    {
+        if (DataSchema is not SkylineDataSchema dataSchema || DefaultOwner is not MainWindow mainWindow || OwnerWindow is not { } owner)
+            return;
+        string? reportName = _current?.Name;
+        new ManageViewsForm(new SkylineViewContext(dataSchema), mainWindow.FileDialogs).ShowDialog(owner).ContinueWith(
+            _ => ReportsChanged(_current?.Name ?? reportName), TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>
@@ -353,14 +379,9 @@ internal class ReportGridView : UserControl
         ReportsChanged(null);
     }
 
-    /// <summary>
-    /// Saves the user's reports in Skyline's settings. Unlike Skyline, the open document's own copy of
-    /// its reports is not changed, since this version of Skyline does not save documents.
-    /// </summary>
     private static void SaveReports(ViewSpecList list)
     {
-        Settings.Default.PersistedViews.SetViewSpecList(PersistedViews.MainGroup.Id, list);
-        Settings.Default.Save();
+        SkylineViewContext.SaveViewSpecList(PersistedViews.MainGroup.Id, list);
     }
 
     // ===== The Group/Total button, as NavBar.UpdateGroupTotalDropdown and PivotEditor.ShowPivotEditor =====

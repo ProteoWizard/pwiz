@@ -20,7 +20,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Platform.Storage;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
@@ -30,6 +29,8 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Reports.Editor;
+using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.Reports;
 
@@ -44,6 +45,10 @@ internal sealed class ExportLiveReportDlg : Window
     private readonly MainWindow _mainWindow;
     private readonly TextTree _reports = new() { Height = 220, MinWidth = 300 };
     private readonly ComboBox _language = new() { MinWidth = 200 };
+    private readonly Button _export = new() { Content = "Export", IsDefault = true, MinWidth = 80 };
+    private readonly Button _preview = new() { Content = "Preview...", MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly SkylineViewContext _viewContext;
+    private readonly PersistedViews _persistedViews;
 
     public ExportLiveReportDlg(MainWindow mainWindow)
     {
@@ -54,39 +59,91 @@ internal sealed class ExportLiveReportDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        // As the WinForms dialog's tree: the reports of each group under the group
-        var groups = new List<TextTreeNode>();
-        foreach (var group in new[] { PersistedViews.MainGroup, PersistedViews.ExternalToolsGroup })
-        {
-            var groupNode = new TextTreeNode(group.Label, group);
-            var saved = Settings.Default.PersistedViews.GetViewSpecList(group.Id) ?? ViewSpecList.EMPTY;
-            foreach (var viewSpec in saved.ViewSpecs)
-                _ = new TextTreeNode(viewSpec.Name, group.Id.ViewName(viewSpec.Name), groupNode);
-            groups.Add(groupNode);
-        }
-        _reports.Roots = groups;
+        _viewContext = new SkylineViewContext(new WindowDataSchema(mainWindow.Document!, mainWindow.DocumentWindow)) { EnablePreview = true };
+        // As the WinForms dialog's tree, whose groups cannot be selected
+        _reports.CanSelect = node => node.Tag is ViewName;
+        _reports.SelectedNodeChanged += (_, _) => UpdateButtons();
         _language.Items.Add(CultureInfo.CurrentUICulture.DisplayName);
         _language.Items.Add(INVARIANT);
         _language.SelectedIndex = 0;
 
-        var export = new Button { Content = "Export", IsDefault = true, MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Stretch };
-        export.Click += (_, _) => ChooseFileAndExport();
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _export.Click += (_, _) => ChooseFileAndExport();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
+        _preview.Click += (_, _) => ShowPreview();
+        var editList = new Button { Content = "Edit list...", MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Stretch };
+        editList.Click += (_, _) => EditList();
 
         var left = new StackPanel { Spacing = 4 };
         left.Children.Add(new TextBlock { Text = "Report:" });
         left.Children.Add(_reports);
         left.Children.Add(new TextBlock { Text = "Language:", Margin = new Thickness(0, 6, 0, 0) });
         left.Children.Add(_language);
-        var buttons = new StackPanel { Spacing = 4, Margin = new Thickness(10, 0, 0, 0) };
-        buttons.Children.Add(export);
-        buttons.Children.Add(cancel);
+        var side = new StackPanel { Spacing = 4, Margin = new Thickness(10, 22, 0, 0) };
+        side.Children.Add(_preview);
+        side.Children.Add(editList);
+        var bottom = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        bottom.Children.Add(_export);
+        bottom.Children.Add(cancel);
         var panel = new DockPanel { Margin = new Thickness(10) };
-        DockPanel.SetDock(buttons, PanelDock.Right);
-        panel.Children.Add(buttons);
+        DockPanel.SetDock(bottom, PanelDock.Bottom);
+        DockPanel.SetDock(side, PanelDock.Right);
+        panel.Children.Add(bottom);
+        panel.Children.Add(side);
         panel.Children.Add(left);
         Content = panel;
+
+        // The tree shows the reports as they are saved, however they change
+        _persistedViews = Settings.Default.PersistedViews;
+        _persistedViews.Changed += Repopulate;
+        Closed += (_, _) => _persistedViews.Changed -= Repopulate;
+        Repopulate();
+    }
+
+    /// <summary>As ExportLiveReportDlg.Repopulate: the reports this document can show, under their groups, none selected.</summary>
+    private void Repopulate()
+    {
+        var groups = new List<TextTreeNode>();
+        foreach (var group in SkylineViewContext.ViewGroups)
+        {
+            var groupNode = new TextTreeNode(group.Label, group);
+            foreach (var viewSpec in _viewContext.GetViewSpecList(group.Id).ViewSpecs)
+            {
+                if (_viewContext.TryGetRowSource(viewSpec, out _, out _))
+                    _ = new TextTreeNode(viewSpec.Name, group.Id.ViewName(viewSpec.Name), groupNode);
+            }
+            groups.Add(groupNode);
+        }
+        _reports.Roots = groups;
+        UpdateButtons();
+    }
+
+    private void UpdateButtons()
+    {
+        _export.IsEnabled = _preview.IsEnabled = ReportName != null;
+    }
+
+    /// <summary>As ExportLiveReportDlg.ShowPreview: the report's rows in a window beside the dialog.</summary>
+    private void ShowPreview()
+    {
+        if (ReportName is not { } reportName || SkylineViewContext.ViewGroups.FirstOrDefault(group => Equals(group.Id, reportName.GroupId)) is not { } group)
+            return;
+        if (_viewContext.GetViewSpecList(group.Id).GetView(reportName.Name) is not { } viewSpec ||
+            _viewContext.GetViewInfo(group, viewSpec) is not { } viewInfo)
+        {
+            return;
+        }
+        _viewContext.Preview(_mainWindow, viewInfo, false);
+    }
+
+    /// <summary>As ExportLiveReportDlg.EditList: Manage Reports, whose report editor offers Preview....</summary>
+    private void EditList()
+    {
+        _ = new ManageViewsForm(_viewContext, _mainWindow.FileDialogs).ShowDialog(this);
     }
 
     private ViewName? ReportName => _reports.SelectedNode?.Tag as ViewName?;
@@ -101,17 +158,14 @@ internal sealed class ExportLiveReportDlg : Window
             _ = MessageDialog.ShowAsync(this, "Choose a report to export.", MainWindow.AppName);
             return;
         }
-        var csv = new FilePickerFileType("CSV (Comma delimited)") { Patterns = new[] { "*" + TextUtil.EXT_CSV } };
-        var tsv = new FilePickerFileType("TSV (Tab delimited)") { Patterns = new[] { "*" + TextUtil.EXT_TSV } };
-        StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        _mainWindow.FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions
         {
-            Title = "Export Report",
-            SuggestedFileName = reportName.Value.Name + TextUtil.EXT_CSV,
-            DefaultExtension = TextUtil.EXT_CSV,
-            FileTypeChoices = new[] { csv, tsv },
+            DefaultExt = TextUtil.EXT_CSV,
+            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FILTER_CSV, TextUtil.FILTER_TSV, TextUtil.FILTER_PARQUET),
+            FileName = reportName.Value.Name,
         }).ContinueWith(task =>
         {
-            if (task.IsCompletedSuccessfully && task.Result?.TryGetLocalPath() is { } path)
+            if (task.IsCompletedSuccessfully && task.Result is { } path)
                 Export(reportName.Value, path);
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }

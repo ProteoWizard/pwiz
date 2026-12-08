@@ -64,6 +64,8 @@ internal sealed class ViewEditor : Window
     private readonly TextBox _source = new() { IsReadOnly = true, FontFamily = new FontFamily("Cascadia Mono,Consolas,DejaVu Sans Mono,Menlo,monospace"), FontSize = 11 };
     private readonly CheckBox _pivotReplicate = new() { Content = "Pivot Replicate Name" };
     private readonly CheckBox _pivotIsotopeLabel = new() { Content = "Pivot Isotope Label", IsThreeState = true };
+    private readonly Button _preview = new() { Content = "Preview...", IsVisible = false };
+    private Action<Window, ViewInfo>? _showPreview;
 
     /// <param name="viewInfo">The report to edit, on the row type its grid shows.</param>
     /// <param name="transformer">How the Document Grid shows replicate columns, or null.</param>
@@ -120,9 +122,14 @@ internal sealed class ViewEditor : Window
                 SetPivotIsotopeLabel(_pivotIsotopeLabel.IsChecked.Value);
         };
 
-        var nameRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 8, 8, 4) };
-        nameRow.Children.Add(new TextBlock { Text = "Report Name:", VerticalAlignment = VerticalAlignment.Center });
-        nameRow.Children.Add(_name);
+        var nameRow = new DockPanel { Margin = new Thickness(8, 8, 8, 4) };
+        _preview.Click += (_, _) => ShowPreview();
+        DockPanel.SetDock(_preview, PanelDock.Right);
+        nameRow.Children.Add(_preview);
+        var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        name.Children.Add(new TextBlock { Text = "Report Name:", VerticalAlignment = VerticalAlignment.Center });
+        name.Children.Add(_name);
+        nameRow.Children.Add(name);
 
         var toolbar = new WrapPanel { Margin = new Thickness(8, 0, 8, 4) };
         foreach (var control in new Control[] { _undo, _redo, find, _alphabeticalButton, _hiddenFields, documentation, _uiMode })
@@ -177,6 +184,27 @@ internal sealed class ViewEditor : Window
 
         ViewInfo = viewInfo;
         SetViewInfo(viewInfo);
+    }
+
+    /// <summary>
+    /// Shows the rows of the report as edited so far, over the editor, as DocumentGridViewContext.Preview; null
+    /// for an editor without Preview..., as when it is not opened from Export Report.
+    /// </summary>
+    public Action<Window, ViewInfo>? Preview
+    {
+        get => _showPreview;
+        set
+        {
+            _showPreview = value;
+            _preview.IsVisible = value != null;
+        }
+    }
+
+    /// <summary>As ViewEditor.ShowPreview: the report as edited so far, with the name typed.</summary>
+    private void ShowPreview()
+    {
+        var name = _name.Text?.Trim();
+        _showPreview?.Invoke(this, new ViewInfo(ViewInfo.ParentColumn, ViewInfo.GetViewSpec().SetName(string.IsNullOrEmpty(name) ? null : name)));
     }
 
     /// <summary>The report as edited so far, as it is saved.</summary>

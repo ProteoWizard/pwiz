@@ -25,7 +25,6 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Dock.Avalonia.Controls;
@@ -43,6 +42,7 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.Tools;
@@ -219,6 +219,9 @@ internal sealed class MainWindow : Window
 
     /// <summary>The open document with the selection and replicate, or null; safe to read on any thread.</summary>
     public LiveReportState? State => _state;
+
+    /// <summary>Asks for the files to open and save to. UI thread only.</summary>
+    public FileDialogs FileDialogs { get; set; } = new();
 
     /// <summary>The menu bar. UI thread only.</summary>
     public Menu MainMenu { get; }
@@ -509,14 +512,12 @@ internal sealed class MainWindow : Window
 
     private void InstallToolFromFile()
     {
-        StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
         {
-            Title = "Install Tool",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Skyline Tools") { Patterns = new[] { "*.zip" } } },
+            Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter("Zip Files", ToolDescription.EXT_INSTALL)),
         }).ContinueWith(task =>
         {
-            if (task.Result.Count == 0 || task.Result[0].TryGetLocalPath() is not { } path)
+            if (task.Result is not { } path)
                 return;
             try
             {
@@ -680,13 +681,12 @@ internal sealed class MainWindow : Window
     {
         if (!await ConfirmDiscardChangesAsync())
             return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var path = await FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
         {
-            Title = "Open",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Skyline Documents") { Patterns = new[] { "*.sky" } } },
+            DefaultExt = SrmDocument.EXT,
+            Filter = TextUtil.FileDialogFiltersAll(SrmDocument.FILTER_DOC),
         });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+        if (path != null)
             await OpenAsync(path);
     }
 
@@ -893,14 +893,13 @@ internal sealed class MainWindow : Window
     {
         if (Document == null)
             return false;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var path = await FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions
         {
-            Title = "Save As",
-            DefaultExtension = "sky",
-            SuggestedFileName = DocumentFilePath != null ? Path.GetFileName(DocumentFilePath) : "Untitled.sky",
-            FileTypeChoices = new[] { new FilePickerFileType("Skyline Documents") { Patterns = new[] { "*.sky" } } },
+            DefaultExt = SrmDocument.EXT,
+            Filter = TextUtil.FileDialogFiltersAll(SrmDocument.FILTER_DOC),
+            FileName = DocumentFilePath != null ? Path.GetFileName(DocumentFilePath) : null,
         });
-        if (file?.TryGetLocalPath() is not { } path)
+        if (path == null)
             return false;
         return await SaveToAsync(path);
     }
