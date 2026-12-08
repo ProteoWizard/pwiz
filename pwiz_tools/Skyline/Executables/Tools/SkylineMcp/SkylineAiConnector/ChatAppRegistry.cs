@@ -35,7 +35,7 @@ namespace SkylineAiConnector
     /// MCP server in each app's configuration.
     /// - Claude Desktop: direct JSON edit of claude_desktop_config.json
     /// - Claude Code (the CLI and the Code tab in Claude Desktop): user scope in ~/.claude.json,
-    ///   through the `claude` CLI when it is on PATH, else a direct JSON edit
+    ///   through the `claude` CLI when it is installed, else a direct JSON edit
     /// - Gemini CLI: direct JSON edit of ~/.gemini/settings.json
     /// - VS Code (Copilot): direct JSON edit of %APPDATA%/Code/User/mcp.json
     /// - Cursor: direct JSON edit of ~/.cursor/mcp.json
@@ -225,7 +225,7 @@ namespace SkylineAiConnector
         /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath) || IsOnPath(CLAUDE_CLI_EXE);
+            return File.Exists(ClaudeCodeConfigPath) || FindClaudeCli() != null;
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -235,22 +235,23 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Registers the server with user scope. Through the claude command when it is on PATH,
+        /// Registers the server with user scope. Through the claude command when it is installed,
         /// since Claude Code rewrites ~/.claude.json while it runs and the command changes the file
         /// the way Claude Code does; otherwise, as with only Claude Desktop installed, by adding the
         /// entry the command would write.
         /// </summary>
         public static void AddToClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            string claudeCli = FindClaudeCli();
+            if (claudeCli != null)
             {
                 // The command refuses to add a server that is already there ("already exists in
                 // user config"), as it is when only Claude Desktop's registration was missing.
                 if (IsRegisteredInClaudeCode())
-                    RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
+                    RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
                 // Quoted so a user profile path with a space stays one argument
-                RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
+                RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -258,9 +259,10 @@ namespace SkylineAiConnector
 
         public static void RemoveFromClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            string claudeCli = FindClaudeCli();
+            if (claudeCli != null)
             {
-                RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
+                RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 return;
             }
             RemoveFromJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, false);
@@ -703,26 +705,50 @@ namespace SkylineAiConnector
         // -- Helpers --
 
         /// <summary>
-        /// True if a file of this name is in a PATH folder, the way Process.Start finds "claude"
-        /// for RunClaudeCli.
+        /// The full path of the claude command, or null if it is not installed. This process's
+        /// PATH is the one Skyline was started with, and so the one of whatever started Skyline: it
+        /// lacks a Claude Code installed since then, as when Skyline was already running, or was
+        /// started by a browser or an installer that was. So the PATH now in the registry and the
+        /// folder Claude Code's installer uses are searched too.
         /// </summary>
-        private static bool IsOnPath(string fileName)
+        private static string FindClaudeCli()
         {
-            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            var folders = new List<string>();
+            foreach (string path in new[]
+                     {
+                         Environment.GetEnvironmentVariable("PATH"),
+                         Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
+                         Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine)
+                     })
             {
-                if (string.IsNullOrWhiteSpace(pathEntry))
-                    continue;
-                if (File.Exists(Path.Combine(pathEntry.Trim().Trim('"'), fileName)))
-                    return true;
+                folders.AddRange((path ?? string.Empty).Split(Path.PathSeparator));
             }
-            return false;
+            folders.Add(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
+            foreach (string folder in folders)
+            {
+                if (string.IsNullOrWhiteSpace(folder))
+                    continue;
+                try
+                {
+                    string exePath = Path.Combine(
+                        Environment.ExpandEnvironmentVariables(folder.Trim().Trim('"')), CLAUDE_CLI_EXE);
+                    if (File.Exists(exePath))
+                        return exePath;
+                }
+                catch (ArgumentException)
+                {
+                    // A PATH entry that is not a valid path
+                }
+            }
+            return null;
         }
 
-        private static void RunClaudeCli(string arguments)
+        private static void RunClaudeCli(string claudeCli, string arguments)
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = "claude",
+                FileName = claudeCli,
                 Arguments = arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true,
