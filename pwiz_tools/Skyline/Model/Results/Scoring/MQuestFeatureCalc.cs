@@ -1496,7 +1496,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
             var peakData = tranPeakData.PeakData;
             int count = peakData.Length;
             var result = new double[count];
-            if (peakData.Intensities is ImmutableList<float> intensityList)
+            if (peakData.Intensities is ArrayBackedImmutableList<float> intensityList)
             {
                 var intensities = intensityList.AsSpan().Slice(peakData.StartIndex, count);
                 for (int i = 0; i < count; i++)

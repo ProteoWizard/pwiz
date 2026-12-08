@@ -1076,7 +1076,7 @@ namespace pwiz.Skyline.Model.Results
                          IFoundPeak peak,
                          FlagValues flags,
                          TimeIntensities timeIntensities,
-                         ImmutableList<float> rawTimes,
+                         ArrayBackedImmutableList<float> rawTimes,
                          MedianPeakShape medianPeakShape)
             : this()
         {
