@@ -22,11 +22,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Net;
 using System.Reflection;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.IO;
 
 namespace SetupDeployProject
@@ -97,21 +95,6 @@ namespace SetupDeployProject
                     }
                     File.WriteAllText(filelistPath.Replace("-template", ""), filelistTemplate.ToString());
                 }
-
-                /*var httpSources = Regex.Matches(wxsTemplate.ToString(), "Name=\"(.*)\" Source=\"(http://.*?)\"");
-                WebClient webClient = null;
-                foreach (Match match in httpSources)
-                {
-                    var nameCapture = match.Groups[1];
-                    var sourceCapture = match.Groups[2];
-    
-                    // download file
-                    webClient = webClient ?? new WebClient();
-                    webClient.DownloadFile(sourceCapture.Value, Path.Combine(installPath, nameCapture.Value));
-    
-                    // replace http link with the path to the downloaded HTTP file
-                    wxsTemplate.Replace(sourceCapture.Value, installPath + "\\" + nameCapture.Value);
-                }*/
 
                 // delete old wxs files
                 foreach (string filepath in Directory.GetFiles(pwizBuildPath, "*.wxs"))
