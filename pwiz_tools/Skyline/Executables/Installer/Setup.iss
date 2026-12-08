@@ -19,8 +19,11 @@
 ;     .sky / .skyd / .skyp associations, Programs and Features entry, and a
 ;     registry record of the install location for SkylineRunner, SkylineBatch
 ;     and the MCP server to find the install.
-;   - The .NET Desktop Runtime prerequisite is bundled (default) or checked
-;     for (NoNetRuntime variant); see scripts\installer\common\.
+;   - The default variant is compiled from a stage that carries the .NET runtime
+;     in {app}\dotnet, which its executables look in, so it needs no runtime on
+;     the machine and never asks for administrator rights. The NoNetRuntime
+;     variant ships no runtime and refuses to install unless the .NET Desktop
+;     Runtime is installed; see scripts\installer\common\.
 ;   - /LAUNCH starts Skyline at the end of a silent (/SILENT or /VERYSILENT)
 ;     install, which has no finish page to offer it.
 ;
@@ -30,7 +33,7 @@
 ;   /DMyAppVersion=YY.N.B.DDD                (FileVersion of the staged exe)
 ;   /DMyAppInformationalVersion=...          (ProductVersion, with the git hash)
 ;   /DStagingDir=..., /DOutputDir=..., /DOutputBaseFilename=...
-;   /DDotNetRuntimeExePath=<cached runtime EXE>   (unless /DNoNetRuntime)
+;   /DNoNetRuntime                           (with the stage that has no runtime)
 ; -----------------------------------------------------------------------------
 
 #ifndef SkylineAppName
@@ -116,7 +119,7 @@ UninstallDisplayIcon={app}\{#MyAppExe}
 LicenseFile=SkylineLicense.rtf
 SetupIconFile=..\..\Skyline.ico
 #ifdef SignSetup
-; build.ps1 -SignToolCommand defines the "skylinesign" tool on the ISCC command
+; build.ps1 -SignKeyAlias defines the "skylinesign" tool on the ISCC command
 ; line (/Sskylinesign=...); Inno then signs the uninstaller and the Setup.exe.
 SignTool=skylinesign
 SignedUninstaller=yes
@@ -156,6 +159,16 @@ Name: "desktopicon"; Description: "Create a &Desktop shortcut"; \
 ; document icons for the file associations, which build.ps1 adds to the stage
 ; so that the portable .zip it makes from the same stage matches {app}.
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; The private runtime of an earlier install, whichever variant this is: an upgrade
+; leaves behind every file the new version does not ship, so without this an older
+; runtime version, or a runtime the new executables no longer look for, would stay.
+; Only a folder holding the marker build.ps1 put in it
+; (scripts\installer\common\PrivateDotNetRuntime.ps1): the directory page and /DIR=
+; let an install be pointed anywhere, including at a folder that has someone else's
+; dotnet directory in it, which is not ours to delete.
+Type: filesandordirs; Name: "{app}\dotnet"; Check: IsOurPrivateRuntime
 
 [Icons]
 Name: "{group}\{#ProductName}";       Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}"; \
@@ -234,11 +247,13 @@ Root: HKA; Subkey: "Software\Classes\.skyp"; ValueType: string; ValueName: "Cont
 Root: HKA; Subkey: "Software\Classes\.skyp\OpenWithProgids"; ValueType: string; ValueName: "{#ProgIdPointer}"; ValueData: ""; \
     Flags: uninsdeletevalue; Tasks: associate
 
-; .NET desktop runtime: bundled EXE + [Run] entry, or the NoNetRuntime abort.
-; Included here so its [Run] entry precedes the launch entry below.
+; NoNetRuntime: abort with a download link when the .NET desktop runtime is
+; missing. The default variant brings its runtime in the stage.
+#ifdef NoNetRuntime
 #define DotNetMajor "10"
 #define ProductDisplayName ProductName
 #include "..\..\..\..\scripts\installer\common\DotNetDesktopRuntime.iss"
+#endif
 
 [Run]
 ; ClickOnce launched Skyline as soon as the install finished; keep that as the
@@ -255,6 +270,11 @@ Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; \
 #include "..\..\..\..\scripts\installer\common\LegacyMsi.iss"
 
 [Code]
+function IsOurPrivateRuntime(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\dotnet\private-runtime.txt'));
+end;
+
 #if SkylineAppName == "Skyline"
   #define LegacyMsiUpgradeCode "{AADA455D-DB0C-4245-A844-AB81329B9E4F}"
 #else

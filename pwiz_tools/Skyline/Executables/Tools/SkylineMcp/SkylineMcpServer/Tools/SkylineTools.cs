@@ -35,12 +35,6 @@ namespace SkylineMcpServer.Tools;
 [McpServerToolType]
 public static class SkylineTools
 {
-    private static readonly JsonSerializerOptions SnakeCaseOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        PropertyNameCaseInsensitive = true
-    };
-
     [McpServerTool(Name = "skyline_get_document_path"),
      Description("Get the file path of the currently open Skyline document.")]
     public static string GetDocumentPath()
@@ -169,7 +163,7 @@ public static class SkylineTools
         {
             filePath ??= GetTempReportPath(JsonToolConstants.DEFAULT_REPORT_NAME, format);
             string culture = invariant ? JsonToolConstants.CULTURE_INVARIANT : JsonToolConstants.CULTURE_LOCALIZED;
-            var definition = JsonSerializer.Deserialize<ReportDefinition>(reportDefinitionJson, SnakeCaseOptions);
+            var definition = JsonSerializer.Deserialize(reportDefinitionJson, SkylineJsonSerializerContext.Default.ReportDefinition);
             var metadata = connection.ExportReportFromDefinition(definition, filePath, culture);
             return FormatReportResult(metadata);
         });
@@ -198,9 +192,9 @@ public static class SkylineTools
             string culture = invariant ? JsonToolConstants.CULTURE_INVARIANT : JsonToolConstants.CULTURE_LOCALIZED;
             ReportFilter[] filter = null;
             if (!string.IsNullOrWhiteSpace(filterJson))
-                filter = JsonSerializer.Deserialize<ReportFilter[]>(filterJson, SnakeCaseOptions);
+                filter = JsonSerializer.Deserialize(filterJson, SkylineJsonSerializerContext.Default.ReportFilterArray);
             var result = connection.GetReportRows(reportName, offset, count, columns, filter, includeMaxLength, culture);
-            return JsonSerializer.Serialize(result, SnakeCaseOptions);
+            return JsonSerializer.Serialize(result, SkylineJsonSerializerContext.Default.ReportRowsResult);
         });
     }
 
@@ -223,9 +217,9 @@ public static class SkylineTools
         return Invoke(connection =>
         {
             string culture = invariant ? JsonToolConstants.CULTURE_INVARIANT : JsonToolConstants.CULTURE_LOCALIZED;
-            var definition = JsonSerializer.Deserialize<ReportDefinition>(reportDefinitionJson, SnakeCaseOptions);
+            var definition = JsonSerializer.Deserialize(reportDefinitionJson, SkylineJsonSerializerContext.Default.ReportDefinition);
             var result = connection.GetReportFromDefinitionRows(definition, offset, count, includeMaxLength, culture);
-            return JsonSerializer.Serialize(result, SnakeCaseOptions);
+            return JsonSerializer.Serialize(result, SkylineJsonSerializerContext.Default.ReportRowsResult);
         });
     }
 
@@ -238,7 +232,7 @@ public static class SkylineTools
     {
         return Invoke(connection =>
         {
-            var definition = JsonSerializer.Deserialize<ReportDefinition>(reportDefinitionJson, SnakeCaseOptions);
+            var definition = JsonSerializer.Deserialize(reportDefinitionJson, SkylineJsonSerializerContext.Default.ReportDefinition);
             connection.AddReportFromDefinition(definition);
             return $"Report '{definition.Name}' added.";
         });
@@ -610,8 +604,7 @@ public static class SkylineTools
         {
             var target = string.IsNullOrEmpty(path)
                 ? new UiElementPath(new UiElementPath(null, form, null, "Form"), label, null, type)
-                : JsonSerializer.Deserialize<UiElementPath>(path,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                : JsonSerializer.Deserialize(path, SkylineJsonSerializerContext.Default.UiElementPath);
             // The result is the action's return (raw JSON for arrays, a string for get_value, or empty).
             var text = connection.PerformAction(target, action, value)?.ToString();
             return string.IsNullOrEmpty(text) ? $"Performed '{action}'." : text;
