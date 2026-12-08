@@ -30,7 +30,7 @@ namespace pwiz.Osprey.IO
 {
     /// <summary>
     /// The <c>DecoyPairs</c> table of a blib that supplies its own decoys (CarafeSharp writes
-    /// it, <c>BlibSchema.CreateDecoyPairs</c> defines it, <see cref="BlibReader.ReadDecoyPairs"/>
+    /// it, <c>DecoyPairsColumn</c> declares it, <see cref="BlibReader.ReadDecoyPairs"/>
     /// reads it): which spectra are decoys, which are entrapment, and which target each decoy
     /// was made from. A blib searched with its own decoys must carry the table, and Osprey pairs
     /// the decoys from it alone - no manifest, no composition fallback, both of which stay for

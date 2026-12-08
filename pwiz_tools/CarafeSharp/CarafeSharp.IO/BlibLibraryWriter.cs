@@ -133,7 +133,7 @@ namespace pwiz.CarafeSharp.IO
             return firstId;
         }
 
-        /// <summary>Adds the DecoyPairs table (Carafe's, <see cref="BlibSchema.CreateDecoyPairs"/>) with these rows.</summary>
+        /// <summary>Adds the DecoyPairs table (Carafe's, <see cref="DecoyPairsColumn"/>) with these rows.</summary>
         public void WriteDecoyPairs(IReadOnlyList<DecoyPairRow> rows)
         {
             _writer.BeginBatch();

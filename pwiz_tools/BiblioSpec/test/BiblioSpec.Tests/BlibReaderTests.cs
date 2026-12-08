@@ -368,7 +368,7 @@ public class BlibReaderTests
             Assert.IsTrue(reader.Info.IsRedundant);
             Assert.AreEqual(0, reader.Info.SchemaVersion);
             Assert.AreEqual(2, reader.Info.Revision);
-            Assert.IsFalse(reader.HasTable(BlibReader.TABLE_RETENTION_TIMES));
+            Assert.IsFalse(reader.HasTable<RetentionTimesColumn>());
             Assert.AreEqual(0, reader.ReadSourceFiles().Count);
             Assert.AreEqual(0, reader.ReadScoreTypes().Count);
             Assert.IsNull(reader.ReadMetadata());
@@ -575,7 +575,7 @@ public class BlibReaderTests
             {
                 Assert.AreEqual(lsid, reader.Info.Lsid);
                 Assert.AreEqual(3, reader.Info.Revision);
-                Assert.IsTrue(reader.HasTable(BlibReader.TABLE_RETENTION_TIMES));
+                Assert.IsTrue(reader.HasTable<RetentionTimesColumn>());
                 Assert.AreEqual(BlibWriter.SCORE_TYPE_GENERIC_QVALUE, generic);
                 Assert.AreEqual(BlibSchema.ScoreTypes.Length, custom);
                 var scoreTypes = reader.ReadScoreTypeTable();
@@ -583,9 +583,9 @@ public class BlibReaderTests
                 Assert.AreEqual("SKYLINE DOT PRODUCT", scoreTypes[custom].Name);
                 Assert.IsNull(scoreTypes[custom].ProbabilityType);
                 Assert.AreEqual("NOT_A_PROBABILITY_VALUE", scoreTypes[BlibWriter.SCORE_TYPE_UNKNOWN].ProbabilityType);
-                Assert.IsTrue(reader.HasValues(BlibReader.TABLE_REF_SPECTRA, BlibSchema.PrecursorQValue.Name));
-                Assert.IsFalse(reader.HasValues(BlibReader.TABLE_REF_SPECTRA, BlibSchema.PeptideQValue.Name), "A column NULL throughout has no values.");
-                Assert.IsFalse(reader.HasValues(BlibReader.TABLE_REF_SPECTRA, BlibSchema.PeptidePep.Name), "A column the library lacks has no values.");
+                Assert.IsTrue(reader.HasValues(BlibSchema.PrecursorQValue));
+                Assert.IsFalse(reader.HasValues(BlibSchema.PeptideQValue), "A column NULL throughout has no values.");
+                Assert.IsFalse(reader.HasValues(BlibSchema.PeptidePep), "A column the library lacks has no values.");
                 Assert.AreEqual(3, reader.CountRetentionTimes());
                 var times = reader.ReadSpectrumRetentionTimes(withFile);
                 Assert.AreEqual(2, times.Count);
@@ -600,7 +600,7 @@ public class BlibReaderTests
             using (var reader = new BlibReader(redundantPath))
             {
                 Assert.IsTrue(reader.Info.IsRedundant);
-                Assert.IsFalse(reader.HasTable(BlibReader.TABLE_RETENTION_TIMES));
+                Assert.IsFalse(reader.HasTable<RetentionTimesColumn>());
                 Assert.AreEqual(0, reader.CountRetentionTimes());
                 Assert.AreEqual(0, reader.ReadSpectrumRetentionTimes(7).Count);
                 Assert.AreEqual(7L, reader.ReadSpectrum(7, false)!.Id);
@@ -683,7 +683,7 @@ public class BlibReaderTests
                 using var reader = new BlibReader(path);
                 Assert.AreEqual(lsid, reader.Info.Lsid);
                 Assert.AreEqual(round, reader.Info.SpectrumCount, "Each in-place write starts the library's tables anew.");
-                Assert.IsTrue(reader.HasTable(BlibReader.TABLE_RETENTION_TIMES));
+                Assert.IsTrue(reader.HasTable<RetentionTimesColumn>());
                 Assert.IsTrue(reader.HasTable("IrtLibrary"), "The other tool's table stays.");
                 using var count = new SqliteCommand("SELECT COUNT(*) FROM IrtLibrary", reader.Connection);
                 Assert.AreEqual(1L, count.ExecuteScalar());
@@ -831,8 +831,8 @@ public class BlibReaderTests
             Assert.AreEqual(BlibSchema.CurrentMinorVersion, fromScript.Info.SchemaVersion);
             var scriptTables = TableNames(fromScript.Connection);
             var writerTables = TableNames(fromWriter.Connection);
-            writerTables.Remove(BlibReader.TABLE_RETENTION_TIMES);
-            writerTables.Remove(BlibMetadata.TABLE);
+            writerTables.Remove(BlibSchema.RetentionTimesTable.Name);
+            writerTables.Remove(BlibSchema.LibMetadataTable.Name);
             CollectionAssert.AreEquivalent(scriptTables, writerTables);
             CollectionAssert.AreEqual(fromWriter.ReadScoreTypes().OrderBy(t => t.Key).Select(t => t.Key + "=" + t.Value).ToList(),
                 fromScript.ReadScoreTypes().OrderBy(t => t.Key).Select(t => t.Key + "=" + t.Value).ToList());

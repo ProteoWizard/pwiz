@@ -23,8 +23,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using pwiz.Common.Database;
 
 namespace pwiz.BiblioSpec.IO
 {
@@ -53,37 +55,13 @@ namespace pwiz.BiblioSpec.IO
     /// </summary>
     public sealed class BlibReader : IDisposable
     {
-        // The table names a tool asks the reader about, spelled once in BlibSchema.
-        public const string TABLE_LIB_INFO = BlibSchema.TABLE_LIB_INFO;
-        public const string TABLE_REF_SPECTRA = BlibSchema.TABLE_REF_SPECTRA;
-        public const string TABLE_REF_SPECTRA_PEAKS = BlibSchema.TABLE_REF_SPECTRA_PEAKS;
-        public const string TABLE_REF_SPECTRA_PEAK_ANNOTATIONS = BlibSchema.TABLE_REF_SPECTRA_PEAK_ANNOTATIONS;
-        public const string TABLE_MODIFICATIONS = BlibSchema.TABLE_MODIFICATIONS;
-        public const string TABLE_PROTEINS = BlibSchema.TABLE_PROTEINS;
-        public const string TABLE_REF_SPECTRA_PROTEINS = BlibSchema.TABLE_REF_SPECTRA_PROTEINS;
-        public const string TABLE_SPECTRUM_SOURCE_FILES = BlibSchema.TABLE_SPECTRUM_SOURCE_FILES;
-        public const string TABLE_SCORE_TYPES = BlibSchema.TABLE_SCORE_TYPES;
-        public const string TABLE_RETENTION_TIMES = BlibSchema.TABLE_RETENTION_TIMES;
-
-        /// <summary>
-        /// The ion mobility columns of the schemas before <see cref="BlibSchema.MinVersionImsUnits"/>,
-        /// which <c>RefSpectra</c> and <c>RetentionTimes</c> both carried under the same names:
-        /// <c>driftTimeMsec</c> (schemas 4 and 5) and <c>ionMobilityValue</c> (2 and 3) for the
-        /// value, <c>driftTimeHighEnergyOffsetMsec</c> and
-        /// <c>ionMobilityHighEnergyDriftTimeOffsetMsec</c> for the high-energy offset. Each reads
-        /// as the current column; <see cref="KnownColumns.ReadLegacyIonMobility"/> settles the units.
-        /// </summary>
-        private static readonly IReadOnlyDictionary<string, string[]> LEGACY_ION_MOBILITY_NAMES = new Dictionary<string, string[]>
-        {
-            { @"ionMobility", new[] { @"driftTimeMsec", @"ionMobilityValue" } },
-            { @"ionMobilityHighEnergyOffset", new[] { @"driftTimeHighEnergyOffsetMsec", @"ionMobilityHighEnergyDriftTimeOffsetMsec" } },
-        };
-
         private readonly SqliteConnection _connection;
         private readonly bool _ownsConnection;
         // Which tables the library has, asked once each: a read-only library's tables do not
         // change, and the by-id reads ask per spectrum.
         private readonly Dictionary<string, bool> _tables = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        // The columns of each table of the format, read from the library once each.
+        private readonly Dictionary<Type, SqliteTableSchema> _tableSchemas = new Dictionary<Type, SqliteTableSchema>();
         private BlibLibraryInfo _info;
         private SpectrumColumns _spectrumColumns;
         private RetentionTimeColumns _retentionTimeColumns;
@@ -121,6 +99,7 @@ namespace pwiz.BiblioSpec.IO
             get { return _info ?? (_info = ReadInfo()); }
         }
 
+        /// <summary>Whether the library has <paramref name="table"/>: a table of the format, or one a tool keeps beside them.</summary>
         public bool HasTable(string table)
         {
             if (!_tables.TryGetValue(table, out bool exists))
@@ -128,10 +107,41 @@ namespace pwiz.BiblioSpec.IO
             return exists;
         }
 
+        /// <summary>Whether the library has the table of <typeparamref name="TColumn"/>.</summary>
+        public bool HasTable<TColumn>() where TColumn : struct, Enum
+        {
+            return HasTable(SqliteTableSchema<TColumn>.TableName);
+        }
+
+        /// <summary>The table of <typeparamref name="TColumn"/> as the library has it, read once; one without columns where the library lacks it.</summary>
+        public SqliteTableSchema<TColumn> Table<TColumn>() where TColumn : struct, Enum
+        {
+            if (!_tableSchemas.TryGetValue(typeof(TColumn), out var table))
+                _tableSchemas.Add(typeof(TColumn), table = new SqliteTableSchema<TColumn>(_connection));
+            return (SqliteTableSchema<TColumn>)table;
+        }
+
+        /// <summary>Whether the library has <paramref name="column"/>; false for a table it lacks.</summary>
+        public bool HasColumn<TColumn>(TColumn column) where TColumn : struct, Enum
+        {
+            return Table<TColumn>().HasColumn(column);
+        }
+
+        /// <summary>Whether the library has <paramref name="column"/>; false for a table it lacks.</summary>
+        public bool HasColumn(BlibOptionalColumn column)
+        {
+            return HasColumn(column.Table, column.Name);
+        }
+
+        private bool HasColumn(string table, string column)
+        {
+            return HasTable(table) && BlibSqlite.ColumnNames(_connection, table).Contains(column);
+        }
+
         /// <summary>The <c>RefSpectra</c> rows counted, for a library whose header does not say (<see cref="BlibLibraryInfo.SpectrumCount"/>).</summary>
         public int CountSpectra()
         {
-            using (var command = BlibSqlite.Command(_connection, @"SELECT COUNT(*) FROM RefSpectra"))
+            using (var command = BlibSqlite.Command(_connection, $@"SELECT COUNT(*) FROM {BlibSchema.RefSpectraTable.Name}"))
                 return Convert.ToInt32(command.ExecuteScalar());
         }
 
@@ -142,7 +152,8 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<long> ReadSpectrumIds()
         {
             var ids = new List<long>();
-            using (var command = BlibSqlite.Command(_connection, @"SELECT id FROM RefSpectra ORDER BY id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {RefSpectraColumn.id} FROM {BlibSchema.RefSpectraTable.Name} ORDER BY {RefSpectraColumn.id}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -155,18 +166,18 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<BlibSourceFile> ReadSourceFiles()
         {
             var files = new List<BlibSourceFile>();
-            var columns = BlibSqlite.ColumnNames(_connection, TABLE_SPECTRUM_SOURCE_FILES);
-            if (columns.Count == 0)
+            var table = Table<SpectrumSourceFilesColumn>();
+            if (!table.Exists)
                 return files;
             // The columns after fileName arrived with later schemas; one the library lacks reads as null or DDA.
-            bool hasIdFile = columns.Contains(@"idFileName");
-            bool hasCutoff = columns.Contains(@"cutoffScore");
-            bool hasWorkflow = columns.Contains(@"workflowType");
-            string sql = @"SELECT id, fileName" +
-                         (hasIdFile ? @", idFileName" : string.Empty) +
-                         (hasCutoff ? @", cutoffScore" : string.Empty) +
-                         (hasWorkflow ? @", workflowType" : string.Empty) +
-                         @" FROM SpectrumSourceFiles ORDER BY id";
+            bool hasIdFile = table.HasColumn(SpectrumSourceFilesColumn.idFileName);
+            bool hasCutoff = table.HasColumn(SpectrumSourceFilesColumn.cutoffScore);
+            bool hasWorkflow = table.HasColumn(SpectrumSourceFilesColumn.workflowType);
+            string sql = $@"SELECT {SpectrumSourceFilesColumn.id}, {SpectrumSourceFilesColumn.fileName}" +
+                         (hasIdFile ? $@", {SpectrumSourceFilesColumn.idFileName}" : string.Empty) +
+                         (hasCutoff ? $@", {SpectrumSourceFilesColumn.cutoffScore}" : string.Empty) +
+                         (hasWorkflow ? $@", {SpectrumSourceFilesColumn.workflowType}" : string.Empty) +
+                         $@" FROM {table.Name} ORDER BY {SpectrumSourceFilesColumn.id}";
             using (var command = BlibSqlite.Command(_connection, sql))
             using (var reader = command.ExecuteReader())
             {
@@ -190,11 +201,11 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<int> ReadScoreTypesInUse()
         {
             var scoreTypes = new List<int>();
-            string column = SpectrumColumnsOfLibrary().ScoreTypeColumn;
+            string column = SpectrumColumnsOfLibrary().Source(RefSpectraColumn.scoreType);
             if (column == null)
                 return scoreTypes;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT DISTINCT " + column + @" FROM RefSpectra WHERE " + column +
-                                                   @" IS NOT NULL ORDER BY 1"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT DISTINCT {column} FROM {BlibSchema.RefSpectraTable.Name} WHERE {column} IS NOT NULL ORDER BY 1"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -219,11 +230,13 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<BlibScoreType> ReadScoreTypeTable()
         {
             var scoreTypes = new List<BlibScoreType>();
-            if (!HasTable(TABLE_SCORE_TYPES))
+            var table = Table<ScoreTypesColumn>();
+            if (!table.Exists)
                 return scoreTypes;
             // The probability type arrived with a later schema than the table.
-            string probability = HasColumn(TABLE_SCORE_TYPES, @"probabilityType") ? @"probabilityType" : @"NULL";
-            using (var command = BlibSqlite.Command(_connection, @"SELECT id, scoreType, " + probability + @" FROM ScoreTypes ORDER BY id"))
+            string probability = table.HasColumn(ScoreTypesColumn.probabilityType) ? ScoreTypesColumn.probabilityType.ToString() : @"NULL";
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {ScoreTypesColumn.id}, {ScoreTypesColumn.scoreType}, {probability} FROM {table.Name} ORDER BY {ScoreTypesColumn.id}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -233,16 +246,16 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// Whether the library has <paramref name="column"/> of <paramref name="table"/> with a
-        /// value in some row: an optional column (<see cref="BlibSchema.OptionalRefSpectraColumns"/>)
-        /// that is NULL throughout offers nothing, as a cutoff on it would fail every row. The
-        /// scan stops at the first value, so a library with values answers at once.
+        /// Whether the library has <paramref name="column"/> with a value in some row: an optional
+        /// column (<see cref="BlibSchema.OptionalRefSpectraColumns"/>) that is NULL throughout
+        /// offers nothing, as a cutoff on it would fail every row. The scan stops at the first
+        /// value, so a library with values answers at once.
         /// </summary>
-        public bool HasValues(string table, string column)
+        public bool HasValues(BlibOptionalColumn column)
         {
-            if (!HasColumn(table, column))
+            if (!HasColumn(column))
                 return false;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT 1 FROM " + table + @" WHERE " + column + @" IS NOT NULL LIMIT 1"))
+            using (var command = BlibSqlite.Command(_connection, $@"SELECT 1 FROM {column.Table} WHERE {column.Name} IS NOT NULL LIMIT 1"))
             using (var reader = command.ExecuteReader())
                 return reader.Read();
         }
@@ -253,12 +266,12 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public IReadOnlyDictionary<string, string> ReadMetadata()
         {
-            string table = HasTable(BlibMetadata.TABLE) ? BlibMetadata.TABLE
+            string table = HasTable<LibMetadataColumn>() ? BlibSchema.LibMetadataTable.Name
                 : HasTable(BlibMetadata.LEGACY_TABLE) ? BlibMetadata.LEGACY_TABLE : null;
             if (table == null)
                 return null;
             var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
-            using (var command = BlibSqlite.Command(_connection, @"SELECT key, value FROM " + table))
+            using (var command = BlibSqlite.Command(_connection, $@"SELECT {LibMetadataColumn.key}, {LibMetadataColumn.value} FROM {table}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -270,14 +283,16 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>
         /// The <c>DecoyPairs</c> rows by RefSpectra id, or null in a library without the table:
         /// one that pairs no decoys of its own. A table with other columns than
-        /// <see cref="BlibSchema.CreateDecoyPairs"/> fails to read as the SQLite error it is.
+        /// <see cref="DecoyPairsColumn"/> declares fails to read as the SQLite error it is.
         /// </summary>
         public IReadOnlyDictionary<long, BlibDecoyPair> ReadDecoyPairs()
         {
-            if (!HasTable(BlibDecoyPair.TABLE))
+            if (!HasTable<DecoyPairsColumn>())
                 return null;
             var pairs = new Dictionary<long, BlibDecoyPair>();
-            using (var command = BlibSqlite.Command(_connection, @"SELECT RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method FROM DecoyPairs"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {DecoyPairsColumn.RefSpectraID}, {DecoyPairsColumn.IsDecoy}, {DecoyPairsColumn.IsEntrapment}, " +
+                       $@"{DecoyPairsColumn.PairingID}, {DecoyPairsColumn.TargetRefSpectraID}, {DecoyPairsColumn.Method} FROM {BlibSchema.DecoyPairsTable.Name}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -299,10 +314,12 @@ namespace pwiz.BiblioSpec.IO
         public ILookup<long, string> ReadProteins()
         {
             var mappings = new List<KeyValuePair<long, string>>();
-            if (HasTable(TABLE_REF_SPECTRA_PROTEINS) && HasTable(TABLE_PROTEINS))
+            if (HasTable<RefSpectraProteinsColumn>() && HasTable<ProteinsColumn>())
             {
-                using (var command = BlibSqlite.Command(_connection, @"SELECT rsp.RefSpectraId, p.accession FROM RefSpectraProteins rsp " +
-                                                       @"JOIN Proteins p ON rsp.ProteinId = p.id ORDER BY rsp.RefSpectraId"))
+                using (var command = BlibSqlite.Command(_connection,
+                           $@"SELECT rsp.{RefSpectraProteinsColumn.RefSpectraId}, p.{ProteinsColumn.accession} " +
+                           $@"FROM {BlibSchema.RefSpectraProteinsTable.Name} rsp JOIN {BlibSchema.ProteinsTable.Name} p " +
+                           $@"ON rsp.{RefSpectraProteinsColumn.ProteinId} = p.{ProteinsColumn.id} ORDER BY rsp.{RefSpectraProteinsColumn.RefSpectraId}"))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -322,11 +339,13 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<BlibProtein> ReadProteinTable()
         {
             var proteins = new List<BlibProtein>();
-            if (!HasTable(TABLE_PROTEINS))
+            var table = Table<ProteinsColumn>();
+            if (!table.Exists)
                 return proteins;
-            string qValue = HasColumn(TABLE_PROTEINS, BlibSchema.ProteinQValue.Name) ? BlibSchema.ProteinQValue.Name : @"NULL";
-            string pep = HasColumn(TABLE_PROTEINS, BlibSchema.ProteinPep.Name) ? BlibSchema.ProteinPep.Name : @"NULL";
-            using (var command = BlibSqlite.Command(_connection, @"SELECT id, accession, " + qValue + @", " + pep + @" FROM Proteins ORDER BY id"))
+            string qValue = table.HasColumn(ProteinsColumn.QValue) ? ProteinsColumn.QValue.ToString() : @"NULL";
+            string pep = table.HasColumn(ProteinsColumn.Pep) ? ProteinsColumn.Pep.ToString() : @"NULL";
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {ProteinsColumn.id}, {ProteinsColumn.accession}, {qValue}, {pep} FROM {table.Name} ORDER BY {ProteinsColumn.id}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -342,9 +361,11 @@ namespace pwiz.BiblioSpec.IO
         public ILookup<long, long> ReadProteinIds()
         {
             var mappings = new List<KeyValuePair<long, long>>();
-            if (HasTable(TABLE_REF_SPECTRA_PROTEINS))
+            if (HasTable<RefSpectraProteinsColumn>())
             {
-                using (var command = BlibSqlite.Command(_connection, @"SELECT RefSpectraId, ProteinId FROM RefSpectraProteins ORDER BY RefSpectraId"))
+                using (var command = BlibSqlite.Command(_connection,
+                           $@"SELECT {RefSpectraProteinsColumn.RefSpectraId}, {RefSpectraProteinsColumn.ProteinId} " +
+                           $@"FROM {BlibSchema.RefSpectraProteinsTable.Name} ORDER BY {RefSpectraProteinsColumn.RefSpectraId}"))
                 using (var reader = command.ExecuteReader())
                 {
                     while (reader.Read())
@@ -357,21 +378,15 @@ namespace pwiz.BiblioSpec.IO
             return mappings.ToLookup(mapping => mapping.Key, mapping => mapping.Value);
         }
 
-        /// <summary>Whether the library's <paramref name="table"/> has <paramref name="column"/>; false for a table it lacks.</summary>
-        public bool HasColumn(string table, string column)
-        {
-            return HasTable(table) && BlibSqlite.ColumnNames(_connection, table).Contains(column);
-        }
-
         /// <summary>
         /// Whether the library records the <c>RefSpectra</c> column <paramref name="column"/>,
-        /// under its current name or an earlier one the reader reads as it
+        /// under its current name or one it replaced, which the reader reads as it
         /// (<see cref="ReadSpectra(bool,int,int)"/>); a value the library does not record reads
         /// as the record's default.
         /// </summary>
-        public bool HasSpectrumColumn(string column)
+        public bool HasSpectrumColumn(RefSpectraColumn column)
         {
-            return SpectrumColumnsOfLibrary().HasNamed(column);
+            return SpectrumColumnsOfLibrary().Has(column);
         }
 
         /// <summary>
@@ -400,13 +415,13 @@ namespace pwiz.BiblioSpec.IO
         public IEnumerable<BlibSpectrumRecord> ReadSpectra(bool withPeaks, BlibSpectrumFilter filter, int partitionCount = 1, int partitionIndex = 0)
         {
             ValidatePartition(partitionCount, partitionIndex);
-            bool hasPeaksTable = HasTable(TABLE_REF_SPECTRA_PEAKS);
+            bool hasPeaksTable = HasTable<RefSpectraPeaksColumn>();
             bool requirePeaksRow = filter != null && filter.RequirePeaksRow;
             if (requirePeaksRow && !hasPeaksTable)
                 return Array.Empty<BlibSpectrumRecord>();
             var where = new WhereClause();
             if (partitionCount > 1)
-                where.AddPartition(@"r.id", IdSpan(), partitionCount, partitionIndex);
+                where.AddPartition($@"r.{RefSpectraColumn.id}", IdSpan(), partitionCount, partitionIndex);
             AddFilter(where, filter);
             return EnumerateSpectra(SpectrumColumnsOfLibrary(), withPeaks && hasPeaksTable, requirePeaksRow, where);
         }
@@ -423,14 +438,16 @@ namespace pwiz.BiblioSpec.IO
         {
             var columns = SpectrumColumnsOfLibrary();
             var where = new WhereClause();
-            if (columns.NumPeaksColumn != null)
+            string numPeaks = columns.Source(RefSpectraColumn.numPeaks);
+            if (numPeaks != null)
             {
-                string condition = @"r." + columns.NumPeaksColumn + @" >= @minPeaks";
-                if (columns.SpecIdInFileColumn != null)
-                    condition = @"(" + condition + @" OR r." + columns.SpecIdInFileColumn + @" = '')";
+                string condition = $@"r.{numPeaks} >= @minPeaks";
+                string specIdInFile = columns.Source(RefSpectraColumn.SpecIDinFile);
+                if (specIdInFile != null)
+                    condition = $@"({condition} OR r.{specIdInFile} = '')";
                 where.Add(condition, @"@minPeaks", minPeaks);
             }
-            return EnumerateSpectra(columns, withPeaks && HasTable(TABLE_REF_SPECTRA_PEAKS), false, where, columns.PrecursorOrder(@"r."));
+            return EnumerateSpectra(columns, withPeaks && HasTable<RefSpectraPeaksColumn>(), false, where, columns.PrecursorOrder(@"r."));
         }
 
         /// <summary>
@@ -441,13 +458,13 @@ namespace pwiz.BiblioSpec.IO
         public BlibSpectrumRecord ReadSpectrum(long refId, bool withPeaks)
         {
             var where = new WhereClause();
-            where.Add(@"r.id = @id", @"@id", refId);
-            return EnumerateSpectra(SpectrumColumnsOfLibrary(), withPeaks && HasTable(TABLE_REF_SPECTRA_PEAKS), false, where).FirstOrDefault();
+            where.Add($@"r.{RefSpectraColumn.id} = @id", @"@id", refId);
+            return EnumerateSpectra(SpectrumColumnsOfLibrary(), withPeaks && HasTable<RefSpectraPeaksColumn>(), false, where).FirstOrDefault();
         }
 
         private SpectrumColumns SpectrumColumnsOfLibrary()
         {
-            return _spectrumColumns ?? (_spectrumColumns = new SpectrumColumns(BlibSqlite.ColumnNames(_connection, TABLE_REF_SPECTRA)));
+            return _spectrumColumns ?? (_spectrumColumns = new SpectrumColumns(Table<RefSpectraColumn>()));
         }
 
         /// <summary>The conditions of <paramref name="filter"/>, each bound inclusive, on the <c>r</c> alias of <c>RefSpectra</c>.</summary>
@@ -456,15 +473,15 @@ namespace pwiz.BiblioSpec.IO
             if (filter == null)
                 return;
             if (filter.MinPrecursorMz.HasValue)
-                where.Add(@"r.precursorMZ >= @minMz", @"@minMz", filter.MinPrecursorMz.Value);
+                where.Add($@"r.{RefSpectraColumn.precursorMZ} >= @minMz", @"@minMz", filter.MinPrecursorMz.Value);
             if (filter.MaxPrecursorMz.HasValue)
-                where.Add(@"r.precursorMZ <= @maxMz", @"@maxMz", filter.MaxPrecursorMz.Value);
+                where.Add($@"r.{RefSpectraColumn.precursorMZ} <= @maxMz", @"@maxMz", filter.MaxPrecursorMz.Value);
             if (filter.MinPrecursorCharge.HasValue)
-                where.Add(@"r.precursorCharge >= @minCharge", @"@minCharge", filter.MinPrecursorCharge.Value);
+                where.Add($@"r.{RefSpectraColumn.precursorCharge} >= @minCharge", @"@minCharge", filter.MinPrecursorCharge.Value);
             if (filter.MaxPrecursorCharge.HasValue)
-                where.Add(@"r.precursorCharge <= @maxCharge", @"@maxCharge", filter.MaxPrecursorCharge.Value);
+                where.Add($@"r.{RefSpectraColumn.precursorCharge} <= @maxCharge", @"@maxCharge", filter.MaxPrecursorCharge.Value);
             if (filter.MinNumPeaks.HasValue)
-                where.Add(@"r.numPeaks >= @minPeaks", @"@minPeaks", filter.MinNumPeaks.Value);
+                where.Add($@"r.{RefSpectraColumn.numPeaks} >= @minPeaks", @"@minPeaks", filter.MinNumPeaks.Value);
         }
 
         /// <summary>
@@ -473,15 +490,19 @@ namespace pwiz.BiblioSpec.IO
         /// join to the peaks table is inner, so a spectrum without a peaks row is not returned.
         /// </summary>
         private IEnumerable<BlibSpectrumRecord> EnumerateSpectra(SpectrumColumns columns, bool withPeaks, bool requirePeaksRow, WhereClause where,
-            string orderBy = @"r.id")
+            string orderBy = null)
         {
             var sql = new StringBuilder(@"SELECT ");
             sql.Append(columns.SelectList(@"r."));
             if (withPeaks)
-                sql.Append(@", p.peakMZ, p.peakIntensity");
-            sql.Append(@" FROM RefSpectra r");
+                sql.Append($@", p.{RefSpectraPeaksColumn.peakMZ}, p.{RefSpectraPeaksColumn.peakIntensity}");
+            sql.Append($@" FROM {BlibSchema.RefSpectraTable.Name} r");
             if (withPeaks || requirePeaksRow)
-                sql.Append(requirePeaksRow ? @" JOIN" : @" LEFT JOIN").Append(@" RefSpectraPeaks p ON r.id = p.RefSpectraID");
+            {
+                sql.Append(requirePeaksRow ? @" JOIN" : @" LEFT JOIN")
+                    .Append($@" {BlibSchema.RefSpectraPeaksTable.Name} p ON r.{RefSpectraColumn.id} = p.{RefSpectraPeaksColumn.RefSpectraID}");
+            }
+            orderBy ??= $@"r.{RefSpectraColumn.id}";
             where.AppendTo(sql);
             sql.Append(@" ORDER BY ").Append(orderBy);
             using (var command = BlibSqlite.Command(_connection, sql.ToString()))
@@ -518,7 +539,7 @@ namespace pwiz.BiblioSpec.IO
                 return Array.Empty<BlibRetentionTimeRecord>();
             var where = new WhereClause();
             if (partitionCount > 1)
-                where.AddPartition(@"RefSpectraID", IdSpan(), partitionCount, partitionIndex);
+                where.AddPartition(RetentionTimesColumn.RefSpectraID.ToString(), IdSpan(), partitionCount, partitionIndex);
             return EnumerateRetentionTimes(columns, where);
         }
 
@@ -534,23 +555,23 @@ namespace pwiz.BiblioSpec.IO
             if (columns.Count == 0)
                 return Array.Empty<BlibRetentionTimeRecord>();
             var where = new WhereClause();
-            where.Add(@"RefSpectraID = @id", @"@id", refId);
+            where.Add($@"{RetentionTimesColumn.RefSpectraID} = @id", @"@id", refId);
             return EnumerateRetentionTimes(columns, where).ToList();
         }
 
         /// <summary>The <c>RetentionTimes</c> rows counted: every observation of every spectrum; 0 without the table.</summary>
         public int CountRetentionTimes()
         {
-            if (!HasTable(TABLE_RETENTION_TIMES))
+            if (!HasTable<RetentionTimesColumn>())
                 return 0;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT COUNT(*) FROM RetentionTimes"))
+            using (var command = BlibSqlite.Command(_connection, $@"SELECT COUNT(*) FROM {BlibSchema.RetentionTimesTable.Name}"))
                 return Convert.ToInt32(command.ExecuteScalar());
         }
 
         private RetentionTimeColumns RetentionTimeColumnsOfLibrary()
         {
             return _retentionTimeColumns ??
-                   (_retentionTimeColumns = new RetentionTimeColumns(BlibSqlite.ColumnNames(_connection, TABLE_RETENTION_TIMES)));
+                   (_retentionTimeColumns = new RetentionTimeColumns(Table<RetentionTimesColumn>()));
         }
 
         /// <summary>The scan of <see cref="ReadRetentionTimes(int,int)"/>, deferred until enumerated; the arguments were checked by the caller.</summary>
@@ -558,9 +579,9 @@ namespace pwiz.BiblioSpec.IO
         {
             var sql = new StringBuilder(@"SELECT ");
             sql.Append(columns.SelectList(string.Empty));
-            sql.Append(@" FROM RetentionTimes");
+            sql.Append($@" FROM {BlibSchema.RetentionTimesTable.Name}");
             where.AppendTo(sql);
-            sql.Append(@" ORDER BY RefSpectraID");
+            sql.Append($@" ORDER BY {RetentionTimesColumn.RefSpectraID}");
             using (var command = BlibSqlite.Command(_connection, sql.ToString()))
             {
                 where.Bind(command);
@@ -580,9 +601,11 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public BlibPeaks ReadPeaks(long refId, int numPeaks)
         {
-            if (!HasTable(TABLE_REF_SPECTRA_PEAKS))
+            if (!HasTable<RefSpectraPeaksColumn>())
                 return null;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT peakMZ, peakIntensity FROM RefSpectraPeaks WHERE RefSpectraID = @id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {RefSpectraPeaksColumn.peakMZ}, {RefSpectraPeaksColumn.peakIntensity} FROM {BlibSchema.RefSpectraPeaksTable.Name} " +
+                       $@"WHERE {RefSpectraPeaksColumn.RefSpectraID} = @id"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -598,9 +621,11 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<BlibModification> ReadModifications(long refId)
         {
             var modifications = new List<BlibModification>();
-            if (!HasTable(TABLE_MODIFICATIONS))
+            if (!HasTable<ModificationsColumn>())
                 return modifications;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT position, mass FROM Modifications WHERE RefSpectraID = @id ORDER BY id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {ModificationsColumn.position}, {ModificationsColumn.mass} FROM {BlibSchema.ModificationsTable.Name} " +
+                       $@"WHERE {ModificationsColumn.RefSpectraID} = @id ORDER BY {ModificationsColumn.id}"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -616,10 +641,14 @@ namespace pwiz.BiblioSpec.IO
         public IReadOnlyList<BlibPeakAnnotation> ReadAnnotations(long refId)
         {
             var annotations = new List<BlibPeakAnnotation>();
-            if (!HasTable(TABLE_REF_SPECTRA_PEAK_ANNOTATIONS))
+            if (!HasTable<RefSpectraPeakAnnotationsColumn>())
                 return annotations;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT peakIndex, name, charge, mzTheoretical, mzObserved, formula, inchiKey, otherKeys, " +
-                                                   @"adduct, comment FROM RefSpectraPeakAnnotations WHERE RefSpectraID = @id ORDER BY id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {RefSpectraPeakAnnotationsColumn.peakIndex}, {RefSpectraPeakAnnotationsColumn.name}, {RefSpectraPeakAnnotationsColumn.charge}, " +
+                       $@"{RefSpectraPeakAnnotationsColumn.mzTheoretical}, {RefSpectraPeakAnnotationsColumn.mzObserved}, {RefSpectraPeakAnnotationsColumn.formula}, " +
+                       $@"{RefSpectraPeakAnnotationsColumn.inchiKey}, {RefSpectraPeakAnnotationsColumn.otherKeys}, {RefSpectraPeakAnnotationsColumn.adduct}, " +
+                       $@"{RefSpectraPeakAnnotationsColumn.comment} FROM {BlibSchema.RefSpectraPeakAnnotationsTable.Name} " +
+                       $@"WHERE {RefSpectraPeakAnnotationsColumn.RefSpectraID} = @id ORDER BY {RefSpectraPeakAnnotationsColumn.id}"))
             {
                 command.Parameters.AddWithValue(@"@id", refId);
                 using (var reader = command.ExecuteReader())
@@ -662,7 +691,9 @@ namespace pwiz.BiblioSpec.IO
 
         private BlibLibraryInfo ReadInfo()
         {
-            using (var command = BlibSqlite.Command(_connection, @"SELECT libLSID, createTime, numSpecs, majorVersion, minorVersion FROM LibInfo"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {LibInfoColumn.libLSID}, {LibInfoColumn.createTime}, {LibInfoColumn.numSpecs}, {LibInfoColumn.majorVersion}, " +
+                       $@"{LibInfoColumn.minorVersion} FROM {BlibSchema.LibInfoTable.Name}"))
             using (var reader = command.ExecuteReader())
             {
                 if (!reader.Read())
@@ -685,7 +716,8 @@ namespace pwiz.BiblioSpec.IO
         {
             if (_idSpan.HasValue)
                 return _idSpan.Value;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT MIN(id), MAX(id) FROM RefSpectra"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT MIN({RefSpectraColumn.id}), MAX({RefSpectraColumn.id}) FROM {BlibSchema.RefSpectraTable.Name}"))
             using (var reader = command.ExecuteReader())
             {
                 _idSpan = reader.Read() && !reader.IsDBNull(0)
@@ -768,121 +800,118 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// The columns of a table the reader knows, with the ordinal each has in a SELECT of
-        /// those the library has, or -1 for a column the library lacks, which reads as the
-        /// record's default. A column a library of an older schema holds under an earlier name
-        /// is read from that name (<see cref="Source"/>), as the current column.
+        /// The columns of a table the reader knows, the members of <typeparamref name="TColumn"/>
+        /// that are not replaced by another, with the ordinal each has in a SELECT of those the
+        /// library has, or -1 for a column the library lacks, which reads as the record's
+        /// default. A column a library of an older schema holds under a name the current column
+        /// replaced (<see cref="SqliteColumnAttribute.ReplacedBy"/>) is read from that name
+        /// (<see cref="Source"/>), as the current column.
         /// </summary>
-        private abstract class KnownColumns
+        private abstract class KnownColumns<TColumn> where TColumn : struct, Enum
         {
-            private readonly string[] _names;
+            // Each indexed by the member's value: the enum's members are numbered from 0 in order.
             private readonly string[] _sources;
             private readonly int[] _ordinals;
+            private readonly bool[] _fromReplaced;
+            private readonly List<TColumn> _selected = new List<TColumn>();
 
-            protected KnownColumns(string[] names, HashSet<string> present, IReadOnlyDictionary<string, string[]> legacyNames = null)
+            protected KnownColumns(SqliteTableSchema<TColumn> table)
             {
-                _names = names;
-                _sources = new string[names.Length];
-                _ordinals = new int[names.Length];
-                Count = 0;
-                for (int i = 0; i < names.Length; i++)
+                var members = Enum.GetValues<TColumn>();
+                _sources = new string[members.Length];
+                _ordinals = new int[members.Length];
+                _fromReplaced = new bool[members.Length];
+                foreach (var member in members)
                 {
-                    _sources[i] = SourceOf(names[i], present, legacyNames);
-                    _ordinals[i] = _sources[i] != null ? Count++ : -1;
+                    int index = Index(member);
+                    _ordinals[index] = -1;
+                    if (SqliteTableSchema<TColumn>.Declaration(member).ReplacedBy != null)
+                        continue;
+                    string source = table.SourceOf(member);
+                    if (source == null)
+                        continue;
+                    _sources[index] = source;
+                    _fromReplaced[index] = source != member.ToString();
+                    _ordinals[index] = _selected.Count;
+                    _selected.Add(member);
                 }
             }
 
             /// <summary>The columns the library has, which the SELECT lists.</summary>
-            public int Count { get; }
+            public int Count
+            {
+                get { return _selected.Count; }
+            }
 
             /// <summary>
             /// The comma-separated columns the library has, each under <paramref name="prefix"/>
-            /// (a table alias with its dot); one read from an earlier name is aliased to its current one.
+            /// (a table alias with its dot); one read from a replaced name is aliased to its current one.
             /// </summary>
             public string SelectList(string prefix)
             {
                 var list = new StringBuilder();
-                for (int i = 0; i < _names.Length; i++)
+                foreach (var column in _selected)
                 {
-                    if (_ordinals[i] < 0)
-                        continue;
                     if (list.Length > 0)
                         list.Append(@", ");
-                    list.Append(prefix).Append(_sources[i]);
-                    if (_sources[i] != _names[i])
-                        list.Append(@" AS ").Append(_names[i]);
+                    list.Append(prefix).Append(Source(column));
+                    if (FromReplaced(column))
+                        list.Append(@" AS ").Append(column);
                 }
                 return list.ToString();
             }
 
-            protected int Ordinal(int column)
+            /// <summary>Whether the library has <paramref name="column"/>, under its name or one it replaced.</summary>
+            public bool Has(TColumn column)
             {
-                return _ordinals[column];
+                return _ordinals[Index(column)] >= 0;
             }
 
-            protected bool Has(int column)
+            /// <summary>The library's column read for <paramref name="column"/>: its name, one it replaced, or null when the library lacks it.</summary>
+            public string Source(TColumn column)
             {
-                return _ordinals[column] >= 0;
+                return _sources[Index(column)];
             }
 
-            /// <summary>Whether the library has the column of current <paramref name="name"/>, under that name or an earlier one.</summary>
-            public bool HasNamed(string name)
+            protected int Ordinal(TColumn column)
             {
-                int column = Array.IndexOf(_names, name);
-                return column >= 0 && Has(column);
+                return _ordinals[Index(column)];
             }
 
-            /// <summary>The library's column read for <paramref name="column"/>: its current name, an earlier one, or null when the library lacks it.</summary>
-            protected string Source(int column)
+            /// <summary>Whether <paramref name="column"/> is read from a name it replaced.</summary>
+            protected bool FromReplaced(TColumn column)
             {
-                return _sources[column];
+                return _fromReplaced[Index(column)];
             }
 
-            /// <summary>Whether <paramref name="column"/> is read from an earlier name.</summary>
-            protected bool FromLegacyName(int column)
+            private static int Index(TColumn column)
             {
-                return _sources[column] != null && _sources[column] != _names[column];
+                return Unsafe.As<TColumn, int>(ref column);
             }
 
-            private static string SourceOf(string name, HashSet<string> present, IReadOnlyDictionary<string, string[]> legacyNames)
+            protected string Text(SqliteDataReader reader, TColumn column)
             {
-                if (present.Contains(name))
-                    return name;
-                if (legacyNames != null && legacyNames.TryGetValue(name, out var earlier))
-                {
-                    foreach (string legacy in earlier)
-                    {
-                        if (present.Contains(legacy))
-                            return legacy;
-                    }
-                }
-                return null;
+                return GetString(reader, Ordinal(column));
             }
 
-            protected string Text(SqliteDataReader reader, int column)
+            protected double? Real(SqliteDataReader reader, TColumn column)
             {
-                return GetString(reader, _ordinals[column]);
+                return GetDouble(reader, Ordinal(column));
             }
 
-            protected double? Real(SqliteDataReader reader, int column)
+            protected int? Integer(SqliteDataReader reader, TColumn column)
             {
-                return GetDouble(reader, _ordinals[column]);
+                return GetInt32(reader, Ordinal(column));
             }
 
-            protected int? Integer(SqliteDataReader reader, int column)
+            protected long? Integer64(SqliteDataReader reader, TColumn column)
             {
-                return GetInt32(reader, _ordinals[column]);
-            }
-
-            protected long? Integer64(SqliteDataReader reader, int column)
-            {
-                return GetInt64(reader, _ordinals[column]);
+                return GetInt64(reader, Ordinal(column));
             }
 
             /// <summary>
-            /// The ion mobility of a row read from the legacy columns
-            /// (<see cref="LEGACY_ION_MOBILITY_NAMES"/>): a drift time where the library has no
-            /// <c>ionMobilityType</c> to say (schemas 4 and 5); in schemas 2 and 3
+            /// The ion mobility of a row read from the replaced columns: a drift time where the
+            /// library has no <c>ionMobilityType</c> to say (schemas 4 and 5); in schemas 2 and 3
             /// <c>ionMobilityValue</c> held a drift time or a CCS, told apart by a type of that
             /// schema's own (1 drift time, 2 CCS), so only the drift time is an ion mobility and
             /// the CCS is returned as one when <paramref name="ccsFromValue"/> says so, which
@@ -899,7 +928,7 @@ namespace pwiz.BiblioSpec.IO
                         ionMobilityType = BlibWriter.ION_MOBILITY_TYPE_DRIFT_TIME;
                     return;
                 }
-                if (source != @"ionMobilityValue" || ionMobilityType == BlibWriter.ION_MOBILITY_TYPE_DRIFT_TIME)
+                if (source != nameof(RefSpectraColumn.ionMobilityValue) || ionMobilityType == BlibWriter.ION_MOBILITY_TYPE_DRIFT_TIME)
                     return;
                 // The schema-3 type codes are not the current ones: 2 was a CCS.
                 if (ccsFromValue && ionMobilityType == 2 && ionMobility.HasValue)
@@ -910,34 +939,17 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// The <c>RefSpectra</c> columns, in the order <see cref="BlibSchema.CreateRefSpectra"/>
-        /// declares them. A NULL in a column the library has reads as null, or as 0 in a column
-        /// the record holds as a plain number. The ion mobility columns of the schemas before
-        /// <see cref="BlibSchema.MinVersionImsUnits"/> read as the current ones
-        /// (<see cref="LEGACY_ION_MOBILITY_NAMES"/>).
+        /// The <c>RefSpectra</c> columns of <see cref="RefSpectraColumn"/>, the optional ones
+        /// included. A NULL in a column the library has reads as null, or as 0 in a column the
+        /// record holds as a plain number. The ion mobility columns of the schemas before
+        /// <see cref="BlibSchema.MinVersionImsUnits"/> read as the current ones.
         /// </summary>
-        private sealed class SpectrumColumns : KnownColumns
+        private sealed class SpectrumColumns : KnownColumns<RefSpectraColumn>
         {
-            private const int ID = 0, PEPTIDE_SEQ = 1, PRECURSOR_MZ = 2, PRECURSOR_CHARGE = 3, PEPTIDE_MOD_SEQ = 4, PREV_AA = 5, NEXT_AA = 6,
-                COPIES = 7, NUM_PEAKS = 8, ION_MOBILITY = 9, CCS = 10, ION_MOBILITY_HIGH_ENERGY_OFFSET = 11, ION_MOBILITY_TYPE = 12,
-                RETENTION_TIME = 13, START_TIME = 14, END_TIME = 15, TOTAL_ION_CURRENT = 16, MOLECULE_NAME = 17, CHEMICAL_FORMULA = 18,
-                PRECURSOR_ADDUCT = 19, INCHI_KEY = 20, OTHER_KEYS = 21, FILE_ID = 22, SPEC_ID_IN_FILE = 23, SCORE = 24, SCORE_TYPE = 25,
-                PRECURSOR_Q_VALUE = 26, PRECURSOR_PEP = 27, PEPTIDE_Q_VALUE = 28, PEPTIDE_PEP = 29;
-
-            // The standard columns, then the optional ones (BlibSchema.OptionalRefSpectraColumns).
-            private static readonly string[] NAMES =
+            public SpectrumColumns(SqliteTableSchema<RefSpectraColumn> table)
+                : base(table)
             {
-                @"id", @"peptideSeq", @"precursorMZ", @"precursorCharge", @"peptideModSeq", @"prevAA", @"nextAA", @"copies", @"numPeaks",
-                @"ionMobility", @"collisionalCrossSectionSqA", @"ionMobilityHighEnergyOffset", @"ionMobilityType", @"retentionTime",
-                @"startTime", @"endTime", @"totalIonCurrent", @"moleculeName", @"chemicalFormula", @"precursorAdduct", @"inchiKey",
-                @"otherKeys", @"fileID", @"SpecIDinFile", @"score", @"scoreType",
-                BlibSchema.PrecursorQValue.Name, BlibSchema.PrecursorPep.Name, BlibSchema.PeptideQValue.Name, BlibSchema.PeptidePep.Name,
-            };
-
-            public SpectrumColumns(HashSet<string> present)
-                : base(NAMES, present, LEGACY_ION_MOBILITY_NAMES)
-            {
-                if (!Has(ID))
+                if (!Has(RefSpectraColumn.id))
                     throw new InvalidDataException(@"The library has no RefSpectra table");
             }
 
@@ -950,181 +962,151 @@ namespace pwiz.BiblioSpec.IO
             /// </summary>
             public string PrecursorOrder(string prefix)
             {
-                var columns = new List<int>();
-                columns.Add(PEPTIDE_MOD_SEQ);
-                bool smallMolecules = Has(INCHI_KEY);
+                var columns = new List<RefSpectraColumn> { RefSpectraColumn.peptideModSeq };
+                bool smallMolecules = Has(RefSpectraColumn.inchiKey);
                 if (smallMolecules)
-                    columns.AddRange(new[] { MOLECULE_NAME, CHEMICAL_FORMULA, INCHI_KEY, OTHER_KEYS });
-                columns.Add(PRECURSOR_CHARGE);
+                {
+                    columns.AddRange(new[]
+                    {
+                        RefSpectraColumn.moleculeName, RefSpectraColumn.chemicalFormula, RefSpectraColumn.inchiKey, RefSpectraColumn.otherKeys,
+                    });
+                }
+                columns.Add(RefSpectraColumn.precursorCharge);
                 if (smallMolecules)
-                    columns.Add(PRECURSOR_ADDUCT);
+                    columns.Add(RefSpectraColumn.precursorAdduct);
                 columns.AddRange(new[]
                 {
-                    SPEC_ID_IN_FILE, RETENTION_TIME, ION_MOBILITY, CCS, ION_MOBILITY_HIGH_ENERGY_OFFSET, START_TIME, END_TIME,
-                    TOTAL_ION_CURRENT,
+                    RefSpectraColumn.SpecIDinFile, RefSpectraColumn.retentionTime, RefSpectraColumn.ionMobility,
+                    RefSpectraColumn.collisionalCrossSectionSqA, RefSpectraColumn.ionMobilityHighEnergyOffset, RefSpectraColumn.startTime,
+                    RefSpectraColumn.endTime, RefSpectraColumn.totalIonCurrent,
                 });
-                var order = new StringBuilder();
-                foreach (int column in columns)
-                {
-                    if (!Has(column))
-                        continue;
-                    if (order.Length > 0)
-                        order.Append(@", ");
-                    order.Append(prefix).Append(Source(column));
-                }
-                return order.ToString();
-            }
-
-            /// <summary>The library's name for <c>SpecIDinFile</c>, or null without the column.</summary>
-            public string SpecIdInFileColumn
-            {
-                get { return Source(SPEC_ID_IN_FILE); }
-            }
-
-            /// <summary>The library's name for <c>numPeaks</c>, or null without the column.</summary>
-            public string NumPeaksColumn
-            {
-                get { return Source(NUM_PEAKS); }
-            }
-
-            /// <summary>The library's name for <c>scoreType</c>, or null without the column.</summary>
-            public string ScoreTypeColumn
-            {
-                get { return Source(SCORE_TYPE); }
+                return string.Join(@", ", columns.Where(Has).Select(column => prefix + Source(column)));
             }
 
             public BlibSpectrumRecord Read(SqliteDataReader reader)
             {
-                var spectrum = new BlibSpectrumRecord { Id = reader.GetInt64(Ordinal(ID)) };
-                if (Has(PEPTIDE_SEQ))
-                    spectrum.PeptideSeq = Text(reader, PEPTIDE_SEQ);
-                if (Has(PRECURSOR_MZ))
-                    spectrum.PrecursorMz = Real(reader, PRECURSOR_MZ) ?? 0;
-                if (Has(PRECURSOR_CHARGE))
-                    spectrum.PrecursorCharge = Integer(reader, PRECURSOR_CHARGE) ?? 0;
-                if (Has(PEPTIDE_MOD_SEQ))
-                    spectrum.PeptideModSeq = Text(reader, PEPTIDE_MOD_SEQ);
-                if (Has(PREV_AA))
-                    spectrum.PrevAA = Text(reader, PREV_AA);
-                if (Has(NEXT_AA))
-                    spectrum.NextAA = Text(reader, NEXT_AA);
-                if (Has(COPIES))
-                    spectrum.Copies = Integer(reader, COPIES) ?? 0;
-                if (Has(NUM_PEAKS))
-                    spectrum.NumPeaks = Integer(reader, NUM_PEAKS) ?? 0;
-                if (Has(ION_MOBILITY))
-                    spectrum.IonMobility = Real(reader, ION_MOBILITY);
-                if (Has(CCS))
-                    spectrum.CollisionalCrossSectionSqA = Real(reader, CCS);
-                if (Has(ION_MOBILITY_HIGH_ENERGY_OFFSET))
-                    spectrum.IonMobilityHighEnergyOffset = Real(reader, ION_MOBILITY_HIGH_ENERGY_OFFSET);
-                if (Has(ION_MOBILITY_TYPE))
-                    spectrum.IonMobilityType = Integer(reader, ION_MOBILITY_TYPE) ?? BlibWriter.ION_MOBILITY_TYPE_NONE;
-                if (FromLegacyName(ION_MOBILITY))
+                var spectrum = new BlibSpectrumRecord { Id = reader.GetInt64(Ordinal(RefSpectraColumn.id)) };
+                if (Has(RefSpectraColumn.peptideSeq))
+                    spectrum.PeptideSeq = Text(reader, RefSpectraColumn.peptideSeq);
+                if (Has(RefSpectraColumn.precursorMZ))
+                    spectrum.PrecursorMz = Real(reader, RefSpectraColumn.precursorMZ) ?? 0;
+                if (Has(RefSpectraColumn.precursorCharge))
+                    spectrum.PrecursorCharge = Integer(reader, RefSpectraColumn.precursorCharge) ?? 0;
+                if (Has(RefSpectraColumn.peptideModSeq))
+                    spectrum.PeptideModSeq = Text(reader, RefSpectraColumn.peptideModSeq);
+                if (Has(RefSpectraColumn.prevAA))
+                    spectrum.PrevAA = Text(reader, RefSpectraColumn.prevAA);
+                if (Has(RefSpectraColumn.nextAA))
+                    spectrum.NextAA = Text(reader, RefSpectraColumn.nextAA);
+                if (Has(RefSpectraColumn.copies))
+                    spectrum.Copies = Integer(reader, RefSpectraColumn.copies) ?? 0;
+                if (Has(RefSpectraColumn.numPeaks))
+                    spectrum.NumPeaks = Integer(reader, RefSpectraColumn.numPeaks) ?? 0;
+                if (Has(RefSpectraColumn.ionMobility))
+                    spectrum.IonMobility = Real(reader, RefSpectraColumn.ionMobility);
+                if (Has(RefSpectraColumn.collisionalCrossSectionSqA))
+                    spectrum.CollisionalCrossSectionSqA = Real(reader, RefSpectraColumn.collisionalCrossSectionSqA);
+                if (Has(RefSpectraColumn.ionMobilityHighEnergyOffset))
+                    spectrum.IonMobilityHighEnergyOffset = Real(reader, RefSpectraColumn.ionMobilityHighEnergyOffset);
+                if (Has(RefSpectraColumn.ionMobilityType))
+                    spectrum.IonMobilityType = Integer(reader, RefSpectraColumn.ionMobilityType) ?? BlibWriter.ION_MOBILITY_TYPE_NONE;
+                if (FromReplaced(RefSpectraColumn.ionMobility))
                 {
                     // Only the drift time of a schema-3 row is an ion mobility, as BlibFilter has always read it.
                     double? ionMobility = spectrum.IonMobility, ccs = spectrum.CollisionalCrossSectionSqA;
                     int ionMobilityType = spectrum.IonMobilityType;
-                    ReadLegacyIonMobility(Source(ION_MOBILITY), Has(ION_MOBILITY_TYPE), false, ref ionMobility, ref ionMobilityType, ref ccs);
+                    ReadLegacyIonMobility(Source(RefSpectraColumn.ionMobility), Has(RefSpectraColumn.ionMobilityType), false,
+                        ref ionMobility, ref ionMobilityType, ref ccs);
                     spectrum.IonMobility = ionMobility;
                     spectrum.IonMobilityType = ionMobilityType;
                     spectrum.CollisionalCrossSectionSqA = ccs;
                 }
-                if (Has(RETENTION_TIME))
-                    spectrum.RetentionTime = Real(reader, RETENTION_TIME);
-                if (Has(START_TIME))
-                    spectrum.StartTime = Real(reader, START_TIME);
-                if (Has(END_TIME))
-                    spectrum.EndTime = Real(reader, END_TIME);
-                if (Has(TOTAL_ION_CURRENT))
-                    spectrum.TotalIonCurrent = Real(reader, TOTAL_ION_CURRENT);
-                if (Has(MOLECULE_NAME))
-                    spectrum.MoleculeName = Text(reader, MOLECULE_NAME);
-                if (Has(CHEMICAL_FORMULA))
-                    spectrum.ChemicalFormula = Text(reader, CHEMICAL_FORMULA);
-                if (Has(PRECURSOR_ADDUCT))
-                    spectrum.PrecursorAdduct = Text(reader, PRECURSOR_ADDUCT);
-                if (Has(INCHI_KEY))
-                    spectrum.InchiKey = Text(reader, INCHI_KEY);
-                if (Has(OTHER_KEYS))
-                    spectrum.OtherKeys = Text(reader, OTHER_KEYS);
-                if (Has(FILE_ID))
-                    spectrum.FileId = Integer64(reader, FILE_ID) ?? 0;
-                if (Has(SPEC_ID_IN_FILE))
-                    spectrum.SpecIdInFile = Text(reader, SPEC_ID_IN_FILE);
-                if (Has(SCORE))
-                    spectrum.Score = Real(reader, SCORE) ?? 0;
-                if (Has(SCORE_TYPE))
-                    spectrum.ScoreType = Integer(reader, SCORE_TYPE) ?? BlibWriter.SCORE_TYPE_UNKNOWN;
-                if (Has(PRECURSOR_Q_VALUE))
-                    spectrum.PrecursorQValue = Real(reader, PRECURSOR_Q_VALUE);
-                if (Has(PRECURSOR_PEP))
-                    spectrum.PrecursorPep = Real(reader, PRECURSOR_PEP);
-                if (Has(PEPTIDE_Q_VALUE))
-                    spectrum.PeptideQValue = Real(reader, PEPTIDE_Q_VALUE);
-                if (Has(PEPTIDE_PEP))
-                    spectrum.PeptidePep = Real(reader, PEPTIDE_PEP);
+                if (Has(RefSpectraColumn.retentionTime))
+                    spectrum.RetentionTime = Real(reader, RefSpectraColumn.retentionTime);
+                if (Has(RefSpectraColumn.startTime))
+                    spectrum.StartTime = Real(reader, RefSpectraColumn.startTime);
+                if (Has(RefSpectraColumn.endTime))
+                    spectrum.EndTime = Real(reader, RefSpectraColumn.endTime);
+                if (Has(RefSpectraColumn.totalIonCurrent))
+                    spectrum.TotalIonCurrent = Real(reader, RefSpectraColumn.totalIonCurrent);
+                if (Has(RefSpectraColumn.moleculeName))
+                    spectrum.MoleculeName = Text(reader, RefSpectraColumn.moleculeName);
+                if (Has(RefSpectraColumn.chemicalFormula))
+                    spectrum.ChemicalFormula = Text(reader, RefSpectraColumn.chemicalFormula);
+                if (Has(RefSpectraColumn.precursorAdduct))
+                    spectrum.PrecursorAdduct = Text(reader, RefSpectraColumn.precursorAdduct);
+                if (Has(RefSpectraColumn.inchiKey))
+                    spectrum.InchiKey = Text(reader, RefSpectraColumn.inchiKey);
+                if (Has(RefSpectraColumn.otherKeys))
+                    spectrum.OtherKeys = Text(reader, RefSpectraColumn.otherKeys);
+                if (Has(RefSpectraColumn.fileID))
+                    spectrum.FileId = Integer64(reader, RefSpectraColumn.fileID) ?? 0;
+                if (Has(RefSpectraColumn.SpecIDinFile))
+                    spectrum.SpecIdInFile = Text(reader, RefSpectraColumn.SpecIDinFile);
+                if (Has(RefSpectraColumn.score))
+                    spectrum.Score = Real(reader, RefSpectraColumn.score) ?? 0;
+                if (Has(RefSpectraColumn.scoreType))
+                    spectrum.ScoreType = Integer(reader, RefSpectraColumn.scoreType) ?? BlibWriter.SCORE_TYPE_UNKNOWN;
+                if (Has(RefSpectraColumn.PrecursorQValue))
+                    spectrum.PrecursorQValue = Real(reader, RefSpectraColumn.PrecursorQValue);
+                if (Has(RefSpectraColumn.PrecursorPep))
+                    spectrum.PrecursorPep = Real(reader, RefSpectraColumn.PrecursorPep);
+                if (Has(RefSpectraColumn.PeptideQValue))
+                    spectrum.PeptideQValue = Real(reader, RefSpectraColumn.PeptideQValue);
+                if (Has(RefSpectraColumn.PeptidePep))
+                    spectrum.PeptidePep = Real(reader, RefSpectraColumn.PeptidePep);
                 return spectrum;
             }
         }
 
         /// <summary>
-        /// The <c>RetentionTimes</c> columns of <see cref="BlibSchema.CreateRetentionTimes"/>. The
-        /// ion mobility columns of the schemas before <see cref="BlibSchema.MinVersionImsUnits"/>
-        /// read as the current ones (<see cref="LEGACY_ION_MOBILITY_NAMES"/>), a schema-3 CCS
-        /// included, as Skyline has always read its libraries' observations.
+        /// The <c>RetentionTimes</c> columns of <see cref="RetentionTimesColumn"/>. The ion
+        /// mobility columns of the schemas before <see cref="BlibSchema.MinVersionImsUnits"/>
+        /// read as the current ones, a schema-3 CCS included, as Skyline has always read its
+        /// libraries' observations.
         /// </summary>
-        private sealed class RetentionTimeColumns : KnownColumns
+        private sealed class RetentionTimeColumns : KnownColumns<RetentionTimesColumn>
         {
-            private const int REF_SPECTRA_ID = 0, REDUNDANT_REF_SPECTRA_ID = 1, SPECTRUM_SOURCE_ID = 2, ION_MOBILITY = 3, CCS = 4,
-                ION_MOBILITY_HIGH_ENERGY_OFFSET = 5, ION_MOBILITY_TYPE = 6, RETENTION_TIME = 7, START_TIME = 8, END_TIME = 9, SCORE = 10,
-                BEST_SPECTRUM = 11;
-
-            private static readonly string[] NAMES =
-            {
-                @"RefSpectraID", @"RedundantRefSpectraID", @"SpectrumSourceID", @"ionMobility", @"collisionalCrossSectionSqA",
-                @"ionMobilityHighEnergyOffset", @"ionMobilityType", @"retentionTime", @"startTime", @"endTime", @"score", @"bestSpectrum",
-            };
-
-            public RetentionTimeColumns(HashSet<string> present)
-                : base(NAMES, present, LEGACY_ION_MOBILITY_NAMES)
+            public RetentionTimeColumns(SqliteTableSchema<RetentionTimesColumn> table)
+                : base(table)
             {
             }
 
             public BlibRetentionTimeRecord Read(SqliteDataReader reader)
             {
-                var row = new BlibRetentionTimeRecord { RefSpectraId = Integer64(reader, REF_SPECTRA_ID) ?? 0 };
-                if (Has(REDUNDANT_REF_SPECTRA_ID))
-                    row.RedundantRefSpectraId = Integer64(reader, REDUNDANT_REF_SPECTRA_ID) ?? 0;
-                if (Has(SPECTRUM_SOURCE_ID))
-                    row.SpectrumSourceId = Integer64(reader, SPECTRUM_SOURCE_ID);
-                if (Has(ION_MOBILITY))
-                    row.IonMobility = Real(reader, ION_MOBILITY);
-                if (Has(CCS))
-                    row.CollisionalCrossSectionSqA = Real(reader, CCS);
-                if (Has(ION_MOBILITY_HIGH_ENERGY_OFFSET))
-                    row.IonMobilityHighEnergyOffset = Real(reader, ION_MOBILITY_HIGH_ENERGY_OFFSET);
-                if (Has(ION_MOBILITY_TYPE))
-                    row.IonMobilityType = Integer(reader, ION_MOBILITY_TYPE) ?? BlibWriter.ION_MOBILITY_TYPE_NONE;
-                if (FromLegacyName(ION_MOBILITY))
+                var row = new BlibRetentionTimeRecord { RefSpectraId = Integer64(reader, RetentionTimesColumn.RefSpectraID) ?? 0 };
+                if (Has(RetentionTimesColumn.RedundantRefSpectraID))
+                    row.RedundantRefSpectraId = Integer64(reader, RetentionTimesColumn.RedundantRefSpectraID) ?? 0;
+                if (Has(RetentionTimesColumn.SpectrumSourceID))
+                    row.SpectrumSourceId = Integer64(reader, RetentionTimesColumn.SpectrumSourceID);
+                if (Has(RetentionTimesColumn.ionMobility))
+                    row.IonMobility = Real(reader, RetentionTimesColumn.ionMobility);
+                if (Has(RetentionTimesColumn.collisionalCrossSectionSqA))
+                    row.CollisionalCrossSectionSqA = Real(reader, RetentionTimesColumn.collisionalCrossSectionSqA);
+                if (Has(RetentionTimesColumn.ionMobilityHighEnergyOffset))
+                    row.IonMobilityHighEnergyOffset = Real(reader, RetentionTimesColumn.ionMobilityHighEnergyOffset);
+                if (Has(RetentionTimesColumn.ionMobilityType))
+                    row.IonMobilityType = Integer(reader, RetentionTimesColumn.ionMobilityType) ?? BlibWriter.ION_MOBILITY_TYPE_NONE;
+                if (FromReplaced(RetentionTimesColumn.ionMobility))
                 {
                     double? ionMobility = row.IonMobility, ccs = row.CollisionalCrossSectionSqA;
                     int ionMobilityType = row.IonMobilityType;
-                    ReadLegacyIonMobility(Source(ION_MOBILITY), Has(ION_MOBILITY_TYPE), true, ref ionMobility, ref ionMobilityType, ref ccs);
+                    ReadLegacyIonMobility(Source(RetentionTimesColumn.ionMobility), Has(RetentionTimesColumn.ionMobilityType), true,
+                        ref ionMobility, ref ionMobilityType, ref ccs);
                     row.IonMobility = ionMobility;
                     row.IonMobilityType = ionMobilityType;
                     row.CollisionalCrossSectionSqA = ccs;
                 }
-                if (Has(RETENTION_TIME))
-                    row.RetentionTime = Real(reader, RETENTION_TIME);
-                if (Has(START_TIME))
-                    row.StartTime = Real(reader, START_TIME);
-                if (Has(END_TIME))
-                    row.EndTime = Real(reader, END_TIME);
-                if (Has(SCORE))
-                    row.Score = Real(reader, SCORE);
-                if (Has(BEST_SPECTRUM))
-                    row.BestSpectrum = (Integer(reader, BEST_SPECTRUM) ?? 0) != 0;
+                if (Has(RetentionTimesColumn.retentionTime))
+                    row.RetentionTime = Real(reader, RetentionTimesColumn.retentionTime);
+                if (Has(RetentionTimesColumn.startTime))
+                    row.StartTime = Real(reader, RetentionTimesColumn.startTime);
+                if (Has(RetentionTimesColumn.endTime))
+                    row.EndTime = Real(reader, RetentionTimesColumn.endTime);
+                if (Has(RetentionTimesColumn.score))
+                    row.Score = Real(reader, RetentionTimesColumn.score);
+                if (Has(RetentionTimesColumn.bestSpectrum))
+                    row.BestSpectrum = (Integer(reader, RetentionTimesColumn.bestSpectrum) ?? 0) != 0;
                 return row;
             }
         }

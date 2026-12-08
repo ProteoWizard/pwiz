@@ -30,7 +30,7 @@ namespace pwiz.Skyline.Model.Lib
 {
     /// <summary>
     /// Marks a predicted library's decoys and entrapment peptides the way Osprey's own FASTA route
-    /// marks them: the blib's DecoyPairs table (<see cref="BlibSchema.CreateDecoyPairs"/>), one row
+    /// marks them: the blib's DecoyPairs table (<see cref="DecoyPairsColumn"/>), one row
     /// per spectrum, a decoy's row pointing at its target's. Build Library predicts for a document
     /// that may carry Skyline-generated decoys (each a shuffle of one target, which the decoy
     /// remembers) and the peptides of an entrapment FASTA; once the library is written, this adds
@@ -107,10 +107,10 @@ namespace pwiz.Skyline.Model.Lib
                     rows.Add(FormatRow(id, true, entrapment.Contains(targetKey.Sequence), target.Value, target.Key, decoyMethod));
                 }
             }
-            if (!SqliteOperations.TableExists(connection, BlibSchema.TABLE_DECOY_PAIRS))
+            if (!SqliteOperations.TableExists(connection, BlibSchema.DecoyPairsTable.Name))
             {
-                Execute(connection, BlibSchema.CreateDecoyPairs);
-                Execute(connection, BlibSchema.CreateIdxDecoyPairsTarget);
+                Execute(connection, BlibSchema.DecoyPairsTable.CreateStatement());
+                Execute(connection, BlibSchema.DecoyPairsTargetIndex.Statement);
             }
             // One prepared statement for every row: a FASTA build with decoys and entrapment has
             // many thousands, and a statement parsed per row is a stall after the build
@@ -118,13 +118,17 @@ namespace pwiz.Skyline.Model.Lib
             using (var command = connection.CreateCommand())
             {
                 command.Transaction = transaction;
-                command.CommandText = @"INSERT OR REPLACE INTO DecoyPairs (RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method) " +
-                                      @"VALUES (@id, @isDecoy, @isEntrapment, @pairingId, @targetId, @method)";
-                var parameters = new[] { @"@id", @"@isDecoy", @"@isEntrapment", @"@pairingId", @"@targetId", @"@method" }
-                    .Select(name =>
+                var columns = new[]
+                {
+                    DecoyPairsColumn.RefSpectraID, DecoyPairsColumn.IsDecoy, DecoyPairsColumn.IsEntrapment, DecoyPairsColumn.PairingID,
+                    DecoyPairsColumn.TargetRefSpectraID, DecoyPairsColumn.Method,
+                };
+                command.CommandText = $@"INSERT OR REPLACE INTO {BlibSchema.DecoyPairsTable.Name} ({string.Join(@", ", columns)}) " +
+                                      $@"VALUES ({string.Join(@", ", columns.Select(column => @"@" + column))})";
+                var parameters = columns.Select(column =>
                     {
                         var parameter = command.CreateParameter();
-                        parameter.ParameterName = name;
+                        parameter.ParameterName = @"@" + column;
                         command.Parameters.Add(parameter);
                         return parameter;
                     }).ToArray();
@@ -144,10 +148,12 @@ namespace pwiz.Skyline.Model.Lib
         {
             decoys = entrapment = 0;
             using var connection = SqliteOperations.OpenConnection(blibPath);
-            if (!SqliteOperations.TableExists(connection, BlibSchema.TABLE_DECOY_PAIRS))
+            string decoyPairs = BlibSchema.DecoyPairsTable.Name;
+            if (!SqliteOperations.TableExists(connection, decoyPairs))
                 return;
-            decoys = ExecuteCount(connection, @"SELECT COUNT(*) FROM DecoyPairs WHERE IsDecoy = 1");
-            entrapment = ExecuteCount(connection, @"SELECT COUNT(*) FROM DecoyPairs WHERE IsEntrapment = 1 AND IsDecoy = 0");
+            decoys = ExecuteCount(connection, $@"SELECT COUNT(*) FROM {decoyPairs} WHERE {DecoyPairsColumn.IsDecoy} = 1");
+            entrapment = ExecuteCount(connection,
+                $@"SELECT COUNT(*) FROM {decoyPairs} WHERE {DecoyPairsColumn.IsEntrapment} = 1 AND {DecoyPairsColumn.IsDecoy} = 0");
         }
 
         /// <summary>The unmodified sequences the table flags as entrapment targets (not decoys), for tests; empty when there is no table.</summary>
@@ -155,10 +161,12 @@ namespace pwiz.Skyline.Model.Lib
         {
             var sequences = new HashSet<string>();
             using var connection = SqliteOperations.OpenConnection(blibPath);
-            if (!SqliteOperations.TableExists(connection, BlibSchema.TABLE_DECOY_PAIRS))
+            if (!SqliteOperations.TableExists(connection, BlibSchema.DecoyPairsTable.Name))
                 return sequences;
             using var command = connection.CreateCommand();
-            command.CommandText = @"SELECT DISTINCT r.peptideSeq FROM RefSpectra r JOIN DecoyPairs d ON d.RefSpectraID = r.id WHERE d.IsEntrapment = 1 AND d.IsDecoy = 0";
+            command.CommandText = $@"SELECT DISTINCT r.{RefSpectraColumn.peptideSeq} FROM {BlibSchema.RefSpectraTable.Name} r " +
+                                  $@"JOIN {BlibSchema.DecoyPairsTable.Name} d ON d.{DecoyPairsColumn.RefSpectraID} = r.{RefSpectraColumn.id} " +
+                                  $@"WHERE d.{DecoyPairsColumn.IsEntrapment} = 1 AND d.{DecoyPairsColumn.IsDecoy} = 0";
             using var reader = command.ExecuteReader();
             while (reader.Read())
                 sequences.Add(reader.GetString(0));
@@ -174,11 +182,12 @@ namespace pwiz.Skyline.Model.Lib
         {
             var proteins = new Dictionary<string, HashSet<string>>();
             using var connection = SqliteOperations.OpenConnection(blibPath);
-            if (!SqliteOperations.TableExists(connection, BlibSchema.TABLE_REF_SPECTRA_PROTEINS))
+            if (!SqliteOperations.TableExists(connection, BlibSchema.RefSpectraProteinsTable.Name))
                 return proteins;
             using var command = connection.CreateCommand();
-            command.CommandText = @"SELECT r.peptideSeq, p.accession FROM RefSpectra r " +
-                                  @"JOIN RefSpectraProteins rp ON rp.RefSpectraId = r.id JOIN Proteins p ON p.id = rp.ProteinId";
+            command.CommandText = $@"SELECT r.{RefSpectraColumn.peptideSeq}, p.{ProteinsColumn.accession} FROM {BlibSchema.RefSpectraTable.Name} r " +
+                                  $@"JOIN {BlibSchema.RefSpectraProteinsTable.Name} rp ON rp.{RefSpectraProteinsColumn.RefSpectraId} = r.{RefSpectraColumn.id} " +
+                                  $@"JOIN {BlibSchema.ProteinsTable.Name} p ON p.{ProteinsColumn.id} = rp.{RefSpectraProteinsColumn.ProteinId}";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -207,7 +216,8 @@ namespace pwiz.Skyline.Model.Lib
             var ids = new Dictionary<SpectrumKey, long>();
             var ambiguous = new HashSet<SpectrumKey>();
             using var command = connection.CreateCommand();
-            command.CommandText = @"SELECT id, peptideSeq, precursorCharge FROM RefSpectra";
+            command.CommandText = $@"SELECT {RefSpectraColumn.id}, {RefSpectraColumn.peptideSeq}, {RefSpectraColumn.precursorCharge} " +
+                                  $@"FROM {BlibSchema.RefSpectraTable.Name}";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {

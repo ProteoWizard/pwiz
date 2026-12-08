@@ -24,7 +24,6 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
-using pwiz.Common.Database.NHibernate;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.Common.Database
@@ -127,7 +126,7 @@ namespace pwiz.Common.Database
         /// </summary>
         public static SqliteConnection OpenConnection(string path, bool foreignKeys)
         {
-            var connectionString = SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(path);
+            var connectionString = ConnectionStringBuilder(path);
             connectionString.ForeignKeys = foreignKeys;
             var conn = new SqliteConnection(connectionString.ToString());
             try
@@ -140,6 +139,23 @@ namespace pwiz.Common.Database
                 throw;
             }
             return conn;
+        }
+
+        /// <summary>
+        /// The connection string of the database file at <paramref name="path"/>, as given: a UNC
+        /// or long path needs no escaping. Pooling is off, so a database file is closed when its
+        /// connection is and can then be moved or deleted. Foreign keys are not enforced, as
+        /// System.Data.SQLite did not enforce them on a connection opened directly: the SQLite
+        /// library Microsoft.Data.Sqlite loads turns them on.
+        /// </summary>
+        public static SqliteConnectionStringBuilder ConnectionStringBuilder(string path)
+        {
+            return new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Pooling = false,
+                ForeignKeys = false,
+            };
         }
 
         public static void ExecuteNonQuery(SqliteConnection connection, string sql)

@@ -36,6 +36,12 @@ namespace pwiz.Common.Database
         }
 
         public string Name { get; }
+
+        /// <summary>
+        /// What the table holds, written as an SQL comment after the opening parenthesis of its
+        /// CREATE TABLE, where SQLite keeps it with the table; null for none.
+        /// </summary>
+        public string Comment { get; set; }
     }
 
     /// <summary>
@@ -55,8 +61,9 @@ namespace pwiz.Common.Database
     }
 
     /// <summary>
-    /// Declares the enum member it is on as a column of the current format, with its SQL type
-    /// and constraints.
+    /// Declares the enum member it is on as a column, with its SQL type and constraints: a
+    /// column of the current format, unless it is <see cref="Optional"/> or has been
+    /// <see cref="ReplacedBy"/> another.
     /// </summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class SqliteColumnAttribute : Attribute
@@ -76,5 +83,26 @@ namespace pwiz.Common.Database
         /// The column enum of the table whose primary key this column refers to, or null.
         /// </summary>
         public Type References { get; set; }
+
+        /// <summary>
+        /// What the column holds, written as an SQL comment after it in the CREATE TABLE, where
+        /// SQLite keeps it with the table; null for none. Each line of a comment of several
+        /// lines is a comment line of its own.
+        /// </summary>
+        public string Comment { get; set; }
+
+        /// <summary>
+        /// Whether the column is added only to a file whose writer has values for it, so a table
+        /// is created without it and a file is not upgraded to have it.
+        /// </summary>
+        public bool Optional { get; set; }
+
+        /// <summary>
+        /// The member, named with <c>nameof</c>, of the current column that holds what this one
+        /// held in files of an older format; null for a column the current format has. A
+        /// replaced column is never created, and a reader reads it as its replacement in a file
+        /// that has it and not the replacement.
+        /// </summary>
+        public string ReplacedBy { get; set; }
     }
 }

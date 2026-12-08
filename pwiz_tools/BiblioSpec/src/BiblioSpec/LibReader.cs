@@ -68,7 +68,7 @@ public sealed class LibReader : IDisposable
             _reader = new BlibReader(_connection);
             // cpp LibReader.cpp:79-96 prepared the enumeration over both tables at open, so a
             // library missing either failed there, not at the first read.
-            if (!_reader.HasTable(BlibReader.TABLE_REF_SPECTRA) || !_reader.HasTable(BlibReader.TABLE_REF_SPECTRA_PEAKS))
+            if (!_reader.HasTable<RefSpectraColumn>() || !_reader.HasTable<RefSpectraPeaksColumn>())
             {
                 Verbosity.Error(
                     $"LibReader::initialize cannot prepare SQL statement for enumerating spectra " +

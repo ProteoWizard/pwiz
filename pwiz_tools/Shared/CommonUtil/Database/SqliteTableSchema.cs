@@ -70,6 +70,12 @@ namespace pwiz.Common.Database
 
         public string Name { get; }
 
+        /// <summary>
+        /// What the table holds, written as a comment in <see cref="CreateStatement"/>; null for
+        /// none. Not read from a file.
+        /// </summary>
+        public string Comment { get; set; }
+
         public IReadOnlyList<SqliteColumnSchema> Columns { get; }
 
         /// <summary>
@@ -103,31 +109,61 @@ namespace pwiz.Common.Database
         /// and then the foreign keys, in the order NHibernate wrote them, so that SQLite numbers
         /// the indexes it makes for them as it did in files NHibernate created.
         /// </summary>
+        /// <remarks>
+        /// A table with a <see cref="Comment"/> or a column with one is written a definition per
+        /// line, each followed by its comment, as BiblioSpec writes its tables; a table without
+        /// comments on one line.
+        /// </remarks>
         public string CreateStatement()
         {
-            var sql = new StringBuilder(@"CREATE TABLE ").Append(Name).Append(@" (");
             var keys = Columns.Where(c => c.PrimaryKey).ToList();
             bool inlineKey = keys.Count == 1 && keys[0].AutoIncrement;
-            for (int i = 0; i < Columns.Count; i++)
+            var definitions = new List<(string Definition, string Comment)>();
+            foreach (var column in Columns)
             {
-                var column = Columns[i];
-                if (i > 0)
-                    sql.Append(@", ");
-                sql.Append(column.Name).Append(' ').Append(column.Type);
+                var definition = new StringBuilder(column.Name).Append(' ').Append(column.Type);
                 if (inlineKey && column.PrimaryKey)
-                    sql.Append(@" PRIMARY KEY AUTOINCREMENT");
+                    definition.Append(@" PRIMARY KEY AUTOINCREMENT");
                 if (column.NotNull)
-                    sql.Append(@" NOT NULL");
+                    definition.Append(@" NOT NULL");
                 if (column.Unique)
-                    sql.Append(@" UNIQUE");
+                    definition.Append(@" UNIQUE");
+                definitions.Add((definition.ToString(), column.Comment));
             }
             if (!inlineKey && keys.Count > 0)
-                sql.Append(@", PRIMARY KEY (").Append(string.Join(@", ", keys.Select(c => c.Name))).Append(')');
+                definitions.Add((@"PRIMARY KEY (" + string.Join(@", ", keys.Select(c => c.Name)) + @")", null));
             foreach (var uniqueKey in UniqueKeys)
-                sql.Append(@", UNIQUE (").Append(string.Join(@", ", uniqueKey)).Append(')');
+                definitions.Add((@"UNIQUE (" + string.Join(@", ", uniqueKey) + @")", null));
             foreach (var column in Columns.Where(c => c.References != null))
-                sql.Append(@", FOREIGN KEY (").Append(column.Name).Append(@") REFERENCES ").Append(column.References);
+                definitions.Add((@"FOREIGN KEY (" + column.Name + @") REFERENCES " + column.References, null));
+
+            var sql = new StringBuilder(@"CREATE TABLE ").Append(Name).Append(@" (");
+            if (Comment == null && definitions.All(d => d.Comment == null))
+                return sql.Append(string.Join(@", ", definitions.Select(d => d.Definition))).Append(')').ToString();
+            AppendComment(sql, Comment);
+            sql.Append('\n');
+            for (int i = 0; i < definitions.Count; i++)
+            {
+                sql.Append(definitions[i].Definition);
+                if (i < definitions.Count - 1)
+                    sql.Append(',');
+                AppendComment(sql, definitions[i].Comment);
+                sql.Append('\n');
+            }
             return sql.Append(')').ToString();
+        }
+
+        /// <summary>The ALTER TABLE that adds <paramref name="column"/> to the table.</summary>
+        public string AddColumnStatement(SqliteColumnSchema column)
+        {
+            return $@"ALTER TABLE {Name} ADD COLUMN {column.Name} {column.Type}";
+        }
+
+        /// <summary><paramref name="comment"/> as an SQL comment, each of its lines a comment line of its own.</summary>
+        private static void AppendComment(StringBuilder sql, string comment)
+        {
+            if (comment != null)
+                sql.Append(@" -- ").Append(comment.Replace("\n", "\n-- "));
         }
 
         /// <summary>
@@ -141,22 +177,35 @@ namespace pwiz.Common.Database
         {
             if (!Exists)
                 return new[] { current.CreateStatement() };
-            return current.Columns.Where(column => !HasColumn(column.Name))
-                .Select(column => $@"ALTER TABLE {Name} ADD COLUMN {column.Name} {column.Type}").ToList();
+            return current.Columns.Where(column => !HasColumn(column.Name)).Select(AddColumnStatement).ToList();
         }
     }
 
     /// <summary>
     /// A table whose columns are the members of <typeparamref name="TColumn"/>: an enum that names
-    /// the table with <see cref="SqliteTableAttribute"/> and declares each column of the current
-    /// format with <see cref="SqliteColumnAttribute"/>, in the order of the table. Its methods take
-    /// the enum, so a column of another table does not compile.
+    /// the table with <see cref="SqliteTableAttribute"/> and declares each column with
+    /// <see cref="SqliteColumnAttribute"/>, in the order of the table. Its methods take the enum,
+    /// so a column of another table does not compile.
     /// </summary>
     public class SqliteTableSchema<TColumn> : SqliteTableSchema where TColumn : struct, Enum
     {
-        /// <summary>The table as the code declares it for the current format.</summary>
-        public SqliteTableSchema() : base(TableNameOf(typeof(TColumn)), DeclaredColumns())
+        /// <summary>Every member of the enum declared, in the order of the table, optional and replaced columns included.</summary>
+        private static readonly IReadOnlyDictionary<TColumn, SqliteColumnSchema> DECLARED = DeclareColumns();
+
+        /// <summary>The name of the table of <typeparamref name="TColumn"/>.</summary>
+        public static string TableName
         {
+            get { return TableNameOf(typeof(TColumn)); }
+        }
+
+        /// <summary>
+        /// The table as the code declares it for the current format: its columns neither
+        /// <see cref="SqliteColumnAttribute.Optional"/> nor <see cref="SqliteColumnAttribute.ReplacedBy"/>
+        /// another.
+        /// </summary>
+        public SqliteTableSchema() : base(TableName, DECLARED.Values.Where(column => !column.Optional && column.ReplacedBy == null))
+        {
+            Comment = typeof(TColumn).GetCustomAttribute<SqliteTableAttribute>().Comment;
             foreach (var uniqueKey in typeof(TColumn).GetCustomAttributes<SqliteUniqueKeyAttribute>())
             {
                 foreach (var column in uniqueKey.Columns)
@@ -169,13 +218,38 @@ namespace pwiz.Common.Database
         }
 
         /// <summary>The table as the database of <paramref name="connection"/> has it.</summary>
-        public SqliteTableSchema(SqliteConnection connection) : base(connection, TableNameOf(typeof(TColumn)))
+        public SqliteTableSchema(SqliteConnection connection) : base(connection, TableName)
         {
         }
 
         public bool HasColumn(TColumn column)
         {
             return HasColumn(column.ToString());
+        }
+
+        /// <summary>
+        /// The name of the column of the table that holds <paramref name="column"/>: the column
+        /// itself, or, where the table lacks it, a column it <see cref="SqliteColumnAttribute.ReplacedBy">replaced</see>
+        /// that the table has; null when the table has neither.
+        /// </summary>
+        public string SourceOf(TColumn column)
+        {
+            string name = column.ToString();
+            if (HasColumn(name))
+                return name;
+            return DECLARED.Values.FirstOrDefault(c => c.ReplacedBy == name && HasColumn(c.Name))?.Name;
+        }
+
+        /// <summary>The declaration of <paramref name="column"/>, whatever the table has.</summary>
+        public static SqliteColumnSchema Declaration(TColumn column)
+        {
+            return DECLARED[column];
+        }
+
+        /// <summary>The ALTER TABLE that adds <paramref name="column"/>, an <see cref="SqliteColumnAttribute.Optional"/> one, to the table.</summary>
+        public string AddColumnStatement(TColumn column)
+        {
+            return AddColumnStatement(Declaration(column));
         }
 
         /// <summary>The columns of <paramref name="columns"/> the table has, in the order given.</summary>
@@ -185,23 +259,30 @@ namespace pwiz.Common.Database
         }
 
         /// <summary>The columns of the enum, in the order its members are declared.</summary>
-        private static IEnumerable<SqliteColumnSchema> DeclaredColumns()
+        private static IReadOnlyDictionary<TColumn, SqliteColumnSchema> DeclareColumns()
         {
+            var columns = new Dictionary<TColumn, SqliteColumnSchema>();
             var fields = typeof(TColumn).GetFields(BindingFlags.Public | BindingFlags.Static)
                 .OrderBy(field => field.MetadataToken);
             foreach (var field in fields)
             {
                 var attribute = field.GetCustomAttribute<SqliteColumnAttribute>() ??
                                 throw new InvalidOperationException(string.Format(@"{0}.{1} has no SqliteColumn attribute", typeof(TColumn), field.Name));
-                yield return new SqliteColumnSchema(field.Name, attribute.Type)
+                if (attribute.ReplacedBy != null && !Enum.IsDefined(typeof(TColumn), attribute.ReplacedBy))
+                    throw new InvalidOperationException(string.Format(@"{0}.{1} is replaced by {2}, which is not a member", typeof(TColumn), field.Name, attribute.ReplacedBy));
+                columns.Add((TColumn)field.GetValue(null), new SqliteColumnSchema(field.Name, attribute.Type)
                 {
                     NotNull = attribute.NotNull,
                     PrimaryKey = attribute.PrimaryKey,
                     AutoIncrement = attribute.AutoIncrement,
                     Unique = attribute.Unique,
                     References = attribute.References == null ? null : TableNameOf(attribute.References),
-                };
+                    Comment = attribute.Comment,
+                    Optional = attribute.Optional,
+                    ReplacedBy = attribute.ReplacedBy,
+                });
             }
+            return columns;
         }
 
         private static string TableNameOf(Type columnEnum)
@@ -238,6 +319,15 @@ namespace pwiz.Common.Database
         /// column.
         /// </summary>
         public string References { get; set; }
+
+        /// <summary>What the column holds, written as a comment in the CREATE TABLE. Known only for a declared column.</summary>
+        public string Comment { get; set; }
+
+        /// <summary>Whether the column is added only when a writer has values for it. Known only for a declared column.</summary>
+        public bool Optional { get; set; }
+
+        /// <summary>The current column that holds what this one held in older files, or null. Known only for a declared column.</summary>
+        public string ReplacedBy { get; set; }
 
         /// <summary>The column as a file reports it: name, type, NOT NULL and primary key, for comparing a declared table with a file's.</summary>
         public override string ToString()

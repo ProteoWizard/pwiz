@@ -76,6 +76,11 @@
     <PackageReference Include="JetBrains.Annotations" Version="2024.3.0" />
     <PackageReference Include="IdentityModel" Version="7.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- The managed half of Microsoft.Data.Sqlite, for the SQL helpers under Database/ that
+         every format reader and writer shares. No native SQLite: a project that opens a
+         database references Microsoft.Data.Sqlite, which brings the e_sqlite3 bundle, so
+         the tools that never open one do not ship it. -->
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.11" />
   </ItemGroup>
 
   <!-- File-list defaults: SDK style picks up every *.cs under the project dir,

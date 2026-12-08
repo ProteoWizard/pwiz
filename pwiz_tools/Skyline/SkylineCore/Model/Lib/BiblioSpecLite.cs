@@ -339,7 +339,7 @@ namespace pwiz.Skyline.Model.Lib
         public static bool IsRedundantLibrary(string filepath)
         {
             using var reader = new BlibReader(filepath);
-            return !reader.HasTable(BlibReader.TABLE_RETENTION_TIMES);
+            return !reader.HasTable<RetentionTimesColumn>();
         }
 
         /// <summary>
@@ -432,17 +432,17 @@ namespace pwiz.Skyline.Model.Lib
                 // A library of schema 1 or later lists its source files, and one without the
                 // table is damaged. The reader reads none for a schema-0 library, which never
                 // had the table, so the requirement is checked here, as this loader always has.
-                if (info.SchemaVersion > 0 && !reader.HasTable(BlibReader.TABLE_SPECTRUM_SOURCE_FILES))
+                if (info.SchemaVersion > 0 && !reader.HasTable<SpectrumSourceFilesColumn>())
                 {
                     throw new InvalidDataException(string.Format(
                         LibResources.BiblioSpecLiteLibrary_ReadFromDatabase_The_library__0__has_no__1__table,
-                        FilePath, BlibReader.TABLE_SPECTRUM_SOURCE_FILES));
+                        FilePath, BlibSchema.SpectrumSourceFilesTable.Name));
                 }
 
                 // Corrupted library without a valid row count, but try to compensate
                 // by using count(*)
                 rows = info.SpectrumCount > 0 ? info.SpectrumCount : reader.CountSpectra();
-                hasRetentionTimesTable = reader.HasTable(BlibReader.TABLE_RETENTION_TIMES);
+                hasRetentionTimesTable = reader.HasTable<RetentionTimesColumn>();
                 proteinGroupsBySpectraId = ProteinGroupsBySpectraId(reader);
                 _globalQValueLevels = ImmutableList.ValueOf(ReadGlobalQValueLevels(reader));
                 scoreTypesById = reader.ReadScoreTypes();
@@ -676,11 +676,11 @@ namespace pwiz.Skyline.Model.Lib
         private static IList<GlobalQValueLevel> ReadGlobalQValueLevels(BlibReader reader)
         {
             var levels = new List<GlobalQValueLevel>();
-            if (reader.HasTable(BlibReader.TABLE_REF_SPECTRA_PROTEINS) && reader.HasValues(BlibReader.TABLE_PROTEINS, BlibSchema.ProteinQValue.Name))
+            if (reader.HasTable<RefSpectraProteinsColumn>() && reader.HasValues(BlibSchema.ProteinQValue))
                 levels.Add(GlobalQValueLevel.protein);
-            if (reader.HasValues(BlibReader.TABLE_REF_SPECTRA, BlibSchema.PeptideQValue.Name))
+            if (reader.HasValues(BlibSchema.PeptideQValue))
                 levels.Add(GlobalQValueLevel.peptide);
-            if (reader.HasValues(BlibReader.TABLE_REF_SPECTRA, BlibSchema.PrecursorQValue.Name))
+            if (reader.HasValues(BlibSchema.PrecursorQValue))
                 levels.Add(GlobalQValueLevel.precursor);
             return levels;
         }

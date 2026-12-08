@@ -67,14 +67,9 @@ namespace pwiz.BiblioSpec.IO
             if (_sourceFilesCopied)
                 return;
             _sourceFilesCopied = true;
-            foreach (var column in BlibSchema.OptionalRefSpectraColumns)
+            foreach (var column in BlibSchema.OptionalRefSpectraColumns.Concat(BlibSchema.OptionalProteinsColumns))
             {
-                if (_source.HasColumn(BlibReader.TABLE_REF_SPECTRA, column.Name))
-                    _target.AddOptionalColumn(column);
-            }
-            foreach (var column in BlibSchema.OptionalProteinsColumns)
-            {
-                if (_source.HasColumn(BlibReader.TABLE_PROTEINS, column.Name))
+                if (_source.HasColumn(column))
                     _target.AddOptionalColumn(column);
             }
             foreach (var file in _source.ReadSourceFiles())
@@ -137,11 +132,11 @@ namespace pwiz.BiblioSpec.IO
             // A library of a schema before the ion mobility columns gets them as 0, as BiblioSpec
             // writes a spectrum without ion mobility (every such column written, zero included); a
             // NULL the source does hold stays NULL.
-            if (!_source.HasSpectrumColumn(@"ionMobility"))
+            if (!_source.HasSpectrumColumn(RefSpectraColumn.ionMobility))
                 spectrum.IonMobility = spectrum.IonMobility ?? 0;
-            if (!_source.HasSpectrumColumn(@"collisionalCrossSectionSqA"))
+            if (!_source.HasSpectrumColumn(RefSpectraColumn.collisionalCrossSectionSqA))
                 spectrum.CollisionalCrossSectionSqA = spectrum.CollisionalCrossSectionSqA ?? 0;
-            if (!_source.HasSpectrumColumn(@"ionMobilityHighEnergyOffset"))
+            if (!_source.HasSpectrumColumn(RefSpectraColumn.ionMobilityHighEnergyOffset))
                 spectrum.IonMobilityHighEnergyOffset = spectrum.IonMobilityHighEnergyOffset ?? 0;
             spectrum.Modifications = _source.ReadModifications(sourceId);
             spectrum.Annotations = _source.ReadAnnotations(sourceId);

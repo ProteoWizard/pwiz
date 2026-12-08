@@ -24,7 +24,7 @@ Standard BiblioSpec tables (BlibSchema, created by BlibWriter.CreateSchema)
   RefSpectra, RefSpectraPeaks, RefSpectraPeakAnnotations,
   Modifications, Proteins, RefSpectraProteins, RetentionTimes
 
-Optional tables (BlibSchema.CreateLibMetadata / CreateDecoyPairs)
+Optional tables (BlibSchema.LibMetadataTable / DecoyPairsTable)
   LibMetadata (key TEXT PRIMARY KEY, value TEXT)   - in every library a tool of ours writes
                                                      (each records its command line in it)
   DecoyPairs (RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method)
@@ -123,7 +123,7 @@ The C# adds a **fallback the Rust doc does not describe**: if *no* run passes ru
 
 ### Step 8 — Complete
 
-`Complete()`: updates `LibInfo.numSpecs` to the `RefSpectra` count, creates the indexes - BiblioSpec's own (`BlibSchema.AllIndexStatements`) and the shared writer's three per-spectrum ones on `RefSpectraProteins`, `Modifications` and `RetentionTimes` (`LibMetadata` is keyed by its primary key and gets none) - then closes the connection and moves the temp over the final name (Step 1). Every prepared statement is disposed before the connection: SQLite keeps the file open until every statement on a connection is finalized, so a statement outliving the close would make the move fail.
+`Complete()`: updates `LibInfo.numSpecs` to the `RefSpectra` count, creates the indexes - BiblioSpec's own (`BlibSchema.Indexes`) and the shared writer's three per-spectrum ones on `RefSpectraProteins`, `Modifications` and `RetentionTimes` (`LibMetadata` is keyed by its primary key and gets none) - then closes the connection and moves the temp over the final name (Step 1). Every prepared statement is disposed before the connection: SQLite keeps the file open until every statement on a connection is finalized, so a statement outliving the close would make the move fail.
 
 ### Search global columns and protein groups
 

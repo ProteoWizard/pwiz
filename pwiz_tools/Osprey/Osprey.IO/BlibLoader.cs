@@ -208,11 +208,11 @@ namespace pwiz.Osprey.IO
             _refSpectraIds.Clear();
             using (var reader = new BlibReader(path))
             {
-                if (!reader.HasTable(BlibReader.TABLE_REF_SPECTRA))
+                if (!reader.HasTable<RefSpectraColumn>())
                 {
                     throw new InvalidOperationException(string.Format(
                         OspreyIOResources.BlibLoader_Load_Invalid_BiblioSpec_library__the_RefSpectra_table_was_not_found_,
-                        BlibReader.TABLE_REF_SPECTRA));
+                        BlibSchema.RefSpectraTable.Name));
                 }
 
                 // Intern the repeated strings (sequences, modification names,

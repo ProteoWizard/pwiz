@@ -18,6 +18,9 @@
  * limitations under the License.
  */
 
+using System;
+using pwiz.Common.Database;
+
 namespace pwiz.BiblioSpec.IO
 {
     /// <summary>
@@ -143,14 +146,11 @@ namespace pwiz.BiblioSpec.IO
     }
 
     /// <summary>
-    /// One <c>DecoyPairs</c> row (<see cref="BlibSchema.CreateDecoyPairs"/>): a spectrum's place
-    /// in a library's decoy and entrapment design, as <see cref="BlibWriter.AddDecoyPair"/>
-    /// writes it.
+    /// One <c>DecoyPairs</c> row (<see cref="DecoyPairsColumn"/>): a spectrum's place in a
+    /// library's decoy and entrapment design, as <see cref="BlibWriter.AddDecoyPair"/> writes it.
     /// </summary>
     public readonly struct BlibDecoyPair
     {
-        public const string TABLE = BlibSchema.TABLE_DECOY_PAIRS;
-
         public BlibDecoyPair(bool isDecoy, bool isEntrapment, int pairingId, long? targetRefSpectraId = null, string method = null)
         {
             IsDecoy = isDecoy;
@@ -204,11 +204,20 @@ namespace pwiz.BiblioSpec.IO
     /// </summary>
     public sealed class BlibOptionalColumn
     {
-        public BlibOptionalColumn(string table, string name, string type)
+        private BlibOptionalColumn(string table, string name, string type)
         {
             Table = table;
             Name = name;
             Type = type;
+        }
+
+        /// <summary>The column <paramref name="column"/>, one its enum declares <see cref="SqliteColumnAttribute.Optional"/>.</summary>
+        public static BlibOptionalColumn Of<TColumn>(TColumn column) where TColumn : struct, Enum
+        {
+            var declaration = SqliteTableSchema<TColumn>.Declaration(column);
+            if (!declaration.Optional)
+                throw new ArgumentException(string.Format(@"{0} is not an optional column", column), nameof(column));
+            return new BlibOptionalColumn(SqliteTableSchema<TColumn>.TableName, declaration.Name, declaration.Type);
         }
 
         public string Table { get; }

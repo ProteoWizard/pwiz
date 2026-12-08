@@ -30,6 +30,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using pwiz.Common.Database;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.BiblioSpec.IO
@@ -94,12 +95,14 @@ namespace pwiz.BiblioSpec.IO
         public const string UNKNOWN_SOURCE_FILE = @"UNKNOWN";
 
         // The RefSpectra columns the spectrum INSERT names, after the id, with their types.
-        private static readonly string[] SPECTRUM_COLUMNS =
+        private static readonly RefSpectraColumn[] SPECTRUM_COLUMNS =
         {
-            @"peptideSeq", @"precursorMZ", @"precursorCharge", @"peptideModSeq", @"prevAA", @"nextAA", @"copies", @"numPeaks",
-            @"ionMobility", @"collisionalCrossSectionSqA", @"ionMobilityHighEnergyOffset", @"ionMobilityType", @"retentionTime",
-            @"startTime", @"endTime", @"totalIonCurrent", @"moleculeName", @"chemicalFormula", @"precursorAdduct", @"inchiKey",
-            @"otherKeys", @"fileID", @"SpecIDinFile", @"score", @"scoreType",
+            RefSpectraColumn.peptideSeq, RefSpectraColumn.precursorMZ, RefSpectraColumn.precursorCharge, RefSpectraColumn.peptideModSeq,
+            RefSpectraColumn.prevAA, RefSpectraColumn.nextAA, RefSpectraColumn.copies, RefSpectraColumn.numPeaks, RefSpectraColumn.ionMobility,
+            RefSpectraColumn.collisionalCrossSectionSqA, RefSpectraColumn.ionMobilityHighEnergyOffset, RefSpectraColumn.ionMobilityType,
+            RefSpectraColumn.retentionTime, RefSpectraColumn.startTime, RefSpectraColumn.endTime, RefSpectraColumn.totalIonCurrent,
+            RefSpectraColumn.moleculeName, RefSpectraColumn.chemicalFormula, RefSpectraColumn.precursorAdduct, RefSpectraColumn.inchiKey,
+            RefSpectraColumn.otherKeys, RefSpectraColumn.fileID, RefSpectraColumn.SpecIDinFile, RefSpectraColumn.score, RefSpectraColumn.scoreType,
         };
 
         private static readonly DbType[] SPECTRUM_COLUMN_TYPES =
@@ -110,26 +113,19 @@ namespace pwiz.BiblioSpec.IO
             DbType.Int32,
         };
 
-        // The RefSpectra columns added since the first schema, with the types UpgradeSchema adds
-        // them as; the small-molecule columns come from BlibSchema.SmallMoleculeColumns.
-        private static readonly (string Name, string Type)[] UPGRADE_REF_SPECTRA_COLUMNS =
-        {
-            (@"retentionTime", @"REAL"), (@"startTime", @"REAL"), (@"endTime", @"REAL"), (@"fileID", @"INTEGER"),
-            (@"SpecIDinFile", @"VARCHAR(256)"), (@"score", @"REAL"), (@"scoreType", @"TINYINT"),
-            (@"collisionalCrossSectionSqA", @"REAL"), (@"ionMobility", @"REAL"), (@"ionMobilityHighEnergyOffset", @"REAL"),
-            (@"ionMobilityType", @"TINYINT"), (@"totalIonCurrent", @"REAL"),
-        };
-
         /// <summary>
         /// Indexes on the per-spectrum tables beyond BiblioSpec's own, so a reader that walks a
         /// spectrum's rows by RefSpectraID does not scan the table; each with the table it is
         /// on, since a redundant library has no RetentionTimes.
         /// </summary>
-        private static readonly (string Table, string Name, string Statement)[] EXTRA_INDEXES =
+        private static readonly (string Table, (string Name, string Statement) Index)[] EXTRA_INDEXES =
         {
-            (BlibSchema.TABLE_REF_SPECTRA_PROTEINS, @"idxRefIdProteins", @"CREATE INDEX idxRefIdProteins ON RefSpectraProteins (RefSpectraId)"),
-            (BlibSchema.TABLE_MODIFICATIONS, @"idxRefIdModifications", @"CREATE INDEX idxRefIdModifications ON Modifications (RefSpectraID)"),
-            (BlibSchema.TABLE_RETENTION_TIMES, @"idxRefIdRetentionTimes", @"CREATE INDEX idxRefIdRetentionTimes ON RetentionTimes (RefSpectraID)"),
+            (BlibSchema.RefSpectraProteinsTable.Name,
+                BlibSchema.Index(@"idxRefIdProteins", BlibSchema.RefSpectraProteinsTable, RefSpectraProteinsColumn.RefSpectraId)),
+            (BlibSchema.ModificationsTable.Name,
+                BlibSchema.Index(@"idxRefIdModifications", BlibSchema.ModificationsTable, ModificationsColumn.RefSpectraID)),
+            (BlibSchema.RetentionTimesTable.Name,
+                BlibSchema.Index(@"idxRefIdRetentionTimes", BlibSchema.RetentionTimesTable, RetentionTimesColumn.RefSpectraID)),
         };
 
         // The temp a new library is written to; null for a library appended to in place.
@@ -217,10 +213,10 @@ namespace pwiz.BiblioSpec.IO
                 // A library opened in place may be a file of another tool's tables with no
                 // library in it yet (Skyline adds its iRT table before the library); the schema
                 // comes with CreateSchema then.
-                if (append && TableExists(BlibSchema.TABLE_REF_SPECTRA))
+                if (append && TableExists<RefSpectraColumn>())
                 {
-                    _spectrumCount = (int)Scalar(@"SELECT COUNT(*) FROM RefSpectra");
-                    _existingRevision = (int)Scalar(@"SELECT IFNULL(MAX(majorVersion), 0) FROM LibInfo");
+                    _spectrumCount = CountSpectra();
+                    _existingRevision = (int)Scalar($@"SELECT IFNULL(MAX({LibInfoColumn.majorVersion}), 0) FROM {BlibSchema.LibInfoTable.Name}");
                     LoadProteinIds();
                     LoadOptionalColumns();
                 }
@@ -337,81 +333,70 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void UpgradeSchema()
         {
-            if (!TableExists(BlibSchema.TABLE_REF_SPECTRA))
+            var spectra = new SqliteTableSchema<RefSpectraColumn>(_connection);
+            if (!spectra.Exists)
                 throw new InvalidOperationException(@"The library has no RefSpectra table");
-            if (!TableExists(BlibSchema.TABLE_SPECTRUM_SOURCE_FILES))
-                Execute(BlibSchema.CreateSpectrumSourceFiles);
-            if (!TableExists(BlibSchema.TABLE_SCORE_TYPES))
+            var files = new SqliteTableSchema<SpectrumSourceFilesColumn>(_connection);
+            if (!TableExists<ScoreTypesColumn>())
             {
-                Execute(BlibSchema.CreateScoreTypes);
+                Execute(BlibSchema.ScoreTypesTable.CreateStatement());
                 SeedScoreTypes();
             }
-            if (!TableExists(BlibSchema.TABLE_ION_MOBILITY_TYPES))
+            if (!TableExists<IonMobilityTypesColumn>())
             {
-                Execute(BlibSchema.CreateIonMobilityTypes);
+                Execute(BlibSchema.IonMobilityTypesTable.CreateStatement());
                 SeedIonMobilityTypes();
             }
-            if (!TableExists(BlibSchema.TABLE_REF_SPECTRA_PEAK_ANNOTATIONS))
-                Execute(BlibSchema.CreateRefSpectraPeakAnnotations);
-            if (!TableExists(BlibSchema.TABLE_PROTEINS))
-                Execute(BlibSchema.CreateProteins);
-            if (!TableExists(BlibSchema.TABLE_REF_SPECTRA_PROTEINS))
-                Execute(BlibSchema.CreateRefSpectraProteins);
+            foreach (var statement in new SqliteTableSchema<RefSpectraPeakAnnotationsColumn>(_connection).UpgradeStatements(BlibSchema.RefSpectraPeakAnnotationsTable)
+                         .Concat(new SqliteTableSchema<ProteinsColumn>(_connection).UpgradeStatements(BlibSchema.ProteinsTable))
+                         .Concat(new SqliteTableSchema<RefSpectraProteinsColumn>(_connection).UpgradeStatements(BlibSchema.RefSpectraProteinsTable))
+                         .Concat(spectra.UpgradeStatements(BlibSchema.RefSpectraTable))
+                         .Concat(files.UpgradeStatements(BlibSchema.SpectrumSourceFilesTable)))
+            {
+                Execute(statement);
+            }
 
-            var spectrumColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_REF_SPECTRA);
-            foreach (var (name, type) in UPGRADE_REF_SPECTRA_COLUMNS)
+            // The ion mobility values a library of an earlier schema holds under the columns the
+            // current ones replaced move to the current columns, which a reader prefers once they exist.
+            string refSpectra = BlibSchema.RefSpectraTable.Name;
+            if (!spectra.HasColumn(RefSpectraColumn.ionMobility))
             {
-                if (!spectrumColumns.Contains(name))
-                    Execute(@"ALTER TABLE " + BlibSchema.TABLE_REF_SPECTRA + @" ADD " + name + @" " + type);
-            }
-            foreach (var column in BlibSchema.SmallMoleculeColumns)
-            {
-                if (!spectrumColumns.Contains(column.Name))
-                    Execute(@"ALTER TABLE " + BlibSchema.TABLE_REF_SPECTRA + @" ADD " + column.Name + @" VARCHAR(128)");
-            }
-            // The ion mobility values a library of an earlier schema holds under the earlier column
-            // names move to the current columns, which a reader prefers once they exist.
-            if (!spectrumColumns.Contains(@"ionMobility"))
-            {
-                if (spectrumColumns.Contains(@"driftTimeMsec"))
+                if (spectra.HasColumn(RefSpectraColumn.driftTimeMsec))
                 {
-                    Execute(@"UPDATE RefSpectra SET ionMobility = driftTimeMsec, ionMobilityType = " +
-                            ION_MOBILITY_TYPE_DRIFT_TIME.ToString(CultureInfo.InvariantCulture) + @" WHERE driftTimeMsec IS NOT NULL AND driftTimeMsec != 0");
+                    Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2}, {3} = {4} WHERE {2} IS NOT NULL AND {2} != 0",
+                        refSpectra, RefSpectraColumn.ionMobility, RefSpectraColumn.driftTimeMsec, RefSpectraColumn.ionMobilityType,
+                        ION_MOBILITY_TYPE_DRIFT_TIME));
                 }
-                else if (spectrumColumns.Contains(@"ionMobilityValue") && spectrumColumns.Contains(@"ionMobilityType"))
+                else if (spectra.HasColumn(RefSpectraColumn.ionMobilityValue) && spectra.HasColumn(RefSpectraColumn.ionMobilityType))
                 {
                     // Schema 3 told a drift time from a CCS by the type; only the drift time is an ion mobility.
-                    Execute(@"UPDATE RefSpectra SET ionMobility = ionMobilityValue WHERE ionMobilityType = " +
-                            ION_MOBILITY_TYPE_DRIFT_TIME.ToString(CultureInfo.InvariantCulture));
+                    Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2} WHERE {3} = {4}",
+                        refSpectra, RefSpectraColumn.ionMobility, RefSpectraColumn.ionMobilityValue, RefSpectraColumn.ionMobilityType,
+                        ION_MOBILITY_TYPE_DRIFT_TIME));
                 }
-                Execute(@"UPDATE RefSpectra SET ionMobilityType = " + ION_MOBILITY_TYPE_NONE.ToString(CultureInfo.InvariantCulture) +
-                        @" WHERE ionMobilityType IS NULL");
+                Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2} WHERE {1} IS NULL",
+                    refSpectra, RefSpectraColumn.ionMobilityType, ION_MOBILITY_TYPE_NONE));
             }
-            if (!spectrumColumns.Contains(@"ionMobilityHighEnergyOffset"))
+            if (!spectra.HasColumn(RefSpectraColumn.ionMobilityHighEnergyOffset))
             {
-                foreach (string legacy in new[] { @"driftTimeHighEnergyOffsetMsec", @"ionMobilityHighEnergyDriftTimeOffsetMsec" })
+                foreach (var replaced in new[] { RefSpectraColumn.driftTimeHighEnergyOffsetMsec, RefSpectraColumn.ionMobilityHighEnergyDriftTimeOffsetMsec })
                 {
-                    if (spectrumColumns.Contains(legacy))
-                        Execute(@"UPDATE RefSpectra SET ionMobilityHighEnergyOffset = " + legacy + @" WHERE " + legacy + @" IS NOT NULL");
+                    if (spectra.HasColumn(replaced))
+                        Execute($@"UPDATE {refSpectra} SET {RefSpectraColumn.ionMobilityHighEnergyOffset} = {replaced} WHERE {replaced} IS NOT NULL");
                 }
             }
-            var fileColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_SPECTRUM_SOURCE_FILES);
-            if (!fileColumns.Contains(@"idFileName"))
-                Execute(@"ALTER TABLE " + BlibSchema.TABLE_SPECTRUM_SOURCE_FILES + @" ADD COLUMN idFileName TEXT");
-            if (!fileColumns.Contains(@"cutoffScore"))
-                Execute(@"ALTER TABLE " + BlibSchema.TABLE_SPECTRUM_SOURCE_FILES + @" ADD COLUMN cutoffScore REAL");
-            if (!fileColumns.Contains(@"workflowType"))
+            if (!files.HasColumn(SpectrumSourceFilesColumn.workflowType))
             {
-                Execute(@"ALTER TABLE " + BlibSchema.TABLE_SPECTRUM_SOURCE_FILES + @" ADD COLUMN workflowType TINYINT");
-                Execute(@"UPDATE SpectrumSourceFiles SET workflowType = " + WORKFLOW_TYPE_DDA.ToString(CultureInfo.InvariantCulture));
+                Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2}",
+                    BlibSchema.SpectrumSourceFilesTable.Name, SpectrumSourceFilesColumn.workflowType, WORKFLOW_TYPE_DDA));
             }
-            if (Scalar(@"SELECT COUNT(*) FROM RefSpectra WHERE fileID IS NULL") > 0)
+            if (Scalar($@"SELECT COUNT(*) FROM {refSpectra} WHERE {RefSpectraColumn.fileID} IS NULL") > 0)
             {
-                Execute(@"UPDATE RefSpectra SET fileID = " + EnsureUnknownSourceFile().ToString(CultureInfo.InvariantCulture) +
-                        @" WHERE fileID IS NULL");
+                Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2} WHERE {1} IS NULL",
+                    refSpectra, RefSpectraColumn.fileID, EnsureUnknownSourceFile()));
             }
-            Execute(@"UPDATE RefSpectra SET scoreType = " + SCORE_TYPE_UNKNOWN.ToString(CultureInfo.InvariantCulture) +
-                    @" WHERE scoreType IS NULL");
+            Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2} WHERE {1} IS NULL",
+                refSpectra, RefSpectraColumn.scoreType, SCORE_TYPE_UNKNOWN));
             LoadOptionalColumns();
             ResetPrepared();
         }
@@ -439,13 +424,15 @@ namespace pwiz.BiblioSpec.IO
         {
             id = 0;
             cutoffScore = null;
-            if (!TableExists(BlibSchema.TABLE_SPECTRUM_SOURCE_FILES))
+            var files = new SqliteTableSchema<SpectrumSourceFilesColumn>(_connection);
+            if (!files.Exists)
                 return false;
-            bool hasCutoff = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_SPECTRUM_SOURCE_FILES).Contains(@"cutoffScore");
-            using (var command = BlibSqlite.Command(_connection, @"SELECT id, " + (hasCutoff ? @"cutoffScore" : @"NULL") +
-                                                   @" FROM SpectrumSourceFiles WHERE fileName = @file ORDER BY id LIMIT 1"))
+            string cutoff = files.HasColumn(SpectrumSourceFilesColumn.cutoffScore) ? SpectrumSourceFilesColumn.cutoffScore.ToString() : @"NULL";
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {SpectrumSourceFilesColumn.id}, {cutoff} FROM {files.Name} " +
+                       $@"WHERE {SpectrumSourceFilesColumn.fileName} = @{SpectrumSourceFilesColumn.fileName} ORDER BY {SpectrumSourceFilesColumn.id} LIMIT 1"))
             {
-                command.Parameters.AddWithValue(@"@file", fileName);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.fileName, fileName);
                 using (var reader = command.ExecuteReader())
                 {
                     if (!reader.Read())
@@ -463,10 +450,12 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void SetCutoffScore(long id, double? cutoffScore)
         {
-            using (var command = BlibSqlite.Command(_connection, @"UPDATE SpectrumSourceFiles SET cutoffScore = @cutoff WHERE id = @id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"UPDATE {BlibSchema.SpectrumSourceFilesTable.Name} SET {SpectrumSourceFilesColumn.cutoffScore} = @{SpectrumSourceFilesColumn.cutoffScore} " +
+                       $@"WHERE {SpectrumSourceFilesColumn.id} = @{SpectrumSourceFilesColumn.id}"))
             {
-                command.Parameters.AddWithValue(@"@cutoff", SqliteValue.Of(cutoffScore));
-                command.Parameters.AddWithValue(@"@id", id);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.cutoffScore, cutoffScore);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.id, id);
                 command.ExecuteNonQuery();
             }
         }
@@ -492,29 +481,34 @@ namespace pwiz.BiblioSpec.IO
             if (names.Count == 0)
                 return;
             string parameters = string.Join(@", ", names.Select((name, i) => @"@file" + i.ToString(CultureInfo.InvariantCulture)));
-            string fileIds = @"(SELECT id FROM SpectrumSourceFiles WHERE fileName IN (" + parameters + @"))";
-            string spectrumIds = @"(SELECT id FROM RefSpectra WHERE fileID IN " + fileIds + @")";
+            string sourceFiles = BlibSchema.SpectrumSourceFilesTable.Name;
+            string refSpectra = BlibSchema.RefSpectraTable.Name;
+            string fileIds = $@"(SELECT {SpectrumSourceFilesColumn.id} FROM {sourceFiles} WHERE {SpectrumSourceFilesColumn.fileName} IN ({parameters}))";
+            string spectrumIds = $@"(SELECT {RefSpectraColumn.id} FROM {refSpectra} WHERE {RefSpectraColumn.fileID} IN {fileIds})";
             var statements = new List<string>();
             foreach (var (table, column) in new[]
                      {
-                         (BlibSchema.TABLE_MODIFICATIONS, @"RefSpectraID"), (BlibSchema.TABLE_REF_SPECTRA_PEAKS, @"RefSpectraID"),
-                         (BlibSchema.TABLE_REF_SPECTRA_PEAK_ANNOTATIONS, @"RefSpectraID"), (BlibSchema.TABLE_REF_SPECTRA_PROTEINS, @"RefSpectraId"),
-                         (BlibSchema.TABLE_RETENTION_TIMES, @"RefSpectraID"),
+                         (BlibSchema.ModificationsTable.Name, ModificationsColumn.RefSpectraID.ToString()),
+                         (BlibSchema.RefSpectraPeaksTable.Name, RefSpectraPeaksColumn.RefSpectraID.ToString()),
+                         (BlibSchema.RefSpectraPeakAnnotationsTable.Name, RefSpectraPeakAnnotationsColumn.RefSpectraID.ToString()),
+                         (BlibSchema.RefSpectraProteinsTable.Name, RefSpectraProteinsColumn.RefSpectraId.ToString()),
+                         (BlibSchema.RetentionTimesTable.Name, RetentionTimesColumn.RefSpectraID.ToString()),
                      })
             {
                 if (TableExists(table))
-                    statements.Add(@"DELETE FROM " + table + @" WHERE " + column + @" IN " + spectrumIds);
+                    statements.Add($@"DELETE FROM {table} WHERE {column} IN {spectrumIds}");
             }
-            if (TableExists(BlibSchema.TABLE_DECOY_PAIRS))
+            if (TableExists<DecoyPairsColumn>())
             {
                 // A decoy whose target goes keeps its row, with no target to name.
-                statements.Add(@"UPDATE DecoyPairs SET TargetRefSpectraID = NULL WHERE TargetRefSpectraID IN " + spectrumIds);
-                statements.Add(@"DELETE FROM DecoyPairs WHERE RefSpectraID IN " + spectrumIds);
+                string decoyPairs = BlibSchema.DecoyPairsTable.Name;
+                statements.Add($@"UPDATE {decoyPairs} SET {DecoyPairsColumn.TargetRefSpectraID} = NULL WHERE {DecoyPairsColumn.TargetRefSpectraID} IN {spectrumIds}");
+                statements.Add($@"DELETE FROM {decoyPairs} WHERE {DecoyPairsColumn.RefSpectraID} IN {spectrumIds}");
             }
-            statements.Add(@"DELETE FROM RefSpectra WHERE id IN " + spectrumIds);
-            statements.Add(@"DELETE FROM SpectrumSourceFiles WHERE fileName IN (" + parameters + @")");
+            statements.Add($@"DELETE FROM {refSpectra} WHERE {RefSpectraColumn.id} IN {spectrumIds}");
+            statements.Add($@"DELETE FROM {sourceFiles} WHERE {SpectrumSourceFilesColumn.fileName} IN ({parameters})");
             // The header's count follows the rows, as a library closed by Complete carries it.
-            statements.Add(@"UPDATE LibInfo SET numSpecs = (SELECT COUNT(*) FROM RefSpectra)");
+            statements.Add($@"UPDATE {BlibSchema.LibInfoTable.Name} SET {LibInfoColumn.numSpecs} = (SELECT COUNT(*) FROM {refSpectra})");
             InTransaction(() =>
             {
                 foreach (string sql in statements)
@@ -527,7 +521,7 @@ namespace pwiz.BiblioSpec.IO
                     }
                 }
             });
-            _spectrumCount = (int)Scalar(@"SELECT COUNT(*) FROM RefSpectra");
+            _spectrumCount = CountSpectra();
         }
 
         /// <summary>
@@ -541,21 +535,18 @@ namespace pwiz.BiblioSpec.IO
         {
             if (string.IsNullOrEmpty(name))
                 throw new ArgumentException(@"A score type needs a name", nameof(name));
-            using (var find = BlibSqlite.Command(_connection, @"SELECT id FROM ScoreTypes WHERE scoreType = @name ORDER BY id LIMIT 1"))
+            string scoreTypes = BlibSchema.ScoreTypesTable.Name;
+            using (var find = BlibSqlite.Command(_connection,
+                       $@"SELECT {ScoreTypesColumn.id} FROM {scoreTypes} WHERE {ScoreTypesColumn.scoreType} = @{ScoreTypesColumn.scoreType} " +
+                       $@"ORDER BY {ScoreTypesColumn.id} LIMIT 1"))
             {
-                find.Parameters.AddWithValue(@"@name", name);
+                SqliteOperations.SetParameter(find, ScoreTypesColumn.scoreType, name);
                 object existing = find.ExecuteScalar();
                 if (existing != null && existing != DBNull.Value)
                     return Convert.ToInt32(existing, CultureInfo.InvariantCulture);
             }
-            int id = (int)Scalar(@"SELECT IFNULL(MAX(id), -1) + 1 FROM ScoreTypes");
-            using (var insert = BlibSqlite.Command(_connection, @"INSERT INTO ScoreTypes (id, scoreType, probabilityType) VALUES (@id, @name, @probability)"))
-            {
-                insert.Parameters.AddWithValue(@"@id", id);
-                insert.Parameters.AddWithValue(@"@name", name);
-                insert.Parameters.AddWithValue(@"@probability", (object)probabilityType ?? DBNull.Value);
-                insert.ExecuteNonQuery();
-            }
+            int id = (int)Scalar($@"SELECT IFNULL(MAX({ScoreTypesColumn.id}), -1) + 1 FROM {scoreTypes}");
+            InsertScoreType(id, name, probabilityType);
             return id;
         }
 
@@ -568,16 +559,20 @@ namespace pwiz.BiblioSpec.IO
         {
             if (mergedIds == null)
                 throw new ArgumentNullException(nameof(mergedIds));
+            string sourceFiles = BlibSchema.SpectrumSourceFilesTable.Name;
             if (mergedIds.Count > 0)
             {
                 string ids = string.Join(@", ", mergedIds.Select(id => id.ToString(CultureInfo.InvariantCulture)));
-                Execute(@"UPDATE RefSpectra SET fileID = " + keepId.ToString(CultureInfo.InvariantCulture) + @" WHERE fileID IN (" + ids + @")");
-                Execute(@"DELETE FROM SpectrumSourceFiles WHERE id IN (" + ids + @")");
+                Execute(string.Format(CultureInfo.InvariantCulture, @"UPDATE {0} SET {1} = {2} WHERE {1} IN ({3})",
+                    BlibSchema.RefSpectraTable.Name, RefSpectraColumn.fileID, keepId, ids));
+                Execute($@"DELETE FROM {sourceFiles} WHERE {SpectrumSourceFilesColumn.id} IN ({ids})");
             }
-            using (var command = BlibSqlite.Command(_connection, @"UPDATE SpectrumSourceFiles SET fileName = @name WHERE id = @id"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"UPDATE {sourceFiles} SET {SpectrumSourceFilesColumn.fileName} = @{SpectrumSourceFilesColumn.fileName} " +
+                       $@"WHERE {SpectrumSourceFilesColumn.id} = @{SpectrumSourceFilesColumn.id}"))
             {
-                command.Parameters.AddWithValue(@"@name", fileName);
-                command.Parameters.AddWithValue(@"@id", keepId);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.fileName, fileName);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.id, keepId);
                 command.ExecuteNonQuery();
             }
         }
@@ -591,19 +586,22 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void CreateSchema(string lsid)
         {
-            if (TableExists(BlibSchema.TABLE_LIB_INFO))
+            if (TableExists<LibInfoColumn>())
                 throw new InvalidOperationException(@"The library already has its schema");
-            foreach (string statement in BlibSchema.AllCreateTableStatements)
-                Execute(statement);
+            foreach (var table in BlibSchema.CoreTables)
+                Execute(table.CreateStatement());
             InTransaction(() =>
             {
                 // -1 spectra and revision 0 until Complete counts and stamps the library, as
                 // BiblioSpec has always written a library in progress.
-                using (var info = BlibSqlite.Command(_connection, @"INSERT INTO LibInfo VALUES (@lsid, @time, -1, 0, @minor)"))
+                using (var info = BlibSqlite.Command(_connection,
+                           $@"INSERT INTO {BlibSchema.LibInfoTable.Name} ({LibInfoColumn.libLSID}, {LibInfoColumn.createTime}, " +
+                           $@"{LibInfoColumn.numSpecs}, {LibInfoColumn.majorVersion}, {LibInfoColumn.minorVersion}) " +
+                           $@"VALUES (@{LibInfoColumn.libLSID}, @{LibInfoColumn.createTime}, -1, 0, @{LibInfoColumn.minorVersion})"))
                 {
-                    info.Parameters.AddWithValue(@"@lsid", lsid);
-                    info.Parameters.AddWithValue(@"@time", BlibSchema.FormatCreateTime(DateTime.Now));
-                    info.Parameters.AddWithValue(@"@minor", BlibSchema.CurrentMinorVersion);
+                    SqliteOperations.SetParameter(info, LibInfoColumn.libLSID, lsid);
+                    SqliteOperations.SetParameter(info, LibInfoColumn.createTime, BlibSchema.FormatCreateTime(DateTime.Now));
+                    SqliteOperations.SetParameter(info, LibInfoColumn.minorVersion, BlibSchema.CurrentMinorVersion);
                     info.ExecuteNonQuery();
                 }
                 SeedScoreTypes();
@@ -617,8 +615,8 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         private void DropFormatTables()
         {
-            foreach (string table in BlibSchema.AllTableNames)
-                Execute(@"DROP TABLE IF EXISTS " + table);
+            foreach (var table in BlibSchema.AllTables)
+                Execute(@"DROP TABLE IF EXISTS " + table.Name);
             _spectrumCount = 0;
             _existingRevision = null;
             _proteinIds.Clear();
@@ -632,14 +630,19 @@ namespace pwiz.BiblioSpec.IO
         private void SeedScoreTypes()
         {
             for (int i = 0; i < BlibSchema.ScoreTypes.Length; i++)
+                InsertScoreType(i, BlibSchema.ScoreTypes[i].ScoreType, BlibSchema.ScoreTypes[i].ProbabilityType);
+        }
+
+        private void InsertScoreType(int id, string name, string probabilityType)
+        {
+            using (var insert = BlibSqlite.Command(_connection,
+                       $@"INSERT INTO {BlibSchema.ScoreTypesTable.Name} ({ScoreTypesColumn.id}, {ScoreTypesColumn.scoreType}, {ScoreTypesColumn.probabilityType}) " +
+                       $@"VALUES (@{ScoreTypesColumn.id}, @{ScoreTypesColumn.scoreType}, @{ScoreTypesColumn.probabilityType})"))
             {
-                using (var score = BlibSqlite.Command(_connection, @"INSERT INTO ScoreTypes VALUES (@id, @name, @probability)"))
-                {
-                    score.Parameters.AddWithValue(@"@id", i);
-                    score.Parameters.AddWithValue(@"@name", BlibSchema.ScoreTypes[i].ScoreType);
-                    score.Parameters.AddWithValue(@"@probability", BlibSchema.ScoreTypes[i].ProbabilityType);
-                    score.ExecuteNonQuery();
-                }
+                SqliteOperations.SetParameter(insert, ScoreTypesColumn.id, id);
+                SqliteOperations.SetParameter(insert, ScoreTypesColumn.scoreType, name);
+                SqliteOperations.SetParameter(insert, ScoreTypesColumn.probabilityType, probabilityType);
+                insert.ExecuteNonQuery();
             }
         }
 
@@ -648,17 +651,19 @@ namespace pwiz.BiblioSpec.IO
         {
             for (int i = 0; i < BlibSchema.IonMobilityTypes.Length; i++)
             {
-                using (var mobility = BlibSqlite.Command(_connection, @"INSERT INTO IonMobilityTypes VALUES (@id, @name)"))
+                using (var mobility = BlibSqlite.Command(_connection,
+                           $@"INSERT INTO {BlibSchema.IonMobilityTypesTable.Name} ({IonMobilityTypesColumn.id}, {IonMobilityTypesColumn.ionMobilityType}) " +
+                           $@"VALUES (@{IonMobilityTypesColumn.id}, @{IonMobilityTypesColumn.ionMobilityType})"))
                 {
-                    mobility.Parameters.AddWithValue(@"@id", i);
-                    mobility.Parameters.AddWithValue(@"@name", BlibSchema.IonMobilityTypes[i]);
+                    SqliteOperations.SetParameter(mobility, IonMobilityTypesColumn.id, i);
+                    SqliteOperations.SetParameter(mobility, IonMobilityTypesColumn.ionMobilityType, BlibSchema.IonMobilityTypes[i]);
                     mobility.ExecuteNonQuery();
                 }
             }
         }
 
         /// <summary>
-        /// Adds the <c>RetentionTimes</c> table (<see cref="BlibSchema.CreateRetentionTimes"/>)
+        /// Adds the <c>RetentionTimes</c> table (<see cref="BlibSchema.RetentionTimesTable"/>)
         /// when the library has none: the per-observation table of a non-redundant library, which
         /// BlibFilter and a DIA-NN library build add to a library <see cref="Open"/> began.
         /// </summary>
@@ -666,18 +671,17 @@ namespace pwiz.BiblioSpec.IO
         {
             if (_insertRetentionTime != null)
                 return;
-            if (!TableExists(BlibSchema.TABLE_RETENTION_TIMES))
-                Execute(BlibSchema.CreateRetentionTimes);
-            _insertRetentionTime = Prepare(@"INSERT INTO RetentionTimes (RefSpectraID, RedundantRefSpectraID, SpectrumSourceID, ionMobility, " +
-                                           @"collisionalCrossSectionSqA, ionMobilityHighEnergyOffset, ionMobilityType, retentionTime, startTime, " +
-                                           @"endTime, score, bestSpectrum) VALUES (@id, @redundant, @file, @im, @ccs, @imOffset, @imType, @rt, " +
-                                           @"@start, @end, @score, @best)",
-                new[] { @"@id", @"@redundant", @"@file", @"@im", @"@ccs", @"@imOffset", @"@imType", @"@rt", @"@start", @"@end", @"@score", @"@best" },
-                new[]
-                {
-                    DbType.Int64, DbType.Int64, DbType.Int64, DbType.Double, DbType.Double, DbType.Double, DbType.Int32, DbType.Double,
-                    DbType.Double, DbType.Double, DbType.Double, DbType.Int32,
-                });
+            if (!TableExists<RetentionTimesColumn>())
+                Execute(BlibSchema.RetentionTimesTable.CreateStatement());
+            _insertRetentionTime = PrepareInsert(BlibSchema.RetentionTimesTable.Name, new[]
+            {
+                (RetentionTimesColumn.RefSpectraID, DbType.Int64), (RetentionTimesColumn.RedundantRefSpectraID, DbType.Int64),
+                (RetentionTimesColumn.SpectrumSourceID, DbType.Int64), (RetentionTimesColumn.ionMobility, DbType.Double),
+                (RetentionTimesColumn.collisionalCrossSectionSqA, DbType.Double), (RetentionTimesColumn.ionMobilityHighEnergyOffset, DbType.Double),
+                (RetentionTimesColumn.ionMobilityType, DbType.Int32), (RetentionTimesColumn.retentionTime, DbType.Double),
+                (RetentionTimesColumn.startTime, DbType.Double), (RetentionTimesColumn.endTime, DbType.Double),
+                (RetentionTimesColumn.score, DbType.Double), (RetentionTimesColumn.bestSpectrum, DbType.Int32),
+            });
         }
 
         /// <summary>
@@ -697,11 +701,8 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public void DropIndexes()
         {
-            foreach (string name in BlibSchema.AllIndexNames)
-                Execute(@"DROP INDEX IF EXISTS " + name);
-            foreach (var index in EXTRA_INDEXES)
+            foreach (var index in BlibSchema.Indexes.Concat(EXTRA_INDEXES.Select(extra => extra.Index)).Append(BlibSchema.DecoyPairsTargetIndex))
                 Execute(@"DROP INDEX IF EXISTS " + index.Name);
-            Execute(@"DROP INDEX IF EXISTS " + BlibSchema.IdxDecoyPairsTargetName);
         }
 
         /// <summary>Begins a transaction over the rows that follow; one per batch of spectra keeps the inserts fast.</summary>
@@ -763,13 +764,15 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         public long AddSourceFile(string fileName, string idFileName, double? cutoffScore, int workflowType)
         {
-            using (var command = BlibSqlite.Command(_connection, 
-                       @"INSERT INTO SpectrumSourceFiles (fileName, idFileName, cutoffScore, workflowType) VALUES (@file, @idFile, @cutoff, @workflow)"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"INSERT INTO {BlibSchema.SpectrumSourceFilesTable.Name} ({SpectrumSourceFilesColumn.fileName}, {SpectrumSourceFilesColumn.idFileName}, " +
+                       $@"{SpectrumSourceFilesColumn.cutoffScore}, {SpectrumSourceFilesColumn.workflowType}) VALUES (@{SpectrumSourceFilesColumn.fileName}, " +
+                       $@"@{SpectrumSourceFilesColumn.idFileName}, @{SpectrumSourceFilesColumn.cutoffScore}, @{SpectrumSourceFilesColumn.workflowType})"))
             {
-                command.Parameters.AddWithValue(@"@file", fileName);
-                command.Parameters.AddWithValue(@"@idFile", (object)idFileName ?? DBNull.Value);
-                command.Parameters.AddWithValue(@"@cutoff", SqliteValue.Of(cutoffScore));
-                command.Parameters.AddWithValue(@"@workflow", workflowType);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.fileName, fileName);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.idFileName, idFileName);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.cutoffScore, cutoffScore);
+                SqliteOperations.SetParameter(command, SpectrumSourceFilesColumn.workflowType, workflowType);
                 command.ExecuteNonQuery();
             }
             return LastInsertRowId();
@@ -931,7 +934,7 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
-        /// Adds a <c>DecoyPairs</c> row (<see cref="BlibSchema.CreateDecoyPairs"/>): spectrum
+        /// Adds a <c>DecoyPairs</c> row (<see cref="DecoyPairsColumn"/>): spectrum
         /// <paramref name="refId"/> is a decoy or a target, of the entrapment partition or not,
         /// belongs to the pairing <paramref name="pairingId"/> (the manifest's
         /// <c>peptide_pair_index</c>, shared by a target, its entrapment target and both their
@@ -945,12 +948,14 @@ namespace pwiz.BiblioSpec.IO
         {
             if (_insertDecoyPair == null)
             {
-                if (!TableExists(BlibSchema.TABLE_DECOY_PAIRS))
-                    Execute(BlibSchema.CreateDecoyPairs);
-                _insertDecoyPair = Prepare(@"INSERT INTO DecoyPairs (RefSpectraID, IsDecoy, IsEntrapment, PairingID, TargetRefSpectraID, Method) " +
-                                           @"VALUES (@id, @decoy, @entrapment, @pairing, @target, @method)",
-                    new[] { @"@id", @"@decoy", @"@entrapment", @"@pairing", @"@target", @"@method" },
-                    new[] { DbType.Int64, DbType.Int32, DbType.Int32, DbType.Int32, DbType.Int64, DbType.String });
+                if (!TableExists<DecoyPairsColumn>())
+                    Execute(BlibSchema.DecoyPairsTable.CreateStatement());
+                _insertDecoyPair = PrepareInsert(BlibSchema.DecoyPairsTable.Name, new[]
+                {
+                    (DecoyPairsColumn.RefSpectraID, DbType.Int64), (DecoyPairsColumn.IsDecoy, DbType.Int32),
+                    (DecoyPairsColumn.IsEntrapment, DbType.Int32), (DecoyPairsColumn.PairingID, DbType.Int32),
+                    (DecoyPairsColumn.TargetRefSpectraID, DbType.Int64), (DecoyPairsColumn.Method, DbType.String),
+                });
             }
             _insertDecoyPair.Execute(refId, isDecoy ? 1 : 0, isEntrapment ? 1 : 0, pairingId,
                 (object)targetRefSpectraId ?? DBNull.Value, (object)method ?? DBNull.Value);
@@ -966,20 +971,22 @@ namespace pwiz.BiblioSpec.IO
             CommitBatch();
             // Counted from the table rather than from AddSpectrum: BiblioSpec transfers spectra
             // between an attached library and this one by SQL on the connection.
-            using (var update = BlibSqlite.Command(_connection, @"UPDATE LibInfo SET numSpecs = (SELECT COUNT(*) FROM RefSpectra), majorVersion = @revision"))
+            using (var update = BlibSqlite.Command(_connection,
+                       $@"UPDATE {BlibSchema.LibInfoTable.Name} SET {LibInfoColumn.numSpecs} = (SELECT COUNT(*) FROM {BlibSchema.RefSpectraTable.Name}), " +
+                       $@"{LibInfoColumn.majorVersion} = @{LibInfoColumn.majorVersion}"))
             {
-                update.Parameters.AddWithValue(@"@revision", _revision);
+                SqliteOperations.SetParameter(update, LibInfoColumn.majorVersion, _revision);
                 update.ExecuteNonQuery();
             }
-            foreach (string statement in BlibSchema.AllIndexStatements)
-                Execute(statement);
-            foreach (var index in EXTRA_INDEXES)
+            foreach (var index in BlibSchema.Indexes)
+                Execute(index.Statement);
+            foreach (var extra in EXTRA_INDEXES)
             {
-                if (TableExists(index.Table))
-                    Execute(index.Statement);
+                if (TableExists(extra.Table))
+                    Execute(extra.Index.Statement);
             }
-            if (TableExists(BlibSchema.TABLE_DECOY_PAIRS))
-                Execute(BlibSchema.CreateIdxDecoyPairsTarget);
+            if (TableExists<DecoyPairsColumn>())
+                Execute(BlibSchema.DecoyPairsTargetIndex.Statement);
             _extensions?.CreateIndexes(_connection);
             CloseConnection();
             _file?.Commit();
@@ -1115,45 +1122,50 @@ namespace pwiz.BiblioSpec.IO
         {
             if (_insertSpectrum != null)
                 return;
-            _insertSpectrumWithId = PrepareInsert(BlibSchema.TABLE_REF_SPECTRA,
-                new List<string>(SPECTRUM_COLUMNS.Prepend(@"id")), new List<DbType>(SPECTRUM_COLUMN_TYPES.Prepend(DbType.Int64)),
-                _optionalSpectrumColumns);
-            _insertSpectrum = PrepareInsert(BlibSchema.TABLE_REF_SPECTRA, new List<string>(SPECTRUM_COLUMNS), new List<DbType>(SPECTRUM_COLUMN_TYPES),
-                _optionalSpectrumColumns);
-            _insertPeaks = Prepare(@"INSERT INTO RefSpectraPeaks (RefSpectraID, peakMZ, peakIntensity) VALUES (@id, @mz, @intensity)",
-                new[] { @"@id", @"@mz", @"@intensity" }, new[] { DbType.Int64, DbType.Binary, DbType.Binary });
-            _insertModification = Prepare(@"INSERT INTO Modifications (RefSpectraID, position, mass) VALUES (@id, @position, @mass)",
-                new[] { @"@id", @"@position", @"@mass" }, new[] { DbType.Int64, DbType.Int32, DbType.Double });
-            _insertProtein = PrepareInsert(BlibSchema.TABLE_PROTEINS, new List<string> { @"accession" }, new List<DbType> { DbType.String },
-                _optionalProteinColumns);
+            var spectrumColumns = SPECTRUM_COLUMNS.Zip(SPECTRUM_COLUMN_TYPES, (column, type) => (column, type)).ToList();
+            _insertSpectrumWithId = PrepareInsert(BlibSchema.RefSpectraTable.Name,
+                spectrumColumns.Prepend((RefSpectraColumn.id, DbType.Int64)), _optionalSpectrumColumns);
+            _insertSpectrum = PrepareInsert(BlibSchema.RefSpectraTable.Name, spectrumColumns, _optionalSpectrumColumns);
+            _insertPeaks = PrepareInsert(BlibSchema.RefSpectraPeaksTable.Name, new[]
+            {
+                (RefSpectraPeaksColumn.RefSpectraID, DbType.Int64), (RefSpectraPeaksColumn.peakMZ, DbType.Binary),
+                (RefSpectraPeaksColumn.peakIntensity, DbType.Binary),
+            });
+            _insertModification = PrepareInsert(BlibSchema.ModificationsTable.Name, new[]
+            {
+                (ModificationsColumn.RefSpectraID, DbType.Int64), (ModificationsColumn.position, DbType.Int32), (ModificationsColumn.mass, DbType.Double),
+            });
+            _insertProtein = PrepareInsert(BlibSchema.ProteinsTable.Name, new[] { (ProteinsColumn.accession, DbType.String) }, _optionalProteinColumns);
             if (_optionalProteinColumns.Count > 0)
             {
                 // Each column takes the bound value only where the row has NULL.
-                var names = _optionalProteinColumns.Select(column => @"@" + column.Name).Concat(new[] { @"@id" }).ToArray();
-                var types = _optionalProteinColumns.Select(column => DbType.Double).Concat(new[] { DbType.Int64 }).ToArray();
-                _updateProtein = Prepare(@"UPDATE Proteins SET " + string.Join(@", ",
+                var names = _optionalProteinColumns.Select(column => @"@" + column.Name).Append($@"@{ProteinsColumn.id}").ToArray();
+                var types = _optionalProteinColumns.Select(column => DbType.Double).Append(DbType.Int64).ToArray();
+                _updateProtein = Prepare($@"UPDATE {BlibSchema.ProteinsTable.Name} SET " + string.Join(@", ",
                         _optionalProteinColumns.Select(column => column.Name + @" = IFNULL(" + column.Name + @", @" + column.Name + @")")) +
-                    @" WHERE id = @id", names, types);
+                    $@" WHERE {ProteinsColumn.id} = @{ProteinsColumn.id}", names, types);
             }
-            _insertSpectrumProtein = Prepare(@"INSERT INTO RefSpectraProteins (RefSpectraId, ProteinId) VALUES (@id, @protein)",
-                new[] { @"@id", @"@protein" }, new[] { DbType.Int64, DbType.Int64 });
+            _insertSpectrumProtein = PrepareInsert(BlibSchema.RefSpectraProteinsTable.Name, new[]
+            {
+                (RefSpectraProteinsColumn.RefSpectraId, DbType.Int64), (RefSpectraProteinsColumn.ProteinId, DbType.Int64),
+            });
         }
 
         /// <summary>
-        /// An INSERT of <paramref name="columns"/> and then the optional columns the library has,
-        /// each bound by its column name, in the order <see cref="SpectrumValues"/> and
-        /// <see cref="AddProtein"/> supply the values.
+        /// An INSERT of <paramref name="columns"/> and then the <paramref name="optionalColumns"/>
+        /// the library has, each bound by its column name, in the order <see cref="SpectrumValues"/>
+        /// and <see cref="AddProtein"/> supply the values.
         /// </summary>
-        private PreparedInsert PrepareInsert(string table, List<string> columns, List<DbType> types, List<BlibOptionalColumn> optionalColumns)
+        private PreparedInsert PrepareInsert<TColumn>(string table, IEnumerable<(TColumn Column, DbType Type)> columns,
+            IEnumerable<BlibOptionalColumn> optionalColumns = null) where TColumn : struct, Enum
         {
-            foreach (var column in optionalColumns)
-            {
-                columns.Add(column.Name);
-                types.Add(DbType.Double);
-            }
-            var names = columns.Select(column => @"@" + column).ToArray();
-            string sql = @"INSERT INTO " + table + @" (" + string.Join(@", ", columns) + @") VALUES (" + string.Join(@", ", names) + @")";
-            return Prepare(sql, names, types.ToArray());
+            var all = columns.Select(column => (Name: column.Column.ToString(), column.Type))
+                .Concat((optionalColumns ?? Enumerable.Empty<BlibOptionalColumn>()).Select(column => (column.Name, Type: DbType.Double)))
+                .ToList();
+            var names = all.Select(column => @"@" + column.Name).ToArray();
+            string sql = @"INSERT INTO " + table + @" (" + string.Join(@", ", all.Select(column => column.Name)) + @") VALUES (" +
+                         string.Join(@", ", names) + @")";
+            return Prepare(sql, names, all.Select(column => column.Type).ToArray());
         }
 
         /// <summary>Disposes the standard inserts, so the next row prepares them again with the library's current columns.</summary>
@@ -1247,9 +1259,9 @@ namespace pwiz.BiblioSpec.IO
 
         private List<BlibOptionalColumn> OptionalColumnsOf(string table)
         {
-            if (string.Equals(table, BlibSchema.TABLE_REF_SPECTRA, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(table, BlibSchema.RefSpectraTable.Name, StringComparison.OrdinalIgnoreCase))
                 return _optionalSpectrumColumns;
-            if (string.Equals(table, BlibSchema.TABLE_PROTEINS, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(table, BlibSchema.ProteinsTable.Name, StringComparison.OrdinalIgnoreCase))
                 return _optionalProteinColumns;
             throw new ArgumentOutOfRangeException(nameof(table), table, null);
         }
@@ -1259,28 +1271,23 @@ namespace pwiz.BiblioSpec.IO
         {
             _optionalSpectrumColumns.Clear();
             _optionalProteinColumns.Clear();
-            var spectrumColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_REF_SPECTRA);
-            foreach (var column in BlibSchema.OptionalRefSpectraColumns)
-            {
-                if (spectrumColumns.Contains(column.Name))
-                    _optionalSpectrumColumns.Add(column);
-            }
-            var proteinColumns = BlibSqlite.ColumnNames(_connection, BlibSchema.TABLE_PROTEINS);
-            foreach (var column in BlibSchema.OptionalProteinsColumns)
-            {
-                if (proteinColumns.Contains(column.Name))
-                    _optionalProteinColumns.Add(column);
-            }
+            var spectra = new SqliteTableSchema<RefSpectraColumn>(_connection);
+            _optionalSpectrumColumns.AddRange(BlibSchema.OptionalRefSpectraColumns.Where(column => spectra.HasColumn(column.Name)));
+            var proteins = new SqliteTableSchema<ProteinsColumn>(_connection);
+            _optionalProteinColumns.AddRange(BlibSchema.OptionalProteinsColumns.Where(column => proteins.HasColumn(column.Name)));
         }
 
         private void EnsureMetadata()
         {
             if (_insertMetadata != null)
                 return;
-            if (!TableExists(BlibMetadata.TABLE))
-                Execute(BlibSchema.CreateLibMetadata);
-            _insertMetadata = Prepare(BlibMetadata.INSERT_SQL,
-                new[] { @"@key", @"@value" }, new[] { DbType.String, DbType.String });
+            if (!TableExists<LibMetadataColumn>())
+                Execute(BlibSchema.LibMetadataTable.CreateStatement());
+            // A key written again replaces its value.
+            _insertMetadata = Prepare(
+                $@"INSERT OR REPLACE INTO {BlibSchema.LibMetadataTable.Name} ({LibMetadataColumn.key}, {LibMetadataColumn.value}) " +
+                $@"VALUES (@{LibMetadataColumn.key}, @{LibMetadataColumn.value})",
+                new[] { $@"@{LibMetadataColumn.key}", $@"@{LibMetadataColumn.value}" }, new[] { DbType.String, DbType.String });
         }
 
         /// <summary>
@@ -1300,9 +1307,10 @@ namespace pwiz.BiblioSpec.IO
         /// <summary>The proteins an appended library already has, so a spectrum of one maps to the existing row.</summary>
         private void LoadProteinIds()
         {
-            if (!TableExists(BlibSchema.TABLE_PROTEINS))
+            if (!TableExists<ProteinsColumn>())
                 return;
-            using (var command = BlibSqlite.Command(_connection, @"SELECT id, accession FROM Proteins"))
+            using (var command = BlibSqlite.Command(_connection,
+                       $@"SELECT {ProteinsColumn.id}, {ProteinsColumn.accession} FROM {BlibSchema.ProteinsTable.Name}"))
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -1316,6 +1324,16 @@ namespace pwiz.BiblioSpec.IO
         private bool TableExists(string table)
         {
             return BlibSqlite.TableExists(_connection, table);
+        }
+
+        private bool TableExists<TColumn>() where TColumn : struct, Enum
+        {
+            return TableExists(SqliteTableSchema<TColumn>.TableName);
+        }
+
+        private int CountSpectra()
+        {
+            return (int)Scalar($@"SELECT COUNT(*) FROM {BlibSchema.RefSpectraTable.Name}");
         }
 
         private PreparedInsert Prepare(string sql, string[] names, DbType[] types)
@@ -1453,6 +1471,15 @@ namespace pwiz.BiblioSpec.IO
         /// </summary>
         private sealed class AnnotationInsert : IDisposable
         {
+            // The columns, in the order the VALUES list them: the spectrum id, then each row's parameters.
+            private static readonly RefSpectraPeakAnnotationsColumn[] COLUMNS =
+            {
+                RefSpectraPeakAnnotationsColumn.RefSpectraID, RefSpectraPeakAnnotationsColumn.peakIndex, RefSpectraPeakAnnotationsColumn.name,
+                RefSpectraPeakAnnotationsColumn.formula, RefSpectraPeakAnnotationsColumn.inchiKey, RefSpectraPeakAnnotationsColumn.otherKeys,
+                RefSpectraPeakAnnotationsColumn.charge, RefSpectraPeakAnnotationsColumn.adduct, RefSpectraPeakAnnotationsColumn.comment,
+                RefSpectraPeakAnnotationsColumn.mzTheoretical, RefSpectraPeakAnnotationsColumn.mzObserved,
+            };
+
             // Each row's parameters, after the spectrum id, in the order the VALUES list them.
             private static readonly (string Name, DbType Type)[] ROW_PARAMETERS =
             {
@@ -1469,8 +1496,8 @@ namespace pwiz.BiblioSpec.IO
             {
                 _writer = writer;
                 _rows = rows;
-                var sql = new StringBuilder(@"INSERT INTO RefSpectraPeakAnnotations (RefSpectraID, peakIndex, name, formula, inchiKey, " +
-                                            @"otherKeys, charge, adduct, comment, mzTheoretical, mzObserved) VALUES ");
+                var sql = new StringBuilder($@"INSERT INTO {BlibSchema.RefSpectraPeakAnnotationsTable.Name} (" +
+                                            string.Join(@", ", COLUMNS) + @") VALUES ");
                 for (int row = 0; row < rows; row++)
                 {
                     if (row > 0)

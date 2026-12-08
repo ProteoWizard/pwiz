@@ -21,11 +21,12 @@
 using System;
 using System.IO;
 using Microsoft.Data.Sqlite;
+using pwiz.Common.Database;
 
 namespace pwiz.BiblioSpec.IO
 {
     /// <summary>
-    /// The <c>LibMetadata</c> table of a library (<see cref="BlibSchema.CreateLibMetadata"/>):
+    /// The <c>LibMetadata</c> table of a library (<see cref="LibMetadataColumn"/>):
     /// single-row text values about the library as a whole, each under a key. Keys are
     /// namespaced by the tool that writes them (<c>osprey.version</c>, <c>osprey.command</c>,
     /// <c>carafe.command</c>), with a small unprefixed set every tool honors
@@ -37,16 +38,11 @@ namespace pwiz.BiblioSpec.IO
     /// </summary>
     public static class BlibMetadata
     {
-        public const string TABLE = BlibSchema.TABLE_LIB_METADATA;
-
         /// <summary>
         /// The table's name in libraries Osprey wrote before 2026-10-15. Read, never written, for
         /// one release, so a search started under the old name still resumes.
         /// </summary>
         public const string LEGACY_TABLE = @"OspreyMetadata";
-
-        /// <summary>The <c>INSERT OR REPLACE</c> the writer prepares; bind <c>@key</c> and <c>@value</c>.</summary>
-        public const string INSERT_SQL = @"INSERT OR REPLACE INTO LibMetadata (key, value) VALUES (@key, @value)";
 
         /// <summary>
         /// The value under <paramref name="key"/> in the library at <paramref name="path"/>, or
@@ -60,7 +56,7 @@ namespace pwiz.BiblioSpec.IO
             try
             {
                 using (var connection = BlibSqlite.OpenReadOnly(path))
-                    return Read(connection, TABLE, key) ?? Read(connection, LEGACY_TABLE, key);
+                    return Read(connection, BlibSchema.LibMetadataTable.Name, key) ?? Read(connection, LEGACY_TABLE, key);
             }
             catch (Exception ex) when (!(ex is OutOfMemoryException))
             {
@@ -73,9 +69,10 @@ namespace pwiz.BiblioSpec.IO
             if (!BlibSqlite.TableExists(connection, table))
                 return null;
             // The legacy table spelled its columns Key and Value; SQLite names are case-insensitive.
-            using (var command = BlibSqlite.Command(connection, @"SELECT value FROM " + table + @" WHERE key = @key"))
+            using (var command = BlibSqlite.Command(connection,
+                       $@"SELECT {LibMetadataColumn.value} FROM {table} WHERE {LibMetadataColumn.key} = @{LibMetadataColumn.key}"))
             {
-                command.Parameters.AddWithValue(@"@key", key);
+                SqliteOperations.SetParameter(command, LibMetadataColumn.key, key);
                 return command.ExecuteScalar() as string;
             }
         }

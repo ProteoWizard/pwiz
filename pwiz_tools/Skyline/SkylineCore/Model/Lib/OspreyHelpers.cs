@@ -363,7 +363,7 @@ namespace pwiz.Skyline.Model.Lib
             {
                 using (var connection = SqliteOperations.OpenConnection(libraryPath))
                 {
-                    return SqliteOperations.TableExists(connection, BlibSchema.TABLE_DECOY_PAIRS);
+                    return SqliteOperations.TableExists(connection, BlibSchema.DecoyPairsTable.Name);
                 }
             }
             catch (Exception)

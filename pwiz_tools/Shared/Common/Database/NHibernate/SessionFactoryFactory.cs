@@ -20,7 +20,6 @@
 using System;
 using System.Data;
 using System.Linq;
-using Microsoft.Data.Sqlite;
 using NHibernate;
 using NHibernate.Cfg;
 using NHibernate.Dialect;
@@ -49,7 +48,7 @@ namespace pwiz.Common.Database.NHibernate
         public static Configuration GetConfiguration(string path, Type typeDb, string schemaFilename, bool createSchema)
         {
             // NHibernate's SQLite20Driver turned foreign keys on for every connection it opened
-            var connectionString = SQLiteConnectionStringBuilderFromFilePath(path);
+            var connectionString = SqliteOperations.ConnectionStringBuilder(path);
             connectionString.ForeignKeys = true;
             var configuration = new Configuration()
                 //.SetProperty("show_sql", "true")
@@ -66,22 +65,6 @@ namespace pwiz.Common.Database.NHibernate
             return ConfigureMappings(configuration, typeDb, schemaFilename);
         }
 
-        /// <summary>
-        /// Returns a ConnectionStringBuilder for the database file at the specified path, as given:
-        /// a UNC or long path needs no escaping. Pooling is off, so a database file is closed when
-        /// its connection is and can then be moved or deleted. Foreign keys are not enforced, as
-        /// System.Data.SQLite did not enforce them on a connection opened directly: the SQLite library
-        /// Microsoft.Data.Sqlite loads turns them on.
-        /// </summary>
-        public static SqliteConnectionStringBuilder SQLiteConnectionStringBuilderFromFilePath(string path)
-        {
-            return new SqliteConnectionStringBuilder
-            {
-                DataSource = path,
-                Pooling = false,
-                ForeignKeys = false,
-            };
-        }
         public static Configuration ConfigureMappings(Configuration configuration, Type typeDb, string schemaFilename = DEFAULT_SCHEMA_FILENAME)
         {
             var assembly = typeDb.Assembly;
