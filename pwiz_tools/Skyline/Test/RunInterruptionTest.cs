@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.SkylineTestUtil;
@@ -194,8 +195,16 @@ namespace pwiz.SkylineTest
                 CollectionAssert.Contains(requestedIds, record.Id);
                 Assert.IsTrue(record.Time >= since.AddMinutes(-1));
             }
-            // Any machine that builds these tests has the .NET SDK, which installs a shared runtime
-            AssertEx.Contains(MachineState.DescribeInstalledRuntimes(), @"Microsoft.NETCore.App ");
+            // A machine that builds these tests has the .NET SDK, which installs a shared runtime. A
+            // parallel test worker in a container runs on the runtime staged beside the tests and
+            // has none installed, which is reported as "none".
+            string runtimes = MachineState.DescribeInstalledRuntimes();
+            string sharedDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"dotnet", @"shared");
+            if (Directory.Exists(sharedDir))
+                AssertEx.Contains(runtimes, @"Microsoft.NETCore.App ");
+            else
+                Assert.AreEqual(@"none", runtimes);
             MachineState.IsRestartPending();
         }
 

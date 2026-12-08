@@ -324,7 +324,15 @@ namespace pwiz.Skyline.Util
                         using (var fileSaver = new FileSaver(downloadFilename))
                         {
                             client.DownloadFileAsyncOrThrow(downloadUrl, fileSaver.SafeName);
-                            fileSaver.Commit();
+                            try
+                            {
+                                fileSaver.Commit();
+                            }
+                            catch (IOException) when (useCachedDownloads && File.Exists(downloadFilename))
+                            {
+                                // Tests running in parallel share the download cache. Another one
+                                // downloaded this file while this one did, and its copy is used.
+                            }
                         }
 
                         if (downloadTimer != null)
