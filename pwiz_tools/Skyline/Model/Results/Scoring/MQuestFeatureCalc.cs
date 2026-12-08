@@ -1452,8 +1452,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             get
             {
-                // Max with a selector, as over the dictionary of correlations by shift, so that NaN,
-                // -0 and 0 are treated just as they were
+                // Max with a selector, for its handling of NaN, -0 and 0
                 _maxCorr ??= _correlations.Max(corr => corr);
                 return _maxCorr.Value;
             }
