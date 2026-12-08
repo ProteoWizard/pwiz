@@ -37,7 +37,6 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
-using SkylineTool;
 
 namespace pwiz.SkylineTestPortable
 {
@@ -48,7 +47,7 @@ namespace pwiz.SkylineTestPortable
     /// requires test names to be unique.
     /// </summary>
     [TestClass]
-    public class LiveReportsTutorialTest : AbstractSkylineAppTest
+    public class LiveReportsTutorialTest : AbstractTutorialAppTest
     {
         private const string GROUP_COMPARISON_NAME = "Peptide Group Comparison";
         private const string PEPTIDE_AREAS = "Peptide Areas";
@@ -497,71 +496,10 @@ namespace pwiz.SkylineTestPortable
 
         private const string REPLICATE_PIVOT_GRID = "replicatePivotDataGridView";
 
-        // The Document Grid's title names its report, so it is found again each time it is used
-        private IUiWindow DocumentGrid => FindWindow("DocumentGridForm");
-
-        private IUiWindow FindWindow(string typeName)
-        {
-            var windows = App.OpenWindows.Where(window => window.FormId.StartsWith(typeName + ":")).ToList();
-            Assert.AreEqual(1, windows.Count, @"Expecting one {0} among {1}", typeName,
-                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
-            return windows[0];
-        }
-
-        private IUiWindow Opened(ActionResult result, string typeName)
-        {
-            Assert.IsFalse(result.Completed, @"Expecting {0} to open: {1}", typeName, result.Message);
-            Assert.IsTrue(result.FormId.StartsWith(typeName), result.FormId);
-            return App.GetWindow(result.FormId);
-        }
-
-        private static void Completed(ActionResult result)
-        {
-            Assert.IsTrue(result.Completed, @"{0} is in the way: {1}", result.FormId, result.Message);
-        }
-
-        private static string TabSeparate(params string[] values)
-        {
-            return string.Join(TextUtil.SEPARATOR_TSV.ToString(), values);
-        }
-
-        private static string TreePath(params string[] texts)
-        {
-            return string.Join(@" > ", texts);
-        }
-
         private static string AggregateCaption(AggregateOperation aggregateOperation, string caption)
         {
             return aggregateOperation.QualifyColumnCaption(new ColumnCaption(caption))
                 .GetCaption(SkylineDataSchema.GetLocalizedSchemaLocalizer());
-        }
-
-        // A grid's text as Copy All gives it: when replicates are pivoted, a band of lines above a blank one
-        // names the replicate of each column, and the column captions follow the blank line
-        private static string[][] Lines(IUiWindow window, string gridId)
-        {
-            var lines = window.GetGridText(gridId).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).ToList();
-            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
-                lines.RemoveAt(lines.Count - 1);
-            int blankLine = lines.IndexOf(string.Empty);
-            return lines.Skip(blankLine + 1).Select(line => line.Split('\t')).ToArray();
-        }
-
-        private static string[] Header(IUiWindow window, string gridId = null)
-        {
-            return Lines(window, gridId)[0];
-        }
-
-        private static string[][] Rows(IUiWindow window, string gridId = null)
-        {
-            return Lines(window, gridId).Skip(1).ToArray();
-        }
-
-        private void AssertPeptideSelected(string expectedSequence)
-        {
-            var selectedPath = App.SelectedPath;
-            Assert.IsInstanceOfType(selectedPath.Child, typeof(pwiz.Skyline.Model.Peptide));
-            Assert.AreEqual(expectedSequence, ((pwiz.Skyline.Model.Peptide)selectedPath.Child).Sequence);
         }
     }
 }

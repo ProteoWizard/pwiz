@@ -220,6 +220,10 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         node.Refresh();
     }
 
+    /// <summary>
+    /// The node at a path of captions. A user clicks the node they see, however deep, so the path may start
+    /// at any node showing in the tree (every node above it open), as the WinForms connector allows.
+    /// </summary>
     private FieldNode FindNodeAtPath(string value)
     {
         IReadOnlyList<FieldNode> nodes = _roots;
@@ -228,13 +232,33 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         {
             if (node != null)
                 nodes = node.Children;
-            node = nodes.FirstOrDefault(n => string.Equals(n.Caption, caption, StringComparison.CurrentCultureIgnoreCase))
-                   ?? throw new ArgumentException(@"No field " + caption + (node == null ? @" at the top of the tree" : @" under " + PathText(node)) +
-                                                  @". The fields there are: " + string.Join(@", ", nodes.Select(n => n.Caption)));
+            var match = FindCaption(nodes, caption);
+            if (match == null && node == null)
+                match = FindCaption(ShownNodes(_roots).ToList(), caption);
+            node = match ?? throw new ArgumentException(@"No field " + caption + (node == null ? @" at the top of the tree" : @" under " + PathText(node)) +
+                                                        @". The fields there are: " + string.Join(@", ", nodes.Select(n => n.Caption)));
         }
         if (node == null)
             throw new ArgumentException(@"Name a field by its path, as Proteins > Peptides.");
         return node;
+    }
+
+    private static FieldNode? FindCaption(IEnumerable<FieldNode> nodes, string caption)
+    {
+        return nodes.FirstOrDefault(n => string.Equals(n.Caption, caption, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    private static IEnumerable<FieldNode> ShownNodes(IEnumerable<FieldNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            yield return node;
+            if (node.IsExpanded)
+            {
+                foreach (var shown in ShownNodes(node.Children))
+                    yield return shown;
+            }
+        }
     }
 
     /// <summary>The captions of the nodes beneath the selected one, or of the top nodes when none is selected.</summary>

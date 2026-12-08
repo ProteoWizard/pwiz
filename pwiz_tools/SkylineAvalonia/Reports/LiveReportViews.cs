@@ -30,6 +30,7 @@ using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 using Transition = pwiz.Skyline.Model.Databinding.Entities.Transition;
@@ -109,11 +110,14 @@ internal sealed class DocumentGridView : LiveReportView
 /// </summary>
 internal sealed class ResultsGridView : LiveReportView
 {
+    private string? _rowSourceName;
+
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, string.Join("|", state.Selection.Select(p => p.ToString())));
 
     protected override void Offer(LiveReportState state)
     {
+        RememberActiveReport();
         var ds = state.DataSchema;
         var selection = state.Selection;
         IRowSource? rowSource = null;
@@ -148,7 +152,26 @@ internal sealed class ResultsGridView : LiveReportView
 
         var reports = new List<ReportChoice> { ReportViews.BuiltIn(ds, rowType!, name!, rowSource) };
         reports.AddRange(ReportViews.Saved(ds, rowType!, rowSource));
+        // As LiveResultsGrid.UpdateViewContext: rows of another type show the report last shown for that type
+        string rowSourceName = ViewSpec.GetRowSourceName(rowType!);
+        if (rowSourceName != _rowSourceName)
+        {
+            _rowSourceName = rowSourceName;
+            if (Settings.Default.ResultsGridActiveViews.TryGetValue(rowSourceName, out var activeView))
+                PreferReport(ViewName.Parse(activeView)?.Name);
+        }
         SetReports(reports, name);
+    }
+
+    /// <summary>As LiveResultsGrid.RememberActiveView: the report shown, for the next time rows of its type show.</summary>
+    private void RememberActiveReport()
+    {
+        if (_rowSourceName == null || ReportName is not { } reportName)
+            return;
+        var groupId = IsSavedReport ? PersistedViews.MainGroup.Id : ViewGroup.BUILT_IN.Id;
+        var activeViews = Settings.Default.ResultsGridActiveViews;
+        activeViews[_rowSourceName] = new ViewName(groupId, reportName).ToString();
+        Settings.Default.ResultsGridActiveViews = activeViews;
     }
 }
 

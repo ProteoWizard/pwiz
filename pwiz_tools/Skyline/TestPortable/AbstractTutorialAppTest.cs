@@ -1,0 +1,116 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineTestUtil;
+using SkylineTool;
+
+namespace pwiz.SkylineTestPortable
+{
+    /// <summary>
+    /// A tutorial walked through <see cref="ISkylineApp"/>: finding its windows, expecting a gesture to open
+    /// one or to finish, and reading grids as a user copies them.
+    /// </summary>
+    public abstract class AbstractTutorialAppTest : AbstractSkylineAppTest
+    {
+        // The Document Grid's title names its report, so it is found again each time it is used
+        protected IUiWindow DocumentGrid => FindWindow("DocumentGridForm");
+
+        protected IUiWindow FindWindow(string typeName)
+        {
+            var windows = App.OpenWindows.Where(window => window.FormId.StartsWith(typeName + ":")).ToList();
+            Assert.AreEqual(1, windows.Count, @"Expecting one {0} among {1}", typeName,
+                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
+            return windows[0];
+        }
+
+        protected IUiWindow Opened(ActionResult result, string typeName)
+        {
+            Assert.IsFalse(result.Completed, @"Expecting {0} to open: {1}", typeName, result.Message);
+            Assert.IsTrue(result.FormId.StartsWith(typeName), result.FormId);
+            return App.GetWindow(result.FormId);
+        }
+
+        /// <summary>
+        /// The one window of type <paramref name="typeName"/> that <paramref name="gesture"/> shows, whether the
+        /// gesture waits for it, as for a dialog, or shows it beside its owner and finishes. A docked panel
+        /// may show in a floating window of its own, which is not the one looked for.
+        /// </summary>
+        protected IUiWindow Shown(Func<ActionResult> gesture, string typeName)
+        {
+            var before = App.OpenWindows.Select(window => window.FormId).ToList();
+            var result = gesture();
+            if (!result.Completed)
+                return Opened(result, typeName);
+            var shown = App.OpenWindows.Where(window => !before.Contains(window.FormId) &&
+                                                        window.FormId.StartsWith(typeName + ":")).ToList();
+            Assert.AreEqual(1, shown.Count, @"Expecting {0} to show among {1}", typeName,
+                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
+            return shown[0];
+        }
+
+        protected static void Completed(ActionResult result)
+        {
+            Assert.IsTrue(result.Completed, @"{0} is in the way: {1}", result.FormId, result.Message);
+        }
+
+        protected static string TabSeparate(params string[] values)
+        {
+            return string.Join(TextUtil.SEPARATOR_TSV.ToString(), values);
+        }
+
+        protected static string TreePath(params string[] texts)
+        {
+            return string.Join(@" > ", texts);
+        }
+
+        // A grid's text as Copy All gives it: when replicates are pivoted, a band of lines above a blank one
+        // names the replicate of each column, and the column captions follow the blank line
+        protected static string[][] Lines(IUiWindow window, string gridId)
+        {
+            var lines = window.GetGridText(gridId).Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).ToList();
+            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
+                lines.RemoveAt(lines.Count - 1);
+            int blankLine = lines.IndexOf(string.Empty);
+            return lines.Skip(blankLine + 1).Select(line => line.Split('\t')).ToArray();
+        }
+
+        protected static string[] Header(IUiWindow window, string gridId = null)
+        {
+            return Lines(window, gridId)[0];
+        }
+
+        protected static string[][] Rows(IUiWindow window, string gridId = null)
+        {
+            return Lines(window, gridId).Skip(1).ToArray();
+        }
+
+        protected void AssertPeptideSelected(string expectedSequence)
+        {
+            var selectedPath = App.SelectedPath;
+            Assert.IsInstanceOfType(selectedPath.Child, typeof(pwiz.Skyline.Model.Peptide), selectedPath.ToString());
+            Assert.AreEqual(expectedSequence, ((pwiz.Skyline.Model.Peptide)selectedPath.Child).Sequence);
+        }
+    }
+}
