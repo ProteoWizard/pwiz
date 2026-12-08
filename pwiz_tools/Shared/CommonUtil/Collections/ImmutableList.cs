@@ -101,11 +101,6 @@ namespace pwiz.Common.Collections
             return new ArrayBackedImmutableList<T>(arrayCopy ?? elements.ToArray());
         }
 
-        public static ImmutableList<T> ValueOf(T[] values, bool takeBuffer)
-        {
-            return new ArrayBackedImmutableList<T>(values);
-        }
-
         public static ImmutableList<T> ValueOf(int expectedCount, IEnumerable<T> values)
         {
             if (expectedCount == 0)
@@ -352,15 +347,6 @@ namespace pwiz.Common.Collections
                 return (ArrayBackedImmutableList<T>) EMPTY;
             }
             return new ArrayBackedImmutableList<T>(array);
-        }
-
-        /// <summary>
-        /// Returns a list that uses the array without copying it. The caller must not change the array
-        /// afterward.
-        /// </summary>
-        public static ArrayBackedImmutableList<T> TakeOwnership(T[] items)
-        {
-            return new ArrayBackedImmutableList<T>(items);
         }
 
         private readonly T[] _items;

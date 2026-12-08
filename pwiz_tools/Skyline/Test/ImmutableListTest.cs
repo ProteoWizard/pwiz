@@ -271,10 +271,6 @@ namespace pwiz.SkylineTest
                 Assert.AreSame(ImmutableList<T>.EMPTY, arrayList);
             }
             equivalentLists.Add(arrayList);
-            var ownedArray = enumerable.ToArray();
-            var ownedList = ArrayBackedImmutableList<T>.TakeOwnership(ownedArray);
-            Assert.IsTrue(ownedList.AsSpan() == new ReadOnlySpan<T>(ownedArray));
-            equivalentLists.Add(ownedList);
 
             var factorList = enumerable.ToFactor();
             equivalentLists.Add(factorList);

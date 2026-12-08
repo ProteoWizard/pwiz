@@ -31,15 +31,6 @@ namespace pwiz.Skyline.Model.Results
             Intensities = ArrayBackedImmutableList<float>.ValueOf(intensities);
         }
 
-        /// <summary>
-        /// Takes ownership of the arrays passed in, which must not be changed afterward
-        /// </summary>
-        private MedianPeakShape(float[] times, float[] intensities)
-        {
-            Times = ArrayBackedImmutableList<float>.TakeOwnership(times);
-            Intensities = ArrayBackedImmutableList<float>.TakeOwnership(intensities);
-        }
-
         public ArrayBackedImmutableList<float> Times { get; }
         public ArrayBackedImmutableList<float> Intensities { get; }
 
