@@ -469,6 +469,22 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 2;
 
+        private static readonly EnvVar ENV_READ_WARM = new EnvVar(@"OSPREY_READ_WARM", EnvVarGroup.performance,
+            @"How many input files without a .spectra.bin, counting the one about to be decoded, are first read " +
+            @"front to back into the operating system's file cache. 0 leaves every disk read to the vendor reader.")
+            { DefaultValue = @"2" };
+
+        /// <summary>
+        /// Before the reader of files with no <c>.spectra.bin</c> (<c>SpectraPrefetcher</c>) decodes a file,
+        /// this many files, counting that one, are read front to back into the operating system's file
+        /// cache on their own threads. A vendor reader pages a file in through a memory map at a fraction
+        /// of a spinning disk's sequential rate (about 90 s for a 4 GB Thermo file against about 25 s read
+        /// front to back and 12 s to decode once it is in memory), and the decode of the next file is held
+        /// back by the spectra budget while this read is not. It holds no spectra: the bytes are the file
+        /// cache's, which gives them up under memory pressure. 0 turns it off.
+        /// </summary>
+        public static int ReadWarm { get; set; } = ParseIntOrNull(ENV_READ_WARM) ?? 2;
+
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
         /// which arm it was; null at the defaults, leaving a default run's log unchanged.

@@ -69,6 +69,9 @@ namespace pwiz.Osprey.Tasks
         private readonly object _lock = new object();
         private readonly Dictionary<string, PrefetchedFile> _files = new Dictionary<string, PrefetchedFile>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<int, FileWarm> _warms = new Dictionary<int, FileWarm>();
+        private readonly Queue<FileWarm> _warmQueue = new Queue<FileWarm>();
+        private Thread _warmThread;
         private QueueWorker<PrefetchedFile> _worker;
         private int _next;
         private readonly SortedSet<int> _reading = new SortedSet<int>();
@@ -201,6 +204,8 @@ namespace pwiz.Osprey.Tasks
             lock (_lock)
             {
                 _disposed = true;
+                foreach (var warm in _warms.Values)
+                    warm.Cancel();
                 Monitor.PulseAll(_lock);
             }
             _worker?.Dispose();
@@ -213,6 +218,7 @@ namespace pwiz.Osprey.Tasks
         {
             Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
             PrefetchedFile file;
+            FileWarm warm;
             lock (_lock)
             {
                 while (_next < _inputs.Count && _skipped.Contains(_inputs[_next]))
@@ -227,10 +233,13 @@ namespace pwiz.Osprey.Tasks
                 _next++;
                 _files[file.Path] = file;
                 _reading.Add(file.Order);
+                warm = StartWarms(file.Order);
             }
             var sw = Stopwatch.StartNew();
             try
             {
+                // The decode below finds the file's bytes in memory instead of paging them in.
+                warm?.Wait();
                 file.Result = SpectrumFileReader.LoadAllSpectra(file.Path, _demultiplex, bytes => Reserve(file, bytes), false);
             }
             catch (AbandonedReadException)
@@ -270,6 +279,54 @@ namespace pwiz.Osprey.Tasks
                     file.Result = null;
             }
             return file;
+        }
+
+        // Starts reading the file at <paramref name="order"/> and the files after it, up to
+        // OspreyEnvironment.ReadWarm in all, into the file cache, each once. Returns the read of the
+        // file at order, or null when it is not read this way. Called with the lock held.
+        private FileWarm StartWarms(int order)
+        {
+            int end = Math.Min(_inputs.Count, order + Math.Max(0, OspreyEnvironment.ReadWarm));
+            for (int i = order; i < end; i++)
+            {
+                string path = _inputs[i];
+                if (_warms.ContainsKey(i) || _skipped.Contains(path) || !FileWarm.Applies(path))
+                    continue;
+                var warm = new FileWarm(path, _ctx);
+                _warms[i] = warm;
+                _warmQueue.Enqueue(warm);
+            }
+            if (_warmQueue.Count > 0)
+            {
+                if (_warmThread == null)
+                {
+                    _warmThread = new Thread(WarmFiles) { IsBackground = true, Name = @"Spectra warm" };
+                    _warmThread.Start();
+                }
+                Monitor.PulseAll(_lock);
+            }
+            return _warms.TryGetValue(order, out var own) ? own : null;
+        }
+
+        // The one thread that reads files into the file cache, in input order and one at a time: two
+        // front-to-back reads at once on a spinning disk each ran at a third of the rate of one.
+        private void WarmFiles()
+        {
+            while (true)
+            {
+                FileWarm warm;
+                lock (_lock)
+                {
+                    while (_warmQueue.Count == 0 && !_disposed)
+                        Monitor.Wait(_lock);
+                    // After Dispose the queued reads still run: each is cancelled, so it only
+                    // releases the decode waiting on it.
+                    if (_warmQueue.Count == 0)
+                        return;
+                    warm = _warmQueue.Dequeue();
+                }
+                warm.Run();
+            }
         }
 
         // Consumer: the reader has already published the file (see ReadNext).
@@ -339,6 +396,86 @@ namespace pwiz.Osprey.Tasks
 
         private sealed class AbandonedReadException : Exception
         {
+        }
+
+        /// <summary>
+        /// One front-to-back read of an input file into the operating system's file cache. It keeps
+        /// nothing: the decode that follows reads the same bytes from memory.
+        /// </summary>
+        private sealed class FileWarm
+        {
+            private const int BUFFER_BYTES = 4 * 1024 * 1024;
+
+            private readonly string _path;
+            private readonly PipelineContext _ctx;
+            private readonly ManualResetEventSlim _done = new ManualResetEventSlim(false);
+            private volatile bool _cancelled;
+
+            public FileWarm(string path, PipelineContext ctx)
+            {
+                _path = path;
+                _ctx = ctx;
+            }
+
+            /// <summary>
+            /// A single file in a binary vendor format. An mzML is parsed front to back as it is, and a
+            /// vendor format that is a folder has no one file to read.
+            /// </summary>
+            public static bool Applies(string path)
+            {
+                if (path.EndsWith(@".mzML", StringComparison.OrdinalIgnoreCase) ||
+                    path.EndsWith(@".mzML.gz", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+                return File.Exists(path);
+            }
+
+            public void Run()
+            {
+                var sw = Stopwatch.StartNew();
+                long bytes = 0;
+                try
+                {
+                    if (_cancelled)
+                        return;
+                    using (var stream = new FileStream(_path, FileMode.Open, FileAccess.Read,
+                               FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan))
+                    {
+                        var buffer = new byte[BUFFER_BYTES];
+                        int read;
+                        while (!_cancelled && (read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                            bytes += read;
+                    }
+                    if (!_cancelled)
+                    {
+                        _ctx.LogInfo(LogTag.TIMING, @"Read ahead {0}: {1:F2} GB into the file cache in {2:F1}s",
+                            Path.GetFileName(_path), ToGb(bytes), sw.Elapsed.TotalSeconds);
+                    }
+                }
+                catch (IOException)
+                {
+                    // The decode reads the file itself and reports what is wrong with it.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // As above.
+                }
+                finally
+                {
+                    _done.Set();
+                }
+            }
+
+            public void Wait()
+            {
+                _done.Wait();
+            }
+
+            public void Cancel()
+            {
+                _cancelled = true;
+            }
         }
     }
 }
