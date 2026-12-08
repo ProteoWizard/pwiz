@@ -26,6 +26,7 @@ using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Quantification;
 
 namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 {
@@ -387,7 +388,7 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
         {
             List<WeightedPoint> points = new List<WeightedPoint>();
             calibrationCurve = GetCalibrationCurveAndPoints(points);
-            calibrationCurveMetrics = calibrationCurve.GetMetrics(points);
+            calibrationCurveMetrics = CalibrationCurveMetrics.FromCurve(calibrationCurve, points);
         }
 
         public CalibrationCurve GetCalibrationCurveAndPoints(List<WeightedPoint> points) 

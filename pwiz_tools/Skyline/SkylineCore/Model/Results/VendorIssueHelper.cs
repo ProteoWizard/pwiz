@@ -21,6 +21,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text;
 using Microsoft.Win32;
 using pwiz.Common.SystemUtil;
@@ -65,46 +66,16 @@ namespace pwiz.Skyline.Model.Results
                 int percent = index * 100 / inputFiles.Count;
                 progress.UpdateProgress(status = status.ChangeMessage(message).ChangePercentComplete(percent));
 
-                if (groupConverterExePath == null && OperatingSystem.IsWindows()) // Protein Pilot registers itself only on Windows
+                if (groupConverterExePath == null)
                 {
-                    var key = Registry.LocalMachine.OpenSubKey(KEY_PROTEIN_PILOT, false);
-                    if (key != null)
-                    {
-                        string proteinPilotCommandWithArgs = (string)key.GetValue(string.Empty);
-
-                        var proteinPilotCommandWithArgsSplit =
-                            // ReSharper disable LocalizableElement
-                            proteinPilotCommandWithArgs.Split(new[] { "\" \"" }, StringSplitOptions.RemoveEmptyEntries);     // Remove " "%1"
-                            // ReSharper restore LocalizableElement
-                        string path = Path.GetDirectoryName(proteinPilotCommandWithArgsSplit[0].Trim(new[] { '\\', '\"' })); // Remove preceding "
-                        if (!string.IsNullOrEmpty(path))
-                        {
-                            var groupFileExtractorPath = Path.Combine(path, EXE_GROUP_FILE_EXTRACTOR);
-                            if (File.Exists(groupFileExtractorPath))
-                            {
-                                groupConverterExePath = groupFileExtractorPath;
-                            }
-                            else
-                            {
-                                var group2XmlPath = Path.Combine(path, EXE_GROUP2_XML);
-                                if (File.Exists(group2XmlPath))
-                                {
-                                    groupConverterExePath = group2XmlPath;
-                                }
-                                else
-                                {
-                                    string errorMessage = string.Format(ResultsResources.VendorIssueHelper_ConvertPilotFiles_Unable_to_find__0__or__1__in_directory__2____Please_reinstall_ProteinPilot_software_to_be_able_to_handle__group_files_,
-                                        EXE_GROUP_FILE_EXTRACTOR, EXE_GROUP2_XML, path);
-                                    throw new IOException(errorMessage);
-                                }
-                            }
-                        }
-                    }
+                    // Protein Pilot registers itself only on Windows
+                    if (OperatingSystem.IsWindows())
+                        groupConverterExePath = FindRegisteredGroupConverter();
 
                     if (groupConverterExePath == null)
                     {
                         throw new IOException(ResultsResources.VendorIssueHelper_ConvertPilotFiles_ProteinPilot_software__trial_or_full_version__must_be_installed_to_convert___group__files_to_compatible___group_xml__files_);
-                    }                    
+                    }
                 }
 
                 // run group2xml
@@ -165,6 +136,40 @@ namespace pwiz.Skyline.Model.Results
             }
             progress.UpdateProgress(status.ChangePercentComplete(100));
             return inputFilesPilotConverted;
+        }
+
+        /// <summary>
+        /// Returns the .group converter in ProteinPilot's install folder, or null if ProteinPilot
+        /// is not registered. Throws if it is registered but neither converter is there.
+        /// </summary>
+        [SupportedOSPlatform("windows")]
+        private static string FindRegisteredGroupConverter()
+        {
+            var key = Registry.LocalMachine.OpenSubKey(KEY_PROTEIN_PILOT, false);
+            if (key == null)
+                return null;
+
+            string proteinPilotCommandWithArgs = (string)key.GetValue(string.Empty);
+
+            var proteinPilotCommandWithArgsSplit =
+                // ReSharper disable LocalizableElement
+                proteinPilotCommandWithArgs.Split(new[] { "\" \"" }, StringSplitOptions.RemoveEmptyEntries);     // Remove " "%1"
+                // ReSharper restore LocalizableElement
+            string path = Path.GetDirectoryName(proteinPilotCommandWithArgsSplit[0].Trim(new[] { '\\', '\"' })); // Remove preceding "
+            if (string.IsNullOrEmpty(path))
+                return null;
+
+            var groupFileExtractorPath = Path.Combine(path, EXE_GROUP_FILE_EXTRACTOR);
+            if (File.Exists(groupFileExtractorPath))
+                return groupFileExtractorPath;
+
+            var group2XmlPath = Path.Combine(path, EXE_GROUP2_XML);
+            if (File.Exists(group2XmlPath))
+                return group2XmlPath;
+
+            string errorMessage = string.Format(ResultsResources.VendorIssueHelper_ConvertPilotFiles_Unable_to_find__0__or__1__in_directory__2____Please_reinstall_ProteinPilot_software_to_be_able_to_handle__group_files_,
+                EXE_GROUP_FILE_EXTRACTOR, EXE_GROUP2_XML, path);
+            throw new IOException(errorMessage);
         }
     }
 }

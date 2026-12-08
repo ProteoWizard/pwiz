@@ -22,7 +22,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.CompilerServices;
 using System.Threading;
-#if !NETFRAMEWORK
+#if NET5_0_OR_GREATER
 using System.Runtime.Versioning;
 #endif
 
@@ -192,7 +192,8 @@ namespace SkylineTool
             return true;
         }
 
-#if NETFRAMEWORK
+#if !NET5_0_OR_GREATER
+        // .NET Framework, directly or through the package's .NET Standard 2.0 build, runs only on Windows
         private static bool IsWindows => true;
 #else
         [SupportedOSPlatformGuard(@"windows")]

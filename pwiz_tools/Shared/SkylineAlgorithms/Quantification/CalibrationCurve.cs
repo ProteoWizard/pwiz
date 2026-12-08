@@ -19,10 +19,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using pwiz.Skyline.Model.Databinding.Entities;
 
-namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
+namespace pwiz.SkylineAlgorithms.Quantification
 {
     public abstract class CalibrationCurve
     {
@@ -50,22 +50,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
             return GetX(y);
         }
 
-        public CalibrationCurveMetrics GetMetrics(IList<WeightedPoint> points)
-        {
-            var calibrationCurveRow = CreateCalibrationCurveMetrics();
-            if (points.Count != 0)
-            {
-                calibrationCurveRow = calibrationCurveRow.ChangePointCount(points.Count);
-                double? rSquared = CalculateRSquared(points);
-                if (rSquared.HasValue)
-                {
-                    calibrationCurveRow = calibrationCurveRow.ChangeRSquared(rSquared);
-                }
-            }
-            return calibrationCurveRow;
-        }
-
-        protected abstract CalibrationCurveMetrics CreateCalibrationCurveMetrics();
         public abstract override string ToString();
 
         public virtual double? CalculateRSquared(IEnumerable<WeightedPoint> points)
@@ -107,11 +91,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
             public override double? GetX(double? y)
             {
                 return (y - Intercept.GetValueOrDefault()) / Slope;
-            }
-
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeSlope(Slope).ChangeIntercept(Intercept);
             }
 
             public override string ToString()
@@ -162,12 +141,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
                 return x * x * QuadraticCoefficient + x * Slope + Intercept;
             }
 
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeIntercept(Intercept).ChangeSlope(Slope)
-                    .ChangeQuadraticCoefficient(QuadraticCoefficient);
-            }
-
             public override string ToString()
             {
                 return string.Format(@"y = {0}x^2 + {1}x + {2}", QuadraticCoefficient, Slope, Intercept);
@@ -209,11 +182,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
                     }
                 }
                 return null;
-            }
-
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeSlope(Slope).ChangeIntercept(Intercept);
             }
 
             /// <summary>
@@ -286,12 +254,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
                 return _linearCalibrationCurve.GetX(y);
             }
 
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeSlope(Slope).ChangeIntercept(Intercept)
-                    .ChangeTurningPoint(TurningPoint);
-            }
-
             public override string ToString()
             {
                 return _linearCalibrationCurve + string.Format(@"; x > {0}", TurningPoint);
@@ -321,25 +283,54 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
                 return y / Slope;
             }
 
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeSlope(Slope).ChangePointCount(0);
-            }
-
             public override string ToString()
             {
                 return string.Format(@"y = {0}x", Slope);
             }
         }
 
+        /// <summary>
+        /// A fit that failed. <see cref="Code"/> says why, for a caller that acts on it;
+        /// <see cref="Message"/> says why in the current UI language.
+        /// </summary>
         public class Error : CalibrationCurve
         {
-            public Error(string message)
+            private readonly string _message;
+
+            /// <param name="message">Text that needs no translating, such as an exception's message</param>
+            public Error(string message) : this(ErrorCode.message, message)
             {
-                ErrorMessage = message;
             }
 
-            public string ErrorMessage { get; }
+            public Error(ErrorCode code, string message = null)
+            {
+                Code = code;
+                _message = message;
+            }
+
+            public ErrorCode Code { get; }
+
+            public string Message
+            {
+                get { return GetMessage(null); }
+            }
+
+            /// <summary>
+            /// The message in the given language; null for the current UI language.
+            /// </summary>
+            public string GetMessage(CultureInfo culture)
+            {
+                switch (Code)
+                {
+                    case ErrorCode.non_positive_point_in_log_space:
+                        return QuantificationResources.ResourceManager.GetString(
+                            nameof(QuantificationResources.LinearInLogSpace_FitPoints_Unable_to_do_a_regression_in_log_space_because_one_or_more_points_are_non_positive_),
+                            culture);
+                    default:
+                        return _message;
+                }
+            }
+
             public override double GetY(double x)
             {
                 return 0;
@@ -350,15 +341,18 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
                 return null;
             }
 
-            protected override CalibrationCurveMetrics CreateCalibrationCurveMetrics()
-            {
-                return new CalibrationCurveMetrics().ChangeErrorMessage(ErrorMessage);
-            }
-
             public override string ToString()
             {
-                return @"Error: " + ErrorMessage;
+                return @"Error: " + (Message ?? Code.ToString());
             }
+        }
+
+        public enum ErrorCode
+        {
+            /// <summary>The error is described by <see cref="Error.Message"/> alone</summary>
+            message,
+            /// <summary>A fit in log space was asked for, but some points had an X or Y of zero or less</summary>
+            non_positive_point_in_log_space
         }
     }
 }

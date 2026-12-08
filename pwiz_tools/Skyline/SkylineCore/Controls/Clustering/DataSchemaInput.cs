@@ -2,7 +2,7 @@
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
- * Copyright 2015 University of Washington - Seattle, WA
+ * Copyright 2021 University of Washington - Seattle, WA
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,32 +16,27 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
+using pwiz.Common.DataBinding;
+
+namespace pwiz.Skyline.Controls.Clustering
 {
-    public struct WeightedPoint
+    public class DataSchemaInput
     {
-        public WeightedPoint(double x, double y) : this(x, y, 1.0)
+        public DataSchemaInput(DataSchema dataSchema)
         {
+            DataSchema = dataSchema;
         }
 
-        public WeightedPoint(double x, double y, double weight) : this()
+        public DataSchema DataSchema { get; }
+
+        public QueryLock QueryLock
         {
-            X = x;
-            Y = y;
-            Weight = weight;
+            get { return DataSchema.QueryLock; }
         }
-        public double X { get; private set; }
-        public double Y { get; private set; }
-        public double Weight { get; private set; }
 
-        public override string ToString()
+        public DataSchemaLocalizer DataSchemaLocalizer
         {
-            if (Weight == 1)
-            {
-                return string.Format(@"({0},{1})", X, Y);
-            }
-
-            return string.Format(@"({0},{1},{2})", X, Y, Weight);
+            get { return DataSchema.DataSchemaLocalizer; }
         }
     }
 }

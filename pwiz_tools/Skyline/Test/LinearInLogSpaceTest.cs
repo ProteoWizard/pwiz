@@ -21,6 +21,7 @@ using System;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
+using pwiz.SkylineAlgorithms.Quantification;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest

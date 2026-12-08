@@ -24,6 +24,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
@@ -193,6 +194,14 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestNaturalFilenameCompareMatchesWindows()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Only Windows has the StrCmpLogicalW the managed comparer stands in for");
+                return;
+            }
+            // Wine's StrCmpLogicalW is not Windows', and TestRunner counts Inconclusive as a failure
+            if (ProcessEx.IsRunningOnWine)
+                return;
             var samples = new[]
             {
                 "S1", "S01", "S001", "S2", "S10", "s1", "a01c", "a1b", "a01b2", "a1b1", "x", "x0", "x00",

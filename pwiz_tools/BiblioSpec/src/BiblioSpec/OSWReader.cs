@@ -85,6 +85,7 @@ public sealed class OSWReader : BuildParser
             DataSource = _oswName,
             Mode = SqliteOpenMode.ReadOnly,
             Pooling = false,
+            ForeignKeys = false,
         }.ToString();
 
         try

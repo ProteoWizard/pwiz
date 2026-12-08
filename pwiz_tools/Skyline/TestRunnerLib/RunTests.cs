@@ -34,6 +34,7 @@ using log4net;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.SkylineTestUtil;
 using TestRunnerLib.PInvoke;
 
 namespace TestRunnerLib

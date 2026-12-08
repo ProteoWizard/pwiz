@@ -1,8 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using pwiz.Skyline.Util;
 
-namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
+namespace pwiz.SkylineAlgorithms.Quantification
 {
     public class ScoredBilinearCurve
     {
@@ -63,7 +62,7 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 
         public static ScoredBilinearCurve FromPoints(IList<WeightedPoint> points)
         {
-            return FromCalibrationCurve(RegressionFit.BILINEAR.Fit(points), points);
+            return FromCalibrationCurve(CalibrationCurveFitting.FitBilinear(points), points);
         }
 
         public static ScoredBilinearCurve FromCalibrationCurve(CalibrationCurve calibrationCurve, IList<WeightedPoint> points)
@@ -77,14 +76,13 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
             if (calibrationCurve is CalibrationCurve.Bilinear bilinear)
             {
                 var baselinePoints = points.Where(pt => pt.X <= bilinear.TurningPoint).ToList();
-                var baselineStats = new Statistics(baselinePoints.Select(pt => pt.Y));
-                if (baselineStats.Length <= 1)
+                if (baselinePoints.Count <= 1)
                 {
                     fit.StdDevBaseline = 0;
                 }
                 else
                 {
-                    fit.StdDevBaseline = baselineStats.StdDev();
+                    fit.StdDevBaseline = SampleStatistics.StdDev(baselinePoints.Select(pt => pt.Y).ToArray());
                     var minBaselineWeight = baselinePoints.Min(pt => pt.Weight);
                     reweightedPoints = points.Where(pt => pt.X > bilinear.TurningPoint)
                         .Concat(baselinePoints.Select(pt => new WeightedPoint(pt.X, pt.Y, minBaselineWeight))).ToList();
@@ -111,7 +109,7 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
             {
                 return FlatBilinearCurve(points);
             }
-            var linearCurve = RegressionFit.LINEAR.Fit(linearPoints) as CalibrationCurve.Linear;
+            var linearCurve = CalibrationCurveFitting.FitLinear(linearPoints) as CalibrationCurve.Linear;
             if (linearCurve == null || linearCurve.Slope <= 0)
             {
                 return FlatBilinearCurve(points);

@@ -24,6 +24,7 @@ using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs.Calibration;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.SkylineAlgorithms.Quantification;
 using pwiz.SkylineTestUtil;
 using System;
 using System.Linq;

@@ -107,6 +107,7 @@
     <ProjectReference Include="..\..\Shared\PanoramaClient\PanoramaClient.csproj" />
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
+    <ProjectReference Include="..\..\Shared\SkylineAlgorithmsNative\SkylineAlgorithmsNative.csproj" />
     <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
     <!-- Built first for _DeploySkylineCmd below; not referenced as an assembly -->
     <ProjectReference Include="..\SkylineCmd\SkylineCmd.csproj" ReferenceOutputAssembly="false" />

@@ -19,9 +19,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using MathNet.Numerics.Statistics;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.SkylineAlgorithms.Quantification;
 
 namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 {
@@ -90,65 +90,17 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 
         public static double? CalculateLodFromTurningPoint(LodCalculationArgs args)
         {
-            if (args.CalibrationCurve is CalibrationCurve.Bilinear bilinear)
-            {
-                return bilinear.TurningPoint;
-            }
-
-            if (args.CalibrationCurve is CalibrationCurve.Linear)
-            {
-                return args.Standards.Min(pt => pt.X);
-            }
-
-            return null;
+            return LimitOfDetection.FromTurningPoint(args.CalibrationCurve, args.Standards);
         }
 
         public static double? CalculateLodFromTurningPointWithStdErr(LodCalculationArgs args)
         {
-            var points = args.Standards;
-            if (points.Count == 0)
-            {
-                return double.MaxValue;
-            }
-            ScoredBilinearCurve fit = ScoredBilinearCurve.FromPoints(points);
-            if (fit == null || double.IsNaN(fit.StdDevBaseline))
-            {
-                return double.MaxValue;
-            }
-            var largestConc = points.Max(pt => pt.X);
-            var lodArea = fit.BaselineHeight + fit.StdDevBaseline;
-            var smallestNonzeroConc = points.Where(pt => pt.X > 0).Select(pt => pt.X).Append(largestConc).Min();
-            double lodConc;
-            if (fit.Slope == 0)
-            {
-                lodConc = largestConc;
-            }
-            else
-            {
-                lodConc = (lodArea - fit.Intercept) / fit.Slope;
-            }
-
-            lodConc = Math.Max(smallestNonzeroConc, Math.Min(lodConc, largestConc));
-            return lodConc;
+            return LimitOfDetection.FromTurningPointWithStdErr(args.Standards);
         }
 
         public static double? BlankPlusSdMultiple(LodCalculationArgs args, double sdMultiple)
         {
-            var blankPeakAreas = args.Blanks;
-            if (!blankPeakAreas.Any())
-            {
-                return null;
-            }
-            double meanPlusSd = blankPeakAreas.Mean();
-            if (sdMultiple != 0)
-            {
-                meanPlusSd += blankPeakAreas.StandardDeviation() * sdMultiple;
-            }
-            if (double.IsNaN(meanPlusSd) || double.IsInfinity(meanPlusSd))
-            {
-                return null;
-            }
-            return args.CalibrationCurve.GetXValueForLimitOfDetection(meanPlusSd);
+            return LimitOfDetection.FromBlankPlusSdMultiple(args.CalibrationCurve, args.Blanks, sdMultiple);
         }
         public class LodCalculationArgs
         {

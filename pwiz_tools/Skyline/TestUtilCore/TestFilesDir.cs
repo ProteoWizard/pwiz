@@ -25,7 +25,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
-using TestRunnerLib;
 
 namespace pwiz.SkylineTestUtil
 {

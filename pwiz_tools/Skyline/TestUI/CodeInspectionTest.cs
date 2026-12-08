@@ -705,6 +705,7 @@ namespace pwiz.SkylineTest
                 { typeof(Shell32), 1 },
                 { typeof(Shlwapi), 1 },
                 { typeof(User32), 50 },
+                { typeof(Wintrust), 1 },
 
                 { typeof(DwmapiTest), 6 },
                 { typeof(Gdi32Test), 1 },

@@ -31,12 +31,13 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results.Legacy;
-using pwiz.Skyline.Model.Results.ProtoBuf;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Results.Spectra;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -679,14 +680,17 @@ namespace pwiz.Skyline.Model.Results
                 }
 
                 int chunkSize = 1024;
-                int peaksRemaining = peakCount;
-                while (peaksRemaining > 0)
+                for (int start = 0; start < peakCount; start += chunkSize)
                 {
-                    int peaksThisChunk = Math.Min(peaksRemaining, chunkSize);
-                    var peaks = CacheFormat.ChromPeakSerializer().ReadArray(readStream, peaksThisChunk);
+                    var peaks = ReadPeaks(readStream, firstPeakIndex + start, Math.Min(chunkSize, peakCount - start));
                     targetFormat.ChromPeakSerializer().WriteItems(writeStream, peaks);
-                    peaksRemaining -= peaksThisChunk;
                 }
+            }
+
+            public ChromPeak[] ReadPeaks(Stream stream, long startPeakIndex, int count)
+            {
+                return Skyd.SkydFile.ReadPeaksStartingAt(stream, LocationPeaks, CacheFormat.ChromPeakSize,
+                    startPeakIndex, count).Select(peak => new ChromPeak(peak)).ToArray();
             }
         }
 
@@ -837,102 +841,59 @@ namespace pwiz.Skyline.Model.Results
 
         public static long LoadStructs(Stream stream, IProgressStatus status, IProgressMonitor progressMonitor, out RawData raw)
         {
-            CacheHeaderStruct cacheHeader = CacheHeaderStruct.Read(stream);
-            var chromCachedFiles = ReadChromCachedFiles(stream, cacheHeader).ToList();
-            if (chromCachedFiles.Count == 0)
+            // SkylineAlgorithms knows the layout of every version of the file
+            var skyd = Skyd.SkydFile.Read(stream);
+            if (skyd.IsEmpty)
             {
                 // Unexpected empty cache.  Return values that will force it to be completely rebuild.
                 raw = new RawData(CacheFormat.EMPTY);
                 return 0;
             }
 
-            var formatVersion = cacheHeader.formatVersion;
-            raw = new RawData(cacheHeader);
-            CacheFormat cacheFormat = raw.CacheFormat;
-            Assume.AreEqual(cacheHeader.numFiles, chromCachedFiles.Count);
-            raw = raw.ChangeChromCacheFiles(chromCachedFiles);
+            var chromCachedFiles = skyd.Files.Select(ToChromCachedFile).ToList();
+            raw = new RawData(ToCacheHeaderStruct(skyd.Footer)).ChangeChromCacheFiles(chromCachedFiles);
 
             if (progressMonitor != null)
                 progressMonitor.UpdateProgress(status = status.ChangePercentComplete(10));
 
-            if (formatVersion >= FORMAT_VERSION_RESULT_FILE_DATA)
+            // Before version 18 group ids were text, and Skyline merges any that parse the same
+            int[] textIdIndexes = null;
+            if (skyd.GroupIds != null)
             {
-                stream.Seek(cacheHeader.locationTextIdBytes, SeekOrigin.Begin);
-                var proto = new ChromatogramGroupIdsProto();
-                proto.MergeFrom(stream.ReadBytes(cacheHeader.numTextIdBytes));
-                raw = raw.ChangeChromatogramGroupIds(ChromatogramGroupId.FromProto(proto));
-                stream.Seek(cacheHeader.locationHeaders, SeekOrigin.Begin);
-                var chromatogramEntries = new BlockedArray<ChromGroupHeaderInfo>(
-                    count => cacheFormat.ChromGroupHeaderInfoSerializer().ReadArray(stream, count),
-                    cacheHeader.numChromatograms,
-                    ChromGroupHeaderInfo.SizeOf,
-                    ChromGroupHeaderInfo.DEFAULT_BLOCK_SIZE,
-                    progressMonitor,
-                    status);
-                raw = raw.ChangeChromatogramEntries(chromatogramEntries);
+                raw = raw.ChangeChromatogramGroupIds(ChromatogramGroupId.FromProto(skyd.GroupIds));
             }
             else
             {
-                byte[] textIdBytes = null;
-                if (formatVersion > CacheFormatVersion.Four)
-                {
-                    stream.Seek(cacheHeader.locationTextIdBytes, SeekOrigin.Begin);
-                    textIdBytes = stream.ReadBytes(cacheHeader.numTextIdBytes);
-                }
-
-                stream.Seek(cacheHeader.locationHeaders, SeekOrigin.Begin);
-                var oldChromatogramEntries = new BlockedArray<ChromGroupHeaderInfo16>(
-                    count => cacheFormat.OldChromGroupHeaderInfoSerializer().ReadArray(stream, count),
-                    cacheHeader.numChromatograms,
-                    ChromGroupHeaderInfo16.SizeOf,
-                    ChromGroupHeaderInfo.DEFAULT_BLOCK_SIZE,
-                    progressMonitor,
-                    status);
-
                 var chromatogramGroupIds = new ChromatogramGroupIds();
-                var chromatogramEntries = BlockedArray<ChromGroupHeaderInfo>.FromEnumerable(
-                    chromatogramGroupIds.ConvertFromTextIdBytes(textIdBytes, oldChromatogramEntries),
-                    oldChromatogramEntries.Count, ChromGroupHeaderInfo.SizeOf, ChromGroupHeaderInfo.DEFAULT_BLOCK_SIZE,
-                    progressMonitor, status);
-                raw = raw.ChangeChromatogramEntries(chromatogramEntries).ChangeChromatogramGroupIds(chromatogramGroupIds);
+                textIdIndexes = skyd.LegacyTextIds
+                    .Select(textId => chromatogramGroupIds.AddId(ChromatogramGroupIds.FromLegacyTextId(textId))).ToArray();
+                raw = raw.ChangeChromatogramGroupIds(chromatogramGroupIds);
             }
-
-            if (formatVersion > CacheFormatVersion.Four && cacheHeader.numScoreTypes > 0)
+            var chromatogramEntries = skyd.GroupHeaders.Select(header =>
             {
-                // Read scores
-                var scoreTypes = new string[cacheHeader.numScoreTypes];
-                stream.Seek(cacheHeader.locationScores, SeekOrigin.Begin);
-                byte[] scoreTypeLengths = new byte[cacheHeader.numScoreTypes * 4];
-                byte[] typeNameBuffer = new byte[1024];
-                ReadComplete(stream, scoreTypeLengths, scoreTypeLengths.Length);
-                for (int i = 0; i < cacheHeader.numScoreTypes; i++)
+                var chromGroupHeaderInfo = new ChromGroupHeaderInfo(header);
+                if (textIdIndexes != null && header.TextIdIndex >= 0)
                 {
-                    int lenTypeName = GetInt32(scoreTypeLengths, i);
-                    ReadComplete(stream, typeNameBuffer, lenTypeName);
-                    scoreTypes[i] = Encoding.UTF8.GetString(typeNameBuffer, 0, lenTypeName);
+                    chromGroupHeaderInfo = chromGroupHeaderInfo.ChangeTextIdIndex(textIdIndexes[header.TextIdIndex]);
                 }
+                return chromGroupHeaderInfo;
+            });
+            raw = raw.ChangeChromatogramEntries(BlockedArray<ChromGroupHeaderInfo>.FromEnumerable(chromatogramEntries,
+                skyd.GroupHeaders.Length, ChromGroupHeaderInfo.SizeOf, ChromGroupHeaderInfo.DEFAULT_BLOCK_SIZE,
+                progressMonitor, status));
 
-                raw = raw.ChangeScoreTypes(new FeatureNames(scoreTypes), stream.Position);
-                Assume.AreEqual(raw.LocationScoreValues, stream.Position);
-            }
-            else
+            if (skyd.ScoreTypes.Count > 0)
             {
-                Assume.AreEqual(0, raw.ScoreTypes.Count);
+                raw = raw.ChangeScoreTypes(new FeatureNames(skyd.ScoreTypes), skyd.LocationScoreValues);
             }
 
             if (progressMonitor != null)
                 progressMonitor.UpdateProgress(status = status.ChangePercentComplete(30));
 
-            // Read list of transitions
-            stream.Seek(cacheHeader.locationTransitions, SeekOrigin.Begin);
-            raw = raw.ChangeChromTransitions(new BlockedArray<ChromTransition>(
-                count => cacheFormat.ChromTransitionSerializer().ReadArray(stream, count),
-                cacheHeader.numTransitions,
-                ChromTransition.SizeOf,
-                ChromTransition.DEFAULT_BLOCK_SIZE,
-                progressMonitor,
-                status));
-            var resultFileDatas = ReadResultFileDatas(stream, cacheHeader, chromCachedFiles);
+            raw = raw.ChangeChromTransitions(BlockedArray<ChromTransition>.FromEnumerable(
+                skyd.Transitions.Select(transition => new ChromTransition(transition)), skyd.Transitions.Length,
+                ChromTransition.SizeOf, ChromTransition.DEFAULT_BLOCK_SIZE, progressMonitor, status));
+            var resultFileDatas = ReadResultFileDatas(stream, skyd, chromCachedFiles);
             if (resultFileDatas != null)
             {
                 raw = raw.ChangeResultFileDatas(resultFileDatas);
@@ -942,7 +903,58 @@ namespace pwiz.Skyline.Model.Results
 
             return raw.LocationScanIds;  // Bytes of chromatogram data
         }
-        private static ResultFileMetaData[] ReadResultFileDatas(Stream stream, CacheHeaderStruct cacheHeader, IList<ChromCachedFile> chromCachedFiles)
+
+        private static CacheHeaderStruct ToCacheHeaderStruct(Skyd.CacheFooter footer)
+        {
+            return new CacheHeaderStruct
+            {
+                chromPeakSize = footer.ChromPeakSize,
+                chromTransitionSize = footer.ChromTransitionSize,
+                chromGroupHeaderSize = footer.ChromGroupHeaderSize,
+                cachedFileSize = footer.CachedFileSize,
+                versionRequired = (CacheFormatVersion) footer.VersionRequired,
+                locationScanIds = footer.LocationScanIds,
+                numScoreTypes = footer.NumScoreTypes,
+                numScores = footer.NumScores,
+                locationScores = footer.LocationScores,
+                numTextIdBytes = footer.NumTextIdBytes,
+                locationTextIdBytes = footer.LocationTextIdBytes,
+                formatVersion = (CacheFormatVersion) footer.FormatVersion,
+                numPeaks = footer.NumPeaks,
+                locationPeaks = footer.LocationPeaks,
+                numTransitions = footer.NumTransitions,
+                locationTransitions = footer.LocationTransitions,
+                numChromatograms = footer.NumChromatograms,
+                locationHeaders = footer.LocationHeaders,
+                numFiles = footer.NumFiles,
+                locationFiles = footer.LocationFiles,
+            };
+        }
+
+        /// <summary>
+        /// A data file's values as stored, in Skyline's terms. Older files kept settings as
+        /// parameters on the path, which ChromCachedFile moves to its flags.
+        /// </summary>
+        private static ChromCachedFile ToChromCachedFile(Skyd.CachedFile file)
+        {
+            var flags = (ChromCachedFile.FlagValues) file.Flags;
+            return new ChromCachedFile(MsDataFileUri.Parse(file.FilePath),
+                flags,
+                DateTime.FromBinary(file.ModifiedTime),
+                file.RunStartTime != 0 ? DateTime.FromBinary(file.RunStartTime) : null,
+                file.ImportTime != 0 ? DateTime.FromBinary(file.ImportTime) : null,
+                file.MaxRetentionTime,
+                file.MaxIntensity,
+                file.SizeScanIds,
+                file.LocationScanIds,
+                file.TicArea == 0 ? null : file.TicArea,
+                ChromCachedFile.IonMobilityUnitsFromFlags(flags),
+                file.SampleId,
+                file.SerialNumber,
+                InstrumentInfoUtil.GetInstrumentInfo(file.InstrumentInfo));
+        }
+
+        private static ResultFileMetaData[] ReadResultFileDatas(Stream stream, Skyd.SkydFile skyd, IList<ChromCachedFile> chromCachedFiles)
         {
             int countWithData = chromCachedFiles.Count(file => file.HasResultFileData);
             if (countWithData == 0)
@@ -957,13 +969,9 @@ namespace pwiz.Skyline.Model.Results
             queueWorker.RunAsync(ParallelEx.GetThreadCount(countWithData), nameof(ReadResultFileDatas));
             for (int iFile = 0; iFile < chromCachedFiles.Count; iFile++)
             {
-                var chromCachedFile = chromCachedFiles[iFile];
-                if (chromCachedFile.HasResultFileData)
+                if (chromCachedFiles[iFile].HasResultFileData)
                 {
-                    stream.Seek(chromCachedFile.LocationScanIds + cacheHeader.locationScanIds, SeekOrigin.Begin);
-                    var byteArray = new byte[chromCachedFile.SizeScanIds];
-                    ReadComplete(stream, byteArray, byteArray.Length);
-                    queueWorker.Add(Tuple.Create(byteArray, iFile));
+                    queueWorker.Add(Tuple.Create(skyd.ReadScanIdBytes(stream, skyd.Files[iFile]), iFile));
                 }
             }
             queueWorker.Wait();
@@ -973,87 +981,7 @@ namespace pwiz.Skyline.Model.Results
 
         public static IEnumerable<MsDataFileUri> GetCachedFilePaths(Stream stream)
         {
-            CacheHeaderStruct cacheHeader = CacheHeaderStruct.Read(stream);
-            return ReadChromCachedFiles(stream, cacheHeader).Select(file => file.FilePath);
-        }
-
-        private static IEnumerable<ChromCachedFile> ReadChromCachedFiles(Stream stream, CacheHeaderStruct cacheHeader)
-        {
-            if (cacheHeader.formatVersion < CacheFormatVersion.Two || cacheHeader.numFiles == 0)
-            {
-                yield break;
-            }
-            if (cacheHeader.IsCorrupted(stream.Length))
-            {
-                throw new InvalidDataException(ResultsResources.ChromatogramCache_LoadStructs_FileCorrupted);
-            }
-            stream.Seek(cacheHeader.locationFiles, SeekOrigin.Begin);
-            var cacheFormat = CacheFormat.FromCacheHeader(cacheHeader);
-            var formatVersion = cacheFormat.FormatVersion;
-            var cachedFileHeaderSerializer = cacheFormat.CachedFileSerializer();
-
-            for (int i = 0; i < cacheHeader.numFiles; i++)
-            {
-                var cachedFileStruct = cachedFileHeaderSerializer.ReadArray(stream, 1)[0];
-                var filePathBuffer = stream.ReadBytes(cachedFileStruct.lenPath);
-                string filePathString = formatVersion > CacheFormatVersion.Six
-                    ? Encoding.UTF8.GetString(filePathBuffer)
-                    : Encoding.Default.GetString(filePathBuffer); // Backward compatibility
-                var filePath = MsDataFileUri.Parse(filePathString);
-
-                string sampleId = null;
-                int lenSampleId = cachedFileStruct.lenSampleId;
-                if (formatVersion > CacheFormatVersion.Thirteen && lenSampleId > 0)
-                {
-                    sampleId = Encoding.UTF8.GetString(stream.ReadBytes(lenSampleId));
-                }
-
-                string serialNumber = null;
-                int lenSerialNumber = cachedFileStruct.lenSerialNumber;
-                if (formatVersion > CacheFormatVersion.Thirteen && lenSerialNumber > 0)
-                {
-                    serialNumber = Encoding.UTF8.GetString(stream.ReadBytes(lenSerialNumber), 0, lenSerialNumber);
-                }
-
-                string instrumentInfoStr = null;
-                if (formatVersion > CacheFormatVersion.Three)
-                {
-                    instrumentInfoStr = Encoding.UTF8.GetString(stream.ReadBytes(cachedFileStruct.lenInstrumentInfo));
-                }
-
-                DateTime modifiedTime = DateTime.FromBinary(cachedFileStruct.modified);
-                DateTime? runstartTime = cachedFileStruct.runstart != 0 ? DateTime.FromBinary(cachedFileStruct.runstart) : null;
-                DateTime? importTime = cachedFileStruct.importTime != 0
-                    ? DateTime.FromBinary(cachedFileStruct.importTime)
-                    : null;
-                var instrumentInfoList = InstrumentInfoUtil.GetInstrumentInfo(instrumentInfoStr);
-                yield return new ChromCachedFile(filePath,
-                    cachedFileStruct.flags,
-                    modifiedTime,
-                    runstartTime,
-                    importTime,
-                    cachedFileStruct.maxRetentionTime,
-                    cachedFileStruct.maxIntensity,
-                    cachedFileStruct.sizeScanIds,
-                    cachedFileStruct.locationScanIds,
-                    cachedFileStruct.ticArea == 0 ? null : cachedFileStruct.ticArea,
-                    ChromCachedFile.IonMobilityUnitsFromFlags(cachedFileStruct.flags),
-                    sampleId,
-                    serialNumber,
-                    instrumentInfoList);
-            }
-        }
-
-        private static int GetInt32(byte[] bytes, int index)
-        {
-            int ibyte = index * 4;
-            return BitConverter.ToInt32(bytes, ibyte);
-        }
-        
-        private static void ReadComplete(Stream stream, byte[] buffer, int size)
-        {
-            if (stream.Read(buffer, 0, size) != size)
-                throw new InvalidDataException(ResultsResources.ChromatogramCache_ReadComplete_Data_truncation_in_cache_header_File_may_be_corrupted);
+            return Skyd.SkydFile.ReadCachedFiles(stream).Select(file => ToChromCachedFile(file).FilePath);
         }
 
         public static CacheHeaderStruct WriteStructs(CacheFormat cacheFormat,
@@ -1213,53 +1141,6 @@ namespace pwiz.Skyline.Model.Results
             };
             cacheHeader.Write(outStream);
             return cacheHeader;
-        }
-
-        public static void BytesToTimeIntensities(byte[] bytes, int numPoints, int numTrans, bool withErrors,
-            bool withMs1ScanIds, bool withFragmentScanIds, bool withSimScanIds,
-            out float[] times, out float[][] intensities, out short[][] massErrors, out int[][] scanIds)
-        {
-            times = new float[numPoints];
-            intensities = new float[numTrans][];
-            massErrors = withErrors ? new short[numTrans][] : null;
-            scanIds = null; 
-
-            int sizeArray = sizeof(float)*numPoints;
-            Buffer.BlockCopy(bytes, 0, times, 0, sizeArray);
-            int offset = sizeArray;
-            for (int i = 0; i < numTrans; i++, offset += sizeArray)
-            {
-                intensities[i] = new float[numPoints];
-                Buffer.BlockCopy(bytes, offset, intensities[i], 0, sizeArray);
-            }
-            if (withErrors)
-            {
-                int sizeArrayErrors = sizeof(short)*numPoints;
-                for (int i = 0; i < numTrans; i++, offset += sizeArrayErrors)
-                {
-                    massErrors[i] = new short[numPoints];
-                    Buffer.BlockCopy(bytes, offset, massErrors[i], 0, sizeArrayErrors);
-                }
-            }
-            if (withMs1ScanIds || withFragmentScanIds || withSimScanIds)
-            {
-                scanIds = new int[Helpers.CountEnumValues<ChromSource>() - 1][];
-                int sizeArrayScanIds = sizeof(int) * numPoints;
-                if (withMs1ScanIds)
-                    scanIds[(int)ChromSource.ms1] = new int[numPoints];
-                if (withFragmentScanIds)
-                    scanIds[(int)ChromSource.fragment] = new int[numPoints];
-                if (withSimScanIds)
-                    scanIds[(int)ChromSource.sim] = new int[numPoints];
-                for (int source = 0; source < scanIds.Length; source++)
-                {
-                    if (scanIds[source] != null)
-                    {
-                        Buffer.BlockCopy(bytes, offset, scanIds[source], 0, sizeArrayScanIds);
-                        offset += sizeArrayScanIds;
-                    }
-                }
-            }
         }
 
         public static byte[] TimeIntensitiesToBytes(float[] times, float[][] intensities, short[][] massErrors, int[][] scanIds)
@@ -1881,31 +1762,13 @@ namespace pwiz.Skyline.Model.Results
         public TimeIntensitiesGroup ReadTimeIntensities(ChromGroupHeaderInfo chromGroupHeaderInfo)
         {
             var compressedBytes = ReadTimeIntensitiesBytes(chromGroupHeaderInfo);
-            int uncompressedSize = chromGroupHeaderInfo.UncompressedSize;
-            if (uncompressedSize < 0) // Before version 11
-            {
-                int numPoints = chromGroupHeaderInfo.NumPoints;
-                int numTrans = chromGroupHeaderInfo.NumTransitions;
-                bool hasErrors = chromGroupHeaderInfo.HasMassErrors;
-                bool hasMs1ScanIds = chromGroupHeaderInfo.HasMs1ScanIds;
-                bool hasFragmentScanIds = chromGroupHeaderInfo.HasFragmentScanIds;
-                bool hasSimScanIds = chromGroupHeaderInfo.HasSimScanIds;
-
-                uncompressedSize = GetChromatogramsByteCount(numTrans, numPoints, hasErrors, hasMs1ScanIds,
-                    hasFragmentScanIds, hasSimScanIds);
-            }
-            var uncompressedBytes = compressedBytes.Uncompress(uncompressedSize);
-            if (chromGroupHeaderInfo.HasRawChromatograms)
-            {
-                return RawTimeIntensities.ReadFromStream(new MemoryStream(uncompressedBytes));
-            }
-            else
-            {
-                var chromTransitions = Enumerable.Range(chromGroupHeaderInfo.StartTransitionIndex, chromGroupHeaderInfo.NumTransitions)
-                    .Select(i => _rawData.ChromTransitions[i]).ToArray();
-                return InterpolatedTimeIntensities.ReadFromStream(new MemoryStream(uncompressedBytes),
-                    chromGroupHeaderInfo, chromTransitions);
-            }
+            var sources = Enumerable.Range(chromGroupHeaderInfo.StartTransitionIndex, chromGroupHeaderInfo.NumTransitions)
+                .Select(i => _rawData.ChromTransitions[i].Source).ToArray();
+            var chromatograms = Skyd.SkydChromatogramGroup.Decode(compressedBytes, chromGroupHeaderInfo.UncompressedSize,
+                chromGroupHeaderInfo.NumPoints, chromGroupHeaderInfo.NumTransitions,
+                (Skyd.ChromGroupHeader.FlagValues) chromGroupHeaderInfo.Flags,
+                sources.Select(source => (Skyd.ChromSource) source).ToArray());
+            return TimeIntensitiesGroup.FromSkyd(chromatograms, sources);
         }
 
         public IList<ChromPeak> ReadPeaks(ChromGroupHeaderInfo chromGroupHeaderInfo)
@@ -1931,9 +1794,7 @@ namespace pwiz.Skyline.Model.Results
 
         private IList<ChromPeak> ReadPeaksStartingAt(Stream stream, long startPeakIndex, int count)
         {
-            stream.Seek(_rawData.LocationPeaks + _rawData.CacheFormat.ChromPeakSize * startPeakIndex,
-                SeekOrigin.Begin);
-            return _rawData.CacheFormat.ChromPeakSerializer().ReadArray(stream, count);
+            return _rawData.ReadPeaks(stream, startPeakIndex, count);
         }
 
 
@@ -1953,8 +1814,8 @@ namespace pwiz.Skyline.Model.Results
             {
                 return Array.Empty<float>();
             }
-            stream.Seek(_rawData.LocationScoreValues + startScoreIndex * SCORE_VALUE_SIZE, SeekOrigin.Begin);
-            return PrimitiveArrays.Read<float>(stream, scoreValueCount);
+            return Skyd.SkydFile.ReadScoresStartingAt(stream, _rawData.LocationScoreValues, startScoreIndex,
+                scoreValueCount);
         }
 
         /// <summary>

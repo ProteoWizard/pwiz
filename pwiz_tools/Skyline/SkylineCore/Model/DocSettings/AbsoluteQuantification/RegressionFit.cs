@@ -19,23 +19,29 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using MathNet.Numerics.LinearRegression;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.SkylineAlgorithms.Quantification;
 
 namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 {
+    /// <summary>
+    /// The regression fits a user can choose, with their names in documents and their labels.
+    /// The fitting itself is in <see cref="CalibrationCurveFitting"/>.
+    /// The class name of each instance is part of its audit log resource key
+    /// (e.g. "SimpleRegressionFit_linear" in EnumNames.resx), so the subclasses keep their names.
+    /// </summary>
     public abstract class RegressionFit : LabeledValues<string>
     {
         public static readonly RegressionFit NONE = new SimpleRegressionFit(@"none",
             ()=>QuantificationStrings.RegressionFit_NONE_None, points=>CalibrationCurve.NO_EXTERNAL_STANDARDS);
 
         public static readonly RegressionFit LINEAR = new SimpleRegressionFit(@"linear",
-            () => QuantificationStrings.RegressionFit_LINEAR_Linear, LinearFit);
+            () => QuantificationStrings.RegressionFit_LINEAR_Linear, CalibrationCurveFitting.FitLinear);
 
         public static readonly RegressionFit LINEAR_THROUGH_ZERO = new SimpleRegressionFit(@"linear_through_zero",
-            () => QuantificationStrings.RegressionFit_LINEAR_THROUGH_ZERO_Linear_through_zero, LinearFitThroughZero);
+            () => QuantificationStrings.RegressionFit_LINEAR_THROUGH_ZERO_Linear_through_zero, CalibrationCurveFitting.FitLinearThroughZero);
 
         public static readonly RegressionFit QUADRATIC = new QuadraticFit();
 
@@ -53,20 +59,12 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 
         public CalibrationCurve Fit(IList<WeightedPoint> points)
         {
-            try
-            {
-                CalibrationCurve curve = FitPoints(points);
-                return curve;
-            }
-            catch (Exception e)
-            {
-                return new CalibrationCurve.Error(e.Message);
-            }
+            return FitPoints(points);
         }
 
         public CalibrationCurveMetrics GetCalibrationCurveMetrics(IList<WeightedPoint> points)
         {
-            return Fit(points).GetMetrics(points);
+            return CalibrationCurveMetrics.FromCurve(Fit(points), points);
         }
 
         public override string ToString()
@@ -90,23 +88,6 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
             }
         }
 
-        protected static CalibrationCurve LinearFit(IList<WeightedPoint> points)
-        {
-            double[] values = WeightedRegression.Weighted(points.Select(p => new Tuple<double[], double>(new[] {p.X}, p.Y)),
-                points.Select(p => p.Weight).ToArray(), true);
-            return new CalibrationCurve.Linear(values[1], values[0]);
-        }
-
-        protected static CalibrationCurve LinearFitThroughZero(IList<WeightedPoint> points)
-        {
-            // ReSharper disable RedundantArgumentDefaultValue
-            var values = WeightedRegression.Weighted(points.Select(p => new Tuple<double[], double>(new[] { p.X }, p.Y)),
-                points.Select(p => p.Weight).ToArray(), false);
-            // ReSharper restore RedundantArgumentDefaultValue
-            return new CalibrationCurve.Linear(values[0], null);
-        }
-
-
         public static RegressionFit Parse(string name)
         {
             if (string.IsNullOrEmpty(name))
@@ -125,13 +106,7 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 
             protected override CalibrationCurve FitPoints(IList<WeightedPoint> points)
             {
-                double[] result = MathNet.Numerics.Fit.PolynomialWeighted(
-                    points.Select(p => p.X).ToArray(),
-                    points.Select(p => p.Y).ToArray(),
-                    points.Select(p => p.Weight).ToArray(),
-                    2
-                );
-                return new CalibrationCurve.Quadratic(result[0], result[1], result[2]);
+                return CalibrationCurveFitting.FitQuadratic(points);
             }
         }
 
@@ -144,18 +119,7 @@ namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 
             protected override CalibrationCurve FitPoints(IList<WeightedPoint> points)
             {
-                if (points.Any(pt => pt.Y <= 0 || pt.X <= 0))
-                {
-                    return new CalibrationCurve.Error(AbsoluteQuantificationResources.LinearInLogSpace_FitPoints_Unable_to_do_a_regression_in_log_space_because_one_or_more_points_are_non_positive_);
-                }
-                var logPoints = points.Select(LogOfPoint).ToList();
-                var calibrationCurve = (CalibrationCurve.Linear) LinearFit(logPoints);
-                return new CalibrationCurve.LinearInLogSpace(calibrationCurve);
-            }
-
-            protected WeightedPoint LogOfPoint(WeightedPoint pt)
-            {
-                return CalibrationCurve.LinearInLogSpace.LogOfPoint(pt);
+                return CalibrationCurveFitting.FitLinearInLogSpace(points);
             }
         }
 

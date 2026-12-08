@@ -22,7 +22,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-namespace TestRunnerLib
+namespace pwiz.SkylineTestUtil
 {
     // MSTest 3.x reshaped the abstract TestContext: Write/WriteLine replace the old
     // timer/data members, and Properties is the only data bag. TestRunner only needs the

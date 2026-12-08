@@ -21,6 +21,7 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows.Forms;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
@@ -156,6 +157,13 @@ namespace pwiz.Skyline
                     progressMonitor => installerPath = Checker.DownloadInstaller(progressMonitor, version));
                 if (status.IsCanceled)
                     return;
+                // Nothing downloaded is run unless it is from the publisher of this Skyline.
+                if (!Checker.IsTrustedInstaller(installerPath))
+                {
+                    throw new IOException(string.Format(
+                        SkylineResources.UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_,
+                        installerPath, ProgramContext.Name));
+                }
             }
             catch (Exception x)
             {

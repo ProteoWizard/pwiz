@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MathNet.Numerics.Statistics;
+using pwiz.SkylineAlgorithms.Quantification;
 
 namespace pwiz.Skyline.Model.DocSettings.AbsoluteQuantification
 {

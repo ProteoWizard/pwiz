@@ -24,7 +24,7 @@ using System.Text;
 using Google.Protobuf;
 using pwiz.Common.Spectra;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model.Results.ProtoBuf;
+using pwiz.SkylineAlgorithms.Formats.Skyd.ProtoBuf;
 
 namespace pwiz.Skyline.Model.Results.Spectra
 {

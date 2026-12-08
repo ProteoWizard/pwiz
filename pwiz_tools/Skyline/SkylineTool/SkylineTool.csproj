@@ -1,10 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- SkylineTool - small IPC surface (Remote*, JsonTool*, DocumentLocation)
-       consumed by external Skyline tools + the Skyline test suite. PLAIN net10.0, not
-       net10.0-windows: SkylineCore references it, and SkylineCore must run on Linux.
-       System.Web.HttpUtility (used by DocumentLocation for query-string parsing)
-       is part of the .NET runtime, so no extra package needed there. -->
+       consumed by external Skyline tools + the Skyline test suite. Its .NET target is
+       PLAIN net10.0: SkylineCore references it, and SkylineCore must run on Linux. -->
   <PropertyGroup>
     <ProjectGuid>{3FD4E167-8F9C-4116-8122-67C7AD143490}</ProjectGuid>
     <!-- net472 is for the AI Connector (Executables\Tools\SkylineMcp\SkylineAiConnector), which

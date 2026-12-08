@@ -34,7 +34,7 @@
   <!-- Grpc.Tools generates the protobuf and gRPC code into obj/ at build time, with a protoc
        for Windows, Linux and macOS, and supplies the well-known types (wrappers.proto). -->
   <ItemGroup>
-    <Protobuf Include="ProtocolBuffers\ChromatogramGroupData.proto;ProtocolBuffers\SkylineDocument.proto;ProtocolBuffers\model_config.proto"
+    <Protobuf Include="ProtocolBuffers\SkylineDocument.proto;ProtocolBuffers\model_config.proto"
               ProtoRoot="ProtocolBuffers" GrpcServices="None" />
     <Protobuf Include="ProtocolBuffers\grpc_service.proto" ProtoRoot="ProtocolBuffers" GrpcServices="Both" />
     <!-- Earlier builds wrote the generated code into these folders, and a checkout that has
@@ -86,6 +86,7 @@
     <ProjectReference Include="..\..\Shared\PanoramaClient\PanoramaClient.csproj" />
     <ProjectReference Include="..\..\Shared\ProteomeDb\ProteomeDb.csproj" />
     <ProjectReference Include="..\..\Shared\ProteowizardWrapper\ProteowizardWrapper.csproj" />
+    <ProjectReference Include="..\..\Shared\SkylineAlgorithms\SkylineAlgorithms.csproj" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <!-- AlphaPeptDeep library prediction runs in Osprey; Skyline keeps only CarafeSharp's
          TorchSharp-free code in process: the .model.zip reader (Proteome) and the CUDA

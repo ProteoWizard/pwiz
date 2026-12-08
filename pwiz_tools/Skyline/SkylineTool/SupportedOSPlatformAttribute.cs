@@ -17,13 +17,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#if NETFRAMEWORK
+#if !NET5_0_OR_GREATER
 namespace System.Runtime.Versioning
 {
     /// <summary>
-    /// .NET Framework has no SupportedOSPlatformAttribute. The .NET build marks the named pipe
-    /// classes Windows-only with it, and the net472 build, which runs only on Windows, compiles the
-    /// same sources, so it gets this stand-in that nothing reads.
+    /// .NET Framework (the AI Connector's build of SkylineTool) and .NET Standard 2.0 (the
+    /// ProteoWizard.Skyline.JsonToolClient package) have no SupportedOSPlatformAttribute. The .NET
+    /// build marks the named pipe classes Windows-only with it, and these builds compile the same
+    /// sources, so they get this stand-in that nothing reads.
     /// </summary>
     [AttributeUsage(AttributeTargets.All, AllowMultiple = true, Inherited = false)]
     internal sealed class SupportedOSPlatformAttribute : Attribute

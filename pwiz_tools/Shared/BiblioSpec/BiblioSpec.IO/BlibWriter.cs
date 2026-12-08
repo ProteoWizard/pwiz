@@ -465,7 +465,7 @@ namespace pwiz.BiblioSpec.IO
         {
             using (var command = BlibSqlite.Command(_connection, @"UPDATE SpectrumSourceFiles SET cutoffScore = @cutoff WHERE id = @id"))
             {
-                command.Parameters.AddWithValue(@"@cutoff", cutoffScore.HasValue ? cutoffScore.Value : DBNull.Value);
+                command.Parameters.AddWithValue(@"@cutoff", SqliteValue.Of(cutoffScore));
                 command.Parameters.AddWithValue(@"@id", id);
                 command.ExecuteNonQuery();
             }
@@ -768,7 +768,7 @@ namespace pwiz.BiblioSpec.IO
             {
                 command.Parameters.AddWithValue(@"@file", fileName);
                 command.Parameters.AddWithValue(@"@idFile", (object)idFileName ?? DBNull.Value);
-                command.Parameters.AddWithValue(@"@cutoff", cutoffScore.HasValue ? cutoffScore.Value : DBNull.Value);
+                command.Parameters.AddWithValue(@"@cutoff", SqliteValue.Of(cutoffScore));
                 command.Parameters.AddWithValue(@"@workflow", workflowType);
                 command.ExecuteNonQuery();
             }

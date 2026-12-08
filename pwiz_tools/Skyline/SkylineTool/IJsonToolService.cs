@@ -25,14 +25,9 @@ namespace SkylineTool
     /// Contract for the JSON tool service hosted in Skyline. Provides typed access
     /// to document data, navigation, settings, reports, and commands.
     ///
-    /// <para>For .NET Framework 4.7.2 tools, use <see cref="SkylineJsonToolClient"/>
-    /// which implements this interface as a JSON-RPC 2.0 named pipe client.</para>
-    ///
-    /// <para>For .NET 8.0+ tools, link-compile IJsonToolService.cs, JsonToolModels.cs,
-    /// JsonToolConstants.cs, and SkylineJsonToolClient.cs into your project.</para>
-    ///
-    /// <para>See also: <see cref="SkylineToolClient"/> for the legacy BinaryFormatter
-    /// transport (deprecated).</para>
+    /// <para>Tools call it through <see cref="SkylineJsonToolClient"/>, a JSON-RPC 2.0
+    /// named pipe client, from the ProteoWizard.Skyline.JsonToolClient NuGet package
+    /// (.NET Framework 4.7.2 and .NET 10).</para>
     /// </summary>
     public interface IJsonToolService
     {

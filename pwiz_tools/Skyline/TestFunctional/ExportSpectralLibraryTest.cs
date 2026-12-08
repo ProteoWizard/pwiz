@@ -70,7 +70,7 @@ namespace pwiz.SkylineTestFunctional
                 .ExportSpectralLibrary(exportedWithIrts, progress2);
 
             IList<DbIrtPeptide> irtLibrary;
-            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False", exportedWithIrts)))
+            using (var connection = new SqliteConnection(string.Format("Data Source='{0}';Pooling=False;Foreign Keys=False", exportedWithIrts)))
             {
                 connection.Open();
                 refSpectra = GetRefSpectra(connection);

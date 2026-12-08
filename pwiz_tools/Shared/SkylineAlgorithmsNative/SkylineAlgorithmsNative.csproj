@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SkylineAlgorithmsNative - the C interface to SkylineAlgorithms. Published with Native AOT
+       it becomes a native library (SkylineAlgorithmsNative.dll on Windows, .so on Linux) that
+       Java, Python, R or C call without .NET installed:
+
+           dotnet publish -c Release -r linux-x64      (on Linux; AOT cannot cross-compile)
+           dotnet publish -c Release -r win-x64        (on Windows)
+
+       include/skyline_algorithms.h is the contract. The exports use only C types (numbers,
+       pointers with lengths, UTF-8 strings, plain structs) so that each language's binding is
+       a thin wrapper written in that language. An ordinary build (as part of Skyline.sln) makes
+       a managed assembly, which keeps the exports compiling and lets tests check them. -->
+  <PropertyGroup>
+    <ProjectGuid>{19C40DA6-FBEE-4943-B2A3-A203C16C8F1F}</ProjectGuid>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineAlgorithmsNative</RootNamespace>
+    <AssemblyName>SkylineAlgorithmsNative</AssemblyName>
+    <Company>University of Washington</Company>
+    <Product>Skyline</Product>
+    <AssemblyTitle>SkylineAlgorithmsNative</AssemblyTitle>
+    <Copyright>Copyright (c) University of Washington 2026</Copyright>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <!-- No ICU dependency on Linux servers; nothing here formats or compares culture text -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- IL3000: MathNet's loader for native providers (MKL) reads Assembly.Location, which is
+         empty under Native AOT. It never runs: CalibrationExports selects MathNet's managed
+         providers, the ones Skyline always uses since it ships no MKL. -->
+    <NoWarn>$(NoWarn);IL3000</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SkylineAlgorithms\SkylineAlgorithms.csproj" />
+  </ItemGroup>
+
+</Project>

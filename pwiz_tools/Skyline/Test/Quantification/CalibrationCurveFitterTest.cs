@@ -25,6 +25,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.SkylineAlgorithms.Quantification;
+using pwiz.SkylineAlgorithmsNative;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTest.Quantification
@@ -36,6 +38,17 @@ namespace pwiz.SkylineTest.Quantification
     public class CalibrationCurveFitterTest : AbstractUnitTest
     {
         const double epsilon = 0.00001;
+        /// <summary>
+        /// The C interface chooses a fit by the name Skyline writes in documents, so every
+        /// RegressionFit must be callable by its name there.
+        /// </summary>
+        [TestMethod]
+        public void TestNativeFitNamesMatchRegressionFits()
+        {
+            CollectionAssert.AreEquivalent(RegressionFit.All.Select(fit => fit.Name).ToList(),
+                CalibrationExports.FITS.Keys.ToList());
+        }
+
         [TestMethod]
         public void TestCalibrationCurveFitter()
         {

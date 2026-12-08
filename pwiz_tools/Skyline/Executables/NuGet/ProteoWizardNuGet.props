@@ -1,0 +1,93 @@
+<Project>
+
+  <!-- Settings shared by every package ProteoWizard publishes to nuget.org. A project becomes a
+       package by importing this file and setting PackageId, Description and PackageTags. Import it
+       from the project body, not from a Directory.Build.props: the projects that use it live in
+       different folders (SkylineAlgorithms is under pwiz_tools\Shared).
+
+       Package IDs start with "ProteoWizard.": nuget.org reserves the "Skyline." prefix for Skyline
+       Communications, so no package of ours can be named that. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <!-- pwiz_tools\Skyline\build.bat builds these projects (SkylineBuild.proj), and a build makes
+         the package, so the external tools find it in the local feed after build.bat. -->
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <!-- build.bat passes Platform=x64 to every project it builds, which would otherwise make the
+         package's assemblies x64-only -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Authors>MacCoss Lab, University of Washington</Authors>
+    <Company>University of Washington</Company>
+    <Product>Skyline</Product>
+    <Copyright>Copyright (c) University of Washington</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://skyline.ms</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ProteoWizard/pwiz</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591 (public member without an XML comment): the documentation file is for IntelliSense
+         in the tools that use a package, and the members that need explaining have comments.
+         Commenting every DTO property and protocol enum value would only restate their names. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- Paths in the PDB become repository-relative, so the debugger finds the sources on GitHub -->
+    <ContinuousIntegrationBuild Condition="'$(TEAMCITY_VERSION)' != ''">true</ContinuousIntegrationBuild>
+    <!-- The informational version already names the commit; the SDK would append the full hash again -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <PackageReadmeFile Condition="Exists('$(MSBuildProjectDirectory)\README.md')">README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <GetPackageVersionDependsOn>$(GetPackageVersionDependsOn);ComputeProteoWizardPackageVersion</GetPackageVersionDependsOn>
+    <!-- The local package feed. The external tools built in this tree (Executables\Tools\NuGet.config)
+         restore ProteoWizard packages from here, the way an outside developer restores them from
+         nuget.org. -->
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\bin\nuget\</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PackageReadmeFile)' != ''">
+    <None Include="$(MSBuildProjectDirectory)\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <Import Project="..\..\SkylineVersion.targets" />
+
+  <!-- A package has the version of the Skyline built from the same commit, so a tool author can
+       tell which Skyline a client was written against. The version is computed in a target (it
+       comes from the git commit date), so it is set here, ahead of the targets that stamp the
+       assembly and name the package. -->
+  <Target Name="ComputeProteoWizardPackageVersion"
+          DependsOnTargets="ComputeSkylineVersion"
+          BeforeTargets="GetAssemblyVersion;_GetOutputItemsFromPack">
+    <PropertyGroup>
+      <Version>$(SkylineNumericVersion)</Version>
+      <PackageVersion>$(SkylineNumericVersion)</PackageVersion>
+      <AssemblyVersion>$(SkylineNumericVersion)</AssemblyVersion>
+      <FileVersion>$(SkylineNumericVersion)</FileVersion>
+      <InformationalVersion>$(SkylineInformationalVersion)</InformationalVersion>
+    </PropertyGroup>
+  </Target>
+
+  <!-- The tools reference a package with a floating version ("*"), so the feed must hold only the
+       package just built: one left from a later commit (before switching to an older branch) would
+       have a higher version and win. -->
+  <Target Name="RemoveOlderProteoWizardPackages" BeforeTargets="GenerateNuspec">
+    <ItemGroup>
+      <_OlderProteoWizardPackage Include="$(PackageOutputPath)$(PackageId).*.nupkg;$(PackageOutputPath)$(PackageId).*.snupkg"
+                                 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^$([System.Text.RegularExpressions.Regex]::Escape($(PackageId)))\.\d'))" />
+    </ItemGroup>
+    <Delete Files="@(_OlderProteoWizardPackage)" />
+  </Target>
+
+  <!-- NuGet extracts a package into the global packages folder once per version and never looks at
+       the feed for that version again. A version is a day's worth of commits, so packing again the
+       same day would leave the tools building against the first package of the day. Removing the
+       extracted copy makes their next restore extract the package just built, and makes NuGet see
+       their restore as out of date, so it also picks up a new version. -->
+  <Target Name="RemoveExtractedProteoWizardPackage" AfterTargets="Pack" Condition="'$(NuGetPackageRoot)' != ''">
+    <RemoveDir Directories="$(NuGetPackageRoot)$(PackageId.ToLowerInvariant())" />
+  </Target>
+
+</Project>

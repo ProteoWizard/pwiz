@@ -309,13 +309,19 @@ namespace pwiz.SkylineTest
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete("<path with illegal chars>", true)); // Not L10N
 
             // Test DirectoryNotFoundException.
-            var missingFolderFile = Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
+            // The Temp path, which Wine deletes from without an error, is only for other systems,
+            // where c:\ is not a rooted path
+            var missingFolderFile = OperatingSystem.IsWindows()
+                ? @"c:\blah-blah-blah\blah.txt"
+                : Path.Combine(Path.GetTempPath(), @"blah-blah-blah", @"blah.txt");
             AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(missingFolderFile));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(missingFolderFile, true));
 
             // Test PathTooLongException.
             var pathTooLong = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "xxxxxxxxxx"); // Not L10N
-            AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
+            // Wine accepts a file name this long, and deleting a file that does not exist is not an error
+            if (!Install.IsRunningOnWine)
+                AssertEx.ThrowsException<IOException>(() => FileEx.SafeDelete(pathTooLong));
             AssertEx.NoExceptionThrown<IOException>(() => FileEx.SafeDelete(pathTooLong, true));
 
             // Only Windows refuses to delete a file that is open or read-only

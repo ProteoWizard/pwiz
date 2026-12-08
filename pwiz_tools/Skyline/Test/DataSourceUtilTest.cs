@@ -53,7 +53,7 @@ namespace pwiz.SkylineTest
 
             // Other operating systems always share the page cache between handles
             var sharesPageCache = !OperatingSystem.IsWindows() || Kernel32.SharesPageCache(root);
-            if (!sharesPageCache && OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows() && !sharesPageCache)
             {
                 // If "SharesPageCache" is false for the test folder, make sure it's because we are on a network drive
                 Assert.AreEqual(DriveType.Network, GetDriveType(root), @"{0} should be a network drive because it does not share page cache", root);

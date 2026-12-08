@@ -57,10 +57,51 @@ namespace SkylineAiConnector
             WriteIndented = true
         };
 
+        // -- Claude (Claude Desktop and Claude Code as one choice) --
+
+        /// <summary>
+        /// True if any Claude app is installed: Claude Desktop or Claude Code. They are one choice
+        /// for the user, because Claude Desktop's Code tab is Claude Code and reads Claude Code's
+        /// configuration, while its chat reads Claude Desktop's.
+        /// </summary>
+        public static bool IsClaudeInstalled()
+        {
+            return IsClaudeDesktopInstalled() || IsClaudeCodeInstalled();
+        }
+
+        /// <summary>
+        /// True if the server is registered with every Claude app that is installed, so that
+        /// registering again completes a partial registration.
+        /// </summary>
+        public static bool IsRegisteredInClaude()
+        {
+            bool desktop = IsClaudeDesktopInstalled(), code = IsClaudeCodeInstalled();
+            return (desktop || code) &&
+                   (!desktop || IsRegisteredInClaudeDesktop()) &&
+                   (!code || IsRegisteredInClaudeCode());
+        }
+
+        public static void AddToClaude()
+        {
+            if (IsClaudeDesktopInstalled())
+                AddToClaudeDesktop();
+            if (IsClaudeCodeInstalled())
+                AddToClaudeCode();
+        }
+
+        public static void RemoveFromClaude()
+        {
+            if (IsClaudeDesktopInstalled())
+                RemoveFromClaudeDesktop();
+            if (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode())
+                RemoveFromClaudeCode();
+        }
+
         // -- Claude Desktop --
 
         private const string CLAUDE_DESKTOP_CONFIG = "claude_desktop_config.json";
         private const string CLAUDE_DATA_FOLDER = "Claude";
+        private const string CLAUDE_DATA_ROOT_FOLDER = "Claude-Data";
         private const string CLAUDE_STORE_PACKAGE_PREFIX = "Claude_";
         private const string CLAUDE_INSTALLER_FOLDER = "AnthropicClaude";
 
@@ -69,7 +110,8 @@ namespace SkylineAiConnector
         /// first. A Windows Store install can virtualize its app data into its package folder, where
         /// that copy shadows %APPDATA%\Claude, so every existing copy is written. Current Claude
         /// Desktop builds do not create the file until a local MCP server is added; when there is
-        /// none, it goes in the data folder the installed app already uses.
+        /// none, it goes in every data folder the installed app already has, since which of them
+        /// the installed build reads is not known.
         /// </summary>
         private static string[] ClaudeDesktopConfigPaths
         {
@@ -80,8 +122,10 @@ namespace SkylineAiConnector
                     .Where(File.Exists).ToArray();
                 if (existingFiles.Length > 0)
                     return existingFiles;
-                string dataFolder = dataFolders.FirstOrDefault(Directory.Exists) ?? dataFolders.Last();
-                return new[] { Path.Combine(dataFolder, CLAUDE_DESKTOP_CONFIG) };
+                var existingFolders = dataFolders.Where(Directory.Exists).ToArray();
+                if (existingFolders.Length == 0)
+                    existingFolders = new[] { dataFolders.Last() };
+                return existingFolders.Select(folder => Path.Combine(folder, CLAUDE_DESKTOP_CONFIG)).ToArray();
             }
         }
 
@@ -178,7 +222,7 @@ namespace SkylineAiConnector
         /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath);
+            return File.Exists(ClaudeCodeConfigPath) || FindClaudeCli() != null;
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -493,15 +537,21 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Claude Desktop data folders, the one the app most likely reads first: each Windows Store
-        /// package's virtualized %LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\, then the
-        /// standard %APPDATA%\Claude\.
+        /// Claude Desktop data folders, the one the app most likely reads first: the folders of
+        /// %LOCALAPPDATA%\Claude-Data\, one per package, where builds since late 2026 keep their
+        /// settings (its README.txt calls %APPDATA%\Claude the place of older files); then each
+        /// Windows Store package's virtualized
+        /// %LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude\, then the standard
+        /// %APPDATA%\Claude\.
         /// </summary>
         private static List<string> GetClaudeDesktopDataFolders()
         {
-            var dataFolders = GetClaudeStorePackageDirectories()
-                .Select(packageDir => Path.Combine(packageDir, "LocalCache", "Roaming", CLAUDE_DATA_FOLDER))
+            var dataFolders = GetDirectoriesSafe(Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    CLAUDE_DATA_ROOT_FOLDER), "*")
                 .ToList();
+            dataFolders.AddRange(GetClaudeStorePackageDirectories()
+                .Select(packageDir => Path.Combine(packageDir, "LocalCache", "Roaming", CLAUDE_DATA_FOLDER)));
             dataFolders.Add(Path.Combine(UserConfigFolder, CLAUDE_DATA_FOLDER));
             return dataFolders;
         }
@@ -883,7 +933,7 @@ namespace SkylineAiConnector
         public static bool AnyClientRegistered()
         {
             return (IsClaudeDesktopInstalled() && IsRegisteredInClaudeDesktop()) ||
-                   (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode()) ||
+                   (IsClaudeCodeInstalled() && IsRegisteredInClaudeCode()) || // Either: a partial registration counts
                    (IsGeminiCliInstalled() && IsRegisteredInGeminiCli()) ||
                    (IsAntigravityInstalled() && IsRegisteredInAntigravity()) ||
                    (IsVSCodeInstalled() && IsRegisteredInVSCode()) ||

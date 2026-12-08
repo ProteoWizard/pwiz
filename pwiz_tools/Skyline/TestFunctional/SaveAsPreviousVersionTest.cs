@@ -5,8 +5,8 @@ using System.Xml;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.Results;
 using pwiz.SkylineTestUtil;
+using Skyd = pwiz.SkylineAlgorithms.Formats.Skyd;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -44,8 +44,9 @@ namespace pwiz.SkylineTestFunctional
                 {
                     var memoryStream = new MemoryStream();
                     CopyStreamTo(stream, memoryStream);
-                    CacheHeaderStruct cacheHeader = CacheHeaderStruct.Read(memoryStream);
-                    Assert.AreEqual(CacheFormatVersion.Eleven, cacheHeader.formatVersion);
+                    var skyd = Skyd.SkydFile.Read(memoryStream);
+                    Assert.AreEqual(Skyd.CacheFormatVersion.Eleven, skyd.FormatVersion);
+                    Assert.AreNotEqual(0, skyd.GroupHeaders.Length);
                 }
             }
         }

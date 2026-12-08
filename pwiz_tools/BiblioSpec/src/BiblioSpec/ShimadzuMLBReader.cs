@@ -85,6 +85,7 @@ public sealed class ShimadzuMLBReader : BuildParser
             DataSource = _mlbName,
             Mode = SqliteOpenMode.ReadOnly,
             Pooling = false,
+            ForeignKeys = false,
         }.ToString();
 
         try

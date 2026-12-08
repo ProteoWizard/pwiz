@@ -195,6 +195,7 @@ public sealed class MSFReader : BuildParser
         {
             DataSource = _msfName,
             Pooling = false,
+            ForeignKeys = false,
         }.ToString();
         _db = new SqliteConnection(connectionString);
         try

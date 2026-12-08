@@ -41,6 +41,9 @@ public static class SqliteRoutine
             // Pooling=false matches UimfData.cs: pooled handles can outlive a `using`
             // block and surprise callers that delete the file afterward.
             Pooling = false,
+            // The SQLite library Microsoft.Data.Sqlite loads enforces foreign keys, which the cpp
+            // code's sqlite3 never did.
+            ForeignKeys = false,
         };
         var conn = new SqliteConnection(csb.ConnectionString);
         conn.Open();
