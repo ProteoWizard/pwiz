@@ -37,8 +37,10 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -182,6 +184,15 @@ internal sealed class MainWindow : Window
 
         ShowSummary(null, null);
         _status.Text = "Ready";
+        // Shift+F3 finds backwards, as SkylineWindow.ProcessCmdKey, with no menu item of its own
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F3 && e.KeyModifiers == KeyModifiers.Shift)
+            {
+                FindNext(true);
+                e.Handled = true;
+            }
+        };
 
         // The JSON pipe external tools and the AI Connector talk to. Skyline names it, and the pipe of
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
@@ -279,6 +290,9 @@ internal sealed class MainWindow : Window
         var edit = new MenuItem { Header = "_Edit" };
         edit.Items.Add(_undoItem);
         edit.Items.Add(_redoItem);
+        edit.Items.Add(new Separator());
+        edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, KeyModifiers.Control), ShowFindNodeDlg));
+        edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
         UpdateUndoRedoItems();
 
         var expandAll = new MenuItem { Header = "_Expand All" };
@@ -510,6 +524,61 @@ internal sealed class MainWindow : Window
         new ExportLiveReportDlg(this).ShowDialog(this);
     }
 
+    /// <summary>View > Live Reports > Results Grid.</summary>
+    private void ShowResultsGrid()
+    {
+        ShowLiveReport("LiveResultsGrid", "Results Grid", () => new ResultsGridView());
+    }
+
+    /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>
+    private void ShowFindNodeDlg()
+    {
+        if (OwnedWindows.OfType<EditUI.FindNodeDlg>().FirstOrDefault() is { } findNodeDlg)
+        {
+            findNodeDlg.Activate();
+            return;
+        }
+        new EditUI.FindNodeDlg(this) { FindOptions = FindOptions.ReadFromSettings(Settings.Default) }.Show(this);
+    }
+
+    /// <summary>
+    /// Edit > Find Next, and Shift+F3 with <paramref name="reverse"/>, as SkylineWindow.FindNext: from the
+    /// selected node, the next match of the options in the user's settings, going round past the end of the
+    /// document, matched against the text the tree shows. Says so when nothing matches. UI thread only.
+    /// </summary>
+    public void FindNext(bool reverse)
+    {
+        if (_state?.Document is not { } document)
+            return;
+        var findOptions = FindOptions.ReadFromSettings(Settings.Default).ChangeForward(!reverse);
+        var startPath = _tree.SelectedNode?.Path ?? IdentityPath.ROOT;
+        var displaySettings = new DisplaySettings(new NormalizedValueCalculator(document), null, false,
+            _state.ReplicateIndex, NormalizeOption.RatioToFirstStandard(document.Settings));
+        var findResult = document.SearchDocument(new Bookmark(startPath), findOptions, displaySettings, new SilentProgressMonitor());
+        if (findResult == null)
+        {
+            _ = MessageDialog.ShowAsync(this, findOptions.GetNotFoundMessage(), AppName);
+            return;
+        }
+        DisplayFindResult(document, findResult);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.DisplayFindResult: selects the node and the replicate where the match is, and shows
+    /// the Results Grid for a match in a replicate's note or annotation.
+    /// </summary>
+    private void DisplayFindResult(SrmDocument document, FindResult findResult)
+    {
+        if (findResult.FindMatch == null || BookmarkEnumerator.TryGet(document, findResult.Bookmark) is not { } bookmarkEnumerator)
+            return;
+        Select(new[] { bookmarkEnumerator.IdentityPath });
+        if (bookmarkEnumerator.ResultsIndex >= 0)
+            SelectReplicate(bookmarkEnumerator.ResultsIndex);
+        bool isAnnotationOrNote = findResult.FindMatch.AnnotationName != null || findResult.FindMatch.Note;
+        if (isAnnotationOrNote && findResult.Bookmark.ChromFileInfoId != null)
+            ShowResultsGrid();
+    }
+
     private void InstallToolFromFile()
     {
         FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
@@ -539,7 +608,9 @@ internal sealed class MainWindow : Window
         liveReports.Items.Add(LiveReportItem("_Document Grid", "DocumentGridForm", "Document Grid", () => new DocumentGridView()));
         liveReports.Items.Add(LiveReportItem("_Audit Log", "AuditLogForm", "Audit Log", () => new AuditLogView()));
         liveReports.Items.Add(_groupComparisonsMenu);
-        liveReports.Items.Add(LiveReportItem("_Results Grid", "LiveResultsGrid", "Results Grid", () => new ResultsGridView()));
+        var resultsGrid = new MenuItem { Header = "_Results Grid" };
+        resultsGrid.Click += (_, _) => ShowResultsGrid();
+        liveReports.Items.Add(resultsGrid);
         liveReports.Items.Add(LiveReportItem("_Candidate Peaks", "CandidatePeakForm", "Candidate Peaks", () => new CandidatePeaksView()));
         liveReports.Items.Add(_listsMenu);
         liveReports.Items.Add(LiveReportItem("_Spectrum Grid", "SpectrumGridForm", "Spectrum Grid", () => new SpectrumGridView()));
