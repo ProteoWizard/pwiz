@@ -1030,7 +1030,7 @@ namespace pwiz.Skyline.Util
                     }
                     return path;
                 }
-                catch (IOException) when (attempt < 0x10000 && File.Exists(path))
+                catch (Exception) when (attempt < 0x10000 && File.Exists(path))
                 {
                     // Taken, so try another name
                 }
@@ -1955,9 +1955,22 @@ namespace pwiz.Skyline.Util
                 if (!proc.HasExited)
                     proc.Kill(true);
             }
+            catch (Exception) when (!IsProcessRunning(pid))
+            {
+                // Exited before it could be killed
+            }
+        }
+
+        private static bool IsProcessRunning(int pid)
+        {
+            try
+            {
+                return !Process.GetProcessById(pid).HasExited;
+            }
             catch (ArgumentException)
             {
-                // Process already exited.
+                // No process has the id
+                return false;
             }
         }
 

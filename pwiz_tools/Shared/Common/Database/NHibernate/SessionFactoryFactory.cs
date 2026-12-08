@@ -48,11 +48,14 @@ namespace pwiz.Common.Database.NHibernate
 
         public static Configuration GetConfiguration(string path, Type typeDb, string schemaFilename, bool createSchema)
         {
+            // NHibernate's SQLite20Driver turned foreign keys on for every connection it opened
+            var connectionString = SQLiteConnectionStringBuilderFromFilePath(path);
+            connectionString.ForeignKeys = true;
             var configuration = new Configuration()
                 //.SetProperty("show_sql", "true")
                 //.SetProperty("generate_statistics", "true")
                 .SetProperty(@"dialect", typeof(SQLiteDialect).AssemblyQualifiedName)
-                .SetProperty(@"connection.connection_string", SQLiteConnectionStringBuilderFromFilePath(path).ToString())
+                .SetProperty(@"connection.connection_string", connectionString.ToString())
                 .SetProperty(@"connection.driver_class", typeof(SqliteDriver).AssemblyQualifiedName)
                 .SetProperty(@"connection.provider", typeof(global::NHibernate.Connection.DriverConnectionProvider).AssemblyQualifiedName)
                 // Importing the database's reserved words reads GetSchema metadata collections,
@@ -67,8 +70,8 @@ namespace pwiz.Common.Database.NHibernate
         /// Returns a ConnectionStringBuilder for the database file at the specified path, as given:
         /// a UNC or long path needs no escaping. Pooling is off, so a database file is closed when
         /// its connection is and can then be moved or deleted. Foreign keys are not enforced, as
-        /// System.Data.SQLite did not enforce them: the SQLite library Microsoft.Data.Sqlite loads turns
-        /// them on, and the databases Skyline writes were never checked against them.
+        /// System.Data.SQLite did not enforce them on a connection opened directly: the SQLite library
+        /// Microsoft.Data.Sqlite loads turns them on.
         /// </summary>
         public static SqliteConnectionStringBuilder SQLiteConnectionStringBuilderFromFilePath(string path)
         {

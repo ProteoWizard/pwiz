@@ -31,7 +31,8 @@ namespace ResourcesOrganizer.DataModel
             {
                 DataSource = filePath,
                 Pooling = false,
-                ForeignKeys = false
+                // NHibernate's SQLite20Driver turned foreign keys on for every connection it opened
+                ForeignKeys = true
             }.ToString();
             var cfg = new Configuration()
                 .SetProperty(@"dialect", typeof(NHibernate.Dialect.SQLiteDialect).AssemblyQualifiedName)

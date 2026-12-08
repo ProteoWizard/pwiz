@@ -502,7 +502,7 @@ public class BlibMaker : IDisposable
         catch (SqliteException ex)
         {
             // cpp parity: a failed statement is a BlibException with the SQL and the message.
-            FailSql(ex.ErrorCode, "INSERT INTO SpectrumSourceFiles", ex.Message, _message);
+            FailSql(ex.SqliteErrorCode, "INSERT INTO SpectrumSourceFiles", ex.Message, _message);
             throw; // unreachable; FailSql throws
         }
         _fileIdCache[specFile] = (newFileId, cutoffScore);
@@ -525,7 +525,7 @@ public class BlibMaker : IDisposable
         {
             // cpp parity: BuildParser.cpp:638 - a failed insert is a BlibException via
             // Verbosity::error, with the SQL and the message.
-            FailSql(ex.ErrorCode, "INSERT INTO RefSpectra", ex.Message, "Error inserting spectrum row.");
+            FailSql(ex.SqliteErrorCode, "INSERT INTO RefSpectra", ex.Message, "Error inserting spectrum row.");
             throw; // unreachable; FailSql throws
         }
     }
