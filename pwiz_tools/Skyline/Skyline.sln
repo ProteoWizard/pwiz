@@ -5,8 +5,9 @@ MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{C80CDBB4-AC19-4D59-B8AE-6424EA5C6D34}"
 	ProjectSection(SolutionItems) = preProject
 		Skyline.vsmdi = Skyline.vsmdi
-		TestSettings_x64.runsettings = TestSettings_x64.runsettings
-		TestSettings_x86.runsettings = TestSettings_x86.runsettings
+		TestSettings_WinForms.runsettings = TestSettings_WinForms.runsettings
+		TestSettings_Avalonia.runsettings = TestSettings_Avalonia.runsettings
+		TestSettings_AvaloniaHeadless.runsettings = TestSettings_AvaloniaHeadless.runsettings
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Skyline", "Skyline.csproj", "{DDA2EA4C-B632-4FDF-94BA-F71E4C152056}"
@@ -89,6 +90,18 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CommonMsData", "..\Shared\CommonMsData\CommonMsData.csproj", "{86F8E7F5-A3ED-4519-9AD9-BF9ABD6DD69F}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CommonFileDialogs", "..\Shared\CommonFileDialogs\CommonFileDialogs.csproj", "{B8E3F4A1-7C2D-4E5F-9A1B-3C6D8E0F2A4B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineAvalonia", "..\SkylineAvalonia\SkylineAvalonia.csproj", "{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PwizGraph", "..\Shared\PwizGraph\PwizGraph.csproj", "{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PwizGui", "..\Shared\PwizGui\PwizGui.csproj", "{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineAvaloniaTestHost", "..\SkylineAvaloniaTestHost\SkylineAvaloniaTestHost.csproj", "{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestPortable", "TestPortable\TestPortable.csproj", "{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SkylineTesterAvalonia", "..\SkylineTesterAvalonia\SkylineTesterAvalonia.csproj", "{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -354,6 +367,42 @@ Global
 		{B8E3F4A1-7C2D-4E5F-9A1B-3C6D8E0F2A4B}.Release|x64.Build.0 = Release|x64
 		{B8E3F4A1-7C2D-4E5F-9A1B-3C6D8E0F2A4B}.Release|x86.ActiveCfg = Release|x86
 		{B8E3F4A1-7C2D-4E5F-9A1B-3C6D8E0F2A4B}.Release|x86.Build.0 = Release|x86
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Debug|x64.ActiveCfg = Debug|x64
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Debug|x64.Build.0 = Debug|x64
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Release|x64.ActiveCfg = Release|x64
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Release|x64.Build.0 = Release|x64
+		{6A1F3C2E-8B4D-4E7A-9C15-2D3E4F5A6B70}.Release|x86.ActiveCfg = Release|Any CPU
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Debug|x64.ActiveCfg = Debug|x64
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Debug|x64.Build.0 = Debug|x64
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Release|x64.ActiveCfg = Release|x64
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Release|x64.Build.0 = Release|x64
+		{7B2E4D3F-9C5E-4F8B-8D26-3E4F5A6B7C81}.Release|x86.ActiveCfg = Release|Any CPU
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Debug|x64.ActiveCfg = Debug|x64
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Debug|x64.Build.0 = Debug|x64
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Release|x64.ActiveCfg = Release|x64
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Release|x64.Build.0 = Release|x64
+		{8C3F5E4A-AD6F-4A9C-9E37-4F5A6B7C8D92}.Release|x86.ActiveCfg = Release|Any CPU
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Debug|x64.ActiveCfg = Debug|x64
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Debug|x64.Build.0 = Debug|x64
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Release|x64.ActiveCfg = Release|x64
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Release|x64.Build.0 = Release|x64
+		{9D4A6F5B-BE7A-4BAD-AF48-5A6B7C8D9EA3}.Release|x86.ActiveCfg = Release|Any CPU
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Debug|x64.ActiveCfg = Debug|x64
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Debug|x64.Build.0 = Debug|x64
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Release|x64.ActiveCfg = Release|x64
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Release|x64.Build.0 = Release|x64
+		{AE5B7A6C-CF8B-4CBE-B059-6B7C8D9EAFB4}.Release|x86.ActiveCfg = Release|Any CPU
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Debug|x64.ActiveCfg = Debug|x64
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Debug|x64.Build.0 = Debug|x64
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Release|x64.ActiveCfg = Release|x64
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Release|x64.Build.0 = Release|x64
+		{BF6C8B7D-D09C-4DCF-A16A-7C8D9EAFB0C5}.Release|x86.ActiveCfg = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -85,6 +85,7 @@ internal sealed class MainWindow : Window
     private int _savedRevisionIndex;
     private bool _settingReplicates;
     private bool _closeConfirmed;
+    private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public MainWindow(string? startupPath)
     {
@@ -106,7 +107,7 @@ internal sealed class MainWindow : Window
         };
 
         var factory = _factory;
-        var targets = new Tool { Id = "Targets", Title = "Targets", Content = _tree, CanClose = false };
+        var targets = new Tool { Id = "SequenceTreeForm", Title = "Targets", Content = _tree, CanClose = false };
         var properties = new Tool { Id = "Properties", Title = "Properties", Content = new ScrollViewer { Content = _properties }, CanClose = false };
         _summaryDocument = new Document { Id = "Summary", Title = "Document", Content = new ScrollViewer { Content = _summary }, CanClose = false };
         _documents = new DocumentDock
@@ -183,12 +184,30 @@ internal sealed class MainWindow : Window
         _toolService.Start();
         if (Settings.Default.EnableMcpAutoConnect)
             _toolService.WriteConnectionInfo();
+        Closed += (_, _) => _closed.TrySetResult();
         Closed += (_, _) => _toolService.Shutdown();
         if (startupPath != null)
             Opened += async (_, _) => await OpenAsync(startupPath);
         Closed += (_, _) => _documentContainer?.Dispose();
-        // Keeps the choices made in the graphs' menus for the next session, as Skyline does
-        Closed += (_, _) => Settings.Default.Save();
+        // Keeps the choices made in the graphs' menus for the next session, as Skyline does, though not a test's
+        Closed += (_, _) =>
+        {
+            if (!ProgramContext.FunctionalTest)
+                Settings.Default.Save();
+        };
+    }
+
+    /// <summary>Completes when the window has closed.</summary>
+    public Task ClosedTask => _closed.Task;
+
+    /// <summary>The window as Skyline's data binding sees it. UI thread only.</summary>
+    public MainDocumentWindow DocumentWindow => _documentWindow;
+
+    /// <summary>Closes the window without offering to save changes. UI thread only.</summary>
+    public void CloseDiscardingChanges()
+    {
+        _closeConfirmed = true;
+        Close();
     }
 
     /// <summary>The open document with the selection and replicate, or null; safe to read on any thread.</summary>
@@ -364,13 +383,13 @@ internal sealed class MainWindow : Window
     private MenuItem CreateLiveReportsMenu()
     {
         var liveReports = new MenuItem { Header = "Li_ve Reports" };
-        liveReports.Items.Add(LiveReportItem("_Document Grid", "DocumentGrid", "Document Grid", () => new DocumentGridView()));
-        liveReports.Items.Add(LiveReportItem("_Audit Log", "AuditLog", "Audit Log", () => new AuditLogView()));
+        liveReports.Items.Add(LiveReportItem("_Document Grid", "DocumentGridForm", "Document Grid", () => new DocumentGridView()));
+        liveReports.Items.Add(LiveReportItem("_Audit Log", "AuditLogForm", "Audit Log", () => new AuditLogView()));
         liveReports.Items.Add(_groupComparisonsMenu);
-        liveReports.Items.Add(LiveReportItem("_Results Grid", "ResultsGrid", "Results Grid", () => new ResultsGridView()));
-        liveReports.Items.Add(LiveReportItem("_Candidate Peaks", "CandidatePeaks", "Candidate Peaks", () => new CandidatePeaksView()));
+        liveReports.Items.Add(LiveReportItem("_Results Grid", "LiveResultsGrid", "Results Grid", () => new ResultsGridView()));
+        liveReports.Items.Add(LiveReportItem("_Candidate Peaks", "CandidatePeakForm", "Candidate Peaks", () => new CandidatePeaksView()));
         liveReports.Items.Add(_listsMenu);
-        liveReports.Items.Add(LiveReportItem("_Spectrum Grid", "SpectrumGrid", "Spectrum Grid", () => new SpectrumGridView()));
+        liveReports.Items.Add(LiveReportItem("_Spectrum Grid", "SpectrumGridForm", "Spectrum Grid", () => new SpectrumGridView()));
         UpdateDocumentMenus(null);
         return liveReports;
     }
@@ -425,9 +444,9 @@ internal sealed class MainWindow : Window
     {
         var dataSettings = document?.Settings.DataSettings;
         FillSubmenu(_groupComparisonsMenu, dataSettings?.GroupComparisonDefs.Select(def => def.Name), "(none)",
-                    name => ShowLiveReport("GroupComparison:" + name, name, () => new GroupComparisonView(name)));
+                    name => ShowLiveReport("FoldChangeGrid:" + name, name + ":Grid", () => new GroupComparisonView(name)));
         FillSubmenu(_listsMenu, dataSettings?.Lists.Select(list => list.ListName), "(none)",
-                    name => ShowLiveReport("List:" + name, name, () => new ListGridView(name)));
+                    name => ShowLiveReport("ListGridForm:" + name, name, () => new ListGridView(name)));
     }
 
     private static void FillSubmenu(MenuItem menu, IEnumerable<string>? names, string empty, Action<string> show)
@@ -534,6 +553,13 @@ internal sealed class MainWindow : Window
 
     /// <summary>The file of the open document, or null for a new one never saved. UI thread only.</summary>
     public string? DocumentFilePath => _state?.DocumentPath;
+
+    /// <summary>
+    /// True when the document and its results and libraries have loaded and the window shows it so, or no
+    /// document is open. UI thread only.
+    /// </summary>
+    public bool IsDocumentLoaded => Document is not { } document ||
+                                    document.IsLoaded && ReferenceEquals(document, _state?.Document);
 
     /// <summary>True when the document has changes since it was opened or saved. UI thread only.</summary>
     public bool Dirty => Document != null && Document.UserRevisionIndex != _savedRevisionIndex;

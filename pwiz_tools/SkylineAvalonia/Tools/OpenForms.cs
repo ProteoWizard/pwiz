@@ -171,8 +171,8 @@ internal sealed class OpenForms
     }
 
     /// <summary>
-    /// A panel's type is its dockable id up to any colon: "DocumentGrid" for the Document Grid, and
-    /// "GroupComparison" for every group comparison, whose id goes on with the comparison's name.
+    /// A panel's type is its dockable id up to any colon: "DocumentGridForm" for the Document Grid, and
+    /// "FoldChangeGrid" for every group comparison, whose id goes on with the comparison's name.
     /// </summary>
     private static FormInfo DescribeDockable(IDockable dockable, string dockState)
     {

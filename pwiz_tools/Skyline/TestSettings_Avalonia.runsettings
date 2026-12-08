@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TestSettings_WinForms.runsettings, but the tests that run against every Skyline user interface
+     (AbstractSkylineAppTest, in TestPortable) run against the Avalonia Skyline, with real windows.
+     Every other test runs as it does with TestSettings_WinForms.runsettings. -->
+<RunSettings>
+  <RunConfiguration>
+    <!-- Path relative to solution directory -->
+    <ResultsDirectory>.\TestResults</ResultsDirectory>
+
+    <TargetPlatform>x64</TargetPlatform>
+
+    <EnvironmentVariables>
+      <!-- winforms (the default) | avalonia | avalonia-headless -->
+      <SKYLINE_TEST_UI>avalonia</SKYLINE_TEST_UI>
+    </EnvironmentVariables>
+  </RunConfiguration>
+
+  <TestRunParameters>
+    <Parameter name="CustomTestResultsDirectory" value=".\TestResults" />
+  </TestRunParameters>
+
+  <MSTest>
+    <MapInconclusiveToFailed>True</MapInconclusiveToFailed>
+    <CaptureTraceOutput>False</CaptureTraceOutput>
+    <DeleteDeploymentDirectoryAfterTestRunIsComplete>False</DeleteDeploymentDirectoryAfterTestRunIsComplete>
+    <DeploymentEnabled>False</DeploymentEnabled>
+  </MSTest>
+</RunSettings>

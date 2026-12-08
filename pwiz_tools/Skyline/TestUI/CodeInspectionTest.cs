@@ -1180,7 +1180,7 @@ namespace pwiz.SkylineTest
             {
                 var errMessage = new StringBuilder();
                 errMessage.AppendLine("Error in FindForms");
-                errMessage.AppendLine("(Perhaps Visual Studio menu item \"Test | Configure Run Settings | Select Solution Wide runsettings File\" is not set to \"TestSettings_x64.runsettings\"?)");
+                errMessage.AppendLine("(Perhaps Visual Studio menu item \"Test | Configure Run Settings | Select Solution Wide runsettings File\" is not set to \"TestSettings_WinForms.runsettings\"?)");
                 errMessage.AppendLine(ex.StackTrace);
                 errMessage.AppendLine();
                 errMessage.AppendLine(string.Format(ex.Message));

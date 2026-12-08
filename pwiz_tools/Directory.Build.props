@@ -47,5 +47,10 @@
       The tool IPC is migrating to the JSON protocol (JsonToolServer); once that lands, both this
       property and the compat package can be dropped along with RemoteBase. -->
  <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+ <!-- Build a referenced project that is not in the solution (ProteoWizard, BiblioSpec, CarafeSharp
+      and the rest that pwiz_tools\Skyline\build.bat builds) in the solution's configuration and
+      platform. Visual Studio otherwise drops both for such a project, takes its defaults,
+      Debug|AnyCPU, and looks for obj\Debug outputs that build.bat never makes. -->
+ <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
  </PropertyGroup>
  </Project>

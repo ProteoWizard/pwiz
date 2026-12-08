@@ -39,6 +39,7 @@ using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Graphs;
@@ -56,28 +57,25 @@ namespace pwiz.SkylineAvalonia.Tools;
 /// </summary>
 internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolService
 {
-    // How long to give the UI thread to answer. One that is free does it at once.
-    private const int UI_THREAD_TIMEOUT_MILLIS = 2000;
-    // How long a dismissed dialog may take to close, as one that saves on OK does
-    private const int DISMISS_TIMEOUT_MILLIS = 30000;
     // How long closing waits for the answer to a request being served
     private const int SHUTDOWN_RESPONSE_TIMEOUT_MILLIS = 2000;
-    // How long a grid verb waits for a report to run, and how often it looks
-    private const int REPORT_TIMEOUT_MILLIS = 30000;
-    private const int REPORT_POLL_MILLIS = 100;
-    private const string MESSAGE_SKYLINE_CLOSED = @"Skyline closed.";
     private const string GRAPH_FILE_PREFIX = @"skyline-graph";
     private const string FORM_FILE_PREFIX = @"skyline-form";
     private const string EXT_PNG = @".png";
     private const string MIME_TYPE_PNG = @"image/png";
 
     private readonly MainWindow _mainWindow;
-    private readonly TaskCompletionSource _mainWindowClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly UiWindows _windows;
+    private readonly AvaloniaSkylineApp _app;
 
     public AvaloniaJsonToolService(MainWindow mainWindow, string toolServiceName) : base(toolServiceName)
     {
         _mainWindow = mainWindow;
+        _windows = new UiWindows(mainWindow);
+        _app = new AvaloniaSkylineApp(mainWindow);
     }
+
+    protected override ISkylineApp App => _app;
 
     protected override SrmDocument Document => _mainWindow.State?.Document;
     protected override string DocumentFilePath => _mainWindow.State?.DocumentPath;
@@ -190,14 +188,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     }
 
     /// <summary>
-    /// The windows and docked panels, described on the UI thread. The form verbs cannot drive them yet.
-    /// </summary>
-    public FormInfo[] GetOpenForms()
-    {
-        return OnUiThread(() => new OpenForms(_mainWindow).GetForms());
-    }
-
-    /// <summary>
     /// Writes the graph's data, as tab-separated text, to a file and returns its path, or the empty
     /// string when the graph shows a message instead of data.
     /// </summary>
@@ -287,15 +277,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         return OnUiThread(() => FindDrawnGraph(formId).GetImageBytes()!);
     }
 
-    /// <summary>
-    /// Clicks an item of the main window's menu bar by its visible path. The click runs after this
-    /// returns; Avalonia Skyline opens no modal windows, so there is no dialog to report.
-    /// </summary>
-    public ActionResult ClickMainMenuItem(string menuPath)
-    {
-        return Gesture(() => new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath));
-    }
-
     /// <summary>The graph's visible range in data units.</summary>
     public Rectangle GetGraphZoom(string formId)
     {
@@ -376,24 +357,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         saver.Commit();
     }
 
-    /// <summary>
-    /// Runs a function on the UI thread and returns its result, or throws if the UI thread is too
-    /// busy to run it in time.
-    /// </summary>
-    private T OnUiThread<T>(Func<T> func)
-    {
-        var task = Dispatcher.UIThread.InvokeAsync(func).GetTask();
-        // WaitAny, unlike Wait, does not throw when the function did, and GetResult throws what it threw
-        // rather than an AggregateException around it
-        if (Task.WaitAny(new Task[] { task, _mainWindowClosed.Task }, UI_THREAD_TIMEOUT_MILLIS) < 0)
-        {
-            throw new TimeoutException(LlmInstruction.SpaceSeparate(@"Skyline's user interface is busy and did",
-                @"not answer in time. Try again."));
-        }
-        if (!task.IsCompleted)
-            throw new InvalidOperationException(MESSAGE_SKYLINE_CLOSED);
-        return task.GetAwaiter().GetResult();
-    }
+    private T OnUiThread<T>(Func<T> func) => _windows.OnUiThread(func);
 
     /// <summary>
     /// Called as the main window closes, on the UI thread. A request still being served, like the dismissal of
@@ -402,7 +366,6 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// </summary>
     public void Shutdown()
     {
-        _mainWindowClosed.TrySetResult();
         WaitForResponseSent(SHUTDOWN_RESPONSE_TIMEOUT_MILLIS);
         Dispose();
     }
@@ -473,7 +436,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         if (keepEmpty == false)
             return ApplyImport(@"Import FASTA", before, withoutEmpty, message, textFasta);
 
-        return Gesture(() =>
+        return _windows.Gesture(() =>
         {
             string question = string.Format(CultureInfo.CurrentCulture,
                 @"Importing the FASTA made {0} proteins with no peptides that pass the filter settings.{1}{1}Keep them? Yes keeps them, No removes them, and Cancel imports nothing.",
@@ -616,279 +579,12 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
         }
     }
 
-    public UndoRedoEntry[] GetUndoRedo()
-    {
-        var (undo, redo) = OnUiThread(() => (_mainWindow.History.UndoDescriptions, _mainWindow.History.RedoDescriptions));
-        // -1 is the latest change undo would take back, 1 the next redo would make again
-        return undo.Select((description, i) => new UndoRedoEntry { Index = -1 - i, Description = description })
-            .Concat(redo.Select((description, i) => new UndoRedoEntry { Index = 1 + i, Description = description }))
-            .ToArray();
-    }
-
-    public void SetUndoRedoPosition(int index)
-    {
-        OnUiThread(() =>
-        {
-            int available = index < 0 ? _mainWindow.History.UndoCount : _mainWindow.History.RedoCount;
-            if (Math.Abs(index) > available)
-            {
-                throw new ArgumentOutOfRangeException(nameof(index), LlmInstruction.Format(
-                    @"{0} index {1} is out of range. Only {2} steps are available.", index < 0 ? @"Undo" : @"Redo",
-                    index, available));
-            }
-            _mainWindow.UndoRedo(index);
-            return true;
-        });
-    }
-
-    // ===== The controls of windows and panels =====
-
-    public ControlInfo[] GetControls(string formId)
-    {
-        return OnUiThread(() => Controls(formId).Describe());
-    }
-
-    public ActionResult ClickFormButton(string formId, string button)
-    {
-        return Gesture(() => FormControls.Click(Controls(formId).Find(button, FormControls.IsClickable, @"button")));
-    }
-
-    public ActionResult SetFormValue(string formId, string controlId, string value)
-    {
-        return Gesture(() => FormControls.SetValue(Controls(formId).Find(controlId, FormControls.IsValued, @"field"), value));
-    }
-
-    public string GetFormValue(string formId, string controlId)
-    {
-        return OnUiThread(() => FormControls.GetValue(Controls(formId).Find(controlId, FormControls.IsValued, @"field")));
-    }
-
-    public string[] GetOptions(string formId, string controlId)
-    {
-        return OnUiThread(() => FormControls.Options(Controls(formId).Find(controlId, FormControls.IsList, @"list")));
-    }
-
-    public ActionResult DismissWithButton(string formId, string button)
-    {
-        return Dismiss(formId, controls => FormControls.Click(controls.Find(button, FormControls.IsClickable, @"button")));
-    }
-
-    public ActionResult DismissWithAcceptButton(string formId)
-    {
-        return Dismiss(formId, controls => FormControls.Click(controls.DefaultButton ?? throw new InvalidOperationException(
-            LlmInstruction.SpaceSeparate(@"The form", formId, @"has no default button. Click the button to use with",
-                @"click_form_button or dismiss_with_button."))));
-    }
-
-    public ActionResult DismissWithCancelButton(string formId)
-    {
-        return Dismiss(formId, controls =>
-        {
-            if (controls.CancelButton is { } cancel)
-                FormControls.Click(cancel);
-            else
-                FindWindow(formId).Close();
-        });
-    }
-
-    // UI thread only
-    private FormControls Controls(string formId)
-    {
-        return new FormControls(formId, FindFormControl(formId));
-    }
-
-    // UI thread only
-    private Control FindFormControl(string formId)
-    {
-        return new OpenForms(_mainWindow).FindForm(formId)
-               ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
-    }
-
-    // UI thread only
-    private Window FindWindow(string formId)
-    {
-        return FindFormControl(formId) as Window
-               ?? throw new ArgumentException(LlmInstruction.SpaceSeparate(@"The form", formId,
-                   @"is a panel of the main window, not a dialog, so it cannot be dismissed."));
-    }
-
-    /// <summary>
-    /// Does a user's gesture on the UI thread and lets what it starts settle. A window it opened is the dialog
-    /// the result names, for the caller to drive next.
-    /// </summary>
-    private ActionResult Gesture(Action gesture)
-    {
-        var before = OnUiThread(() =>
-        {
-            var windows = new OpenForms(_mainWindow).Windows;
-            gesture();
-            return windows;
-        });
-        try
-        {
-            WaitForUiIdle();
-            return OnUiThread(() => ResultAfter(before));
-        }
-        catch (InvalidOperationException) when (_mainWindowClosed.Task.IsCompleted)
-        {
-            return new ActionResult { Completed = true, Message = MESSAGE_SKYLINE_CLOSED };
-        }
-    }
-
-    /// <summary>Closes a dialog with one of its buttons, and waits until it has closed.</summary>
-    private ActionResult Dismiss(string formId, Action<FormControls> dismiss)
-    {
-        var (window, before) = OnUiThread(() =>
-        {
-            var dialog = FindWindow(formId);
-            var windows = new OpenForms(_mainWindow).Windows;
-            dismiss(Controls(formId));
-            return (dialog, windows);
-        });
-        var stopwatch = Stopwatch.StartNew();
-        try
-        {
-            while (true)
-            {
-                WaitForUiIdle();
-                if (!OnUiThread(() => window.IsVisible))
-                    break;
-                if (stopwatch.ElapsedMilliseconds > DISMISS_TIMEOUT_MILLIS)
-                {
-                    return new ActionResult
-                    {
-                        Completed = false, FormId = formId,
-                        Message = LlmInstruction.SpaceSeparate(@"The dialog did not close. It says:",
-                            OnUiThread(() => FormControls.WindowText(window))),
-                    };
-                }
-            }
-            // A dialog that closes Skyline, as its save-changes prompt does, closes the main window next
-            WaitForUiIdle();
-            return OnUiThread(() => ResultAfter(before));
-        }
-        catch (InvalidOperationException) when (_mainWindowClosed.Task.IsCompleted)
-        {
-            return new ActionResult { Completed = true, Message = MESSAGE_SKYLINE_CLOSED };
-        }
-    }
-
-    private void WaitForUiIdle()
-    {
-        // Twice, because a window the gesture opens is shown in a pass after the one that ran the gesture
-        for (int i = 0; i < 2; i++)
-        {
-            var idle = Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).GetTask();
-            Task.WaitAny(new[] { idle, _mainWindowClosed.Task }, UI_THREAD_TIMEOUT_MILLIS);
-        }
-        if (_mainWindowClosed.Task.IsCompleted)
-            throw new InvalidOperationException(MESSAGE_SKYLINE_CLOSED);
-    }
-
-    // UI thread only
-    private ActionResult ResultAfter(IReadOnlyList<Window> before)
-    {
-        var openForms = new OpenForms(_mainWindow);
-        var opened = openForms.Windows.FirstOrDefault(window => !before.Contains(window));
-        if (opened == null)
-            return new ActionResult { Completed = true };
-        var form = openForms.DescribeWindow(opened);
-        return new ActionResult { Completed = false, FormId = form.Id, Message = form.DetailedMessage ?? form.Title };
-    }
-
     // ===== Verbs that need Skyline's other windows =====
 
     public ActionResult SelectSettingsListItems(string listType, string[] itemNames) => throw NotSupported(nameof(SelectSettingsListItems));
     public void ReorderElements(string[] elementLocators) => throw NotSupported(nameof(ReorderElements));
     public void SetUiMode(string mode) => throw NotSupported(nameof(SetUiMode));
     public object PerformAction(UiElementPath path, string action, object value) => throw NotSupported(nameof(PerformAction));
-    /// <summary>
-    /// Clicks an item of a graph's right-click menu, the only menu a graph has, so the control may be
-    /// empty or name the graph; or of a form's drop-down menu, which the control names, or may leave out
-    /// when the form has one. A graph's menu is built as a right-click builds it, a drop-down is opened as
-    /// its button opens it, and the click is posted.
-    /// </summary>
-    public ActionResult ClickControlMenuItem(string formId, string control, string menuPath)
-    {
-        return Gesture(() =>
-        {
-            if (new OpenForms(_mainWindow).FindGraph(formId) is { } graph)
-            {
-                new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
-                return;
-            }
-            var button = (Button)Controls(formId).Find(control, FormControls.HasMenu, @"drop-down menu");
-            var flyout = (MenuFlyout)button.Flyout!;
-            flyout.ShowAt(button);
-            new MenuClicker(flyout, @"the drop-down menu").Click(menuPath, flyout.Hide);
-        });
-    }
-
-    // ===== Grids =====
-    // A live report window has one grid, so the grid's name may be left out, and is not checked.
-
-    /// <summary>The headers and the rows a report grid shows, once its report has run.</summary>
-    public string GetGridText(string formId, string gridId)
-    {
-        var grid = WaitForReport(formId);
-        return OnUiThread(() => grid.Message is { } message
-            ? throw new InvalidOperationException(@"The grid shows no rows. It says: " + message)
-            : grid.GetText());
-    }
-
-    /// <summary>Makes a cell of a report grid the current one, where a paste starts.</summary>
-    public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row)
-    {
-        var grid = WaitForReport(formId);
-        OnUiThread(() =>
-        {
-            grid.SetCurrentCell(column, row);
-            return true;
-        });
-        return new ActionResult { Completed = true };
-    }
-
-    /// <summary>Pastes tab-separated text at the current cell of a report grid, as one change of the document.</summary>
-    public ActionResult SetGridText(string formId, string controlId, string text)
-    {
-        var grid = WaitForReport(formId);
-        int cellCount = OnUiThread(() => grid.Paste(text));
-        return new ActionResult
-        {
-            Completed = true,
-            Message = cellCount == 0
-                ? @"No cell changed: the columns the text covers are read-only."
-                : string.Format(CultureInfo.InvariantCulture, @"Set {0} cells.", cellCount),
-        };
-    }
-
-    /// <summary>The report grid of a form, once the report it is running, if any, shows its rows.</summary>
-    private ReportGridView WaitForReport(string formId)
-    {
-        var grid = OnUiThread(() => FindReportGrid(formId));
-        var stopwatch = Stopwatch.StartNew();
-        while (true)
-        {
-            // A change the caller just made starts the report again in the UI thread's next pass
-            WaitForUiIdle();
-            if (!OnUiThread(() => grid.IsRunning))
-                return grid;
-            if (stopwatch.ElapsedMilliseconds > REPORT_TIMEOUT_MILLIS)
-                throw new TimeoutException(@"The report in " + formId + @" is still running. Try again.");
-            Thread.Sleep(REPORT_POLL_MILLIS);
-        }
-    }
-
-    // UI thread only
-    private ReportGridView FindReportGrid(string formId)
-    {
-        var form = FindFormControl(formId);
-        return form as ReportGridView
-               ?? form.GetLogicalDescendants().OfType<ReportGridView>().FirstOrDefault()
-               ?? throw new ArgumentException(LlmInstruction.SpaceSeparate(@"The form", formId,
-                   @"has no grid. Open one from View > Live Reports, such as the Document Grid."));
-    }
-
     public WindowSize ResizeWindow(string formId, int width, int height) => throw NotSupported(nameof(ResizeWindow));
     public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null) => throw NotSupported(nameof(ShowFullScan));
     public ActionResult SendText(string formId, string controlId, string text) => throw NotSupported(nameof(SendText));

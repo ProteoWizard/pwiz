@@ -44,6 +44,7 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -144,6 +145,73 @@ namespace pwiz.Skyline.Model.Tools
 
         /// <summary>Whether the document has changes that are not saved.</summary>
         protected abstract bool HasUnsavedChanges { get; }
+
+        /// <summary>
+        /// The running Skyline, which the verbs on its windows, menus, grids and undo act through. Read once per
+        /// request: a user interface may hand out one bound to the request being served, so it can cancel it.
+        /// </summary>
+        protected abstract ISkylineApp App { get; }
+
+        // ===== Windows, menus, grids and undo, the same in every user interface =====
+
+        public FormInfo[] GetOpenForms()
+        {
+            return App.OpenWindows.Select(window => window.GetFormInfo()).ToArray();
+        }
+
+        public ControlInfo[] GetControls(string formId) => App.GetWindow(formId).GetControls();
+
+        public ActionResult ClickMainMenuItem(string menuPath) => App.ClickMainMenuItem(menuPath);
+
+        public ActionResult ClickFormButton(string formId, string button) => App.GetWindow(formId).ClickButton(button);
+
+        public ActionResult ClickControlMenuItem(string formId, string control, string menuPath) =>
+            App.GetWindow(formId).ClickMenuItem(control, menuPath);
+
+        public ActionResult SetFormValue(string formId, string controlId, string value) =>
+            App.GetWindow(formId).SetValue(controlId, value);
+
+        public string GetFormValue(string formId, string controlId) => App.GetWindow(formId).GetValue(controlId);
+
+        public string[] GetOptions(string formId, string controlId) => App.GetWindow(formId).GetOptions(controlId);
+
+        public string GetGridText(string formId, string gridId) => App.GetWindow(formId).GetGridText(gridId);
+
+        public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row) =>
+            App.GetWindow(formId).SetCurrentCellAddress(controlId, column, row);
+
+        public ActionResult SetGridText(string formId, string controlId, string text) =>
+            App.GetWindow(formId).SetGridText(controlId, text);
+
+        public ActionResult DismissWithButton(string formId, string button) => App.GetWindow(formId).DismissWithButton(button);
+
+        public ActionResult DismissWithAcceptButton(string formId) => App.GetWindow(formId).DismissWithAcceptButton();
+
+        public ActionResult DismissWithCancelButton(string formId) => App.GetWindow(formId).DismissWithCancelButton();
+
+        /// <summary>The changes undo would take back, from -1 for the latest, and those redo would make again, from 1.</summary>
+        public UndoRedoEntry[] GetUndoRedo()
+        {
+            var app = App;
+            var undo = app.UndoDescriptions;
+            var redo = app.RedoDescriptions;
+            return undo.Select((description, i) => new UndoRedoEntry { Index = -1 - i, Description = description })
+                .Concat(redo.Select((description, i) => new UndoRedoEntry { Index = 1 + i, Description = description }))
+                .ToArray();
+        }
+
+        public void SetUndoRedoPosition(int index)
+        {
+            var app = App;
+            int available = index < 0 ? app.UndoDescriptions.Count : app.RedoDescriptions.Count;
+            if (Math.Abs(index) > available)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), LlmInstruction.Format(
+                    @"{0} index {1} is out of range. Only {2} steps are available.", index < 0 ? @"Undo" : @"Redo",
+                    index, available));
+            }
+            app.UndoRedo(index);
+        }
 
         /// <summary>Where a report export reports its progress.</summary>
         protected virtual IProgressMonitor ProgressMonitor

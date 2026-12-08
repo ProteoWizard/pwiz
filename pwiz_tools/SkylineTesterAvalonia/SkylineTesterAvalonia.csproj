@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SkylineTesterAvalonia - SkylineTester's Tests and Output tabs in Avalonia, so it runs on Windows,
+       Linux and macOS. It runs the tests that build everywhere (Test and TestPortable) with
+       "dotnet test", against the Skyline user interface chosen in its window. It references no test
+       or Skyline project: it reads the tests from the built test assemblies. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineTesterAvalonia</RootNamespace>
+    <AssemblyName>SkylineTesterAvalonia</AssemblyName>
+    <ApplicationIcon>..\Skyline\SkylineTester\SkylineTester.ico</ApplicationIcon>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NU1605;NU1701</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+</Project>

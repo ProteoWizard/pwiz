@@ -21,6 +21,9 @@
     <EnableDefaultNoneItems>false</EnableDefaultNoneItems>
     <!-- Parquet.Net, as pwiz's patched build: see ..\..\Shared\Lib\Parquet\ParquetNet.targets -->
     <ReferenceParquetNet>true</ReferenceParquetNet>
+    <!-- These tests drive the WinForms Skyline only, so Visual Studio needs no solution-wide
+         runsettings choice to run them, and an Avalonia choice does not apply to them -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)..\TestSettings_WinForms.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <!-- Fixtures land next to the assembly for AbstractUnitTest.GetTestPath. -->

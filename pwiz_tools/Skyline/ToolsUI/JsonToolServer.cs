@@ -35,6 +35,7 @@ using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
@@ -80,6 +81,8 @@ namespace pwiz.Skyline.ToolsUI
         protected override bool HasUnsavedChanges => Program.MainWindow?.Dirty ?? false;
 
         protected override IProgressMonitor ProgressMonitor => Program.MainWindow;
+
+        protected override ISkylineApp App => new SkylineWindowApp(RequestCancellation);
 
         protected override SrmDocument RequireDocument()
         {
@@ -131,40 +134,6 @@ namespace pwiz.Skyline.ToolsUI
 
                 ActiveModeUiForm.SetUIMode(docType);
             }, RequestCancellation);
-        }
-
-        public UndoRedoEntry[] GetUndoRedo()
-        {
-            JsonUiService.RequireMainWindow();
-            // Capture undo/redo descriptions on the UI thread to avoid concurrent
-            // enumeration of the UndoManager stacks which are not thread-safe.
-            List<string> undoDescriptions = null;
-            List<string> redoDescriptions = null;
-            EnsureCompleted(InvokeOnMainWindow(mainWindow =>
-            {
-                var undoMgr = mainWindow.SkylineWindow.GetUndoManager();
-                undoDescriptions = undoMgr.UndoDescriptions.ToList();
-                redoDescriptions = undoMgr.RedoDescriptions.ToList();
-            }));
-
-            var entries = new List<UndoRedoEntry>();
-
-            // Undo entries: index -1 = most recent undoable change, -2 = next, etc.
-            int undoIndex = -1;
-            foreach (var desc in undoDescriptions)
-                entries.Add(new UndoRedoEntry { Index = undoIndex--, Description = desc });
-
-            // Redo entries: index +1 = most recent redoable change, +2 = next, etc.
-            int redoIndex = 1;
-            foreach (var desc in redoDescriptions)
-                entries.Add(new UndoRedoEntry { Index = redoIndex++, Description = desc });
-
-            return entries.ToArray();
-        }
-
-        public void SetUndoRedoPosition(int index)
-        {
-            InvokeOnMainWindow(mainWindow => mainWindow.SetUndoRedoPosition(index));
         }
 
         public TutorialListItem[] GetAvailableTutorials()
@@ -312,16 +281,6 @@ namespace pwiz.Skyline.ToolsUI
             return DialogWatcher.ModalNestingCount;
         }
 
-        public FormInfo[] GetOpenForms()
-        {
-            return JsonUiService.GetOpenForms(RequestCancellation);
-        }
-
-        public ControlInfo[] GetControls(string formId)
-        {
-            return ResolveForm(formId).GetControls();
-        }
-
         /// <summary>
         /// The most general way to interact with a control, menu item, or list item (see
         /// <see cref="IJsonToolService"/>): resolve the element the <paramref name="path"/> refers to, then perform
@@ -342,88 +301,6 @@ namespace pwiz.Skyline.ToolsUI
             // SupportedActions / GetChildren(), whose child paths are parented onto the resolved element (its Path was
             // recorded in ResolvePath) so the caller can use them directly.
             return ResolveForm(path.GetRoot().Text).PerformAction(path, uiAction, value);
-        }
-
-        public ActionResult ClickMainMenuItem(string menuPath)
-        {
-            return InvokeOnMainWindow(mainWindow => mainWindow.MainMenuStrip.ClickMenuItemNow(menuPath));
-        }
-
-        public ActionResult ClickFormButton(string formId, string button)
-        {
-            return ResolveForm(formId).ClickButton(button);
-        }
-
-        public ActionResult ClickControlMenuItem(string formId, string control, string menuPath)
-        {
-            return InvokeOnForm<StandaloneForm>(formId, form =>
-            {
-                // Which menu is meant follows from what "control" names, and MainToolStrip is exactly that dispatch:
-                // the form itself gives its menu bar (else its first toolbar, else its right-click menu), a toolstrip
-                // gives itself, and any other control gives its right-click menu -- the only menu it has. Look the
-                // control up by GetChildren, not Click: what OWNS a menu (a grid, a tree, a graph) need not itself
-                // be clickable.
-                var element = string.IsNullOrEmpty(control)
-                    ? form
-                    : form.FindElement(control, UiActions.GetChildren);
-                var menuStrip = element.MainToolStrip;
-                if (menuStrip == null)
-                {
-                    throw new ArgumentException(LlmInstruction.Format(
-                        @"'{0}' has no menu to click an item on.", element.Label ?? element.ElementType.Name));
-                }
-                menuStrip.ClickMenuItemNow(menuPath);
-            });
-        }
-
-        public ActionResult SetFormValue(string formId, string controlId, string value)
-        {
-            return ResolveForm(formId).SetValue(controlId, value);
-        }
-
-        public string GetFormValue(string formId, string controlId)
-        {
-            return ResolveForm(formId).GetFormValue(controlId);
-        }
-
-        public string[] GetOptions(string formId, string controlId)
-        {
-            return ResolveForm(formId).GetOptions(controlId);
-        }
-
-        public ActionResult SetGridText(string formId, string controlId, string text)
-        {
-            // Inside InvokeOnForm this already runs ON the grid's UI thread, so it goes straight to InvokeNow --
-            // which gates the grid on the way through.
-            return InvokeOnForm<StandaloneForm>(formId, form =>
-                UiActions.SetGridText.InvokeNow(form.FindGrid(controlId), text ?? string.Empty));
-        }
-
-        public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row)
-        {
-            return InvokeOnForm<StandaloneForm>(formId, form =>
-                UiActions.SetCurrentCellAddress.InvokeNow(form.FindGrid(controlId), new[] { column, row }));
-        }
-
-        public string GetGridText(string formId, string gridId)
-        {
-            return CallOnForm(formId, (StandaloneForm form) => form.FindGrid(gridId).GetGridText());
-        }
-
-
-        public ActionResult DismissWithAcceptButton(string formId)
-        {
-            return ResolveForm(formId).DismissWithAcceptButton();
-        }
-
-        public ActionResult DismissWithButton(string formId, string button)
-        {
-            return ResolveForm(formId).DismissWithButton(button);
-        }
-
-        public ActionResult DismissWithCancelButton(string formId)
-        {
-            return ResolveForm(formId).DismissWithCancelButton();
         }
 
         public WindowSize ResizeWindow(string formId, int width, int height)

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- TestPortable - functional tests that run against every Skyline user interface. A test talks to
+       Skyline through ISkylineApp alone, so it cannot reach into one user interface. The environment
+       variable SKYLINE_TEST_UI picks the one a run tests: winforms (the default), avalonia or
+       avalonia-headless (see AbstractSkylineAppTest).
+       Each user interface's host is beside the tests, not referenced by them: TestUtil, with the
+       WinForms host, only where WinForms runs, and under an alias, so the tests cannot use it. -->
+  <PropertyGroup>
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>pwiz.SkylineTestPortable</RootNamespace>
+    <AssemblyName>TestPortable</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Only what is referenced here is visible to the tests: not Skyline.dll through TestUtil -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <NoWarn>$(NoWarn);NU1605;NU1701;NU1903;SYSLIB0011</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.2.0" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.2.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\Common\Common.csproj" />
+    <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
+    <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
+    <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
+    <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />
+    <ProjectReference Include="..\..\SkylineAvaloniaTestHost\SkylineAvaloniaTestHost.csproj">
+      <Aliases>avaloniahost</Aliases>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <ProjectReference Include="..\TestUtil\TestUtil.csproj">
+      <Aliases>winformshost</Aliases>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

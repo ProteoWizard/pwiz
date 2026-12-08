@@ -103,7 +103,7 @@ pwiz_tools\Skyline\bin\x64\Debug\Test.dll
 pwiz_tools\Skyline\bin\x64\Debug\Test*.dll]]></param>
           <param name="vstest_platform" value="x64" />
           <param name="vstest_runner_path" value="%teamcity.dotnet.vstest.16.0%" />
-          <param name="vstest_runsettings" value="pwiz_tools/Skyline/TestSettings_x64.runsettings" />
+          <param name="vstest_runsettings" value="pwiz_tools/Skyline/TestSettings_WinForms.runsettings" />
         </parameters>
       </runner>
       <runner id="dotcover" name="" type="dotcover">

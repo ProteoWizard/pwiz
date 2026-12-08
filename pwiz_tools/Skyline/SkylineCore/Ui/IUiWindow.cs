@@ -1,0 +1,78 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using SkylineTool;
+
+namespace pwiz.Skyline.Ui
+{
+    /// <summary>
+    /// A window or docked panel of a running Skyline, whichever user interface shows it, and what a user can
+    /// do to it. A control is named by the text the user sees on it or beside it. An action that can leave a
+    /// window open in the way, such as a click that shows a dialog, says so in the <see cref="ActionResult"/>
+    /// it returns. Every member may be called from any thread.
+    /// </summary>
+    public interface IUiWindow
+    {
+        /// <summary>The id the JSON tool service knows the window by: its type, a colon and its title.</summary>
+        string FormId { get; }
+
+        /// <summary>What the JSON tool service tells of the window.</summary>
+        FormInfo GetFormInfo();
+
+        /// <summary>The controls the user can see and act on.</summary>
+        ControlInfo[] GetControls();
+
+        /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
+        ActionResult ClickButton(string button);
+
+        /// <summary>Sets the value of a control, as a user would type or choose it.</summary>
+        ActionResult SetValue(string controlId, string value);
+
+        /// <summary>The value of a control, as text.</summary>
+        string GetValue(string controlId);
+
+        /// <summary>The choices a control offers.</summary>
+        string[] GetOptions(string controlId);
+
+        /// <summary>
+        /// Clicks an item of a control's menu: the window's own menu for an empty <paramref name="control"/>,
+        /// else the drop-down or right-click menu of the control named.
+        /// </summary>
+        ActionResult ClickMenuItem(string control, string menuPath);
+
+        /// <summary>The text of a grid, tab separated, the header row first.</summary>
+        string GetGridText(string gridId);
+
+        /// <summary>Makes a cell of a grid its current cell, where a paste starts.</summary>
+        ActionResult SetCurrentCellAddress(string gridId, int column, int row);
+
+        /// <summary>Pastes tab separated text into a grid at its current cell.</summary>
+        ActionResult SetGridText(string gridId, string text);
+
+        /// <summary>Closes a dialog with the button showing this text.</summary>
+        ActionResult DismissWithButton(string button);
+
+        /// <summary>Closes a dialog as its OK button does.</summary>
+        ActionResult DismissWithAcceptButton();
+
+        /// <summary>Closes a dialog as its Cancel button does.</summary>
+        ActionResult DismissWithCancelButton();
+    }
+}

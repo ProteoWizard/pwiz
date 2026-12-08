@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The tests that run against every Skyline user interface (AbstractSkylineAppTest, in TestPortable)
+     run against the WinForms Skyline. TestSettings_Avalonia.runsettings and
+     TestSettings_AvaloniaHeadless.runsettings run them against the Avalonia Skyline instead. -->
 <RunSettings>
   <RunConfiguration>
     <!-- Path relative to solution directory -->
     <ResultsDirectory>.\TestResults</ResultsDirectory>
-  
-    <!-- [x86] | x64 -->
-    <TargetPlatform>x86</TargetPlatform>  
-  
-    <!-- Framework35 | [Framework40] | Framework45 
-    <TargetFrameworkVersion>Framework45</TargetFrameworkVersion> -->
 
+    <TargetPlatform>x64</TargetPlatform>
+
+    <EnvironmentVariables>
+      <!-- winforms (the default) | avalonia | avalonia-headless -->
+      <SKYLINE_TEST_UI>winforms</SKYLINE_TEST_UI>
+    </EnvironmentVariables>
   </RunConfiguration>
 
   <TestRunParameters>
@@ -18,7 +21,7 @@
 
   <MSTest>
     <MapInconclusiveToFailed>True</MapInconclusiveToFailed>
-    <CaptureTraceOutput>false</CaptureTraceOutput>
+    <CaptureTraceOutput>False</CaptureTraceOutput>
     <DeleteDeploymentDirectoryAfterTestRunIsComplete>False</DeleteDeploymentDirectoryAfterTestRunIsComplete>
     <DeploymentEnabled>False</DeploymentEnabled>
   </MSTest>
