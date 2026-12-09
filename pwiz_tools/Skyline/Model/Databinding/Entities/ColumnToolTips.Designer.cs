@@ -1010,7 +1010,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate.
+        ///   Looks up a localized string similar to True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate. Check it to make the current peak in this replicate the exemplary peak and impute the peaks of the other replicates from it.
         /// </summary>
         public static string Exemplary {
             get {

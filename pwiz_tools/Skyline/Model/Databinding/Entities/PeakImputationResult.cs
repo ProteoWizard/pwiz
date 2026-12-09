@@ -18,7 +18,9 @@
  * limitations under the License.
  */
 
+using System.Threading;
 using pwiz.Common.DataBinding.Attributes;
+using pwiz.Skyline.Model.ElementLocators;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Util;
@@ -44,6 +46,16 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         protected override SkylineDataSchema GetDataSchema()
         {
             return PeptideResult.DataSchema;
+        }
+
+        public override ElementRef GetElementRef()
+        {
+            return PeptideResult.GetElementRef();
+        }
+
+        public Peptide Peptide
+        {
+            get { return PeptideResult.Peptide; }
         }
 
         public Replicate Replicate
@@ -72,11 +84,32 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         }
 
         /// <summary>
-        /// True if the exemplary peak came from this data file.
+        /// True if the exemplary peak came from this data file. Setting it to true makes the current
+        /// peak in this data file the exemplary peak, and imputes the peaks of every other data file
+        /// from it. Setting it to false does nothing: choosing a different exemplary peak is how to
+        /// stop this one from being exemplary.
         /// </summary>
         public bool Exemplary
         {
             get { return _replicatePeak.IsExemplary; }
+            set
+            {
+                if (!value || Exemplary)
+                {
+                    return;
+                }
+
+                var peptidePath = PeptideResult.Peptide.IdentityPath;
+                ModifyDocument(EditColumnDescription(nameof(Exemplary), value), document =>
+                {
+                    var editor = new PeakImputationEditor(document);
+                    if (!editor.ImputeFromFile(peptidePath, _replicatePeak.ReplicateIndex, _replicatePeak.FilePath))
+                    {
+                        return document;
+                    }
+                    return editor.GetModifiedDocument(CancellationToken.None);
+                });
+            }
         }
 
         [ChildDisplayName("Picked{0}")]

@@ -19,6 +19,7 @@
  */
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataBinding;
 using pwiz.CommonMsData;
@@ -82,18 +83,25 @@ namespace pwiz.SkylineTestFunctional
                 peptideSettingsUi.OkDialog();
             });
             AssertOriginalPeaks(SkylineWindow.Document.MoleculeTransitionGroups.First(), true, true, false);
-            TestPeakImputationForm();
-            TestPeakImputationReplicatesForm();
+            RunUI(SkylineWindow.ShowPeakImputationForm);
+            var form = WaitForOpenForm<PeakImputationForm>();
+            VerifyMoleculeRows(form);
+            VerifyReplicateRows(form);
+            VerifySettingsInForm(form);
+            OkDialog(form, form.Close);
         }
 
         /// <summary>
-        /// Uses the buttons on the Peak Imputation form to switch a molecule between its picked peaks
-        /// and automatic imputation.
+        /// Uses the buttons on the Peak Imputation form, showing one row per molecule in the whole document,
+        /// to switch a molecule between its picked peaks and automatic imputation.
         /// </summary>
-        private void TestPeakImputationForm()
+        private void VerifyMoleculeRows(PeakImputationForm form)
         {
-            RunUI(SkylineWindow.ShowPeakImputationForm);
-            var form = WaitForOpenForm<PeakImputationForm>();
+            RunUI(() =>
+            {
+                form.DocumentWide = true;
+                form.ShowReplicates = false;
+            });
             var rows = GetRows<MoleculePeakImputation>(form);
             var document = SkylineWindow.Document;
             Assert.AreEqual(document.Molecules.Count(molecule => molecule.HasResults), rows.Count);
@@ -102,6 +110,10 @@ namespace pwiz.SkylineTestFunctional
             {
                 Assert.AreEqual(fileCount, row.PickedPeakCount + row.ImputedPeakCount + row.UserSetPeakCount + row.MissingPeakCount);
             }
+            var peakCounts = CallUI(() => form.PeakCounts);
+            Assert.AreEqual(rows.Sum(row => row.PickedPeakCount), peakCounts[0]);
+            Assert.AreEqual(rows.Sum(row => row.ImputedPeakCount), peakCounts[1]);
+            Assert.AreEqual(rows.Sum(row => row.UnacceptablePickedPeakCount), peakCounts[4]);
 
             // A maximum retention time shift imputes some of the peaks
             int rowIndex = rows.FindIndex(row => row.ImputedPeakCount > 0);
@@ -130,14 +142,14 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(0, GetRow(form, peptidePath).ImputedPeakCount);
             RunUI(SkylineWindow.Redo);
             Assert.AreEqual(imputedCount, GetRow(form, peptidePath).ImputedPeakCount);
-            OkDialog(form, form.Close);
         }
 
         /// <summary>
-        /// Uses the Peak Imputation Replicates form, and Edit > Integration > Impute Peak to All, to impute the
+        /// Uses the Peak Imputation form, showing one row per replicate of the molecule selected in the
+        /// Targets tree, the Exemplary column, and Edit > Integration > Impute Peak to All, to impute the
         /// peaks of a molecule from a replicate chosen by the user.
         /// </summary>
-        private void TestPeakImputationReplicatesForm()
+        private void VerifyReplicateRows(PeakImputationForm form)
         {
             var document = SkylineWindow.Document;
             var peptidePath = document.GetPathTo((int)SrmDocument.Level.Molecules,
@@ -145,9 +157,9 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 SkylineWindow.SelectedPath = peptidePath;
-                SkylineWindow.ShowPeakImputationReplicatesForm();
+                form.DocumentWide = false;
+                form.ShowReplicates = true;
             });
-            var form = WaitForOpenForm<PeakImputationReplicatesForm>();
             var rows = GetRows<PeakImputationResult>(form);
             int fileCount = document.MeasuredResults.Chromatograms.Sum(chromSet => chromSet.MSDataFileInfos.Count);
             Assert.AreEqual(fileCount, rows.Count);
@@ -173,7 +185,34 @@ namespace pwiz.SkylineTestFunctional
             rows = GetRows<PeakImputationResult>(form);
             Assert.IsFalse(rows.Any(row => row.GetReplicatePeakImputation().Status == PeakImputationStatus.user_set));
 
+            // Checking Exemplary in the grid does the same thing as Impute From This Replicate
+            sourceIndex = rows.FindIndex(row => !row.Exemplary && row.CurrentPeak != null);
+            Assert.IsTrue(sourceIndex >= 0);
+            var exemplarySource = rows[sourceIndex].GetReplicatePeakImputation();
+            document = SkylineWindow.Document;
+            RunUI(() =>
+            {
+                var colExemplary = form.DataboundGridControl.FindColumn(
+                    PropertyPath.Root.Property(nameof(PeakImputationResult.Exemplary)));
+                Assert.IsNotNull(colExemplary);
+                form.DataGridView.CurrentCell = form.DataGridView.Rows[sourceIndex].Cells[colExemplary.Index];
+                var checkBoxCell = form.DataGridView.CurrentCell as DataGridViewCheckBoxCell;
+                Assert.IsNotNull(checkBoxCell);
+                form.DataGridView.BeginEdit(false);
+                checkBoxCell.Value = true;
+                Assert.IsTrue(form.DataGridView.EndEdit());
+            });
+            WaitForCondition(() => !ReferenceEquals(document, SkylineWindow.Document));
+            VerifyImputedFromFile(SkylineWindow.Document, peptidePath, exemplarySource);
+            rows = GetRows<PeakImputationResult>(form);
+            Assert.IsTrue(rows[sourceIndex].Exemplary);
+
             // Edit > Integration > Impute Peak to All does the same thing from the selected replicate
+            document = SkylineWindow.Document;
+            RunUI(() => form.DataGridView.SelectAll());
+            RunUI(() => form.UseAutomaticButton.PerformClick());
+            WaitForCondition(() => !ReferenceEquals(document, SkylineWindow.Document));
+            rows = GetRows<PeakImputationResult>(form);
             document = SkylineWindow.Document;
             var sourceFile = rows[sourceIndex].GetReplicatePeakImputation();
             RunUI(() => SkylineWindow.SelectedResultsIndex = sourceFile.ReplicateIndex);
@@ -181,7 +220,27 @@ namespace pwiz.SkylineTestFunctional
             RunUI(SkylineWindow.EditMenu.ImputePeakBoundaries);
             WaitForCondition(() => !ReferenceEquals(document, SkylineWindow.Document));
             VerifyImputedFromFile(SkylineWindow.Document, peptidePath, sourceFile);
-            OkDialog(form, form.Close);
+        }
+
+        /// <summary>
+        /// Changes the peak imputation settings from the Peak Imputation form, which imputes the
+        /// document again just as changing them in Peptide Settings does.
+        /// </summary>
+        private void VerifySettingsInForm(PeakImputationForm form)
+        {
+            RunUI(() => form.ShowReplicates = false);
+            GetRows<MoleculePeakImputation>(form);
+            Assert.AreEqual(0.1, CallUI(() => form.MaxRtShift));
+            RunUI(() => form.MaxRtShift = null);
+            Assert.IsNull(SkylineWindow.Document.Settings.PeptideSettings.Imputation.MaxRtShift);
+            var rows = GetRows<MoleculePeakImputation>(form);
+            Assert.IsTrue(rows.All(row => row.UnacceptablePickedPeakCount == 0));
+
+            RunUI(() => form.MaxRtShift = 0.1);
+            Assert.AreEqual(0.1, SkylineWindow.Document.Settings.PeptideSettings.Imputation.MaxRtShift);
+            rows = GetRows<MoleculePeakImputation>(form);
+            Assert.IsTrue(rows.Any(row => row.UnacceptablePickedPeakCount > 0));
+            Assert.AreEqual(AlignmentTargetSpec.None, CallUI(() => form.AlignmentTarget));
         }
 
         /// <summary>

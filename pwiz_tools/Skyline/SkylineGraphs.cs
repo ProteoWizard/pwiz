@@ -84,7 +84,6 @@ namespace pwiz.Skyline
         private AuditLogForm _auditLogForm;
         private CandidatePeakForm _candidatePeakForm;
         private PeakImputationForm _peakImputationForm;
-        private PeakImputationReplicatesForm _peakImputationReplicatesForm;
         public static int MAX_GRAPH_CHROM => Settings.Default.MaxChromatogramGraphs; // Never show more than this many chromatograms, lest we hit the Windows handle limit
         private readonly List<GraphChromatogram> _listGraphChrom = new List<GraphChromatogram>(); // List order is MRU, with oldest in position 0
         private bool _inGraphUpdate;
@@ -485,7 +484,7 @@ namespace pwiz.Skyline
                 UpdateUIGraphDetection(false);
                 ShowResultsGrid(false);
                 DestroyCandidatePeakForm();
-                DestroyPeakImputationForms();
+                DestroyPeakImputationForm();
                 DestroyGraphFullScan();
             }
             FoldChangeForm.CloseInapplicableForms(this);
@@ -551,7 +550,7 @@ namespace pwiz.Skyline
             DestroyAuditLogForm();
             DestroyCalibrationForm();
             DestroyCandidatePeakForm();
-            DestroyPeakImputationForms();
+            DestroyPeakImputationForm();
 
             DestroyImmediateWindow();
             HideFindResults(true);
@@ -789,10 +788,6 @@ namespace pwiz.Skyline
             if (Equals(persistentString, typeof(PeakImputationForm).ToString()))
             {
                 return _peakImputationForm ?? CreatePeakImputationForm();
-            }
-            if (Equals(persistentString, typeof(PeakImputationReplicatesForm).ToString()))
-            {
-                return _peakImputationReplicatesForm ?? CreatePeakImputationReplicatesForm();
             }
             if (Equals(persistentString, typeof (DocumentGridForm).ToString()))
             {
@@ -4322,19 +4317,6 @@ namespace pwiz.Skyline
             return _peakImputationForm;
         }
 
-        public void ShowPeakImputationReplicatesForm()
-        {
-            ShowDockableForm(_peakImputationReplicatesForm ?? CreatePeakImputationReplicatesForm());
-        }
-
-        public PeakImputationReplicatesForm CreatePeakImputationReplicatesForm()
-        {
-            Assume.IsNull(_peakImputationReplicatesForm);
-            _peakImputationReplicatesForm = new PeakImputationReplicatesForm(this);
-            _peakImputationReplicatesForm.FormClosed += (sender, args) => _peakImputationReplicatesForm = null;
-            return _peakImputationReplicatesForm;
-        }
-
         private void ShowDockableForm(DockableFormEx form)
         {
             if (form.Visible && !Program.SkylineOffscreen)
@@ -4347,12 +4329,10 @@ namespace pwiz.Skyline
             }
         }
 
-        private void DestroyPeakImputationForms()
+        private void DestroyPeakImputationForm()
         {
             _peakImputationForm?.Close();
             _peakImputationForm = null;
-            _peakImputationReplicatesForm?.Close();
-            _peakImputationReplicatesForm = null;
         }
         #endregion
     }

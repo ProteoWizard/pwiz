@@ -271,6 +271,132 @@ namespace pwiz.Skyline.Controls.Databinding {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Automatic Imputation.
+        /// </summary>
+        public static string PeakImputationForm_Automatic_Imputation {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Automatic_Imputation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use the picked peak where it is close to the imputed peak and the imputed peak elsewhere, as when results are imported. Undoes peaks set by the user..
+        /// </summary>
+        public static string PeakImputationForm_Automatic_Imputation_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Automatic_Imputation_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Change peak imputation settings.
+        /// </summary>
+        public static string PeakImputationForm_Change_peak_imputation_settings {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Change_peak_imputation_settings", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked: {0}   Imputed: {1}   User set: {2}   Missing: {3}   Outside tolerances: {4}.
+        /// </summary>
+        public static string PeakImputationForm_Counts {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Counts", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Document.
+        /// </summary>
+        public static string PeakImputationForm_Document {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Document", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Impute From This Replicate.
+        /// </summary>
+        public static string PeakImputationForm_Impute_From_This_Replicate {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Impute_From_This_Replicate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Use the peak in the current row as the exemplary peak, and set the peaks in all other replicates to its boundaries aligned to each replicate..
+        /// </summary>
+        public static string PeakImputationForm_Impute_From_This_Replicate_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Impute_From_This_Replicate_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Impute missing peaks.
+        /// </summary>
+        public static string PeakImputationForm_Impute_missing_peaks {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Impute_missing_peaks", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to If checked, replicates without a peak get the imputed peak..
+        /// </summary>
+        public static string PeakImputationForm_Impute_missing_peaks_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Impute_missing_peaks_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Max peak width variation (%):.
+        /// </summary>
+        public static string PeakImputationForm_Max_peak_width_variation {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Max_peak_width_variation", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked peaks whose width differs from the imputed peak by more than this percentage are replaced with the imputed peak..
+        /// </summary>
+        public static string PeakImputationForm_Max_peak_width_variation_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Max_peak_width_variation_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Max RT shift (minutes):.
+        /// </summary>
+        public static string PeakImputationForm_Max_RT_shift {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Max_RT_shift", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Picked peaks whose center is farther than this from the center of the imputed peak are replaced with the imputed peak..
+        /// </summary>
+        public static string PeakImputationForm_Max_RT_shift_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Max_RT_shift_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Molecules.
+        /// </summary>
+        public static string PeakImputationForm_Molecules {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Molecules", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Peak Imputation.
         /// </summary>
         public static string PeakImputationForm_Peak_Imputation {
@@ -280,83 +406,92 @@ namespace pwiz.Skyline.Controls.Databinding {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Automatic Imputation.
+        ///   Looks up a localized string similar to Replicates.
         /// </summary>
-        public static string PeakImputationFormBase_Automatic_Imputation {
+        public static string PeakImputationForm_Replicates {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Automatic_Imputation", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Replicates", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Use the picked peak where it is close to the imputed peak and the imputed peak elsewhere, as when results are imported. Undoes peaks set by the user..
+        ///   Looks up a localized string similar to Run-to-run alignment:.
         /// </summary>
-        public static string PeakImputationFormBase_Automatic_Imputation_ToolTip {
+        public static string PeakImputationForm_Run_to_run_alignment {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Automatic_Imputation_ToolTip", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Run_to_run_alignment", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to How retention times are matched between replicates when the exemplary peak is copied to them. With None, the boundaries are copied to the same times in every replicate..
+        /// </summary>
+        public static string PeakImputationForm_Run_to_run_alignment_ToolTip {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Run_to_run_alignment_ToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Scope:.
+        /// </summary>
+        public static string PeakImputationForm_Scope {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Scope", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selection.
+        /// </summary>
+        public static string PeakImputationForm_Selection {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Selection", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Show:.
+        /// </summary>
+        public static string PeakImputationForm_Show {
+            get {
+                return ResourceManager.GetString("PeakImputationForm_Show", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Use Imputed Peaks.
         /// </summary>
-        public static string PeakImputationFormBase_Use_Imputed_Peaks {
+        public static string PeakImputationForm_Use_Imputed_Peaks {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Use_Imputed_Peaks", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Use_Imputed_Peaks", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Use the imputed peaks, even where the picked peak is close to them..
         /// </summary>
-        public static string PeakImputationFormBase_Use_Imputed_Peaks_ToolTip {
+        public static string PeakImputationForm_Use_Imputed_Peaks_ToolTip {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Use_Imputed_Peaks_ToolTip", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Use_Imputed_Peaks_ToolTip", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Use Picked Peaks.
         /// </summary>
-        public static string PeakImputationFormBase_Use_Picked_Peaks {
+        public static string PeakImputationForm_Use_Picked_Peaks {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Use_Picked_Peaks", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Use_Picked_Peaks", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Use the peaks chosen by peak picking, even where they are far from the imputed peak..
         /// </summary>
-        public static string PeakImputationFormBase_Use_Picked_Peaks_ToolTip {
+        public static string PeakImputationForm_Use_Picked_Peaks_ToolTip {
             get {
-                return ResourceManager.GetString("PeakImputationFormBase_Use_Picked_Peaks_ToolTip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Impute From This Replicate.
-        /// </summary>
-        public static string PeakImputationReplicatesForm_Impute_From_This_Replicate {
-            get {
-                return ResourceManager.GetString("PeakImputationReplicatesForm_Impute_From_This_Replicate", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Use the peak in the current row as the exemplary peak, and set the peaks in all other replicates to its boundaries aligned to each replicate..
-        /// </summary>
-        public static string PeakImputationReplicatesForm_Impute_From_This_Replicate_ToolTip {
-            get {
-                return ResourceManager.GetString("PeakImputationReplicatesForm_Impute_From_This_Replicate_ToolTip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Peak Imputation Replicates.
-        /// </summary>
-        public static string PeakImputationReplicatesForm_Peak_Imputation_Replicates {
-            get {
-                return ResourceManager.GetString("PeakImputationReplicatesForm_Peak_Imputation_Replicates", resourceCulture);
+                return ResourceManager.GetString("PeakImputationForm_Use_Picked_Peaks_ToolTip", resourceCulture);
             }
         }
         

@@ -58,7 +58,6 @@ namespace pwiz.Skyline.Menus
             this.resultsGridMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.candidatePeaksToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.peakImputationMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.peakImputationReplicatesMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.listsMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.defineNewListMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.spectrumGridMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -325,7 +324,6 @@ namespace pwiz.Skyline.Menus
             this.resultsGridMenuItem,
             this.candidatePeaksToolStripMenuItem,
             this.peakImputationMenuItem,
-            this.peakImputationReplicatesMenuItem,
             this.listsMenuItem,
             this.spectrumGridMenuItem});
             this.liveReportsMenuItem.Name = "liveReportsMenuItem";
@@ -383,12 +381,6 @@ namespace pwiz.Skyline.Menus
             resources.ApplyResources(this.peakImputationMenuItem, "peakImputationMenuItem");
             this.peakImputationMenuItem.Name = "peakImputationMenuItem";
             this.peakImputationMenuItem.Click += new System.EventHandler(this.peakImputationMenuItem_Click);
-            // 
-            // peakImputationReplicatesMenuItem
-            // 
-            resources.ApplyResources(this.peakImputationReplicatesMenuItem, "peakImputationReplicatesMenuItem");
-            this.peakImputationReplicatesMenuItem.Name = "peakImputationReplicatesMenuItem";
-            this.peakImputationReplicatesMenuItem.Click += new System.EventHandler(this.peakImputationReplicatesMenuItem_Click);
             // 
             // listsMenuItem
             // 
@@ -1067,7 +1059,6 @@ namespace pwiz.Skyline.Menus
         private System.Windows.Forms.ToolStripMenuItem statusToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem candidatePeaksToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem peakImputationMenuItem;
-        private System.Windows.Forms.ToolStripMenuItem peakImputationReplicatesMenuItem;
         private System.Windows.Forms.ToolStripMenuItem viewTargetsMenuItem;
         private System.Windows.Forms.ToolStripMenuItem spectrumGridMenuItem;
         private System.Windows.Forms.ToolStripMenuItem librariesMenuItem;

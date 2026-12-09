@@ -203,34 +203,79 @@
   <data name="PeakImputationActions_ImputeFromFile_Impute_peak_boundaries" xml:space="preserve">
     <value>Impute peak boundaries</value>
   </data>
-  <data name="PeakImputationFormBase_Use_Picked_Peaks" xml:space="preserve">
-    <value>Use Picked Peaks</value>
-  </data>
-  <data name="PeakImputationFormBase_Use_Picked_Peaks_ToolTip" xml:space="preserve">
-    <value>Use the peaks chosen by peak picking, even where they are far from the imputed peak.</value>
-  </data>
-  <data name="PeakImputationFormBase_Use_Imputed_Peaks" xml:space="preserve">
-    <value>Use Imputed Peaks</value>
-  </data>
-  <data name="PeakImputationFormBase_Use_Imputed_Peaks_ToolTip" xml:space="preserve">
-    <value>Use the imputed peaks, even where the picked peak is close to them.</value>
-  </data>
-  <data name="PeakImputationFormBase_Automatic_Imputation" xml:space="preserve">
+  <data name="PeakImputationForm_Automatic_Imputation" xml:space="preserve">
     <value>Automatic Imputation</value>
   </data>
-  <data name="PeakImputationFormBase_Automatic_Imputation_ToolTip" xml:space="preserve">
+  <data name="PeakImputationForm_Automatic_Imputation_ToolTip" xml:space="preserve">
     <value>Use the picked peak where it is close to the imputed peak and the imputed peak elsewhere, as when results are imported. Undoes peaks set by the user.</value>
+  </data>
+  <data name="PeakImputationForm_Change_peak_imputation_settings" xml:space="preserve">
+    <value>Change peak imputation settings</value>
+  </data>
+  <data name="PeakImputationForm_Counts" xml:space="preserve">
+    <value>Picked: {0}   Imputed: {1}   User set: {2}   Missing: {3}   Outside tolerances: {4}</value>
+  </data>
+  <data name="PeakImputationForm_Document" xml:space="preserve">
+    <value>Document</value>
+  </data>
+  <data name="PeakImputationForm_Impute_From_This_Replicate" xml:space="preserve">
+    <value>Impute From This Replicate</value>
+  </data>
+  <data name="PeakImputationForm_Impute_From_This_Replicate_ToolTip" xml:space="preserve">
+    <value>Use the peak in the current row as the exemplary peak, and set the peaks in all other replicates to its boundaries aligned to each replicate.</value>
+  </data>
+  <data name="PeakImputationForm_Impute_missing_peaks" xml:space="preserve">
+    <value>Impute missing peaks</value>
+  </data>
+  <data name="PeakImputationForm_Impute_missing_peaks_ToolTip" xml:space="preserve">
+    <value>If checked, replicates without a peak get the imputed peak.</value>
+  </data>
+  <data name="PeakImputationForm_Max_peak_width_variation" xml:space="preserve">
+    <value>Max peak width variation (%):</value>
+  </data>
+  <data name="PeakImputationForm_Max_peak_width_variation_ToolTip" xml:space="preserve">
+    <value>Picked peaks whose width differs from the imputed peak by more than this percentage are replaced with the imputed peak.</value>
+  </data>
+  <data name="PeakImputationForm_Max_RT_shift" xml:space="preserve">
+    <value>Max RT shift (minutes):</value>
+  </data>
+  <data name="PeakImputationForm_Max_RT_shift_ToolTip" xml:space="preserve">
+    <value>Picked peaks whose center is farther than this from the center of the imputed peak are replaced with the imputed peak.</value>
+  </data>
+  <data name="PeakImputationForm_Molecules" xml:space="preserve">
+    <value>Molecules</value>
   </data>
   <data name="PeakImputationForm_Peak_Imputation" xml:space="preserve">
     <value>Peak Imputation</value>
   </data>
-  <data name="PeakImputationReplicatesForm_Peak_Imputation_Replicates" xml:space="preserve">
-    <value>Peak Imputation Replicates</value>
+  <data name="PeakImputationForm_Replicates" xml:space="preserve">
+    <value>Replicates</value>
   </data>
-  <data name="PeakImputationReplicatesForm_Impute_From_This_Replicate" xml:space="preserve">
-    <value>Impute From This Replicate</value>
+  <data name="PeakImputationForm_Run_to_run_alignment" xml:space="preserve">
+    <value>Run-to-run alignment:</value>
   </data>
-  <data name="PeakImputationReplicatesForm_Impute_From_This_Replicate_ToolTip" xml:space="preserve">
-    <value>Use the peak in the current row as the exemplary peak, and set the peaks in all other replicates to its boundaries aligned to each replicate.</value>
+  <data name="PeakImputationForm_Run_to_run_alignment_ToolTip" xml:space="preserve">
+    <value>How retention times are matched between replicates when the exemplary peak is copied to them. With None, the boundaries are copied to the same times in every replicate.</value>
+  </data>
+  <data name="PeakImputationForm_Scope" xml:space="preserve">
+    <value>Scope:</value>
+  </data>
+  <data name="PeakImputationForm_Selection" xml:space="preserve">
+    <value>Selection</value>
+  </data>
+  <data name="PeakImputationForm_Show" xml:space="preserve">
+    <value>Show:</value>
+  </data>
+  <data name="PeakImputationForm_Use_Imputed_Peaks" xml:space="preserve">
+    <value>Use Imputed Peaks</value>
+  </data>
+  <data name="PeakImputationForm_Use_Imputed_Peaks_ToolTip" xml:space="preserve">
+    <value>Use the imputed peaks, even where the picked peak is close to them.</value>
+  </data>
+  <data name="PeakImputationForm_Use_Picked_Peaks" xml:space="preserve">
+    <value>Use Picked Peaks</value>
+  </data>
+  <data name="PeakImputationForm_Use_Picked_Peaks_ToolTip" xml:space="preserve">
+    <value>Use the peaks chosen by peak picking, even where they are far from the imputed peak.</value>
   </data>
 </root>
