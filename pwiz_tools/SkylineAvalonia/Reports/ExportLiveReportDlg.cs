@@ -113,7 +113,7 @@ internal sealed class ExportLiveReportDlg : Window
             var groupNode = new TextTreeNode(group.Label, group);
             foreach (var viewSpec in _viewContext.GetViewSpecList(group.Id).ViewSpecs)
             {
-                if (_viewContext.TryGetRowSource(viewSpec, out _, out _))
+                if (_viewContext.TryGetRowSource(viewSpec, out _, out _) && _viewContext.IsUiModeSupported(viewSpec))
                     _ = new TextTreeNode(viewSpec.Name, group.Id.ViewName(viewSpec.Name), groupNode);
             }
             groups.Add(groupNode);

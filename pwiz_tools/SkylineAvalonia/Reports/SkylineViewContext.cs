@@ -56,6 +56,21 @@ internal sealed class SkylineViewContext
     /// <summary>The groups the user's reports are saved in, as SkylineViewContext.ViewGroups.</summary>
     public static IReadOnlyList<ViewGroup> ViewGroups { get; } = new[] { PersistedViews.MainGroup, PersistedViews.ExternalToolsGroup };
 
+    /// <summary>
+    /// As SkylineViewContext.IsUiModeSupported: false for a report made for small molecules when the document
+    /// is proteomic, or for peptides when it is of small molecules, which Skyline hides or greys out.
+    /// </summary>
+    public bool IsUiModeSupported(ViewSpec viewSpec)
+    {
+        var reportUiMode = DataSchema.NormalizeUiMode(viewSpec.UiMode);
+        return DataSchema.DefaultUiMode switch
+        {
+            UiModes.PROTEOMIC => reportUiMode != UiModes.SMALL_MOLECULES,
+            UiModes.SMALL_MOLECULES => reportUiMode != UiModes.PROTEOMIC,
+            _ => true,
+        };
+    }
+
     /// <summary>The reports saved in a group, sorted by name as Skyline lists them.</summary>
     public ViewSpecList GetViewSpecList(ViewGroupId groupId)
     {

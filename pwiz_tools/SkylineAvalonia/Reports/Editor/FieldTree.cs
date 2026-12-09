@@ -397,7 +397,7 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         panel.Bind(Panel.BackgroundProperty, new ReflectionBinding(nameof(FieldNode.Background)));
         if (ShowCheckBoxes)
         {
-            var checkBox = new CheckBox { MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            var checkBox = new CheckBox { MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
             checkBox.Bind(ToggleButton.IsCheckedProperty, new ReflectionBinding(nameof(FieldNode.IsChecked)) { Mode = BindingMode.OneWay });
             checkBox.IsCheckedChanged += (_, _) =>
             {
@@ -408,7 +408,8 @@ internal sealed class FieldTree : UserControl, ITextValueControl
                     node.Refresh();
                 }
             };
-            panel.Children.Add(checkBox);
+            // Fluent's 20 pixel box scaled to the 16 pixels of a Windows tree's, for rows as tight as Skyline's
+            panel.Children.Add(new LayoutTransformControl { LayoutTransform = new ScaleTransform(0.8, 0.8), Child = checkBox });
         }
         var glyph = new TextBlock { Width = 14, Foreground = Brushes.SteelBlue, VerticalAlignment = VerticalAlignment.Center };
         glyph.Bind(TextBlock.TextProperty, new ReflectionBinding(nameof(FieldNode.Glyph)));

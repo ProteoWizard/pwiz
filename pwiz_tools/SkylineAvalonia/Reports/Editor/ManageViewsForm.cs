@@ -143,7 +143,7 @@ internal sealed class ManageViewsForm : Window
             foreach (var viewSpec in _viewContext.GetViewSpecList(group.Id).ViewSpecs)
             {
                 var item = new ListBoxItem { Content = viewSpec.Name, Tag = group.Id.ViewName(viewSpec.Name) };
-                if (!_viewContext.TryGetRowSource(viewSpec, out _, out _))
+                if (!_viewContext.TryGetRowSource(viewSpec, out _, out _) || !_viewContext.IsUiModeSupported(viewSpec))
                     item.Foreground = Brushes.Gray;
                 items.Add(item);
             }
