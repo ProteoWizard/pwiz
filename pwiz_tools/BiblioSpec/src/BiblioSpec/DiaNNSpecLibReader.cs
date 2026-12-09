@@ -1238,14 +1238,32 @@ public sealed class DiaNNSpecLibReader : BuildParser
     // --- modification parsing -----------------------------------------------------------
 
     /// <summary>
+    /// The part of a precursor id that is the modified sequence. Spectronaut wraps it in
+    /// underscores and follows it with the charge and, in newer exports, its own precursor id in
+    /// brackets - <c>_AAC[Carbamidomethyl (C)]LC[Carbamidomethyl (C)]FR_.2 [1869359426]</c>. That
+    /// trailing id is all digits, so parsing past the closing underscore would read it as a
+    /// delta mass on the last residue. DIA-NN's Precursor.Id has no underscores and is returned
+    /// whole.
+    /// </summary>
+    private static string SequenceSpan(string name)
+    {
+        if (name.Length < 2 || name[0] != '_')
+            return name;
+        int close = name.IndexOf('_', 1);
+        return close < 0 ? name : name.Substring(1, close - 1);
+    }
+
+    /// <summary>
     /// Strip modifications from a DIA-NN modified-sequence name, populating
     /// <paramref name="mods"/> with the resolved (position, deltaMass) pairs. cpp parity:
     /// DiaNNSpecLibReader.cpp:193 <c>get_aas</c>.
     /// </summary>
-    private static string ParseSequenceAndMods(string name, List<SeqMod> mods)
+    internal static string ParseSequenceAndMods(string name, List<SeqMod> mods)
     {
         const string modPrefix = "(UniMod:";
         const int modPrefixLength = 8;
+
+        name = SequenceSpan(name);
 
         var result = new StringBuilder();
         int j = 0;
