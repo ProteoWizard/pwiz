@@ -584,11 +584,15 @@ public sealed class DiaNNSpecLibReader : BuildParser
             string[] fileName = await ReadStringColumn(rgReader, runField).ConfigureAwait(false);
             string[] proteinGroup = await ReadStringColumn(rgReader, proteinGroupField).ConfigureAwait(false);
             string[] precursorId = await ReadStringColumn(rgReader, precursorIdField).ConfigureAwait(false);
-            float[] globalQValue = await ReadFloatColumn(rgReader, globalQValueField).ConfigureAwait(false);
+            // NaN, not the 0f default: a missing q-value must not read as the BEST possible
+            // score. NaN fails both the cutoff test and the best-so-far test, so the row is
+            // left unscored instead of outranking every real identification.
+            float[] globalQValue = await ReadFloatColumn(rgReader, globalQValueField, float.NaN)
+                .ConfigureAwait(false);
             float[]? globalPgQValue = globalPgQValueField is null
                 ? null
                 : await ReadFloatColumn(rgReader, globalPgQValueField, float.NaN).ConfigureAwait(false);
-            float[] qValue = await ReadFloatColumn(rgReader, qValueField).ConfigureAwait(false);
+            float[] qValue = await ReadFloatColumn(rgReader, qValueField, float.NaN).ConfigureAwait(false);
             float[] rt = await ReadFloatColumn(rgReader, rtField).ConfigureAwait(false);
             float[] rtStart = await ReadFloatColumn(rgReader, rtStartField).ConfigureAwait(false);
             float[] rtStop = await ReadFloatColumn(rgReader, rtStopField).ConfigureAwait(false);
@@ -729,11 +733,13 @@ public sealed class DiaNNSpecLibReader : BuildParser
             var parsed = new float[text.Length];
             for (int i = 0; i < text.Length; i++)
             {
-                // A cell that will not parse is missing, not zero: zero is the BEST possible
+                // TryParseNumber, not float.TryParse: Spectronaut writes these in the exporting
+                // machine's locale, so a q-value arrives as "1,05E-06" from a comma locale. A
+                // cell that still will not parse is missing, not zero: zero is the BEST possible
                 // q-value and would make a junk row outscore every real one.
-                if (!float.TryParse(text[i], NumberStyles.Float, CultureInfo.InvariantCulture,
-                                    out parsed[i]))
-                    parsed[i] = nullValue;
+                parsed[i] = DiannLibraryParquetReader.TryParseNumber(text[i], out var number)
+                    ? (float)number
+                    : nullValue;
             }
             return parsed;
         }

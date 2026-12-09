@@ -280,6 +280,23 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
+        /// Parses a number Spectronaut wrote as text. The format follows the locale of the
+        /// machine that exported, so the same column reads "1.05E-06" from one and "1,05E-06"
+        /// from another; both are accepted. A comma is taken as the decimal separator only when
+        /// the text has no point as well, so a point-separated number is never re-read.
+        /// </summary>
+        public static bool TryParseNumber(string text, out double value)
+        {
+            if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+                return true;
+            if (!string.IsNullOrEmpty(text) && text.IndexOf(',') >= 0 && text.IndexOf('.') < 0)
+                return double.TryParse(text.Replace(',', '.'), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out value);
+            value = 0;
+            return false;
+        }
+
+        /// <summary>
         /// True for a text column. Parquet.Net 6 types one as ReadOnlyMemory&lt;char&gt;, which
         /// <see cref="ReadBoxed(ParquetRowGroupReader, DataField)"/> has no type code for.
         /// </summary>
@@ -297,6 +314,24 @@ namespace pwiz.BiblioSpec.IO
             if (field.ClrType == typeof(float) && !field.IsNullable)
             {
                 RunSync(group.ReadAsync(field, values.AsMemory()));
+                return values;
+            }
+            // As ReadLongs: Spectronaut types some numeric columns as text, and which ones is not
+            // stable across its exports, so text is read as text here too rather than rejected.
+            if (IsText(field))
+            {
+                var text = ReadStrings(group, column);
+                for (int i = 0; i < rowCount; i++)
+                {
+                    if (string.IsNullOrEmpty(text[i]))
+                        values[i] = 0f;
+                    else if (TryParseNumber(text[i], out var number))
+                        values[i] = (float)number;
+                    else
+                        throw new InvalidDataException(string.Format(CultureInfo.InvariantCulture,
+                            @"Parquet column '{0}' has the value '{1}', which is not a number.",
+                            field.Name, text[i]));
+                }
                 return values;
             }
             var boxed = ReadBoxed(group, field);
