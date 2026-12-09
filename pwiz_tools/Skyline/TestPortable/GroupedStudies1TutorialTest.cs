@@ -80,6 +80,8 @@ namespace pwiz.SkylineTestPortable
         private const int SHORT_AREA_HEIGHT = 315;
         private const int CONDITION_WIDTH = 272, WIDE_CONDITION_WIDTH = 322;
         private const string ANNOTATION_LIST = "CheckedListBox";
+        // The second checked list in Document Settings, on the Group Comparisons tab
+        private const string GROUP_COMPARISON_LIST = "CheckedListBox";
         private const int PEPTIDE_AREAS_WIDTH = 491, PEPTIDE_AREAS_HEIGHT = 404;
         private const string PEPTIDE_AREAS_GRAPH = "GraphSummary:Peak Areas - Peptide Comparison";
         private const int FIND_RESULTS_WIDTH = 595, FIND_RESULTS_HEIGHT = 305;
@@ -789,6 +791,13 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(NormalizeOption.GLOBAL_STANDARDS, groupComparisonDef.NormalizationMethod);
             Assert.AreEqual(0.99, groupComparisonDef.ConfidenceLevel, 1e-9);
             Assert.IsTrue(groupComparisonDef.PerProtein);
+
+            // The document's group comparison, checked in Document Settings
+            var documentSettings = Opened(App.ClickMainMenuItem("Settings > Document Settings"), "DocumentSettingsDlg");
+            Completed(documentSettings.ClickButton("Group Comparisons"));
+            Assert.AreEqual(COMPARISON_NAME, documentSettings.GetValue(GROUP_COMPARISON_LIST));
+            TakeScreenshot(documentSettings, 92);
+            Completed(documentSettings.DismissWithCancelButton());
 
             Completed(App.ClickMainMenuItem("View > Live Reports > Group Comparisons > " + COMPARISON_NAME));
             var grid = FindWindow("FoldChangeGrid");

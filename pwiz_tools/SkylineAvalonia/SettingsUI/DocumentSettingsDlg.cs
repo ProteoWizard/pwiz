@@ -31,24 +31,25 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.MetadataExtraction;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Controls.GroupComparison;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// Chooses what of the user's annotations, lists, result file rules and reports a document has, as
-/// Skyline's DocumentSettingsDlg (Document Settings), where new ones are defined too. Each tab checks the
-/// ones the document has among all the user has. Skyline's Group Comparisons tab is not here; the
-/// document keeps its group comparisons. Closing with OK gives true, and <see cref="ChangeDocument"/>
+/// Chooses what of the user's annotations, lists, result file rules, group comparisons and reports a document
+/// has, as Skyline's DocumentSettingsDlg (Document Settings), where new ones are defined too. Each tab checks the
+/// ones the document has among all the user has. Closing with OK gives true, and <see cref="ChangeDocument"/>
 /// then makes the change; Cancel gives false.
 /// </summary>
 internal sealed class DocumentSettingsDlg : Window
 {
-    /// <summary>The tabs, in Skyline's order, Group Comparisons left out.</summary>
-    public enum TABS { annotations, metadata_rules, lists, reports }
+    /// <summary>The tabs, in Skyline's order.</summary>
+    public enum TABS { annotations, metadata_rules, lists, group_comparisons, reports }
 
     private readonly SrmDocument _document;
     private readonly DataSettings _originalSettings;
@@ -56,6 +57,7 @@ internal sealed class DocumentSettingsDlg : Window
     private readonly CheckedSettingsList<AnnotationDef> _annotations;
     private readonly CheckedSettingsList<MetadataRuleSet> _ruleSets;
     private readonly CheckedSettingsList<ListData> _lists;
+    private readonly CheckedSettingsList<GroupComparisonDef> _groupComparisons;
     private readonly CheckedListBox _reports = new();
     // The reports a document can keep: the user's, then any only the document has
     private readonly ViewSpecList _reportChoices;
@@ -84,6 +86,9 @@ internal sealed class DocumentSettingsDlg : Window
         _listDefList = new ListDefList().ChangeAddRange(Settings.Default.ListDefList.Concat(dataSettings.Lists));
         _lists = new CheckedSettingsList<ListData>(() => _listDefList, list => _listDefList = (ListDefList)list);
         _lists.LoadList(dataSettings.Lists);
+        _groupComparisons = new CheckedSettingsList<GroupComparisonDef>(() => Settings.Default.GroupComparisonDefList,
+            list => Settings.Default.GroupComparisonDefList = (GroupComparisonDefList)list);
+        _groupComparisons.LoadList(dataSettings.GroupComparisonDefs);
 
         var savedReports = SavedReports;
         var savedNames = new HashSet<string>(savedReports.ViewSpecs.Select(view => view.Name));
@@ -103,6 +108,9 @@ internal sealed class DocumentSettingsDlg : Window
             new TabItem { Header = "Lists", Content = CreateTab(
                 "Lists can contain arbitrary data to be associated with the Skyline document. You can associate list items with elements in the document by defining a lookup Annotation.",
                 _lists.ListBox, ("Add...", AddList), ("Manage Lists...", ManageLists)) },
+            new TabItem { Header = "Group Comparisons", Content = CreateTab(
+                "Group comparisons specify the settings to use when comparing results from different subsets of the replicates to each other. Annotations are used to specify which replicates belong to which subset.",
+                _groupComparisons.ListBox, ("Add...", AddGroupComparison), ("Edit List...", EditGroupComparisonList)) },
             new TabItem { Header = "Reports", Content = CreateTab(
                 "Choose which report definitions you would like saved in the Skyline document. These reports may be available in the Document Grid, Results Grid, or other windows.",
                 _reports) },
@@ -168,6 +176,7 @@ internal sealed class DocumentSettingsDlg : Window
         return dataSettings.ChangeAnnotationDefs(_annotations.Chosen)
             .ChangeViewSpecList(_reportChoices.Filter(view => checkedReports.Contains(view.Name)))
             .ChangeListDefs(_lists.Chosen)
+            .ChangeGroupComparisonDefs(_groupComparisons.Chosen)
             .ChangeExtractedMetadata(_ruleSets.Chosen);
     }
 
@@ -206,6 +215,27 @@ internal sealed class DocumentSettingsDlg : Window
             dlg.SetAnnotationDef(annotationDef);
             return dlg.ShowDialog<AnnotationDef?>(owner);
         }, Settings.Default.AnnotationDefList.CopyItem);
+    }
+
+    private void AddGroupComparison()
+    {
+        var dlg = new EditGroupComparisonDlg(_document, GroupComparisonDef.EMPTY, Settings.Default.GroupComparisonDefList);
+        ShowChildDialog(dlg, (GroupComparisonDef? groupComparisonDef) =>
+        {
+            if (groupComparisonDef == null)
+                return;
+            var chosen = _groupComparisons.Chosen.ToList();
+            chosen.Add(groupComparisonDef);
+            Settings.Default.GroupComparisonDefList = Settings.Default.GroupComparisonDefList.ChangeAdd(groupComparisonDef);
+            _groupComparisons.LoadList(chosen);
+        });
+    }
+
+    private void EditGroupComparisonList()
+    {
+        _groupComparisons.EditList(this, (owner, groupComparisonDef, existing) =>
+            new EditGroupComparisonDlg(_document, groupComparisonDef ?? GroupComparisonDef.EMPTY, existing)
+                .ShowDialog<GroupComparisonDef?>(owner), Settings.Default.GroupComparisonDefList.CopyItem);
     }
 
     private void AddList()
