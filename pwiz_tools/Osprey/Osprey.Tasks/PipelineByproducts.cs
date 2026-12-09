@@ -226,22 +226,6 @@ namespace pwiz.Osprey.Tasks
     }
 
     /// <summary>
-    /// Base_ids of the protein-compact stratum (OSPREY_PASS2_QVALUE=protein-compact):
-    /// every library precursor whose peptide maps to a protein detected in the 1st pass
-    /// by &gt;=2 DISTINCT peptides (the honest anchor -- single-hit proteins break the
-    /// independent-filtering assumption; the entrapment prototype showed &gt;=2 restores
-    /// FDP control at full gain). Built in FirstPassFDR (which has the full library + the
-    /// 1st-pass detected-peptide set) and consumed by the pass-2 stratified competition.
-    /// Bounded by the library (not the observation count) -> flat in file count. Only
-    /// published when the mode is set.
-    /// </summary>
-    internal sealed class ProteinCompactStratum
-    {
-        public HashSet<uint> BaseIds { get; }
-        public ProteinCompactStratum(HashSet<uint> baseIds) { BaseIds = baseIds; }
-    }
-
-    /// <summary>
     /// The pipeline's working per-file FDR entry buffer. UNLIKE every other
     /// byproduct here, this is a deliberately MUTABLE shared buffer: the same
     /// inner <see cref="Value"/> list reference is created once by PerFileScoring,
@@ -471,9 +455,8 @@ namespace pwiz.Osprey.Tasks
         /// against ~79 GB.
         ///
         /// <para>Yields the buffer's own pairs, and the stamps a consumer writes onto them do
-        /// not outlive the yield, which is exactly why the per-file SIDECAR - not the entry - is
-        /// what carries Stage 7's results forward, as <c>ComputePass2TransferCompeteFull</c>
-        /// documents.</para>
+        /// not outlive the yield, which is exactly why the per-run records - not the entry - are
+        /// what carry Stage 7's results forward.</para>
         ///
         /// <para>Re-enumerable: a second pass re-materializes each file from disk. Two passes
         /// are the shape a fold-then-apply step needs (accumulate O(distinct) floors over every
@@ -496,7 +479,7 @@ namespace pwiz.Osprey.Tasks
             // whose consumer threw, did not finish, and its log must not say it did.
             using (var progress = label == null
                        ? null
-                       : new ProgressReporter(CountText.Format(FileCount, OspreyTasksResources.RescoredEntries_StreamFiles__1___1_file_, OspreyTasksResources.RescoredEntries_StreamFiles__1____0__files_, label),
+                       : ProgressReporter.Begin(CountText.Format(FileCount, OspreyTasksResources.RescoredEntries_StreamFiles__1___1_file_, OspreyTasksResources.RescoredEntries_StreamFiles__1____0__files_, label),
                            FileCount, string.Empty, ProgressReporter.IO_INTERVAL_SECONDS))
             {
                 int done = 0;
@@ -523,7 +506,7 @@ namespace pwiz.Osprey.Tasks
                         kv.Value.TrimExcess();
                         consumed++;
                     }
-                    progress?.Complete();
+                    progress?.MarkComplete();
                 }
                 finally
                 {
@@ -613,34 +596,5 @@ namespace pwiz.Osprey.Tasks
     {
         public FirstPassSurvivorLoader Value { get; }
         public FirstPassSurvivorSource(FirstPassSurvivorLoader value) { Value = value; }
-    }
-
-    /// <summary>
-    /// The FROZEN 1st-pass Percolator model (fold weights + biases + feature
-    /// standardizer, carried on <see cref="PercolatorResults"/>), captured at
-    /// first-pass FDR time. Published only under the OSPREY_PASS2_QVALUE=transfer
-    /// path so the SecondPassFDR 2nd-pass step can re-score reconciled features with
-    /// this frozen model (TRIC-style confidence transfer) instead of retraining a
-    /// decoy-depleted 2nd-pass SVM. Absent (never published) on the default
-    /// percolator path. See ai/todos/active/TODO-20260710_osprey_pass2_recalibration_fix.md.
-    /// </summary>
-    internal sealed class FirstPassPercolatorModel
-    {
-        public PercolatorResults Results { get; set; }
-
-        /// <summary>
-        /// The normalized OSPREY_EXPERIMENT_AGG arm that the FIRST pass actually ran under
-        /// (<see cref="OspreyEnvironment.ExperimentAgg"/> as of that process), or null when the
-        /// model came from a sidecar written before this was recorded.
-        ///
-        /// Recorded rather than re-read, because the 2nd pass may not be the same process: a
-        /// distributed <c>--task SecondPassFDR</c> node reloads this model from disk
-        /// (<see cref="FirstPassModelIO"/>) and never trained pass 1, so ITS environment says
-        /// nothing about which aggregation produced the q-values it is about to rewrite.
-        /// Inferring from the live process was wrong in both directions - a SecondPassFDR node with the
-        /// variable unset would emit a mixed q column with no refusal, and a consistent run
-        /// could be aborted by a stale exported variable. Provenance travels with the artifact.
-        /// </summary>
-        public string ExperimentAgg { get; set; }
     }
 }
