@@ -871,6 +871,18 @@ public sealed class SpectrumList_Thermo : SpectrumListBase, IVendorCentroidingSp
         // precursorActivationTypes_, so read them all.
         var msxActs = ReadActivations(filter, Math.Max(1, filter.MassCount));
 
+        // The SPS masses all resolve to the same parent through the "Master Scan Number:"
+        // trailer, so resolving each one separately repeats an identical trailer read and
+        // backward walk - eleven times for a 10-plex SPS-MS3, four for a 4-plex MSX scan, on
+        // every spectrum of a run. Entries sharing an ms level are contiguous here (the SPS
+        // extras are appended at msLevel-1 and emitted first), so one slot of memo is enough.
+        // Only a master-scan hit is reused: that lookup matches on scan number and ms level and
+        // ignores the mass, whereas the scan-range fallback depends on it.
+        bool masterScanPresent = TryGetTrailerInt(ie.Scan, "Master Scan Number:", out long masterScanNumber)
+                                 && masterScanNumber > 0;
+        int memoLevel = 0;
+        int memoIndex = -1;
+
         // Emit in reverse so the highest ms level (innermost, closest to fragment scan) comes first.
         for (int i = entries.Count - 1; i >= 0; i--)
         {
@@ -898,6 +910,54 @@ public sealed class SpectrumList_Thermo : SpectrumListBase, IVendorCentroidingSp
             if (e.Level == msLevel - 1 && spsMasses.Count <= 1
                 && TryGetTrailerInt(ie.Scan, "Charge State:", out long cs) && cs > 0)
                 selectedIon.Set(CVID.MS_charge_state, (int)cs);
+
+            // Every precursor links back to a spectrum at its OWN ms level, exactly as on the
+            // single-precursor path: the SPS masses of an MS3 all name the MS2 they were
+            // selected from, and the nested precursor names the MS1.
+            //
+            // The MS2 link comes from the "Master Scan Number:" trailer, which FindPrecursorIndex
+            // prefers. That matters because the scan-range fallback does not merely fail for an
+            // SPS mass - it silently picks the WRONG scan. An SPS mass is a fragment selected
+            // from the MS2, so it falls inside the product-ion range of whichever MS2 precedes
+            // this scan, and the walk returns that one. In this file's fixture, MS3 scan 6's SPS
+            // mass 1530.64 sits inside MS2 scan 5's [318, 2000] range, so without the trailer the
+            // link would become scan 5 rather than the correct scan 3. cpp behaves the same way;
+            // the trailer is what keeps it right.
+            //
+            // The outer isolation m/z is left at 0 because an SPS entry has no outer filter mass
+            // to chain through: the master scan resolves those, and the nested entry falls to the
+            // scan-range walk once the master scan turns out to sit at another ms level.
+            int precursorIndex;
+            int nonPrecursorMasterScanNumber = 0;
+            if (masterScanPresent && e.Level == memoLevel)
+            {
+                precursorIndex = memoIndex;
+            }
+            else
+            {
+                precursorIndex = FindPrecursorIndex(ie.Index, e.Level, e.Mass, 0, ie.Scan,
+                    out nonPrecursorMasterScanNumber);
+                if (masterScanPresent && nonPrecursorMasterScanNumber == 0 && precursorIndex >= 0
+                    && _index[precursorIndex].Scan == masterScanNumber)
+                {
+                    memoLevel = e.Level;
+                    memoIndex = precursorIndex;
+                }
+            }
+            if (precursorIndex >= 0)
+                precursor.SpectrumId = _index[precursorIndex].Id;
+
+            // Emitted per precursor, as cpp does inside this same loop
+            // (SpectrumList_Thermo.cpp:520-521). The flag is per-precursor, not per-scan: an
+            // ms4 SPS scan has entries at two levels that can both miss their master scan, and
+            // cpp writes the param once for each. An ordinary SPS-MS3 flags only its nested
+            // level-1 entry, so this emits once there.
+            if (nonPrecursorMasterScanNumber > 0)
+            {
+                spec.Params.UserParams.Add(new UserParam("master scan number",
+                    nonPrecursorMasterScanNumber.ToString(CultureInfo.InvariantCulture),
+                    "xsd:positiveInteger"));
+            }
             precursor.SelectedIons.Add(selectedIon);
 
             // cpp SpectrumList_Thermo.cpp:487-498 — same rules as the single-precursor branch:

@@ -20,7 +20,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
@@ -102,19 +101,18 @@ namespace pwiz.SkylineTestFunctional
                 Resources.ToolDescription_RunExecutableBackground_Error_running_the_installed_tool_0_It_seems_to_be_missing_a_file__Please_reinstall_the_tool_and_try_again_);
 
             string dllPath = TestFilesDir.GetTestPath(@"ExampleArgCollector.dll");
-            // Copy to bin directory rather than loading an assembly in the TestFilesDir, because we can't
-            // unlock the file once we load the assembly, and the unit test base class tries to delete
-            // TestFilesDir when the test is done.
-            var skylineDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? string.Empty;
-            string dllCopyPath = Path.Combine(skylineDir, Path.GetFileName(dllPath) ?? string.Empty);
-            try
-            {
+            // Copy out of the TestFilesDir rather than loading the assembly there, because the file
+            // cannot be unlocked once the assembly is loaded, and the unit test base class tries to
+            // delete TestFilesDir when the test is done. It goes in the tools directory, which is
+            // unique to the test and language, so that parallel test workers running the language
+            // runs of this test at the same time do not copy over each other's file, as they did
+            // in the directory of the executable that they share.
+            string toolsDir = ToolDescriptionHelpers.GetToolsDirectory();
+            Directory.CreateDirectory(toolsDir);
+            string dllCopyPath = Path.Combine(toolsDir, Path.GetFileName(dllPath) ?? string.Empty);
+            // A second pass of this test in one process finds the file there, and still loaded
+            if (!File.Exists(dllCopyPath) || new FileInfo(dllCopyPath).Length != new FileInfo(dllPath).Length)
                 File.Copy(PathEx.SafePath(dllPath), dllCopyPath, true);
-            }
-// ReSharper disable once EmptyGeneralCatchClause
-            catch (Exception)
-            {
-            }
 
             RunErrorCase(
                 "Missing arg collector class",  // Not L10N
