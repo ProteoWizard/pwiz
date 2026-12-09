@@ -158,16 +158,19 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             OpenDocument(@"Rat_plasma.sky");
 
-            // The restored forms are not all listed as open until the UI has caught up with the layout
+            // The restored forms are not all listed as open until the UI has caught up with the layout,
+            // and a restored form gets its binding source only once it has been shown
             FoldChangeForm[] openForms = null;
             WaitForConditionUI(() =>
                 {
                     openForms = FormUtil.OpenForms.OfType<FoldChangeForm>().ToArray();
                     return openForms.OfType<FoldChangeGrid>().Count() == 1 &&
-                           openForms.OfType<FoldChangeVolcanoPlot>().Count() == 1;
+                           openForms.OfType<FoldChangeVolcanoPlot>().Count() == 1 &&
+                           openForms.All(f => f.FoldChangeBindingSource != null);
                 },
-                () => string.Format(@"Expected a FoldChangeGrid and a FoldChangeVolcanoPlot, found: {0}",
-                    string.Join(@", ", openForms?.Select(f => f.GetType().Name) ?? Array.Empty<string>())));
+                () => string.Format(@"Expected a shown FoldChangeGrid and FoldChangeVolcanoPlot, found: {0}",
+                    string.Join(@", ", openForms?.Select(f => f.GetType().Name +
+                        (f.FoldChangeBindingSource == null ? @" (not shown)" : string.Empty)) ?? Array.Empty<string>())));
             RunUI(() =>
             {
                 foreach (var form in openForms)
