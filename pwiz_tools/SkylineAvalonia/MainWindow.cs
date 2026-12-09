@@ -1037,6 +1037,7 @@ internal sealed class MainWindow : Window
     private void SetState(LiveReportState state)
     {
         _state = state;
+        UpdateNodeCounts(state.Document, state.Selection.FirstOrDefault());
         foreach (var (_, view) in _liveReports.Values)
             view.Update(state);
     }
@@ -1167,9 +1168,35 @@ internal sealed class MainWindow : Window
         UpdateDocumentMenus(document);
         UpdateTitle();
         UpdateUndoRedoItems();
-        _counts.Text = string.Format(CultureInfo.CurrentCulture, "{0:N0} prot   {1:N0} pep   {2:N0} prec   {3:N0} tran",
-                                     document.MoleculeGroupCount, document.MoleculeCount,
-                                     document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount);
+        UpdateNodeCounts(document, _state?.Selection.FirstOrDefault());
+    }
+
+    /// <summary>
+    /// The status bar's counts, as SkylineWindow.UpdateNodeCountStatus: how many of each level the document has,
+    /// after the position at that level of the selected node, or of its first descendant, as "1/49 prot".
+    /// </summary>
+    private void UpdateNodeCounts(SrmDocument document, IdentityPath? selected)
+    {
+        int[]? positions = selected != null && !selected.IsRoot && document.FindNode(selected) != null
+            ? document.GetNodePositions(selected)
+            : null;
+        bool proteomic = document.DocumentType == SrmDocument.DOCUMENT_TYPE.proteomic;
+        var levels = new[]
+        {
+            (SrmDocument.Level.MoleculeGroups, proteomic ? "prot" : "list"),
+            (SrmDocument.Level.Molecules, proteomic ? "pep" : "mol"),
+            (SrmDocument.Level.TransitionGroups, "prec"),
+            (SrmDocument.Level.Transitions, "tran"),
+        };
+        _counts.Text = string.Join("   ", levels.Select(level =>
+        {
+            int depth = (int)level.Item1;
+            int count = document.GetCount(depth);
+            if (count == 0)
+                return "0 " + level.Item2;
+            int position = positions != null && depth < positions.Length && positions[depth] != -1 ? positions[depth] + 1 : count;
+            return string.Format(CultureInfo.CurrentCulture, "{0:N0}/{1:N0} {2}", position, count, level.Item2);
+        }));
     }
 
     /// <summary>The window title: the document's name, with a * while it has unsaved changes, as Skyline shows it.</summary>

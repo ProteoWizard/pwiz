@@ -81,6 +81,9 @@ namespace pwiz.SkylineTestPortable
         private const int CONDITION_WIDTH = 272, WIDE_CONDITION_WIDTH = 322;
         private const string ANNOTATION_LIST = "CheckedListBox";
         private const string TARGETS_FORM = "SequenceTreeForm:Targets";
+        private const string MAIN_WINDOW = "SkylineWindow";
+        private const int STATUS_COUNTS_WIDTH = 256, STATUS_COUNTS_HEIGHT = 23;
+        private const int MAXIMIZED_WIDTH = 1906, MAXIMIZED_HEIGHT = 1025;
         private const int TARGETS_CLIP_WIDTH = 288, TARGETS_CLIP_HEIGHT = 60;
         // The second checked list in Document Settings, on the Group Comparisons tab
         private const string GROUP_COMPARISON_LIST = "CheckedListBox";
@@ -111,6 +114,7 @@ namespace pwiz.SkylineTestPortable
             App.OpenDocument(GetTestPath(@"Heart Failure\raw\Rat_plasma.sky"));
             WaitForDocumentLoaded();
             AssertEx.IsDocumentState(App.Document, null, 49, 137, 137, 789);
+            ShowDocumentCounts();
             SortPrecursorsByLibrary();
             ImportResults();
             ExploreTopPeptides();
@@ -129,6 +133,32 @@ namespace pwiz.SkylineTestPortable
             CompareGroups();
             ChangeComparisonSettings();
             DeletePeptides();
+        }
+
+        // The whole window, maximized, with the graphs the tutorial has arranged showing the first peptide
+        private void ShowMainWindow()
+        {
+            ShowPeakAreaReplicateComparison();
+            ShowRetentionTimes();
+            SelectPeptide(0);
+            if (UiName != UI_WINFORMS)
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+            if (IsTakingScreenshots)
+            {
+                var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith(MAIN_WINDOW));
+                TakeScreenshot(mainWindow, 8, MAXIMIZED_WIDTH, MAXIMIZED_HEIGHT);
+            }
+        }
+
+        // The status bar's counts with the first protein selected, as the document opens in WinForms Skyline
+        private void ShowDocumentCounts()
+        {
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, 0);
+            if (IsTakingScreenshots)
+            {
+                var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith(MAIN_WINDOW));
+                TakeCornerScreenshot(mainWindow, 1, STATUS_COUNTS_WIDTH, STATUS_COUNTS_HEIGHT);
+            }
         }
 
         private void SortPrecursorsByLibrary()
@@ -192,6 +222,7 @@ namespace pwiz.SkylineTestPortable
         // peptides of the document just imported
         private void ExploreTopPeptides()
         {
+            ShowMainWindow();
             var retentionTimes = ShowRetentionTimes();
             SelectPeptide(0);
             TakeScreenshot(retentionTimes, 9, RT_WIDTH, RT_HEIGHT);

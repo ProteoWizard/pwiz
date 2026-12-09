@@ -54,6 +54,22 @@ namespace pwiz.SkylineTestPortable
             return Encode(width, height, pixels);
         }
 
+        /// <summary>
+        /// The part of the image <paramref name="width"/> by <paramref name="height"/> pixels at its bottom right
+        /// corner, as a screenshot clips a status bar's end; the whole image where it is smaller.
+        /// </summary>
+        public static byte[] BottomRight(byte[] png, int width, int height)
+        {
+            var image = Decode(png);
+            width = Math.Min(width, image.Width);
+            height = Math.Min(height, image.Height);
+            int left = image.Width - width, top = image.Height - height;
+            var pixels = new byte[width * height * 4];
+            for (int y = 0; y < height; y++)
+                Array.Copy(image.Pixels, ((top + y) * image.Width + left) * 4, pixels, y * width * 4, width * 4);
+            return Encode(width, height, pixels);
+        }
+
         private sealed class Image
         {
             public int Width;

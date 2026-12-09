@@ -95,6 +95,17 @@ namespace pwiz.SkylineTestPortable
             SaveScreenshot(number, PngComposer.SideBySide(images));
         }
 
+        /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int)"/>, clipped to the window's bottom right corner,
+        /// <paramref name="width"/> by <paramref name="height"/> pixels, as a WinForms screenshot of the status bar's counts.
+        /// </summary>
+        protected void TakeCornerScreenshot(IUiWindow window, int number, int width, int height)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, PngComposer.BottomRight(window.GetImage(), width, height));
+        }
+
         private void TakeScreenshot(IUiWindow window, int number, Size? size)
         {
             if (!IsTakingScreenshots)
