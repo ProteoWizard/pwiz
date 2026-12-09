@@ -180,7 +180,7 @@ Then search every run with Osprey:
     <value>Raw-scan prefilter chunk {0}: {1} proteins, {2} peptide forms; {3} forms among the scans' best candidates so far ({4:F1} s)</value>
   </data>
   <data name="RawScan_Tryptic_index_defaults" xml:space="preserve">
-    <value>Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change)</value>
+    <value>Raw-scan index: tryptic digest, so y ions only (y3 and up), at least {0} matched before full scoring (set index_ion_kinds or min_preliminary_matched to change)</value>
   </data>
   <data name="RawScan_Search" xml:space="preserve">
     <value>Raw-scan search: {0} of {1} MS2 scans searchable, deisotoped ({2:F1} s); database {3} peptide forms searched of {4} in {5} prefilter chunks ({6:F1} s); {7} candidate PSMs with {8} preliminary hits per scan ({9:F1} s)</value>

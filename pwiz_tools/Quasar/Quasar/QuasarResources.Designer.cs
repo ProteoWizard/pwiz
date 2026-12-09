@@ -196,7 +196,7 @@ namespace pwiz.Quasar {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Raw-scan index: tryptic digest, so y ions only (y3 and up), at least 3 matched before full scoring (set index_ion_kinds or min_preliminary_matched to change).
+        ///   Looks up a localized string similar to Raw-scan index: tryptic digest, so y ions only (y3 and up), at least {0} matched before full scoring (set index_ion_kinds or min_preliminary_matched to change).
         /// </summary>
         public static string RawScan_Tryptic_index_defaults {
             get {

@@ -134,7 +134,7 @@ namespace pwiz.Quasar.Candidates
                 var clock = Stopwatch.StartNew();
                 var searchSettings = ReadSearchSettings();
                 if (RawScanSearch.ApplyTrypticIndexDefaults(searchSettings))
-                    _log(QuasarResources.RawScan_Tryptic_index_defaults);
+                    _log(string.Format(QuasarResources.RawScan_Tryptic_index_defaults, searchSettings.MinPreliminaryMatched));
                 var search = new RawScanSearch(searchSettings, _threads, _log)
                 {
                     MaxPreliminaryHits = _settings.MaxPreliminaryHits,

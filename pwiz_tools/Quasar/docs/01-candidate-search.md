@@ -175,6 +175,21 @@ Raising the cap on preliminary hits recovers the index misses; loosening the q r
 A bigger cap at q 0.7 loses recall: the q is computed over every preliminary PSM, so more weak hits
 raise the threshold. The three-run library had 1.59M pairs.
 
+**Persistent peaks and the index gate.** Run 55, tryptic, q 0.9 with 512 hits; held is the share of
+run 55's 116,723 precursors at 1% in the whole-FASTA Osprey search (below) that are among run 55's
+target candidates; the cell also gives the candidate file's target precursors:
+
+| Index, matches to score | 2 of 2 | 2 of 3 | 3 of 4 | 3 of 3 | 4 of 4 |
+|---|---|---|---|---|---|
+| y3+, at least 3 (default) | 97.6%, 1.28M | 97.7%, 1.29M | 97.2%, 1.26M | 95.9%, 1.19M | 89.9%, 0.98M |
+| b3+ and y3+, at least 4 | 95.5%, 1.19M | 95.5%, 1.20M | 95.0%, 1.18M | 93.9%, 1.14M | 89.1%, 1.00M |
+| y3+, at least 4 | 90.1%, 0.80M | 91.1%, 0.85M | 88.7%, 0.78M | 83.1%, 0.63M | 69.2%, 0.40M |
+
+The defaults hold the most; 2 of 2 ties them with 1% fewer rows. Every stricter gate loses charge 3
+first (94.6% held at the defaults, 89.7% with 4 b or y ions, 87.8% with 4 y ions). The b and y index
+also takes 45 s in the index step against 30 s. The persistence filter itself costs 13-23 s (2 of 2
+to 3 of 4) of a 70-110 s run.
+
 **One file's candidates in Osprey.** A library from run 55 alone, searched in runs 49, 55 and 60:
 tryptic 98,690 peptides against 103,516 with the three-run library (-4.7%); semi-specific 100,928
 against 106,235 (-5.0%), with lower entrapment FDP in every specificity class. Tuning on run 55 from
