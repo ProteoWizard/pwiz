@@ -201,7 +201,8 @@ namespace pwiz.Skyline.Model.Results
                 _srmProductsByPrecursor = BuildSrmProductsByPrecursor(dataFile);
 
             // Create the spectra object responsible for delivering spectra for extraction
-            _spectra = new Spectra(_document, _filter, _allChromData, dataFile);
+            // A sample index is set only for a file holding several samples, such as a multi-injection .wiff
+            _spectra = new Spectra(_document, _filter, _allChromData, dataFile, FileInfo.FilePath.GetSampleIndex() < 0);
 
             // Determine what type of demultiplexer, if any, to use based on settings in the
             // IsolationScheme menu
@@ -825,12 +826,20 @@ namespace pwiz.Skyline.Model.Results
             _isDisposing = true;
             lock (_disposeLock)
             {
-                _spectra.Dispose();
-                _spectrumMetadatas = null;
-                if (_chromGroups != null)
+                try
                 {
-                    _chromGroups.Dispose();
-                    _chromGroups = null;
+                    _spectra.Dispose();
+                }
+                finally
+                {
+                    _spectrumMetadatas = null;
+                    // Closes the spill files and releases their buffers from the shared budget, even when
+                    // closing the data file fails
+                    if (_chromGroups != null)
+                    {
+                        _chromGroups.Dispose();
+                        _chromGroups = null;
+                    }
                 }
             }
             _collectors = null;
@@ -849,7 +858,7 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static bool IsEmptySpectrum(MsDataSpectrum spectrum)
         {
-            if (spectrum.Mzs != null && spectrum.Mzs.Length != 0)
+            if (spectrum.PeakCount != 0)
                 return false;
             return spectrum.Metadata?.ScanWindowLowerLimit == null &&
                    spectrum.Metadata?.ScanWindowUpperLimit == null;
@@ -863,6 +872,7 @@ namespace pwiz.Skyline.Model.Results
             private readonly object _dataFileLock = new object();
             private MsDataFileImpl _dataFile;
             private LookaheadContext _lookaheadContext;
+            private RawFilePrefetcher _prefetcher;
             private readonly int _countSpectra;
             private readonly int _countCycles;
             private readonly ChromatogramLoadingStatus.TransitionData _allChromData;
@@ -885,14 +895,15 @@ namespace pwiz.Skyline.Model.Results
             private QueueWorker<SpectrumInfo> _unprocessedInfoList;
             private SpectrumInfo _currentInfo;
 
-            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData, MsDataFileImpl dataFile)
+            public Spectra(SrmDocument document, SpectrumFilter filter, ChromatogramLoadingStatus.TransitionData allChromData,
+                MsDataFileImpl dataFile, bool singleSample)
             {
                 _document = document;
                 _filter = filter;
                 _dataFile = dataFile;
 
                 _allChromData = allChromData;
-                
+
                 _lookaheadContext = new LookaheadContext(_filter, _dataFile);
                 _countSpectra = dataFile.SpectrumCount;
 
@@ -926,6 +937,21 @@ namespace pwiz.Skyline.Model.Results
                         _allChromData.MaxRetentionTimeKnown = true;
                         _allChromData.Progressive = true;
                     }
+                }
+
+                // Last, so a failure above leaves no prefetch thread running, and the vendor reader's
+                // opening reads are over before the prefetch competes with them. Only for a source holding
+                // a single sample, since the position estimate assumes the files hold just this one.
+                if (singleSample)
+                {
+                    // The MS levels ReadSpectrum reads, and whether each is read centroided. With SRM spectra,
+                    // only those are read, whatever the full-scan filtering.
+                    bool readsMs1 = !HasSrmSpectra &&
+                                    (_filter.EnabledMs || _filter.IsFilteringFullGradientMs1 || _filter.IsElectronIonizationMse);
+                    bool readsMs2 = _filter.EnabledMsMs || HasSrmSpectra;
+                    _prefetcher = RawFilePrefetcher.Create(dataFile.FilePath, _countSpectra,
+                        readsMs1 ? dataFile.RequireVendorCentoridedMs1 : null,
+                        readsMs2 ? dataFile.RequireVendorCentoridedMs2 : null);
                 }
             }
 
@@ -978,12 +1004,17 @@ namespace pwiz.Skyline.Model.Results
             public MsDataFileImpl Detach()
             {
                 MsDataFileImpl dataFile;
+                RawFilePrefetcher prefetcher;
 
                 lock (_dataFileLock)
                 {
                     dataFile = _dataFile;
                     _dataFile = null;
+                    prefetcher = _prefetcher;
+                    _prefetcher = null;
                 }
+                // Outside the lock, since stopping waits for the prefetch thread to finish its current read
+                prefetcher?.Dispose();
 
                 if (_runningAsync)
                 {
@@ -1121,7 +1152,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 // If the spectrum contains an IMS array, then it needs to be ordered
                 // Once the sorter thread is created, all spectra must go through it
-                if (nextInfo.DataSpectrum?.IonMobilities != null)
+                if (nextInfo.DataSpectrum?.HasIonMobilities == true)
                 {
                     // If not running async just sort on the current thread
                     if (!_runningAsync)
@@ -1148,7 +1179,9 @@ namespace pwiz.Skyline.Model.Results
             private void SortSpectrum(SpectrumInfo spectrumInfo, int i)
             {
                 var spectrum = spectrumInfo.DataSpectrum;
-                ArrayUtil.Sort(spectrum.Mzs, spectrum.Intensities, spectrum.IonMobilities);
+                // The buffers, not the Mzs/Intensities/IonMobilities properties, which would trim
+                // them to length with a copy of each
+                ArrayUtil.Sort(spectrum.MzBuffer, spectrum.PeakCount, spectrum.IntensityBuffer, spectrum.IonMobilityBuffer);
                 spectrumInfo.SortEvent.Set();
             }
 
@@ -1156,6 +1189,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 while ((i = _lookaheadContext.NextIndex(i)) < _countSpectra)
                 {
+                    _prefetcher?.ReadingSpectrum(i);
                     try
                     {
                         if (HasSrmSpectra)
@@ -1296,22 +1330,21 @@ namespace pwiz.Skyline.Model.Results
                     Index = index;
                     AllSpectra = allSpectra;
                     RetentionTime = retentionTime;
-                    // Size should be dominated by the array lengths
-                    int arrayLen = 0, arrayCount = 0;
+                    // Size should be dominated by the arrays. Count the buffers as allocated rather
+                    // than PeakCount: a reader's buffer can be longer than the peaks it holds.
+                    long arrayLen = 0;
                     if (allSpectra != null)
                     {
                         DataSpectrum = allSpectra[0];
-                        arrayLen = allSpectra.Sum(s => s.Intensities.Length);
-                        arrayCount = 2;
+                        arrayLen = allSpectra.Sum(s => (long) (s.MzBuffer?.Length ?? 0) +
+                                                       (s.IntensityBuffer?.Length ?? 0) +
+                                                       (s.IonMobilityBuffer?.Length ?? 0));
                     }
 
-                    if (DataSpectrum != null && DataSpectrum.IonMobilities != null)
-                    {
+                    if (DataSpectrum != null && DataSpectrum.HasIonMobilities)
                         SortEvent = new ManualResetEvent(false);
-                        arrayCount++;
-                    }
 
-                    Size = arrayLen * arrayCount * sizeof(double);
+                    Size = (int) Math.Min(int.MaxValue, arrayLen * sizeof(double));
                 }
 
                 public ManualResetEvent SortEvent { get; private set; }

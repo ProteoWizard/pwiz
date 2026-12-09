@@ -117,7 +117,37 @@ namespace pwiz.Osprey.Tasks {
                         "__3___2___3_SD__4___2___n__5__fragment_", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset curve (pass {0}): too few fragments lie near the {1:F3} {2} shift to fit a curve: the mean is kept.
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fragments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____too_few_fr" +
+                        "agments_near_the__1___2__shift_to_fit_a_curve__the_mean_is_kept", resourceCulture);
+            }
+        }
         
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset (pass {0}): shift {1:F3} {2}, beyond half the {3:F2} {2} tolerance, but too few fragments lie near it to fit a curve: the mean is kept, and does not see an offset this large.
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__beyond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset__pass__0____shift__1___2__bey" +
+                        "ond_half_the__3___2__tolerance__too_few_fragments_to_fit_a_curve", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MS2 m/z offset curve (pass {0}): offset {1:F3} to {2:F3} {3}, SD={4:F4} {3}, 3*SD={5:F4} {3} (n={6:N0} fragments).
+        /// </summary>
+        public static string Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_ {
+            get {
+                return ResourceManager.GetString("Calibrator_AggregateMassCalibrations_MS2_m_z_offset_curve__pass__0____offset__1__" +
+                        "to__2___3___SD__4___3___3_SD__5___3___n__6__fragments_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0}: {1} anchors = {2} target + {3} entrapment | entrapment-frac {4:P2} | FDP lower {5:P2} combined {6:P2}.
         /// </summary>
@@ -490,60 +520,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: the {1} file for {0} is missing. Delete any partial outputs and run again so it is written again..
+        ///   Looks up a localized string similar to Could not reproduce the first-pass peaks of {0} of {1} precursors in {2}. Score this run again from the start..
         /// </summary>
-        public static string CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the__scores_parquet_file_for__0__is_missing__Delete_any_ {
+        public static string CwtCandidateRecompute_ForRows_Could_not_reproduce_the_first_pass_peaks_of__0__of__1__precursors_in__2___Score_this_run_again_from_the_start_ {
             get {
-                return ResourceManager.GetString("CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the__scores_parqu" +
-                        "et_file_for__0__is_missing__Delete_any_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: the CWT candidates in {0} could not be read: {1}. The {2} file is damaged. Delete it and run again so it is written again..
-        /// </summary>
-        public static string CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the_CWT_candidates_in__0__could_not_be_read___1___The__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_LoadOneFile_Reconciliation_planning_stopped__the_CWT_candidate" +
-                        "s_in__0__could_not_be_read___1___The__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reconciliation planning stopped: CWT candidates are missing or damaged in {0:N0} of {1:N0} files: [{2}]. Delete the {3} files of those inputs and run again so they are written again..
-        /// </summary>
-        public static string CwtCandidateLoader_ThrowIfAnyInvalid_Reconciliation_planning_stopped__CWT_candidates_are_missing_or_damaged_in__0__of__1__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ThrowIfAnyInvalid_Reconciliation_planning_stopped__CWT_candida" +
-                        "tes_are_missing_or_damaged_in__0__of__1__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} ({1} file missing).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0____scores_parquet_file_missing_ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0____scores_parquet_file_missing_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} (a CWT candidate refers to row {1:N0}, but the {3} file has only {2:N0} rows).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0___a_CWT_candidate_refers_to_row__1___but_the__scores_parquet_file_has_only__2__rows_ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0___a_CWT_candidate_refers_to_row__1___bu" +
-                        "t_the__scores_parquet_file_has_only__2__rows_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} (unreadable: {1}).
-        /// </summary>
-        public static string CwtCandidateLoader_ValidateFileInRange__0___unreadable___1__ {
-            get {
-                return ResourceManager.GetString("CwtCandidateLoader_ValidateFileInRange__0___unreadable___1__", resourceCulture);
+                return ResourceManager.GetString("CwtCandidateRecompute_ForRows_Could_not_reproduce_the_first_pass_peaks_of__0__of" +
+                        "__1__precursors_in__2___Score_this_run_again_from_the_start_", resourceCulture);
             }
         }
         
@@ -634,42 +616,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not save the precursor candidates from proteins with 2 or more detections to {0}: {1}.
-        /// </summary>
-        public static string FirstPassFdrTask_BuildAndPublishProteinCompactStratum_Could_not_save_the_precursor_candidates_from_proteins_with_2_or_more_detections_to__0____1_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_BuildAndPublishProteinCompactStratum_Could_not_save_the_precurso" +
-                        "r_candidates_from_proteins_with_2_or_more_detections_to__0____1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Saved the precursor candidates from proteins with 2 or more detections to {0}.
-        /// </summary>
-        public static string FirstPassFdrTask_BuildAndPublishProteinCompactStratum_Saved_the_precursor_candidates_from_proteins_with_2_or_more_detections_to__0_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_BuildAndPublishProteinCompactStratum_Saved_the_precursor_candida" +
-                        "tes_from_proteins_with_2_or_more_detections_to__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Calibration report: {0:N0} of {1:N0} files have no calibration diagnostics and are left out of it: [{2}].
         /// </summary>
         public static string FirstPassFdrTask_BuildCalibrationData_Calibration_report___0__of__1__files_have_no_calibration_diagnostics_and_are_left_out_of_ {
             get {
                 return ResourceManager.GetString("FirstPassFdrTask_BuildCalibrationData_Calibration_report___0__of__1__files_have_n" +
                         "o_calibration_diagnostics_and_are_left_out_of_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0:N0} proteins have 2 or more detections ({1:N0} detected peptides); their {2:N0} precursor candidates go to second-pass FDR..
-        /// </summary>
-        public static string FirstPassFdrTask_BuildProteinCompactStratum__0__proteins_have_2_or_more_detections___1__detected_peptides___their__2__precursor_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_BuildProteinCompactStratum__0__proteins_have_2_or_more_detection" +
-                        "s___1__detected_peptides___their__2__precursor_", resourceCulture);
             }
         }
         
@@ -872,25 +824,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Could not save the first-pass model to {0}: {1}.
-        /// </summary>
-        public static string FirstPassFdrTask_PersistFirstPassModel_Could_not_save_the_first_pass_model_to__0____1_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_PersistFirstPassModel_Could_not_save_the_first_pass_model_to__0_" +
-                        "___1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Saved the trained first-pass model to {0}.
-        /// </summary>
-        public static string FirstPassFdrTask_PersistFirstPassModel_Saved_the_trained_first_pass_model_to__0_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_PersistFirstPassModel_Saved_the_trained_first_pass_model_to__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to {1} complete: first-pass FDR and the cross-run consensus done for {0:N0} files. The next task, {2}, reads this output directory: the files written for each input and the analysis-wide first-pass files..
         /// </summary>
         public static string FirstPassFdrTask_PlanStage6___task_FirstPassFDR_complete__first_pass_FDR_and_reconciliation_planning_done_for__0__ {
@@ -959,6 +892,16 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} of {1} runs have no first-pass scores from their own model ({2}). Run {3} with the same settings first..
+        /// </summary>
+        public static string FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_scores_from_their_own_model___2____Run__3__with_the_same_settings_first_ {
+            get {
+                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection__0__of__1__runs_have_no_first_pass_score" +
+                        "s_from_their_own_model___2____Run__3__with_the_same_settings_first_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to up to date: {0}.
         /// </summary>
         public static string FirstPassFdrTask_RunFirstPassProjection___up_to_date___0_ {
@@ -1018,52 +961,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to no list of precursors from proteins with 2 or more first-pass peptides was found at {0}.
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_no_list_of_precursors_from_proteins_with_2_or_more_first_pass_peptides_was_found_at__0_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_no_list_of_precursors_from_proteins_with_" +
-                        "2_or_more_first_pass_peptides_was_found_at__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to no readable first-pass model file was found at {0}.
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_no_readable_first_pass_model_file_was_found_at__0_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_no_readable_first_pass_model_file_was_fou" +
-                        "nd_at__0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reloaded the saved list of {0:N0} precursor candidates from proteins with 2 or more detections..
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_Reloaded_the_saved_list_of__0__precursor_candidates_from_proteins_with_2_or_more_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Reloaded_the_saved_list_of__0__precursor_" +
-                        "candidates_from_proteins_with_2_or_more_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Resuming: {0:N0} of {1:N0} files already have up-to-date first-pass intermediate files; scoring the remaining {2:N0}..
         /// </summary>
         public static string FirstPassFdrTask_RunFirstPassProjection_Resuming___0__of__1__files_already_have_up_to_date_first_pass_intermediate_files__scoring_ {
             get {
                 return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Resuming___0__of__1__files_already_have_u" +
                         "p_to_date_first_pass_intermediate_files__scoring_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Resuming: a saved first-pass model exists but no file has saved scores, so the model is trained again..
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_Resuming__a_saved_first_pass_model_exists_but_no_file_has_saved_scores__so_the_model_is_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Resuming__a_saved_first_pass_model_exists" +
-                        "_but_no_file_has_saved_scores__so_the_model_is_", resourceCulture);
             }
         }
         
@@ -1088,52 +991,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Resuming: reusing the saved first-pass model instead of training again ({0:N0} of {1:N0} files already scored)..
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_model_instead_of_training_again___0__of__1__files_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_mo" +
-                        "del_instead_of_training_again___0__of__1__files_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Resuming: reusing the saved first-pass model instead of training again (1 of {1:N0} files already scored)..
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_model_instead_of_training_again__1_of__1__files_ {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Resuming__reusing_the_saved_first_pass_mo" +
-                        "del_instead_of_training_again__1_of__1__files_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Resuming: the first-pass intermediate files are up to date, but first-pass scoring runs again because a saved result is missing ({0})..
         /// </summary>
         public static string FirstPassFdrTask_RunFirstPassProjection_Resuming__the_first_pass_intermediate_files_are_up_to_date__but_first_pass_scoring_runs_ {
             get {
                 return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_Resuming__the_first_pass_intermediate_fil" +
                         "es_are_up_to_date__but_first_pass_scoring_runs_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to the first-pass model file ({0}) is not up to date.
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___0___is_not_up_to_date {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___0___is_not_up" +
-                        "_to_date", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to the first-pass model file ({0}) holds no model.
-        /// </summary>
-        public static string FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___1st_pass_model_json__holds_no_model {
-            get {
-                return ResourceManager.GetString("FirstPassFdrTask_RunFirstPassProjection_the_first_pass_model_file___1st_pass_mode" +
-                        "l_json__holds_no_model", resourceCulture);
             }
         }
         
@@ -1355,7 +1218,27 @@ namespace pwiz.Osprey.Tasks {
                         "t_precursor_candidates_cannot_be_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: fragment mass error of {1:N0} target precursors ({2:N0} peaks): mean {3:F2}, SD {4:F2}, robust SD {5:F2}, |mean| + 3 SD {6:F2} {7}; search tolerance {8:F2} {9}.
+        /// </summary>
+        public static string FragmentMassErrorWriter_WriteRun__0___fragment_mass_error_of__1_N0__target_precursors {
+            get {
+                return ResourceManager.GetString("FragmentMassErrorWriter_WriteRun__0___fragment_mass_error_of__1_N0__target_precur" +
+                        "sors", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}: no fragment peak was found within {2:F2} {3} of the library fragments of {1:N0} target precursors, so no fragment mass error was measured; search tolerance {4:F2} {5}.
+        /// </summary>
+        public static string FragmentMassErrorWriter_WriteRun__0___no_fragment_peak_was_found_for__1_N0__target_precursors {
+            get {
+                return ResourceManager.GetString("FragmentMassErrorWriter_WriteRun__0___no_fragment_peak_was_found_for__1_N0__targe" +
+                        "t_precursors", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to {0:N0} of {1:N0} entrapment peptides sit on a target protein; the model diagnostics report splits the entrapment FDP by protein placement..
         /// </summary>
@@ -1608,26 +1491,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Restored the first-pass scores of {1:N0} kept precursor candidate peaks across {0:N0} files..
-        /// </summary>
-        public static string Pass1ScalarSeeder_Restored_the_first_pass_scores_of__1__kept_precursor_candidate_peaks_across__0__files_ {
-            get {
-                return ResourceManager.GetString("Pass1ScalarSeeder_Restored_the_first_pass_scores_of__1__kept_precursor_candidate_" +
-                        "peaks_across__0__files_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Restored the first-pass scores of {1:N0} kept precursor candidate peaks in 1 file..
-        /// </summary>
-        public static string Pass1ScalarSeeder_Restored_the_first_pass_scores_of__1__kept_precursor_candidate_peaks_in_1_file_ {
-            get {
-                return ResourceManager.GetString("Pass1ScalarSeeder_Restored_the_first_pass_scores_of__1__kept_precursor_candidate_" +
-                        "peaks_in_1_file_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Computing second-pass FDR scores for {0:N0} files..
         /// </summary>
         public static string Pass2FdrSidecar_ComputeAndPersist_Computing_second_pass_FDR_scores_for__0__files_ {
@@ -1643,26 +1506,6 @@ namespace pwiz.Osprey.Tasks {
         public static string Pass2FdrSidecar_ComputeAndPersist_Computing_second_pass_FDR_scores_for_1_file_ {
             get {
                 return ResourceManager.GetString("Pass2FdrSidecar_ComputeAndPersist_Computing_second_pass_FDR_scores_for_1_file_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR cannot run: the saved first-pass model, a first-pass intermediate file, or the list of precursor candidates from proteins with 2 or more detections is missing or unreadable (a warning above names the file when one is at fault). Run the analysis straight through without {0}..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2FrozenCompetition_Second_pass_FDR_cannot_run__the_saved_first_pass_model__a_first_pass_intermediate_file__ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2FrozenCompetition_Second_pass_FDR_cannot_run__the_sav" +
-                        "ed_first_pass_model__a_first_pass_intermediate_file__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Applied the recomputed q-values to {0:N0} precursor candidate peaks ({1:N0} scored with the first-pass model) in {2:F1}s..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Applied_the_recomputed_q_values_to__0__precursor_candidate_peaks___1__scored_with_the_first_pass_model_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Applied_the_recomputed_q_values_t" +
-                        "o__0__precursor_candidate_peaks___1__scored_with_the_first_pass_model_", resourceCulture);
             }
         }
         
@@ -1697,112 +1540,12 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Recomputing second-pass q-values across {0:N0} files.
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Recomputing_second_pass_q_values_across__0__files {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Recomputing_second_pass_q_values_" +
-                        "across__0__files", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Recomputing second-pass q-values for 1 file.
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Recomputing_second_pass_q_values_for_1_file {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Recomputing_second_pass_q_values_" +
-                        "for_1_file", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Scoring up to {0:N0} re-scored peaks with the first-pass model, one file at a time..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Scoring_up_to__0__re_scored_peaks_with_the_first_pass_model__one_file_at_a_time_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Scoring_up_to__0__re_scored_peaks" +
-                        "_with_the_first_pass_model__one_file_at_a_time_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Second-pass experiment-level q-values could not be written for {0:N0} files: [{1}]. Stopping, because protein FDR would otherwise read values that are not second-pass values..
         /// </summary>
         public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_experiment_level_q_values_could_not_be_written_for__0__files____1____Stopping_ {
             get {
                 return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_experiment_level_q_va" +
                         "lues_could_not_be_written_for__0__files____1____Stopping_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: {0} is not a first-pass intermediate file this version of Osprey can read (format {1})..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR___0__is_not_a_first_pass_intermediate_file_this_version_of_Osprey_can_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR___0__is_not_a_fir" +
-                        "st_pass_intermediate_file_this_version_of_Osprey_can_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: first-pass intermediate file not found: {0}.
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__first_pass_intermediate_file_not_found___0_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__first_pass_inter" +
-                        "mediate_file_not_found___0_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: no {1} file is known for &apos;{0}&apos;, so its first-pass intermediate file cannot be found..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__no__scores_parquet_file_is_known_for___0____so_its_first_pass_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__no__scores_parqu" +
-                        "et_file_is_known_for___0____so_its_first_pass_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: no input file matches &apos;{0}&apos;, so its second-pass intermediate file cannot be written..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__no_input_file_matches___0____so_its_second_pass_intermediate_file_cannot_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__no_input_file_ma" +
-                        "tches___0____so_its_second_pass_intermediate_file_cannot_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: recomputing q-values for {1:N0} precursor candidates from proteins with 2 or more detections, and separately for the other candidates, each against its own decoys..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__recomputing_q_values_for__1__precursor_candidates_from_proteins_with_2_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__recomputing_q_va" +
-                        "lues_for__1__precursor_candidates_from_proteins_with_2_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR: the saved first-pass model cannot be used..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__the_saved_first_pass_model_cannot_be_used_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR__the_saved_first_" +
-                        "pass_model_cannot_be_used_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Second-pass FDR over {0:N0} files: recomputing q-values for {1:N0} precursor candidates from proteins with 2 or more detections, and separately for the other candidates, each against its own decoys..
-        /// </summary>
-        public static string Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR_over__0__files__recomputing_q_values_for__1__precursor_candidates_from_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Second_pass_FDR_over__0__files__r" +
-                        "ecomputing_q_values_for__1__precursor_candidates_from_", resourceCulture);
             }
         }
         
@@ -1823,36 +1566,6 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("Pass2FdrSidecar_ComputePass2TransferCompeteFull_Writing_experiment_level_q_values" +
                         "_for_1_file", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reloaded the precursor candidates from proteins with 2 or more detections ({0:N0} target-decoy pairs)..
-        /// </summary>
-        public static string Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reloaded_the_precursor_candidates_from_proteins_with_2_or_more_detections___0__target_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reloaded_the_precursor_candidates_" +
-                        "from_proteins_with_2_or_more_detections___0__target_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reloaded the saved first-pass model for second-pass FDR (first-pass experiment aggregation: {0})..
-        /// </summary>
-        public static string Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reloaded_the_saved_first_pass_model_for_second_pass_FDR__first_pass_experiment_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reloaded_the_saved_first_pass_mode" +
-                        "l_for_second_pass_FDR__first_pass_experiment_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Reusing the saved first-pass model..
-        /// </summary>
-        public static string Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reusing_the_saved_first_pass_model_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_EnsureFrozenFirstPassPublished_Reusing_the_saved_first_pass_model" +
-                        "_", resourceCulture);
             }
         }
         
@@ -1883,16 +1596,6 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("Pass2FdrSidecar_OverlayPass2SidecarOntoFile_Failed_to_reload_the_second_pass_inte" +
                         "rmediate_file_for___0_____1____protein_FDR_will_use_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Failed to reload peak features from {0}: {1}.
-        /// </summary>
-        public static string Pass2FdrSidecar_ReadOneFilePass2Inputs_Failed_to_reload_peak_features_from__0____1_ {
-            get {
-                return ResourceManager.GetString("Pass2FdrSidecar_ReadOneFilePass2Inputs_Failed_to_reload_peak_features_from__0____" +
-                        "1_", resourceCulture);
             }
         }
         
@@ -2284,16 +1987,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The saved first-pass model carries no list of precursor candidates from proteins with 2 or more detections, which second-pass FDR needs. Run {0} again..
-        /// </summary>
-        public static string PerFileRescoreTask_CreatePass2Worker_The_saved_first_pass_model_carries_no_list_of_precursor_candidates_from_proteins_with_2_or_more_detections__ {
-            get {
-                return ResourceManager.GetString("PerFileRescoreTask_CreatePass2Worker_The_saved_first_pass_model_carries_no_list_o" +
-                        "f_precursor_candidates_from_proteins_with_2_or_more_detections__", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Re-scoring {0:N0} files in parallel:.
         /// </summary>
         public static string PerFileRescoreTask_ExecuteRescore_Re_scoring__0__files_in_parallel_ {
@@ -2357,6 +2050,17 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("PerFileRescoreTask_ReconciledPathOrFail_Second_pass_FDR__run___0___has_no_current" +
                         "_re_scored_results_file___scores_reconciled_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Saving second-pass features needs each run&apos;s first-pass features, but {0} is missing. Run {1} with feature writing on ({2})..
+        /// </summary>
+        public static string PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing_on___2___ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_RequireFeaturesCheckpoints_Saving_second_pass_features_needs_" +
+                        "each_run_s_first_pass_features__but__0__is_missing__Run__1__with_feature_writing" +
+                        "_on___2___", resourceCulture);
             }
         }
         
@@ -2486,6 +2190,26 @@ namespace pwiz.Osprey.Tasks {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to {0:N0} fragment mass-error summaries were not measured, because the run&apos;s calibration or spectra cache is not in its output folder; any summary already there is kept: {1}.
+        /// </summary>
+        public static string PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spectra {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_WriteFragmentMassErrors_Not_measured__0_N0__runs_without_spect" +
+                        "ra", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The fragment mass-error summary for the model diagnostics report failed for {0}: {1}.
+        /// </summary>
+        public static string PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed_for__0____1_ {
+            get {
+                return ResourceManager.GetString("PerFileRescoreTask_WriteFragmentMassErrors_The_fragment_mass_error_summary_failed" +
+                        "_for__0____1_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Failed to remove the incomplete re-scored results file {0} after a failed write: {1}.
         /// </summary>
@@ -2921,35 +2645,6 @@ namespace pwiz.Osprey.Tasks {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Loaded MS1 calibration: mean={0:F4} {1}, SD={2:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_MS1_calibration__mean__0___1___SD__2_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_MS1_calibration__mean__0___1___SD__2" +
-                        "_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Loaded MS2 calibration: mean={0:F4} {1}, SD={2:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_MS2_calibration__mean__0___1___SD__2_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_MS2_calibration__mean__0___1___SD__2" +
-                        "_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Loaded RT calibration: {0} points, R2={1:F4}.
-        /// </summary>
-        public static string PerFileScoringTask_ResolveCalibration_Loaded_RT_calibration___0__points__R2__1_ {
-            get {
-                return ResourceManager.GetString("PerFileScoringTask_ResolveCalibration_Loaded_RT_calibration___0__points__R2__1_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Saved calibration to {0}.
         /// </summary>
         public static string PerFileScoringTask_ResolveCalibration_Saved_calibration_to__0_ {
@@ -3101,6 +2796,16 @@ namespace pwiz.Osprey.Tasks {
             get {
                 return ResourceManager.GetString("RescoreHydration_OverlayFirstPassSidecar_Failed_to_read_the_first_pass_intermedia" +
                         "te_file_for__0___expected_at__1___", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The run&apos;s first-pass model could not be read from {0}. Run {1} again..
+        /// </summary>
+        public static string RunModelScorer_Load_The_run_s_first_pass_model_could_not_be_read_from__0___Run__1__again_ {
+            get {
+                return ResourceManager.GetString("RunModelScorer_Load_The_run_s_first_pass_model_could_not_be_read_from__0___Run__" +
+                        "1__again_", resourceCulture);
             }
         }
         

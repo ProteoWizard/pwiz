@@ -118,6 +118,12 @@ namespace TestRunner
             // Native heap keeps growing while tiered JIT recompiles the vendor readers' hot methods,
             // and Mobilion's SDK frees its internal HDF5 caches only periodically
             {"TestTicChromatogram", new ExpandedLeakCheck()},
+            // Native heap climbs for 15-25 iterations while tiered JIT recompiles the mzML reader's hot
+            // methods, then drops back; flat with DOTNET_TieredCompilation=0
+            {"AgilentMseChromatogramTest", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMolecules", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMoleculeMasses", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsNegativeSmallMolecules", new ExpandedLeakCheck()},
             // Tests which show the native common file dialog need more iterations to stabilize
             // because the Windows shell cache grows
             {"TestNativeFileDialog", new ExpandedLeakCheck(LeakCheckIterations * 4)},
@@ -316,6 +322,10 @@ namespace TestRunner
         [STAThread, MethodImpl(MethodImplOptions.NoOptimization)]
         static int Main(string[] args)
         {
+            // As shipping Skyline does, and earlier than its Main could here: hundreds of tests run
+            // in this process first, and any that opens a real file dialog can load a shell
+            // extension's older msvcp140, which every native library loaded afterwards would bind to.
+            Pwiz.Util.Misc.AppLocalCrt.Pin();
             Console.OutputEncoding = Encoding.UTF8;
 
             // dpiaware=on runs the tests system-DPI-aware, like shipping Skyline, so tutorial
