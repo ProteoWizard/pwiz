@@ -35,6 +35,7 @@ using Dock.Model.Core;
 using Ionic.Zip;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
@@ -274,6 +275,11 @@ internal sealed class MainWindow : Window
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
+        var importResults = new MenuItem { Header = "_Results..." };
+        importResults.Click += (_, _) => ImportResults();
+        var import = new MenuItem { Header = "_Import" };
+        import.Items.Add(importResults);
+        file.Items.Add(import);
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
         var export = new MenuItem { Header = "_Export" };
@@ -529,6 +535,38 @@ internal sealed class MainWindow : Window
     private void ShowResultsGrid()
     {
         ShowLiveReport("LiveResultsGrid", "Results Grid", () => new ResultsGridView());
+    }
+
+    /// <summary>
+    /// File > Import > Results..., as SkylineWindow.ImportResults: asks in an <see cref="FileUI.ImportResultsDlg"/>
+    /// for the files and the replicates they become, adds them to the document as one change, and shows the first
+    /// replicate added. The results loader then reads the files into the document's results cache, beside its file,
+    /// so a document never saved has none yet and is refused.
+    /// </summary>
+    private void ImportResults()
+    {
+        if (Document is not { } document)
+            return;
+        if (document.MoleculeTransitionCount == 0)
+        {
+            _ = MessageDialog.ShowAsync(this, "You must add at least one target transition before importing results.", AppName);
+            return;
+        }
+        if (DocumentFilePath is not { } documentPath)
+        {
+            _ = MessageDialog.ShowAsync(this, "You must save this document before importing results.", AppName);
+            return;
+        }
+        new FileUI.ImportResultsDlg(document, documentPath).ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this).ContinueWith(task =>
+        {
+            var namedResults = task.Result;
+            if (namedResults == null || namedResults.Length == 0 || Document is not { } current)
+                return;
+            string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
+            ModifyDocument(description, ResultsImport.AddResults(current, documentPath, namedResults, ExportOptimize.NONE, false));
+            // As the toolbar's replicate choice, which the grids and graphs follow
+            _replicates.SelectedItem = namedResults[0].Key;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>

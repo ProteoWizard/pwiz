@@ -61,6 +61,11 @@ namespace pwiz.SkylineTestPortable
         // Precursor results in the finished document with a truncated peak, and the peptides they belong to
         private const int TRUNCATED_ROW_COUNT = 163;
         private const int MISSING_DATA_PEPTIDE_COUNT = 33;
+        // The subjects whose runs the WinForms test imports when it takes no screenshots
+        private static readonly string[] QUICK_IMPORT_SUBJECTS = { "D_103", "D_108", "D_138", "D_196", "H_146", "H_148", "H_159", "H_162" };
+        // The list of files in the data source dialog, a ListView in WinForms Skyline
+        private const string LIST_BOX = "ListBox";
+        private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
 
         [TestMethod]
         public void TestGroupedStudies1TutorialPortable()
@@ -81,6 +86,7 @@ namespace pwiz.SkylineTestPortable
             WaitForDocumentLoaded();
             AssertEx.IsDocumentState(App.Document, null, 49, 137, 137, 789);
             SortPrecursorsByLibrary();
+            ImportResults();
             OpenFinishedDocument();
             ReviewAnnotations();
             PasteReplicateAnnotations();
@@ -107,6 +113,29 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(string.Empty, rows[80][libraryColumn]);
             TakeScreenshot(DocumentGrid, 2);
             Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        private void ImportResults()
+        {
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            // The files dialog starts in the folder of the document, where the tutorial keeps the runs
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            var runs = openDataSource.GetOptions(LIST_BOX).Where(name => name.EndsWith(".mzML")).ToList();
+            Assert.AreEqual(42, runs.Count);
+            // As the WinForms test, all the runs only for screenshots, and fewer, to be quicker, otherwise
+            if (!IsAutoScreenshotMode)
+                runs = runs.Where(run => QUICK_IMPORT_SUBJECTS.Any(subject => run.StartsWith(subject + "_REP"))).ToList();
+            Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+            var result = openDataSource.ClickButton("Open");
+            // WinForms Skyline shows the progress of the import in a window of its own
+            if (!result.Completed)
+                Assert.IsTrue(result.FormId.StartsWith("AllChromatogramsGraph:"), result.FormId);
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+            var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
+            CollectionAssert.AreEqual(runs.Select(Path.GetFileNameWithoutExtension).ToList(),
+                chromatograms.Select(chromatogram => chromatogram.Name).ToList());
+            Assert.IsTrue(chromatograms.All(chromatogram => chromatogram.IsLoaded));
+            App.SaveDocument(App.DocumentFilePath);
         }
 
         private void OpenFinishedDocument()
