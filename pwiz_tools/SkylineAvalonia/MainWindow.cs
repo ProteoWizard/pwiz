@@ -49,6 +49,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
@@ -68,6 +69,9 @@ namespace pwiz.SkylineAvalonia;
 internal sealed class MainWindow : Window
 {
     public const string AppName = "Skyline";
+
+    /// <summary>The key shortcuts are held with: Ctrl, or Command on macOS.</summary>
+    private static readonly KeyModifiers COMMAND_KEY = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
     // The form id of the Find Results view: FindResultsForm:Find Results, as Skyline's
     private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
@@ -194,6 +198,7 @@ internal sealed class MainWindow : Window
 
         var root = new DockPanel();
         var menu = MainMenu = CreateMenu();
+        new SystemMenuBar(this, menu).Attach();
         DockPanel.SetDock(menu, PanelDock.Top);
         DockPanel.SetDock(toolbar, PanelDock.Top);
         DockPanel.SetDock(statusBar, PanelDock.Bottom);
@@ -281,10 +286,10 @@ internal sealed class MainWindow : Window
 
     private Menu CreateMenu()
     {
-        var newDocument = CommandItem("_New", new KeyGesture(Key.N, KeyModifiers.Control), async () => await NewDocumentAsync());
-        var open = CommandItem("_Open...", new KeyGesture(Key.O, KeyModifiers.Control), async () => await OpenWithDialogAsync());
-        var save = CommandItem("_Save", new KeyGesture(Key.S, KeyModifiers.Control), async () => await SaveAsync());
-        var saveAs = CommandItem("Save _As...", new KeyGesture(Key.S, KeyModifiers.Control | KeyModifiers.Shift),
+        var newDocument = CommandItem("_New", new KeyGesture(Key.N, COMMAND_KEY), async () => await NewDocumentAsync());
+        var open = CommandItem("_Open...", new KeyGesture(Key.O, COMMAND_KEY), async () => await OpenWithDialogAsync());
+        var save = CommandItem("_Save", new KeyGesture(Key.S, COMMAND_KEY), async () => await SaveAsync());
+        var saveAs = CommandItem("Save _As...", new KeyGesture(Key.S, COMMAND_KEY | KeyModifiers.Shift),
                                  async () => await SaveAsAsync());
         var exit = new MenuItem { Header = "E_xit" };
         exit.Click += (_, _) => Close();
@@ -307,10 +312,10 @@ internal sealed class MainWindow : Window
         file.Items.Add(new Separator());
         file.Items.Add(exit);
 
-        _undoItem.InputGesture = new KeyGesture(Key.Z, KeyModifiers.Control);
+        _undoItem.InputGesture = new KeyGesture(Key.Z, COMMAND_KEY);
         _undoItem.Click += (_, _) => UndoRedo(-1);
         HotKeyManager.SetHotKey(_undoItem, _undoItem.InputGesture);
-        _redoItem.InputGesture = new KeyGesture(Key.Y, KeyModifiers.Control);
+        _redoItem.InputGesture = new KeyGesture(Key.Y, COMMAND_KEY);
         _redoItem.Click += (_, _) => UndoRedo(1);
         HotKeyManager.SetHotKey(_redoItem, _redoItem.InputGesture);
         var edit = new MenuItem { Header = "_Edit" };
@@ -325,7 +330,7 @@ internal sealed class MainWindow : Window
         // As Skyline's: Ctrl+A selects all in a text box that has the focus, the menu item every node in the tree
         edit.Items.Add(CommandItem("Select _All", null, () => _tree.SelectAll()));
         edit.Items.Add(new Separator());
-        edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, KeyModifiers.Control), ShowFindNodeDlg));
+        edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, COMMAND_KEY), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
         UpdateUndoRedoItems();
 
@@ -1045,13 +1050,13 @@ internal sealed class MainWindow : Window
     private MenuItem CreateArrangeGraphsMenu()
     {
         var arrange = new MenuItem { Header = "_Arrange Graphs" };
-        var tiled = new MenuItem { Header = "_Tiled", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Shift) };
+        var tiled = new MenuItem { Header = "_Tiled", InputGesture = new KeyGesture(Key.T, COMMAND_KEY | KeyModifiers.Shift) };
         tiled.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Tiled);
         var column = new MenuItem { Header = "_Column" };
         column.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Column);
         var row = new MenuItem { Header = "_Row" };
         row.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Row);
-        var tabbed = new MenuItem { Header = "T_abbed", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Alt) };
+        var tabbed = new MenuItem { Header = "T_abbed", InputGesture = new KeyGesture(Key.T, COMMAND_KEY | KeyModifiers.Alt) };
         tabbed.Click += (_, _) => ArrangeGraphsTabbed();
         var grouped = new MenuItem { Header = "_Grouped..." };
         grouped.Click += (_, _) => ArrangeGraphsGrouped();

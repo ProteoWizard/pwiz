@@ -17,6 +17,7 @@
  */
 
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using pwiz.SkylineAvalonia.Alerts;
@@ -25,7 +26,15 @@ namespace pwiz.SkylineAvalonia;
 
 internal sealed class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // The name of the application menu macOS shows, Avalonia Application otherwise
+        Name = MainWindow.AppName;
+        // An application menu of Skyline's own, so the one Avalonia adds, with About Avalonia, is not
+        // shown. macOS adds Services, Hide and Quit to it.
+        NativeMenu.SetMenu(this, new NativeMenu());
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
