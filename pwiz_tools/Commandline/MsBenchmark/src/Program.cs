@@ -14,7 +14,7 @@ namespace Pwiz.Tools.MsBenchmark;
 
 /// <summary>
 /// Read-only benchmark for MSData readers. Port of cpp <c>pwiz_tools/examples/msbenchmark</c>.
-/// CLI mirrors the cpp tool's positional shape: <c>msbenchmark-sharp &lt;mode&gt; &lt;detail&gt;
+/// CLI mirrors the cpp tool's positional shape: <c>msbenchmark &lt;mode&gt; &lt;detail&gt;
 /// &lt;file&gt; [--filter SPEC ...]</c>.
 /// </summary>
 /// <remarks>
@@ -27,7 +27,7 @@ public static class Program
 {
 #pragma warning disable CS1591 // Main is the entry point; no xmldoc needed.
     private const string Usage =
-        "Usage: msbenchmark-sharp <spectra|chromatograms|rampadapter|ramp> "
+        "Usage: msbenchmark <spectra|chromatograms|rampadapter|ramp> "
         + "<full-data|full-metadata|fast-metadata|instant-metadata> <filename> "
         + "[--filter <filter name> <options>] [another filter] [optional flags]\n\n"
         + "Iterates over a file's spectra to test reader speed. Detail levels match cpp's:\n"
@@ -55,7 +55,7 @@ public static class Program
         {
             // chromatograms / rampadapter / ramp: not yet implemented; surface a clear error
             // rather than silently succeeding so CI-style differential benches catch the gap.
-            Console.Error.WriteLine($"[msbenchmark-sharp] mode '{mode}' not implemented (cpp parity only — supported: spectra)");
+            Console.Error.WriteLine($"[msbenchmark] mode '{mode}' not implemented (cpp parity only — supported: spectra)");
             return 2;
         }
 
@@ -71,7 +71,7 @@ public static class Program
                             or "fast-metadata" or "instant-metadata"))
         {
             Console.Error.WriteLine(
-                "[msbenchmark-sharp] Second argument must be one of [full-data, full-metadata, fast-metadata, instant-metadata]");
+                "[msbenchmark] Second argument must be one of [full-data, full-metadata, fast-metadata, instant-metadata]");
             return 2;
         }
 

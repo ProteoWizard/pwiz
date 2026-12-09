@@ -14,9 +14,11 @@
     index.html           one product per folder; the product is the folder's name
 
   The page finds <ProductName>.json beside itself, reads the published version
-  from it, and links to <ProductName>-Setup-<version>.exe and to the portable
-  <ProductName>-<version>.zip. Nothing here needs editing per product or per
-  version.
+  from it, and links to <ProductName>-Setup-<version>.exe and the portable
+  <ProductName>-<version>.zip, which carry their own .NET runtime, and to
+  <ProductName>-NoNetRuntime-Setup-<version>.exe and
+  <ProductName>-NoNetRuntime-<version>.zip, which do not. Nothing here needs
+  editing per product or per version.
 -->
 <style>
   :root {
@@ -51,7 +53,7 @@
     text-decoration: none;
   }
   .download:hover { filter: brightness(1.1); }
-  .zip { margin-top: 1.5rem; }
+  .zip, .light { margin-top: 1.5rem; }
   .detail { margin-top: 2rem; padding: 1rem; border-radius: 0.5rem; background: var(--panel); color: var(--muted); font-size: 0.9rem; }
   .detail code { word-break: break-all; }
   .error { color: #b3261e; }
@@ -64,6 +66,7 @@
   <p id="version" class="version">Looking up the latest version...</p>
   <p id="link"></p>
   <p id="zip" class="zip" hidden></p>
+  <p id="light" class="light" hidden></p>
   <div id="detail" class="detail" hidden></div>
 </main>
 <script>
@@ -146,14 +149,36 @@
         zip.appendChild(zipLink);
         zip.appendChild(document.createTextNode(
           ", unblock it (Properties > Unblock), extract it, and run Skyline from the extracted " +
-          published.product + " folder. The .NET 10 Desktop Runtime must already be installed."));
+          published.product + " folder."));
         zip.hidden = false;
 
+        // The same two without the private runtime, for computers that have it installed.
+        var lightSetupName = published.product + "-NoNetRuntime-Setup-" + manifest.version + ".exe";
+        var lightZipName = published.product + "-NoNetRuntime-" + manifest.version + ".zip";
+        var light = document.getElementById("light");
+        light.textContent = "Both carry their own copy of the .NET runtime, so nothing needs to be installed first " +
+          "and no administrator rights are needed. If the .NET 10 Desktop Runtime is already installed, " +
+          "the smaller ";
+        var lightSetupLink = document.createElement("a");
+        lightSetupLink.href = publishedUrl(published.folder, lightSetupName);
+        lightSetupLink.textContent = "installer";
+        light.appendChild(lightSetupLink);
+        light.appendChild(document.createTextNode(" and "));
+        var lightZipLink = document.createElement("a");
+        lightZipLink.href = publishedUrl(published.folder, lightZipName);
+        lightZipLink.textContent = ".zip";
+        light.appendChild(lightZipLink);
+        light.appendChild(document.createTextNode(" without one use that instead."));
+        light.hidden = false;
+
         var detail = document.getElementById("detail");
-        detail.innerHTML = "Installer: <code></code><br>Zip: <code></code>";
+        detail.innerHTML = "Installer: <code></code><br>Zip: <code></code><br>" +
+          "Without the .NET runtime: <code></code>, <code></code>";
         var codes = detail.querySelectorAll("code");
         codes[0].textContent = fileName;
         codes[1].textContent = zipName;
+        codes[2].textContent = lightSetupName;
+        codes[3].textContent = lightZipName;
         detail.hidden = false;
       })
       .catch(function (e) {
