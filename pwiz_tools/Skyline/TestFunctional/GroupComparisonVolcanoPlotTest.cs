@@ -34,6 +34,7 @@ namespace pwiz.SkylineTestFunctional
     public class GroupComparisonVolcanoPlotTest : AbstractFunctionalTestEx
     {
         private const double ACCURACY = 1E-6;
+        private const string GROUP_COMPARISON_NAME = "Test Group Comparison";
         [TestMethod]
         public void TestGroupComparisonVolcanoPlot()
         {
@@ -46,8 +47,8 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument(@"Rat_plasma.sky");
 
             // Create new group comparison
-            CreateGroupComparison("Test Group Comparison", "Condition", "Healthy", "Diseased");
-            var grid = ShowDialog<FoldChangeGrid>(() => SkylineWindow.ShowGroupComparisonWindow("Test Group Comparison"));
+            CreateGroupComparison(GROUP_COMPARISON_NAME, "Condition", "Healthy", "Diseased");
+            var grid = ShowDialog<FoldChangeGrid>(() => SkylineWindow.ShowGroupComparisonWindow(GROUP_COMPARISON_NAME));
 
             // Wait for grid and show volcano plot
             var volcanoPlot = ShowDialog<FoldChangeVolcanoPlot>(() => grid.ShowVolcanoPlot());
@@ -157,10 +158,21 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             OpenDocument(@"Rat_plasma.sky");
 
-            var openForms = FormUtil.OpenForms.OfType<FoldChangeForm>().ToArray();
-            Assert.AreEqual(2, openForms.Length);
-            Assert.IsTrue(openForms.Any(f => f is FoldChangeVolcanoPlot));
-            Assert.IsTrue(openForms.Any(f => f is FoldChangeGrid));
+            // The restored forms are not all listed as open until the UI has caught up with the layout
+            FoldChangeForm[] openForms = null;
+            WaitForConditionUI(() =>
+                {
+                    openForms = FormUtil.OpenForms.OfType<FoldChangeForm>().ToArray();
+                    return openForms.OfType<FoldChangeGrid>().Count() == 1 &&
+                           openForms.OfType<FoldChangeVolcanoPlot>().Count() == 1;
+                },
+                () => string.Format(@"Expected a FoldChangeGrid and a FoldChangeVolcanoPlot, found: {0}",
+                    string.Join(@", ", openForms?.Select(f => f.GetType().Name) ?? Array.Empty<string>())));
+            RunUI(() =>
+            {
+                foreach (var form in openForms)
+                    Assert.AreEqual(GROUP_COMPARISON_NAME, form.FoldChangeBindingSource.GroupComparisonModel.GroupComparisonName);
+            });
         }
 
         private int GetPeptideCount()
