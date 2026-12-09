@@ -993,10 +993,13 @@ namespace pwiz.Skyline.Model.Results
         private FlagValues _flagValues;
         private short _massError;
         private readonly short _pointsAcross;
+        // Fills the 2 bytes of padding before _stdDev, so the version 16 to 19 layout is unchanged
+        private short _observedIonMobilityError;
         private readonly float _stdDev;
         private readonly float _skewness;
         private readonly float _kurtosis;
         private readonly float _shapeCorrelation;
+        private short _observedCcsError;
 
         [Flags]
         public enum FlagValues : ushort
@@ -1008,9 +1011,10 @@ namespace pwiz.Skyline.Model.Results
             peak_truncated =        0x0010,
             contains_id =           0x0020,
             used_id_alignment =     0x0040,
-            has_peak_shape = 0x0080,
+            has_peak_shape =        0x0080,
+            observed_ion_mobility_known = 0x0100,
+            observed_ccs_known =    0x0200,
 
-            // This is the last available flag
             mass_error_known =      0x8000,
         }
 
@@ -1034,6 +1038,32 @@ namespace pwiz.Skyline.Model.Results
             return (short) Math.Round(f*10);
         }
 
+        /// <summary>
+        /// Encodes an observed value as its percent error from the nominal value, times 100, so
+        /// a short holds 0.01% steps over +/-327%, the way mass error is stored as 10x its PPM.
+        /// Null when there is no nominal value or the error does not fit.
+        /// </summary>
+        public static short? ToPercentError100x(double? observed, double? nominal)
+        {
+            if (!(observed > 0) || !(nominal > 0))
+                return null;
+            double scaled = Math.Round((observed.Value - nominal.Value) / nominal.Value * 10000);
+            if (scaled < short.MinValue || scaled > short.MaxValue)
+                return null;
+            return (short) scaled;
+        }
+
+        /// <summary>
+        /// Recovers the observed value from its encoded percent error and the same nominal value
+        /// it was encoded against.
+        /// </summary>
+        public static float? FromPercentError100x(float? errorPercent, double? nominal)
+        {
+            if (!errorPercent.HasValue || !(nominal > 0))
+                return null;
+            return (float) (nominal.Value * (1 + errorPercent.Value / 100));
+        }
+
         public ChromPeak(float retentionTime, float startTime, float endTime, float area, float backgroundArea,
             float height, float fwhm, FlagValues flagValues, double? massError, int? pointsAcross, PeakShapeValues? peakShapeValues)
         {
@@ -1044,6 +1074,9 @@ namespace pwiz.Skyline.Model.Results
             _backgroundArea = backgroundArea;
             _height = height;
             _fwhm = fwhm;
+            _observedIonMobilityError = 0;
+            _observedCcsError = 0;
+            flagValues &= ~(FlagValues.observed_ion_mobility_known | FlagValues.observed_ccs_known);
             if (massError.HasValue)
             {
                 flagValues |= FlagValues.mass_error_known;
@@ -1077,7 +1110,8 @@ namespace pwiz.Skyline.Model.Results
                          FlagValues flags,
                          TimeIntensities timeIntensities,
                          ArrayImmutableList<float> rawTimes,
-                         MedianPeakShape medianPeakShape)
+                         MedianPeakShape medianPeakShape,
+                         IonMobilityFilter ionMobilityFilter = null)
             : this()
         {
             var times = timeIntensities.Times;
@@ -1141,10 +1175,10 @@ namespace pwiz.Skyline.Model.Results
             _massError = 0;
             if (massErrors != null)
             {
-                // Mass error is mean of mass errors in the peak, weighted by intensity
+                // Mass error is an intensity-weighted mean across the peak (m/z is a
+                // linearly-averageable coordinate).
                 double massError = 0;
                 double totalIntensity = 0;
-                // Subtract background intensity to reduce noise contribution to this mean value
                 double backgroundIntensity = Math.Min(intensities[peak.StartIndex], intensities[peak.EndIndex]);
                 for (int i = peak.StartIndex; i <= peak.EndIndex; i++)
                 {
@@ -1152,17 +1186,21 @@ namespace pwiz.Skyline.Model.Results
                     if (intensity <= 0)
                         continue;
 
-                    double massErrorLocal = massErrors[i];
                     totalIntensity += intensity;
-                    massError += (massErrorLocal - massError)*intensity/totalIntensity;
+                    massError += (massErrors[i] - massError) * intensity / totalIntensity;
                 }
-                // Only if intensity exceded the background at least once
                 if (totalIntensity > 0)
                 {
                     _flagValues |= FlagValues.mass_error_known;
                     _massError = To10x(massError);
                 }
             }
+            // Observed IM and CCS, unlike mass error, are read at the peak apex (see
+            // ApexObservedIonMobility) - IM is only meaningfully observable where the peak
+            // has signal, and IM units (e.g. 1/K0) are not linearly averageable.
+            GetApexObservedValues(timeIntensities, intensities, peak.StartIndex, peak.EndIndex,
+                out var apexIonMobility, out var apexCcs);
+            SetObservedValues(apexIonMobility, apexCcs, ionMobilityFilter);
             if (rawTimes != null)
             {
                 int pointsAcross = CountPointsAcross(rawTimes.AsSpan(), StartTime, EndTime);
@@ -1188,6 +1226,83 @@ namespace pwiz.Skyline.Model.Results
             {
                 _flagValues &= ~FlagValues.has_peak_shape;
             }
+        }
+
+        /// <summary>
+        /// Observed ion mobility for a peak is read at its apex - the maximum-intensity scan
+        /// in [mz, RT] space - because ion mobility is only meaningfully observable where the
+        /// peak actually has signal. To stay robust against gap/interpolated scans, the apex
+        /// is chosen among scans that carry a valid observed IM (a positive value; 0 and NaN
+        /// mark "no measurement"), so a gap at the literal maximum-intensity scan can't
+        /// suppress an otherwise-measurable IM. Only scans with signal qualify, since
+        /// interpolation copies a neighbor's IM onto the zero-intensity points it fills in.
+        /// Returns null when the peak carries no measurable IM anywhere (e.g. the source isn't
+        /// really IM data, or the peak has no signal), so the caller reports "unknown" rather
+        /// than fabricating a value. A single scan's IM is returned without averaging, since
+        /// IM units (e.g. 1/K0) are not linearly averageable.
+        /// </summary>
+        internal static float? ApexObservedIonMobility(IReadOnlyList<float> intensities,
+            IReadOnlyList<float> observedIonMobilities, int startIndex, int endIndex)
+        {
+            int apexIndex = ApexObservedIonMobilityIndex(intensities, observedIonMobilities, startIndex, endIndex);
+            return apexIndex >= 0 ? observedIonMobilities[apexIndex] : null;
+        }
+
+        private void SetObservedValues(double? observedIonMobility, double? observedCcs,
+            IonMobilityFilter ionMobilityFilter)
+        {
+            var ionMobilityError = ToPercentError100x(observedIonMobility, ionMobilityFilter?.IonMobility?.Mobility);
+            _observedIonMobilityError = ionMobilityError ?? 0;
+            if (ionMobilityError.HasValue)
+                _flagValues |= FlagValues.observed_ion_mobility_known;
+            else
+                _flagValues &= ~FlagValues.observed_ion_mobility_known;
+
+            var ccsError = ToPercentError100x(observedCcs, ionMobilityFilter?.CollisionalCrossSectionSqA);
+            _observedCcsError = ccsError ?? 0;
+            if (ccsError.HasValue)
+                _flagValues |= FlagValues.observed_ccs_known;
+            else
+                _flagValues &= ~FlagValues.observed_ccs_known;
+        }
+
+        /// <summary>
+        /// The observed IM and observed CCS at the peak apex chosen by
+        /// <see cref="ApexObservedIonMobility"/>. The CCS is the one converted from the IM of the
+        /// same point, or null when that point has none.
+        /// </summary>
+        private static void GetApexObservedValues(TimeIntensities timeIntensities, IReadOnlyList<float> intensities,
+            int startIndex, int endIndex, out float? observedIonMobility, out float? observedCcs)
+        {
+            observedIonMobility = observedCcs = null;
+            var observedIonMobilities = timeIntensities.ObservedIonMobilities;
+            if (observedIonMobilities == null)
+                return;
+            int apexIndex = ApexObservedIonMobilityIndex(intensities, observedIonMobilities, startIndex, endIndex);
+            if (apexIndex < 0)
+                return;
+            observedIonMobility = observedIonMobilities[apexIndex];
+            var observedCcsList = timeIntensities.ObservedCcs;
+            if (observedCcsList != null && apexIndex < observedCcsList.Count && observedCcsList[apexIndex] > 0)
+                observedCcs = observedCcsList[apexIndex];
+        }
+
+        private static int ApexObservedIonMobilityIndex(IReadOnlyList<float> intensities,
+            IReadOnlyList<float> observedIonMobilities, int startIndex, int endIndex)
+        {
+            int apexIndex = -1;
+            float apexIntensity = 0; // Strictly greater below, so zero-intensity scans never qualify
+            int count = Math.Min(intensities.Count, observedIonMobilities.Count);
+            for (int i = Math.Max(0, startIndex); i <= endIndex && i < count; i++)
+            {
+                var im = observedIonMobilities[i];
+                if (im > 0 && intensities[i] > apexIntensity) // im > 0 excludes 0/NaN "no measurement" scans
+                {
+                    apexIntensity = intensities[i];
+                    apexIndex = i;
+                }
+            }
+            return apexIndex;
         }
 
         /// <summary>
@@ -1277,6 +1392,68 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
+        /// <summary>
+        /// Percent error of the ion mobility observed at the peak apex (see
+        /// <see cref="ApexObservedIonMobility"/>) from the chromatogram's ion mobility, the center
+        /// of the filter it was extracted with. Set only when the peak is found from chromatogram
+        /// points that carry observed IM, which the cache does not store, so a peak picked again
+        /// from the cache (rescoring, manual integration) has none.
+        /// </summary>
+        public float? ObservedIonMobilityErrorPercent
+        {
+            get
+            {
+                if ((_flagValues & FlagValues.observed_ion_mobility_known) == 0)
+                    return null;
+                return _observedIonMobilityError / 100f;
+            }
+        }
+
+        /// <summary>
+        /// Percent error of the collision cross section observed at the peak apex from the
+        /// chromatogram's CCS. Set only when the data file is a vendor format that exposes an
+        /// IM-CCS conversion (a vendor-supplied black box); open formats like mzML and mz5 do not.
+        /// </summary>
+        public float? ObservedCcsErrorPercent
+        {
+            get
+            {
+                if ((_flagValues & FlagValues.observed_ccs_known) == 0)
+                    return null;
+                return _observedCcsError / 100f;
+            }
+        }
+
+        /// <summary>
+        /// Observed ion mobility in the units of the given filter, which must be the one the
+        /// chromatogram was extracted with.
+        /// </summary>
+        public float? GetObservedIonMobility(IonMobilityFilter ionMobilityFilter)
+        {
+            return FromPercentError100x(ObservedIonMobilityErrorPercent, ionMobilityFilter?.IonMobility?.Mobility);
+        }
+
+        /// <summary>
+        /// Observed collision cross section in sq Angstroms, from the CCS of the given filter,
+        /// which must be the one the chromatogram was extracted with.
+        /// </summary>
+        public float? GetObservedCcs(IonMobilityFilter ionMobilityFilter)
+        {
+            return FromPercentError100x(ObservedCcsErrorPercent, ionMobilityFilter?.CollisionalCrossSectionSqA);
+        }
+
+        /// <summary>
+        /// Returns a copy with the given observed values, stored as their errors from the filter's
+        /// ion mobility and CCS. A value with nothing to measure it against is dropped.
+        /// </summary>
+        public ChromPeak WithObservedValues(double? observedIonMobility, double? observedCcs,
+            IonMobilityFilter ionMobilityFilter)
+        {
+            var copy = this;
+            copy.SetObservedValues(observedIonMobility, observedCcs, ionMobilityFilter);
+            return copy;
+        }
+
         public PeakShapeValues? PeakShapeValues
         {
             get
@@ -1322,20 +1499,37 @@ namespace pwiz.Skyline.Model.Results
             {
                 return 36;
             }
-            return 52;
+            if (formatVersion < CacheFormatVersion.Twenty)
+            {
+                return 52;
+            }
+            return 56;
         }
 
-        public static StructSerializer<ChromPeak> StructSerializer(int chromPeakSize)
+        public static IItemSerializer<ChromPeak> StructSerializer(int chromPeakSize)
         {
-            return new StructSerializer<ChromPeak>
+            var structSerializer = new StructSerializer<ChromPeak>
             {
                 ItemSizeOnDisk = chromPeakSize,
                 DirectSerializer = DirectSerializer.Create(ReadArray, WriteArray)
             };
+            if (chromPeakSize >= GetStructSize(CacheFormatVersion.Twenty))
+            {
+                return structSerializer;
+            }
+
+            // Older formats have room for the observed IM/CCS flag bits but not for the CCS error,
+            // and their IM error slot is padding whose content is not defined
+            Func<ChromPeak, ChromPeak> converter = peak =>
+            {
+                peak.SetObservedValues(null, null, null);
+                return peak;
+            };
+            return ConvertedItemSerializer.Create(structSerializer, converter, converter);
         }
 
         public static ChromPeak IntegrateWithoutBackground(TimeIntensities timeIntensities, float startTime,
-            float endTime, FlagValues flags, MedianPeakShape medianPeakShape)
+            float endTime, FlagValues flags, MedianPeakShape medianPeakShape, IonMobilityFilter ionMobilityFilter = null)
         {
             int pointsAcrossPeak = 0;
             int startIndex = CollectionUtil.BinarySearch(timeIntensities.Times, startTime);
@@ -1498,8 +1692,11 @@ namespace pwiz.Skyline.Model.Results
                     (float)peakShapeStatistics.Kurtosis, correlation);
             }
 
+            GetApexObservedValues(timeIntensities, timeIntensities.Intensities, startIndex, endIndex,
+                out var observedIonMobility, out var observedCcs);
+
             return new ChromPeak((float) apexTime, startTime, endTime, (float) totalArea, 0, (float) apexHeight, fwhm, flags, massError,
-                pointsAcrossPeak, peakShapeValues);
+                pointsAcrossPeak, peakShapeValues).WithObservedValues(observedIonMobility, observedCcs, ionMobilityFilter);
         }
 
         #region Fast file I/O
@@ -2905,7 +3102,7 @@ namespace pwiz.Skyline.Model.Results
             }
             interpolatedTimeIntensities ??= GetTransformedTimeIntensities(TransformChrom.interpolated);
             return new PeakIntegrator(peakGroupIntegrator, ChromTransition.Source, RawTimeIntensities,
-                interpolatedTimeIntensities, null);
+                interpolatedTimeIntensities, null, GetIonMobilityFilter());
         }
 
         public int IndexOfPeak(double retentionTime)

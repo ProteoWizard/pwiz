@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Google.Protobuf;
+using pwiz.Common.Chemistry;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.ProtoBuf;
@@ -184,7 +185,7 @@ namespace pwiz.Skyline.Model.Results
                 {
                     continue;
                 }
-                WriteMassErrors(stream, timeIntensities.MassErrors);
+                WriteScaledShortErrors(stream, timeIntensities.MassErrors);
             }
             var scanIdsByChromSource = ScanIdsByChromSource();
             foreach (var chromSource in PERSISTED_CHROM_SOURCES)
@@ -198,12 +199,12 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        private static void WriteMassErrors(Stream stream, IList<float> values)
+        private static void WriteScaledShortErrors(Stream stream, IList<float> values)
         {
             PrimitiveArrays.Write(stream, values.Select(value => ChromPeak.To10x(value)).ToArray());
         }
 
-        private static float[] ReadMassErrors(Stream stream, int count)
+        private static float[] ReadScaledShortErrors(Stream stream, int count)
         {
             return PrimitiveArrays.Read<short>(stream, count).Select(value => value / 10f).ToArray();
         }
@@ -215,6 +216,7 @@ namespace pwiz.Skyline.Model.Results
             int numTrans = chromTransitions.Length;
             Assume.IsTrue(numTrans == chromGroupHeaderInfo.NumTransitions);
             int numPoints = chromGroupHeaderInfo.NumPoints;
+            bool hasMassErrorSlotPerTransition = HasMassErrorSlotPerTransition(stream, chromGroupHeaderInfo, chromTransitions);
             var sharedTimes = PrimitiveArrays.Read<float>(stream, numPoints);
             var transitionIntensities = new IList<float>[numTrans];
             for (int i = 0; i < numTrans; i++)
@@ -226,7 +228,15 @@ namespace pwiz.Skyline.Model.Results
             {
                 for (int i = 0; i < numTrans; i++)
                 {
-                    transitionMassErrors[i] = ReadMassErrors(stream, numPoints);
+                    // Symmetric with WriteToStream, which skips transitions whose array is null.
+                    // The per-transition MissingMassErrors flag records exactly those skips, so a
+                    // mixed group (group flag set, but missing on some transitions - e.g. from a
+                    // cache merge) round-trips without desyncing the stream.
+                    // In the Skyline 3.6 layout the missing transition's slot is kept (zero-filled),
+                    // so a rewrite (e.g. when minimizing) keeps the layout older versions read.
+                    if (chromTransitions[i].MissingMassErrors && !hasMassErrorSlotPerTransition)
+                        continue;
+                    transitionMassErrors[i] = ReadScaledShortErrors(stream, numPoints);
                 }
             }
             if (chromGroupHeaderInfo.HasFragmentScanIds)
@@ -252,6 +262,33 @@ namespace pwiz.Skyline.Model.Results
                 listOfTimeIntensities.Add(timeIntensities);
             }
             return new InterpolatedTimeIntensities(listOfTimeIntensities, chromTransitions.Select(chromTransition=>chromTransition.Source));
+        }
+
+        /// <summary>
+        /// Skyline 3.6 (cache format 11) wrote a zero-filled mass-error slot for every transition,
+        /// including those flagged MissingMassErrors, while <see cref="WriteToStream"/> writes none
+        /// for them. The flags are the same in both layouts, so the stream length decides.
+        /// </summary>
+        private static bool HasMassErrorSlotPerTransition(Stream stream, ChromGroupHeaderInfo chromGroupHeaderInfo,
+            ChromTransition[] chromTransitions)
+        {
+            if (!chromGroupHeaderInfo.HasMassErrors || !stream.CanSeek)
+                return false;
+            int numMissingMassErrors = chromTransitions.Count(chromTransition => chromTransition.MissingMassErrors);
+            if (numMissingMassErrors == 0)
+                return false;
+            int numPoints = chromGroupHeaderInfo.NumPoints;
+            int numTrans = chromTransitions.Length;
+            long slotPerTransitionLength = (long)sizeof(float) * numPoints * (numTrans + 1)
+                                           + (long)sizeof(short) * numPoints * numTrans;
+            int numScanIdLists = new[]
+            {
+                chromGroupHeaderInfo.HasFragmentScanIds,
+                chromGroupHeaderInfo.HasSimScanIds,
+                chromGroupHeaderInfo.HasMs1ScanIds
+            }.Count(hasScanIds => hasScanIds);
+            slotPerTransitionLength += (long)sizeof(int) * numPoints * numScanIdLists;
+            return stream.Length - stream.Position == slotPerTransitionLength;
         }
 
         public override TimeIntensitiesGroup Truncate(float newStartTime, float newEndTime)
@@ -290,6 +327,19 @@ namespace pwiz.Skyline.Model.Results
         }
         public InterpolationParams InterpolationParams { get; private set; }
         public bool InferZeroes { get { return InterpolationParams != null && InterpolationParams.InferZeroes; } }
+
+        /// <summary>
+        /// True for the ion mobility units we track an observed value for (drift time, 1/K0).
+        /// False for FAIMS (compensation_V), Waters SONAR (waters_sonar, which uses IMS hardware
+        /// to filter precursor m/z and is not ion mobility), and none/unknown. Units come from the
+        /// data file, so this holds even when no IM&lt;-&gt;CCS converter is available (e.g. mzML).
+        /// </summary>
+        public static bool IsTrackedObservedIonMobilityUnit(eIonMobilityUnits units)
+        {
+            return units == eIonMobilityUnits.inverse_K0_Vsec_per_cm2 ||
+                   units == eIonMobilityUnits.drift_time_msec;
+        }
+
         public InterpolatedTimeIntensities Interpolate(IEnumerable<ChromSource> chromSources)
         {
             var interpolatedTimes = GetInterpolatedTimes();

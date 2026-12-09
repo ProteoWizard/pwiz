@@ -34,13 +34,15 @@ namespace pwiz.Skyline.Model.Results
         {
         }
 
-        public PeakIntegrator(PeakGroupIntegrator peakGroupIntegrator, ChromSource chromSource, TimeIntensities rawTimeIntensities, TimeIntensities interpolatedTimeIntensities, IPeakFinder peakFinder)
+        public PeakIntegrator(PeakGroupIntegrator peakGroupIntegrator, ChromSource chromSource, TimeIntensities rawTimeIntensities, TimeIntensities interpolatedTimeIntensities, IPeakFinder peakFinder,
+            IonMobilityFilter ionMobilityFilter = null)
         {
             PeakGroupIntegrator = peakGroupIntegrator;
             ChromSource = chromSource;
             RawTimeIntensities = rawTimeIntensities;
             InterpolatedTimeIntensities = interpolatedTimeIntensities;
             PeakFinder = peakFinder;
+            IonMobilityFilter = ionMobilityFilter;
         }
 
         public PeakGroupIntegrator PeakGroupIntegrator { get; }
@@ -53,6 +55,11 @@ namespace pwiz.Skyline.Model.Results
         public IPeakFinder PeakFinder { get; private set; }
         public TimeIntensities InterpolatedTimeIntensities { get; }
         public TimeIntensities RawTimeIntensities { get; }
+        /// <summary>
+        /// The filter the chromatogram was extracted with, whose ion mobility and CCS each peak's
+        /// observed values are stored relative to.
+        /// </summary>
+        public IonMobilityFilter IonMobilityFilter { get; }
         public TimeIntervals TimeIntervals
         {
             get { return PeakGroupIntegrator.TimeIntervals; }
@@ -81,7 +88,7 @@ namespace pwiz.Skyline.Model.Results
                 return ChromPeak.EMPTY;
             }
             var foundPeak = PeakFinder.GetPeak(startIndex, endIndex);
-            var chromPeak = new ChromPeak(PeakFinder, foundPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+            var chromPeak = new ChromPeak(PeakFinder, foundPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime), IonMobilityFilter);
             return chromPeak;
         }
 
@@ -98,7 +105,7 @@ namespace pwiz.Skyline.Model.Results
 
             var startTime = InterpolatedTimeIntensities.Times[peakMax.StartIndex];
             var endTime = InterpolatedTimeIntensities.Times[peakMax.EndIndex];
-            var chromPeak = new ChromPeak(PeakFinder, interpolatedPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+            var chromPeak = new ChromPeak(PeakFinder, interpolatedPeak, flags, InterpolatedTimeIntensities, RawTimeIntensities?.Times, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime), IonMobilityFilter);
             if (!BackgroundSubtraction)
             {
                 chromPeak = IntegratePeakWithoutBackground(startTime, endTime, flags);
@@ -122,7 +129,7 @@ namespace pwiz.Skyline.Model.Results
                 }
             }
             return ChromPeak.IntegrateWithoutBackground(RawTimeIntensities ?? InterpolatedTimeIntensities, startTime,
-                endTime, flags, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+                endTime, flags, PeakGroupIntegrator.GetMedianChromatogram(startTime, endTime), IonMobilityFilter);
         }
 
         public bool BackgroundSubtraction
