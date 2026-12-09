@@ -15,8 +15,8 @@
 # Pass --all (or -a) to clear the caches too. Measured cost of doing so:
 #   - vendor-assemblies/ re-extract (171 MB across 7 vendors): ~2 s. Cheap,
 #     because it's a local 7z unpack of checked-in archives.
-#   - installer/cache/: a ~56 MB re-download of the .NET desktop runtime from
-#     aka.ms, and only on builds that run the installer. That's the real cost
+#   - installer/cache/: an ~80 MB re-download of the .NET runtime zips from
+#     Microsoft, and only on builds that run the installer. That's the real cost
 #     of --all, and it's a reliability cost as much as a time one - it puts an
 #     external endpoint on the build's critical path.
 # Both caches are content-addressed (vendor archives by SHA-256 via the pins
@@ -41,7 +41,7 @@
 #     next build from the vendor 7z archives' SHA-256 + git history)
 #
 # What gets removed only with --all:
-#   - installer/cache/ (~56 MB .NET runtime installer; re-downloaded by the
+#   - installer/cache/ (the pinned .NET runtime zips, ~80 MB; re-downloaded by the
 #     installer build on the next run if missing)
 #   - vendor-assemblies/ (DLLs extracted from the vendor 7z archives by the
 #     .csproj ExtractVendorAssemblies targets - one top-level dir, per
