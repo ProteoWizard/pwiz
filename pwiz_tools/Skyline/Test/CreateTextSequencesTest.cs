@@ -44,7 +44,9 @@ namespace pwiz.SkylineTest
             var document =
                 (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(
                     new StringReader(STATIC_AND_HEAVY_MODIFICATIONS_DOCUMENT));
-            var modFontHolder = CreateModFontHolder();
+            // Constructing a Control would install a WindowsFormsSynchronizationContext, which
+            // creates a hidden window, and under Wine that intermittently fails.
+            var modFontHolder = new ModFontHolder(Control.DefaultFont);
             var oxidizedPeptide = document.Molecules.First();
             VerifyTextSequences(PeptideTreeNode.CreateTextSequences(oxidizedPeptide, document.Settings, "MPEPTIDE", null, modFontHolder),
                 Tuple.Create("M", FontStyle.Bold | FontStyle.Underline, Color.Blue),
@@ -66,32 +68,12 @@ namespace pwiz.SkylineTest
                 (SrmDocument)new XmlSerializer(typeof(SrmDocument)).Deserialize(
                     new StringReader(NEUTRAL_LOSS_DOCUMENT));
             var peptideDocNode = document.Molecules.First();
-            var modFontHolder = CreateModFontHolder();
+            var modFontHolder = new ModFontHolder(Control.DefaultFont);
             var textSequences = PeptideTreeNode.CreateTextSequences(peptideDocNode, document.Settings, "MGFGGTLEIK", null, modFontHolder);
             VerifyTextSequences(textSequences,
                 Tuple.Create("M", FontStyle.Bold | FontStyle.Underline, Color.Black),
                 Tuple.Create("GFGGTLEIK", FontStyle.Regular, Color.Black)
             );
-        }
-
-        /// <summary>
-        /// Creates a <see cref="ModFontHolder"/> without creating any window. A Control's constructor
-        /// normally installs a WinForms synchronization context, which creates a hidden window, and
-        /// under Wine that intermittently fails with "Error creating window handle". The holder only
-        /// needs the control's font, which does not require a window.
-        /// </summary>
-        private static ModFontHolder CreateModFontHolder()
-        {
-            var autoInstall = WindowsFormsSynchronizationContext.AutoInstall;
-            WindowsFormsSynchronizationContext.AutoInstall = false;
-            try
-            {
-                return new ModFontHolder(new Control());
-            }
-            finally
-            {
-                WindowsFormsSynchronizationContext.AutoInstall = autoInstall;
-            }
         }
 
         private void VerifyTextSequences(IList<TextSequence> textSequences,
