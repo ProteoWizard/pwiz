@@ -1455,6 +1455,27 @@ public class BuildTests
             referenceCheckName: "spectronaut-sn-report.check");
     }
 
+    /// <summary>
+    /// A Spectronaut timsTOF export whose precursor ids carry Spectronaut's own id after the
+    /// charge - <c>_PEPTIDE_.2 [1869359426]</c>. Being all digits, that id read as a delta mass
+    /// on the last residue of every precursor, and merged with any real modification there. The
+    /// sgs-sample1 fixtures cannot cover it: they came from an export that writes no id.
+    /// The subset also carries measured ion mobility, charges 1-6, N-terminal Acetyl merged with
+    /// Oxidation and with Carbamidomethyl on residue 1, 12 precursors modified on their last
+    /// residue, and 3 precursors absent from the search file.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_SnReport_PrecursorIds()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_SnReport_PrecursorIds),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/hela-ttultra.sn-report.zip" },
+            outputBlibName: "spectronaut-ttultra.blib",
+            referenceCheckName: "spectronaut-ttultra.check");
+    }
+
     /// <summary>Jamfile.jam:344 — <c>paser-hela-dia</c>.</summary>
     [TestMethod]
     public void Paser_HelaDia()

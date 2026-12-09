@@ -15,3 +15,16 @@ and two precursors present in the results but not in the library.
 sgs-sample1.sn-report.zip holds the same two files, stored uncompressed, the way Spectronaut
 ships a report export. The loose pair is the same data outside a container, so between the two
 tests both input shapes are covered.
+
+hela-ttultra.sn-report.zip is a 57-precursor subset of a Spectronaut timsTOF Ultra export of
+HeLa (November 2026), kept because its precursor ids are spelled differently: Spectronaut
+appends its own precursor id after the charge - _PEPTIDE_.2 [1869359426]. That id is all
+digits, so reading past the closing underscore takes it for a delta mass on the last residue
+of every precursor, merging with any real modification there. The sgs-sample1 files above
+cannot show this; they came from an export that writes no id.
+
+The subset covers charges 1-6, measured ion mobility, all three runs, 12 precursors modified
+on their last residue, N-terminal Acetyl merged with Oxidation and with Carbamidomethyl on
+residue 1 (58.005479 and 99.032028), and 3 precursors absent from the search file. Both
+parquet files are written in several row groups, as the exports are, so a precursor whose
+fragments straddle a row-group boundary is exercised.
