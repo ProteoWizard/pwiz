@@ -454,13 +454,15 @@ public sealed class SpectrumListSimple : SpectrumListBase
     public override SpectrumIdentity SpectrumIdentity(int index) => Spectra[index];
 
     /// <inheritdoc/>
-    /// <remarks>Returns the stored instance, marked <see cref="Spectrum.RetainedByList"/>.</remarks>
-    public override Spectrum GetSpectrum(int index, bool getBinaryData = false)
-    {
-        var spectrum = Spectra[index];
-        spectrum.RetainedByList = true;
-        return spectrum;
-    }
+    /// <remarks>
+    /// Returns a copy, not the stored instance: the analysis wrappers modify the spectrum they
+    /// read in place, so handing out <see cref="Spectra"/>' own objects would apply a wrapper's
+    /// change again on every later read - which a writer's count-repair rewrite does. The copy
+    /// belongs to the caller, so it is not marked <see cref="Spectrum.RetainedByList"/> and its
+    /// arrays may be detached. Code that means to change the stored spectra goes through
+    /// <see cref="Spectra"/>.
+    /// </remarks>
+    public override Spectrum GetSpectrum(int index, bool getBinaryData = false) => Spectra[index].DeepCopy();
 
     /// <inheritdoc/>
     public override DataProcessing? DataProcessing => Dp;
