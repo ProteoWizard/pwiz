@@ -49,6 +49,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.Tools;
@@ -81,6 +82,8 @@ internal sealed class MainWindow : Window
     private readonly Factory _factory = new();
     private readonly IRootDock _dockLayout;
     private readonly DocumentDock _documents;
+    private readonly ProportionalDock _layout;
+    private readonly DockControl _dockControl;
     private readonly Document _summaryDocument;
     private readonly Dictionary<string, (Document Dockable, ILiveReport View)> _liveReports = new();
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
@@ -157,7 +160,7 @@ internal sealed class MainWindow : Window
             VisibleDockables = factory.CreateList<IDockable>(properties),
             ActiveDockable = properties,
         };
-        var layout = new ProportionalDock
+        var layout = _layout = new ProportionalDock
         {
             Orientation = DockOrientation.Horizontal,
             VisibleDockables = factory.CreateList<IDockable>(left, new ProportionalDockSplitter(), _documents, new ProportionalDockSplitter(), right),
@@ -168,7 +171,7 @@ internal sealed class MainWindow : Window
         rootDock.ActiveDockable = layout;
         factory.InitLayout(rootDock);
         _dockLayout = rootDock;
-        var dockControl = new DockControl { Factory = factory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
+        var dockControl = _dockControl = new DockControl { Factory = factory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
         factory.DockableClosed += (_, e) =>
         {
             foreach (var entry in _liveReports.Where(entry => ReferenceEquals(entry.Value.Dockable, e.Dockable)).ToList())
@@ -363,6 +366,8 @@ internal sealed class MainWindow : Window
         view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
                                       () => new ChromatogramView()));
         view.Items.Add(CreateAutoZoomMenu());
+        view.Items.Add(new Separator());
+        view.Items.Add(CreateArrangeGraphsMenu());
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -1031,7 +1036,189 @@ internal sealed class MainWindow : Window
                 view.ShowMessage("Open a Skyline document with File > Open.");
         }
         _factory.SetActiveDockable(entry.Dockable);
-        _factory.SetFocusedDockable(_documents, entry.Dockable);
+        _factory.SetFocusedDockable(entry.Dockable.Owner as IDock ?? _documents, entry.Dockable);
+    }
+
+    private const double MAX_TILED_ASPECT_RATIO = 2;
+
+    /// <summary>View > Arrange Graphs, as Skyline's: the open graphs and grids laid out in panes.</summary>
+    private MenuItem CreateArrangeGraphsMenu()
+    {
+        var arrange = new MenuItem { Header = "_Arrange Graphs" };
+        var tiled = new MenuItem { Header = "_Tiled", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Shift) };
+        tiled.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Tiled);
+        var column = new MenuItem { Header = "_Column" };
+        column.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Column);
+        var row = new MenuItem { Header = "_Row" };
+        row.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Row);
+        var tabbed = new MenuItem { Header = "T_abbed", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Alt) };
+        tabbed.Click += (_, _) => ArrangeGraphsTabbed();
+        var grouped = new MenuItem { Header = "_Grouped..." };
+        grouped.Click += (_, _) => ArrangeGraphsGrouped();
+        arrange.Items.Add(tiled);
+        arrange.Items.Add(column);
+        arrange.Items.Add(row);
+        arrange.Items.Add(tabbed);
+        arrange.Items.Add(grouped);
+        return arrange;
+    }
+
+    /// <summary>The part of the layout between the Targets and Properties panes, where the graphs and grids open.</summary>
+    private IDockable GraphArea => _layout.VisibleDockables!.First(dockable => dockable is not IToolDock && dockable is not IProportionalDockSplitter);
+
+    /// <summary>
+    /// The graphs and grids open in the graph area, as SkylineWindow.GetArrangeableGraphs: in the order they are
+    /// placed, top to bottom and left to right, or in the order Skyline lists them, which puts the library match
+    /// first, then the retention time and peak area graphs, then the chromatograms.
+    /// </summary>
+    private List<IDockable> GetArrangeableGraphs(GroupGraphsOrder order, bool reversed)
+    {
+        var graphArea = GraphArea;
+        var graphs = (graphArea is IDock dock ? _factory.Find(dock, dockable => dockable is IDocument) : new[] { graphArea })
+            .Where(dockable => !ReferenceEquals(dockable, _summaryDocument)).Distinct().ToList();
+        if (order != GroupGraphsOrder.Position)
+            graphs = graphs.OrderBy(graph => DocumentOrder(graph.Id)).ToList();
+        if (reversed)
+            graphs.Reverse();
+        return graphs;
+    }
+
+    private static int DocumentOrder(string? id)
+    {
+        string[] kinds = { "GraphSpectrum", "GraphSummary:RetentionTime", "GraphSummary:PeakArea", "GraphChromatogram" };
+        int index = Array.FindIndex(kinds, kind => id?.StartsWith(kind, StringComparison.Ordinal) ?? false);
+        return index < 0 ? kinds.Length : index;
+    }
+
+    private GroupGraphsOrder ArrangeGraphsOrder => Enum.TryParse(Settings.Default.ArrangeGraphsOrder, out GroupGraphsOrder order) ? order : GroupGraphsOrder.Position;
+
+    /// <summary>View > Arrange Graphs > Tiled, Row or Column: each graph in its own pane.</summary>
+    private void ArrangeGraphs(DisplayGraphsType displayType)
+    {
+        var graphs = GetArrangeableGraphs(ArrangeGraphsOrder, Settings.Default.ArrangeGraphsReversed);
+        if (graphs.Count >= 2)
+            ArrangeGraphsGrouped(graphs, graphs.Count, GroupGraphsType.separated, displayType);
+    }
+
+    /// <summary>View > Arrange Graphs > Tabbed: every graph a tab of one pane.</summary>
+    private void ArrangeGraphsTabbed()
+    {
+        var graphs = GetArrangeableGraphs(ArrangeGraphsOrder, Settings.Default.ArrangeGraphsReversed);
+        if (graphs.Count >= 2)
+            ArrangeGraphsGrouped(graphs, 1, GroupGraphsType.separated, DisplayGraphsType.Tiled);
+    }
+
+    /// <summary>View > Arrange Graphs > Grouped: the graphs dealt among as many panes as the user chooses.</summary>
+    private void ArrangeGraphsGrouped()
+    {
+        int count = GetArrangeableGraphs(GroupGraphsOrder.Position, false).Count;
+        var dlg = new ArrangeGraphsGroupedDlg(Math.Max(1, count));
+        dlg.ShowDialog<GroupedArrangement?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } arrangement)
+                return;
+            var graphs = GetArrangeableGraphs(arrangement.GroupOrder, arrangement.Reversed);
+            if (graphs.Count >= 2)
+                ArrangeGraphsGrouped(graphs, arrangement.Groups, arrangement.GroupType, arrangement.DisplayType);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ArrangeGraphsGrouped: the graphs dealt into <paramref name="groups"/> panes, each a set
+    /// of tabs, laid out in one row, one column, or as many rows as keep each pane no more than twice as tall as
+    /// it is wide. The document's own tab stays in the first pane.
+    /// </summary>
+    private void ArrangeGraphsGrouped(IList<IDockable> graphs, int groups, GroupGraphsType groupType, DisplayGraphsType displayType)
+    {
+        groups = Math.Max(1, Math.Min(groups, graphs.Count));
+        var graphArea = GraphArea;
+        // The graph area's size, from the window's and the share the side panes take of its width
+        double sideShare = _layout.VisibleDockables!.OfType<IToolDock>().Sum(side => double.IsNaN(side.Proportion) ? 0 : side.Proportion);
+        double width = Math.Max(1, _dockControl.Bounds.Width * (1 - sideShare));
+        double height = Math.Max(1, _dockControl.Bounds.Height);
+        int rows;
+        if (displayType == DisplayGraphsType.Row)
+            rows = 1;
+        else if (displayType == DisplayGraphsType.Column)
+            rows = groups;
+        else
+        {
+            rows = 1;
+            while (rows < groups && height / rows / (width / (groups / rows + (groups % rows > 0 ? 1 : 0))) > MAX_TILED_ASPECT_RATIO)
+                rows++;
+        }
+        int longRows = groups % rows;
+        int columnsShort = groups / rows;
+
+        // The graphs of each pane, row by row
+        var tiles = new List<List<List<IDockable>>>();
+        for (int iRow = 0; iRow < rows; iRow++)
+        {
+            int columns = columnsShort + (iRow < longRows ? 1 : 0);
+            tiles.Add(Enumerable.Range(0, columns).Select(_ => new List<IDockable>()).ToList());
+        }
+        if (groupType == GroupGraphsType.distributed)
+        {
+            // As if dealing a deck of cards over the groups
+            for (int iGraph = 0; iGraph < graphs.Count;)
+            {
+                foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
+                {
+                    if (iGraph < graphs.Count)
+                        pane.Add(graphs[iGraph++]);
+                }
+            }
+        }
+        else
+        {
+            // Filling each group before going on to the next
+            int longGroups = graphs.Count % groups;
+            int tabsShort = graphs.Count / groups;
+            int iGroup = 0, iGraph = 0;
+            foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
+            {
+                int tabs = tabsShort + (iGroup++ < longGroups ? 1 : 0);
+                for (int iTab = 0; iTab < tabs; iTab++)
+                    pane.Add(graphs[iGraph++]);
+            }
+        }
+
+        // The panes that held the graphs let them go, so that each graph is in just one
+        if (graphArea is IDock oldArea)
+        {
+            foreach (var oldDock in _factory.Find(oldArea, dockable => dockable is IDocumentDock).OfType<IDock>().Append(oldArea).OfType<IDocumentDock>())
+                oldDock.VisibleDockables = _factory.CreateList<IDockable>();
+        }
+        bool isFirst = true;
+        int paneNumber = 0;
+        IDockable Pane(List<IDockable> paneGraphs)
+        {
+            var dock = isFirst ? _documents : new DocumentDock { Id = "Documents" + ++paneNumber, CanCreateDocument = false };
+            var dockables = isFirst ? paneGraphs.Prepend(_summaryDocument) : paneGraphs;
+            isFirst = false;
+            dock.VisibleDockables = _factory.CreateList(dockables.ToArray());
+            dock.ActiveDockable = paneGraphs[0];
+            return dock;
+        }
+        IDockable Split(IList<IDockable> parts, DockOrientation orientation)
+        {
+            if (parts.Count == 1)
+                return parts[0];
+            var split = new List<IDockable>();
+            foreach (var part in parts)
+            {
+                if (split.Count > 0)
+                    split.Add(new ProportionalDockSplitter());
+                split.Add(part);
+            }
+            return new ProportionalDock { Orientation = orientation, VisibleDockables = _factory.CreateList(split.ToArray()) };
+        }
+        var arranged = Split(tiles.Select(rowTiles => Split(rowTiles.Select(Pane).ToList(), DockOrientation.Horizontal)).ToList(),
+                             DockOrientation.Vertical);
+        arranged.Proportion = graphArea.Proportion;
+        int index = _layout.VisibleDockables!.IndexOf(graphArea);
+        _layout.VisibleDockables[index] = arranged;
+        _factory.InitDockable(arranged, _layout);
     }
 
     private void SetState(LiveReportState state)

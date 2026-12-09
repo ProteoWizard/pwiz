@@ -143,6 +143,14 @@ namespace pwiz.SkylineTestPortable
             SelectPeptide(0);
             if (UiName != UI_WINFORMS)
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
+            // The graphs dealt among three panes, as the tutorial arranges its chromatograms
+            var arrangeGraphs = Opened(App.ClickMainMenuItem("View > Arrange Graphs > Grouped..."), "ArrangeGraphsGroupedDlg");
+            Completed(arrangeGraphs.SetValue("Group panes", 3.ToString(CultureInfo.CurrentCulture)));
+            Completed(arrangeGraphs.SetValue("Distribute graphs among groups", true.ToString()));
+            Completed(arrangeGraphs.SetValue("Display", "Tiled"));
+            Completed(arrangeGraphs.SetValue("Sort order", "Document"));
+            TakeScreenshot(arrangeGraphs, 7);
+            Completed(arrangeGraphs.DismissWithAcceptButton());
             if (IsTakingScreenshots)
             {
                 var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith(MAIN_WINDOW));
