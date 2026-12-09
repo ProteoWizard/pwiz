@@ -248,118 +248,29 @@ Write-Host "    folder   $installUrl"
 Write-Host "    manifest $manifestPath"
 
 # 4. Private-runtime stage: the stage plus the .NET runtime in a dotnet\ folder beside
-#    Skyline. The runtime is pinned, taken from Microsoft's zips (versions and SHA-512 from
-#    https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json), never
-#    from the build machine; a .NET security release is a reason to raise it and release.
-#    The desktop runtime zip holds only Microsoft.WindowsDesktop.App; the base runtime zip
-#    adds Microsoft.NETCore.App, host\fxr and dotnet.exe. The apphost pack supplies the
-#    template the executables are rewritten from.
-$privateRuntimeVersion = '10.0.15'
-$privateRuntimeZips = @(
-    @{ Url = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$privateRuntimeVersion/dotnet-runtime-$privateRuntimeVersion-win-x64.zip"
-       Sha512 = '06f0bedd59ae4ac722ada805a6d6bbf605bcdc790c71f59b7003878072902b5cde5dec8c40c0baa81192660d4748e9d79afdbdcb0c0ea9d6b821d0a044c4c6dd' },
-    @{ Url = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$privateRuntimeVersion/windowsdesktop-runtime-$privateRuntimeVersion-win-x64.zip"
-       Sha512 = 'd82ee2e70f0c1ee7af3a908a944541993782aa80a3fd2b2e02a3fdf27edc81c0ad946f14a3fe34bae295f1b7a23f5d35a466239726e4457bb200de0344e077c4' }
-)
-$appHostPackZip = @{
-    Url = "https://builds.dotnet.microsoft.com/dotnet/Runtime/$privateRuntimeVersion/dotnet-apphost-pack-$privateRuntimeVersion-win-x64.zip"
-    Sha512 = '115446f6378dbfd97ab104555addcc9d7f1e0ecee00287612ef2dd38d6f57bbe192eca44ae2c6b894da4c26ec2379e9ef37a080a2a0e15fca68bd15c44d35059'
-}
-
-function Get-VerifiedDownload([hashtable] $download) {
-    if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory $cacheDir -Force | Out-Null }
-    $path = Join-Path $cacheDir ([uri] $download.Url).Segments[-1]
-    if (-not (Test-Path $path)) {
-        Write-Host "    downloading $($download.Url)"
-        Invoke-WebRequest -Uri $download.Url -OutFile $path
-    }
-    $actual = (Get-FileHash -Path $path -Algorithm SHA512).Hash
-    if ($actual -ne $download.Sha512) {
-        throw "$path has SHA-512 $actual, not the pinned $($download.Sha512). Delete it to download it again."
-    }
-    return $path
-}
-
-# The subsystem field of the PE optional header: 2 is a Windows GUI program, 3 a console one.
-function Test-WindowsGuiExe([string] $path) {
-    $bytes = [System.IO.File]::ReadAllBytes($path)
-    $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
-    return [BitConverter]::ToUInt16($bytes, $peOffset + 0x5C) -eq 2
-}
-
-Write-Host "`n==> private-runtime stage (.NET $privateRuntimeVersion)" -ForegroundColor Cyan
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+#    Skyline, with every .NET executable written again to look there
+#    (scripts\installer\common\PrivateDotNetRuntime.ps1, shared with the ProteoWizard
+#    installer, which also pins the runtime version). Made before anything is signed,
+#    because writing an executable again drops its signature.
+. (Join-Path $pwizSharpInstaller 'common\PrivateDotNetRuntime.ps1')
+Write-Host "`n==> private-runtime stage (.NET $PrivateDotNetRuntimeVersion)" -ForegroundColor Cyan
 $privateStageDir = Join-Path $OutputDir 'stage-privateruntime'
 if (Test-Path $privateStageDir) { Remove-Item $privateStageDir -Recurse -Force }
 Copy-Item $stagingDir $privateStageDir -Recurse
-$privateRuntimeDir = Join-Path $privateStageDir 'dotnet'
-foreach ($download in $privateRuntimeZips) {
-    [System.IO.Compression.ZipFile]::ExtractToDirectory((Get-VerifiedDownload $download), $privateRuntimeDir, $true)
+$rewritten = Add-PrivateDotNetRuntime -StageDir $privateStageDir -CacheDir $cacheDir -SdkProjectDir $skylineDir
+Write-Host "    runtime in $privateStageDir\$PrivateDotNetRuntimeFolder; looking there: $($rewritten -join ', ')"
+# One left as built would still look for a machine-wide runtime, and only its user would
+# find out.
+$mustLookThere = @($channelExe, 'SkylineCmd.exe', 'SkylineProcessRunner.exe', 'msconvert.exe', 'BlibBuild.exe', 'BlibFilter.exe')
+$notRewritten = $mustLookThere | Where-Object { $_ -notin $rewritten }
+if ($notRewritten) {
+    throw "Not pointed at the private runtime: $($notRewritten -join ', '). Each needs its .dll and .runtimeconfig.json beside it in the stage."
 }
-$appHostTemplate = Join-Path $cacheDir "apphost-$privateRuntimeVersion.exe"
-if (-not (Test-Path $appHostTemplate)) {
-    $packZip = [System.IO.Compression.ZipFile]::OpenRead((Get-VerifiedDownload $appHostPackZip))
-    try {
-        $entry = $packZip.GetEntry("packs/Microsoft.NETCore.App.Host.win-x64/$privateRuntimeVersion/runtimes/win-x64/native/apphost.exe")
-        if (-not $entry) { throw "The apphost pack has no apphost.exe for $privateRuntimeVersion." }
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $appHostTemplate)
-    }
-    finally { $packZip.Dispose() }
-}
-
-# A built executable looks for a machine-wide runtime. The SDK writes one that looks in a
-# folder relative to itself (AppHostDotNetSearch=AppRelative) only when publishing, so each
-# framework-dependent executable is written again here from the template with HostWriter,
-# the SDK's own apphost writer, taken from the SDK that built Skyline. It copies the icon
-# and version resources from the executable's .dll, as the build did.
-Push-Location $skylineDir
-try { $sdkVersion = (dotnet --version).Trim() } finally { Pop-Location }
-$sdkRoot = (dotnet --list-sdks | Where-Object { $_ -like "$sdkVersion *" } | Select-Object -First 1) -replace '^\S+ \[(.*)\]$', '$1'
-$hostModelPath = Join-Path $sdkRoot "$sdkVersion\Microsoft.NET.HostModel.dll"
-if (-not (Test-Path $hostModelPath)) { throw "Microsoft.NET.HostModel.dll is not in the .NET SDK $sdkVersion at $sdkRoot." }
-$hostModel = [System.Reflection.Assembly]::LoadFrom($hostModelPath)
-$hostWriter = $hostModel.GetType('Microsoft.NET.HostModel.AppHost.HostWriter', $true)
-$searchOptionsType = $hostModel.GetType('Microsoft.NET.HostModel.AppHost.HostWriter+DotNetSearchOptions', $true)
-
-$restamped = @()
-Get-ChildItem $privateStageDir -Recurse -Filter '*.runtimeconfig.json' |
-    Where-Object { -not $_.FullName.StartsWith($privateRuntimeDir + '\', [StringComparison]::OrdinalIgnoreCase) } |
-    ForEach-Object {
-        $baseName = $_.Name -replace '\.runtimeconfig\.json$', ''
-        $exe = Join-Path $_.DirectoryName "$baseName.exe"
-        $dll = Join-Path $_.DirectoryName "$baseName.dll"
-        if (-not (Test-Path $exe) -or -not (Test-Path $dll)) { return }
-        $runtimeOptions = (Get-Content $_.FullName -Raw | ConvertFrom-Json).runtimeOptions
-        if (-not $runtimeOptions.framework -and -not $runtimeOptions.frameworks) { return }
-        $searchOptions = [Activator]::CreateInstance($searchOptionsType)
-        $searchOptions.Location = 'AppRelative'
-        $searchOptions.AppRelativeDotNet = [System.IO.Path]::GetRelativePath($_.DirectoryName, $privateRuntimeDir)
-        $isGui = Test-WindowsGuiExe $exe
-        # appHostSourceFilePath, appHostDestinationFilePath, appBinaryFilePath,
-        # windowsGraphicalUserInterface, assemblyToCopyResourcesFrom, enableMacOSCodeSign,
-        # disableCetCompat, dotNetSearchOptions
-        # Cast, because reflection takes no PowerShell-wrapped (PSObject) strings.
-        $hostWriter.GetMethod('CreateAppHost').Invoke($null, [object[]] @(
-            [string] $appHostTemplate, [string] $exe, [string] "$baseName.dll", [bool] $isGui,
-            [string] $dll, $false, $false, $searchOptions)) | Out-Null
-        $restamped += $exe.Substring($privateStageDir.Length + 1)
-    }
-if ($restamped.Count -eq 0) { throw "No .NET executable was found in $privateStageDir to point at the private runtime." }
-Write-Host "    runtime in $privateRuntimeDir; looking there: $($restamped -join ', ')"
-
 # A rewritten executable that still found the machine-wide runtime would fail only on a
-# machine without one, so the host's own trace must say it used the private one.
-$traceFile = Join-Path $OutputDir 'privateruntime-hosttrace.txt'
-if (Test-Path $traceFile) { Remove-Item $traceFile }
-$env:COREHOST_TRACE = '1'
-$env:COREHOST_TRACEFILE = $traceFile
-try { $traceOutput = & (Join-Path $privateStageDir 'SkylineCmd.exe') --version 2>&1 | Out-String }
-finally { Remove-Item Env:COREHOST_TRACE, Env:COREHOST_TRACEFILE }
-if ($LASTEXITCODE -ne 0) { throw "SkylineCmd --version in $privateStageDir exited with ${LASTEXITCODE}: $traceOutput" }
-if (-not (Select-String -Path $traceFile -Pattern 'app-relative location' -SimpleMatch -Quiet)) {
-    throw "SkylineCmd in $privateStageDir did not use its private runtime; see $traceFile."
-}
-Remove-Item $traceFile
+# machine without one, so SkylineCmd must run and the host's own trace must say it used
+# the private one.
+Assert-PrivateDotNetRuntimeUsed -Exe (Join-Path $privateStageDir 'SkylineCmd.exe') -Arguments '--version' `
+    -ExpectedOutput $appVersion -TraceFile (Join-Path $OutputDir 'privateruntime-hosttrace.txt')
 
 # The private stage was copied from the plain one before either was signed, because writing
 # an executable again from the template drops its signature. Both are complete now.

@@ -164,7 +164,11 @@ Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 ; The private runtime of an earlier install, whichever variant this is: an upgrade
 ; leaves behind every file the new version does not ship, so without this an older
 ; runtime version, or a runtime the new executables no longer look for, would stay.
-Type: filesandordirs; Name: "{app}\dotnet"
+; Only a folder holding the marker build.ps1 put in it
+; (scripts\installer\common\PrivateDotNetRuntime.ps1): the directory page and /DIR=
+; let an install be pointed anywhere, including at a folder that has someone else's
+; dotnet directory in it, which is not ours to delete.
+Type: filesandordirs; Name: "{app}\dotnet"; Check: IsOurPrivateRuntime
 
 [Icons]
 Name: "{group}\{#ProductName}";       Filename: "{app}\{#MyAppExe}"; WorkingDir: "{app}"; \
@@ -261,11 +265,16 @@ Filename: "{app}\{#MyAppExe}"; Description: "Launch {#ProductName}"; \
 Filename: "{app}\{#MyAppExe}"; Flags: nowait runasoriginaluser; \
     Check: WizardSilent and LaunchRequested
 
-; The WiX admin .msi (UpgradeCodes from Product-template.wxs, 64-bit) installed
+; The retired WiX admin .msi (64-bit, UpgradeCodes below) installed
 ; into the same %ProgramFiles% folder; refuse a per-machine install over it.
 #include "..\..\..\..\scripts\installer\common\LegacyMsi.iss"
 
 [Code]
+function IsOurPrivateRuntime(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\dotnet\private-runtime.txt'));
+end;
+
 #if SkylineAppName == "Skyline"
   #define LegacyMsiUpgradeCode "{AADA455D-DB0C-4245-A844-AB81329B9E4F}"
 #else

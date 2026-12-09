@@ -144,13 +144,7 @@ namespace pwiz.SkylineTest
                 // for; the brace form has no parenthesis to anchor on.
                 @"new\s+(System\.Net\.)?WebClient\s*[({]", // Forbidden pattern
                 true, // Pattern is a regular expression
-                @"WebClient is obsolete on modern .NET (SYSLIB0014), so it has to go before the port. pwiz.Common.SystemUtil.HttpClientWithProgress is the project standard for HTTP: it reports progress, supports cancellation, and is testable through its TestBehavior seam. There is no inline opt-out for this rule - if you believe you have a legitimate exception, add it to this inspection in CodeInspectionTest.cs so it gets reviewed.",
-                null, // No inline opt-out - see the note above this inspection
-                // Known remaining use, tolerated as a warning so no NEW ones can be added. Lower this
-                // number when it is migrated - it is the only thing tracking it.
-                //   Executables\Installer\SetupDeployProject.cs - the installer strategy is expected to
-                //     change wholesale with the .NET port, so migrating it now would likely be wasted work.
-                1);
+                @"WebClient is obsolete on modern .NET (SYSLIB0014). pwiz.Common.SystemUtil.HttpClientWithProgress is the project standard for HTTP: it reports progress, supports cancellation, and is testable through its TestBehavior seam. There is no inline opt-out for this rule - if you believe you have a legitimate exception, add it to this inspection in CodeInspectionTest.cs so it gets reviewed."); // No inline opt-out - see the note above this inspection
 
             // Looking for WebRequest/HttpWebRequest use, obsolete on modern .NET for the same reason as
             // WebClient above. The last uses under the scan roots were migrated to HttpClient, so none are
@@ -705,6 +699,7 @@ namespace pwiz.SkylineTest
                 { typeof(Shell32), 1 },
                 { typeof(Shlwapi), 1 },
                 { typeof(User32), 50 },
+                { typeof(Wintrust), 1 },
 
                 { typeof(DwmapiTest), 6 },
                 { typeof(Gdi32Test), 1 },

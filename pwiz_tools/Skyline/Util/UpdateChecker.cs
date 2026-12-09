@@ -168,6 +168,16 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
+        /// True if a downloaded installer may be run: it is signed by the publisher that signed
+        /// this Skyline (see <see cref="AuthenticodeSignature.IsTrustedInstaller"/>).
+        /// </summary>
+        public virtual bool IsTrustedInstaller(string installerPath)
+        {
+            using var process = Process.GetCurrentProcess();
+            return AuthenticodeSignature.IsTrustedInstaller(installerPath, process.MainModule?.FileName);
+        }
+
+        /// <summary>
         /// Downloads the given version's installer into the temporary folder and returns its path.
         /// </summary>
         public virtual string DownloadInstaller(IProgressMonitor progressMonitor, Version version)
