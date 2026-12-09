@@ -80,6 +80,8 @@ namespace pwiz.SkylineTestPortable
         private const int SHORT_AREA_HEIGHT = 315;
         private const int CONDITION_WIDTH = 272, WIDE_CONDITION_WIDTH = 322;
         private const string ANNOTATION_LIST = "CheckedListBox";
+        private const string TARGETS_FORM = "SequenceTreeForm:Targets";
+        private const int TARGETS_CLIP_WIDTH = 288, TARGETS_CLIP_HEIGHT = 60;
         // The second checked list in Document Settings, on the Group Comparisons tab
         private const string GROUP_COMPARISON_LIST = "CheckedListBox";
         private const int PEPTIDE_AREAS_WIDTH = 491, PEPTIDE_AREAS_HEIGHT = 404;
@@ -120,6 +122,7 @@ namespace pwiz.SkylineTestPortable
             PasteReplicateAnnotations();
             AddTruncatedPrecursorsReport();
             MarkMissingData();
+            ShowMissingDataTargets();
             AddMissingPeaksReport();
             ReviewMissingPeaks();
             ShowPeakAreasByCondition();
@@ -674,6 +677,24 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(1, Rows(DocumentGrid).Select(row => row[missingDataColumn]).Distinct().Count());
             TakeScreenshot(DocumentGrid, 78);
             Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        // The first protein's peptides, which the tree marks as annotated with MissingData
+        private void ShowMissingDataTargets()
+        {
+            const string proteinName = "NP_036870";
+            int proteinIndex = App.Document.MoleculeGroups.ToList().FindIndex(protein => protein.Name == proteinName);
+            Assert.IsTrue(proteinIndex >= 0, @"No protein {0}", proteinName);
+            // Scrolled down first, the tree scrolls back up to the protein to show it at the top, as the WinForms
+            // test does, expanded to show its first peptide
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, App.Document.MoleculeGroupCount - 1);
+            var proteinPath = App.Document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, proteinIndex);
+            var protein = (PeptideGroupDocNode)App.Document.FindNode(proteinPath);
+            App.SelectedPath = new IdentityPath(proteinPath, protein.Molecules.First().Id);
+            App.SelectedPath = proteinPath;
+            Assert.IsTrue(protein.Molecules.Take(2).All(peptide => !peptide.Annotations.IsEmpty));
+            if (IsTakingScreenshots)
+                TakeScreenshot(App.GetWindow(TARGETS_FORM), 79, TARGETS_CLIP_WIDTH, TARGETS_CLIP_HEIGHT);
         }
 
         private void AddMissingPeaksReport()

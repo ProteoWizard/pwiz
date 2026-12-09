@@ -18,6 +18,7 @@
 
 using System.ComponentModel;
 using System.Globalization;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using pwiz.Skyline.Model;
 
@@ -49,6 +50,19 @@ internal sealed class TargetNode : INotifyPropertyChanged
     public DocNode DocNode { get; }
     public string Text { get; }
     public Bitmap? Icon { get; }
+
+    /// <summary>Whether the node has a note or annotations, which Skyline marks with a triangle at its text's corner.</summary>
+    public bool HasAnnotations => !DocNode.Annotations.IsEmpty;
+
+    /// <summary>The color of that triangle, the one the note was given.</summary>
+    public IBrush AnnotationBrush
+    {
+        get
+        {
+            var color = DocNode.Annotations.ColorBrush;
+            return new SolidColorBrush(Color.FromArgb(color.A, color.R, color.G, color.B));
+        }
+    }
 
     /// <summary>How far down the tree the node is, zero for a protein or molecule list.</summary>
     public int Depth => Path.Length - 1;

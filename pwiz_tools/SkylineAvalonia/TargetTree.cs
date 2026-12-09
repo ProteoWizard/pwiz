@@ -38,6 +38,8 @@ namespace pwiz.SkylineAvalonia;
 internal sealed class TargetTree : UserControl
 {
     private const double INDENT = 16;
+    // As SrmTreeNode.ANNOTATION_WIDTH: the size of the triangle that marks a node with annotations
+    private const double ANNOTATION_WIDTH = 5;
 
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple };
     private readonly AvaloniaList<TargetNode> _rows = new();
@@ -260,7 +262,22 @@ internal sealed class TargetTree : UserControl
         };
         panel.Children.Add(expanderSlot);
         panel.Children.Add(new Image { Width = 16, Height = 16, [!Image.SourceProperty] = new Binding(nameof(TargetNode.Icon)) });
-        panel.Children.Add(new TextBlock { VerticalAlignment = VerticalAlignment.Center, [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)) });
+        // The text, with Skyline's triangle at its top right corner when the node has annotations
+        var text = new Panel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Margin = new Thickness(0, 0, ANNOTATION_WIDTH, 0),
+            [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)),
+        });
+        text.Children.Add(new Avalonia.Controls.Shapes.Polygon
+        {
+            Points = { new Point(0, 0), new Point(ANNOTATION_WIDTH, 0), new Point(ANNOTATION_WIDTH, ANNOTATION_WIDTH) },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            [!IsVisibleProperty] = new Binding(nameof(TargetNode.HasAnnotations)),
+            [!Avalonia.Controls.Shapes.Shape.FillProperty] = new Binding(nameof(TargetNode.AnnotationBrush)),
+        });
+        panel.Children.Add(text);
         return panel;
     }
 }
