@@ -76,6 +76,10 @@ namespace pwiz.SkylineTestPortable
         private const int AREA_WIDTH = 812, AREA_HEIGHT = 339;
         private const int CHROM_WIDTH = 507, CHROM_HEIGHT = 351;
         private const int NARROW_CHROM_WIDTH = 374;
+        private const int NO_PEAK_CHROM_WIDTH = 366, NO_PEAK_CHROM_HEIGHT = 339;
+        private const int SHORT_AREA_HEIGHT = 315;
+        private const int PEPTIDE_AREAS_WIDTH = 491, PEPTIDE_AREAS_HEIGHT = 404;
+        private const string PEPTIDE_AREAS_GRAPH = "GraphSummary:Peak Areas - Peptide Comparison";
         private const int FIND_RESULTS_WIDTH = 595, FIND_RESULTS_HEIGHT = 305;
         private const string FIND_RESULTS = "FindResultsForm";
         private const string ALSO_SEARCH_FOR = "Also search for";
@@ -104,7 +108,10 @@ namespace pwiz.SkylineTestPortable
             SortPrecursorsByLibrary();
             ImportResults();
             ExploreTopPeptides();
+            ExploreGlobalStandards();
+            ExploreBottomPeptides();
             OpenFinishedDocument();
+            ShowPoorRunToRunCorrelation();
             ReviewAnnotations();
             PasteReplicateAnnotations();
             AddTruncatedPrecursorsReport();
@@ -256,8 +263,162 @@ namespace pwiz.SkylineTestPortable
             FindTarget("FGLYSDQMR");
             TakeScreenshot(ShowPeakAreaReplicateComparison(), 37, AREA_WIDTH, AREA_HEIGHT);
             Completed(App.ClickMainMenuItem("Edit > Delete"));
+        }
+
+        private void ExploreGlobalStandards()
+        {
+            SetIntegrateAll();
+            int peptideCount = App.Document.MoleculeCount;
+            SetNormalization(NormalizeOption.TOTAL);
+            SelectPeptide(peptideCount - 1);
+            AssertPeptideSelected("AFGLSSPR");
+            SelectPeptide(peptideCount - 2);
+            AssertPeptideSelected(KEPT_PEPTIDE);
+            TakeScreenshot(ShowRetentionTimes(), 38, RT_WIDTH, RT_HEIGHT);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 39, AREA_WIDTH, AREA_HEIGHT);
+            SelectPeptide(peptideCount - 3);
+            AssertPeptideSelected("HLNGFSVPR");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 40, AREA_WIDTH, AREA_HEIGHT);
+
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            TakeChromatogramScreenshot("H_159_REP2", 41);
+
+            // A protein, then everything, shows a summed chromatogram for each of its peptides
+            SetNormalization(NormalizeOption.NONE);
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.MoleculeGroups, App.Document.MoleculeGroupCount - 1);
+            TakeChromatogramScreenshot("D_102_REP1", 42, zoomTo: (12, 29));
+            Completed(App.ClickMainMenuItem("Edit > Select All"));
+            TakeChromatogramScreenshot("D_102_REP1", 43, zoomTo: (10, 45));
+
+            var peptideAreas = ShowGraph(TreePath("View", "Peak Areas", "Peptide Comparison"), PEPTIDE_AREAS_GRAPH);
+            Completed(peptideAreas.ClickMenuItem(null, "Order > Retention Time"));
+            // Avalonia Skyline's Peptide Comparison always shows a precursor's total
+            if (UiName == UI_WINFORMS)
+                Completed(peptideAreas.ClickMenuItem(null, "Transitions > Total"));
+            Completed(peptideAreas.ClickMenuItem(null, "CV Values"));
+            SelectPeptide(peptideCount - 3);
+            // The first 15 peptides: WinForms Skyline numbers them from 1, Avalonia from 0
+            if (UiName == UI_WINFORMS)
+                Completed(peptideAreas.ZoomGraphX(0, 15.5));
+            else
+                Completed(peptideAreas.ZoomGraphX(-0.5, 14.5));
+            TakeScreenshot(peptideAreas, 44, PEPTIDE_AREAS_WIDTH, PEPTIDE_AREAS_HEIGHT);
+            Completed(peptideAreas.ClickMenuItem(null, "CV Values"));
+
+            FindTarget("LGPLVEQGR");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 45, AREA_WIDTH, SHORT_AREA_HEIGHT);
+            var peakAreas = ShowPeakAreaReplicateComparison();
+            Completed(peakAreas.ClickMenuItem(null, "Transitions > All"));
+            SetNormalization(NormalizeOption.TOTAL);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 46, AREA_WIDTH, SHORT_AREA_HEIGHT);
+        }
+
+        private void ExploreBottomPeptides()
+        {
+            SetIntegrateAll();
+            int peptideCount = App.Document.MoleculeCount;
+            SelectPeptide(peptideCount - 4);
+            AssertPeptideSelected("DVFSQQADLSR");
+            int i = SelectPeptidesUpUntil("IFSQQADLSR");
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > None"));
+            TakeChromatogramScreenshot("H_146_REP1", 47);
+            TakeScreenshot(ShowRetentionTimes(), 48, RT_WIDTH, RT_HEIGHT);
+            TakeChromatogramsScreenshot(new[] { "H_161_REP1", "H_148_REP2", "D_102_REP3" }, 49, 1151, (13.2, 15.8));
+
+            SelectPeptide(i);
+            i = SelectPeptidesUpUntil("MLSGFIPLKPTVK");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 50, AREA_WIDTH, AREA_HEIGHT);
+            TakeChromatogramScreenshot("D_138_REP1", 51, 551, 369);
+            SetNormalization(NormalizeOption.NONE);
+            TakeChromatogramsScreenshot(new[] { "H_148_REP1", "H_148_REP2", "H_148_REP3" }, 52, 1147);
+            TakeScreenshot(ShowRetentionTimes(), 53, RT_WIDTH, RT_HEIGHT);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 54, AREA_WIDTH, AREA_HEIGHT);
+            // As the WinForms test, only with all the data imported
+            if (ActivateReplicate("D_154_REP3"))
+            {
+                TakeChromatogramScreenshot("D_154_REP3", 55);
+                ChangePeak("D_154_REP3", 23, 23.5);
+            }
+
+            SetNormalization(NormalizeOption.TOTAL);
+            SelectPeptidesUpUntil("GMYESLPVVAVK");
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            i = SelectPeptidesUpUntil("ETGLMAFTNLK");
+            TakeChromatogramScreenshot("D_103_REP1", 56);
+
+            SelectPeptide(i);
+            SelectPeptidesUpUntil("YANVIAYDHSR");
+            AssertLowDotProducts(0.6);
+            i = SelectPeptidesUpUntil("TDEDVPSGPPR");
+            AssertLowDotProducts(0.35);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 57, AREA_WIDTH, AREA_HEIGHT);
+            TakeChromatogramScreenshot("D_196_REP1", 58);
+
+            SelectPeptidesUpUntil("SPQGLGASTAEISAR");
+            if (ActivateReplicate("D_154_REP1"))
+                ChangePeak("D_154_REP1", 17.2, 17.65);
+            SelectPeptidesUpUntil("CSSLLWAGAAWLR");
+            ActivateReplicate("D_154_REP1");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 59, AREA_WIDTH, AREA_HEIGHT);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Order > Document"));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 60, AREA_WIDTH, AREA_HEIGHT);
+            TakeScreenshot(ShowRetentionTimes(), 61, RT_WIDTH, RT_HEIGHT);
+            TakeChromatogramScreenshot("D_102_REP3", 62, NO_PEAK_CHROM_WIDTH, NO_PEAK_CHROM_HEIGHT);
+            TakeChromatogramScreenshot("D_108_REP1", 63, NO_PEAK_CHROM_WIDTH, NO_PEAK_CHROM_HEIGHT);
             // Opening the finished document next asks to save the changes otherwise
             App.SaveDocument(App.DocumentFilePath);
+        }
+
+        // The finished document's peak areas for CSSLLWAGAAWLR, not normalized, in acquisition order
+        private void ShowPoorRunToRunCorrelation()
+        {
+            FindTarget("CSSLLWAGAAWLR");
+            AssertPeptideSelected("CSSLLWAGAAWLR");
+            ActivateReplicate("D_154_REP1");
+            SetNormalization(NormalizeOption.NONE);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Order > Acquired Time"));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 64, AREA_WIDTH, AREA_HEIGHT);
+            SetNormalization(NormalizeOption.TOTAL);
+        }
+
+        // Settings > Integrate All, unless the document integrates all already
+        private void SetIntegrateAll()
+        {
+            if (!App.Document.Settings.TransitionSettings.Integration.IsIntegrateAll)
+                Completed(App.ClickMainMenuItem("Settings > Integrate All"));
+            Assert.IsTrue(App.Document.Settings.TransitionSettings.Integration.IsIntegrateAll);
+        }
+
+        private void SetNormalization(NormalizeOption normalizeOption)
+        {
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + normalizeOption.Caption));
+        }
+
+        // Selects the peptides before the selected one, one at a time, up to the one with this sequence, as the
+        // WinForms test does, and returns its index
+        private int SelectPeptidesUpUntil(string sequence)
+        {
+            var peptides = App.Document.Molecules.ToList();
+            int i = peptides.FindIndex(peptide => ReferenceEquals(peptide.Id, App.SelectedPath.GetPathTo((int)SrmDocument.Level.Molecules).Child));
+            Assert.IsTrue(i >= 0, @"Expecting a selected peptide");
+            do
+            {
+                Assert.IsTrue(--i >= 0, @"No peptide {0} before the selected one", sequence);
+                SelectPeptide(i);
+            }
+            while (peptides[i].Peptide.Sequence != sequence);
+            return i;
+        }
+
+        // Every replicate of the selected peptide's first precursor matches the library poorly
+        private void AssertLowDotProducts(double dotProduct)
+        {
+            var peptide = (PeptideDocNode)App.Document.FindNode(App.SelectedPath);
+            foreach (var chromInfo in peptide.TransitionGroups.First().ChromInfos)
+            {
+                Assert.IsTrue(chromInfo.LibraryDotProduct <= dotProduct,
+                    @"Found dotp {0} greater than {1}", chromInfo.LibraryDotProduct, dotProduct);
+            }
         }
 
         // Edit > Find... for the truncated peaks, as the WinForms test does, and Find All for the Find Results view
@@ -306,17 +467,37 @@ namespace pwiz.SkylineTestPortable
         }
 
         // Shows a replicate's chromatograms, when the import included it, and takes their screenshot
-        private void TakeChromatogramScreenshot(string replicate, int number, int width = CHROM_WIDTH)
+        private void TakeChromatogramScreenshot(string replicate, int number, int width = CHROM_WIDTH,
+            int height = CHROM_HEIGHT, (double Min, double Max)? zoomTo = null)
+        {
+            var chromatogram = ShowChromatogram(replicate, zoomTo);
+            if (chromatogram != null)
+                TakeScreenshot(chromatogram, number, width, height);
+        }
+
+        // The replicates' chromatograms side by side, as the WinForms test docks a graph for each, all zoomed alike
+        private void TakeChromatogramsScreenshot(string[] replicates, int number, int width, (double Min, double Max)? zoomTo = null)
+        {
+            const int height = 384;
+            if (replicates.All(ActivateReplicate))
+                TakeScreenshot(replicates, replicate => ShowChromatogram(replicate, zoomTo), number, width, height);
+        }
+
+        // Shows a replicate's chromatograms, when the import included it, zoomed to a range of retention times
+        private IUiWindow ShowChromatogram(string replicate, (double Min, double Max)? zoomTo)
         {
             if (!ActivateReplicate(replicate))
-                return;
+                return null;
             // WinForms Skyline shows a graph for each replicate once the document has results, Avalonia one that
             // follows the replicate chosen, which its View menu shows or brings forward
             if (UiName != UI_WINFORMS)
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
             string formId = CHROMATOGRAM_GRAPH + ":" + replicate;
             WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == formId), message: @"Expecting " + formId);
-            TakeScreenshot(App.GetWindow(formId), number, width, CHROM_HEIGHT);
+            var chromatogram = App.GetWindow(formId);
+            if (zoomTo.HasValue)
+                Completed(chromatogram.ZoomGraphX(zoomTo.Value.Min, zoomTo.Value.Max));
+            return chromatogram;
         }
 
         // The graph a menu item shows, or brings forward

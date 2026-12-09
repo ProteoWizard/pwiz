@@ -73,12 +73,9 @@ internal sealed class UiWindows
     }
 
     /// <summary>
-    /// The window or panel as PNG bytes, drawn from Skyline's own controls rather than copied from the
-    /// screen, so nothing covering it shows and no other application is captured. UI thread only.
-    /// </summary>
-    /// <summary>
-    /// The form as a PNG image, at the size it shows at, or laid out at <paramref name="layoutSize"/> for the image
-    /// alone and then laid out again where it shows.
+    /// The form as a PNG image, drawn from Skyline's own controls rather than copied from the screen, so nothing
+    /// covering it shows and no other application is captured: at the size it shows at, or laid out at
+    /// <paramref name="layoutSize"/> for the image alone and then laid out again where it shows. UI thread only.
     /// </summary>
     public byte[] FormPng(string formId, Size? layoutSize = null)
     {
@@ -103,6 +100,9 @@ internal sealed class UiWindows
                 form.Measure(size);
                 form.Arrange(new Rect(bounds.Position, size));
                 form.UpdateLayout();
+                // A graph sizes its legend from the layout of its last rendering, which was at the size it shows
+                // at, so it is rendered once at the new size before the rendering kept
+                bitmap.Render(form);
             }
             bitmap.Render(form);
         }
@@ -334,6 +334,16 @@ internal sealed class UiWindows
         public byte[] GetImage(int width, int height)
         {
             return _windows.OnUiThread(() => _windows.FormPng(FormId, new Size(width, height)));
+        }
+
+        public ActionResult ZoomGraphX(double xMin, double xMax)
+        {
+            return _windows.Gesture(() =>
+            {
+                var graph = new OpenForms(_windows._mainWindow).FindGraph(FormId)
+                            ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
+                graph.DragZoom(xMin, xMax);
+            });
         }
 
         public ActionResult ClickButton(string button)

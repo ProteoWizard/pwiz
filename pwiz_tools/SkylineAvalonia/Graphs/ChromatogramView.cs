@@ -48,6 +48,8 @@ internal sealed class ChromatogramView : GraphView
     private const string AUTO_ZOOM_BOTH = "both";
 
     private ReplicateChromatograms? _chromatograms;
+    // The selection last shown: a zoom is kept for another replicate, but not for other targets
+    private string? _shownSelection;
 
     public ChromatogramView()
     {
@@ -55,13 +57,17 @@ internal sealed class ChromatogramView : GraphView
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs,
+        (state.Document, string.Join(@";", state.Selection), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs,
          Settings.Default.AutoZoomChromatogram);
 
     protected override void Offer(LiveReportState state)
     {
+        string selection = string.Join(@";", state.Selection);
+        if (_shownSelection != null && selection != _shownSelection)
+            ForgetZoom();
+        _shownSelection = selection;
         _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay };
-        _chromatograms.Calculate(state.Selection.FirstOrDefault(), state.ReplicateIndex);
+        _chromatograms.Calculate(state.Selection.ToList(), state.ReplicateIndex);
         if (_chromatograms.ReplicateName != null)
             SetTitle(_chromatograms.ReplicateName);
         switch (_chromatograms.Status)
@@ -83,7 +89,7 @@ internal sealed class ChromatogramView : GraphView
     {
         var plot = BeginPlot();
         var annotations = new List<GraphAnnotation>();
-        if (chromatograms.PeakStartTime is { } start && chromatograms.PeakEndTime is { } end)
+        if (!chromatograms.ShowsPeptides && chromatograms.PeakStartTime is { } start && chromatograms.PeakEndTime is { } end)
         {
             annotations.Add(new GraphLine(start, 0, start, 1, CoordinateFrame.XDataYFraction, AvaloniaColors.Black,
                                           Dash: LineDash.Dash) { BehindData = true });
@@ -103,7 +109,8 @@ internal sealed class ChromatogramView : GraphView
                 LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
             });
         }
-        foreach (var curve in chromatograms.Curves)
+        // Summed peptides are labeled at their peaks, with no legend, as in Skyline
+        foreach (var curve in chromatograms.Curves.Where(c => !chromatograms.ShowsPeptides))
         {
             plot.Legend.ManualItems.Add(new LegendItem
             {
@@ -113,7 +120,16 @@ internal sealed class ChromatogramView : GraphView
             });
         }
 
-        if (chromatograms.PeakApexTime is { } apex)
+        // The tallest peaks are labeled first, and a label that would overlap one already drawn is left out
+        foreach (var curve in chromatograms.Curves.Reverse())
+        {
+            if (curve.LabelTime is { } labelTime)
+            {
+                annotations.Add(new GraphText(curve.Label, labelTime, IntensityAt(curve, labelTime), CoordinateFrame.Data,
+                                              ToAvalonia(curve.Color), APEX_LABEL_FONT_SIZE) { OmitIfOverlapping = true });
+            }
+        }
+        if (!chromatograms.ShowsPeptides && chromatograms.PeakApexTime is { } apex)
         {
             double apexHeight = chromatograms.Curves.Select(curve => IntensityAt(curve, apex)).DefaultIfEmpty(0).Max();
             annotations.Add(new GraphText(apex.ToString("F1", CultureInfo.CurrentCulture), apex, apexHeight,
@@ -122,7 +138,8 @@ internal sealed class ChromatogramView : GraphView
         }
         plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => !a.BehindData)));
 
-        ShowLegendAbove(plot);
+        if (!chromatograms.ShowsPeptides)
+            ShowLegendAbove(plot);
         plot.Title(chromatograms.ReplicateName);
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");

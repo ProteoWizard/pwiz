@@ -24,6 +24,7 @@ using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Themes;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -69,6 +70,12 @@ namespace pwiz.Skyline.Model.Results
         public double? PeakStartTime { get; private set; }
         public double? PeakEndTime { get; private set; }
 
+        /// <summary>
+        /// True when the curves are one summed curve per peptide, for a selected protein or several selected
+        /// peptides, with no peak boundaries drawn: each curve is labeled at its own peak.
+        /// </summary>
+        public bool ShowsPeptides { get; private set; }
+
         /// <summary>The retention time of the peak's apex, or null.</summary>
         public double? PeakApexTime { get; private set; }
 
@@ -82,6 +89,7 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public void Calculate(IdentityPath selectedPath, int replicateIndex)
         {
+            ShowsPeptides = false;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
@@ -141,6 +149,170 @@ namespace pwiz.Skyline.Model.Results
             }
             Curves = ImmutableList.ValueOf(curves);
             Status = GraphStatus.Ok;
+        }
+
+        /// <summary>
+        /// As <see cref="Calculate(IdentityPath,int)"/> for the first of the selected nodes, unless a protein or more
+        /// than one peptide is among them: then, as Skyline's chromatogram graph does, one curve per peptide, the sum
+        /// of all its transitions, for the peptides with the tallest peaks.
+        /// </summary>
+        public void Calculate(IList<IdentityPath> selection, int replicateIndex)
+        {
+            var peptidePaths = GetPeptidePaths(selection);
+            if (peptidePaths == null)
+                Calculate(selection.FirstOrDefault(), replicateIndex);
+            else
+                CalculatePeptides(peptidePaths, replicateIndex);
+        }
+
+        /// <summary>
+        /// The peptides to show summed, as PeptidesAndTransitionGroups.Get finds them: all of a selected protein's,
+        /// and the peptide of any other node selected. Null when only one peptide and no protein is selected.
+        /// </summary>
+        private IList<IdentityPath> GetPeptidePaths(IList<IdentityPath> selection)
+        {
+            if (!Settings.Default.AllowMultiplePeptideSelection)
+                return null;
+            bool proteinSelected = false;
+            var peptidePaths = new List<IdentityPath>();
+            var seen = new HashSet<IdentityPath>();
+            foreach (var path in selection.Where(path => path != null && !path.IsRoot))
+            {
+                if (path.Length == 1)
+                {
+                    if (!(Document.FindNode(path) is PeptideGroupDocNode protein))
+                        continue;
+                    proteinSelected = true;
+                    foreach (var peptide in protein.Molecules)
+                    {
+                        var peptidePath = new IdentityPath(path, peptide.Id);
+                        if (seen.Add(peptidePath))
+                            peptidePaths.Add(peptidePath);
+                    }
+                }
+                else
+                {
+                    var peptidePath = path.GetPathTo((int) SrmDocument.Level.Molecules);
+                    if (seen.Add(peptidePath))
+                        peptidePaths.Add(peptidePath);
+                }
+            }
+            return proteinSelected || peptidePaths.Count > 1 ? peptidePaths : null;
+        }
+
+        private void CalculatePeptides(IList<IdentityPath> peptidePaths, int replicateIndex)
+        {
+            ShowsPeptides = true;
+            Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            PeakStartTime = PeakEndTime = PeakApexTime = null;
+            FilePath = null;
+            var measuredResults = Document.Settings.MeasuredResults;
+            if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
+            {
+                Status = GraphStatus.NoResults;
+                return;
+            }
+            var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
+            ReplicateName = chromatogramSet.Name;
+            float tolerance = (float)Document.Settings.TransitionSettings.Instrument.MzMatchTolerance;
+            var peptides = peptidePaths.Select(path => Document.FindNode(path) as PeptideDocNode).ToArray();
+            var uniqueNames = new UniquePrefixGenerator(peptides.Where(peptide => peptide != null).Select(peptide =>
+                new UniquePrefixGenerator.TargetLabel(peptide.ModifiedTarget.DisplayName, peptide.IsProteomic)), 3);
+
+            var summedPeptides = new List<SummedPeptide>();
+            for (int i = 0; i < peptides.Length; i++)
+            {
+                var peptide = peptides[i];
+                if (peptide == null)
+                    continue;
+                TimeIntensities sum = null;
+                TransitionChromInfo bestPeak = null;
+                foreach (var group in peptide.TransitionGroups)
+                {
+                    if (!measuredResults.TryLoadChromatogram(chromatogramSet, peptide, group, tolerance, out var groupInfos))
+                        continue;
+                    var groupInfo = groupInfos[0];
+                    FilePath ??= groupInfo.FilePath;
+                    var fileId = chromatogramSet.FindFile(groupInfo);
+                    foreach (var transition in group.Transitions)
+                    {
+                        var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                        if (timeIntensities == null)
+                            continue;
+                        sum = sum == null ? timeIntensities : sum.MergeTimesAndAddIntensities(timeIntensities);
+                        // The peak of the transition that is tallest in the document
+                        var chromInfo = transition.GetSafeChromInfo(replicateIndex)
+                            .FirstOrDefault(info => ReferenceEquals(info.FileId, fileId) && info.OptimizationStep == 0);
+                        if (chromInfo != null && (bestPeak == null || chromInfo.Height > bestPeak.Height))
+                            bestPeak = chromInfo;
+                    }
+                }
+                if (sum != null && bestPeak != null)
+                    summedPeptides.Add(new SummedPeptide(peptide, peptidePaths[i], sum, bestPeak));
+            }
+            if (FilePath == null)
+            {
+                Status = GraphStatus.NotInCache;
+                return;
+            }
+
+            // The tallest peaks only, the smallest drawn first, so the tallest are on top
+            var curves = new List<ChromatogramCurve>();
+            foreach (var summed in summedPeptides.OrderByDescending(summed => summed.BestPeak.Height)
+                         .Take(MAX_PEPTIDES_DISPLAYED).Reverse())
+            {
+                var times = summed.Sum.Times;
+                double start = System.Math.Max(summed.BestPeak.StartRetentionTime, times[0]);
+                double end = System.Math.Min(summed.BestPeak.EndRetentionTime, times[times.Count - 1]);
+                double? labelTime = null;
+                if (end > start)
+                {
+                    PeakStartTime = PeakStartTime.HasValue ? System.Math.Min(PeakStartTime.Value, start) : start;
+                    PeakEndTime = PeakEndTime.HasValue ? System.Math.Max(PeakEndTime.Value, end) : end;
+                    labelTime = ApexTime(summed.Sum, start, end);
+                }
+                var label = uniqueNames.GetUniquePrefix(summed.Peptide.ModifiedTarget.DisplayName, summed.Peptide.IsProteomic);
+                curves.Add(new ChromatogramCurve(label, summed.Peptide.Color, summed.Path, false, summed.Sum)
+                {
+                    LabelTime = labelTime
+                });
+            }
+            Curves = ImmutableList.ValueOf(curves);
+            Status = GraphStatus.Ok;
+        }
+
+        // As Skyline's: at most this many peptides are summed into one graph
+        private const int MAX_PEPTIDES_DISPLAYED = 100;
+
+        private static double? ApexTime(TimeIntensities timeIntensities, double start, double end)
+        {
+            double? apex = null;
+            float max = float.MinValue;
+            for (int i = 0; i < timeIntensities.NumPoints; i++)
+            {
+                double time = timeIntensities.Times[i];
+                if (time < start || time > end || timeIntensities.Intensities[i] <= max)
+                    continue;
+                max = timeIntensities.Intensities[i];
+                apex = time;
+            }
+            return apex;
+        }
+
+        private sealed class SummedPeptide
+        {
+            public SummedPeptide(PeptideDocNode peptide, IdentityPath path, TimeIntensities sum, TransitionChromInfo bestPeak)
+            {
+                Peptide = peptide;
+                Path = path;
+                Sum = sum;
+                BestPeak = bestPeak;
+            }
+
+            public PeptideDocNode Peptide { get; }
+            public IdentityPath Path { get; }
+            public TimeIntensities Sum { get; }
+            public TransitionChromInfo BestPeak { get; }
         }
 
         private static IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
@@ -208,5 +380,8 @@ namespace pwiz.Skyline.Model.Results
         public bool IsSelected { get; }
         public ImmutableList<float> Times { get; }
         public ImmutableList<float> Intensities { get; }
+
+        /// <summary>Where to label the curve with its <see cref="Label"/> at its peak, or null for no label on the graph.</summary>
+        public double? LabelTime { get; set; }
     }
 }

@@ -260,6 +260,13 @@ public class PlotView : Panel
         Refresh();
     }
 
+    /// <summary>Forgets the zooms, for the graph drawn next, as when it shows something else.</summary>
+    public void ForgetZoom()
+    {
+        _zoomHistory.Clear();
+        XRange = null;
+    }
+
     /// <summary>Forgets a zoom that would show none of the data now in the graph.</summary>
     public void ShowAllIfZoomedOutside()
     {

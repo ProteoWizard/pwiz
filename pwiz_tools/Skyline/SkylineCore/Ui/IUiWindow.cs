@@ -50,6 +50,12 @@ namespace pwiz.Skyline.Ui
         /// </summary>
         byte[] GetImage(int width, int height);
 
+        /// <summary>
+        /// Zooms the window's graph to show retention times, or whatever its X axis shows, from <paramref name="xMin"/>
+        /// to <paramref name="xMax"/>, as a user dragging across it does.
+        /// </summary>
+        ActionResult ZoomGraphX(double xMin, double xMax);
+
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);
 

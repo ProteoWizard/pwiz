@@ -44,6 +44,8 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     private object? _offerKey;
     private string? _title;
+    // The width of the figure being rendered, which a legend above the plot wraps to
+    private float _figureWidth;
 
     /// <summary>
     /// Raised when the graph names what it now shows, such as its replicate, for the window holding
@@ -65,6 +67,7 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     protected GraphView()
     {
+        Plot.RenderManager.RenderStarting += (_, rp) => _figureWidth = rp.FigureRect.Width;
         ExtendContextMenu = menu =>
         {
             var options = new List<MenuItem>();
@@ -179,7 +182,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Legend.ManualItems.Clear();
         // Clearing the plottables leaves the panels beside them, such as a 2D histogram's color bar or a
         // legend above the plot
-        foreach (var panel in Plot.Axes.GetPanels().Where(panel => panel is ScottPlot.Panels.ColorBar or ScottPlot.Panels.LegendPanel).ToList())
+        foreach (var panel in Plot.Axes.GetPanels().Where(panel => panel is ScottPlot.Panels.ColorBar or ScottPlot.Panels.LegendPanel or LegendAbovePanel).ToList())
             Plot.Axes.Remove(panel);
         // Nor does it reset the axes, which a graph may have labelled for logs or names last time
         Plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
@@ -207,12 +210,15 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// Shows the legend as Skyline's graphs do: in rows above the plot, where it hides none of the data, with no
     /// shadow and little space around it.
     /// </summary>
-    protected static void ShowLegendAbove(Plot plot)
+    protected void ShowLegendAbove(Plot plot)
     {
         plot.Legend.ShadowColor = Colors.Transparent;
         plot.Legend.OutlineColor = Colors.Black;
-        var panel = plot.ShowLegend(Edge.Top);
-        panel.Padding = new PixelPadding(0, 0, 4, 4);
+        // In rows, as wide as the graph allows
+        plot.Legend.Orientation = ScottPlot.Orientation.Horizontal;
+        // The legend is drawn by the panel, not inside the plot area
+        plot.Legend.IsVisible = false;
+        plot.Axes.AddPanel(new LegendAbovePanel(plot.Legend, () => _figureWidth));
     }
 
     /// <summary>

@@ -107,6 +107,12 @@ internal sealed class TargetTree : UserControl
             _list.ScrollIntoView(nodes[0]);
     }
 
+    /// <summary>Selects every node that shows, as Edit > Select All does in Skyline.</summary>
+    public void SelectAll()
+    {
+        Select(_rows.ToList());
+    }
+
     /// <summary>
     /// The node at this path, expanding those above it so it shows, as Skyline does when something
     /// selects a node; null when the document has no such node.

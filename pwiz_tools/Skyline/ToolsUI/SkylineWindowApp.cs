@@ -206,6 +206,17 @@ namespace pwiz.Skyline.ToolsUI
             throw new NotSupportedException(@"A WinForms window is captured at the size it is shown at.");
         }
 
+        public ActionResult ZoomGraphX(double xMin, double xMax)
+        {
+            var form = (StandaloneForm) Resolve();
+            var bounds = new SkylineTool.Rectangle { Left = xMin, Right = xMax };
+            return JsonUiService.InvokeOnUiThread(() =>
+            {
+                UiActions.ZoomGraphTo.InvokeNow(form.FindGraph(), bounds);
+                return new ActionResult { Completed = true };
+            });
+        }
+
         public ActionResult ClickButton(string button)
         {
             var window = Resolve();

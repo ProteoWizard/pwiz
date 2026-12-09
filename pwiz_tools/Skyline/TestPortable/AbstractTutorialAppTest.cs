@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -74,16 +75,40 @@ namespace pwiz.SkylineTestPortable
             TakeScreenshot(window, number, new Size(width, height));
         }
 
+        /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int, int, int)"/> for windows WinForms Skyline shows side by side, as
+        /// a graph for each replicate: each is laid out at its share of <paramref name="width"/>, and the screenshot
+        /// shows them left to right. Each image is taken when <paramref name="showWindow"/> has shown its window.
+        /// </summary>
+        protected void TakeScreenshot<T>(IList<T> items, Func<T, IUiWindow> showWindow, int number, int width, int height)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            int left = 0;
+            var images = new List<byte[]>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                int right = width * (i + 1) / items.Count;
+                images.Add(showWindow(items[i]).GetImage(right - left, height));
+                left = right;
+            }
+            SaveScreenshot(number, PngComposer.SideBySide(images));
+        }
+
         private void TakeScreenshot(IUiWindow window, int number, Size? size)
         {
             if (!IsTakingScreenshots)
                 return;
+            SaveScreenshot(number, size.HasValue ? window.GetImage(size.Value.Width, size.Value.Height) : window.GetImage());
+        }
+
+        private void SaveScreenshot(int number, byte[] png)
+        {
             Assert.IsNotNull(TutorialName, @"Set TutorialName to take screenshots");
             string folder = Path.GetFullPath(TestContext.GetProjectDirectory(Path.Combine(@"..", AVALONIA_PROJECT_FOLDER,
                 @"Documentation", @"Tutorials", TutorialName, GetFolderNameForLanguage(CultureInfo.CurrentCulture))));
             Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, @"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png"),
-                size.HasValue ? window.GetImage(size.Value.Width, size.Value.Height) : window.GetImage());
+            File.WriteAllBytes(Path.Combine(folder, @"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png"), png);
         }
 
         protected IUiWindow FindWindow(string typeName)
@@ -178,9 +203,12 @@ namespace pwiz.SkylineTestPortable
         protected IUiWindow ShowPeakAreaReplicateComparison()
         {
             const string peakAreas = "Peak Areas";
-            Completed(App.ClickMainMenuItem(TreePath("View", peakAreas, "Replicate Comparison")));
+            const string replicateComparison = "Replicate Comparison";
+            Completed(App.ClickMainMenuItem(TreePath("View", peakAreas, replicateComparison)));
+            // The Peptide Comparison graph may be open too
             var windows = App.OpenWindows.Where(window => window.FormId.StartsWith("GraphSummary:") &&
-                                                          window.FormId.Contains(peakAreas)).ToList();
+                                                          window.FormId.Contains(peakAreas) &&
+                                                          window.FormId.Contains(replicateComparison)).ToList();
             Assert.AreEqual(1, windows.Count, @"Expecting one {0} graph among {1}", peakAreas,
                 string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
             return windows[0];

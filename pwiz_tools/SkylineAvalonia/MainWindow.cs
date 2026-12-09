@@ -319,6 +319,9 @@ internal sealed class MainWindow : Window
         delete.Click += (_, _) => DeleteSelectedTargets();
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
+        // As Skyline's: Ctrl+A selects all in a text box that has the focus, the menu item every node in the tree
+        edit.Items.Add(CommandItem("Select _All", null, () => _tree.SelectAll()));
+        edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, KeyModifiers.Control), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
         UpdateUndoRedoItems();
@@ -374,10 +377,31 @@ internal sealed class MainWindow : Window
         var settings = new MenuItem { Header = "_Settings" };
         settings.Items.Add(peptideSettings);
         settings.Items.Add(documentSettings);
+        settings.Items.Add(new Separator());
+        var integrateAll = new MenuItem { Header = "I_ntegrate All", ToggleType = MenuItemToggleType.CheckBox };
+        integrateAll.Click += (_, _) => SetIntegrateAll(!IsIntegrateAll);
+        settings.SubmenuOpened += (_, _) => integrateAll.IsChecked = IsIntegrateAll;
+        settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
         menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
         return menu;
+    }
+
+    private bool IsIntegrateAll => Document?.Settings.TransitionSettings.Integration.IsIntegrateAll ?? false;
+
+    /// <summary>
+    /// Settings > Integrate All, as SkylineWindow.SetIntegrateAll: whether every transition of a precursor is
+    /// integrated over its peak, even where it has no peak of its own.
+    /// </summary>
+    private void SetIntegrateAll(bool integrateAll)
+    {
+        if (Document == null || integrateAll == IsIntegrateAll)
+            return;
+        _documentWindow.ModifyDocument(integrateAll ? "Set integrate all" : "Clear integrate all",
+            doc => doc.ChangeSettings(pwiz.Skyline.Model.DocSettings.Extensions.SettingsExtensions.ChangeTransitionIntegration(
+                doc.Settings, i => i.ChangeIntegrateAll(integrateAll))),
+            pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
     }
 
     /// <summary>
@@ -716,7 +740,28 @@ internal sealed class MainWindow : Window
         var paths = _tree.SelectedNodes.Select(node => node.Path).ToHashSet();
         if (Document == null || paths.Count == 0)
             return;
+        var selectAfter = NodeAfterDelete(Document, _tree.SelectedNode?.Path, paths);
         DocNodeDeleter.DeleteIdentityPaths(_documentWindow, "Delete", paths);
+        if (selectAfter != null && Document?.FindNode(selectAfter) != null)
+            Select(new[] { selectAfter });
+    }
+
+    /// <summary>
+    /// The node to select once the paths are deleted, as Skyline's tree does: the next of the selected node's
+    /// siblings that stays, else the one before it, else its parent; null when that is the document.
+    /// </summary>
+    private static IdentityPath? NodeAfterDelete(SrmDocument document, IdentityPath? selected, ICollection<IdentityPath> deleted)
+    {
+        if (selected == null || selected.IsRoot)
+            return null;
+        var parentPath = selected.Parent;
+        if ((parentPath.IsRoot ? document : document.FindNode(parentPath)) is not DocNodeParent parent)
+            return null;
+        var siblings = parent.Children.Select(child => new IdentityPath(parentPath, child.Id)).ToList();
+        int index = siblings.IndexOf(selected);
+        var next = siblings.Skip(index + 1).FirstOrDefault(path => !deleted.Contains(path)) ??
+                   siblings.Take(Math.Max(index, 0)).LastOrDefault(path => !deleted.Contains(path));
+        return next ?? (parentPath.IsRoot ? null : parentPath);
     }
 
     /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>
@@ -1324,7 +1369,7 @@ internal sealed class MainWindow : Window
         Close();
     }
 
-    private MenuItem CommandItem(string header, KeyGesture gesture, Action action)
+    private MenuItem CommandItem(string header, KeyGesture? gesture, Action action)
     {
         var item = new MenuItem { Header = header, InputGesture = gesture };
         item.Click += (_, _) => action();
