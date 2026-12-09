@@ -13,6 +13,15 @@
     build with the vendor readers that build.bat and Visual Studio make. UniqueArtifactsProjectNames.props
     keeps the two projects named Common apart in that path.
 
+    A Windows build is self-contained. A macOS or Linux build instead carries the official .NET
+    runtime in a dotnet folder beside the app, the layout of a machine-wide install, and its apphost
+    looks only there (AppHostRelativeDotNet). External tools need that layout to share Skyline's
+    runtime: Skyline starts a .NET tool such as the AI Connector with dotnet/dotnet, and the
+    connector starts the MCP server the same way. A self-contained folder has no dotnet host to
+    share. Neither build is trimmed, so the two layouts are about the same size. The runtime is the
+    latest .NET 10 patch, downloaded from Microsoft once, checked against its SHA-512 and kept in
+    bin/publish/dotnet-runtime.
+
     Every build agrees to the vendor SDK licences (-p:IAgreeToVendorLicenses=true), and each
     target gets the vendor readers that exist for it: all of them on win-x64; Thermo, Waters and
     Bruker TDF/TSF/BAF on linux-x64; Thermo on osx-x64 (Waters and Bruker are staged there too,
@@ -29,8 +38,7 @@
               signature Apple silicon requires even when building on Windows or Linux, but it is
               not notarized, so a copy downloaded through a browser is quarantined:
               `xattr -dr com.apple.quarantine SkylineAvalonia-osx-arm64` clears that.
-      Any     Nothing else when self-contained (the default); the .NET 10 runtime with
-              -FrameworkDependent.
+      Any     Nothing else by default; the .NET 10 runtime with -FrameworkDependent.
 
 .PARAMETER Configuration
     Debug or Release. Release by default.
@@ -40,7 +48,8 @@
     Several may be given, comma separated. The machine running the script by default.
 
 .PARAMETER FrameworkDependent
-    Leave the .NET runtime out (about 70 MB smaller); the target must have .NET 10 installed.
+    Leave the .NET runtime out (about 70 MB smaller); the target must have .NET 10 installed, and
+    the app finds it as any .NET app does (DOTNET_ROOT, then the machine-wide install).
 
 .PARAMETER Package
     Also make bin/publish/<Configuration>/SkylineAvalonia-<rid>.zip or .tar.gz. A .tar.gz marks
@@ -152,6 +161,53 @@ function Test-NativeExecutableOrScript {
         ($header[0] -eq 0x23 -and $header[1] -eq 0x21)                   # #!
 }
 
+<#
+    Unpacks the latest .NET 10 runtime for a macOS or Linux runtime identifier into Destination,
+    in the layout of a machine-wide install (dotnet, host/fxr, shared/Microsoft.NETCore.App). The
+    archive is downloaded from Microsoft once per version into CacheDirectory and checked against
+    the SHA-512 in the release metadata, also when it comes from the cache.
+#>
+function Install-DotNetRuntime {
+    param(
+        [Parameter(Mandatory)] [string]$RuntimeIdentifier,
+        [Parameter(Mandatory)] [string]$Destination,
+        [Parameter(Mandatory)] [string]$CacheDirectory
+    )
+
+    $releases = Invoke-RestMethod 'https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json'
+    $version = $releases.'latest-runtime'
+    $release = $releases.releases | Where-Object { $_.runtime.version -eq $version } | Select-Object -First 1
+    $file = $release.runtime.files |
+        Where-Object { $_.rid -eq $RuntimeIdentifier -and $_.name -like 'dotnet-runtime-*.tar.gz' } |
+        Select-Object -First 1
+    if (-not $file) {
+        throw "No .NET $version runtime archive for $RuntimeIdentifier in the release metadata."
+    }
+
+    $archive = Join-Path $CacheDirectory "dotnet-runtime-$version-$RuntimeIdentifier.tar.gz"
+    if (-not (Test-Path $archive) -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $file.hash) {
+        New-Item -ItemType Directory -Force $CacheDirectory | Out-Null
+        Write-Host "Downloading .NET runtime $version for $RuntimeIdentifier"
+        Invoke-WebRequest $file.url -OutFile $archive
+        if ((Get-FileHash $archive -Algorithm SHA512).Hash -ne $file.hash) {
+            Remove-Item $archive -Force
+            throw "The .NET $version runtime for $RuntimeIdentifier does not match its SHA-512."
+        }
+    }
+
+    New-Item -ItemType Directory -Force $Destination | Out-Null
+    $fileStream = [System.IO.File]::OpenRead($archive)
+    $gzip = [System.IO.Compression.GZipStream]::new($fileStream, [System.IO.Compression.CompressionMode]::Decompress)
+    try {
+        [System.Formats.Tar.TarFile]::ExtractToDirectory($gzip, $Destination, $true)
+    }
+    finally {
+        $gzip.Dispose()
+        $fileStream.Dispose()
+    }
+    return $version
+}
+
 $supportedRuntimes = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')
 
 # 'all', and comma-separated values passed as one string by `pwsh -File`.
@@ -195,11 +251,13 @@ foreach ($rid in $runtimes) {
     # plain 'win' has no runtime pack and fails a self-contained publish (NETSDK1082). It names
     # only this runtime: an escaped list (%3B) reaches the SDK as one unknown identifier, and a
     # quoted one would not pass the same way through every shell this script runs in.
+    $privateRuntime = -not $FrameworkDependent -and -not $rid.StartsWith('win-')
+    $selfContained = -not $FrameworkDependent -and -not $privateRuntime
     $publishArgs = @(
         'publish', $project,
         '-c', $Configuration,
         '-r', $rid,
-        '--self-contained', $(if ($FrameworkDependent) { 'false' } else { 'true' }),
+        '--self-contained', $(if ($selfContained) { 'true' } else { 'false' }),
         '--artifacts-path', $artifactsPath,
         '-o', $output,
         '-nologo',
@@ -214,10 +272,19 @@ foreach ($rid in $runtimes) {
     if ($NoWarningsAsErrors) {
         $publishArgs += '-p:PwizWarningsAsErrors=false'
     }
+    if ($privateRuntime) {
+        $publishArgs += '-p:AppHostRelativeDotNet=dotnet'
+    }
 
     & dotnet @publishArgs
     if ($LASTEXITCODE -ne 0) {
         throw "dotnet publish failed for $rid."
+    }
+
+    if ($privateRuntime) {
+        $runtimeVersion = Install-DotNetRuntime -RuntimeIdentifier $rid -Destination (Join-Path $output 'dotnet') `
+            -CacheDirectory (Join-Path $publishRoot 'dotnet-runtime')
+        Write-Host ".NET runtime $runtimeVersion in $(Join-Path $output 'dotnet')"
     }
 
     $result = [pscustomobject]@{ Runtime = $rid; Output = $output; Package = $null }
