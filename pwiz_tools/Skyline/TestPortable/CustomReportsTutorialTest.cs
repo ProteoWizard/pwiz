@@ -51,6 +51,8 @@ namespace pwiz.SkylineTestPortable
         // The sizes of the WinForms screenshots of the report editor and the report preview
         private const int VIEW_EDITOR_WIDTH = 624, VIEW_EDITOR_HEIGHT = 449, VIEW_EDITOR_TALL = 593, VIEW_EDITOR_TALLER = 620;
         private const int PREVIEW_WIDTH = 774, PREVIEW_HEIGHT = 413;
+        private const int GRID_WIDTH = 734, GRID_HEIGHT = 332, AREA_WIDTH = 584, AREA_HEIGHT = 432;
+        private const int RESULTS_GRID_WIDTH = 524, RESULTS_GRID_HEIGHT = 164, MAIN_WIDTH = 736, MAIN_HEIGHT = 546;
 
         [TestMethod]
         public void TestCustomReportsTutorialPortable()
@@ -268,6 +270,7 @@ namespace pwiz.SkylineTestPortable
             Completed(manageReports.DismissWithAcceptButton());
             Completed(DocumentGrid.ClickMenuItem("Reports", SUMMARY_STATISTICS));
             Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + SUMMARY_STATISTICS), DocumentGrid.FormId);
+            TakeScreenshot(DocumentGrid, 17, GRID_WIDTH, GRID_HEIGHT);
         }
 
         private void FilterSummaryStatistics()
@@ -276,6 +279,8 @@ namespace pwiz.SkylineTestPortable
             var viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Edit Report..."), "ViewEditor");
             Assert.AreEqual(11, viewEditor.GetOptions("ListBox").Length);
             CollectionAssert.Contains(viewEditor.GetOptions("ListBox"), ColumnCaptions.CvTotalArea);
+            Completed(viewEditor.SetValue("ListBox", ColumnCaptions.CvTotalArea));
+            TakeScreenshot(viewEditor, 18, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             string cvTotalAreaPath = TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, ColumnCaptions.Precursors,
                 ColumnCaptions.PrecursorResultsSummary, ColumnCaptions.TotalArea, ColumnCaptions.CvTotalArea);
             Completed(viewEditor.ClickButton("Filter"));
@@ -288,8 +293,10 @@ namespace pwiz.SkylineTestPortable
             var filter = Rows(viewEditor)[0];
             Assert.AreEqual(FilterOperations.OP_IS_GREATER_THAN.DisplayName, filter[1]);
             Assert.AreEqual(0.2.ToString(CultureInfo.CurrentCulture), filter[2]);
+            TakeScreenshot(viewEditor, 19, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             Completed(viewEditor.DismissWithAcceptButton());
             int filteredCount = Rows(DocumentGrid).Length;
+            TakeScreenshot(DocumentGrid, 20, GRID_WIDTH, GRID_HEIGHT);
             Assert.IsTrue(0 < filteredCount && filteredCount < rowCount, @"{0} rows of {1} have a CV over 0.2", filteredCount, rowCount);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
@@ -298,7 +305,7 @@ namespace pwiz.SkylineTestPortable
         {
             FindTarget("INDISHTQSVSAK");
             AssertPeptideSelected("INDISHTQSVSAK");
-            ShowPeakAreaReplicateComparison();
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 21, AREA_WIDTH, AREA_HEIGHT);
         }
 
         private void AddReplicateNote()
@@ -320,6 +327,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(LOW_SIGNAL, Rows(resultsGrid)[0][noteColumn]);
             App.SelectedResultsIndex = 1;
             Assert.AreEqual(1, App.SelectedResultsIndex);
+            TakeScreenshot(FindWindow("LiveResultsGrid"), 24, RESULTS_GRID_WIDTH, RESULTS_GRID_HEIGHT);
         }
 
         private void CustomizeResultsGrid()
@@ -354,9 +362,11 @@ namespace pwiz.SkylineTestPortable
             Completed(defineAnnotation.SetValue("Type", ListPropertyType.GetAnnotationTypeName(AnnotationDef.AnnotationType.true_false)));
             Completed(defineAnnotation.CheckItem("Applies to",
                 AnnotationDef.AnnotationTargetPluralName(AnnotationDef.AnnotationTarget.precursor_result), true));
+            TakeScreenshot(defineAnnotation, 25);
             Completed(defineAnnotation.DismissWithAcceptButton());
             Completed(editList.DismissWithAcceptButton());
             Completed(documentSettings.CheckItem("CheckedListBox", TAILING, true));
+            TakeScreenshot(documentSettings, 26);
             Completed(documentSettings.DismissWithAcceptButton());
 
             var tailing = App.Document.Settings.DataSettings.AnnotationDefs.Single(def => def.Name == TAILING);
@@ -377,8 +387,11 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(NEW_RESULTS_GRID_VIEW, viewEditor.GetValue("Report Name"));
             Completed(viewEditor.SetValue("ListBox", viewEditor.GetOptions("ListBox")[2]));
             Completed(viewEditor.CheckItem("TreeView", TAILING, true));
+            TakeScreenshot(viewEditor, 27, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             Completed(viewEditor.DismissWithAcceptButton());
             CollectionAssert.Contains(Header(FindWindow("LiveResultsGrid")), TAILING);
+            if (IsTakingScreenshots)
+                TakeScreenshot(App.OpenWindows.First(window => window.FormId.StartsWith("SkylineWindow")), 28, MAIN_WIDTH, MAIN_HEIGHT);
         }
 
         private IUiWindow OpenExportReport()

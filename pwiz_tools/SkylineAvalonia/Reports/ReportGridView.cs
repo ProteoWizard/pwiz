@@ -1028,6 +1028,8 @@ internal class ReportGridView : UserControl
             int column = i;
             var descriptor = _columns[i];
             bool numeric = IsNumeric(descriptor.PropertyType);
+            bool isBool = (Nullable.GetUnderlyingType(descriptor.PropertyType) ?? descriptor.PropertyType) == typeof(bool);
+            int shownColumn = _table.Columns.Count;
             string sortMark = Equals(firstSort?.ColumnId, ColumnId.GetColumnId(descriptor))
                 ? (firstSort!.ListSortDirection == ListSortDirection.Descending ? " ▼" : " ▲")
                 : string.Empty;
@@ -1054,6 +1056,8 @@ internal class ReportGridView : UserControl
                 CanUserResize = true,
                 CellTemplate = new FuncDataTemplate<ReportRow>((row, _) =>
                 {
+                    if (isBool && row != null)
+                        return CheckBoxCell(row, column, shownColumn, descriptor.IsReadOnly);
                     var cell = new TextBlock
                     {
                         Text = row == null ? string.Empty : Text(row, column),
@@ -1072,6 +1076,48 @@ internal class ReportGridView : UserControl
                 }),
             });
         }
+    }
+
+    /// <summary>
+    /// A true/false cell as Skyline's grid shows it, a check box, which a click changes, as an edit of the
+    /// cell's text would, unless the column is read-only.
+    /// </summary>
+    private Control CheckBoxCell(ReportRow row, int column, int shownColumn, bool isReadOnly)
+    {
+        var checkBox = new CheckBox
+        {
+            IsChecked = Value(row, column) as bool?,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(0),
+            IsHitTestVisible = !isReadOnly,
+            Focusable = false,
+        };
+        checkBox.Click += (_, _) =>
+        {
+            int rowIndex = _shown.IndexOf(row);
+            if (rowIndex < 0)
+                return;
+            try
+            {
+                SetCurrentCell(null, shownColumn, rowIndex);
+                Paste((checkBox.IsChecked == true).ToString());
+            }
+            catch (Exception e)
+            {
+                checkBox.IsChecked = Value(row, column) as bool?;
+                if (TopLevel.GetTopLevel(this) is Window owner)
+                    _ = MessageDialog.ShowAsync(owner, e.Message, @"Skyline");
+            }
+        };
+        // Fluent's 20 pixel box scaled to the 16 pixels of a Windows grid's
+        return new LayoutTransformControl
+        {
+            LayoutTransform = new ScaleTransform(0.8, 0.8),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(3, 0),
+            Child = checkBox,
+        };
     }
 
     private object? Value(ReportRow row, int column)
