@@ -1493,7 +1493,7 @@ namespace pwiz.Skyline.Model
                 {
                     return results;
                 }
-                Dictionary<int, Tuple<bool, double?>> peptideChromInfoAttributes = null;   // Delay allocation
+                Dictionary<int, PeptideChromInfo> peptideChromInfoAttributes = null;   // Delay allocation
                 foreach (var chromInfos in peptideDocNode.Results)
                 {
                     if (chromInfos.IsEmpty)
@@ -1504,13 +1504,13 @@ namespace pwiz.Skyline.Model
                     {
                         if (chromInfo != null)
                         {
-                            if (chromInfo.ExcludeFromCalibration || chromInfo.AnalyteConcentration.HasValue)
+                            if (chromInfo.ExcludeFromCalibration || chromInfo.AnalyteConcentration.HasValue || chromInfo.Exemplary)
                             {
                                 if (peptideChromInfoAttributes == null)
                                 {
-                                    peptideChromInfoAttributes = new Dictionary<int, Tuple<bool, double?>>();
+                                    peptideChromInfoAttributes = new Dictionary<int, PeptideChromInfo>();
                                 }
-                                peptideChromInfoAttributes.Add(chromInfo.FileId.GlobalIndex, Tuple.Create(chromInfo.ExcludeFromCalibration, chromInfo.AnalyteConcentration));
+                                peptideChromInfoAttributes.Add(chromInfo.FileId.GlobalIndex, chromInfo);
                             }
                         }
                     }
@@ -1535,12 +1535,12 @@ namespace pwiz.Skyline.Model
                             var chromInfoAdd = chromInfo;
                             if (chromInfo != null)
                             {
-                                Tuple<bool, double?> attributes;
                                 if (peptideChromInfoAttributes.TryGetValue(chromInfoAdd.FileId.GlobalIndex,
-                                    out attributes))
+                                    out var attributes))
                                 {
-                                    chromInfoAdd = chromInfoAdd.ChangeExcludeFromCalibration(attributes.Item1)
-                                        .ChangeAnalyteConcentration(attributes.Item2);
+                                    chromInfoAdd = chromInfoAdd.ChangeExcludeFromCalibration(attributes.ExcludeFromCalibration)
+                                        .ChangeAnalyteConcentration(attributes.AnalyteConcentration)
+                                        .ChangeExemplary(attributes.Exemplary);
                                 }
                             } 
                             if (newChromInfoList != null)

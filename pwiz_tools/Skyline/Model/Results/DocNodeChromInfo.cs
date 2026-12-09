@@ -81,6 +81,21 @@ namespace pwiz.Skyline.Model.Results
             return ChangeProp(ImClone(this), im => im.AnalyteConcentration = analyteConcentration);
         }
 
+        /// <summary>
+        /// True if the user chose the current peak in this data file as the exemplary peak that peak
+        /// imputation uses for the other data files, instead of the best scoring peak.
+        /// </summary>
+        public bool Exemplary { get; private set; }
+
+        public PeptideChromInfo ChangeExemplary(bool exemplary)
+        {
+            if (exemplary == Exemplary)
+            {
+                return this;
+            }
+            return ChangeProp(ImClone(this), im => im.Exemplary = exemplary);
+        }
+
 
         #region object overrides
 
@@ -93,6 +108,7 @@ namespace pwiz.Skyline.Model.Results
                    other.RetentionTime.Equals(RetentionTime) &&
                    other.ExcludeFromCalibration.Equals(ExcludeFromCalibration) &&
                    other.AnalyteConcentration.Equals(AnalyteConcentration) &&
+                   other.Exemplary == Exemplary &&
                    ArrayUtil.EqualsDeep(other.LabelRatios, LabelRatios);
         }
 
@@ -112,6 +128,7 @@ namespace pwiz.Skyline.Model.Results
                 result = (result*397) ^ (RetentionTime.HasValue ? RetentionTime.Value.GetHashCode() : 0);
                 result = (result * 397) ^ ExcludeFromCalibration.GetHashCode();
                 result = (result * 397) ^ AnalyteConcentration.GetHashCode();
+                result = (result * 397) ^ Exemplary.GetHashCode();
                 result = (result * 397) ^ LabelRatios.GetHashCodeDeep();
                 return result;
             }

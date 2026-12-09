@@ -39,6 +39,8 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         private readonly Dictionary<LibraryInfoKey, LibraryInfo> _libraryInfos = new Dictionary<LibraryInfoKey, LibraryInfo>();
         private readonly Dictionary<MsDataFileUri, AlignmentFunction> _alignmentFunctions =
             new Dictionary<MsDataFileUri, AlignmentFunction>();
+        private readonly Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>> _chosenExemplaryPeaks =
+            new Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>>();
         private readonly Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>> _bestScoredPeaks =
             new Dictionary<Tuple<ReferenceValue<PeptideDocNode>, ImmutableList<string>>, IList<SourcedPeak>>();
 
@@ -205,6 +207,13 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             else
             {
                 batchNames.Add(chromatogramSet.BatchName);
+            }
+
+            // A peak the user chose as exemplary comes before library peaks and scores
+            var chosenPeaks = GetChosenExemplaryPeaks(peptideDocNode, batchNames);
+            if (chosenPeaks.Count > 0)
+            {
+                return GetImputedPeakFromPeaks(cancellationToken, chosenPeaks, filePath);
             }
 
             var targets = Settings.GetTargets(peptideDocNode).ToImmutable();
@@ -379,6 +388,12 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
                 return null;
             }
 
+            return GetImputedPeakFromPeaks(cancellationToken, bestPeaks, filePath);
+        }
+
+        private ImputedPeak GetImputedPeakFromPeaks(CancellationToken cancellationToken, IList<SourcedPeak> bestPeaks,
+            MsDataFileUri filePath)
+        {
             var imputedPeaks = new List<ImputedPeak>();
             foreach (var bestPeak in bestPeaks)
             {
@@ -460,6 +475,112 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             }
 
             return default;
+        }
+
+        /// <summary>
+        /// Returns the current peaks of the data files that the user chose as exemplary
+        /// (<see cref="PeptideChromInfo.Exemplary"/>) in the first of the batches that has one.
+        /// A null batch name means every replicate.
+        /// </summary>
+        private IList<SourcedPeak> GetChosenExemplaryPeaks(PeptideDocNode peptideDocNode, IList<string> batchNames)
+        {
+            var key = Tuple.Create(ReferenceValue.Of(peptideDocNode), ImmutableList.ValueOf(batchNames));
+            lock (_chosenExemplaryPeaks)
+            {
+                if (_chosenExemplaryPeaks.TryGetValue(key, out var cachedPeaks))
+                {
+                    return cachedPeaks;
+                }
+            }
+
+            var chosenPeaks = FindChosenExemplaryPeaks(peptideDocNode, batchNames);
+            lock (_chosenExemplaryPeaks)
+            {
+                _chosenExemplaryPeaks[key] = chosenPeaks;
+            }
+
+            return chosenPeaks;
+        }
+
+        private IList<SourcedPeak> FindChosenExemplaryPeaks(PeptideDocNode peptideDocNode, IList<string> batchNames)
+        {
+            var measuredResults = Settings.MeasuredResults;
+            if (measuredResults == null || peptideDocNode.Results == null)
+            {
+                return Array.Empty<SourcedPeak>();
+            }
+
+            int replicateCount = Math.Min(measuredResults.Chromatograms.Count, peptideDocNode.Results.Count);
+            foreach (var batchName in batchNames)
+            {
+                var chosenPeaks = new List<SourcedPeak>();
+                for (int replicateIndex = 0; replicateIndex < replicateCount; replicateIndex++)
+                {
+                    var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
+                    if (batchName != null && batchName != chromatogramSet.BatchName)
+                    {
+                        continue;
+                    }
+
+                    var peptideChromInfos = peptideDocNode.Results[replicateIndex];
+                    if (peptideChromInfos.IsEmpty)
+                    {
+                        continue;
+                    }
+
+                    foreach (var peptideChromInfo in peptideChromInfos)
+                    {
+                        if (peptideChromInfo == null || !peptideChromInfo.Exemplary)
+                        {
+                            continue;
+                        }
+
+                        var fileInfo = chromatogramSet.GetFileInfo(peptideChromInfo.FileId);
+                        var currentPeak = GetCurrentScoredPeak(peptideDocNode, replicateIndex, peptideChromInfo.FileId);
+                        if (fileInfo != null && currentPeak != null)
+                        {
+                            chosenPeaks.Add(new SourcedPeak(
+                                PeakSource.FromChromFile(chromatogramSet, fileInfo.FilePath), currentPeak));
+                        }
+                    }
+                }
+
+                if (chosenPeaks.Count > 0)
+                {
+                    return chosenPeaks;
+                }
+            }
+
+            return Array.Empty<SourcedPeak>();
+        }
+
+        /// <summary>
+        /// Returns the integration boundaries the molecule has now in a data file, with the score of the
+        /// picked peak if the boundaries are still those of the picked peak.
+        /// </summary>
+        private static ScoredPeakBounds GetCurrentScoredPeak(PeptideDocNode peptideDocNode, int replicateIndex,
+            ChromFileInfoId fileId)
+        {
+            var chromInfos = peptideDocNode.TransitionGroups
+                .SelectMany(transitionGroup => transitionGroup.GetSafeChromInfo(replicateIndex))
+                .Where(chromInfo => chromInfo.OptimizationStep == 0 && ReferenceEquals(chromInfo.FileId, fileId))
+                .ToList();
+            var currentPeak = ReplicatePeakImputation.GetCurrentPeak(chromInfos);
+            if (currentPeak == null)
+            {
+                return null;
+            }
+
+            bool anyReintegrated = peptideDocNode.AnyReintegratedPeaks();
+            var pickedPeak = chromInfos
+                .Select(chromInfo => anyReintegrated ? chromInfo.ReintegratedPeak : chromInfo.OriginalPeak)
+                .FirstOrDefault(peak => peak != null);
+            float score = pickedPeak != null && ReplicatePeakImputation.SamePeakBounds(currentPeak, pickedPeak.PeakBounds)
+                ? pickedPeak.Score
+                : float.NaN;
+            float apexTime = chromInfos.Select(chromInfo => chromInfo.RetentionTime).FirstOrDefault(time => time.HasValue)
+                             ?? (float)((currentPeak.StartTime + currentPeak.EndTime) / 2);
+            return new ScoredPeakBounds(apexTime, (float)currentPeak.StartTime, (float)currentPeak.EndTime, score);
         }
 
         /// <summary>

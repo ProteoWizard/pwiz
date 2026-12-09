@@ -84,26 +84,21 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         }
 
         /// <summary>
-        /// True if the exemplary peak came from this data file. Setting it to true makes the current
-        /// peak in this data file the exemplary peak, and imputes the peaks of every other data file
-        /// from it. Setting it to false does nothing: choosing a different exemplary peak is how to
-        /// stop this one from being exemplary.
+        /// True if the exemplary peak came from this data file. Setting it chooses the current peak
+        /// in this data file as the exemplary peak, which peak imputation then uses instead of the
+        /// best scoring peak, and imputes the peaks again in the other data files.
+        /// Clearing it takes that choice away, so that the best scoring peak is exemplary again.
         /// </summary>
         public bool Exemplary
         {
             get { return _replicatePeak.IsExemplary; }
             set
             {
-                if (!value || Exemplary)
-                {
-                    return;
-                }
-
                 var peptidePath = PeptideResult.Peptide.IdentityPath;
                 ModifyDocument(EditColumnDescription(nameof(Exemplary), value), document =>
                 {
                     var editor = new PeakImputationEditor(document);
-                    if (!editor.ImputeFromFile(peptidePath, _replicatePeak.ReplicateIndex, _replicatePeak.FilePath))
+                    if (!editor.SetExemplary(peptidePath, _replicatePeak.ReplicateIndex, _replicatePeak.FilePath, value))
                     {
                         return document;
                     }

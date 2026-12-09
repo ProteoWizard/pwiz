@@ -1010,7 +1010,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate. Check it to make the current peak in this replicate the exemplary peak and impute the peaks of the other replicates from it.
+        ///   Looks up a localized string similar to True if the exemplary peak, from which the imputed peaks of the other replicates come, is the peak in this replicate. Check it to choose the current peak in this replicate as the exemplary peak instead of the best scoring peak, and uncheck it to go back to the best scoring peak. Peaks set by the user in other replicates are not changed.
         /// </summary>
         public static string Exemplary {
             get {
