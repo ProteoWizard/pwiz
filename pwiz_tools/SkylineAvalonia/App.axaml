@@ -18,6 +18,12 @@
     <Style Selector="MenuItem">
       <Setter Property="FontSize" Value="12" />
     </Style>
+    <!-- Tabs with headers the size of a Windows dialog's, which fit in a row, not Fluent's large ones -->
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
     <Style Selector="TreeViewItem">
       <Setter Property="MinHeight" Value="18" />
       <Setter Property="Padding" Value="0" />

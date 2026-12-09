@@ -160,7 +160,7 @@ internal abstract class ReplicateBarView : GraphView
         if (showDotProductLabels)
             plot.Add.Plottable(DotProductLabels(bars, dotProducts!, expectation!.DotProductLabel));
         if (ShowsLegend)
-            plot.ShowLegend(Alignment.UpperRight);
+            ShowLegendAbove(plot);
         else
             plot.HideLegend();
 

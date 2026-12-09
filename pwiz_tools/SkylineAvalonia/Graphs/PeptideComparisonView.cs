@@ -97,12 +97,17 @@ internal abstract class PeptideComparisonView : GraphView
                 .Select(i => i - BAR_GROUP_WIDTH / 2 + (iSeries + 0.5) * barWidth).ToList();
             AddSeries(plot, series[iSeries], positions, barWidth);
         }
-        foreach (var oneSeries in series)
-            plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
-        plot.ShowLegend(Alignment.UpperRight);
+        // As Skyline's, a legend only to tell several series apart
+        if (series.Count > 1)
+        {
+            foreach (var oneSeries in series)
+                plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
+            plot.ShowLegend(Alignment.UpperRight);
+        }
 
         SetTargetTicks(plot, Comparison.Positions.Select(p => p.Label).ToList(),
                        Comparison.Positions.Select(p => p.PeptidePath).ToList());
+        plot.XLabel("Peptide");
         plot.YLabel(YAxisTitle);
         FinishValueAxis(plot);
         FullXRangeProvider = () => (-0.5, count - 0.5);

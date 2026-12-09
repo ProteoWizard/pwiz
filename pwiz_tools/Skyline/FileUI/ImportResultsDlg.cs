@@ -29,6 +29,7 @@ using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -37,7 +38,7 @@ namespace pwiz.Skyline.FileUI
 {
     public partial class ImportResultsDlg : FormEx, IAuditLogModifier<ImportResultsDlg.ImportResultsSettings>
     {
-        public const int MIN_COMMON_PREFIX_LENGTH = 3;
+        public const int MIN_COMMON_PREFIX_LENGTH = ResultsImport.MIN_COMMON_PREFIX_LENGTH;
 
         // Number of transitions below which the user gets a warning about
         // multiple injection features.
@@ -273,32 +274,12 @@ namespace pwiz.Skyline.FileUI
 
         public static string GetCommonPrefix(IEnumerable<string> names)
         {
-            return names.GetCommonPrefix(MIN_COMMON_PREFIX_LENGTH);
+            return ResultsImport.GetCommonPrefix(names);
         }
-
-        private static readonly string[] SUFFIX_COMMON_CONCENTRATIONS = 
-        {
-            @"amol", @"fmol", @"pmol", @"nmol", @"umol", @"mol"
-        };
 
         public static string GetCommonSuffix(IEnumerable<string> names)
         {
-            string suffix = names.GetCommonSuffix(MIN_COMMON_PREFIX_LENGTH);
-            // Ignore common concentration suffixes
-            string prefixOfSuffix = SUFFIX_COMMON_CONCENTRATIONS.FirstOrDefault(s => suffix.Contains(s));
-            if (prefixOfSuffix != null)
-            {
-                int start = suffix.IndexOf(prefixOfSuffix, StringComparison.Ordinal);
-                if (IsNumericOrSeperator(suffix.Substring(0, start)))
-                    suffix = suffix.Substring(start + prefixOfSuffix.Length);
-            }
-            return suffix;
-        }
-
-        private static bool IsNumericOrSeperator(string s)
-        {
-            const string allowedChars = "0123456789.-_";
-            return s.All(c => allowedChars.Contains(c));
+            return ResultsImport.GetCommonSuffix(names);
         }
 
         private bool CanCreateMultiInjectionMethods()

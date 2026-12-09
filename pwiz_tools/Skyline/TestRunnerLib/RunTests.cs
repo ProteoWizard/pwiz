@@ -142,6 +142,8 @@ namespace TestRunnerLib
         public bool RunPerfTests { get; set; }
         public bool RetryDataDownloads { get; set; }
         public bool RecordAuditLogs { get; set; }
+        // Whether tests that run against any user interface save their tutorial screenshots, as WinForms tests do in Auto-Screenshot mode
+        public bool AutoScreenshots { get; set; }
         public bool RunsSmallMoleculeVersions { get; set; }
         public bool TeamCityTestDecoration { get; set; }
         public bool Verbose { get; set; }
@@ -272,6 +274,7 @@ namespace TestRunnerLib
             RetryDataDownloads = retrydatadownloads; // When true, try re-downloading data files on test failure, in case the failure is due to stale data
             RunsSmallMoleculeVersions = runsmallmoleculeversions;  // Run the small molecule version of various tests?
             RecordAuditLogs = recordauditlogs; // Replace or create audit logs for tutorial tests
+            AutoScreenshots = pauseSeconds == -3; // -3 is the magic number SkylineTester uses to indicate auto-screenshot mode
             TeamCityTestDecoration = teamcityTestDecoration;
             Verbose = verbose;
 
@@ -583,6 +586,7 @@ namespace TestRunnerLib
             TestContext.Properties["TestName"] = test.TestMethod.Name;
             TestContext.Properties["UnicodeDecoration"] = test.DoNotUseUnicode ? null : _unicodeSubdirName; // N.B. "UnicodeDecoration" must agree with ExtensionTestContext.cs
             TestContext.Properties["RecordAuditLogs"] = RecordAuditLogs.ToString();
+            TestContext.Properties["AutoScreenshots"] = AutoScreenshots.ToString(); // N.B. "AutoScreenshots" must agree with AbstractSkylineAppTest.cs
             TestContext.Properties["TestPass"] = pass.ToString();
             if (IsParallelClient)
             {

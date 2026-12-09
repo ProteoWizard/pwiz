@@ -20,8 +20,11 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Ui;
@@ -67,6 +70,68 @@ internal sealed class UiWindows
     public ActionResult ClickMainMenuItem(string menuPath)
     {
         return Gesture(() => new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath));
+    }
+
+    /// <summary>
+    /// The form as a PNG image, drawn from Skyline's own controls rather than copied from the screen, so nothing
+    /// covering it shows and no other application is captured: at the size it shows at, or laid out at
+    /// <paramref name="layoutSize"/> for the image alone and then laid out again where it shows. UI thread only.
+    /// </summary>
+    public byte[] FormPng(string formId, Size? layoutSize = null)
+    {
+        var form = new OpenForms(_mainWindow).FindForm(formId)
+                   ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
+        var size = layoutSize ?? form.Bounds.Size;
+        // A dock tab behind another is taken out of its window, where it draws with no theme and no rows
+        if (!form.IsEffectivelyVisible || TopLevel.GetTopLevel(form) == null || size.Width < 1 || size.Height < 1)
+            throw new ArgumentException(@"The form " + formId + @" is not shown, as when it is behind another tab. Show it first.");
+        double scale = TopLevel.GetTopLevel(form)?.RenderScaling ?? 1;
+        var pixelSize = new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
+        using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * scale, 96 * scale));
+        // Subpixel text needs an opaque background, which a bitmap of one panel lacks, so it is drawn
+        // unsmoothed unless the panel asks for plain smoothing while it is drawn
+        var textRenderingMode = TextOptions.GetTextRenderingMode(form);
+        TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
+        var bounds = form.Bounds;
+        try
+        {
+            if (layoutSize != null)
+            {
+                LayOut(form, new Rect(bounds.Position, size));
+                // A graph sizes its legend from the layout of its last rendering, which was at the size it shows
+                // at, so it is rendered once at the new size before the rendering kept
+                bitmap.Render(form);
+                LayOut(form, new Rect(bounds.Position, size));
+            }
+            bitmap.Render(form);
+        }
+        finally
+        {
+            TextOptions.SetTextRenderingMode(form, textRenderingMode);
+            if (layoutSize != null)
+            {
+                form.Measure(bounds.Size);
+                form.Arrange(bounds);
+                form.InvalidateMeasure();
+            }
+        }
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Lays a form out at a size other than the one it shows at. The pass that follows lets the form's controls
+    /// settle, but a form whose wanted size changed has its parent lay it out again, at the size it shows at,
+    /// so it is measured and arranged once more after.
+    /// </summary>
+    private static void LayOut(Control form, Rect rect)
+    {
+        form.Measure(rect.Size);
+        form.Arrange(rect);
+        form.UpdateLayout();
+        form.Measure(rect.Size);
+        form.Arrange(rect);
     }
 
     /// <summary>
@@ -272,6 +337,26 @@ internal sealed class UiWindows
         public ControlInfo[] GetControls()
         {
             return _windows.OnUiThread(() => _windows.Controls(FormId).Describe());
+        }
+
+        public byte[] GetImage()
+        {
+            return _windows.OnUiThread(() => _windows.FormPng(FormId));
+        }
+
+        public byte[] GetImage(int width, int height)
+        {
+            return _windows.OnUiThread(() => _windows.FormPng(FormId, new Size(width, height)));
+        }
+
+        public ActionResult ZoomGraphX(double xMin, double xMax)
+        {
+            return _windows.Gesture(() =>
+            {
+                var graph = new OpenForms(_windows._mainWindow).FindGraph(FormId)
+                            ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
+                graph.DragZoom(xMin, xMax);
+            });
         }
 
         public ActionResult ClickButton(string button)

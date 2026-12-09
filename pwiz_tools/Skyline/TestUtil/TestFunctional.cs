@@ -1468,16 +1468,6 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
-        public static string GetFolderNameForLanguage(CultureInfo cultureInfo)
-        {
-            var letters = cultureInfo.TwoLetterISOLanguageName;
-            if (Equals("iv", letters))
-                return "en";
-            if (Equals("zh", letters))
-                return "zh-CHS";
-            return letters;
-        }
-
         private int ScreenshotCounter = 1;
 
         public void SkipScreenshots(int numToSkip)

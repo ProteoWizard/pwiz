@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.DataBinding.Controls.Editor;
+using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Ui;
@@ -39,6 +40,9 @@ namespace pwiz.Skyline.ToolsUI
     /// </summary>
     public sealed class SkylineWindowApp : ISkylineApp
     {
+        private const int IMPORT_WINDOW_WAIT_MILLIS = 60 * 1000;
+        private const int IMPORT_WINDOW_POLL_MILLIS = 50;
+
         private readonly CancellationToken _cancellationToken;
 
         public SkylineWindowApp(CancellationToken cancellationToken = default)
@@ -120,6 +124,32 @@ namespace pwiz.Skyline.ToolsUI
             return JsonUiService.InvokeOnMainWindow(mainWindow => mainWindow.MainMenuStrip.ClickMenuItemNow(menuPath),
                 _cancellationToken);
         }
+
+        public void FreezeImportProgress(ImportProgressFreeze freeze)
+        {
+            // The window opens once the import has started, which may be after this returns
+            ActionUtil.RunAsync(() =>
+            {
+                var stopwatch = Stopwatch.StartNew();
+                AllChromatogramsGraph importingResultsWindow;
+                while ((importingResultsWindow = JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow)) == null)
+                {
+                    if (stopwatch.ElapsedMilliseconds > IMPORT_WINDOW_WAIT_MILLIS || _cancellationToken.IsCancellationRequested)
+                        return;
+                    Thread.Sleep(IMPORT_WINDOW_POLL_MILLIS);
+                }
+                JsonUiService.InvokeOnUiThread(() => importingResultsWindow.SetFrozenProgress(freeze.TotalProgress,
+                    freeze.ElapsedTime, null, freeze.GraphIntensityMax, new Dictionary<string, int>(freeze.FileProgress)));
+            }, @"Freeze import progress");
+        }
+
+        public bool IsImportProgressFrozen =>
+            JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow?.IsReadyForScreenshot() ?? false);
+
+        public void ReleaseImportProgress()
+        {
+            JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow?.ReleaseFrozenProgress());
+        }
     }
 
     /// <summary>
@@ -158,6 +188,34 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         public ControlInfo[] GetControls() => Resolve().GetControls();
+
+        public byte[] GetImage()
+        {
+            // The window captures itself in its own thread context, as it does for GetFormImage
+            using (var bitmap = Resolve().CaptureImage())
+            {
+                if (bitmap == null)
+                    throw new InvalidOperationException(JsonUiService.LLM_MSG_SCREEN_CAPTURE_UNAVAILABLE);
+                return JsonUiService.BitmapToPngBytes(bitmap);
+            }
+        }
+
+        public byte[] GetImage(int width, int height)
+        {
+            // The WinForms tutorial tests take their screenshots with the layouts they restore
+            throw new NotSupportedException(@"A WinForms window is captured at the size it is shown at.");
+        }
+
+        public ActionResult ZoomGraphX(double xMin, double xMax)
+        {
+            var form = (StandaloneForm) Resolve();
+            var bounds = new SkylineTool.Rectangle { Left = xMin, Right = xMax };
+            return JsonUiService.InvokeOnUiThread(() =>
+            {
+                UiActions.ZoomGraphTo.InvokeNow(form.FindGraph(), bounds);
+                return new ActionResult { Completed = true };
+            });
+        }
 
         public ActionResult ClickButton(string button)
         {

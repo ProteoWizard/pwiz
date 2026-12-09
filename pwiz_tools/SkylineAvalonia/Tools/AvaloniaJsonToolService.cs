@@ -26,8 +26,6 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
@@ -224,7 +222,7 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     /// <summary>Writes the window or panel as a PNG to a file and returns its path.</summary>
     public string GetFormImage(string formId, string filePath = null)
     {
-        var bytes = OnUiThread(() => GetFormPng(formId));
+        var bytes = OnUiThread(() => _windows.FormPng(formId));
         filePath ??= GetMcpTmpFilePath(FORM_FILE_PREFIX, FormTitle(formId), EXT_PNG);
         WriteFile(filePath, path => File.WriteAllBytes(path, bytes));
         return filePath.ToForwardSlashPath();
@@ -238,38 +236,10 @@ internal sealed class AvaloniaJsonToolService : JsonToolService, IJsonToolServic
     {
         return new ImageBytesMetadata
         {
-            Data = OnUiThread(() => GetFormPng(formId)),
+            Data = OnUiThread(() => _windows.FormPng(formId)),
             FilePath = GetMcpTmpFilePath(FORM_FILE_PREFIX, FormTitle(formId), EXT_PNG).ToForwardSlashPath(),
             MimeType = MIME_TYPE_PNG,
         };
-    }
-
-    // UI thread only
-    private byte[] GetFormPng(string formId)
-    {
-        var form = new OpenForms(_mainWindow).FindForm(formId)
-                   ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
-        var size = form.Bounds.Size;
-        if (!form.IsEffectivelyVisible || size.Width < 1 || size.Height < 1)
-            throw new ArgumentException(@"The form " + formId + @" is not shown, as when it is behind another tab. Show it first.");
-        double scale = TopLevel.GetTopLevel(form)?.RenderScaling ?? 1;
-        var pixelSize = new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
-        using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * scale, 96 * scale));
-        // Subpixel text needs an opaque background, which a bitmap of one panel lacks, so it is drawn
-        // unsmoothed unless the panel asks for plain smoothing while it is drawn
-        var textRenderingMode = TextOptions.GetTextRenderingMode(form);
-        TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
-        try
-        {
-            bitmap.Render(form);
-        }
-        finally
-        {
-            TextOptions.SetTextRenderingMode(form, textRenderingMode);
-        }
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
-        return stream.ToArray();
     }
 
     private byte[] GetGraphPng(string formId)

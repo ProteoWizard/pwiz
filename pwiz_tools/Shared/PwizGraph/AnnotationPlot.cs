@@ -56,6 +56,7 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
     /// <summary>Draws the annotations cut off at the plot area's edges, which ScottPlot clips to.</summary>
     public void Render(RenderPack rp)
     {
+        _drawnText.Clear();
         foreach (var annotation in Annotations.Where(a => a.ClipToPlot))
             Draw(rp, annotation);
     }
@@ -103,6 +104,9 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
         rp.Canvas.DrawLine(ax, ay, bx, by, paint);
     }
 
+    // Where text that is left out when it overlaps was drawn in this rendering
+    private readonly List<SKRect> _drawnText = new();
+
     private void DrawText(RenderPack rp, GraphText text)
     {
         var (px, py) = ToPixel(rp.DataRect, text.Frame, text.X, text.Y);
@@ -119,6 +123,13 @@ public sealed class AnnotationPlot : IPlottable, IRenderLast
             TextAnchorY.Center => py - formatted.Height / 2,
             _ => py - formatted.Height - 2,
         };
+        if (text.OmitIfOverlapping)
+        {
+            var bounds = SKRect.Create(left, top, formatted.Width, formatted.Height);
+            if (_drawnText.Any(drawn => drawn.IntersectsWith(bounds)))
+                return;
+            _drawnText.Add(bounds);
+        }
         if (text.WhiteBackground)
         {
             using var background = new SKPaint { Color = SKColors.White };

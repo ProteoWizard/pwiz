@@ -1,0 +1,187 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Pwiz.Gui.Dialogs;
+using pwiz.CommonMsData;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Util;
+
+namespace pwiz.SkylineAvalonia.FileUI;
+
+/// <summary>
+/// File > Import > Results, as Skyline's ImportResultsDlg: how the files chosen become replicates, one for each
+/// file, all in one new replicate, or added to a replicate the document has. OK asks for the files in an
+/// <see cref="OpenDataSourceDialog"/>, then, when the replicate names share a prefix or a suffix, whether to
+/// remove it, in an <see cref="ImportResultsNameDlg"/>. Closes with the replicates to add, each named with its
+/// files, or null when cancelled. Skyline's multi-injection replicates in folders and its optimization
+/// imports are not here yet.
+/// </summary>
+internal sealed class ImportResultsDlg : Window
+{
+    private readonly string? _documentFolder;
+    private readonly IReadOnlyList<string> _existingNames;
+    private readonly RadioButton _createMultiple = new() { Content = "Add single-injection replicates in files", GroupName = "ImportResults", IsChecked = true };
+    private readonly RadioButton _createNew = new() { Content = "Add one new replicate", GroupName = "ImportResults" };
+    private readonly TextBox _newName = new() { MinWidth = 260 };
+    private readonly RadioButton _addExisting = new() { Content = "Add files to an existing replicate", GroupName = "ImportResults" };
+    private readonly ComboBox _existingName = new() { MinWidth = 260 };
+
+    public ImportResultsDlg(SrmDocument document, string? documentPath)
+    {
+        _documentFolder = documentPath != null ? Path.GetDirectoryName(documentPath) : null;
+        _existingNames = document.Settings.MeasuredResults?.Chromatograms.Select(chrom => chrom.Name).ToList() ?? new List<string>();
+        Title = "Import Results";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+
+        _newName.Text = DefaultNewName();
+        foreach (var name in _existingNames)
+            _existingName.Items.Add(name);
+        // Nothing to add files to in a document with no replicates
+        _addExisting.IsEnabled = _existingNames.Count > 0;
+        _createMultiple.IsCheckedChanged += (_, _) => UpdateRadioSelection();
+        _createNew.IsCheckedChanged += (_, _) => UpdateRadioSelection();
+        _addExisting.IsCheckedChanged += (_, _) => UpdateRadioSelection();
+
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
+        ok.Click += (_, _) => OkDialog();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        cancel.Click += (_, _) => Close(null);
+
+        var options = new StackPanel { Spacing = 6 };
+        options.Children.Add(_createMultiple);
+        options.Children.Add(_createNew);
+        options.Children.Add(Labeled("Name:", _newName));
+        options.Children.Add(_addExisting);
+        options.Children.Add(Labeled("Name:", _existingName));
+
+        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(16, 0, 0, 0) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+
+        var panel = new DockPanel { Margin = new Thickness(12) };
+        DockPanel.SetDock(buttons, PanelDock.Right);
+        panel.Children.Add(buttons);
+        panel.Children.Add(options);
+        Content = panel;
+        UpdateRadioSelection();
+    }
+
+    private static Control Labeled(string label, Control control)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(24, 0, 0, 0) };
+        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(control);
+        return row;
+    }
+
+    // As ImportResultsDlg.DefaultNewName: "Default", then "Default2" and on, the first the document lacks
+    private string DefaultNewName()
+    {
+        const string defaultName = "Default";
+        string name = defaultName;
+        for (int i = 2; _existingNames.Contains(name); i++)
+            name = defaultName + i;
+        return name;
+    }
+
+    private void UpdateRadioSelection()
+    {
+        _newName.IsEnabled = _createNew.IsChecked == true;
+        _existingName.IsEnabled = _addExisting.IsChecked == true;
+        if (_existingName.IsEnabled && _existingName.SelectedIndex < 0 && _existingName.ItemCount > 0)
+            _existingName.SelectedIndex = 0;
+    }
+
+    private void OkDialog()
+    {
+        string? name = null;
+        if (_createNew.IsChecked == true)
+        {
+            name = (_newName.Text ?? string.Empty).Trim();
+            string? error = name.Length == 0 ? "A replicate name is required."
+                : name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "A result name may not contain any of the characters " + new string(Path.GetInvalidFileNameChars().Where(c => !char.IsControl(c)).ToArray()) + "."
+                : _existingNames.Contains(name) ? "The specified name already exists for this document."
+                : null;
+            if (error != null)
+            {
+                _ = MessageDialog.ShowAsync(this, error, Title ?? string.Empty);
+                return;
+            }
+        }
+        else if (_addExisting.IsChecked == true)
+        {
+            name = _existingName.SelectedItem as string;
+            if (name == null)
+            {
+                _ = MessageDialog.ShowAsync(this, "You must select an existing set of results to which to append new data.", Title ?? string.Empty);
+                return;
+            }
+        }
+        new OpenDataSourceDialog(_documentFolder).ShowDialog<MsDataFileUri[]?>(this).ContinueWith(task =>
+        {
+            var dataSources = task.Result;
+            if (dataSources == null || dataSources.Length == 0)
+                return;
+            var namedResults = name != null
+                ? new[] { new KeyValuePair<string, MsDataFileUri[]>(name, dataSources) }
+                : ResultsImport.ReplicatePerFile(dataSources);
+            ChooseNames(namedResults);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // Offers to remove the prefix or suffix the names of several replicates share, then closes with them
+    private void ChooseNames(KeyValuePair<string, MsDataFileUri[]>[] namedResults)
+    {
+        var names = namedResults.Select(namedResult => namedResult.Key).ToArray();
+        string prefix = namedResults.Length > 1 ? ResultsImport.GetCommonPrefix(names) : string.Empty;
+        string suffix = namedResults.Length > 1 ? ResultsImport.GetCommonSuffix(names) : string.Empty;
+        if (prefix.Length == 0 && suffix.Length == 0)
+        {
+            CloseWith(namedResults);
+            return;
+        }
+        new ImportResultsNameDlg(prefix, suffix, names).ShowDialog<Func<string, string>?>(this).ContinueWith(task =>
+        {
+            var rename = task.Result;
+            if (rename == null)
+                return;
+            CloseWith(namedResults.Select(namedResult =>
+                new KeyValuePair<string, MsDataFileUri[]>(rename(namedResult.Key), namedResult.Value)).ToArray());
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // Several replicates get names unlike the document's and each other's, as ImportResultsDlg.EnsureUniqueNames
+    private void CloseWith(KeyValuePair<string, MsDataFileUri[]>[] namedResults)
+    {
+        if (namedResults.Length > 1)
+        {
+            var names = Helpers.EnsureUniqueNames(namedResults.Select(namedResult => namedResult.Key).ToList(), _existingNames.ToHashSet());
+            namedResults = namedResults.Select((namedResult, i) => new KeyValuePair<string, MsDataFileUri[]>(names[i], namedResult.Value)).ToArray();
+        }
+        Close(namedResults);
+    }
+}

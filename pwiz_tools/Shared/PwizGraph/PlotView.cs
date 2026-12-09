@@ -99,6 +99,7 @@ public class PlotView : Panel
     private const double WHEEL_ZOOM_FACTOR = 1.25;
     // The headroom above the highest visible point when the Y axis follows the X zoom
     private const double Y_HEADROOM = 1.1;
+    private const float AXIS_TITLE_FONT_SIZE = 13;
     private static readonly string[] PNG_PATTERNS = { "*.png" };
     // The image size of a graph never yet shown, as when it opened behind another tab
     private static readonly Size DEFAULT_IMAGE_SIZE = new(800, 600);
@@ -129,6 +130,9 @@ public class PlotView : Panel
     {
         // These gestures replace ScottPlot's own, which zoom both axes and pan with the left button
         _avaPlot.UserInputProcessor.Disable();
+        // Axis titles the size of Skyline's, smaller than ScottPlot's, so a long one fits beside a short graph
+        foreach (var axis in new IAxis[] { Plot.Axes.Left, Plot.Axes.Right, Plot.Axes.Bottom, Plot.Axes.Top })
+            axis.Label.FontSize = AXIS_TITLE_FONT_SIZE;
         _gestures = new GestureLayer(this);
         Children.Add(_avaPlot);
         Children.Add(_gestures);
@@ -144,6 +148,9 @@ public class PlotView : Panel
 
     /// <summary>The message shown in place of the graph, or null when the graph is shown.</summary>
     public string? Message => _message.IsVisible ? _message.Text : null;
+
+    /// <summary>The Y range to show whatever the graph holds, or null to fit the Y axis to it.</summary>
+    public (double Bottom, double Top)? FixedYRange { get; set; }
 
     /// <summary>
     /// Whether the Y axis runs from zero to just above the highest point of the curves in the visible
@@ -193,7 +200,9 @@ public class PlotView : Panel
     {
         var (x0, x1) = VisibleXRange();
         Plot.Axes.SetLimitsX(x0, x1);
-        if (FitYToVisibleCurves)
+        if (FixedYRange is (double fixedBottom, double fixedTop))
+            Plot.Axes.SetLimitsY(fixedBottom, fixedTop);
+        else if (FitYToVisibleCurves)
             Plot.Axes.SetLimitsY(0, VisibleYMax(x0, x1));
         else if (VisibleBarsYRange(x0, x1) is (double bottom, double top))
             Plot.Axes.SetLimitsY(bottom, top);
@@ -253,6 +262,13 @@ public class PlotView : Panel
         _zoomHistory.Clear();
         XRange = null;
         Refresh();
+    }
+
+    /// <summary>Forgets the zooms, for the graph drawn next, as when it shows something else.</summary>
+    public void ForgetZoom()
+    {
+        _zoomHistory.Clear();
+        XRange = null;
     }
 
     /// <summary>Forgets a zoom that would show none of the data now in the graph.</summary>

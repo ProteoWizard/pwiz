@@ -35,8 +35,10 @@ using Dock.Model.Core;
 using Ionic.Zip;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
@@ -44,8 +46,10 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
 using pwiz.SkylineAvalonia.Reports;
 using pwiz.SkylineAvalonia.Tools;
@@ -64,6 +68,8 @@ namespace pwiz.SkylineAvalonia;
 internal sealed class MainWindow : Window
 {
     public const string AppName = "Skyline";
+    // The form id of the Find Results view: FindResultsForm:Find Results, as Skyline's
+    private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
     private readonly TargetTree _tree = new();
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
@@ -76,11 +82,17 @@ internal sealed class MainWindow : Window
     private readonly Factory _factory = new();
     private readonly IRootDock _dockLayout;
     private readonly DocumentDock _documents;
+    private readonly ProportionalDock _layout;
+    private readonly DockControl _dockControl;
     private readonly Document _summaryDocument;
     private readonly Dictionary<string, (Document Dockable, ILiveReport View)> _liveReports = new();
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
+    private AllChromatogramsGraph? _importWindow;
+    // True when the user hid the import window during the import under way
+    private bool _importWindowHidden;
+    private ImportProgressFreeze? _pendingImportFreeze;
     private readonly AvaloniaJsonToolService _toolService;
     private readonly MainDocumentWindow _documentWindow;
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
@@ -100,6 +112,14 @@ internal sealed class MainWindow : Window
         Height = 900;
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SkylineAvalonia/Resources/Skyline_Release.ico")));
 
+        _tree.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None)
+            {
+                DeleteSelectedTargets();
+                e.Handled = true;
+            }
+        };
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedNode);
@@ -140,7 +160,7 @@ internal sealed class MainWindow : Window
             VisibleDockables = factory.CreateList<IDockable>(properties),
             ActiveDockable = properties,
         };
-        var layout = new ProportionalDock
+        var layout = _layout = new ProportionalDock
         {
             Orientation = DockOrientation.Horizontal,
             VisibleDockables = factory.CreateList<IDockable>(left, new ProportionalDockSplitter(), _documents, new ProportionalDockSplitter(), right),
@@ -151,7 +171,7 @@ internal sealed class MainWindow : Window
         rootDock.ActiveDockable = layout;
         factory.InitLayout(rootDock);
         _dockLayout = rootDock;
-        var dockControl = new DockControl { Factory = factory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
+        var dockControl = _dockControl = new DockControl { Factory = factory, Layout = rootDock, InitializeFactory = true, InitializeLayout = true };
         factory.DockableClosed += (_, e) =>
         {
             foreach (var entry in _liveReports.Where(entry => ReferenceEquals(entry.Value.Dockable, e.Dockable)).ToList())
@@ -274,6 +294,11 @@ internal sealed class MainWindow : Window
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
+        var importResults = new MenuItem { Header = "_Results..." };
+        importResults.Click += (_, _) => ImportResults();
+        var import = new MenuItem { Header = "_Import" };
+        import.Items.Add(importResults);
+        file.Items.Add(import);
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
         var export = new MenuItem { Header = "_Export" };
@@ -291,6 +316,14 @@ internal sealed class MainWindow : Window
         var edit = new MenuItem { Header = "_Edit" };
         edit.Items.Add(_undoItem);
         edit.Items.Add(_redoItem);
+        edit.Items.Add(new Separator());
+        // As Skyline's: the Delete key deletes in the Targets tree only, where it does not take a key from a text box
+        var delete = new MenuItem { Header = "_Delete", InputGesture = new KeyGesture(Key.Delete) };
+        delete.Click += (_, _) => DeleteSelectedTargets();
+        edit.Items.Add(delete);
+        edit.Items.Add(new Separator());
+        // As Skyline's: Ctrl+A selects all in a text box that has the focus, the menu item every node in the tree
+        edit.Items.Add(CommandItem("Select _All", null, () => _tree.SelectAll()));
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, KeyModifiers.Control), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
@@ -332,6 +365,9 @@ internal sealed class MainWindow : Window
         // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
         view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
                                       () => new ChromatogramView()));
+        view.Items.Add(CreateAutoZoomMenu());
+        view.Items.Add(new Separator());
+        view.Items.Add(CreateArrangeGraphsMenu());
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -346,10 +382,31 @@ internal sealed class MainWindow : Window
         var settings = new MenuItem { Header = "_Settings" };
         settings.Items.Add(peptideSettings);
         settings.Items.Add(documentSettings);
+        settings.Items.Add(new Separator());
+        var integrateAll = new MenuItem { Header = "I_ntegrate All", ToggleType = MenuItemToggleType.CheckBox };
+        integrateAll.Click += (_, _) => SetIntegrateAll(!IsIntegrateAll);
+        settings.SubmenuOpened += (_, _) => integrateAll.IsChecked = IsIntegrateAll;
+        settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
         menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
         return menu;
+    }
+
+    private bool IsIntegrateAll => Document?.Settings.TransitionSettings.Integration.IsIntegrateAll ?? false;
+
+    /// <summary>
+    /// Settings > Integrate All, as SkylineWindow.SetIntegrateAll: whether every transition of a precursor is
+    /// integrated over its peak, even where it has no peak of its own.
+    /// </summary>
+    private void SetIntegrateAll(bool integrateAll)
+    {
+        if (Document == null || integrateAll == IsIntegrateAll)
+            return;
+        _documentWindow.ModifyDocument(integrateAll ? "Set integrate all" : "Clear integrate all",
+            doc => doc.ChangeSettings(pwiz.Skyline.Model.DocSettings.Extensions.SettingsExtensions.ChangeTransitionIntegration(
+                doc.Settings, i => i.ChangeIntegrateAll(integrateAll))),
+            pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
     }
 
     /// <summary>
@@ -531,6 +588,187 @@ internal sealed class MainWindow : Window
         ShowLiveReport("LiveResultsGrid", "Results Grid", () => new ResultsGridView());
     }
 
+    /// <summary>
+    /// File > Import > Results..., as SkylineWindow.ImportResults: asks in an <see cref="FileUI.ImportResultsDlg"/>
+    /// for the files and the replicates they become, adds them to the document as one change, and shows the first
+    /// replicate added. The results loader then reads the files into the document's results cache, beside its file,
+    /// so a document never saved has none yet and is refused.
+    /// </summary>
+    private void ImportResults()
+    {
+        if (Document is not { } document)
+            return;
+        if (document.MoleculeTransitionCount == 0)
+        {
+            _ = MessageDialog.ShowAsync(this, "You must add at least one target transition before importing results.", AppName);
+            return;
+        }
+        if (DocumentFilePath is not { } documentPath)
+        {
+            _ = MessageDialog.ShowAsync(this, "You must save this document before importing results.", AppName);
+            return;
+        }
+        new FileUI.ImportResultsDlg(document, documentPath).ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this).ContinueWith(task =>
+        {
+            var namedResults = task.Result;
+            if (namedResults == null || namedResults.Length == 0 || Document is not { } current)
+                return;
+            string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
+            ModifyDocument(description, ResultsImport.AddResults(current, documentPath, namedResults, ExportOptimize.NONE, false));
+            // As the toolbar's replicate choice, which the grids and graphs follow
+            _replicates.SelectedItem = namedResults[0].Key;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>The window showing the progress of importing results, or null when none is open. UI thread only.</summary>
+    public AllChromatogramsGraph? ImportWindow => _importWindow;
+
+    // The progress of an import, as SkylineWindow.UpdateImportProgress: shows it in the import window, opening
+    // the window, unless the user hid it during this import or the settings say not to, and finishes the window
+    // when the import has
+    private void UpdateImportProgress(ResultsMemoryDocumentContainer container, MultiProgressStatus status)
+    {
+        if (!ReferenceEquals(container, _documentContainer))
+            return;
+        if (_importWindow == null)
+        {
+            if (status.IsFinal || status.IsEmpty || _importWindowHidden ||
+                !Settings.Default.AutoShowAllChromatogramsGraph && _pendingImportFreeze == null)
+            {
+                if (status.IsFinal)
+                    _importWindowHidden = false;
+                return;
+            }
+            var importWindow = new AllChromatogramsGraph(container.ChromatogramManager);
+            importWindow.Closed += (_, _) =>
+            {
+                // Hide, while the import goes on, keeps the window from opening again until the next one
+                _importWindowHidden = !importWindow.Finished;
+                if (ReferenceEquals(_importWindow, importWindow))
+                    _importWindow = null;
+            };
+            if (_pendingImportFreeze != null)
+            {
+                importWindow.SetFrozenProgress(_pendingImportFreeze);
+                _pendingImportFreeze = null;
+            }
+            _importWindow = importWindow;
+            importWindow.Show(this);
+        }
+        _importWindow.UpdateStatus(status);
+        if (status.IsFinal)
+            FinishImport();
+    }
+
+    // The import has finished: the window says so, and closes unless the user's settings keep it open
+    private void FinishImport()
+    {
+        _importWindowHidden = false;
+        if (_importWindow == null || _documentContainer?.Document.IsLoaded == false)
+            return;
+        _importWindow.Finish();
+        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen)
+            _importWindow.Close();
+    }
+
+    /// <summary>
+    /// For a screenshot: holds the import window still at the progress given, once the first file has loaded, as
+    /// <see cref="AllChromatogramsGraph.SetFrozenProgress"/>, now or, with no import under way, for the next one.
+    /// UI thread only.
+    /// </summary>
+    public void FreezeImportProgress(ImportProgressFreeze freeze)
+    {
+        if (_importWindow != null)
+            _importWindow.SetFrozenProgress(freeze);
+        else
+        {
+            _pendingImportFreeze = freeze;
+            // Keeps a quick import from finishing before its window has opened and been held still
+            _documentContainer?.ChromatogramManager.FreezeProgressForScreenshot();
+        }
+    }
+
+    /// <summary>Lets the import window show the progress of the import again, and the import finish. UI thread only.</summary>
+    public void ReleaseImportProgress()
+    {
+        _pendingImportFreeze = null;
+        if (_importWindow != null)
+            _importWindow.ReleaseFrozenProgress();
+        else
+            _documentContainer?.ChromatogramManager.ReleaseProgressFreeze();
+    }
+
+    /// <summary>
+    /// Cancel Import, as AllChromatogramsGraph.ClickCancel: the document keeps only the files already in its
+    /// results cache, as one change. UI thread only.
+    /// </summary>
+    public void CancelImport()
+    {
+        if (Document?.Settings.MeasuredResults is not { } results)
+            return;
+        var filtered = results.FilterFiles(info => results.IsCachedFile(info.FilePath));
+        if (filtered != null && ArrayUtil.ReferencesEqual(filtered.Chromatograms, results.Chromatograms))
+            return;
+        ModifyDocument("Cancel import", Document.ChangeMeasuredResults(filtered));
+    }
+
+    /// <summary>
+    /// Passes the results loader's progress to the UI thread, where an import's goes to the import window, as
+    /// SkylineWindow.UpdateProgress does.
+    /// </summary>
+    private sealed class ImportProgressMonitor : IProgressMonitor
+    {
+        private readonly MainWindow _mainWindow;
+        private readonly ResultsMemoryDocumentContainer _container;
+
+        public ImportProgressMonitor(MainWindow mainWindow, ResultsMemoryDocumentContainer container)
+        {
+            _mainWindow = mainWindow;
+            _container = container;
+        }
+
+        public bool IsCanceled => false;
+
+        public bool HasUI => true;
+
+        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+        {
+            if (status is MultiProgressStatus multiProgressStatus)
+                Dispatcher.UIThread.Post(() => _mainWindow.UpdateImportProgress(_container, multiProgressStatus));
+            return UpdateProgressResponse.normal;
+        }
+    }
+
+    /// <summary>Edit > Delete, as SkylineWindow.EditDelete: removes the targets selected in the tree, as one change.</summary>
+    private void DeleteSelectedTargets()
+    {
+        var paths = _tree.SelectedNodes.Select(node => node.Path).ToHashSet();
+        if (Document == null || paths.Count == 0)
+            return;
+        var selectAfter = NodeAfterDelete(Document, _tree.SelectedNode?.Path, paths);
+        DocNodeDeleter.DeleteIdentityPaths(_documentWindow, "Delete", paths);
+        if (selectAfter != null && Document?.FindNode(selectAfter) != null)
+            Select(new[] { selectAfter });
+    }
+
+    /// <summary>
+    /// The node to select once the paths are deleted, as Skyline's tree does: the next of the selected node's
+    /// siblings that stays, else the one before it, else its parent; null when that is the document.
+    /// </summary>
+    private static IdentityPath? NodeAfterDelete(SrmDocument document, IdentityPath? selected, ICollection<IdentityPath> deleted)
+    {
+        if (selected == null || selected.IsRoot)
+            return null;
+        var parentPath = selected.Parent;
+        if ((parentPath.IsRoot ? document : document.FindNode(parentPath)) is not DocNodeParent parent)
+            return null;
+        var siblings = parent.Children.Select(child => new IdentityPath(parentPath, child.Id)).ToList();
+        int index = siblings.IndexOf(selected);
+        var next = siblings.Skip(index + 1).FirstOrDefault(path => !deleted.Contains(path)) ??
+                   siblings.Take(Math.Max(index, 0)).LastOrDefault(path => !deleted.Contains(path));
+        return next ?? (parentPath.IsRoot ? null : parentPath);
+    }
+
     /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>
     private void ShowFindNodeDlg()
     {
@@ -553,15 +791,47 @@ internal sealed class MainWindow : Window
             return;
         var findOptions = FindOptions.ReadFromSettings(Settings.Default).ChangeForward(!reverse);
         var startPath = _tree.SelectedNode?.Path ?? IdentityPath.ROOT;
-        var displaySettings = new DisplaySettings(new NormalizedValueCalculator(document), null, false,
-            _state.ReplicateIndex, NormalizeOption.RatioToFirstStandard(document.Settings));
-        var findResult = document.SearchDocument(new Bookmark(startPath), findOptions, displaySettings, new SilentProgressMonitor());
+        var findResult = document.SearchDocument(new Bookmark(startPath), findOptions, FindDisplaySettings(document, _state.ReplicateIndex),
+            new SilentProgressMonitor());
         if (findResult == null)
         {
             _ = MessageDialog.ShowAsync(this, findOptions.GetNotFoundMessage(), AppName);
             return;
         }
         DisplayFindResult(document, findResult);
+    }
+
+    /// <summary>
+    /// Find All, as SkylineWindow.FindAll: every match of the options in the user's settings, listed in the Find
+    /// Results view, or a message over <paramref name="owner"/> when nothing matches. UI thread only.
+    /// </summary>
+    public void FindAll(Window owner)
+    {
+        if (_state?.Document is not { } document)
+            return;
+        var findOptions = FindOptions.ReadFromSettings(Settings.Default);
+        var findPredicate = new FindPredicate(findOptions, FindDisplaySettings(document, _state.ReplicateIndex));
+        var results = findPredicate.FindAll(new SilentProgressMonitor(), document).ToList();
+        if (results.Count == 0)
+        {
+            _ = MessageDialog.ShowAsync(owner, findOptions.GetNotFoundMessage(), AppName);
+            return;
+        }
+        // As SkylineWindow.ShowFindResults: a Find All lists its matches in the view already open
+        if (_liveReports.TryGetValue(FIND_RESULTS_ID, out var entry) && entry.View is EditUI.FindResultsView findResults)
+            findResults.ChangeResults(results);
+        ShowLiveReport(FIND_RESULTS_ID, "Find Results", () => new EditUI.FindResultsView(results, findResult =>
+        {
+            if (_state != null)
+                DisplayFindResult(_state.Document, findResult);
+        }));
+    }
+
+    // The text of the targets as the tree shows them, which Find matches against
+    private static DisplaySettings FindDisplaySettings(SrmDocument document, int replicateIndex)
+    {
+        return new DisplaySettings(new NormalizedValueCalculator(document), null, false, replicateIndex,
+            NormalizeOption.RatioToFirstStandard(document.Settings));
     }
 
     /// <summary>
@@ -657,6 +927,34 @@ internal sealed class MainWindow : Window
         return retentionTimes;
     }
 
+    /// <summary>View > Auto-Zoom, as ViewMenu's: whether the chromatogram graphs show all of each chromatogram or zoom to its peak.</summary>
+    private MenuItem CreateAutoZoomMenu()
+    {
+        var autoZoom = new MenuItem { Header = "Auto-_Zoom" };
+        var none = AutoZoomItem("_None", ChromatogramView.AUTO_ZOOM_NONE, new KeyGesture(Key.F11, KeyModifiers.Shift));
+        var bestPeak = AutoZoomItem("_Best Peak", ChromatogramView.AUTO_ZOOM_PEAK, new KeyGesture(Key.F11));
+        autoZoom.Items.Add(none);
+        autoZoom.Items.Add(bestPeak);
+        autoZoom.SubmenuOpened += (_, _) =>
+        {
+            none.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_NONE;
+            bestPeak.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_PEAK;
+        };
+        return autoZoom;
+    }
+
+    private MenuItem AutoZoomItem(string header, string autoZoom, KeyGesture gesture)
+    {
+        var item = CommandItem(header, gesture, () =>
+        {
+            Settings.Default.AutoZoomChromatogram = autoZoom;
+            if (_state != null)
+                SetState(_state);
+        });
+        item.ToggleType = MenuItemToggleType.Radio;
+        return item;
+    }
+
     private MenuItem LiveReportItem(string header, string id, string title, Func<ILiveReport> create)
     {
         var item = new MenuItem { Header = header };
@@ -738,12 +1036,195 @@ internal sealed class MainWindow : Window
                 view.ShowMessage("Open a Skyline document with File > Open.");
         }
         _factory.SetActiveDockable(entry.Dockable);
-        _factory.SetFocusedDockable(_documents, entry.Dockable);
+        _factory.SetFocusedDockable(entry.Dockable.Owner as IDock ?? _documents, entry.Dockable);
+    }
+
+    private const double MAX_TILED_ASPECT_RATIO = 2;
+
+    /// <summary>View > Arrange Graphs, as Skyline's: the open graphs and grids laid out in panes.</summary>
+    private MenuItem CreateArrangeGraphsMenu()
+    {
+        var arrange = new MenuItem { Header = "_Arrange Graphs" };
+        var tiled = new MenuItem { Header = "_Tiled", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Shift) };
+        tiled.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Tiled);
+        var column = new MenuItem { Header = "_Column" };
+        column.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Column);
+        var row = new MenuItem { Header = "_Row" };
+        row.Click += (_, _) => ArrangeGraphs(DisplayGraphsType.Row);
+        var tabbed = new MenuItem { Header = "T_abbed", InputGesture = new KeyGesture(Key.T, KeyModifiers.Control | KeyModifiers.Alt) };
+        tabbed.Click += (_, _) => ArrangeGraphsTabbed();
+        var grouped = new MenuItem { Header = "_Grouped..." };
+        grouped.Click += (_, _) => ArrangeGraphsGrouped();
+        arrange.Items.Add(tiled);
+        arrange.Items.Add(column);
+        arrange.Items.Add(row);
+        arrange.Items.Add(tabbed);
+        arrange.Items.Add(grouped);
+        return arrange;
+    }
+
+    /// <summary>The part of the layout between the Targets and Properties panes, where the graphs and grids open.</summary>
+    private IDockable GraphArea => _layout.VisibleDockables!.First(dockable => dockable is not IToolDock && dockable is not IProportionalDockSplitter);
+
+    /// <summary>
+    /// The graphs and grids open in the graph area, as SkylineWindow.GetArrangeableGraphs: in the order they are
+    /// placed, top to bottom and left to right, or in the order Skyline lists them, which puts the library match
+    /// first, then the retention time and peak area graphs, then the chromatograms.
+    /// </summary>
+    private List<IDockable> GetArrangeableGraphs(GroupGraphsOrder order, bool reversed)
+    {
+        var graphArea = GraphArea;
+        var graphs = (graphArea is IDock dock ? _factory.Find(dock, dockable => dockable is IDocument) : new[] { graphArea })
+            .Where(dockable => !ReferenceEquals(dockable, _summaryDocument)).Distinct().ToList();
+        if (order != GroupGraphsOrder.Position)
+            graphs = graphs.OrderBy(graph => DocumentOrder(graph.Id)).ToList();
+        if (reversed)
+            graphs.Reverse();
+        return graphs;
+    }
+
+    private static int DocumentOrder(string? id)
+    {
+        string[] kinds = { "GraphSpectrum", "GraphSummary:RetentionTime", "GraphSummary:PeakArea", "GraphChromatogram" };
+        int index = Array.FindIndex(kinds, kind => id?.StartsWith(kind, StringComparison.Ordinal) ?? false);
+        return index < 0 ? kinds.Length : index;
+    }
+
+    private GroupGraphsOrder ArrangeGraphsOrder => Enum.TryParse(Settings.Default.ArrangeGraphsOrder, out GroupGraphsOrder order) ? order : GroupGraphsOrder.Position;
+
+    /// <summary>View > Arrange Graphs > Tiled, Row or Column: each graph in its own pane.</summary>
+    private void ArrangeGraphs(DisplayGraphsType displayType)
+    {
+        var graphs = GetArrangeableGraphs(ArrangeGraphsOrder, Settings.Default.ArrangeGraphsReversed);
+        if (graphs.Count >= 2)
+            ArrangeGraphsGrouped(graphs, graphs.Count, GroupGraphsType.separated, displayType);
+    }
+
+    /// <summary>View > Arrange Graphs > Tabbed: every graph a tab of one pane.</summary>
+    private void ArrangeGraphsTabbed()
+    {
+        var graphs = GetArrangeableGraphs(ArrangeGraphsOrder, Settings.Default.ArrangeGraphsReversed);
+        if (graphs.Count >= 2)
+            ArrangeGraphsGrouped(graphs, 1, GroupGraphsType.separated, DisplayGraphsType.Tiled);
+    }
+
+    /// <summary>View > Arrange Graphs > Grouped: the graphs dealt among as many panes as the user chooses.</summary>
+    private void ArrangeGraphsGrouped()
+    {
+        int count = GetArrangeableGraphs(GroupGraphsOrder.Position, false).Count;
+        var dlg = new ArrangeGraphsGroupedDlg(Math.Max(1, count));
+        dlg.ShowDialog<GroupedArrangement?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } arrangement)
+                return;
+            var graphs = GetArrangeableGraphs(arrangement.GroupOrder, arrangement.Reversed);
+            if (graphs.Count >= 2)
+                ArrangeGraphsGrouped(graphs, arrangement.Groups, arrangement.GroupType, arrangement.DisplayType);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ArrangeGraphsGrouped: the graphs dealt into <paramref name="groups"/> panes, each a set
+    /// of tabs, laid out in one row, one column, or as many rows as keep each pane no more than twice as tall as
+    /// it is wide. The document's own tab stays in the first pane.
+    /// </summary>
+    private void ArrangeGraphsGrouped(IList<IDockable> graphs, int groups, GroupGraphsType groupType, DisplayGraphsType displayType)
+    {
+        groups = Math.Max(1, Math.Min(groups, graphs.Count));
+        var graphArea = GraphArea;
+        // The graph area's size, from the window's and the share the side panes take of its width
+        double sideShare = _layout.VisibleDockables!.OfType<IToolDock>().Sum(side => double.IsNaN(side.Proportion) ? 0 : side.Proportion);
+        double width = Math.Max(1, _dockControl.Bounds.Width * (1 - sideShare));
+        double height = Math.Max(1, _dockControl.Bounds.Height);
+        int rows;
+        if (displayType == DisplayGraphsType.Row)
+            rows = 1;
+        else if (displayType == DisplayGraphsType.Column)
+            rows = groups;
+        else
+        {
+            rows = 1;
+            while (rows < groups && height / rows / (width / (groups / rows + (groups % rows > 0 ? 1 : 0))) > MAX_TILED_ASPECT_RATIO)
+                rows++;
+        }
+        int longRows = groups % rows;
+        int columnsShort = groups / rows;
+
+        // The graphs of each pane, row by row
+        var tiles = new List<List<List<IDockable>>>();
+        for (int iRow = 0; iRow < rows; iRow++)
+        {
+            int columns = columnsShort + (iRow < longRows ? 1 : 0);
+            tiles.Add(Enumerable.Range(0, columns).Select(_ => new List<IDockable>()).ToList());
+        }
+        if (groupType == GroupGraphsType.distributed)
+        {
+            // As if dealing a deck of cards over the groups
+            for (int iGraph = 0; iGraph < graphs.Count;)
+            {
+                foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
+                {
+                    if (iGraph < graphs.Count)
+                        pane.Add(graphs[iGraph++]);
+                }
+            }
+        }
+        else
+        {
+            // Filling each group before going on to the next
+            int longGroups = graphs.Count % groups;
+            int tabsShort = graphs.Count / groups;
+            int iGroup = 0, iGraph = 0;
+            foreach (var pane in tiles.SelectMany(rowTiles => rowTiles))
+            {
+                int tabs = tabsShort + (iGroup++ < longGroups ? 1 : 0);
+                for (int iTab = 0; iTab < tabs; iTab++)
+                    pane.Add(graphs[iGraph++]);
+            }
+        }
+
+        // The panes that held the graphs let them go, so that each graph is in just one
+        if (graphArea is IDock oldArea)
+        {
+            foreach (var oldDock in _factory.Find(oldArea, dockable => dockable is IDocumentDock).OfType<IDock>().Append(oldArea).OfType<IDocumentDock>())
+                oldDock.VisibleDockables = _factory.CreateList<IDockable>();
+        }
+        bool isFirst = true;
+        int paneNumber = 0;
+        IDockable Pane(List<IDockable> paneGraphs)
+        {
+            var dock = isFirst ? _documents : new DocumentDock { Id = "Documents" + ++paneNumber, CanCreateDocument = false };
+            var dockables = isFirst ? paneGraphs.Prepend(_summaryDocument) : paneGraphs;
+            isFirst = false;
+            dock.VisibleDockables = _factory.CreateList(dockables.ToArray());
+            dock.ActiveDockable = paneGraphs[0];
+            return dock;
+        }
+        IDockable Split(IList<IDockable> parts, DockOrientation orientation)
+        {
+            if (parts.Count == 1)
+                return parts[0];
+            var split = new List<IDockable>();
+            foreach (var part in parts)
+            {
+                if (split.Count > 0)
+                    split.Add(new ProportionalDockSplitter());
+                split.Add(part);
+            }
+            return new ProportionalDock { Orientation = orientation, VisibleDockables = _factory.CreateList(split.ToArray()) };
+        }
+        var arranged = Split(tiles.Select(rowTiles => Split(rowTiles.Select(Pane).ToList(), DockOrientation.Horizontal)).ToList(),
+                             DockOrientation.Vertical);
+        arranged.Proportion = graphArea.Proportion;
+        int index = _layout.VisibleDockables!.IndexOf(graphArea);
+        _layout.VisibleDockables[index] = arranged;
+        _factory.InitDockable(arranged, _layout);
     }
 
     private void SetState(LiveReportState state)
     {
         _state = state;
+        UpdateNodeCounts(state.Document, state.Selection.FirstOrDefault());
         foreach (var (_, view) in _liveReports.Values)
             view.Update(state);
     }
@@ -833,7 +1314,13 @@ internal sealed class MainWindow : Window
     private void ReplaceDocument(ResultsMemoryDocumentContainer container, IReadOnlyList<TargetNode> nodes, string? path)
     {
         _documentContainer?.Dispose();
+        _importWindow?.Close();
+        _importWindowHidden = false;
         _documentContainer = container;
+        // As SkylineWindow's results loader: the progress of an import, with the chromatograms read, goes to
+        // the window that shows it
+        container.ChromatogramManager.SupportAllGraphs = true;
+        container.ProgressMonitor = new ImportProgressMonitor(this, container);
         var document = container.Document;
         _history.Clear();
         _savedRevisionIndex = document.UserRevisionIndex;
@@ -868,9 +1355,35 @@ internal sealed class MainWindow : Window
         UpdateDocumentMenus(document);
         UpdateTitle();
         UpdateUndoRedoItems();
-        _counts.Text = string.Format(CultureInfo.CurrentCulture, "{0:N0} prot   {1:N0} pep   {2:N0} prec   {3:N0} tran",
-                                     document.MoleculeGroupCount, document.MoleculeCount,
-                                     document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount);
+        UpdateNodeCounts(document, _state?.Selection.FirstOrDefault());
+    }
+
+    /// <summary>
+    /// The status bar's counts, as SkylineWindow.UpdateNodeCountStatus: how many of each level the document has,
+    /// after the position at that level of the selected node, or of its first descendant, as "1/49 prot".
+    /// </summary>
+    private void UpdateNodeCounts(SrmDocument document, IdentityPath? selected)
+    {
+        int[]? positions = selected != null && !selected.IsRoot && document.FindNode(selected) != null
+            ? document.GetNodePositions(selected)
+            : null;
+        bool proteomic = document.DocumentType == SrmDocument.DOCUMENT_TYPE.proteomic;
+        var levels = new[]
+        {
+            (SrmDocument.Level.MoleculeGroups, proteomic ? "prot" : "list"),
+            (SrmDocument.Level.Molecules, proteomic ? "pep" : "mol"),
+            (SrmDocument.Level.TransitionGroups, "prec"),
+            (SrmDocument.Level.Transitions, "tran"),
+        };
+        _counts.Text = string.Join("   ", levels.Select(level =>
+        {
+            int depth = (int)level.Item1;
+            int count = document.GetCount(depth);
+            if (count == 0)
+                return "0 " + level.Item2;
+            int position = positions != null && depth < positions.Length && positions[depth] != -1 ? positions[depth] + 1 : count;
+            return string.Format(CultureInfo.CurrentCulture, "{0:N0}/{1:N0} {2}", position, count, level.Item2);
+        }));
     }
 
     /// <summary>The window title: the document's name, with a * while it has unsaved changes, as Skyline shows it.</summary>
@@ -942,6 +1455,7 @@ internal sealed class MainWindow : Window
             if (!ReferenceEquals(container, _documentContainer))
                 return;
             ShowChangedDocument(container.Document, DocumentFilePath);
+            FinishImport();
             _status.Text = "Ready";
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
@@ -1069,7 +1583,7 @@ internal sealed class MainWindow : Window
         Close();
     }
 
-    private MenuItem CommandItem(string header, KeyGesture gesture, Action action)
+    private MenuItem CommandItem(string header, KeyGesture? gesture, Action action)
     {
         var item = new MenuItem { Header = header, InputGesture = gesture };
         item.Click += (_, _) => action();

@@ -38,6 +38,8 @@ namespace pwiz.SkylineAvalonia;
 internal sealed class TargetTree : UserControl
 {
     private const double INDENT = 16;
+    // As SrmTreeNode.ANNOTATION_WIDTH: the size of the triangle that marks a node with annotations
+    private const double ANNOTATION_WIDTH = 5;
 
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple };
     private readonly AvaloniaList<TargetNode> _rows = new();
@@ -105,6 +107,12 @@ internal sealed class TargetTree : UserControl
             selected.Add(node);
         if (nodes.Count > 0)
             _list.ScrollIntoView(nodes[0]);
+    }
+
+    /// <summary>Selects every node that shows, as Edit > Select All does in Skyline.</summary>
+    public void SelectAll()
+    {
+        Select(_rows.ToList());
     }
 
     /// <summary>
@@ -254,7 +262,63 @@ internal sealed class TargetTree : UserControl
         };
         panel.Children.Add(expanderSlot);
         panel.Children.Add(new Image { Width = 16, Height = 16, [!Image.SourceProperty] = new Binding(nameof(TargetNode.Icon)) });
-        panel.Children.Add(new TextBlock { VerticalAlignment = VerticalAlignment.Center, [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)) });
+        // The text, with Skyline's triangle at its top right corner when the node has annotations
+        panel.Children.Add(new AnnotatedText
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(0, 0, ANNOTATION_WIDTH, 0),
+            [!TextBlock.TextProperty] = new Binding(nameof(TargetNode.Text)),
+            [!AnnotatedText.HasAnnotationsProperty] = new Binding(nameof(TargetNode.HasAnnotations)),
+            [!AnnotatedText.AnnotationBrushProperty] = new Binding(nameof(TargetNode.AnnotationBrush)),
+        });
         return panel;
+    }
+
+    /// <summary>
+    /// A node's text, with the triangle Skyline draws at the top right corner of the text of a node with
+    /// annotations. The triangle is drawn where the text ends, whatever width the row gives the text.
+    /// </summary>
+    private sealed class AnnotatedText : TextBlock
+    {
+        public static readonly StyledProperty<bool> HasAnnotationsProperty =
+            AvaloniaProperty.Register<AnnotatedText, bool>(nameof(HasAnnotations));
+        public static readonly StyledProperty<Avalonia.Media.IBrush?> AnnotationBrushProperty =
+            AvaloniaProperty.Register<AnnotatedText, Avalonia.Media.IBrush?>(nameof(AnnotationBrush));
+
+        static AnnotatedText()
+        {
+            AffectsRender<AnnotatedText>(HasAnnotationsProperty, AnnotationBrushProperty);
+        }
+
+        protected override Type StyleKeyOverride => typeof(TextBlock);
+
+        public bool HasAnnotations
+        {
+            get => GetValue(HasAnnotationsProperty);
+            set => SetValue(HasAnnotationsProperty, value);
+        }
+
+        public Avalonia.Media.IBrush? AnnotationBrush
+        {
+            get => GetValue(AnnotationBrushProperty);
+            set => SetValue(AnnotationBrushProperty, value);
+        }
+
+        protected override void RenderTextLayout(Avalonia.Media.DrawingContext context, Point origin)
+        {
+            base.RenderTextLayout(context, origin);
+            if (!HasAnnotations || AnnotationBrush == null)
+                return;
+            double right = origin.X + TextLayout.Width + ANNOTATION_WIDTH;
+            var triangle = new Avalonia.Media.StreamGeometry();
+            using (var geometry = triangle.Open())
+            {
+                geometry.BeginFigure(new Point(right - ANNOTATION_WIDTH, origin.Y), true);
+                geometry.LineTo(new Point(right, origin.Y));
+                geometry.LineTo(new Point(right, origin.Y + ANNOTATION_WIDTH));
+                geometry.EndFigure(true);
+            }
+            context.DrawGeometry(AnnotationBrush, null, triangle);
+        }
     }
 }

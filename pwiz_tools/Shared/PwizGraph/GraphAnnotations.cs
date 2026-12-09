@@ -107,4 +107,11 @@ public sealed record GraphLine(double X1, double Y1, double X2, double Y2, Coord
 public sealed record GraphText(string Text, double X, double Y, CoordinateFrame Frame, Color Color,
                                double FontSize = 12, bool Bold = false,
                                TextAnchorX AnchorX = TextAnchorX.Center, TextAnchorY AnchorY = TextAnchorY.Bottom,
-                               bool WhiteBackground = false) : GraphAnnotation(Frame, Color);
+                               bool WhiteBackground = false) : GraphAnnotation(Frame, Color)
+{
+    /// <summary>
+    /// Whether the text is left out where it would overlap text drawn before it that is left out the same way,
+    /// as ZedGraph leaves out the labels of crowded peaks: put the most important first.
+    /// </summary>
+    public bool OmitIfOverlapping { get; init; }
+}

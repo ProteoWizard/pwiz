@@ -39,6 +39,23 @@ namespace pwiz.Skyline.Ui
         /// <summary>The controls the user can see and act on.</summary>
         ControlInfo[] GetControls();
 
+        /// <summary>
+        /// The window as the user sees it, as a PNG image, the way the JSON tool service's GetFormImage captures it.
+        /// </summary>
+        byte[] GetImage();
+
+        /// <summary>
+        /// The window as it shows at <paramref name="width"/> by <paramref name="height"/> pixels, as a PNG image, for a
+        /// screenshot of a set size whatever the size it is shown at, which it keeps.
+        /// </summary>
+        byte[] GetImage(int width, int height);
+
+        /// <summary>
+        /// Zooms the window's graph to show retention times, or whatever its X axis shows, from <paramref name="xMin"/>
+        /// to <paramref name="xMax"/>, as a user dragging across it does.
+        /// </summary>
+        ActionResult ZoomGraphX(double xMin, double xMax);
+
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);
 
