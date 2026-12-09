@@ -82,6 +82,8 @@ public sealed class Converter
             }
         }
 
+        // A file that fails never stops the files after it (cpp msconvert.cpp go()); the exit
+        // code reports that one failed.
         int successCount = 0;
         foreach (var input in _config.InputFiles)
         {
@@ -99,13 +101,11 @@ public sealed class Converter
                 _log.WriteLine($"error converting {input} (aborting conversion of this file): {ex.Message}");
                 _log.WriteLine("  To skip problematic spectra and write the remaining data, re-run with --continueOnError.");
                 if (_config.Verbose) _log.WriteLine(ex.ToString());
-                if (!_config.ContinueOnError) break;
             }
             catch (Exception ex)
             {
                 _log.WriteLine($"error converting {input} (aborting conversion of this file): {ex.Message}");
                 if (_config.Verbose) _log.WriteLine(ex.ToString());
-                if (!_config.ContinueOnError) break;
             }
         }
         return successCount;

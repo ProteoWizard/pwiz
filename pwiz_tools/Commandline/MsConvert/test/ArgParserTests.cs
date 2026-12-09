@@ -158,7 +158,9 @@ public class ArgParserTests
         Assert.IsTrue(c.IgnoreUnknownInstrumentError);
         Assert.IsTrue(c.StripLocationFromSourceFiles);
         Assert.IsTrue(c.StripVersionFromSoftware);
-        Assert.IsTrue(c.ContinueOnError);
+        // The writers read WriteConfig, so that is where the flag has to land.
+        Assert.IsTrue(c.WriteConfig.ContinueOnError);
+        Assert.IsFalse(Invoke("in.mzML").WriteConfig.ContinueOnError);
     }
 
     [TestMethod]

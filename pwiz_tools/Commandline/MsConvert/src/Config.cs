@@ -133,9 +133,6 @@ public sealed class MsConvertConfig
     /// <summary>Force single-threaded read+write (0 = auto, 1 = single, >1 = multi).</summary>
     public int SingleThreaded { get; set; }
 
-    /// <summary>Continue processing remaining files after a per-file error.</summary>
-    public bool ContinueOnError { get; set; }
-
     /// <summary>When true, log each file + filter applied to stderr.</summary>
     public bool Verbose { get; set; }
 
