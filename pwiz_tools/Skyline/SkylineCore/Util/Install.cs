@@ -92,7 +92,7 @@ namespace pwiz.Skyline.Util
         /// </summary>
         public static bool ShowUnreleasedFeatures
         {
-            get { return ShowUnreleasedFeaturesForTest ?? (IsDeveloperInstall || Program.UnitTest); }
+            get { return ShowUnreleasedFeaturesForTest ?? (IsDeveloperInstall || ProgramContext.UnitTest); }
         }
 
         /// <summary>

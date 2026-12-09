@@ -17,8 +17,8 @@
  * limitations under the License.
  */
 
+// ReSharper disable CheckNamespace
 #if NETFRAMEWORK
-// ReSharper disable once CheckNamespace
 namespace System.Runtime.Versioning
 {
     /// <summary>
