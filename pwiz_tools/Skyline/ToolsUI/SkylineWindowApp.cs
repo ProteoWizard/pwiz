@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.DataBinding.Controls.Editor;
+using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Ui;
@@ -39,6 +40,9 @@ namespace pwiz.Skyline.ToolsUI
     /// </summary>
     public sealed class SkylineWindowApp : ISkylineApp
     {
+        private const int IMPORT_WINDOW_WAIT_MILLIS = 60 * 1000;
+        private const int IMPORT_WINDOW_POLL_MILLIS = 50;
+
         private readonly CancellationToken _cancellationToken;
 
         public SkylineWindowApp(CancellationToken cancellationToken = default)
@@ -119,6 +123,32 @@ namespace pwiz.Skyline.ToolsUI
         {
             return JsonUiService.InvokeOnMainWindow(mainWindow => mainWindow.MainMenuStrip.ClickMenuItemNow(menuPath),
                 _cancellationToken);
+        }
+
+        public void FreezeImportProgress(ImportProgressFreeze freeze)
+        {
+            // The window opens once the import has started, which may be after this returns
+            ActionUtil.RunAsync(() =>
+            {
+                var stopwatch = Stopwatch.StartNew();
+                AllChromatogramsGraph importingResultsWindow;
+                while ((importingResultsWindow = JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow)) == null)
+                {
+                    if (stopwatch.ElapsedMilliseconds > IMPORT_WINDOW_WAIT_MILLIS || _cancellationToken.IsCancellationRequested)
+                        return;
+                    Thread.Sleep(IMPORT_WINDOW_POLL_MILLIS);
+                }
+                JsonUiService.InvokeOnUiThread(() => importingResultsWindow.SetFrozenProgress(freeze.TotalProgress,
+                    freeze.ElapsedTime, null, freeze.GraphIntensityMax, new Dictionary<string, int>(freeze.FileProgress)));
+            }, @"Freeze import progress");
+        }
+
+        public bool IsImportProgressFrozen =>
+            JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow?.IsReadyForScreenshot() ?? false);
+
+        public void ReleaseImportProgress()
+        {
+            JsonUiService.InvokeOnUiThread(() => Window.ImportingResultsWindow?.ReleaseFrozenProgress());
         }
     }
 

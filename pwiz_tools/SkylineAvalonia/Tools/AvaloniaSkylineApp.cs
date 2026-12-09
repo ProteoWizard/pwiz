@@ -122,6 +122,12 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
 
     public ActionResult ClickMainMenuItem(string menuPath) => _windows.ClickMainMenuItem(menuPath);
 
+    public void FreezeImportProgress(ImportProgressFreeze freeze) => OnUiThread(() => _mainWindow.FreezeImportProgress(freeze));
+
+    public bool IsImportProgressFrozen => OnUiThread(() => _mainWindow.ImportWindow?.IsReadyForScreenshot ?? false);
+
+    public void ReleaseImportProgress() => OnUiThread(_mainWindow.ReleaseImportProgress);
+
     private void OnUiThread(Action action) => _windows.OnUiThread(() =>
     {
         action();

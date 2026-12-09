@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -65,6 +66,7 @@ namespace pwiz.SkylineTestPortable
         private static readonly string[] QUICK_IMPORT_SUBJECTS = { "D_103", "D_108", "D_138", "D_196", "H_146", "H_148", "H_159", "H_162" };
         // The list of files in the data source dialog, a ListView in WinForms Skyline
         private const string LIST_BOX = "ListBox";
+        private const string IMPORT_PROGRESS_WINDOW = "AllChromatogramsGraph";
         private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
 
         [TestMethod]
@@ -126,10 +128,29 @@ namespace pwiz.SkylineTestPortable
             if (!IsAutoScreenshotMode)
                 runs = runs.Where(run => QUICK_IMPORT_SUBJECTS.Any(subject => run.StartsWith(subject + "_REP"))).ToList();
             Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+            // The progress window holds still once the first file has loaded, at the progress the WinForms
+            // test shows, so the screenshot is the same whatever the timing of the import
+            if (IsTakingScreenshots)
+            {
+                App.FreezeImportProgress(new ImportProgressFreeze(5, "00:00:06", 1.65e7f,
+                    new Dictionary<string, int> { { "D_102_REP1", 72 }, { "D_102_REP2", 71 }, { "D_102_REP3", 72 } }));
+            }
             var result = openDataSource.ClickButton("Open");
-            // WinForms Skyline shows the progress of the import in a window of its own
+            // The progress of the import shows in a window of its own
             if (!result.Completed)
-                Assert.IsTrue(result.FormId.StartsWith("AllChromatogramsGraph:"), result.FormId);
+                Assert.IsTrue(result.FormId.StartsWith(IMPORT_PROGRESS_WINDOW + ":"), result.FormId);
+            if (IsTakingScreenshots)
+            {
+                try
+                {
+                    WaitForCondition(() => App.IsImportProgressFrozen, message: @"Expecting the import progress to hold still");
+                    TakeScreenshot(FindWindow(IMPORT_PROGRESS_WINDOW), 3);
+                }
+                finally
+                {
+                    App.ReleaseImportProgress();
+                }
+            }
             WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
             var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
             CollectionAssert.AreEqual(runs.Select(Path.GetFileNameWithoutExtension).ToList(),

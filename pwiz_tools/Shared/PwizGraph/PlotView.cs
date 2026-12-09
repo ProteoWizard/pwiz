@@ -145,6 +145,9 @@ public class PlotView : Panel
     /// <summary>The message shown in place of the graph, or null when the graph is shown.</summary>
     public string? Message => _message.IsVisible ? _message.Text : null;
 
+    /// <summary>The Y range to show whatever the graph holds, or null to fit the Y axis to it.</summary>
+    public (double Bottom, double Top)? FixedYRange { get; set; }
+
     /// <summary>
     /// Whether the Y axis runs from zero to just above the highest point of the curves in the visible
     /// X range, as a spectrum or chromatogram does, rather than fitting all the data.
@@ -193,7 +196,9 @@ public class PlotView : Panel
     {
         var (x0, x1) = VisibleXRange();
         Plot.Axes.SetLimitsX(x0, x1);
-        if (FitYToVisibleCurves)
+        if (FixedYRange is (double fixedBottom, double fixedTop))
+            Plot.Axes.SetLimitsY(fixedBottom, fixedTop);
+        else if (FitYToVisibleCurves)
             Plot.Axes.SetLimitsY(0, VisibleYMax(x0, x1));
         else if (VisibleBarsYRange(x0, x1) is (double bottom, double top))
             Plot.Axes.SetLimitsY(bottom, top);

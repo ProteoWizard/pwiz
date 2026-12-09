@@ -45,6 +45,7 @@ using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Graphs;
@@ -82,6 +83,10 @@ internal sealed class MainWindow : Window
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
+    private AllChromatogramsGraph? _importWindow;
+    // True when the user hid the import window during the import under way
+    private bool _importWindowHidden;
+    private ImportProgressFreeze? _pendingImportFreeze;
     private readonly AvaloniaJsonToolService _toolService;
     private readonly MainDocumentWindow _documentWindow;
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
@@ -569,6 +574,125 @@ internal sealed class MainWindow : Window
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
+    /// <summary>The window showing the progress of importing results, or null when none is open. UI thread only.</summary>
+    public AllChromatogramsGraph? ImportWindow => _importWindow;
+
+    // The progress of an import, as SkylineWindow.UpdateImportProgress: shows it in the import window, opening
+    // the window, unless the user hid it during this import or the settings say not to, and finishes the window
+    // when the import has
+    private void UpdateImportProgress(ResultsMemoryDocumentContainer container, MultiProgressStatus status)
+    {
+        if (!ReferenceEquals(container, _documentContainer))
+            return;
+        if (_importWindow == null)
+        {
+            if (status.IsFinal || status.IsEmpty || _importWindowHidden ||
+                !Settings.Default.AutoShowAllChromatogramsGraph && _pendingImportFreeze == null)
+            {
+                if (status.IsFinal)
+                    _importWindowHidden = false;
+                return;
+            }
+            var importWindow = new AllChromatogramsGraph(container.ChromatogramManager);
+            importWindow.Closed += (_, _) =>
+            {
+                // Hide, while the import goes on, keeps the window from opening again until the next one
+                _importWindowHidden = !importWindow.Finished;
+                if (ReferenceEquals(_importWindow, importWindow))
+                    _importWindow = null;
+            };
+            if (_pendingImportFreeze != null)
+            {
+                importWindow.SetFrozenProgress(_pendingImportFreeze);
+                _pendingImportFreeze = null;
+            }
+            _importWindow = importWindow;
+            importWindow.Show(this);
+        }
+        _importWindow.UpdateStatus(status);
+        if (status.IsFinal)
+            FinishImport();
+    }
+
+    // The import has finished: the window says so, and closes unless the user's settings keep it open
+    private void FinishImport()
+    {
+        _importWindowHidden = false;
+        if (_importWindow == null || _documentContainer?.Document.IsLoaded == false)
+            return;
+        _importWindow.Finish();
+        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen)
+            _importWindow.Close();
+    }
+
+    /// <summary>
+    /// For a screenshot: holds the import window still at the progress given, once the first file has loaded, as
+    /// <see cref="AllChromatogramsGraph.SetFrozenProgress"/>, now or, with no import under way, for the next one.
+    /// UI thread only.
+    /// </summary>
+    public void FreezeImportProgress(ImportProgressFreeze freeze)
+    {
+        if (_importWindow != null)
+            _importWindow.SetFrozenProgress(freeze);
+        else
+        {
+            _pendingImportFreeze = freeze;
+            // Keeps a quick import from finishing before its window has opened and been held still
+            _documentContainer?.ChromatogramManager.FreezeProgressForScreenshot();
+        }
+    }
+
+    /// <summary>Lets the import window show the progress of the import again, and the import finish. UI thread only.</summary>
+    public void ReleaseImportProgress()
+    {
+        _pendingImportFreeze = null;
+        if (_importWindow != null)
+            _importWindow.ReleaseFrozenProgress();
+        else
+            _documentContainer?.ChromatogramManager.ReleaseProgressFreeze();
+    }
+
+    /// <summary>
+    /// Cancel Import, as AllChromatogramsGraph.ClickCancel: the document keeps only the files already in its
+    /// results cache, as one change. UI thread only.
+    /// </summary>
+    public void CancelImport()
+    {
+        if (Document?.Settings.MeasuredResults is not { } results)
+            return;
+        var filtered = results.FilterFiles(info => results.IsCachedFile(info.FilePath));
+        if (filtered != null && ArrayUtil.ReferencesEqual(filtered.Chromatograms, results.Chromatograms))
+            return;
+        ModifyDocument("Cancel import", Document.ChangeMeasuredResults(filtered));
+    }
+
+    /// <summary>
+    /// Passes the results loader's progress to the UI thread, where an import's goes to the import window, as
+    /// SkylineWindow.UpdateProgress does.
+    /// </summary>
+    private sealed class ImportProgressMonitor : IProgressMonitor
+    {
+        private readonly MainWindow _mainWindow;
+        private readonly ResultsMemoryDocumentContainer _container;
+
+        public ImportProgressMonitor(MainWindow mainWindow, ResultsMemoryDocumentContainer container)
+        {
+            _mainWindow = mainWindow;
+            _container = container;
+        }
+
+        public bool IsCanceled => false;
+
+        public bool HasUI => true;
+
+        public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+        {
+            if (status is MultiProgressStatus multiProgressStatus)
+                Dispatcher.UIThread.Post(() => _mainWindow.UpdateImportProgress(_container, multiProgressStatus));
+            return UpdateProgressResponse.normal;
+        }
+    }
+
     /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>
     private void ShowFindNodeDlg()
     {
@@ -871,7 +995,13 @@ internal sealed class MainWindow : Window
     private void ReplaceDocument(ResultsMemoryDocumentContainer container, IReadOnlyList<TargetNode> nodes, string? path)
     {
         _documentContainer?.Dispose();
+        _importWindow?.Close();
+        _importWindowHidden = false;
         _documentContainer = container;
+        // As SkylineWindow's results loader: the progress of an import, with the chromatograms read, goes to
+        // the window that shows it
+        container.ChromatogramManager.SupportAllGraphs = true;
+        container.ProgressMonitor = new ImportProgressMonitor(this, container);
         var document = container.Document;
         _history.Clear();
         _savedRevisionIndex = document.UserRevisionIndex;
@@ -980,6 +1110,7 @@ internal sealed class MainWindow : Window
             if (!ReferenceEquals(container, _documentContainer))
                 return;
             ShowChangedDocument(container.Document, DocumentFilePath);
+            FinishImport();
             _status.Text = "Ready";
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }

@@ -97,5 +97,18 @@ namespace pwiz.Skyline.Ui
 
         /// <summary>Clicks an item of the main window's menu bar, such as "File > Save".</summary>
         ActionResult ClickMainMenuItem(string menuPath);
+
+        /// <summary>
+        /// For a screenshot of the window that shows the progress of importing results: from the time the first
+        /// file of the import under way, or of the next one, has loaded, the window shows <paramref name="freeze"/>
+        /// in place of the import's progress, and the import does not finish until <see cref="ReleaseImportProgress"/>.
+        /// </summary>
+        void FreezeImportProgress(ImportProgressFreeze freeze);
+
+        /// <summary>True once the import progress window shows the freeze asked for and has drawn its graph.</summary>
+        bool IsImportProgressFrozen { get; }
+
+        /// <summary>Lets the import progress window show the import's progress again, and the import finish.</summary>
+        void ReleaseImportProgress();
     }
 }

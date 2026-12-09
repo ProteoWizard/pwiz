@@ -46,6 +46,12 @@ namespace pwiz.SkylineTestPortable
         protected string TutorialName { get; set; }
 
         /// <summary>
+        /// True when <see cref="TakeScreenshot"/> saves screenshots: in Auto-Screenshot mode, for any user interface
+        /// but WinForms, whose tutorial tests take their own.
+        /// </summary>
+        protected bool IsTakingScreenshots => IsAutoScreenshotMode && UiName != UI_WINFORMS;
+
+        /// <summary>
         /// In Auto-Screenshot mode, saves <paramref name="window"/> as screenshot <paramref name="number"/> of the
         /// tutorial, in pwiz_tools\SkylineAvalonia\Documentation\Tutorials\{TutorialName}\{language}, laid out as
         /// pwiz_tools\Skyline\Documentation is. The number is the one the tutorial gives the same step, so the image
@@ -54,7 +60,7 @@ namespace pwiz.SkylineTestPortable
         /// </summary>
         protected void TakeScreenshot(IUiWindow window, int number)
         {
-            if (!IsAutoScreenshotMode || UiName == UI_WINFORMS)
+            if (!IsTakingScreenshots)
                 return;
             Assert.IsNotNull(TutorialName, @"Set TutorialName to take screenshots");
             string folder = Path.GetFullPath(TestContext.GetProjectDirectory(Path.Combine(@"..", AVALONIA_PROJECT_FOLDER,
