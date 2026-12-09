@@ -35,12 +35,16 @@ namespace pwiz.Osprey.Tasks
     /// Reads a per-file stage's input files that have no spectra cache in full, in input order,
     /// ahead of the lanes that score them, so a file's read overlaps the scoring of the files before
     /// it. A forward read completes no isolation window until it reaches the end of the file, so the
-    /// overlap is across files, never within one. Used with <c>--spectra-cache off</c>, where no
-    /// cache is written and the second-pass re-score reads each file again.
+    /// overlap is across files, never within one. Used for the inputs a run writes no spectra cache
+    /// for (<c>--spectra-cache off</c>, and vendor-format inputs under the default <c>auto</c>),
+    /// where the second-pass re-score reads each file again.
     ///
     /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreads"/> threads at
     /// above-normal priority: one decode thread competing with every scoring thread fell behind
-    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).</para>
+    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).
+    /// The default is nonetheless one thread: two files read at once from one spinning disk each
+    /// took about 90 s against about 27 s for one, which cost more than the second thread gained.
+    /// More threads suit several file lanes on fast storage.</para>
     ///
     /// <para>Memory is bounded by a byte budget over every file's resident peaks: (lanes +
     /// <see cref="OspreyEnvironment.ReadAhead"/>) times the first file's, which is unknown
@@ -69,9 +73,6 @@ namespace pwiz.Osprey.Tasks
         private readonly object _lock = new object();
         private readonly Dictionary<string, PrefetchedFile> _files = new Dictionary<string, PrefetchedFile>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<int, FileWarm> _warms = new Dictionary<int, FileWarm>();
-        private readonly Queue<FileWarm> _warmQueue = new Queue<FileWarm>();
-        private Thread _warmThread;
         private QueueWorker<PrefetchedFile> _worker;
         private int _next;
         private readonly SortedSet<int> _reading = new SortedSet<int>();
@@ -87,12 +88,13 @@ namespace pwiz.Osprey.Tasks
         /// <param name="demultiplex">The demultiplexing settings the stage's own read would use, so
         /// a run is read here exactly as it would be there.</param>
         /// <param name="ctx">For the read-ahead log lines.</param>
+        /// <param name="readAhead">How many files' spectra beyond one per lane may be resident.</param>
         public SpectraPrefetcher(IEnumerable<string> inputs, int lanes, SpectrumListDemux.Params demultiplex,
-            PipelineContext ctx)
+            PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
             _demultiplex = demultiplex;
-            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, OspreyEnvironment.ReadAhead);
+            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;
         }
 
@@ -204,8 +206,6 @@ namespace pwiz.Osprey.Tasks
             lock (_lock)
             {
                 _disposed = true;
-                foreach (var warm in _warms.Values)
-                    warm.Cancel();
                 Monitor.PulseAll(_lock);
             }
             _worker?.Dispose();
@@ -218,7 +218,6 @@ namespace pwiz.Osprey.Tasks
         {
             Thread.CurrentThread.Priority = ThreadPriority.AboveNormal;
             PrefetchedFile file;
-            FileWarm warm;
             lock (_lock)
             {
                 while (_next < _inputs.Count && _skipped.Contains(_inputs[_next]))
@@ -233,13 +232,10 @@ namespace pwiz.Osprey.Tasks
                 _next++;
                 _files[file.Path] = file;
                 _reading.Add(file.Order);
-                warm = StartWarms(file.Order);
             }
             var sw = Stopwatch.StartNew();
             try
             {
-                // The decode below finds the file's bytes in memory instead of paging them in.
-                warm?.Wait();
                 file.Result = SpectrumFileReader.LoadAllSpectra(file.Path, _demultiplex, bytes => Reserve(file, bytes), false);
             }
             catch (AbandonedReadException)
@@ -279,54 +275,6 @@ namespace pwiz.Osprey.Tasks
                     file.Result = null;
             }
             return file;
-        }
-
-        // Starts reading the file at <paramref name="order"/> and the files after it, up to
-        // OspreyEnvironment.ReadWarm in all, into the file cache, each once. Returns the read of the
-        // file at order, or null when it is not read this way. Called with the lock held.
-        private FileWarm StartWarms(int order)
-        {
-            int end = Math.Min(_inputs.Count, order + Math.Max(0, OspreyEnvironment.ReadWarm));
-            for (int i = order; i < end; i++)
-            {
-                string path = _inputs[i];
-                if (_warms.ContainsKey(i) || _skipped.Contains(path) || !SpectrumFileReader.CanReadIntoFileCache(path))
-                    continue;
-                var warm = new FileWarm(path, _ctx);
-                _warms[i] = warm;
-                _warmQueue.Enqueue(warm);
-            }
-            if (_warmQueue.Count > 0)
-            {
-                if (_warmThread == null)
-                {
-                    _warmThread = new Thread(WarmFiles) { IsBackground = true, Name = @"Spectra warm" };
-                    _warmThread.Start();
-                }
-                Monitor.PulseAll(_lock);
-            }
-            return _warms.TryGetValue(order, out var own) ? own : null;
-        }
-
-        // The one thread that reads files into the file cache, in input order and one at a time: two
-        // front-to-back reads at once on a spinning disk each ran at a third of the rate of one.
-        private void WarmFiles()
-        {
-            while (true)
-            {
-                FileWarm warm;
-                lock (_lock)
-                {
-                    while (_warmQueue.Count == 0 && !_disposed)
-                        Monitor.Wait(_lock);
-                    // After Dispose the queued reads still run: each is cancelled, so it only
-                    // releases the decode waiting on it.
-                    if (_warmQueue.Count == 0)
-                        return;
-                    warm = _warmQueue.Dequeue();
-                }
-                warm.Run();
-            }
         }
 
         // Consumer: the reader has already published the file (see ReadNext).
@@ -396,52 +344,6 @@ namespace pwiz.Osprey.Tasks
 
         private sealed class AbandonedReadException : Exception
         {
-        }
-
-        /// <summary>
-        /// One front-to-back read of an input file into the operating system's file cache. It keeps
-        /// nothing: the decode that follows reads the same bytes from memory.
-        /// </summary>
-        private sealed class FileWarm
-        {
-            private readonly string _path;
-            private readonly PipelineContext _ctx;
-            private readonly ManualResetEventSlim _done = new ManualResetEventSlim(false);
-            private volatile bool _cancelled;
-
-            public FileWarm(string path, PipelineContext ctx)
-            {
-                _path = path;
-                _ctx = ctx;
-            }
-
-            public void Run()
-            {
-                try
-                {
-                    var sw = Stopwatch.StartNew();
-                    long bytes = SpectrumFileReader.ReadIntoFileCache(_path, () => _cancelled);
-                    if (!_cancelled)
-                    {
-                        _ctx.LogInfo(LogTag.TIMING, @"Read ahead {0}: {1:F2} GB into the file cache in {2:F1}s",
-                            Path.GetFileName(_path), ToGb(bytes), sw.Elapsed.TotalSeconds);
-                    }
-                }
-                finally
-                {
-                    _done.Set();
-                }
-            }
-
-            public void Wait()
-            {
-                _done.Wait();
-            }
-
-            public void Cancel()
-            {
-                _cancelled = true;
-            }
         }
     }
 }

@@ -449,13 +449,13 @@ namespace pwiz.Osprey.Core
         public DemuxMode DemuxMode { get; set; } = DemuxMode.off;
 
         /// <summary>
-        /// Write each input's <c>.spectra.bin</c> the first time it is read, for the second-pass
-        /// re-score and later searches to read (<c>--spectra-cache on</c>, the default). Off, no cache
-        /// is written: per-file scoring and the re-score each read the input itself, trading run time
-        /// for disk. A cache that already exists is read either way. Not in the search hash: the
-        /// output is the same.
+        /// Whether an input's <c>.spectra.bin</c> is written the first time the input is read, for
+        /// the second-pass re-score and later searches to read (<c>--spectra-cache</c>). Where none
+        /// is written, per-file scoring and the re-score each read the input itself. The default,
+        /// <see cref="Core.SpectraCacheMode.auto"/>, decides per input by its format. A cache that
+        /// already exists is read in every mode. Not in the search hash: the output is the same.
         /// </summary>
-        public bool SpectraCache { get; set; } = true;
+        public SpectraCacheMode SpectraCacheMode { get; set; } = SpectraCacheMode.auto;
 
         /// <summary>
         /// Protein-level FDR threshold. Optional on the command line
@@ -909,6 +909,26 @@ namespace pwiz.Osprey.Core
         /// <summary>
         /// Detect the isolation scheme and demultiplex it when it overlaps; a
         /// non-overlapping run is searched as acquired.
+        /// </summary>
+        auto,
+    }
+
+    /// <summary>
+    /// Whether an input's <c>.spectra.bin</c> is written the first time the input is read
+    /// (<c>--spectra-cache</c>). Osprey-only; there is no Rust counterpart.
+    /// </summary>
+    public enum SpectraCacheMode
+    {
+        /// <summary>Write no cache: each stage that needs an input's spectra reads the input itself.</summary>
+        off,
+
+        /// <summary>Write the cache of every input.</summary>
+        on,
+
+        /// <summary>
+        /// The default: write the cache of an mzML input, which takes far longer to parse than its
+        /// cache does to read, and none for an input in a vendor format, which reads about as fast
+        /// as its cache.
         /// </summary>
         auto,
     }

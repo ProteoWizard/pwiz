@@ -1183,7 +1183,7 @@ namespace pwiz.Osprey.Tasks
             // parallel body so the actionable message survives (see RescoreOneFileStreamed).
             var loadErrors = new string[nTotalFiles];
 
-            // With --spectra-cache off, read the files ahead of the lanes that rescore them.
+            // Read the files the run writes no spectra cache for ahead of the lanes that rescore them.
             var prefetchInputs = new List<string>(nTotalFiles);
             foreach (var perFile in perFileEntries)
             {
@@ -1191,7 +1191,8 @@ namespace pwiz.Osprey.Tasks
                 if (prefetchInput != null)
                     prefetchInputs.Add(prefetchInput);
             }
-            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx);
+            ScoringTaskShared.StartPrefetch(prefetchInputs, parallelism, ctx,
+                Math.Max(OspreyEnvironment.ReadAhead, OspreyEnvironment.RescoreReadAhead));
             try
             {
                 if (nTotalFiles == 1 || parallelism == 1)

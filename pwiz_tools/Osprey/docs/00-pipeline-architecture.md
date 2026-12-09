@@ -887,7 +887,7 @@ node running that task needs a copy, whatever batch it was handed.
 | File | Scope / kind | Written by | Read by | Relay |
 |---|---|---|---|---|
 | `<library-leaf>.blib` (derived library; a `.tsv` source only) | experiment cache | library load, any task | all tasks | ship it, or rebuild locally - it is the finished library in the transfer format, validated by its own `osprey.library_hash` row (P18: a `.libcache` left by the reload cache it replaced is deleted, never read) |
-| `<stem>.spectra.bin` | per-run cache | `PerFileScoring` (Stage 2), or `--task SpectraCache` | `PerFileScoring`, `PerFileRescoring` | with the run |
+| `<stem>.spectra.bin` | per-run cache | `PerFileScoring` (Stage 2) where `--spectra-cache` writes one (by default an mzML input only), or `--task SpectraCache` (always) | `PerFileScoring`, `PerFileRescoring` | with the run |
 | `<stem>.demux.spectra.bin` | per-run cache, `--demux auto` on a multiplexed run only | `PerFileScoring` (Stage 2), or `--task SpectraCache`, read demultiplexed from the source | `PerFileScoring`, `PerFileRescoring`, which search it in place of `.spectra.bin` | with the run; it alone suffices while its descriptor matches, and it can be rebuilt only from the source, so keep the source to absorb a demux settings change |
 | `<stem>.calibration.json` | per-run product | `PerFileScoring` (Stage 3) | `PerFileScoring`, `FirstPassFDR`, `PerFileRescoring` | with the run, to every leg before `SecondPassFDR` |
 | `<stem>.scores.parquet`, stub | per-run product: scalar columns, `fragment_coelution_sum` and the run's own calibrated `score`, `run_precursor_q`, `run_peptide_q` and (`--protein-boost best`) `protein_best`, no identity or other feature columns; footer `osprey.feature_columns=stub`; stamped with the model key. The run's only first-pass scores file: its first-pass records, read by `FdrScoresSidecar.ReadRecords` / `TryRead` / `Pass1Available` | `PerFileScoring` (Stage 4, after the run's own model is trained) | `FirstPassFDR` (the reduce, which refuses a run without it); `PerFileRescoring` | with the run |
@@ -1234,7 +1234,10 @@ Four things hold at every boundary and are not repeated in each list:
   the mzML path reachable, so a cache that is rejected for any reason (version bump,
   truncated footer) is silently replaced by parsing an empty file, and the run finishes
   success-shaped with zero spectra. With the file simply absent, a rejected cache fails
-  loudly.
+  loudly. With the default `--spectra-cache auto`, `PerFileScoring` writes the cache for
+  an mzML input only, so for vendor-format inputs the cache a fan-out node is shipped
+  comes from `--task SpectraCache` (or from scoring with `--spectra-cache on`); without
+  one, the `PerFileRescoring` node needs the data file itself.
 - **Pass `--cache-dir` on any `--task` leg whose `--output-dir` differs from the data
   directory.** Such a leg has no raw input path to resolve `.spectra.bin` from, so without
   it the cache is not found and the run rebuilds it.

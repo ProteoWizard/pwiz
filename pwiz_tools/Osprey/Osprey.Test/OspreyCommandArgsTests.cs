@@ -197,8 +197,17 @@ namespace pwiz.Osprey.Test
             Assert.IsFalse(afterNoPrefilter.PrefilterEnabled);
             Assert.AreEqual(8, afterNoPrefilter.NThreads);
             var afterCacheOff = Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_OFF, OspreyCommandArgs.ARG_PERF_STATS);
-            Assert.IsFalse(afterCacheOff.SpectraCache);
+            Assert.AreEqual(SpectraCacheMode.off, afterCacheOff.SpectraCacheMode);
             Assert.IsTrue(afterCacheOff.PerfStats);
+            // The spectra cache setting: auto unless given, each listed value, in any case.
+            Assert.AreEqual(SpectraCacheMode.auto, Parse().SpectraCacheMode);
+            Assert.AreEqual(OspreyArgNames.VALUE_AUTO, OspreyCommandArgs.ARG_SPECTRA_CACHE.DefaultValue());
+            Assert.AreEqual(SpectraCacheMode.auto,
+                Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_AUTO).SpectraCacheMode);
+            Assert.AreEqual(SpectraCacheMode.on,
+                Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_ON).SpectraCacheMode);
+            Assert.AreEqual(SpectraCacheMode.auto,
+                Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE, OspreyArgNames.VALUE_AUTO.ToUpperInvariant()).SpectraCacheMode);
 
             // FDR + protein inference, including warn-and-default enums.
             // A number renders the way Osprey parses it - invariant culture, see the static

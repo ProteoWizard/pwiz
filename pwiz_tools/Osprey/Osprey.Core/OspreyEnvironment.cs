@@ -459,31 +459,33 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
 
+        private static readonly EnvVar ENV_RESCORE_READ_AHEAD = new EnvVar(@"OSPREY_RESCORE_READ_AHEAD", EnvVarGroup.performance,
+            @"OSPREY_READ_AHEAD for the second-pass re-score, when larger: how many files' spectra its reader of " +
+            @"input files without a .spectra.bin may hold beyond one per file lane.")
+            { DefaultValue = @"1" };
+
+        /// <summary>
+        /// <see cref="ReadAhead"/> for the second-pass re-score, when larger. The re-score takes a file's
+        /// windows more than once, so it gives a file's spectra back only when its lane is done with the
+        /// file; with one file per lane the next file's decode would not start until then, and the lane
+        /// would wait for all of it. The re-score holds far less than scoring does (about 25 GB against
+        /// 52 GB at 12 CHS files), so one more file's spectra there does not move a run's peak.
+        /// </summary>
+        public static double RescoreReadAhead { get; set; } = ParseDoubleOrNull(ENV_RESCORE_READ_AHEAD) ?? 1;
+
         private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin are read at once.")
-            { DefaultValue = @"2" };
+            @"How many input files without a .spectra.bin are read at once. Two files read at once from one " +
+            @"spinning disk each took about three times as long as one; raise it for several file lanes on fast storage.")
+            { DefaultValue = @"1" };
 
         /// <summary>
         /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
-        /// its own thread.
+        /// its own thread. The default is 1 because two Thermo files read at once from one spinning
+        /// disk each took about 90 s against about 27 s for one read alone, so the second thread
+        /// lost more than it gained. Raise it for several file lanes on fast storage, where reads
+        /// do not compete for one disk head.
         /// </summary>
-        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 2;
-
-        private static readonly EnvVar ENV_READ_WARM = new EnvVar(@"OSPREY_READ_WARM", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin, counting the one about to be decoded, are first read " +
-            @"front to back into the operating system's file cache. 0 leaves every disk read to the vendor reader.")
-            { DefaultValue = @"2" };
-
-        /// <summary>
-        /// Before the reader of files with no <c>.spectra.bin</c> (<c>SpectraPrefetcher</c>) decodes a file,
-        /// this many files, counting that one, are read front to back into the operating system's file
-        /// cache on their own threads. A vendor reader pages a file in through a memory map at a fraction
-        /// of a spinning disk's sequential rate (about 90 s for a 4 GB Thermo file against about 25 s read
-        /// front to back and 12 s to decode once it is in memory), and the decode of the next file is held
-        /// back by the spectra budget while this read is not. It holds no spectra: the bytes are the file
-        /// cache's, which gives them up under memory pressure. 0 turns it off.
-        /// </summary>
-        public static int ReadWarm { get; set; } = ParseIntOrNull(ENV_READ_WARM) ?? 2;
+        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 1;
 
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
@@ -491,7 +493,7 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DescribeWindowReads()
         {
-            string readAhead = ReadAhead != 1 || ReadThreads != 2
+            string readAhead = ReadAhead != 0 || ReadThreads != 1
                 ? string.Format(CultureInfo.InvariantCulture,
                     @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
                     ReadAhead, ReadThreads)

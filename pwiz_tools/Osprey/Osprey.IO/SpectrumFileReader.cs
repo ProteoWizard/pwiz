@@ -73,7 +73,6 @@ namespace pwiz.Osprey.IO
 
         // Commands and file names the vendor-file errors tell the user to run or open. They go
         // into the messages as arguments, never inside translated text.
-        private const int FILE_CACHE_READ_BYTES = 4 * 1024 * 1024;
         private const string CMD_MSCONVERT = @"msconvert";
         private const string CMD_MSCONVERT_PEAK_PICKING = CMD_MSCONVERT + @" --filter ""peakPicking vendor msLevel=1-""";
 
@@ -219,55 +218,6 @@ namespace pwiz.Osprey.IO
         public static long PeakBytes(int peakCount)
         {
             return peakCount * 12L + 64;
-        }
-
-        /// <summary>
-        /// Whether <see cref="ReadIntoFileCache"/> helps a read of <paramref name="path"/>: a single
-        /// file in a binary vendor format. An mzML is parsed front to back as it is, and a vendor
-        /// format that is a folder has no one file to read.
-        /// </summary>
-        public static bool CanReadIntoFileCache(string path)
-        {
-            if (path.EndsWith(EXT_MZML, StringComparison.OrdinalIgnoreCase) ||
-                path.EndsWith(EXT_MZML + @".gz", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-            return File.Exists(path);
-        }
-
-        /// <summary>
-        /// Reads <paramref name="path"/> front to back and keeps nothing, so that the vendor reader
-        /// which opens it next finds its bytes in the operating system's file cache. A vendor reader
-        /// pages a file in through a memory map, which on a spinning disk runs at a fraction of the
-        /// disk's sequential rate: a 4 GB Thermo file took about 90 s to read cold, against about 22 s
-        /// read this way and 12 s to decode once in memory. Stops early when
-        /// <paramref name="cancelled"/> returns true. Returns the bytes read; a file that cannot be
-        /// read is left to the reader that follows, which reports what is wrong with it.
-        /// </summary>
-        public static long ReadIntoFileCache(string path, Func<bool> cancelled = null)
-        {
-            long bytes = 0;
-            try
-            {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-                           FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan))
-                {
-                    var buffer = new byte[FILE_CACHE_READ_BYTES];
-                    int read;
-                    while ((cancelled == null || !cancelled()) && (read = stream.Read(buffer, 0, buffer.Length)) > 0)
-                        bytes += read;
-                }
-            }
-            catch (IOException)
-            {
-                // Left to the reader that follows.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // As above.
-            }
-            return bytes;
         }
 
         /// <summary>

@@ -938,8 +938,13 @@ namespace pwiz.Osprey.Test
             string baseLog = RunAnalysis(baseDir, DataInputs(), FdrLanes(1),
                 OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1");
             string baseBlib = Path.Combine(baseDir, BLIB_FILE);
-            // The read-ahead reader is for --spectra-cache off only.
+            // The subset's inputs are mzML, so the default --spectra-cache auto writes each run's
+            // cache as on does, and the read-ahead reader, which is for inputs the run writes no
+            // cache for, does not start.
+            AssertSpectraCacheDecisions();
             StringAssert.DoesNotMatch(baseLog, new Regex(@"Read ahead: peak"));
+            Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(baseDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText + @" auto did not write a spectra cache per mzML run");
 
             // Files scored and re-scored concurrently must give the sequential answer. The subset's
             // three runs reach the second-pass worker together, so a race there shows every time
@@ -1100,7 +1105,7 @@ namespace pwiz.Osprey.Test
                 @"sampled calibration reported no precursors");
 
             // The spectra-cache task alone writes one cache per run and nothing downstream, even with
-            // --spectra-cache off, since the cache is all it is for. Pinned to one lane, so the lane
+            // --spectra-cache off (so in every mode), since the cache is all it is for. Pinned to one lane, so the lane
             // comparison below always has a sequential baseline.
             string cacheDir = CreateDir(@"spectra-cache");
             RunAnalysis(cacheDir, DataInputs(), Verifier(false), OspreyCommandArgs.ARG_TASK.ArgumentText,
@@ -1961,6 +1966,31 @@ namespace pwiz.Osprey.Test
         /// re-pick peaks at candidates - candidates that were never computed would leave every
         /// moved peak an imputed boundary.
         /// </summary>
+        /// <summary>
+        /// The one decision every stage asks about an input's spectra cache
+        /// (<see cref="ScoringTaskShared.WritesSpectraCache"/>), by mode and input format, from file
+        /// names alone: the subset has no vendor-format data to run the auto arm on.
+        /// </summary>
+        private static void AssertSpectraCacheDecisions()
+        {
+            Assert.AreEqual(SpectraCacheMode.auto, new OspreyConfig().SpectraCacheMode);
+            var mzmlInputs = new[] { @"run" + MZML_EXTENSION, @"run.mzml", @"C:\data\run.mzML.gz" };
+            var vendorInputs = new[] { @"run.raw", @"run.RAW", @"C:\data\run.d", @"run.wiff", @"run.wiff2" };
+            foreach (var (mode, mzmlCached, vendorCached) in new[]
+                     {
+                         (SpectraCacheMode.on, true, true),
+                         (SpectraCacheMode.off, false, false),
+                         (SpectraCacheMode.auto, true, false)
+                     })
+            {
+                var config = new OspreyConfig { SpectraCacheMode = mode };
+                foreach (string input in mzmlInputs)
+                    Assert.AreEqual(mzmlCached, ScoringTaskShared.WritesSpectraCache(config, input), mode + @" " + input);
+                foreach (string input in vendorInputs)
+                    Assert.AreEqual(vendorCached, ScoringTaskShared.WritesSpectraCache(config, input), mode + @" " + input);
+            }
+        }
+
         private static void AssertCwtCandidatesComputed(string workDir, IEnumerable<string> runs)
         {
             int rePicked = 0;

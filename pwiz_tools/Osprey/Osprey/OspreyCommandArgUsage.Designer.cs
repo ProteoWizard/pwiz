@@ -79,7 +79,7 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file (default: on). With {1}, nothing is written and each data file is read again where its spectra are needed: slower, and needing more memory, since each file&apos;s spectra are held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files&apos; size. A cache that already exists is read either way. See also {2}..
+        ///   Looks up a localized string similar to Whether to write each data file&apos;s {0} the first time it is read, so the second-pass re-score and later searches read it instead of the data file. With {1}, every data file&apos;s cache is written. With {2}, nothing is written and each data file is read again where its spectra are needed, with each file&apos;s spectra held in memory while it is scored, but with no cache on disk, which for Astral data is about 70% of the data files&apos; size. With {3}, the default, a cache is written for a {4} file, which takes far longer to read than its cache, and none for a file in an instrument vendor&apos;s format, which reads about as fast as its cache. A cache that already exists is read in every case. See also {5}..
         /// </summary>
         public static string _spectra_cache {
             get {

@@ -187,13 +187,15 @@ namespace pwiz.Osprey
                     ARG_TASK.ArgumentText, ARG_OUTPUT_DIR.ArgumentText, LibrarySource.EXT_BLIB }
             };
         public static readonly OspreyArgument ARG_SPECTRA_CACHE = new OspreyArgument(OspreyArgNames.SPECTRA_CACHE,
-            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF },
-            // A statement body: an assignment expression of type bool binds to the Func overload,
-            // and its value (false for off) would end the parse (see ParseArgs).
-            (c, p) => { c._config.SpectraCache = p.Value.ToLowerInvariant() == OspreyArgNames.VALUE_ON; })
+            new[] { OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF, OspreyArgNames.VALUE_AUTO },
+            // A statement body, kept from when the setting was a bool: an assignment expression of
+            // type bool binds to the Func overload, and its value (false for off) would end the
+            // parse (see ParseArgs).
+            (c, p) => { c._config.SpectraCacheMode = ParseSpectraCacheMode(p); })
             {
-                Scope = OspreyPropertyScope.search, DefaultValue = Default(() => OspreyArgNames.VALUE_ON),
-                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_OFF, ARG_CACHE_DIR.ArgumentText }
+                Scope = OspreyPropertyScope.search, DefaultValue = Default(() => new OspreyConfig().SpectraCacheMode),
+                DescriptionArgs = () => new object[] { SpectraCache.EXT, OspreyArgNames.VALUE_ON, OspreyArgNames.VALUE_OFF,
+                    OspreyArgNames.VALUE_AUTO, SpectrumFileReader.EXT_MZML, ARG_CACHE_DIR.ArgumentText }
             };
         public static readonly OspreyArgument ARG_KEEP_SCORES_PARQUET = new OspreyArgument(OspreyArgNames.KEEP_SCORES_PARQUET,
             (c, p) => c._config.KeepScoresParquet = true)
@@ -1226,6 +1228,17 @@ namespace pwiz.Osprey
             if (string.Equals(p.Value, @"both", StringComparison.OrdinalIgnoreCase))
                 return OspreyConfig.FDRBENCH_PASS_1 | OspreyConfig.FDRBENCH_PASS_2;
             throw new ArgumentException(InvalidValueMessage(p, ARG_FDRBENCH_PASS.Values));
+        }
+
+        private static SpectraCacheMode ParseSpectraCacheMode(NameValuePair p)
+        {
+            if (string.Equals(p.Value, OspreyArgNames.VALUE_ON, StringComparison.OrdinalIgnoreCase))
+                return SpectraCacheMode.on;
+            if (string.Equals(p.Value, OspreyArgNames.VALUE_OFF, StringComparison.OrdinalIgnoreCase))
+                return SpectraCacheMode.off;
+            if (string.Equals(p.Value, OspreyArgNames.VALUE_AUTO, StringComparison.OrdinalIgnoreCase))
+                return SpectraCacheMode.auto;
+            throw new ArgumentException(InvalidValueMessage(p, ARG_SPECTRA_CACHE.Values));
         }
 
         // --- Help rendering (generated from the declarations; cannot drift) ---------------
