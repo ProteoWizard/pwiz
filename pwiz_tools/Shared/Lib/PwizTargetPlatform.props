@@ -51,6 +51,16 @@
     <!-- For messages, and for the handful of places that need the name rather than the flag. -->
     <PwizTargetOSName Condition="'$(PwizTargetIsWindows)' == 'true'">Windows</PwizTargetOSName>
     <PwizTargetOSName Condition="'$(PwizTargetIsWindows)' != 'true'">Linux</PwizTargetOSName>
+
+    <!-- $(PwizTargetIsX64): whether the output runs on an x64 processor. Every vendor SDK we have
+         is x64 only, the managed Thermo assemblies included (built for AMD64, so an ARM64 build
+         that references them fails with CS8012 and could not load them anyway), so this decides
+         whether any of them can ship. Same order as above, minus the TFM, which names no
+         processor: explicit, then $(RuntimeIdentifier), then the host. -->
+    <PwizTargetIsX64 Condition="'$(PwizTargetIsX64)' == '' AND '$(RuntimeIdentifier)' != '' AND $(RuntimeIdentifier.EndsWith('-x64'))">true</PwizTargetIsX64>
+    <PwizTargetIsX64 Condition="'$(PwizTargetIsX64)' == '' AND '$(RuntimeIdentifier)' != ''">false</PwizTargetIsX64>
+    <PwizTargetIsX64 Condition="'$(PwizTargetIsX64)' == '' AND '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">true</PwizTargetIsX64>
+    <PwizTargetIsX64 Condition="'$(PwizTargetIsX64)' == ''">false</PwizTargetIsX64>
   </PropertyGroup>
 
 </Project>

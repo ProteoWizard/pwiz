@@ -40,15 +40,16 @@
     <ProjectReference Include="..\..\msdata\MsData.csproj" />
   </ItemGroup>
 
-  <!-- Without -p:IAgreeToVendorLicenses=true, the encrypted vendor archive is not extracted
-       and the native DLL Content entries below are dropped. NO_VENDOR_SUPPORT compiles
-       Reader_Waters without the P/Invoke surface so Read() throws but Identify() still works. -->
-  <PropertyGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <!-- Without $(VendorSdksAvailable) (-p:IAgreeToVendorLicenses=true AND an x64 target; both
+       MassLynx libraries are x64), the encrypted vendor archive is not extracted and the native
+       DLL Content entries below are dropped. NO_VENDOR_SUPPORT compiles Reader_Waters without
+       the P/Invoke surface so Read() throws but Identify() still works. -->
+  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 
   <Target Name="ExtractWatersAssemblies"
-          Condition="'$(IAgreeToVendorLicenses)' == 'true'"
+          Condition="'$(VendorSdksAvailable)' == 'true'"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences;AssignTargetPaths"
           Inputs="$(WatersArchive);$(WatersAssembliesDir)\$(WatersNativeLib)"
           Outputs="$(WatersAssembliesDir)/.ExtractWatersAssemblies-$(WatersNativeLibArchiveDir).stamp">
@@ -66,7 +67,7 @@
     <Touch Files="$(WatersAssembliesDir)/.ExtractWatersAssemblies-$(WatersNativeLibArchiveDir).stamp" AlwaysCreate="true" />
   </Target>
 
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' == 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' == 'true'">
     <Content Include="$(WatersAssembliesDir)\$(WatersNativeLib)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>$(WatersNativeLib)</Link>

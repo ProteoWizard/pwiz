@@ -1,0 +1,12 @@
+<Project>
+  <!-- build.ps1 loads this into every project of the build through CustomBeforeDirectoryBuildProps.
+       It publishes with an artifacts path, which keeps the per-platform builds out of the
+       projects' own bin and obj folders, where a Windows build with the vendor readers lives.
+       An artifacts path names each project's folder after the project, and the graph holds two
+       projects named Common (pwiz\data\common and pwiz_tools\Shared\Common): sharing one obj
+       folder, each overwrote the other's restore and Common failed to find its packages.
+       The hash of the project's directory keeps every name distinct. -->
+  <PropertyGroup>
+    <ArtifactsProjectName>$(MSBuildProjectName)-$([MSBuild]::StableStringHash($(MSBuildProjectDirectory)))</ArtifactsProjectName>
+  </PropertyGroup>
+</Project>

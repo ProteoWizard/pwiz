@@ -50,9 +50,11 @@
     <ProjectReference Include="$(PwizToolsRoot)\Shared\PwizGraph\PwizGraph.csproj" />
   </ItemGroup>
 
-  <!-- Vendor support is opt-in (mirrors MsConvert.csproj). Without -p:IAgreeToVendorLicenses=true,
-       vendor projects compile in NO_VENDOR_SUPPORT mode and Reader.Read throws clearly. -->
-  <PropertyGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <!-- Vendor support is opt-in (mirrors MsConvert.csproj). Without $(VendorSdksAvailable)
+       (-p:IAgreeToVendorLicenses=true AND an x64 target), vendor projects compile in
+       NO_VENDOR_SUPPORT mode and Reader.Read throws clearly; the lockmass refiner goes with
+       Analysis.csproj's, which follows the same property. -->
+  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

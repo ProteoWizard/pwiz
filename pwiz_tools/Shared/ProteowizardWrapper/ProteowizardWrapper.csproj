@@ -53,13 +53,21 @@
   </ItemGroup>
 
 
-  <!-- Mirrors Analysis.csproj: when the licenses are not agreed, pwiz-sharp Compile-Removes
+  <!-- Mirrors Analysis.csproj: without $(VendorSdksAvailable), pwiz-sharp Compile-Removes
        SpectrumList_LockmassRefiner / ChromatogramListLockmassRefiner and defines
        NO_VENDOR_SUPPORT. This project consumes those types, so it has to be told the same
        thing or it fails to compile in exactly the configuration CI and the shipped zips
        build. net8 only - the net472 target reaches pwiz through pwiz.CLI, where the
-       refiners are always present. -->
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0' AND '$(IAgreeToVendorLicenses)' != 'true'">
+       refiners are always present.
+
+       $(VendorSdksAvailable) is set in the repo root's Directory.Build.props, which projects
+       under pwiz_tools\ do not import, so the same rule is evaluated here: the licences AND an
+       x64 target, from the shared target-platform props. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Lib\PwizTargetPlatform.props" Condition="'$(PwizTargetPlatformPropsImported)' != 'true'" />
+  <PropertyGroup>
+    <VendorSdksAvailable Condition="'$(VendorSdksAvailable)' == '' AND '$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsX64)' == 'true'">true</VendorSdksAvailable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0' AND '$(VendorSdksAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 

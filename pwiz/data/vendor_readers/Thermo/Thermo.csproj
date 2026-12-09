@@ -42,22 +42,23 @@
     <InternalsVisibleTo Include="Thermo.Tests" />
   </ItemGroup>
 
-  <!-- Without -p:IAgreeToVendorLicenses=true, the encrypted vendor archive is not extracted
+  <!-- Without $(VendorSdksAvailable) (-p:IAgreeToVendorLicenses=true AND an x64 target; the
+       ThermoFisher assemblies are built for AMD64), the encrypted vendor archive is not extracted
        and the SDK <Reference> entries below are dropped. NO_VENDOR_SUPPORT lets Reader_Thermo
        compile without the SDK and throw from Read() while keeping Identify() working. The
        SDK-only files (ThermoRawFile / SpectrumList_Thermo / ChromatogramList_Thermo) reference
        ThermoFisher.* types directly, so they must be excluded from compilation in that mode. -->
-  <PropertyGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <Compile Remove="ThermoRawFile.cs" />
     <Compile Remove="SpectrumList_Thermo.cs" />
     <Compile Remove="ChromatogramList_Thermo.cs" />
   </ItemGroup>
 
   <Target Name="ExtractThermoAssemblies"
-          Condition="'$(IAgreeToVendorLicenses)' == 'true'"
+          Condition="'$(VendorSdksAvailable)' == 'true'"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences"
           Inputs="$(ThermoArchive);$(ThermoAssembliesDir)/ThermoFisher.CommonCore.RawFileReader.dll"
           Outputs="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.stamp">
@@ -80,7 +81,7 @@
     <Touch Files="$(ThermoAssembliesDir)/.ExtractThermoAssemblies.stamp" AlwaysCreate="true" />
   </Target>
 
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' == 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' == 'true'">
     <Reference Include="ThermoFisher.CommonCore.Data">
       <HintPath>$(ThermoAssembliesDir)/ThermoFisher.CommonCore.Data.dll</HintPath>
       <Private>true</Private>

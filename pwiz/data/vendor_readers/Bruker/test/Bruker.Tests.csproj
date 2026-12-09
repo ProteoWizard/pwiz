@@ -35,7 +35,7 @@
        can't reach those because the only diaPASEF.d reference mzML uses an unported
        isolation-mz-and-mobility filter. The smoke tests also call P/Invoke against
        timsdata.dll, so they need vendor extraction at build time. -->
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <Compile Remove="TimsBinaryDataSmokeTests.cs" />
   </ItemGroup>
 

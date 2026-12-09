@@ -64,12 +64,13 @@
     <ProjectReference Include="..\Common\Vendor.Common.csproj" />
   </ItemGroup>
 
-  <!-- Without -p:IAgreeToVendorLicenses=true, the encrypted vendor archive is not extracted
-       and the native library Content entries below are dropped. NO_VENDOR_SUPPORT compiles
-       Reader_Bruker without the P/Invoke surface so Read() throws but Identify() still works.
-       This gates on $(IAgreeToVendorLicenses) rather than $(NativeVendorsAvailable) because
-       Bruker's SDK is no longer Windows-only - see the archive comment above. -->
-  <PropertyGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <!-- Without $(VendorSdksAvailable) (-p:IAgreeToVendorLicenses=true AND an x64 target; timsdata
+       and baf2sql are x64), the encrypted vendor archive is not extracted and the native
+       library Content entries below are dropped. NO_VENDOR_SUPPORT compiles Reader_Bruker
+       without the P/Invoke surface so Read() throws but Identify() still works. This gates on
+       $(VendorSdksAvailable) rather than $(NativeVendorsAvailable) because Bruker's SDK is no
+       longer Windows-only - see the archive comment above. -->
+  <PropertyGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <DefineConstants>$(DefineConstants);NO_VENDOR_SUPPORT</DefineConstants>
   </PropertyGroup>
 
@@ -171,7 +172,7 @@
   </ItemGroup>
 
   <Target Name="ExtractBrukerAssemblies"
-          Condition="'$(IAgreeToVendorLicenses)' == 'true'"
+          Condition="'$(VendorSdksAvailable)' == 'true'"
           BeforeTargets="ResolveAssemblyReferences;ResolveReferences;AssignTargetPaths"
           Inputs="$(BrukerArchive);$(BrukerAssembliesDir)\$(BrukerTimsLib);$(BrukerAssembliesDir)\$(BrukerBafLib)"
           Outputs="$(BrukerAssembliesDir)/.ExtractBrukerAssemblies-$(BrukerArchiveDir).stamp">
@@ -205,7 +206,7 @@
     Copy the native libraries into the build output directory so DllImport can find them at
     runtime. Content files keep them out of the managed assembly metadata.
     -->
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' == 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' == 'true'">
     <Content Include="$(BrukerAssembliesDir)\$(BrukerTimsLib)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>$(BrukerTimsLib)</Link>

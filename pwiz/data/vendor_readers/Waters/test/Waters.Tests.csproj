@@ -22,7 +22,7 @@
        through Reader_Waters directly to cover paths the harness can't reach (CCS<->mobility math,
        scanning-quadrupole flag emission, chromatogram lockmass plumbing). All require the Waters
        SDK at build time. -->
-  <ItemGroup Condition="'$(IAgreeToVendorLicenses)' != 'true'">
+  <ItemGroup Condition="'$(VendorSdksAvailable)' != 'true'">
     <Compile Remove="CcsConversionTests.cs" />
     <Compile Remove="SonarAndFlagsTests.cs" />
     <Compile Remove="ChromatogramLockmassTests.cs" />

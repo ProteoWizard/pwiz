@@ -86,14 +86,22 @@
     <!-- Vendor support is not one switch once Linux is in scope. Thermo's SDK is managed
          ThermoFisher.CommonCore (cross-platform), but Waters/Agilent/Bruker/Sciex/Shimadzu/
          Mobilion wrap native Windows DLLs and cannot load off-Windows at all. Projects that
-         pull in a native-SDK vendor must gate on $(NativeVendorsAvailable); projects that
-         only need Thermo can keep using $(IAgreeToVendorLicenses).
+         pull in a native-SDK vendor must gate on $(NativeVendorsAvailable); projects whose
+         vendor builds off Windows gate on $(VendorSdksAvailable), below.
 
          Gated on the TARGET, not the host: these SDKs are part of the shipped payload, so what
          decides whether they can be there is the platform the build output will run on. A
          Windows-targeted build from a Linux host still needs them compiled in, and a
-         Linux-targeted build from Windows still must not have them. -->
-    <NativeVendorsAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsWindows)' == 'true'">true</NativeVendorsAvailable>
+         Linux-targeted build from Windows still must not have them.
+
+         Under both sits the processor. Every vendor SDK, Thermo's included, is x64 only, so
+         $(VendorSdksAvailable) is the licences AND an x64 target: what the vendors that build
+         off Windows (Thermo, Waters, Bruker TDF/TSF/BAF) gate on. A build that agrees to the
+         licences for an ARM64 target links none of them, and gets each reader's NO_VENDOR_SUPPORT
+         form, until a vendor ships an ARM64 library. UNIFI gates on the licences alone: it is a
+         web API client with no vendor binary. -->
+    <VendorSdksAvailable Condition="'$(IAgreeToVendorLicenses)' == 'true' AND '$(PwizTargetIsX64)' == 'true'">true</VendorSdksAvailable>
+    <NativeVendorsAvailable Condition="'$(VendorSdksAvailable)' == 'true' AND '$(PwizTargetIsWindows)' == 'true'">true</NativeVendorsAvailable>
 
     <!-- vendor-assemblies/ — destination of vendor SDK 7z extraction
          (Bruker.csproj / Sciex.csproj / etc. ExtractVendorAssemblies targets
