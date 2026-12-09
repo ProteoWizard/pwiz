@@ -212,16 +212,18 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestChromPeakCurrentFormatRoundTrip()
         {
-            // A peak written at the current size keeps its observed IM and CCS, and which of them
-            // were unknown: fragment peaks have IM but no CCS, and non-IM peaks have neither.
+            // A peak written at the current size keeps its observed IM and CCS errors, and which of
+            // them were unknown: fragment peaks have IM but no CCS, and non-IM peaks have neither.
             var peak = new ChromPeak(10f, 9.5f, 10.5f, 100f, 5f, 50f, 0.5f,
                 ChromPeak.FlagValues.time_normalized, 1.5, 7, null);
+            var filter = IonMobilityFilter.GetIonMobilityFilter(1.2, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, 340.0);
             var peaks = new[]
             {
-                peak.WithObservedIonMobility(1.25f).WithObservedCcs(345.5),
-                peak.WithObservedIonMobility(1.5f),
+                peak.WithObservedValues(1.25, 345.5, filter),
+                peak.WithObservedValues(1.25, null, filter),
                 peak
             };
+            Assert.AreEqual(56, ChromPeak.GetStructSize(CacheFormatVersion.CURRENT));
             var serializer = CacheFormat.CURRENT.ChromPeakSerializer();
             using (var stream = new MemoryStream())
             {
@@ -235,35 +237,44 @@ namespace pwiz.SkylineTest
                     Assert.AreEqual(peaks[i].Area, roundTripped[i].Area);
                     Assert.AreEqual(peaks[i].MassError, roundTripped[i].MassError);
                     Assert.AreEqual(peaks[i].PointsAcross, roundTripped[i].PointsAcross);
-                    Assert.AreEqual(peaks[i].ObservedIonMobility, roundTripped[i].ObservedIonMobility);
-                    Assert.AreEqual(peaks[i].ObservedCcs, roundTripped[i].ObservedCcs);
+                    Assert.AreEqual(peaks[i].ObservedIonMobilityErrorPercent, roundTripped[i].ObservedIonMobilityErrorPercent);
+                    Assert.AreEqual(peaks[i].ObservedCcsErrorPercent, roundTripped[i].ObservedCcsErrorPercent);
                 }
             }
-            Assert.IsNotNull(peaks[1].ObservedIonMobility);
-            Assert.IsNull(peaks[1].ObservedCcs);
-            Assert.IsNull(peaks[2].ObservedIonMobility);
+            // Stored as percent error in 0.01% steps: (1.25 - 1.2) / 1.2 = 4.17%, (345.5 - 340) / 340 = 1.62%
+            Assert.AreEqual(4.17f, peaks[0].ObservedIonMobilityErrorPercent.Value, 1e-5);
+            Assert.AreEqual(1.62f, peaks[0].ObservedCcsErrorPercent.Value, 1e-5);
+            // Decoded against the same filter, to within half a step
+            Assert.AreEqual(1.25, peaks[0].GetObservedIonMobility(filter).Value, 1.2 * 0.5e-4);
+            Assert.AreEqual(345.5, peaks[0].GetObservedCcs(filter).Value, 340 * 0.5e-4);
+            Assert.IsNotNull(peaks[1].ObservedIonMobilityErrorPercent);
+            Assert.IsNull(peaks[1].ObservedCcsErrorPercent);
+            Assert.IsNull(peaks[2].ObservedIonMobilityErrorPercent);
+            Assert.IsNull(peaks[2].GetObservedIonMobility(filter));
+            // No CCS on the filter leaves nothing to store a CCS error against
+            var filterWithoutCcs = IonMobilityFilter.GetIonMobilityFilter(1.2, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, null);
+            var peakWithoutCcs = peak.WithObservedValues(1.25, 345.5, filterWithoutCcs);
+            Assert.IsNotNull(peakWithoutCcs.ObservedIonMobilityErrorPercent);
+            Assert.IsNull(peakWithoutCcs.ObservedCcsErrorPercent);
+            Assert.IsNull(peaks[0].GetObservedCcs(filterWithoutCcs));
         }
 
         [TestMethod]
         public void TestChromPeakV19CacheCompat()
         {
-            // A v19 cache wrote ChromPeak as 52 bytes - the observed IM/CCS fields
-            // and the observed_ion_mobility_known / observed_ccs_known flag bits
-            // did not exist. When the v20 reader encounters those records, the
-            // trailing 8 bytes (where the new floats now live) are zero-padded by
-            // StructSerializer and the unset flag bits make the getters return
-            // null. This locks in that contract by round-tripping through a
-            // 52-byte StructSerializer, which truncates on write and zero-pads on
-            // read - the same shape as a real v19-on-disk record.
+            // A v19 cache wrote ChromPeak as 52 bytes - the observed IM/CCS errors and the
+            // observed_ion_mobility_known / observed_ccs_known flag bits did not exist. The IM error
+            // fills what was 2 bytes of padding inside those 52 bytes, and the CCS error follows them.
+            // This locks in that a 52-byte record reads back with neither, by round-tripping through
+            // a 52-byte StructSerializer, which truncates on write and zero-pads on read - the same
+            // shape as a real v19-on-disk record.
             Assert.AreEqual(52, ChromPeak.GetStructSize(CacheFormatVersion.Nineteen));
 
-            // Build a peak with mass error set but no observed IM/CCS - the
-            // constructor explicitly clears observed_ion_mobility_known /
-            // observed_ccs_known, matching what a v19-written record looks like.
+            // Build a peak with mass error set but no observed IM/CCS, as a v19 record has.
             var peak = new ChromPeak(1f, 0.5f, 1.5f, 100f, 5f, 50f, 0.5f,
                 ChromPeak.FlagValues.time_normalized, 0.0, 1, null);
-            Assert.IsNull(peak.ObservedIonMobility);
-            Assert.IsNull(peak.ObservedCcs);
+            Assert.IsNull(peak.ObservedIonMobilityErrorPercent);
+            Assert.IsNull(peak.ObservedCcsErrorPercent);
 
             var v19Serializer = ChromPeak.StructSerializer(52);
             using (var stream = new MemoryStream())
@@ -272,8 +283,8 @@ namespace pwiz.SkylineTest
                 Assert.AreEqual(52, stream.Length);
                 stream.Position = 0;
                 var roundTripped = v19Serializer.ReadArray(stream, 1)[0];
-                Assert.IsNull(roundTripped.ObservedIonMobility);
-                Assert.IsNull(roundTripped.ObservedCcs);
+                Assert.IsNull(roundTripped.ObservedIonMobilityErrorPercent);
+                Assert.IsNull(roundTripped.ObservedCcsErrorPercent);
                 // Sanity: data that did fit in 52 bytes round-trips intact.
                 Assert.AreEqual(peak.RetentionTime, roundTripped.RetentionTime);
                 Assert.AreEqual(peak.Area, roundTripped.Area);
@@ -281,16 +292,20 @@ namespace pwiz.SkylineTest
             }
 
             // A v20 peak written into an older cache (e.g. Share as a previous version) loses the
-            // observed IM/CCS floats, so the flag bits (which do fit) must not survive either -
-            // otherwise the values read back as 0 instead of null.
-            var peakWithCcs = peak.WithObservedCcs(345.67);
+            // CCS error, and its IM error lands in what older readers treat as padding, so the
+            // flag bits (which do fit) must not survive either - otherwise the values read back as
+            // 0% error, or the IM error survives in a format that does not define it.
+            var filter = IonMobilityFilter.GetIonMobilityFilter(1.2, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, 340.0);
+            var peakWithObserved = peak.WithObservedValues(1.25, 345.67, filter);
             using (var stream = new MemoryStream())
             {
-                v19Serializer.WriteItems(stream, new[] { peakWithCcs });
+                v19Serializer.WriteItems(stream, new[] { peakWithObserved });
                 stream.Position = 0;
                 var roundTripped = v19Serializer.ReadArray(stream, 1)[0];
-                Assert.IsNull(roundTripped.ObservedIonMobility);
-                Assert.IsNull(roundTripped.ObservedCcs);
+                Assert.IsNull(roundTripped.ObservedIonMobilityErrorPercent);
+                Assert.IsNull(roundTripped.ObservedCcsErrorPercent);
+                Assert.AreEqual(peak.MassError, roundTripped.MassError);
+                Assert.AreEqual(peak.PointsAcross, roundTripped.PointsAcross);
             }
         }
 
@@ -301,25 +316,31 @@ namespace pwiz.SkylineTest
             // boundaries) is a no-op. Observed IM/CCS are derived from the peak, so they must not
             // make an otherwise identical peak look different.
             var fileId = new ChromFileInfoId();
-            var ionMobilityFilter = IonMobilityFilter.GetIonMobilityFilter(0.95, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, null);
+            var ionMobilityFilter = IonMobilityFilter.GetIonMobilityFilter(0.95, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, 300.0);
             var peak = new ChromPeak(10f, 9.5f, 10.5f, 1000f, 50f, 500f, 0.4f, 0, 1.5, 7, null);
-            var chromInfo = new TransitionChromInfo(fileId, 0, peak.WithObservedIonMobility(0.95123f).WithObservedCcs(301.2),
+            var chromInfo = new TransitionChromInfo(fileId, 0, peak.WithObservedValues(0.95123, 301.2, ionMobilityFilter),
                 ionMobilityFilter, Annotations.EMPTY, UserSet.TRUE);
+            // Decoded from the error against the filter, to within half a 0.01% step
+            Assert.AreEqual(0.95123, chromInfo.ObservedIonMobility.Value, 0.95 * 0.5e-4);
+            Assert.AreEqual(301.2, chromInfo.ObservedCcs.Value, 300 * 0.5e-4);
 
-            // Recomputed from the cache: IM quantized to 1/10000, and CCS quantized to 1/100
-            Assert.IsTrue(chromInfo.EquivalentTolerant(fileId, 0, peak.WithObservedIonMobility(0.9512f).WithObservedCcs(301.2)));
+            // Measured again with a difference smaller than one stored step
+            Assert.IsTrue(chromInfo.EquivalentTolerant(fileId, 0, peak.WithObservedValues(0.9512, 301.2, ionMobilityFilter)));
             // Stored results from before observed IM was tracked
             var chromInfoWithoutObserved = chromInfo.ChangeObservedIonMobility(null, null);
-            Assert.IsTrue(chromInfoWithoutObserved.EquivalentTolerant(fileId, 0, peak.WithObservedIonMobility(0.9512f)));
+            Assert.IsTrue(chromInfoWithoutObserved.EquivalentTolerant(fileId, 0, peak.WithObservedValues(0.9512, null, ionMobilityFilter)));
             // A genuinely different observed IM is a different peak
-            Assert.IsFalse(chromInfo.EquivalentTolerant(fileId, 0, peak.WithObservedIonMobility(0.97f)));
+            Assert.IsFalse(chromInfo.EquivalentTolerant(fileId, 0, peak.WithObservedValues(0.97, null, ionMobilityFilter)));
 
-            // A re-integrated peak brings its own observed IM and CCS, read at its apex from the
-            // per-point values stored in the cache, so they replace the old ones
-            var reintegrated = chromInfo.ChangePeak(peak.WithObservedIonMobility(0.97f).WithObservedCcs(305.4), UserSet.TRUE);
-            Assert.AreEqual(0.97f, reintegrated.ObservedIonMobility.Value, 1e-6);
-            Assert.AreEqual(305.4f, reintegrated.ObservedCcs.Value, 1e-3);
-            Assert.IsNull(chromInfo.ChangePeak(peak, UserSet.TRUE).ObservedCcs);
+            // A peak found at import brings its own observed IM and CCS, which replace the old ones,
+            // while one picked again from the cache (rescore, manual integration) has none, which
+            // clears them
+            var reintegrated = chromInfo.ChangePeak(peak.WithObservedValues(0.97, 305.4, ionMobilityFilter), UserSet.TRUE);
+            Assert.AreEqual(0.97, reintegrated.ObservedIonMobility.Value, 0.95 * 0.5e-4);
+            Assert.AreEqual(305.4, reintegrated.ObservedCcs.Value, 300 * 0.5e-4);
+            var pickedFromCache = chromInfo.ChangePeak(peak, UserSet.TRUE);
+            Assert.IsNull(pickedFromCache.ObservedIonMobility);
+            Assert.IsNull(pickedFromCache.ObservedCcs);
 
             // Observed IM and CCS ride along with the ion mobility filter, which is unchanged
             Assert.AreSame(ionMobilityFilter, chromInfo.IonMobility);
@@ -334,18 +355,29 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestChromPeakObservedCcsRoundTrip()
         {
-            // Empty peak with no CCS should report null; round-trip through
-            // WithObservedCcs sets the flag and the value, and clearing with null
-            // clears both.
+            // Empty peak with no CCS should report null; WithObservedValues sets the flag and the
+            // error, and clearing with null clears both.
+            var filter = IonMobilityFilter.GetIonMobilityFilter(1.05, eIonMobilityUnits.inverse_K0_Vsec_per_cm2, 0.04, 340.0);
             ChromPeak peak = ChromPeak.EMPTY;
-            Assert.IsNull(peak.ObservedCcs);
+            Assert.IsNull(peak.ObservedCcsErrorPercent);
+            Assert.IsNull(peak.GetObservedCcs(filter));
 
-            peak = peak.WithObservedCcs(345.67);
-            Assert.IsNotNull(peak.ObservedCcs);
-            Assert.AreEqual(345.67f, peak.ObservedCcs.Value, .001);
+            peak = peak.WithObservedValues(null, 345.67, filter);
+            Assert.IsNotNull(peak.ObservedCcsErrorPercent);
+            Assert.AreEqual(345.67, peak.GetObservedCcs(filter).Value, 340 * 0.5e-4);
+            Assert.IsNull(peak.ObservedIonMobilityErrorPercent);
 
-            peak = peak.WithObservedCcs(null);
-            Assert.IsNull(peak.ObservedCcs);
+            peak = peak.WithObservedValues(null, null, filter);
+            Assert.IsNull(peak.ObservedCcsErrorPercent);
+
+            // A value too far from the filter for a short to hold its error is not stored, rather
+            // than stored wrapped around
+            Assert.IsNull(peak.WithObservedValues(null, 340.0 * 4.5, filter).ObservedCcsErrorPercent);
+            Assert.AreEqual(-50f, peak.WithObservedValues(null, 170.0, filter).ObservedCcsErrorPercent.Value);
+            Assert.AreEqual(32700, (int) ChromPeak.ToPercentError100x(4.27, 1.0).Value);
+            Assert.IsNull(ChromPeak.ToPercentError100x(4.28, 1.0));
+            Assert.IsNull(ChromPeak.ToPercentError100x(1.0, 0.0));
+            Assert.IsNull(ChromPeak.ToPercentError100x(0.0, 1.0));
 
             // The vendor IM->CCS conversion of each point at import: a value passes through, while
             // no value (0 or NaN, which is also what a failed conversion gives) leaves the point
@@ -503,30 +535,10 @@ namespace pwiz.SkylineTest
         }
 
         [TestMethod]
-        public void TestObservedIonMobilityScaleHelpers()
+        public void TestTrackedObservedIonMobilityUnits()
         {
-            // Strict variant: returns the scale for tracked units, throws otherwise.
-            Assert.AreEqual(10000, RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.inverse_K0_Vsec_per_cm2));
-            Assert.AreEqual(100, RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.drift_time_msec));
-            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() =>
-                RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.compensation_V));
-            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() =>
-                RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.waters_sonar));
-            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() =>
-                RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.none));
-            AssertEx.ThrowsException<ArgumentOutOfRangeException>(() =>
-                RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.unknown));
-
-            // Gate-friendly variant: returns scale for tracked units, zero for others.
-            Assert.AreEqual(10000, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.inverse_K0_Vsec_per_cm2));
-            Assert.AreEqual(100, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.drift_time_msec));
-            Assert.AreEqual(0, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.compensation_V));
-            Assert.AreEqual(0, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.waters_sonar));
-            Assert.AreEqual(0, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.none));
-            Assert.AreEqual(0, RawTimeIntensities.GetObservedIonMobilityScaleOrZero(eIonMobilityUnits.unknown));
-
-            // Tracked-unit predicate gates extraction; it must agree with the scale (true iff
-            // there is a non-zero scale). FAIMS and Waters SONAR are not ion mobility, so false.
+            // Observed IM is extracted only for units that are ion mobility. FAIMS and Waters SONAR
+            // are not, so false.
             Assert.IsTrue(RawTimeIntensities.IsTrackedObservedIonMobilityUnit(eIonMobilityUnits.inverse_K0_Vsec_per_cm2));
             Assert.IsTrue(RawTimeIntensities.IsTrackedObservedIonMobilityUnit(eIonMobilityUnits.drift_time_msec));
             Assert.IsFalse(RawTimeIntensities.IsTrackedObservedIonMobilityUnit(eIonMobilityUnits.compensation_V));
@@ -536,60 +548,18 @@ namespace pwiz.SkylineTest
         }
 
         [TestMethod]
-        public void TestRawTimeIntensitiesObservedIonMobilityRoundTrip()
+        public void TestRawTimeIntensitiesDropsObservedIonMobility()
         {
-            // 1/K0 (scale 10000): instrument resolution is 0.001-0.01, so 0.0001-step
-            // encoding is well sub-resolution. Test values span the proteomics range.
-            AssertObservedIonMobilityRoundTrip(eIonMobilityUnits.inverse_K0_Vsec_per_cm2,
-                new[] { 0.7234f, 1.1567f, 1.8901f, 2.3456f });
+            // Per-point observed IM and CCS exist only in memory during extraction; the cache keeps
+            // just each peak's errors, so the chromatogram points read back without them.
+            var ti = new TimeIntensities(new[] { 0f, 1f }, new[] { 10f, 20f }, null, null,
+                new[] { 1.1f, 1.2f }, new[] { 300f, 310f });
+            var raw = new RawTimeIntensities(new[] { ti }, null);
 
-            // Drift time ms (scale 100): instrument resolution is 0.01-0.1 ms, so
-            // 0.01-step encoding is well sub-resolution.
-            AssertObservedIonMobilityRoundTrip(eIonMobilityUnits.drift_time_msec,
-                new[] { 4.23f, 17.45f, 58.91f, 142.07f });
-        }
-
-        [TestMethod]
-        public void TestRawTimeIntensitiesNoObservedIonMobility()
-        {
-            // A RawTimeIntensities with no observed IM data should round-trip cleanly
-            // with scale=0 and no ObservedIonMobilities array emitted.
-            var ti = new TimeIntensities(new[] { 0f, 1f }, new[] { 10f, 20f }, null, null);
-            var raw = new RawTimeIntensities(new[] { ti }, null, 0);
-
-            var encoded = raw.ToChromatogramGroupData();
-            Assert.AreEqual(0, encoded.ObservedIonMobilityScale);
-            Assert.AreEqual(0, encoded.Chromatograms[0].ObservedIonMobilitiesScaled.Count);
-            Assert.AreEqual(0, encoded.Chromatograms[0].ObservedCcs100X.Count);
-
-            var decoded = RawTimeIntensities.FromChromatogramGroupData(encoded);
-            Assert.AreEqual(0, decoded.ObservedIonMobilityScale);
+            var decoded = RawTimeIntensities.FromChromatogramGroupData(raw.ToChromatogramGroupData());
+            CollectionAssert.AreEqual(ti.Intensities.ToArray(), decoded.TransitionTimeIntensities[0].Intensities.ToArray());
             Assert.IsNull(decoded.TransitionTimeIntensities[0].ObservedIonMobilities);
             Assert.IsNull(decoded.TransitionTimeIntensities[0].ObservedCcs);
-        }
-
-        [TestMethod]
-        public void TestObservedIonMobilityZeroScaleDecodesToNull()
-        {
-            // Defensive guard: a cache that carries an encoded observed-IM array but a zero
-            // group scale (e.g. a malformed write where the scale was sourced from a missing
-            // CCS converter rather than the data reader's IM units) must decode to "no observed
-            // IM", not divide by a zero scale into NaN/Infinity.
-            var times = new[] { 0f, 1f, 2f };
-            var intensities = new[] { 100f, 100f, 100f };
-            var observedIms = new[] { 4.23f, 4.50f, 4.80f };
-            var ti = new TimeIntensities(times, intensities, null, null, observedIms);
-            var scale = RawTimeIntensities.GetObservedIonMobilityScale(eIonMobilityUnits.drift_time_msec);
-            var raw = new RawTimeIntensities(new[] { ti }, null, scale);
-
-            var encoded = raw.ToChromatogramGroupData();
-            Assert.AreNotEqual(0, encoded.Chromatograms[0].ObservedIonMobilitiesScaled.Count);
-            // Corrupt the group scale to zero, leaving the encoded scaled array in place.
-            encoded.ObservedIonMobilityScale = 0;
-
-            var decoded = RawTimeIntensities.FromChromatogramGroupData(encoded);
-            Assert.IsNull(decoded.TransitionTimeIntensities[0].ObservedIonMobilities,
-                @"Zero observed-IM scale must decode to null, not NaN/Infinity");
         }
 
         [TestMethod]
@@ -629,23 +599,28 @@ namespace pwiz.SkylineTest
             // Peaks integrated without background subtraction (e.g. DDA fragments, triggered
             // acquisition) report the same apex-of-valid observed IM.
             var times = new[] { 1f, 2f, 3f, 4f, 5f };
+            var filter = IonMobilityFilter.GetIonMobilityFilter(4.0, eIonMobilityUnits.drift_time_msec, 0.5, 300.0);
             var timeIntensities = new TimeIntensities(times, intensities, null, null, imGapAtMax);
-            var peak = ChromPeak.IntegrateWithoutBackground(timeIntensities, 1f, 5f, 0, null);
-            Assert.AreEqual(4.4f, peak.ObservedIonMobility);
-            Assert.IsNull(peak.ObservedCcs);
-            Assert.IsNull(ChromPeak.IntegrateWithoutBackground(new TimeIntensities(times, intensities), 1f, 5f, 0, null)
-                .ObservedIonMobility);
+            var peak = ChromPeak.IntegrateWithoutBackground(timeIntensities, 1f, 5f, 0, null, filter);
+            Assert.AreEqual(4.4f, peak.GetObservedIonMobility(filter).Value, 4.0 * 0.5e-4);
+            Assert.AreEqual(10f, peak.ObservedIonMobilityErrorPercent.Value, 1e-5);
+            Assert.IsNull(peak.GetObservedCcs(filter));
+            Assert.IsNull(ChromPeak.IntegrateWithoutBackground(new TimeIntensities(times, intensities), 1f, 5f, 0, null, filter)
+                .ObservedIonMobilityErrorPercent);
+            // Without the chromatogram's filter there is nothing to store the error against
+            Assert.IsNull(ChromPeak.IntegrateWithoutBackground(timeIntensities, 1f, 5f, 0, null)
+                .ObservedIonMobilityErrorPercent);
 
-            // The observed CCS is the one converted from the apex point's IM, so a peak picked
-            // again from stored points (rescore, manual integration) gets CCS for its new apex
+            // The observed CCS is the one converted from the apex point's IM
             var withCcs = timeIntensities.ChangeObservedCcs(new[] { 301f, 302f, 0f, 304f, 305f });
-            var peakWithCcs = ChromPeak.IntegrateWithoutBackground(withCcs, 1f, 5f, 0, null);
-            Assert.AreEqual(4.4f, peakWithCcs.ObservedIonMobility);
-            Assert.AreEqual(304f, peakWithCcs.ObservedCcs);
-            Assert.AreEqual(302f, ChromPeak.IntegrateWithoutBackground(withCcs, 1f, 2f, 0, null).ObservedCcs);
+            var peakWithCcs = ChromPeak.IntegrateWithoutBackground(withCcs, 1f, 5f, 0, null, filter);
+            Assert.AreEqual(4.4f, peakWithCcs.GetObservedIonMobility(filter).Value, 4.0 * 0.5e-4);
+            Assert.AreEqual(304f, peakWithCcs.GetObservedCcs(filter).Value, 300 * 0.5e-4);
+            Assert.AreEqual(302f, ChromPeak.IntegrateWithoutBackground(withCcs, 1f, 2f, 0, null, filter)
+                .GetObservedCcs(filter).Value, 300 * 0.5e-4);
             // An apex point the conversion gave no value has no CCS, rather than a neighbor's
             var gapAtApex = timeIntensities.ChangeObservedCcs(new[] { 301f, 302f, 0f, 0f, 305f });
-            Assert.IsNull(ChromPeak.IntegrateWithoutBackground(gapAtApex, 1f, 5f, 0, null).ObservedCcs);
+            Assert.IsNull(ChromPeak.IntegrateWithoutBackground(gapAtApex, 1f, 5f, 0, null, filter).ObservedCcsErrorPercent);
         }
 
         [TestMethod]
@@ -771,39 +746,6 @@ namespace pwiz.SkylineTest
             Assert.AreEqual(expected.Count, actual.Count);
             for (int i = 0; i < expected.Count; i++)
                 Assert.AreEqual(expected[i], actual[i], delta);
-        }
-
-        private static void AssertObservedIonMobilityRoundTrip(eIonMobilityUnits units, float[] observedIms)
-        {
-            var times = Enumerable.Range(0, observedIms.Length).Select(i => (float)i).ToArray();
-            var intensities = observedIms.Select(_ => 100f).ToArray();
-            // Observed CCS rides along, except where the conversion gave no value
-            var observedCcs = observedIms.Select((_, i) => i == 1 ? 0f : 300.123f + 45.678f * i).ToArray();
-            var ti = new TimeIntensities(times, intensities, null, null, observedIms, observedCcs);
-            var scale = RawTimeIntensities.GetObservedIonMobilityScale(units);
-            var raw = new RawTimeIntensities(new[] { ti, ti.ChangeObservedCcs(null) }, null, scale);
-
-            var encoded = raw.ToChromatogramGroupData();
-            Assert.AreEqual(scale, encoded.ObservedIonMobilityScale);
-            Assert.AreEqual(observedIms.Length, encoded.Chromatograms[0].ObservedIonMobilitiesScaled.Count);
-            Assert.AreEqual(0, encoded.Chromatograms[1].ObservedCcs100X.Count);
-            AssertFloatsEqual(observedCcs, RawTimeIntensities.FromChromatogramGroupData(encoded)
-                .TransitionTimeIntensities[0].ObservedCcs, 0.005f);
-            Assert.IsNull(RawTimeIntensities.FromChromatogramGroupData(encoded).TransitionTimeIntensities[1].ObservedCcs);
-
-            var decoded = RawTimeIntensities.FromChromatogramGroupData(encoded);
-            Assert.AreEqual(scale, decoded.ObservedIonMobilityScale);
-            var decodedIms = decoded.TransitionTimeIntensities[0].ObservedIonMobilities;
-            Assert.IsNotNull(decodedIms);
-            Assert.AreEqual(observedIms.Length, decodedIms.Count);
-
-            // Maximum quantization error from rounding is 0.5/scale.
-            double tolerance = 0.5 / scale;
-            for (int i = 0; i < observedIms.Length; i++)
-            {
-                Assert.AreEqual(observedIms[i], decodedIms[i], tolerance,
-                    $@"IM at index {i} ({observedIms[i]}) decoded to {decodedIms[i]}, tolerance {tolerance}");
-            }
         }
 
         // A vendor IM->CCS converter whose conversion result (or failure) a test controls

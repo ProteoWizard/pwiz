@@ -257,7 +257,7 @@ namespace pwiz.Skyline.Model.Results
 
         public PeakIntegrator MakePeakIntegrator(PeakGroupIntegrator peakGroupIntegrator)
         {
-            return new PeakIntegrator(peakGroupIntegrator, Key.Source, RawTimeIntensities, TimeIntensities, Finder);
+            return new PeakIntegrator(peakGroupIntegrator, Key.Source, RawTimeIntensities, TimeIntensities, Finder, Key.IonMobilityFilter);
         }
 
         public ChromKey Key { get; private set; }

@@ -1009,10 +1009,10 @@ namespace pwiz.Skyline.Model
                         
                         // If the target peak is exactly the same as the proposed change and userSet is not overriding,
                         // simply return the original node unchanged
-                        if (chromInfo.EquivalentTolerant(fileId, step, peak) && !chromInfo.UserSet.IsOverride(userSet))
+                        if (chromInfo.EquivalentTolerant(fileId, step, peak, ionMobility) && !chromInfo.UserSet.IsOverride(userSet))
                             return this;
 
-                        listChromInfoNew.Add(chromInfo.ChangePeak(peak, userSet));
+                        listChromInfoNew.Add(chromInfo.ChangePeak(peak, userSet, ionMobility));
                         peakAdded = true;
                     }
                     else

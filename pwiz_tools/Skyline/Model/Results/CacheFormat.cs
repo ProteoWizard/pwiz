@@ -44,7 +44,7 @@ namespace pwiz.Skyline.Model.Results
         Seventeen = 17, // Adds optimization step to ChromTransition
         Eighteen = 18, // Add Spectrum Class Filter to ChromGroupHeaderInfo
         Nineteen = 19, // Add max peak score to ChromGroupHeaderInfo
-        Twenty = 20, // Add per-time-point observed ion mobility and CCS to chromatograms, and observed IM/CCS to ChromPeak
+        Twenty = 20, // Add observed IM and CCS to ChromPeak, as percent errors from the chromatogram's IM and CCS
         CURRENT = Twenty,
     }
     

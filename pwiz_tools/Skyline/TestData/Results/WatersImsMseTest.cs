@@ -43,7 +43,7 @@ namespace pwiz.SkylineTestData.Results
     /// Run it three ways - 
     /// without IMS filter
     /// with measured drift time data from a spectral lib
-    /// with collisional cross section data with a drift time predictor
+    /// with collision cross section data with a drift time predictor
     /// 
     /// Actually it's an mz5 file of the midsection in a larger Waters file
     /// but it still tests the ion mobility code.
@@ -276,8 +276,8 @@ namespace pwiz.SkylineTestData.Results
         }
 
         /// <summary>
-        /// One line per peak in the cache: file, precursor, retention time, observed IM and observed CCS
-        /// ("-" when not known, or when observed values are not requested).
+        /// One line per peak in the cache: file, precursor, retention time, and the percent errors of
+        /// observed IM and observed CCS as stored ("-" when not known, or when not requested).
         /// </summary>
         private static List<string> GetPeakLines(ChromatogramCache cache, bool withObservedValues)
         {
@@ -290,8 +290,8 @@ namespace pwiz.SkylineTestData.Results
                     lines.Add(string.Join(@"|", fileName,
                         header.Precursor.RawValue.ToString(@"R", CultureInfo.InvariantCulture),
                         peak.RetentionTime.ToString(@"R", CultureInfo.InvariantCulture),
-                        FormatObservedValue(withObservedValues ? peak.ObservedIonMobility : null),
-                        FormatObservedValue(withObservedValues ? peak.ObservedCcs : null)));
+                        FormatObservedValue(withObservedValues ? peak.ObservedIonMobilityErrorPercent : null),
+                        FormatObservedValue(withObservedValues ? peak.ObservedCcsErrorPercent : null)));
                 }
             }
             return lines;

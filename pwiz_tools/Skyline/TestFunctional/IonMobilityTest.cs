@@ -882,13 +882,13 @@ namespace pwiz.SkylineTestFunctional
             AssertObservedIonMobilitySurvivesReopen(docName, CompactFormatOption.NEVER);
             AssertObservedIonMobilitySurvivesReopen(docName, CompactFormatOption.ALWAYS);
 
-            // Each rescore rebuilds the cache from the previous one, so the ion mobility units it
-            // records for the file must carry through to the next rescore. Peaks are picked from
-            // the chromatograms of the previous cache, so a loss only shows on the third rescore.
+            // Rescoring picks peaks again from the cached chromatograms, which do not keep the
+            // per-point observed IM, so it clears the observed values rather than keep values
+            // measured for peaks it may have replaced
             RescoreResults();
-            RescoreResults();
-            RescoreResults();
-            AssertExtractedObservedIonMobilityAndCcsPopulated(SkylineWindow.Document);
+            AssertEx.IsTrue(GetObservedIonMobilityValues(SkylineWindow.Document)
+                    .All(value => !value.Item1.HasValue && !value.Item2.HasValue),
+                @"Expected rescoring to clear observed IM and CCS");
 
             var progress = new SilentProgressMonitor();
             var exported = testFilesDir.GetTestPath("export.blib");
@@ -990,11 +990,8 @@ namespace pwiz.SkylineTestFunctional
                         if (chromInfo.ObservedIonMobility.HasValue)
                         {
                             withObservedIm++;
-                            // A scale-0 encode (e.g. when the per-time-point IM scale is sourced
-                            // from a missing CCS converter rather than the data reader's IM units)
-                            // silently decodes to NaN. Assert a finite, physically plausible
-                            // (positive) value, not just HasValue - NaN.HasValue is true and would
-                            // otherwise slip through this check.
+                            // Assert a finite, physically plausible (positive) value, not just
+                            // HasValue - NaN.HasValue is true and would otherwise slip through.
                             var observedIm = chromInfo.ObservedIonMobility.Value;
                             AssertEx.IsTrue(!double.IsNaN(observedIm) && observedIm > 0,
                                 string.Format(@"Observed ion mobility should be finite and positive, got {0}", observedIm));

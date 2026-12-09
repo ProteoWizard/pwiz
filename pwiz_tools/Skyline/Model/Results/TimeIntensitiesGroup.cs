@@ -313,11 +313,10 @@ namespace pwiz.Skyline.Model.Results
 
     public class RawTimeIntensities : TimeIntensitiesGroup
     {
-        public RawTimeIntensities(IEnumerable<TimeIntensities> transitionTimeIntensities, InterpolationParams interpolationParams, int observedIonMobilityScale)
+        public RawTimeIntensities(IEnumerable<TimeIntensities> transitionTimeIntensities, InterpolationParams interpolationParams)
             : base(transitionTimeIntensities)
         {
             InterpolationParams = interpolationParams;
-            ObservedIonMobilityScale = observedIonMobilityScale;
         }
 
         public TimeIntervals TimeIntervals { get; private set; }
@@ -330,65 +329,17 @@ namespace pwiz.Skyline.Model.Results
         public bool InferZeroes { get { return InterpolationParams != null && InterpolationParams.InferZeroes; } }
 
         /// <summary>
-        /// Multiplier used to encode per-time-point ObservedIonMobilities as scaled integers in the
-        /// protobuf wire format. Picked once per group from the source IM units (see
-        /// <see cref="GetObservedIonMobilityScale"/>). Zero when no IM data is being carried.
-        /// </summary>
-        public int ObservedIonMobilityScale { get; private set; }
-
-        /// <summary>
-        /// Maps an IM unit to the scaling factor used when encoding observed IM values as
-        /// integers in the cache. Scales are chosen so that 1/scale is well below instrument
-        /// resolution for the unit: 0.0001 for 1/K0 (instrument ~0.001-0.01), 0.01 ms for drift
-        /// time (instrument ~0.01-0.1 ms). Only inverse_K0 and drift_time_msec are tracked for
-        /// observed IM; reaching this helper with any other unit indicates a gating failure
-        /// upstream (FAIMS, SONAR, and no-IM data must be filtered out before encoding).
-        /// </summary>
-        public static int GetObservedIonMobilityScale(eIonMobilityUnits units)
-        {
-            switch (units)
-            {
-                case eIonMobilityUnits.inverse_K0_Vsec_per_cm2:
-                    return 10000;
-                case eIonMobilityUnits.drift_time_msec:
-                    return 100;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(units), units,
-                        @"Observed ion mobility is only tracked for 1/K0 and drift-time units.");
-            }
-        }
-
-        /// <summary>
-        /// Gate-friendly variant of <see cref="GetObservedIonMobilityScale"/>. Returns the
-        /// scale for tracked units and zero for everything else (FAIMS, SONAR, none, unknown).
-        /// Use this when sourcing the scale from a file whose IM units may or may not be
-        /// among the tracked set.
-        /// </summary>
-        public static int GetObservedIonMobilityScaleOrZero(eIonMobilityUnits units)
-        {
-            switch (units)
-            {
-                case eIonMobilityUnits.inverse_K0_Vsec_per_cm2:
-                case eIonMobilityUnits.drift_time_msec:
-                    return GetObservedIonMobilityScale(units);
-                default:
-                    return 0;
-            }
-        }
-
-        /// <summary>
-        /// True for the ion mobility units we track an observed value for (drift time, 1/K0) -
-        /// equivalently, those with a non-zero storage scale. False for FAIMS (compensation_V),
-        /// Waters SONAR (waters_sonar, which uses IMS hardware to filter precursor m/z and is
-        /// not ion mobility), and none/unknown. Gating extraction on this (rather than only
-        /// excluding FAIMS) keeps the extraction gate and the cache scale from disagreeing, so
-        /// a tracked-but-unscalable unit can't slip through. Units come from the data file, so
-        /// this holds even when no IM&lt;-&gt;CCS converter is available (e.g. mzML).
+        /// True for the ion mobility units we track an observed value for (drift time, 1/K0).
+        /// False for FAIMS (compensation_V), Waters SONAR (waters_sonar, which uses IMS hardware
+        /// to filter precursor m/z and is not ion mobility), and none/unknown. Units come from the
+        /// data file, so this holds even when no IM&lt;-&gt;CCS converter is available (e.g. mzML).
         /// </summary>
         public static bool IsTrackedObservedIonMobilityUnit(eIonMobilityUnits units)
         {
-            return GetObservedIonMobilityScaleOrZero(units) != 0;
+            return units == eIonMobilityUnits.inverse_K0_Vsec_per_cm2 ||
+                   units == eIonMobilityUnits.drift_time_msec;
         }
+
         public InterpolatedTimeIntensities Interpolate(IEnumerable<ChromSource> chromSources)
         {
             var interpolatedTimes = GetInterpolatedTimes();
@@ -428,19 +379,9 @@ namespace pwiz.Skyline.Model.Results
                 {
                     chromatogram.MassErrors100X.AddRange(timeIntensities.MassErrors.Select(error=>(int) Math.Round(error * 100)));
                 }
-                if (null != timeIntensities.ObservedIonMobilities)
-                {
-                    chromatogram.ObservedIonMobilitiesScaled.AddRange(
-                        timeIntensities.ObservedIonMobilities.Select(im => (int)Math.Round(im * ObservedIonMobilityScale)));
-                }
-                if (null != timeIntensities.ObservedCcs)
-                {
-                    chromatogram.ObservedCcs100X.AddRange(timeIntensities.ObservedCcs.Select(ccs => (int)Math.Round(ccs * 100)));
-                }
                 chromatogram.ScanIdListIndex = scanIdLists.Add(timeIntensities.ScanIds);
                 chromatogramGroupData.Chromatograms.Add(chromatogram);
             }
-            chromatogramGroupData.ObservedIonMobilityScale = ObservedIonMobilityScale;
             if (InterpolationParams != null)
             {
                 chromatogramGroupData.InterpolatedStartTime = InterpolationParams.StartTime;
@@ -482,7 +423,6 @@ namespace pwiz.Skyline.Model.Results
                 .Select(timeList => ArrayImmutableList<float>.ValueOf(timeList.Times)).ToArray();
             var scanIdLists = chromatogramGroupData.ScanIdLists
                 .Select(scanIdList => ImmutableList.ValueOf(scanIdList.ScanIds)).ToArray();
-            int observedIonMobilityScale = chromatogramGroupData.ObservedIonMobilityScale;
             foreach (var chromatogram in chromatogramGroupData.Chromatograms)
             {
                 IEnumerable<float> massErrors = null;
@@ -494,23 +434,10 @@ namespace pwiz.Skyline.Model.Results
                 {
                     massErrors = chromatogram.MassErrorsDeprecated;
                 }
-                IEnumerable<float> observedIonMobilities = null;
-                // A zero scale means observed IM was never meaningfully encoded (dividing by it
-                // would yield NaN/Infinity); treat it as "no observed IM" rather than corrupt data.
-                if (chromatogram.ObservedIonMobilitiesScaled.Count > 0 && observedIonMobilityScale != 0)
-                {
-                    observedIonMobilities = chromatogram.ObservedIonMobilitiesScaled.Select(v => v / (float)observedIonMobilityScale);
-                }
-                IEnumerable<float> observedCcs = null;
-                if (chromatogram.ObservedCcs100X.Count > 0)
-                {
-                    observedCcs = chromatogram.ObservedCcs100X.Select(ccs => ccs / 100f);
-                }
                 var timeIntensities = new TimeIntensities(timeLists[chromatogram.TimeListIndex - 1],
                     chromatogram.Intensities,
                     massErrors,
-                    chromatogram.ScanIdListIndex == 0 ? null : scanIdLists[chromatogram.ScanIdListIndex - 1],
-                    observedIonMobilities, observedCcs);
+                    chromatogram.ScanIdListIndex == 0 ? null : scanIdLists[chromatogram.ScanIdListIndex - 1]);
                 timeIntensitiesList.Add(timeIntensities);
             }
             InterpolationParams interpolationParams;
@@ -523,7 +450,7 @@ namespace pwiz.Skyline.Model.Results
                 interpolationParams = new InterpolationParams(chromatogramGroupData.InterpolatedStartTime, chromatogramGroupData.InterpolatedEndTime, chromatogramGroupData.InterpolatedNumPoints, chromatogramGroupData.InterpolatedDelta)
                     .ChangeInferZeroes(chromatogramGroupData.InferZeroes);
             }
-            var rawTimeIntensities = new RawTimeIntensities(timeIntensitiesList, interpolationParams, observedIonMobilityScale);
+            var rawTimeIntensities = new RawTimeIntensities(timeIntensitiesList, interpolationParams);
             if (chromatogramGroupData.TimeIntervals != null)
             {
                 var startTimes = chromatogramGroupData.TimeIntervals.StartTimes;
@@ -573,7 +500,7 @@ namespace pwiz.Skyline.Model.Results
             }
             return new RawTimeIntensities(
                 TransitionTimeIntensities.Select(timeIntensities=>timeIntensities.Truncate(newStartTime, newEndTime)),
-                interpolationParams, ObservedIonMobilityScale);
+                interpolationParams);
         }
 
         public override TimeIntensitiesGroup RetainTransitionIndexes(ISet<int> transitionIndexes)
@@ -583,7 +510,7 @@ namespace pwiz.Skyline.Model.Results
             {
                 return EMPTY;
             }
-            return new RawTimeIntensities(newIndexes.Select(i => TransitionTimeIntensities[i]), InterpolationParams, ObservedIonMobilityScale);
+            return new RawTimeIntensities(newIndexes.Select(i => TransitionTimeIntensities[i]), InterpolationParams);
         }
 
         public override int NumInterpolatedPoints

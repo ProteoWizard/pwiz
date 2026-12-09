@@ -154,10 +154,11 @@ namespace pwiz.SkylineTest
         private static TransitionChromInfo MakeChromInfo(ChromFileInfoId fileId, double filterIonMobility, double window,
             float observedIonMobility, float area)
         {
-            var peak = new ChromPeak(10f, 9.5f, 10.5f, area, 0f, area / 2, 0.4f, 0, null, 7, null)
-                .WithObservedIonMobility(observedIonMobility);
+            // Set on the chrom info directly, since a peak would round it to its 0.01% error steps
+            var peak = new ChromPeak(10f, 9.5f, 10.5f, area, 0f, area / 2, 0.4f, 0, null, 7, null);
             var filter = IonMobilityFilter.GetIonMobilityFilter(filterIonMobility, eIonMobilityUnits.drift_time_msec, window, null);
-            return new TransitionChromInfo(fileId, 0, peak, filter, Annotations.EMPTY, UserSet.FALSE);
+            return new TransitionChromInfo(fileId, 0, peak, filter, Annotations.EMPTY, UserSet.FALSE)
+                .ChangeObservedIonMobility(observedIonMobility, null);
         }
 
         // The per-ion value combines the per-transition observed IMs: MS1 isotope channels

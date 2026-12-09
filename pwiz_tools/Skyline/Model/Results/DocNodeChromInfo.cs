@@ -633,7 +633,7 @@ namespace pwiz.Skyline.Model.Results
                    annotations, userSet, peak.IsForcedIntegration, 
                    peak.PeakShapeValues)
         {
-            SetObservedIonMobility(peak.ObservedIonMobility, peak.ObservedCcs);
+            SetObservedIonMobility(peak.GetObservedIonMobility(ionMobility), peak.GetObservedCcs(ionMobility));
         }
 
         public TransitionChromInfo(ChromFileInfoId fileId, int optimizationStep, float? massError,
@@ -891,8 +891,8 @@ namespace pwiz.Skyline.Model.Results
                    step == OptimizationStep &&
                    Equals(IonMobility, ionMobilityFilter) &&    // Unlikely to change, but still confirm
                    Equals(peak.MassError, MassError) &&
-                   Equals(peak.ObservedIonMobility, ObservedIonMobility) &&
-                   Equals(peak.ObservedCcs, ObservedCcs) &&
+                   Equals(peak.GetObservedIonMobility(ionMobilityFilter), ObservedIonMobility) &&
+                   Equals(peak.GetObservedCcs(ionMobilityFilter), ObservedCcs) &&
                    peak.RetentionTime == RetentionTime &&
                    peak.StartTime == StartRetentionTime &&
                    peak.EndTime == EndRetentionTime &&
@@ -911,13 +911,14 @@ namespace pwiz.Skyline.Model.Results
         /// <summary>
         /// Used to validate need for a <see cref="ChangePeak"/>, so only compare peak informatio
         /// </summary>
-        public bool EquivalentTolerant(ChromFileInfoId fileId, int step, ChromPeak peak)
+        public bool EquivalentTolerant(ChromFileInfoId fileId, int step, ChromPeak peak,
+            IonMobilityFilter ionMobilityFilter = null)
         {
             const double tol = 1e-4;
             return ReferenceEquals(fileId, FileId) &&
                    step == OptimizationStep &&
                    Equals(peak.MassError, MassError) &&
-                   IsObservedIonMobilityEquivalentTolerant(peak.ObservedIonMobility) &&
+                   IsObservedIonMobilityEquivalentTolerant(peak.GetObservedIonMobility(ionMobilityFilter ?? IonMobility)) &&
                    IsEqualTolerant(peak.RetentionTime, RetentionTime, tol) &&
                    IsEqualTolerant(peak.StartTime, StartRetentionTime, tol) &&
                    IsEqualTolerant(peak.EndTime, EndRetentionTime, tol) &&
@@ -937,25 +938,29 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>
         /// Observed IM is derived from the peak, so it only distinguishes peaks when both sides have
-        /// it, and then only beyond the rounding applied when it is stored in the cache. Observed CCS
-        /// is converted from the same apex point as the observed IM, so it adds nothing here.
+        /// it, and then only beyond one step of the 0.01% error it is stored as in the cache. Observed
+        /// CCS is converted from the same apex point as the observed IM, so it adds nothing here.
         /// </summary>
         private bool IsObservedIonMobilityEquivalentTolerant(float? peakObservedIonMobility)
         {
             if (!peakObservedIonMobility.HasValue || !ObservedIonMobility.HasValue)
                 return true;
-            int scale = RawTimeIntensities.GetObservedIonMobilityScaleOrZero(IonMobility.IonMobilityUnits);
-            double tol = scale == 0 ? 0 : 1.0 / scale;
+            double tol = Math.Abs(ObservedIonMobility.Value) * 1e-4;
             return IsEqualTolerant(peakObservedIonMobility.Value, ObservedIonMobility.Value, tol);
         }
 
         #region Property change methods
 
-        public TransitionChromInfo ChangePeak(ChromPeak peak, UserSet userSet)
+        /// <summary>
+        /// Returns a copy with the given peak. Its observed IM and CCS are decoded against the
+        /// filter the chromatogram was extracted with, by default this chrom info's own.
+        /// </summary>
+        public TransitionChromInfo ChangePeak(ChromPeak peak, UserSet userSet, IonMobilityFilter ionMobilityFilter = null)
         {
             var chromInfo = ImClone(this);
             chromInfo.MassError = peak.MassError;
-            chromInfo.SetObservedIonMobility(peak.ObservedIonMobility, peak.ObservedCcs);
+            ionMobilityFilter ??= IonMobility;
+            chromInfo.SetObservedIonMobility(peak.GetObservedIonMobility(ionMobilityFilter), peak.GetObservedCcs(ionMobilityFilter));
             chromInfo.RetentionTime = peak.RetentionTime;
             chromInfo.StartRetentionTime = peak.StartTime;
             chromInfo.EndRetentionTime = peak.EndTime;

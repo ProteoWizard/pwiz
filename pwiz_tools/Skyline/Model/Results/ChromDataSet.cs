@@ -305,12 +305,12 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>
         /// Converts each point's observed IM to observed CCS with the data file's vendor IM to CCS
-        /// conversion (a vendor black box), while the file is open. Storing CCS per point lets a
-        /// peak picked again later, by rescoring or manual integration, read its CCS at its apex
-        /// just as it reads its IM, without the data file. Open formats like mzML and mz5 do not
-        /// expose the conversion, and chromatograms read back from the cache already carry their
-        /// CCS. CCS is a property of the precursor ion, so chromatograms extracted from MS2
-        /// spectra (in the high-energy IM frame) get none.
+        /// conversion (a vendor black box), while the file is open, so that each peak found at
+        /// import can read its CCS at its apex just as it reads its IM. The per-point values live
+        /// only in memory: the cache stores just each peak's error, so a peak picked again from
+        /// the cache (rescoring, manual integration) has none. Open formats like mzML and mz5 do
+        /// not expose the conversion. CCS is a property of the precursor ion, so chromatograms
+        /// extracted from MS2 spectra (in the high-energy IM frame) get none.
         /// </summary>
         private void AddObservedCcs(IIonMobilityFunctionsProvider converter)
         {
@@ -845,7 +845,8 @@ namespace pwiz.Skyline.Model.Results
                             endTime = Math.Max(startTime, Math.Min(endTime, intersectedTimeIntervals.Ends[intervalIndex]));
                         }
 
-                        var chromPeak = ChromPeak.IntegrateWithoutBackground(peak.Data.RawTimeIntensities, startTime, endTime, flags, peakGroupIntegrator.GetMedianChromatogram(startTime, endTime));
+                        var chromPeak = ChromPeak.IntegrateWithoutBackground(peak.Data.RawTimeIntensities, startTime, endTime, flags, peakGroupIntegrator.GetMedianChromatogram(startTime, endTime),
+                            peak.Data.Key.IonMobilityFilter);
                         peak.SetChromPeak(chromPeak);
                     }
                 }
@@ -1455,12 +1456,12 @@ namespace pwiz.Skyline.Model.Results
             }
         }
 
-        public TimeIntensitiesGroup ToGroupOfTimeIntensities(bool useRawTimes, int observedIonMobilityScale)
+        public TimeIntensitiesGroup ToGroupOfTimeIntensities(bool useRawTimes)
         {
             if (useRawTimes)
             {
                 var rawTimeIntensities = new RawTimeIntensities(_listChromData.Select(chromData => chromData.RawTimeIntensities),
-                    InterpolationParams, observedIonMobilityScale);
+                    InterpolationParams);
                 if (TimeIntervals != null)
                 {
                     rawTimeIntensities = rawTimeIntensities.ChangeTimeIntervals(TimeIntervals);
@@ -1521,8 +1522,7 @@ namespace pwiz.Skyline.Model.Results
 
         public ChromatogramGroupInfo ToChromatogramGroupInfo(FeatureNames featureNames, ChromCachedFile chromCachedFile)
         {
-            var timeIntensitiesGroup = ToGroupOfTimeIntensities(true,
-                RawTimeIntensities.GetObservedIonMobilityScaleOrZero(chromCachedFile.IonMobilityUnits));
+            var timeIntensitiesGroup = ToGroupOfTimeIntensities(true);
             var groupHeaderInfo = MakeChromGroupHeaderInfo(timeIntensitiesGroup, -1, -1);
             var chromTransitions = Chromatograms.Select(chromData => chromData.MakeChromTransition()).ToList();
             var chromPeaks = Chromatograms.SelectMany(chromData => chromData.Peaks).ToList();
