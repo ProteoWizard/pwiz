@@ -22,6 +22,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using JSON_RPC = SkylineTool.JsonToolConstants.JSON_RPC;
 // ReSharper disable InvalidXmlDocComment (for direct link into .NET 8.0)
@@ -41,8 +42,8 @@ namespace SkylineTool
     /// Skyline pipe and pass it to the constructor.</para>
     ///
     /// <para><b>.NET 8.0+ tools</b>: Link-compile IJsonToolService.cs,
-    /// JsonToolConstants.cs, JsonToolModels.cs, and SkylineJsonToolClient.cs
-    /// into your project. System.Text.Json is built into .NET 8.0.</para>
+    /// JsonToolConstants.cs, JsonToolModels.cs, SkylineJsonSerializerContext.cs and
+    /// SkylineJsonToolClient.cs into your project. System.Text.Json is built into .NET 8.0.</para>
     ///
     /// <para><b>Usage</b>:</para>
     /// <code>
@@ -56,11 +57,7 @@ namespace SkylineTool
     /// </summary>
     public class SkylineJsonToolClient : IJsonToolService, IDisposable
     {
-        private static readonly JsonSerializerOptions _snakeCaseOptions = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-            PropertyNameCaseInsensitive = true
-        };
+        private static readonly JsonSerializerOptions _snakeCaseOptions = SkylineJsonSerializerContext.Default.Options;
 
         private readonly NamedPipeClientStream _pipe;
 
@@ -264,6 +261,11 @@ namespace SkylineTool
             return CallTyped<ActionResult>(nameof(ClickGraph), formId, bounds);
         }
 
+        public ActionResult ShowFullScan(double retentionTime, string replicateName = null, string transitionLocator = null)
+        {
+            return CallTyped<ActionResult>(nameof(ShowFullScan), retentionTime, replicateName, transitionLocator);
+        }
+
         public ActionResult SendText(string formId, string controlId, string text)
         {
             return CallTyped<ActionResult>(nameof(SendText), formId, controlId, text);
@@ -360,12 +362,7 @@ namespace SkylineTool
 
         private string Call(string method, params object[] args)
         {
-            // Build JSON-RPC 2.0 request
-            object request = LoggingEnabled
-                // ReSharper disable once RedundantCast (for .NET 8.0)
-                ? (object) new { jsonrpc = JsonToolConstants.JSONRPC_VERSION, method, @params = args, id = 1, _log = true }
-                : new { jsonrpc = JsonToolConstants.JSONRPC_VERSION, method, @params = args, id = 1 };
-            byte[] requestBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request, _snakeCaseOptions));
+            byte[] requestBytes = WriteRequest(method, args);
             _pipe.Write(requestBytes, 0, requestBytes.Length);
             _pipe.Flush();
             _pipe.WaitForPipeDrain();
@@ -422,7 +419,34 @@ namespace SkylineTool
             string json = Call(method, args);
             if (string.IsNullOrEmpty(json))
                 return default(T);
-            return JsonSerializer.Deserialize<T>(json, _snakeCaseOptions);
+            return JsonSerializer.Deserialize(json, (JsonTypeInfo<T>) _snakeCaseOptions.GetTypeInfo(typeof(T)));
+        }
+
+        // Writes the JSON-RPC 2.0 request. Each argument is serialized as its runtime type, which has to be
+        // one SkylineJsonSerializerContext lists.
+        private byte[] WriteRequest(string method, object[] args)
+        {
+            var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                writer.WriteString(nameof(JSON_RPC.jsonrpc), JsonToolConstants.JSONRPC_VERSION);
+                writer.WriteString(nameof(JSON_RPC.method), method);
+                writer.WriteStartArray(nameof(JSON_RPC.@params));
+                foreach (var arg in args)
+                {
+                    if (arg == null)
+                        writer.WriteNullValue();
+                    else
+                        JsonSerializer.Serialize(writer, arg, _snakeCaseOptions.GetTypeInfo(arg.GetType()));
+                }
+                writer.WriteEndArray();
+                writer.WriteNumber(nameof(JSON_RPC.id), 1);
+                if (LoggingEnabled)
+                    writer.WriteBoolean(nameof(JSON_RPC._log), true);
+                writer.WriteEndObject();
+            }
+            return buffer.ToArray();
         }
 
         public void Dispose()

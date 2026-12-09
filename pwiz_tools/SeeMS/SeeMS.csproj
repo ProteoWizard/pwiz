@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RootNamespace>Pwiz.SeeMS</RootNamespace>
-    <AssemblyName>seems-sharp</AssemblyName>
+    <AssemblyName>seems</AssemblyName>
     <Description>Spectrum and chromatogram viewer for mass spec data files.</Description>
 
     <!-- WinForms is required to reference DigitalRune.Windows.Docking, which derives from

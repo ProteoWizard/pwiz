@@ -118,6 +118,12 @@ namespace TestRunner
             // Native heap keeps growing while tiered JIT recompiles the vendor readers' hot methods,
             // and Mobilion's SDK frees its internal HDF5 caches only periodically
             {"TestTicChromatogram", new ExpandedLeakCheck()},
+            // Native heap climbs for 15-25 iterations while tiered JIT recompiles the mzML reader's hot
+            // methods, then drops back; flat with DOTNET_TieredCompilation=0
+            {"AgilentMseChromatogramTest", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMolecules", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMoleculeMasses", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsNegativeSmallMolecules", new ExpandedLeakCheck()},
             // Tests which show the native common file dialog need more iterations to stabilize
             // because the Windows shell cache grows
             {"TestNativeFileDialog", new ExpandedLeakCheck(LeakCheckIterations * 4)},
@@ -294,7 +300,7 @@ namespace TestRunner
             "parallelmode=off;workercount=0;waitforworkers=off;keepworkerlogs=off;checkdocker=on;workername;queuehost;workerport;workertimeout;alwaysupcltpassword;skipsystemheaps=off;" +
             "coverage=off;dotcoverexe=jetbrains.dotcover.commandlinetools\\2023.3.3\\tools\\dotCover.exe;" +
             "maxsecondspertest=-1;" +
-            "demo=off;showformnames=off;status=off;buildcheck=0;aiconnector=off;" +
+            "demo=off;showformnames=off;dpiaware=off;status=off;buildcheck=0;aiconnector=off;" +
             "stage=off;configuration=Debug;stageprojects=;stageruntime=on;" +
             "quality=off;qualityonly=off;pass0=off;pass1=off;pass2=on;" +
             "perftests=off;perffirst=off;" +
@@ -316,7 +322,17 @@ namespace TestRunner
         [STAThread, MethodImpl(MethodImplOptions.NoOptimization)]
         static int Main(string[] args)
         {
+            // As shipping Skyline does, and earlier than its Main could here: hundreds of tests run
+            // in this process first, and any that opens a real file dialog can load a shell
+            // extension's older msvcp140, which every native library loaded afterwards would bind to.
+            Pwiz.Util.Misc.AppLocalCrt.Pin();
             Console.OutputEncoding = Encoding.UTF8;
+
+            // dpiaware=on runs the tests system-DPI-aware, like shipping Skyline, so tutorial
+            // screenshots are taken at the display scale. It must precede SetDefaultFont, which
+            // fixes WinForms scaling. The default stays DPI-unaware: 96-DPI test geometry.
+            if (new CommandLineArgs(args, commandLineOptions).ArgAsBool("dpiaware"))
+                Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
             // Pin the WinForms default font exactly as shipping Skyline does, before any control
             // is created. Skyline sets this in its own Main, but by the time the first functional
@@ -940,7 +956,7 @@ namespace TestRunner
 
         private static string AddPassThroughArguments(CommandLineArgs commandLineArgs, string testRunnerCmd)
         {
-            foreach (string p in new[] { "perftests", "teamcitytestdecoration", "buildcheck", "runsmallmoleculeversions", "recordauditlogs" })
+            foreach (string p in new[] { "perftests", "teamcitytestdecoration", "buildcheck", "runsmallmoleculeversions", "recordauditlogs", "dpiaware" })
                 testRunnerCmd += $" {p}={commandLineArgs.ArgAsString(p)}";
             return testRunnerCmd;
         }
@@ -1624,6 +1640,12 @@ namespace TestRunner
                         throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
 
                     long perWorkerBytes = availableBytesForNormalWorkers / normalWorkerCount;
+
+                    // The download cache the workers share exists before any of them starts. A worker
+                    // in a container that looked for the folder, and then found another worker had
+                    // created it, went on being told for about 5 seconds that it was not there, and
+                    // could not create its temporary file in it ("Win32 Error: 267").
+                    Directory.CreateDirectory(SimpleFileDownloader.GetCachedDownloadsDirectory());
 
                     void LaunchDockerWorkers()
                     {
@@ -3288,6 +3310,11 @@ Here is a list of recognized arguments:
                                     
     offscreen=[on|off]              Set offscreen=on (the default) to keep Skyline windows
                                     from flashing on the desktop during a test run.
+
+    dpiaware=[on|off]               Set dpiaware=on to run system-DPI-aware, as shipping
+                                    Skyline does, so that tutorial screenshots are taken at
+                                    the display scale. The default (off) keeps the test run
+                                    at 96 DPI, which tutorial screenshots normally require.
 
     language=[language1,language2,...]  Choose a random language from this list before executing
                                     each test.  Default value is ""en-US,fr-FR"".  You can

@@ -52,6 +52,9 @@ namespace Pwiz.SeeMS
 		[SecurityPermission(SecurityAction.Demand, Flags = SecurityPermissionFlag.ControlAppDomain)]
 		public static int Main( string[] args )
 		{
+		    // Before a file dialog can load a shell extension that brings its own older msvcp140.
+		    Pwiz.Util.Misc.AppLocalCrt.Pin();
+
 		    // Hook the vendor SDK on-demand resolver before any Reader_* is touched.
 		    // Without this, opening a Thermo / Bruker / Waters / etc. file fails with
 		    // TypeLoadException because the SDK DLLs aren't shipped in the installer
@@ -81,9 +84,10 @@ namespace Pwiz.SeeMS
 
             // Start a fresh log file each run (overwrite). Keeps it small and focused on the
             // current session for easy paste-back.
+            // ReSharper disable once EmptyGeneralCatchClause
             try { File.WriteAllText(LogFilePath, string.Empty); } catch { }
             Log(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "seems-sharp starting; args=[{0}]; pid={1}; cwd={2}",
+                "seems starting; args=[{0}]; pid={1}; cwd={2}",
                 string.Join(", ", args ?? Array.Empty<string>()),
                 Environment.ProcessId,
                 Environment.CurrentDirectory));
@@ -128,11 +132,11 @@ namespace Pwiz.SeeMS
             }
 		}
 
-	    /// <summary>Path of the rolling exception log seems-sharp writes to. Lives next to the
+	    /// <summary>Path of the rolling exception log seems writes to. Lives next to the
 	    /// .exe so it's discoverable from any working directory.</summary>
 	    public static string LogFilePath { get; } = Path.Combine(
 	        Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? ".",
-	        "seems-sharp.log");
+	        "seems.log");
 
 	    private static readonly object s_logLock = new();
 
