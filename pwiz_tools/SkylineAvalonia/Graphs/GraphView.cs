@@ -45,8 +45,11 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     private object? _offerKey;
     private string? _title;
-    // The width of the figure being rendered, which a legend above the plot wraps to
-    private float _figureWidth;
+    // The width of the figure being rendered, which a legend above the plot wraps to. Kept for each thread: the
+    // window draws the plot on Avalonia's render thread while a screenshot draws it on the UI thread at another
+    // size, and a width shared between them let one rendering wrap its legend to the other's width.
+    private readonly ThreadLocal<float> _renderWidth = new();
+    private float FigureWidth => _renderWidth.Value;
     // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
     private (int Count, int Longest, bool HasTitle)? _nameTicks;
 
@@ -72,7 +75,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     {
         Plot.RenderManager.RenderStarting += (_, rp) =>
         {
-            _figureWidth = rp.FigureRect.Width;
+            _renderWidth.Value = rp.FigureRect.Width;
             LayOutNameTicks();
         };
         ExtendContextMenu = menu =>
@@ -226,7 +229,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         plot.Legend.Orientation = ScottPlot.Orientation.Horizontal;
         // The legend is drawn by the panel, not inside the plot area
         plot.Legend.IsVisible = false;
-        plot.Axes.AddPanel(new LegendAbovePanel(plot.Legend, () => _figureWidth));
+        plot.Axes.AddPanel(new LegendAbovePanel(plot.Legend, () => FigureWidth));
     }
 
     /// <summary>
@@ -495,7 +498,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         // Space the left and right axes take from the width, roughly
         const float axesWidth = 100;
         float textWidth = longest * TICK_LABEL_CHAR_WIDTH;
-        bool across = _figureWidth > 0 && textWidth + TICK_LABEL_PADDING < (_figureWidth - axesWidth) / count;
+        bool across = FigureWidth > 0 && textWidth + TICK_LABEL_PADDING < (FigureWidth - axesWidth) / count;
         bottom.TickLabelStyle.Rotation = across ? 0 : -90;
         bottom.TickLabelStyle.Alignment = across ? Alignment.UpperCenter : Alignment.MiddleRight;
         bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) +
