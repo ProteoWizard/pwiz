@@ -78,6 +78,8 @@ namespace pwiz.SkylineTestPortable
         private const int NARROW_CHROM_WIDTH = 374;
         private const int NO_PEAK_CHROM_WIDTH = 366, NO_PEAK_CHROM_HEIGHT = 339;
         private const int SHORT_AREA_HEIGHT = 315;
+        private const int CONDITION_WIDTH = 272, WIDE_CONDITION_WIDTH = 322;
+        private const string ANNOTATION_LIST = "CheckedListBox";
         private const int PEPTIDE_AREAS_WIDTH = 491, PEPTIDE_AREAS_HEIGHT = 404;
         private const string PEPTIDE_AREAS_GRAPH = "GraphSummary:Peak Areas - Peptide Comparison";
         private const int FIND_RESULTS_WIDTH = 595, FIND_RESULTS_HEIGHT = 305;
@@ -543,9 +545,24 @@ namespace pwiz.SkylineTestPortable
             var documentSettings = Opened(App.ClickMainMenuItem("Settings > Document Settings"), "DocumentSettingsDlg");
             Completed(documentSettings.ClickButton("Annotations"));
             var annotationNames = new[] { SUBJECT_ID, BIO_REPLICATE, CONDITION, MISSING_DATA };
-            Assert.AreEqual(TabSeparate(annotationNames), TabSeparate(documentSettings.GetOptions("CheckedListBox")));
+            Assert.AreEqual(TabSeparate(annotationNames), TabSeparate(documentSettings.GetOptions(ANNOTATION_LIST)));
             // The finished document uses every annotation, so each is checked
-            Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue("CheckedListBox"));
+            Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue(ANNOTATION_LIST));
+
+            // The tutorial's steps that define the annotations, shown with the finished document's definitions, which
+            // the form leaves as they are on Cancel
+            TakeAnnotationScreenshot(documentSettings, SUBJECT_ID, 65);
+            foreach (var name in new[] { BIO_REPLICATE, CONDITION, MISSING_DATA })
+                Completed(documentSettings.CheckItem(ANNOTATION_LIST, name, false));
+            TakeScreenshot(documentSettings, 66);
+            TakeAnnotationScreenshot(documentSettings, BIO_REPLICATE, 68);
+            TakeAnnotationScreenshot(documentSettings, CONDITION, 69);
+            foreach (var name in new[] { BIO_REPLICATE, CONDITION })
+                Completed(documentSettings.CheckItem(ANNOTATION_LIST, name, true));
+            TakeScreenshot(documentSettings, 70);
+            TakeAnnotationScreenshot(documentSettings, MISSING_DATA, 74);
+            Completed(documentSettings.CheckItem(ANNOTATION_LIST, MISSING_DATA, true));
+            Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue(ANNOTATION_LIST));
             TakeScreenshot(documentSettings, 75);
             Completed(documentSettings.DismissWithCancelButton());
 
@@ -557,6 +574,17 @@ namespace pwiz.SkylineTestPortable
             CollectionAssert.AreEqual(new[] { AnnotationDef.AnnotationTarget.peptide }, missingData.AnnotationTargets.ToArray());
         }
 
+        // An annotation's definition in Define Annotation, opened from Edit List as the tutorial's Edit button does
+        private void TakeAnnotationScreenshot(IUiWindow documentSettings, string annotationName, int number)
+        {
+            var editList = Opened(documentSettings.ClickButton("Edit List..."), "EditListDlg");
+            Completed(editList.SetValue("ListBox", annotationName));
+            var defineAnnotation = Opened(editList.ClickButton("Edit..."), "DefineAnnotationDlg");
+            TakeScreenshot(defineAnnotation, number);
+            Completed(defineAnnotation.DismissWithCancelButton());
+            Completed(editList.DismissWithCancelButton());
+        }
+
         private void PasteReplicateAnnotations()
         {
             Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
@@ -564,11 +592,13 @@ namespace pwiz.SkylineTestPortable
             int subjectIdColumn = ColumnIndex(DocumentGrid, SUBJECT_ID);
             Assert.AreEqual(BIO_REPLICATE, Header(DocumentGrid)[subjectIdColumn + 1]);
             Assert.AreEqual(CONDITION, Header(DocumentGrid)[subjectIdColumn + 2]);
+            TakeScreenshot(DocumentGrid, 71);
             string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"Heart Failure\raw\Annotations.xlsx"), "Sheet1", 3, true);
             var lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
             Assert.AreEqual(42, lines.Length);
             // The finished document already has these values, so the paste must leave each replicate as it was
             Completed(DocumentGrid.SetCurrentCellAddress(null, subjectIdColumn, 0));
+            TakeScreenshot(DocumentGrid, 72);
             Completed(DocumentGrid.SetGridText(null, text));
             var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
             var rows = Rows(DocumentGrid);
@@ -720,7 +750,21 @@ namespace pwiz.SkylineTestPortable
             Completed(peakAreas.ClickMenuItem(null, "CV Values"));
             Assert.AreEqual(AnnotationDef.GetColumnName(CONDITION), Settings.Default.GroupByReplicateAnnotation);
             Assert.IsFalse(Settings.Default.ShowPeptideCV);
+            int number = 84;
+            foreach (var peptide in new[] { "IAELFSDLEER", "FSISTDYSLK", "EVLPELGIK", "SVVDIGLIK" })
+                TakeConditionScreenshot(peptide, number++, CONDITION_WIDTH);
+            // WinForms widens the graph for the longer peptides that follow
+            foreach (var peptide in new[] { "LQTEGDGIYTLNSEK", "CSSLLWAGAAWLR", "NLGVVVAPHALR" })
+                TakeConditionScreenshot(peptide, number++, WIDE_CONDITION_WIDTH);
+            peakAreas = ShowPeakAreaReplicateComparison();
             Completed(peakAreas.DismissWithCancelButton());
+        }
+
+        private void TakeConditionScreenshot(string peptide, int number, int width)
+        {
+            FindTarget(peptide);
+            AssertPeptideSelected(peptide);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), number, width, AREA_HEIGHT - 3);
         }
 
         private void CompareGroups()

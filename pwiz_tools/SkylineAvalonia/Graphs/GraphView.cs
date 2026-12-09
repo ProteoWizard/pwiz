@@ -39,6 +39,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     // Room under the axis per character of the longest replicate name, which stands on end
     private const int TICK_LABEL_CHAR_WIDTH = 7;
     private const int TICK_LABEL_PADDING = 12;
+    private const int TICK_LABEL_HEIGHT = 24;
     // Room under the names for the axis title
     private const int AXIS_TITLE_HEIGHT = 22;
 
@@ -46,6 +47,8 @@ internal abstract class GraphView : PlotView, ILiveReport
     private string? _title;
     // The width of the figure being rendered, which a legend above the plot wraps to
     private float _figureWidth;
+    // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
+    private (int Count, int Longest, bool HasTitle)? _nameTicks;
 
     /// <summary>
     /// Raised when the graph names what it now shows, such as its replicate, for the window holding
@@ -67,7 +70,11 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     protected GraphView()
     {
-        Plot.RenderManager.RenderStarting += (_, rp) => _figureWidth = rp.FigureRect.Width;
+        Plot.RenderManager.RenderStarting += (_, rp) =>
+        {
+            _figureWidth = rp.FigureRect.Width;
+            LayOutNameTicks();
+        };
         ExtendContextMenu = menu =>
         {
             var options = new List<MenuItem>();
@@ -190,6 +197,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
         Plot.Axes.Bottom.MinimumSize = 0;
+        _nameTicks = null;
         // A right axis whose range was set shows its ticks, though nothing uses it now
         Plot.Axes.Right.Label.Text = string.Empty;
         Plot.Axes.Right.Range.Reset();
@@ -467,14 +475,30 @@ internal abstract class GraphView : PlotView, ILiveReport
         _targetPaths = paths;
     }
 
-    private static void SetNameTicks(Plot plot, IReadOnlyList<string> names, string? axisTitle)
+    private void SetNameTicks(Plot plot, IReadOnlyList<string> names, string? axisTitle)
     {
         plot.XLabel(axisTitle ?? string.Empty);
         plot.Axes.Bottom.TickGenerator = new PositionTickGenerator(names);
-        plot.Axes.Bottom.TickLabelStyle.Rotation = -90;
-        plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.MiddleRight;
-        int longest = names.Count == 0 ? 0 : names.Max(name => name.Length);
-        plot.Axes.Bottom.MinimumSize = longest * TICK_LABEL_CHAR_WIDTH + TICK_LABEL_PADDING +
-                                         (axisTitle == null ? 0 : AXIS_TITLE_HEIGHT);
+        _nameTicks = (names.Count, names.Count == 0 ? 0 : names.Max(name => name.Length), axisTitle != null);
+        LayOutNameTicks();
+    }
+
+    /// <summary>
+    /// Lays the names along the X axis as Skyline does: across when each fits in its share of the width the graph
+    /// is drawn at, else up the axis. Done as each rendering starts, at its size.
+    /// </summary>
+    private void LayOutNameTicks()
+    {
+        if (_nameTicks is not var (count, longest, hasTitle) || count == 0)
+            return;
+        var bottom = Plot.Axes.Bottom;
+        // Space the left and right axes take from the width, roughly
+        const float axesWidth = 100;
+        float textWidth = longest * TICK_LABEL_CHAR_WIDTH;
+        bool across = _figureWidth > 0 && textWidth + TICK_LABEL_PADDING < (_figureWidth - axesWidth) / count;
+        bottom.TickLabelStyle.Rotation = across ? 0 : -90;
+        bottom.TickLabelStyle.Alignment = across ? Alignment.UpperCenter : Alignment.MiddleRight;
+        bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) +
+                             (hasTitle ? AXIS_TITLE_HEIGHT : 0);
     }
 }

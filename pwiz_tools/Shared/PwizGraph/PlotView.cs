@@ -99,6 +99,7 @@ public class PlotView : Panel
     private const double WHEEL_ZOOM_FACTOR = 1.25;
     // The headroom above the highest visible point when the Y axis follows the X zoom
     private const double Y_HEADROOM = 1.1;
+    private const float AXIS_TITLE_FONT_SIZE = 13;
     private static readonly string[] PNG_PATTERNS = { "*.png" };
     // The image size of a graph never yet shown, as when it opened behind another tab
     private static readonly Size DEFAULT_IMAGE_SIZE = new(800, 600);
@@ -129,6 +130,9 @@ public class PlotView : Panel
     {
         // These gestures replace ScottPlot's own, which zoom both axes and pan with the left button
         _avaPlot.UserInputProcessor.Disable();
+        // Axis titles the size of Skyline's, smaller than ScottPlot's, so a long one fits beside a short graph
+        foreach (var axis in new IAxis[] { Plot.Axes.Left, Plot.Axes.Right, Plot.Axes.Bottom, Plot.Axes.Top })
+            axis.Label.FontSize = AXIS_TITLE_FONT_SIZE;
         _gestures = new GestureLayer(this);
         Children.Add(_avaPlot);
         Children.Add(_gestures);
