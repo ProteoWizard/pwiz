@@ -374,7 +374,7 @@ namespace pwiz.SkylineTest
             // than stored wrapped around
             Assert.IsNull(peak.WithObservedValues(null, 340.0 * 4.5, filter).ObservedCcsErrorPercent);
             Assert.AreEqual(-50f, peak.WithObservedValues(null, 170.0, filter).ObservedCcsErrorPercent.Value);
-            Assert.AreEqual(32700, (int) ChromPeak.ToPercentError100x(4.27, 1.0).Value);
+            Assert.AreEqual(32700, ChromPeak.ToPercentError100x(4.27, 1.0).Value);
             Assert.IsNull(ChromPeak.ToPercentError100x(4.28, 1.0));
             Assert.IsNull(ChromPeak.ToPercentError100x(1.0, 0.0));
             Assert.IsNull(ChromPeak.ToPercentError100x(0.0, 1.0));
