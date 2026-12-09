@@ -245,9 +245,12 @@ build via `version.ps1`. The Setup.exe is built with Inno Setup 6 (see
 compiler when a machine lacks it). Like the ProteoWizard-Sharp installer it asks
 for a per-user or per-machine install and offers a "version-specific" install
 that keeps its own folder and Start Menu shortcuts beside other versions instead
-of being replaced by the next one. Authenticode signing is available behind `-Sign`
-(off by default -- see the script header for the `OSPREYDEV_SIGN*` env vars). CI
-runs this via `tcpackage.bat`. This is the official artifact downstream tools
+of being replaced by the next one. Authenticode signing with the University of
+Washington certificate in DigiCert KeyLocker is available behind `-Sign -SignKeyAlias
+<alias> -SignCertFile <crt>` (off by default; it needs the KeyLocker tools, which only
+MacCoss TeamCity Agent 1 has). The "Osprey - Publish signed release" TeamCity config
+packages, signs and tests a release on demand; CI runs the unsigned packaging via
+`tcpackage.bat`. This is the official artifact downstream tools
 (e.g. Carafe) should consume rather than building their own Osprey publish.
 
 ## Running against test data
