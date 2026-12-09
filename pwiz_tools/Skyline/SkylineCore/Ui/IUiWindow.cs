@@ -44,6 +44,12 @@ namespace pwiz.Skyline.Ui
         /// </summary>
         byte[] GetImage();
 
+        /// <summary>
+        /// The window as it shows at <paramref name="width"/> by <paramref name="height"/> pixels, as a PNG image, for a
+        /// screenshot of a set size whatever the size it is shown at, which it keeps.
+        /// </summary>
+        byte[] GetImage(int width, int height);
+
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);
 

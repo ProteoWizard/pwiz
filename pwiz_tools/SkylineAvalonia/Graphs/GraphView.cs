@@ -177,8 +177,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     {
         Plot.Clear();
         Plot.Legend.ManualItems.Clear();
-        // Clearing the plottables leaves the panels beside them, such as a 2D histogram's color bar
-        foreach (var panel in Plot.Axes.GetPanels().OfType<ScottPlot.Panels.ColorBar>().ToList())
+        // Clearing the plottables leaves the panels beside them, such as a 2D histogram's color bar or a
+        // legend above the plot
+        foreach (var panel in Plot.Axes.GetPanels().Where(panel => panel is ScottPlot.Panels.ColorBar or ScottPlot.Panels.LegendPanel).ToList())
             Plot.Axes.Remove(panel);
         // Nor does it reset the axes, which a graph may have labelled for logs or names last time
         Plot.Axes.Left.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
@@ -200,6 +201,18 @@ internal abstract class GraphView : PlotView, ILiveReport
         var shade = plot.Add.HorizontalSpan(index - 0.5, index + 0.5);
         shade.FillStyle.Color = Colors.Gray.WithAlpha(0.25);
         shade.LineStyle.Width = 0;
+    }
+
+    /// <summary>
+    /// Shows the legend as Skyline's graphs do: in rows above the plot, where it hides none of the data, with no
+    /// shadow and little space around it.
+    /// </summary>
+    protected static void ShowLegendAbove(Plot plot)
+    {
+        plot.Legend.ShadowColor = Colors.Transparent;
+        plot.Legend.OutlineColor = Colors.Black;
+        var panel = plot.ShowLegend(Edge.Top);
+        panel.Padding = new PixelPadding(0, 0, 4, 4);
     }
 
     /// <summary>

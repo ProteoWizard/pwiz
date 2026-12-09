@@ -200,6 +200,12 @@ namespace pwiz.Skyline.ToolsUI
             }
         }
 
+        public byte[] GetImage(int width, int height)
+        {
+            // The WinForms tutorial tests take their screenshots with the layouts they restore
+            throw new NotSupportedException(@"A WinForms window is captured at the size it is shown at.");
+        }
+
         public ActionResult ClickButton(string button)
         {
             var window = Resolve();

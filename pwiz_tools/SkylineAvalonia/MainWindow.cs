@@ -38,6 +38,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
@@ -106,6 +107,14 @@ internal sealed class MainWindow : Window
         Height = 900;
         Icon = new WindowIcon(Avalonia.Platform.AssetLoader.Open(new Uri("avares://SkylineAvalonia/Resources/Skyline_Release.ico")));
 
+        _tree.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None)
+            {
+                DeleteSelectedTargets();
+                e.Handled = true;
+            }
+        };
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedNode);
@@ -302,6 +311,11 @@ internal sealed class MainWindow : Window
         var edit = new MenuItem { Header = "_Edit" };
         edit.Items.Add(_undoItem);
         edit.Items.Add(_redoItem);
+        edit.Items.Add(new Separator());
+        // As Skyline's: the Delete key deletes in the Targets tree only, where it does not take a key from a text box
+        var delete = new MenuItem { Header = "_Delete", InputGesture = new KeyGesture(Key.Delete) };
+        delete.Click += (_, _) => DeleteSelectedTargets();
+        edit.Items.Add(delete);
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, KeyModifiers.Control), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
@@ -691,6 +705,15 @@ internal sealed class MainWindow : Window
                 Dispatcher.UIThread.Post(() => _mainWindow.UpdateImportProgress(_container, multiProgressStatus));
             return UpdateProgressResponse.normal;
         }
+    }
+
+    /// <summary>Edit > Delete, as SkylineWindow.EditDelete: removes the targets selected in the tree, as one change.</summary>
+    private void DeleteSelectedTargets()
+    {
+        var paths = _tree.SelectedNodes.Select(node => node.Path).ToHashSet();
+        if (Document == null || paths.Count == 0)
+            return;
+        DocNodeDeleter.DeleteIdentityPaths(_documentWindow, "Delete", paths);
     }
 
     /// <summary>Edit > Find..., as EditMenu.findMenuItem_Click: activates the Find window if it is open, else opens it.</summary>

@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -60,6 +61,21 @@ namespace pwiz.SkylineTestPortable
         /// </summary>
         protected void TakeScreenshot(IUiWindow window, int number)
         {
+            TakeScreenshot(window, number, null);
+        }
+
+        /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int)"/>, with <paramref name="window"/> laid out at the size of the
+        /// WinForms screenshot, whatever the size it is shown at, as a graph the WinForms test sizes with a layout it
+        /// restores.
+        /// </summary>
+        protected void TakeScreenshot(IUiWindow window, int number, int width, int height)
+        {
+            TakeScreenshot(window, number, new Size(width, height));
+        }
+
+        private void TakeScreenshot(IUiWindow window, int number, Size? size)
+        {
             if (!IsTakingScreenshots)
                 return;
             Assert.IsNotNull(TutorialName, @"Set TutorialName to take screenshots");
@@ -67,7 +83,7 @@ namespace pwiz.SkylineTestPortable
                 @"Documentation", @"Tutorials", TutorialName, GetFolderNameForLanguage(CultureInfo.CurrentCulture))));
             Directory.CreateDirectory(folder);
             File.WriteAllBytes(Path.Combine(folder, @"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png"),
-                window.GetImage());
+                size.HasValue ? window.GetImage(size.Value.Width, size.Value.Height) : window.GetImage());
         }
 
         protected IUiWindow FindWindow(string typeName)

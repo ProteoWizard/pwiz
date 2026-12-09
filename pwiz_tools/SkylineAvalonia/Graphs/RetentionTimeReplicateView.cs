@@ -125,7 +125,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
         foreach (var oneSeries in series)
             plot.Legend.ManualItems.Add(new LegendItem { LabelText = oneSeries.Label, FillColor = Color.FromColor(oneSeries.Color) });
         if (Settings.Default.ShowRetentionTimesLegend)
-            plot.ShowLegend(Alignment.UpperRight);
+            ShowLegendAbove(plot);
         else
             plot.HideLegend();
 
@@ -182,7 +182,7 @@ internal sealed class RetentionTimeReplicateView : GraphView
             }
         }
         if (Settings.Default.ShowRetentionTimesLegend)
-            plot.ShowLegend(Alignment.UpperRight);
+            ShowLegendAbove(plot);
         else
             plot.HideLegend();
         SetReplicateTicks(plot, _replicateNames, grouping);

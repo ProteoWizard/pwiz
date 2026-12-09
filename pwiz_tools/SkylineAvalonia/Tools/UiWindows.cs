@@ -76,11 +76,15 @@ internal sealed class UiWindows
     /// The window or panel as PNG bytes, drawn from Skyline's own controls rather than copied from the
     /// screen, so nothing covering it shows and no other application is captured. UI thread only.
     /// </summary>
-    public byte[] FormPng(string formId)
+    /// <summary>
+    /// The form as a PNG image, at the size it shows at, or laid out at <paramref name="layoutSize"/> for the image
+    /// alone and then laid out again where it shows.
+    /// </summary>
+    public byte[] FormPng(string formId, Size? layoutSize = null)
     {
         var form = new OpenForms(_mainWindow).FindForm(formId)
                    ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
-        var size = form.Bounds.Size;
+        var size = layoutSize ?? form.Bounds.Size;
         // A dock tab behind another is taken out of its window, where it draws with no theme and no rows
         if (!form.IsEffectivelyVisible || TopLevel.GetTopLevel(form) == null || size.Width < 1 || size.Height < 1)
             throw new ArgumentException(@"The form " + formId + @" is not shown, as when it is behind another tab. Show it first.");
@@ -91,13 +95,26 @@ internal sealed class UiWindows
         // unsmoothed unless the panel asks for plain smoothing while it is drawn
         var textRenderingMode = TextOptions.GetTextRenderingMode(form);
         TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
+        var bounds = form.Bounds;
         try
         {
+            if (layoutSize != null)
+            {
+                form.Measure(size);
+                form.Arrange(new Rect(bounds.Position, size));
+                form.UpdateLayout();
+            }
             bitmap.Render(form);
         }
         finally
         {
             TextOptions.SetTextRenderingMode(form, textRenderingMode);
+            if (layoutSize != null)
+            {
+                form.Measure(bounds.Size);
+                form.Arrange(bounds);
+                form.InvalidateMeasure();
+            }
         }
         using var stream = new MemoryStream();
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
@@ -312,6 +329,11 @@ internal sealed class UiWindows
         public byte[] GetImage()
         {
             return _windows.OnUiThread(() => _windows.FormPng(FormId));
+        }
+
+        public byte[] GetImage(int width, int height)
+        {
+            return _windows.OnUiThread(() => _windows.FormPng(FormId, new Size(width, height)));
         }
 
         public ActionResult ClickButton(string button)

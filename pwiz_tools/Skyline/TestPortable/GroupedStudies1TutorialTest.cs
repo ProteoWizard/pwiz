@@ -25,6 +25,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataBinding;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
@@ -67,6 +68,12 @@ namespace pwiz.SkylineTestPortable
         // The list of files in the data source dialog, a ListView in WinForms Skyline
         private const string LIST_BOX = "ListBox";
         private const string IMPORT_PROGRESS_WINDOW = "AllChromatogramsGraph";
+        private const string RETENTION_TIMES_GRAPH = "GraphSummary:Retention Times";
+        private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
+        // The sizes of the WinForms screenshots of the graphs, which the layouts the WinForms test restores give them
+        private const int RT_WIDTH = 883, RT_HEIGHT = 400;
+        private const int AREA_WIDTH = 812, AREA_HEIGHT = 339;
+        private const int CHROM_WIDTH = 507, CHROM_HEIGHT = 351;
         private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
 
         [TestMethod]
@@ -89,6 +96,7 @@ namespace pwiz.SkylineTestPortable
             AssertEx.IsDocumentState(App.Document, null, 49, 137, 137, 789);
             SortPrecursorsByLibrary();
             ImportResults();
+            ExploreTopPeptides();
             OpenFinishedDocument();
             ReviewAnnotations();
             PasteReplicateAnnotations();
@@ -157,6 +165,69 @@ namespace pwiz.SkylineTestPortable
                 chromatograms.Select(chromatogram => chromatogram.Name).ToList());
             Assert.IsTrue(chromatograms.All(chromatogram => chromatogram.IsLoaded));
             App.SaveDocument(App.DocumentFilePath);
+        }
+
+        // As the WinForms test's ExploreTopPeptides: the summary graphs and the chromatograms of the first
+        // peptides of the document just imported
+        private void ExploreTopPeptides()
+        {
+            var retentionTimes = ShowGraph(TreePath("View", "Retention Times", "Replicate Comparison"), RETENTION_TIMES_GRAPH);
+            SelectPeptide(0);
+            TakeScreenshot(retentionTimes, 9, RT_WIDTH, RT_HEIGHT);
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            Assert.AreEqual(136, App.Document.MoleculeCount);
+            SelectPeptide(0);
+            TakeScreenshot(retentionTimes, 10, RT_WIDTH, RT_HEIGHT);
+
+            var peakAreas = ShowPeakAreaReplicateComparison();
+            TakeScreenshot(peakAreas, 11, AREA_WIDTH, AREA_HEIGHT);
+            Completed(peakAreas.ClickMenuItem(null, "Normalized To > " + NormalizeOption.TOTAL.Caption));
+            TakeScreenshot(peakAreas, 12, AREA_WIDTH, AREA_HEIGHT);
+
+            TakeChromatogramScreenshot("D_103_REP3", 13);
+            TakeChromatogramScreenshot("H_162_REP1", 14);
+            // Opening the finished document next asks to save the deletion otherwise
+            App.SaveDocument(App.DocumentFilePath);
+        }
+
+        // Shows a replicate's chromatograms, when the import included it, and takes their screenshot
+        private void TakeChromatogramScreenshot(string replicate, int number)
+        {
+            if (!ActivateReplicate(replicate))
+                return;
+            // WinForms Skyline shows a graph for each replicate once the document has results, Avalonia one that
+            // follows the replicate chosen, from the View menu
+            if (!App.OpenWindows.Any(window => window.FormId.StartsWith(CHROMATOGRAM_GRAPH + ":")))
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+            string formId = CHROMATOGRAM_GRAPH + ":" + replicate;
+            WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == formId), message: @"Expecting " + formId);
+            TakeScreenshot(App.GetWindow(formId), number, CHROM_WIDTH, CHROM_HEIGHT);
+        }
+
+        // The graph a menu item shows, or brings forward
+        private IUiWindow ShowGraph(string menuPath, string formIdPrefix)
+        {
+            Completed(App.ClickMainMenuItem(menuPath));
+            var windows = App.OpenWindows.Where(window => window.FormId.StartsWith(formIdPrefix)).ToList();
+            Assert.AreEqual(1, windows.Count, @"Expecting one {0} among {1}", formIdPrefix,
+                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
+            return windows[0];
+        }
+
+        // Selects the peptide at this index in the document, as the WinForms test's SelectNode
+        private void SelectPeptide(int index)
+        {
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, index);
+        }
+
+        // Shows a replicate, as clicking its chromatogram graph's tab, when the import included it
+        private bool ActivateReplicate(string name)
+        {
+            int index = App.Document.Settings.MeasuredResults.Chromatograms.ToList().FindIndex(chromatograms => chromatograms.Name == name);
+            if (index < 0)
+                return false;
+            App.SelectedResultsIndex = index;
+            return true;
         }
 
         private void OpenFinishedDocument()
@@ -348,7 +419,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(NormalizeOption.GLOBAL_STANDARDS, Settings.Default.AreaNormalizeOption);
             Assert.AreEqual(AnnotationDef.GetColumnName(SUBJECT_ID), Settings.Default.GroupByReplicateAnnotation);
             Assert.IsTrue(Settings.Default.ShowPeptideCV);
-            TakeScreenshot(peakAreas, 83);
+            TakeScreenshot(peakAreas, 83, AREA_WIDTH, AREA_HEIGHT);
             Completed(peakAreas.ClickMenuItem(null, "Group By > " + CONDITION));
             Completed(peakAreas.ClickMenuItem(null, "CV Values"));
             Assert.AreEqual(AnnotationDef.GetColumnName(CONDITION), Settings.Default.GroupByReplicateAnnotation);

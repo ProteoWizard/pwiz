@@ -115,7 +115,7 @@ internal sealed class ChromatogramView : GraphView
         }
         plot.Add.Plottable(new AnnotationPlot(annotations.Where(a => !a.BehindData)));
 
-        plot.ShowLegend(Alignment.UpperRight);
+        ShowLegendAbove(plot);
         plot.Title(chromatograms.ReplicateName);
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
