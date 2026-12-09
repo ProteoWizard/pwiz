@@ -26,6 +26,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Forms;
 
 namespace SkylineAiConnector
 {
@@ -34,7 +35,7 @@ namespace SkylineAiConnector
     /// MCP server in each app's configuration.
     /// - Claude Desktop: direct JSON edit of claude_desktop_config.json
     /// - Claude Code (the CLI and the Code tab in Claude Desktop): user scope in ~/.claude.json,
-    ///   through the `claude` CLI when it is on PATH, else a direct JSON edit
+    ///   through the `claude` CLI when it is installed, else a direct JSON edit
     /// - Gemini CLI: direct JSON edit of ~/.gemini/settings.json
     /// - VS Code (Copilot): direct JSON edit of %APPDATA%/Code/User/mcp.json
     /// - Cursor: direct JSON edit of ~/.cursor/mcp.json
@@ -68,15 +69,21 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// True if the server is registered with every Claude app that is installed, so that
-        /// registering again completes a partial registration.
+        /// How much of Claude the server is registered with: every Claude app that is installed
+        /// (Checked), none (Unchecked), or some of them (Indeterminate). Someone who registered
+        /// with an earlier connector is in the last state when its Claude Desktop entry is in a
+        /// folder current builds do not read.
         /// </summary>
-        public static bool IsRegisteredInClaude()
+        public static CheckState GetClaudeRegistration()
         {
-            bool desktop = IsClaudeDesktopInstalled(), code = IsClaudeCodeInstalled();
-            return (desktop || code) &&
-                   (!desktop || IsRegisteredInClaudeDesktop()) &&
-                   (!code || IsRegisteredInClaudeCode());
+            var registered = new List<bool>();
+            if (IsClaudeDesktopInstalled())
+                registered.Add(IsRegisteredInClaudeDesktop());
+            if (IsClaudeCodeInstalled())
+                registered.Add(IsRegisteredInClaudeCode());
+            if (!registered.Contains(true))
+                return CheckState.Unchecked;
+            return registered.Contains(false) ? CheckState.Indeterminate : CheckState.Checked;
         }
 
         public static void AddToClaude()
@@ -116,8 +123,13 @@ namespace SkylineAiConnector
             get
             {
                 var dataFolders = GetClaudeDesktopDataFolders();
-                var existingFiles = dataFolders.Select(folder => Path.Combine(folder, CLAUDE_DESKTOP_CONFIG))
-                    .Where(File.Exists).ToArray();
+                // A Claude-Data folder gets the entry even before it holds a config file. Otherwise
+                // a file an earlier connector left in a folder current builds do not read would be
+                // the only one written, and would count as the registration.
+                var currentFolders = GetCurrentClaudeDesktopDataFolders();
+                var existingFiles = dataFolders
+                    .Where(folder => currentFolders.Contains(folder) || File.Exists(Path.Combine(folder, CLAUDE_DESKTOP_CONFIG)))
+                    .Select(folder => Path.Combine(folder, CLAUDE_DESKTOP_CONFIG)).ToArray();
                 if (existingFiles.Length > 0)
                     return existingFiles;
                 var existingFolders = dataFolders.Where(Directory.Exists).ToArray();
@@ -218,7 +230,7 @@ namespace SkylineAiConnector
         /// </summary>
         public static bool IsClaudeCodeInstalled()
         {
-            return File.Exists(ClaudeCodeConfigPath) || IsOnPath(CLAUDE_CLI_EXE);
+            return File.Exists(ClaudeCodeConfigPath) || FindClaudeCli() != null;
         }
 
         public static bool IsRegisteredInClaudeCode()
@@ -228,18 +240,27 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Registers the server with user scope. Through the claude command when it is on PATH,
+        /// Registers the server with user scope. Through the claude command when it is installed,
         /// since Claude Code rewrites ~/.claude.json while it runs and the command changes the file
         /// the way Claude Code does; otherwise, as with only Claude Desktop installed, by adding the
         /// entry the command would write.
         /// </summary>
         public static void AddToClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            string claudeCli = FindClaudeCli();
+            if (claudeCli != null)
             {
+                // The command refuses to add a server that is already there ("already exists in
+                // user config"), as it is when only Claude Desktop's registration was missing. An
+                // entry that already runs the deployed server is left as it is; only one that
+                // points elsewhere is replaced, since a failed add after the remove would lose it.
                 string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
+                if (HasJsonEntry(ClaudeCodeConfigPath, root => IsEntryForCommand(root[MCP_SERVERS_KEY]?[MCP_SERVER_NAME], exePath)))
+                    return;
+                if (IsRegisteredInClaudeCode())
+                    RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 // Quoted so a user profile path with a space stays one argument
-                RunClaudeCli($@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
+                RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -247,9 +268,10 @@ namespace SkylineAiConnector
 
         public static void RemoveFromClaudeCode()
         {
-            if (IsOnPath(CLAUDE_CLI_EXE))
+            string claudeCli = FindClaudeCli();
+            if (claudeCli != null)
             {
-                RunClaudeCli($@"mcp remove -s user {MCP_SERVER_NAME}");
+                RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 return;
             }
             RemoveFromJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, false);
@@ -460,11 +482,8 @@ namespace SkylineAiConnector
         /// </summary>
         private static string FindCodexExe()
         {
-            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            foreach (string directory in GetPathFolders())
             {
-                if (string.IsNullOrWhiteSpace(pathEntry))
-                    continue;
-                string directory = pathEntry.Trim().Trim('"');
                 string exePath = Path.Combine(directory, "codex.exe");
                 if (File.Exists(exePath))
                     return exePath;
@@ -532,16 +551,24 @@ namespace SkylineAiConnector
         /// </summary>
         private static List<string> GetClaudeDesktopDataFolders()
         {
-            var dataFolders = GetDirectoriesSafe(Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    CLAUDE_DATA_ROOT_FOLDER), "*")
-                .ToList();
+            var dataFolders = GetCurrentClaudeDesktopDataFolders().ToList();
             dataFolders.AddRange(GetClaudeStorePackageDirectories()
                 .Select(packageDir => Path.Combine(packageDir, "LocalCache", "Roaming", CLAUDE_DATA_FOLDER)));
             dataFolders.Add(Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 CLAUDE_DATA_FOLDER));
             return dataFolders;
+        }
+
+        /// <summary>
+        /// The folders of %LOCALAPPDATA%\Claude-Data\, where current Claude Desktop builds keep
+        /// their settings.
+        /// </summary>
+        private static string[] GetCurrentClaudeDesktopDataFolders()
+        {
+            return GetDirectoriesSafe(Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    CLAUDE_DATA_ROOT_FOLDER), "*");
         }
 
         private static string[] GetClaudeStorePackageDirectories()
@@ -692,26 +719,54 @@ namespace SkylineAiConnector
         // -- Helpers --
 
         /// <summary>
-        /// True if a file of this name is in a PATH folder, the way Process.Start finds "claude"
-        /// for RunClaudeCli.
+        /// The folders to look for a command line program in. This process's PATH is the one
+        /// Skyline was started with, and so the one of whatever started Skyline: it lacks a program
+        /// installed since then, as when Skyline was already running, or was started by a browser
+        /// or an installer that was. So the PATH now in the registry is searched too.
         /// </summary>
-        private static bool IsOnPath(string fileName)
+        private static List<string> GetPathFolders()
         {
-            foreach (string pathEntry in (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator))
+            var folders = new List<string>();
+            foreach (string path in new[]
+                     {
+                         Environment.GetEnvironmentVariable("PATH"),
+                         Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User),
+                         Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.Machine)
+                     })
             {
-                if (string.IsNullOrWhiteSpace(pathEntry))
-                    continue;
-                if (File.Exists(Path.Combine(pathEntry.Trim().Trim('"'), fileName)))
-                    return true;
+                foreach (string pathEntry in (path ?? string.Empty).Split(Path.PathSeparator))
+                {
+                    if (string.IsNullOrWhiteSpace(pathEntry))
+                        continue;
+                    string folder = Environment.ExpandEnvironmentVariables(pathEntry.Trim().Trim('"'));
+                    // Not a valid path, or one already listed: the process PATH usually holds the other two
+                    if (folder.IndexOfAny(Path.GetInvalidPathChars()) < 0 &&
+                        !folders.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                    {
+                        folders.Add(folder);
+                    }
+                }
             }
-            return false;
+            return folders;
         }
 
-        private static void RunClaudeCli(string arguments)
+        /// <summary>
+        /// The full path of the claude command, or null if it is not installed: on the PATH, or in
+        /// the folder Claude Code's installer uses.
+        /// </summary>
+        private static string FindClaudeCli()
+        {
+            var folders = GetPathFolders();
+            folders.Add(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
+            return folders.Select(folder => Path.Combine(folder, CLAUDE_CLI_EXE)).FirstOrDefault(File.Exists);
+        }
+
+        private static void RunClaudeCli(string claudeCli, string arguments)
         {
             var startInfo = new ProcessStartInfo
             {
-                FileName = "claude",
+                FileName = claudeCli,
                 Arguments = arguments,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -722,14 +777,34 @@ namespace SkylineAiConnector
             {
                 if (process == null)
                     throw new InvalidOperationException("Failed to start claude CLI");
-                process.WaitForExit(10000);
+                // Read while waiting, so a full pipe cannot block the command
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                if (!process.WaitForExit(10000))
+                {
+                    process.Kill();
+                    throw new InvalidOperationException("claude CLI timed out.");
+                }
+                output.GetAwaiter().GetResult();
+                string errorText = error.GetAwaiter().GetResult();
                 if (process.ExitCode != 0)
                 {
-                    string error = process.StandardError.ReadToEnd();
-                    throw new InvalidOperationException(
-                        "claude CLI failed: " + (string.IsNullOrEmpty(error) ? "exit code " + process.ExitCode : error));
+                    throw new InvalidOperationException("claude CLI failed: " +
+                        (string.IsNullOrWhiteSpace(errorText) ? "exit code " + process.ExitCode : errorText.Trim()));
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns the server entry if it runs the given executable, else null.
+        /// </summary>
+        private static JsonNode IsEntryForCommand(JsonNode entry, string exePath)
+        {
+            string command = (entry?["command"] as JsonValue)?.TryGetValue(out string value) == true ? value : null;
+            return command != null &&
+                   string.Equals(command.Replace('\\', '/'), exePath, StringComparison.OrdinalIgnoreCase)
+                ? entry
+                : null;
         }
 
         private static bool HasJsonEntry(string configPath, Func<JsonObject, JsonNode> findEntry)
