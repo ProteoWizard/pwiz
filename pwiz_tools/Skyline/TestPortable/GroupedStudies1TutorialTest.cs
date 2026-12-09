@@ -26,6 +26,7 @@ using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataBinding;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
@@ -74,6 +75,12 @@ namespace pwiz.SkylineTestPortable
         private const int RT_WIDTH = 883, RT_HEIGHT = 400;
         private const int AREA_WIDTH = 812, AREA_HEIGHT = 339;
         private const int CHROM_WIDTH = 507, CHROM_HEIGHT = 351;
+        private const int NARROW_CHROM_WIDTH = 374;
+        private const int FIND_RESULTS_WIDTH = 595, FIND_RESULTS_HEIGHT = 305;
+        private const string FIND_RESULTS = "FindResultsForm";
+        private const string ALSO_SEARCH_FOR = "Also search for";
+        private const string SHOW_ADVANCED = "Show Advanced >>";
+        private const string TRUNCATED_PEAKS = "Truncated peaks";
         private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
 
         [TestMethod]
@@ -171,7 +178,7 @@ namespace pwiz.SkylineTestPortable
         // peptides of the document just imported
         private void ExploreTopPeptides()
         {
-            var retentionTimes = ShowGraph(TreePath("View", "Retention Times", "Replicate Comparison"), RETENTION_TIMES_GRAPH);
+            var retentionTimes = ShowRetentionTimes();
             SelectPeptide(0);
             TakeScreenshot(retentionTimes, 9, RT_WIDTH, RT_HEIGHT);
             Completed(App.ClickMainMenuItem("Edit > Delete"));
@@ -185,23 +192,131 @@ namespace pwiz.SkylineTestPortable
             TakeScreenshot(peakAreas, 12, AREA_WIDTH, AREA_HEIGHT);
 
             TakeChromatogramScreenshot("D_103_REP3", 13);
+            ChangePeak("D_103_REP3", 30.11, 30.43);
             TakeChromatogramScreenshot("H_162_REP1", 14);
-            // Opening the finished document next asks to save the deletion otherwise
+            ChangePeak("D_108_REP2", 30.11, 30.5);
+
+            FindTruncatedPeaks();
+
+            // The Find form remembers Truncated peaks, which would find a precursor before the peptide
+            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
+            Completed(find.CheckItem(ALSO_SEARCH_FOR, TRUNCATED_PEAKS, false));
+            Completed(find.SetValue("Find what", "DFATVYVDAVK"));
+            Completed(find.ClickButton("Find Next"));
+            Completed(find.DismissWithButton("Close"));
+            AssertPeptideSelected("DFATVYVDAVK");
+            TakeChromatogramScreenshot("D_196_REP3", 20);
+
+            SelectPeptide(1);
+            ActivateReplicate("D_196_REP3");
+            AssertPeptideSelected("LGGEEVSVACK");
+            TakeScreenshot(ShowRetentionTimes(), 21, RT_WIDTH, RT_HEIGHT);
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + NormalizeOption.NONE.Caption));
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 22, AREA_WIDTH, AREA_HEIGHT);
+
+            Completed(ShowPeakAreaReplicateComparison().ClickMenuItem(null, "Normalized To > " + NormalizeOption.TOTAL.Caption));
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+            TakeChromatogramScreenshot("D_172_REP2", 23);
+            TakeChromatogramScreenshot("D_138_REP1", 24);
+            SelectPeptide(2);
+            TakeChromatogramScreenshot("D_154_REP1", 25);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 26, AREA_WIDTH, AREA_HEIGHT);
+
+            SelectPeptide(3);
+            AssertPeptideSelected("GSYNLQDLLAQAK");
+            Completed(App.ClickMainMenuItem("View > Auto-Zoom > None"));
+            TakeChromatogramScreenshot("D_103_REP1", 27);
+            TakeChromatogramScreenshot("D_103_REP3", 28);
+            ActivateReplicate("H_148_REP1");
+            ChangePeak("D_103_REP3", null, null);
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 29, AREA_WIDTH, AREA_HEIGHT);
+            foreach (var replicate in new[] { "D_108_REP2", "H_146_REP2", "H_159_REP2", "H_162_REP3" })
+                ChangePeak(replicate, null, null);
+            TakeChromatogramScreenshot("H_148_REP2", 30);
+            foreach (var replicate in new[] { "H_148_REP2", "H_159_REP3", "H_160_REP2", "H_161_REP3", "H_162_REP2" })
+                ChangePeak(replicate, 31.8, 32.2);
+            ActivateReplicate("H_162_REP3");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 31, AREA_WIDTH, AREA_HEIGHT);
+            ActivateReplicate("D_103_REP3");
+            TakeScreenshot(ShowRetentionTimes(), 32, RT_WIDTH, RT_HEIGHT);
+
+            SelectPeptide(4);
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            SelectPeptide(4);
+            AssertPeptideSelected("TSDQIHFFFAK");
+            TakeScreenshot(ShowRetentionTimes(), 33, RT_WIDTH, RT_HEIGHT);
+            Completed(ShowRetentionTimes().ClickMenuItem(null, "Order > Acquired Time"));
+            TakeScreenshot(ShowRetentionTimes(), 34, RT_WIDTH, RT_HEIGHT);
+
+            SelectPeptide(7);
+            ChangePeak("D_108_REP2", 26.8, 27.4);
+            TakeChromatogramScreenshot("D_108_REP2", 35, NARROW_CHROM_WIDTH);
+            TakeChromatogramScreenshot("H_162_REP3", 36, NARROW_CHROM_WIDTH);
+
+            FindTarget("FGLYSDQMR");
+            TakeScreenshot(ShowPeakAreaReplicateComparison(), 37, AREA_WIDTH, AREA_HEIGHT);
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            // Opening the finished document next asks to save the changes otherwise
             App.SaveDocument(App.DocumentFilePath);
         }
 
+        // Edit > Find... for the truncated peaks, as the WinForms test does, and Find All for the Find Results view
+        private void FindTruncatedPeaks()
+        {
+            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
+            Completed(find.SetValue("Find what", string.Empty));
+            if (find.GetControls().Any(control => control.Path?.Text == SHOW_ADVANCED))
+                Completed(find.ClickButton(SHOW_ADVANCED));
+            Completed(find.CheckItem(ALSO_SEARCH_FOR, TRUNCATED_PEAKS, true));
+            TakeScreenshot(find, 15);
+            Completed(find.ClickButton("Find All"));
+            Completed(find.DismissWithButton("Close"));
+            var findResults = FindWindow(FIND_RESULTS);
+            var matches = findResults.GetOptions(LIST_BOX);
+            Assert.AreNotEqual(0, matches.Length);
+            Completed(findResults.SetValue(LIST_BOX, matches[0]));
+            TakeScreenshot(findResults, 16, FIND_RESULTS_WIDTH, FIND_RESULTS_HEIGHT);
+        }
+
+        private IUiWindow ShowRetentionTimes()
+        {
+            return ShowGraph(TreePath("View", "Retention Times", "Replicate Comparison"), RETENTION_TIMES_GRAPH);
+        }
+
+        // As the WinForms test's ChangePeakBounds, which drags across the chromatogram graph, and RemovePeak, which
+        // the graph's menu does: the selected peptide's peak in a replicate the import included, from start to end,
+        // or none
+        private void ChangePeak(string replicate, double? startTime, double? endTime)
+        {
+            var document = App.Document;
+            var chromatograms = document.Settings.MeasuredResults.Chromatograms.FirstOrDefault(c => c.Name == replicate);
+            if (chromatograms == null)
+                return;
+            var peptidePath = App.SelectedPath;
+            var peptide = (PeptideDocNode)document.FindNode(peptidePath);
+            var groupPath = new IdentityPath(peptidePath, peptide.TransitionGroups.First().Id);
+            var filePath = chromatograms.MSDataFilePaths.First();
+            bool remove = !startTime.HasValue;
+            App.ModifyDocument(remove ? @"Remove peak" : @"Change peak",
+                doc => doc.ChangePeak(groupPath, replicate, filePath, null, startTime, endTime, UserSet.TRUE, null, false),
+                docPair => remove
+                    ? AuditLogEntry.CreateSimpleEntry(MessageType.removed_peak_from, docPair.OldDocumentType,
+                        AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(groupPath)), replicate)
+                    : AuditLogEntry.CreateSimpleEntry(MessageType.changed_peak_bounds, docPair.OldDocumentType));
+        }
+
         // Shows a replicate's chromatograms, when the import included it, and takes their screenshot
-        private void TakeChromatogramScreenshot(string replicate, int number)
+        private void TakeChromatogramScreenshot(string replicate, int number, int width = CHROM_WIDTH)
         {
             if (!ActivateReplicate(replicate))
                 return;
             // WinForms Skyline shows a graph for each replicate once the document has results, Avalonia one that
-            // follows the replicate chosen, from the View menu
-            if (!App.OpenWindows.Any(window => window.FormId.StartsWith(CHROMATOGRAM_GRAPH + ":")))
+            // follows the replicate chosen, which its View menu shows or brings forward
+            if (UiName != UI_WINFORMS)
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
             string formId = CHROMATOGRAM_GRAPH + ":" + replicate;
             WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == formId), message: @"Expecting " + formId);
-            TakeScreenshot(App.GetWindow(formId), number, CHROM_WIDTH, CHROM_HEIGHT);
+            TakeScreenshot(App.GetWindow(formId), number, width, CHROM_HEIGHT);
         }
 
         // The graph a menu item shows, or brings forward

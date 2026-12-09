@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Shared\Common\Common.csproj" />
     <ProjectReference Include="..\..\Shared\CommonUtil\CommonUtil.csproj" />
+    <ProjectReference Include="..\..\Shared\CommonMsData\CommonMsData.csproj" />
     <ProjectReference Include="..\SkylineCore\SkylineCore.csproj" />
     <ProjectReference Include="..\SkylineTool\SkylineTool.csproj" />
     <ProjectReference Include="..\TestUtilCore\TestUtilCore.csproj" />

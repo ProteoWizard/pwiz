@@ -46,8 +46,10 @@ internal sealed class FindNodeDlg : Window
     private readonly RadioButton _down = new() { Content = "Down", GroupName = "FindDirection", IsChecked = true };
     private readonly CheckBox _matchCase = new() { Content = "Match case" };
     private readonly Button _findNext = new() { Content = "Find Next", IsDefault = true, MinWidth = 100, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button _findAll = new() { Content = "Find All", MinWidth = 100, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button _showHideAdvanced = new() { Content = SHOW_ADVANCED };
-    private readonly CheckedListBox _customFinders = new() { Height = 150 };
+    // Tall enough for all of Skyline's finders, as its form shows them
+    private readonly CheckedListBox _customFinders = new() { Height = 205 };
     private readonly StackPanel _advanced = new() { Spacing = 4, Margin = new Thickness(0, 8, 0, 0) };
 
     public FindNodeDlg(MainWindow mainWindow)
@@ -64,6 +66,7 @@ internal sealed class FindNodeDlg : Window
         _customFinders.ItemCheckChanged += (_, _) => EnableDisableButtons();
         _findWhat.TextChanged += (_, _) => EnableDisableButtons();
         _findNext.Click += (_, _) => FindNext();
+        _findAll.Click += (_, _) => FindAll();
         _showHideAdvanced.Click += (_, _) => AdvancedVisible = !AdvancedVisible;
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 100, HorizontalAlignment = HorizontalAlignment.Stretch };
         close.Click += (_, _) => Close();
@@ -95,6 +98,7 @@ internal sealed class FindNodeDlg : Window
 
         var buttons = new StackPanel { Spacing = 4, Margin = new Thickness(10, 0, 0, 0) };
         buttons.Children.Add(_findNext);
+        buttons.Children.Add(_findAll);
         buttons.Children.Add(close);
 
         _advanced.Children.Add(new TextBlock { Text = "Also search for:" });
@@ -158,12 +162,18 @@ internal sealed class FindNodeDlg : Window
 
     private void EnableDisableButtons()
     {
-        _findNext.IsEnabled = !FindOptions.IsEmpty;
+        _findNext.IsEnabled = _findAll.IsEnabled = !FindOptions.IsEmpty;
     }
 
     private void FindNext()
     {
         FindOptions.WriteToSettings(Settings.Default, false);
         _mainWindow.FindNext(SearchUp);
+    }
+
+    private void FindAll()
+    {
+        FindOptions.WriteToSettings(Settings.Default, false);
+        _mainWindow.FindAll(this);
     }
 }

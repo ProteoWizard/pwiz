@@ -40,6 +40,12 @@ internal sealed class ChromatogramView : GraphView
     private const float LINE_WIDTH = 1;
     private const float SELECTED_LINE_WIDTH = 2;
     private const double APEX_LABEL_FONT_SIZE = 11;
+    // As GraphChromatogram.DEFAULT_PEAK_RELATIVE_WINDOW: Best Peak shows this many widths of the peak
+    private const double DEFAULT_PEAK_RELATIVE_WINDOW = 3.4;
+    // The persisted names of the WinForms AutoZoomChrom values that zoom to the best peak
+    public const string AUTO_ZOOM_NONE = "none";
+    public const string AUTO_ZOOM_PEAK = "peak";
+    private const string AUTO_ZOOM_BOTH = "both";
 
     private ReplicateChromatograms? _chromatograms;
 
@@ -49,7 +55,8 @@ internal sealed class ChromatogramView : GraphView
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs);
+        (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs,
+         Settings.Default.AutoZoomChromatogram);
 
     protected override void Offer(LiveReportState state)
     {
@@ -120,7 +127,33 @@ internal sealed class ChromatogramView : GraphView
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
+        var bestPeakRange = BestPeakRange(chromatograms);
+        FullXRangeProvider = bestPeakRange.HasValue ? () => bestPeakRange.Value : null;
         ShowPlot();
+    }
+
+    /// <summary>
+    /// As View > Auto-Zoom > Best Peak in Skyline (GraphHelper.ZoomToPeaks): the integrated peak, widened to
+    /// the chromatogram graphs' time range, as a multiple of the peak's width or in minutes, or null to show the
+    /// whole chromatogram. Without a predicted retention time, Both zooms as Best Peak does.
+    /// </summary>
+    private static (double Min, double Max)? BestPeakRange(ReplicateChromatograms chromatograms)
+    {
+        string autoZoom = Settings.Default.AutoZoomChromatogram;
+        if (autoZoom != AUTO_ZOOM_PEAK && autoZoom != AUTO_ZOOM_BOTH ||
+            chromatograms.PeakStartTime is not { } start || chromatograms.PeakEndTime is not { } end)
+        {
+            return null;
+        }
+        double timeRange = Settings.Default.ChromatogramTimeRange;
+        if (end > start && (timeRange == 0 || Settings.Default.ChromatogramTimeRangeRelative))
+        {
+            double multiplier = timeRange != 0 ? timeRange : DEFAULT_PEAK_RELATIVE_WINDOW;
+            double widen = (end - start) * (multiplier - 1) / 2;
+            return (start - widen, end + widen);
+        }
+        double middle = (start + end) / 2;
+        return (middle - timeRange / 2, middle + timeRange / 2);
     }
 
     // The curve's intensity at the scan nearest the time

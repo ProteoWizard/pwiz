@@ -67,6 +67,8 @@ namespace pwiz.SkylineAvalonia;
 internal sealed class MainWindow : Window
 {
     public const string AppName = "Skyline";
+    // The form id of the Find Results view: FindResultsForm:Find Results, as Skyline's
+    private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
     private readonly TargetTree _tree = new();
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
@@ -357,6 +359,7 @@ internal sealed class MainWindow : Window
         // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
         view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
                                       () => new ChromatogramView()));
+        view.Items.Add(CreateAutoZoomMenu());
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -738,15 +741,47 @@ internal sealed class MainWindow : Window
             return;
         var findOptions = FindOptions.ReadFromSettings(Settings.Default).ChangeForward(!reverse);
         var startPath = _tree.SelectedNode?.Path ?? IdentityPath.ROOT;
-        var displaySettings = new DisplaySettings(new NormalizedValueCalculator(document), null, false,
-            _state.ReplicateIndex, NormalizeOption.RatioToFirstStandard(document.Settings));
-        var findResult = document.SearchDocument(new Bookmark(startPath), findOptions, displaySettings, new SilentProgressMonitor());
+        var findResult = document.SearchDocument(new Bookmark(startPath), findOptions, FindDisplaySettings(document, _state.ReplicateIndex),
+            new SilentProgressMonitor());
         if (findResult == null)
         {
             _ = MessageDialog.ShowAsync(this, findOptions.GetNotFoundMessage(), AppName);
             return;
         }
         DisplayFindResult(document, findResult);
+    }
+
+    /// <summary>
+    /// Find All, as SkylineWindow.FindAll: every match of the options in the user's settings, listed in the Find
+    /// Results view, or a message over <paramref name="owner"/> when nothing matches. UI thread only.
+    /// </summary>
+    public void FindAll(Window owner)
+    {
+        if (_state?.Document is not { } document)
+            return;
+        var findOptions = FindOptions.ReadFromSettings(Settings.Default);
+        var findPredicate = new FindPredicate(findOptions, FindDisplaySettings(document, _state.ReplicateIndex));
+        var results = findPredicate.FindAll(new SilentProgressMonitor(), document).ToList();
+        if (results.Count == 0)
+        {
+            _ = MessageDialog.ShowAsync(owner, findOptions.GetNotFoundMessage(), AppName);
+            return;
+        }
+        // As SkylineWindow.ShowFindResults: a Find All lists its matches in the view already open
+        if (_liveReports.TryGetValue(FIND_RESULTS_ID, out var entry) && entry.View is EditUI.FindResultsView findResults)
+            findResults.ChangeResults(results);
+        ShowLiveReport(FIND_RESULTS_ID, "Find Results", () => new EditUI.FindResultsView(results, findResult =>
+        {
+            if (_state != null)
+                DisplayFindResult(_state.Document, findResult);
+        }));
+    }
+
+    // The text of the targets as the tree shows them, which Find matches against
+    private static DisplaySettings FindDisplaySettings(SrmDocument document, int replicateIndex)
+    {
+        return new DisplaySettings(new NormalizedValueCalculator(document), null, false, replicateIndex,
+            NormalizeOption.RatioToFirstStandard(document.Settings));
     }
 
     /// <summary>
@@ -840,6 +875,34 @@ internal sealed class MainWindow : Window
         retentionTimes.Items.Add(LiveReportItem("_Scheduling", "GraphSummary:RetentionTimeScheduling",
                                                 "Retention Times - Scheduling", () => new RetentionTimeSchedulingView()));
         return retentionTimes;
+    }
+
+    /// <summary>View > Auto-Zoom, as ViewMenu's: whether the chromatogram graphs show all of each chromatogram or zoom to its peak.</summary>
+    private MenuItem CreateAutoZoomMenu()
+    {
+        var autoZoom = new MenuItem { Header = "Auto-_Zoom" };
+        var none = AutoZoomItem("_None", ChromatogramView.AUTO_ZOOM_NONE, new KeyGesture(Key.F11, KeyModifiers.Shift));
+        var bestPeak = AutoZoomItem("_Best Peak", ChromatogramView.AUTO_ZOOM_PEAK, new KeyGesture(Key.F11));
+        autoZoom.Items.Add(none);
+        autoZoom.Items.Add(bestPeak);
+        autoZoom.SubmenuOpened += (_, _) =>
+        {
+            none.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_NONE;
+            bestPeak.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_PEAK;
+        };
+        return autoZoom;
+    }
+
+    private MenuItem AutoZoomItem(string header, string autoZoom, KeyGesture gesture)
+    {
+        var item = CommandItem(header, gesture, () =>
+        {
+            Settings.Default.AutoZoomChromatogram = autoZoom;
+            if (_state != null)
+                SetState(_state);
+        });
+        item.ToggleType = MenuItemToggleType.Radio;
+        return item;
     }
 
     private MenuItem LiveReportItem(string header, string id, string title, Func<ILiveReport> create)

@@ -19,11 +19,13 @@
  */
 
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Styling;
 
 namespace pwiz.SkylineAvalonia.Controls;
 
@@ -39,9 +41,14 @@ internal sealed class CheckedListBox : ListBox
     {
         SelectionMode = SelectionMode.Single;
         ItemsSource = _items;
+        Styles.Add(new Style(x => x.OfType<ListBoxItem>())
+        {
+            Setters = { new Setter(TemplatedControl.PaddingProperty, new Thickness(2, 0)), new Setter(MinHeightProperty, 0.0) },
+        });
         ItemTemplate = new FuncDataTemplate<CheckItem>((item, _) =>
         {
-            var checkBox = new CheckBox();
+            // A row as tall as WinForms' CheckedListBox gives it, not the touch-sized one of the Fluent theme
+            var checkBox = new CheckBox { MinHeight = 0, Padding = new Thickness(4, 0, 0, 0) };
             checkBox.Bind(ToggleButton.IsCheckedProperty, new ReflectionBinding(nameof(CheckItem.IsChecked)) { Mode = BindingMode.TwoWay });
             checkBox.Bind(ContentControl.ContentProperty, new ReflectionBinding(nameof(CheckItem.Text)));
             return checkBox;
