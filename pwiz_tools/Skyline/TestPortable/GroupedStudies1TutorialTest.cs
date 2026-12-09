@@ -40,8 +40,9 @@ namespace pwiz.SkylineTestPortable
     /// the peak editing that follows are left out: after the first look at the document, the test opens
     /// the finished document the tutorial ships, as its Review Statistics section does, and walks the
     /// reports, the peak areas graph and the group comparison on it. Steps that only take screenshots
-    /// are left out. The method is not named TestGroupedStudies1Tutorial because TestRunner requires
-    /// test names to be unique.
+    /// are left out. In Auto-Screenshot mode, the steps it shares with the tutorial save their screenshots,
+    /// numbered as the tutorial numbers them. The method is not named TestGroupedStudies1Tutorial because
+    /// TestRunner requires test names to be unique.
     /// </summary>
     [TestClass]
     public class GroupedStudies1TutorialTest : AbstractTutorialAppTest
@@ -64,6 +65,7 @@ namespace pwiz.SkylineTestPortable
         [TestMethod]
         public void TestGroupedStudies1TutorialPortable()
         {
+            TutorialName = "GroupedStudies";
             TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/GroupedStudies1Mzml.zip" };
             RunSkylineAppTest();
         }
@@ -103,6 +105,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual("Rat (NIST) (Rat_plasma2)", rows[48][libraryColumn]);
             Assert.AreEqual("Rat (GPM) (Rat_plasma2)", rows[49][libraryColumn]);
             Assert.AreEqual(string.Empty, rows[80][libraryColumn]);
+            TakeScreenshot(DocumentGrid, 2);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
 
@@ -126,6 +129,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(TabSeparate(annotationNames), TabSeparate(documentSettings.GetOptions("CheckedListBox")));
             // The finished document uses every annotation, so each is checked
             Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue("CheckedListBox"));
+            TakeScreenshot(documentSettings, 75);
             Completed(documentSettings.DismissWithCancelButton());
 
             var annotationDefs = App.Document.Settings.DataSettings.AnnotationDefs;
@@ -160,6 +164,7 @@ namespace pwiz.SkylineTestPortable
                     annotations.GetAnnotation(BIO_REPLICATE), annotations.GetAnnotation(CONDITION)), chromatograms[i].Name);
                 Assert.AreEqual(lines[i], TabSeparate(rows[i].Skip(subjectIdColumn).Take(3).ToArray()));
             }
+            TakeScreenshot(DocumentGrid, 73);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
 
@@ -178,6 +183,7 @@ namespace pwiz.SkylineTestPortable
             Completed(viewEditor.CheckItem("TreeView", countTruncatedPath, true));
             Assert.AreEqual(TabSeparate(ColumnCaptions.Precursor, ColumnCaptions.Replicate, ColumnCaptions.CountTruncated, ColumnCaptions.Peptide),
                 TabSeparate(viewEditor.GetOptions("ListBox")));
+            TakeScreenshot(viewEditor, 17);
             Completed(viewEditor.ClickButton("Filter"));
             Completed(viewEditor.SetValue("TreeView", countTruncatedPath));
             Completed(viewEditor.ClickButton("Add >>"));
@@ -185,10 +191,12 @@ namespace pwiz.SkylineTestPortable
             Completed(viewEditor.SetGridText(null, FilterOperations.OP_IS_GREATER_THAN.DisplayName));
             Completed(viewEditor.SetCurrentCellAddress(null, 2, 0));
             Completed(viewEditor.SetGridText(null, 0.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(viewEditor, 18);
             Completed(viewEditor.DismissWithAcceptButton());
             Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + TRUNCATED_PRECURSORS), DocumentGrid.FormId);
             Assert.AreEqual(TRUNCATED_ROW_COUNT, Rows(DocumentGrid).Length);
             Completed(DocumentGrid.ClickMenuItem(ColumnCaptions.CountTruncated, "Sort Descending"));
+            TakeScreenshot(DocumentGrid, 19);
             int countTruncatedColumn = ColumnIndex(DocumentGrid, ColumnCaptions.CountTruncated);
             var counts = Rows(DocumentGrid).Select(row => int.Parse(row[countTruncatedColumn], CultureInfo.CurrentCulture)).ToList();
             Assert.AreEqual(TRUNCATED_ROW_COUNT, counts.Count);
@@ -200,10 +208,12 @@ namespace pwiz.SkylineTestPortable
         {
             var viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Edit Report..."), "ViewEditor");
             Completed(viewEditor.CheckItem("TreeView", TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, MISSING_DATA), true));
+            TakeScreenshot(viewEditor, 76);
             Completed(viewEditor.DismissWithAcceptButton());
             int missingDataColumn = ColumnIndex(DocumentGrid, MISSING_DATA);
             int rowCount = Rows(DocumentGrid).Length;
             Assert.AreEqual(TRUNCATED_ROW_COUNT, rowCount);
+            TakeScreenshot(DocumentGrid, 77);
             // The finished document marks every peptide with a truncated peak as missing data
             Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
             Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
@@ -213,6 +223,7 @@ namespace pwiz.SkylineTestPortable
             Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(Enumerable.Repeat(@"TRUE", rowCount))));
             Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
             Assert.AreEqual(1, Rows(DocumentGrid).Select(row => row[missingDataColumn]).Distinct().Count());
+            TakeScreenshot(DocumentGrid, 78);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
 
@@ -228,6 +239,7 @@ namespace pwiz.SkylineTestPortable
             Completed(viewEditor.ClickButton("Remove"));
             Assert.AreEqual(TabSeparate(ColumnCaptions.Replicate, ColumnCaptions.Peptide, MISSING_DATA), TabSeparate(viewEditor.GetOptions("ListBox")));
             Completed(viewEditor.SetValue("Pivot Replicate Name", true.ToString()));
+            TakeScreenshot(viewEditor, 80);
             Completed(viewEditor.ClickButton("Filter"));
             var filter = Rows(viewEditor).Single();
             Assert.AreEqual(ColumnCaptions.CountTruncated, filter[0]);
@@ -240,6 +252,7 @@ namespace pwiz.SkylineTestPortable
             Completed(viewEditor.ClickButton("Add >>"));
             Completed(viewEditor.SetCurrentCellAddress(null, 1, 0));
             Completed(viewEditor.SetGridText(null, FilterOperations.OP_IS_BLANK.DisplayName));
+            TakeScreenshot(viewEditor, 81);
             Completed(viewEditor.DismissWithAcceptButton());
             CollectionAssert.Contains(manageReports.GetOptions("ListBox"), MISSING_PEAKS);
             Completed(manageReports.DismissWithAcceptButton());
@@ -258,6 +271,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(TextUtil.SpaceSeparate("D_102_REP1", ColumnCaptions.Replicate), header[2]);
             int rowCount = Rows(DocumentGrid).Length;
             Assert.AreEqual(10, rowCount);
+            TakeScreenshot(DocumentGrid, 82);
 
             // Unmarking and marking again the last two peptides, as the tutorial does to look at them
             string lastTwo = TextUtil.LineSeparate(@"FALSE", @"FALSE");
@@ -284,6 +298,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(NormalizeOption.GLOBAL_STANDARDS, Settings.Default.AreaNormalizeOption);
             Assert.AreEqual(AnnotationDef.GetColumnName(SUBJECT_ID), Settings.Default.GroupByReplicateAnnotation);
             Assert.IsTrue(Settings.Default.ShowPeptideCV);
+            TakeScreenshot(peakAreas, 83);
             Completed(peakAreas.ClickMenuItem(null, "Group By > " + CONDITION));
             Completed(peakAreas.ClickMenuItem(null, "CV Values"));
             Assert.AreEqual(AnnotationDef.GetColumnName(CONDITION), Settings.Default.GroupByReplicateAnnotation);
@@ -302,6 +317,7 @@ namespace pwiz.SkylineTestPortable
             Completed(editGroupComparison.SetValue("Confidence level", 99.ToString(CultureInfo.CurrentCulture)));
             Completed(editGroupComparison.ClickButton("Protein"));
             Completed(editGroupComparison.SetValue("Name", COMPARISON_NAME));
+            TakeScreenshot(editGroupComparison, 91);
             Completed(editGroupComparison.DismissWithAcceptButton());
             var groupComparisonDef = App.Document.Settings.DataSettings.GroupComparisonDefs.Single();
             Assert.AreEqual(COMPARISON_NAME, groupComparisonDef.Name);
@@ -316,11 +332,14 @@ namespace pwiz.SkylineTestPortable
             Completed(App.ClickMainMenuItem("View > Live Reports > Group Comparisons > " + COMPARISON_NAME));
             var grid = FindWindow("FoldChangeGrid");
             Assert.AreEqual(48, Rows(grid).Length);
+            TakeScreenshot(grid, 93);
             Completed(grid.ClickButton("Bar Graph"));
             Completed(grid.ClickMenuItem(ColumnCaptions.FoldChangeResult, "Sort Ascending"));
             Assert.AreEqual(48, Rows(grid).Length);
+            TakeScreenshot(FindWindow("FoldChangeBarGraph"), 94);
             FilterAdjustedPValue(grid, FilterOperations.OP_IS_LESS_THAN);
             Assert.AreEqual(11, Rows(grid).Length);
+            TakeScreenshot(FindWindow("FoldChangeBarGraph"), 95);
         }
 
         private void ChangeComparisonSettings()
@@ -337,12 +356,15 @@ namespace pwiz.SkylineTestPortable
             Assert.IsFalse(App.Document.Settings.DataSettings.GroupComparisonDefs.Single().PerProtein);
             FilterAdjustedPValue(grid, FilterOperations.OP_IS_GREATER_THAN);
             Assert.AreEqual(92, Rows(grid).Length);
+            TakeScreenshot(FindWindow("FoldChangeBarGraph"), 96);
             Completed(settings.DismissWithCancelButton());
             Assert.IsFalse(App.OpenWindows.Any(window => window.FormId.StartsWith("EditGroupComparisonDlg:")));
         }
 
         private void DeletePeptides()
         {
+            // The bar graph may cover the grid, as Avalonia shows both as tabs of one pane
+            Completed(App.ClickMainMenuItem("View > Live Reports > Group Comparisons > " + COMPARISON_NAME));
             var grid = FindWindow("FoldChangeGrid");
             int peptideColumn = ColumnIndex(grid, ColumnCaptions.Peptide);
             var rows = Rows(grid);
@@ -350,8 +372,10 @@ namespace pwiz.SkylineTestPortable
             Assert.AreNotEqual(-1, keep);
             int peptidesBefore = App.Document.MoleculeCount;
             Completed(grid.SelectGridRows(null, Enumerable.Range(0, rows.Length).Where(i => i != keep).ToArray()));
+            TakeScreenshot(grid, 97);
             // Each user interface has its own kind of alert, so any window the click opens is the confirmation
             var confirm = Opened(grid.ClickButton("Delete"), string.Empty);
+            TakeScreenshot(confirm, 98);
             Completed(confirm.DismissWithAcceptButton());
             WaitForCondition(() => App.Document.MoleculeCount != peptidesBefore, message: @"Expecting the peptides to be deleted");
             Assert.AreEqual(peptidesBefore - rows.Length + 1, App.Document.MoleculeCount);

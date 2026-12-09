@@ -159,6 +159,17 @@ namespace pwiz.Skyline.ToolsUI
 
         public ControlInfo[] GetControls() => Resolve().GetControls();
 
+        public byte[] GetImage()
+        {
+            // The window captures itself in its own thread context, as it does for GetFormImage
+            using (var bitmap = Resolve().CaptureImage())
+            {
+                if (bitmap == null)
+                    throw new InvalidOperationException(JsonUiService.LLM_MSG_SCREEN_CAPTURE_UNAVAILABLE);
+                return JsonUiService.BitmapToPngBytes(bitmap);
+            }
+        }
+
         public ActionResult ClickButton(string button)
         {
             var window = Resolve();

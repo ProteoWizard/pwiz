@@ -39,6 +39,11 @@ namespace pwiz.Skyline.Ui
         /// <summary>The controls the user can see and act on.</summary>
         ControlInfo[] GetControls();
 
+        /// <summary>
+        /// The window as the user sees it, as a PNG image, the way the JSON tool service's GetFormImage captures it.
+        /// </summary>
+        byte[] GetImage();
+
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);
 

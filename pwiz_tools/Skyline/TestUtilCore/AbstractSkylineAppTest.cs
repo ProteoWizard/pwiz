@@ -20,6 +20,8 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Ui;
@@ -73,6 +75,12 @@ namespace pwiz.SkylineTestUtil
             }
         }
 
+        /// <summary>
+        /// Whether the run saves tutorial screenshots, as SkylineTester's Auto-Screenshot mode asks TestRunner to.
+        /// TestRunner sets the property for each test.
+        /// </summary>
+        protected bool IsAutoScreenshotMode => TestContext.GetBoolValue(@"AutoScreenshots", false);
+
         /// <summary>Runs <see cref="DoTest"/> against the user interface the run asks for.</summary>
         protected void RunSkylineAppTest()
         {
@@ -102,9 +110,27 @@ namespace pwiz.SkylineTestUtil
                 _ => throw new ArgumentException(string.Format(@"{0}={1} names no Skyline user interface. Use {2}, {3} or {4}.",
                     UI_VARIABLE, ui, UI_WINFORMS, UI_AVALONIA, UI_AVALONIA_HEADLESS))
             };
-            var type = Type.GetType(typeName) ?? throw new InvalidOperationException(string.Format(
+            var type = Type.GetType(typeName) ?? LoadTypeBesideTests(typeName) ?? throw new InvalidOperationException(string.Format(
                 @"The host for {0}, {1}, is not beside the tests. Build the user interface's test host.", ui, typeName));
             return (ISkylineAppHost)Activator.CreateInstance(type);
+        }
+
+        /// <summary>
+        /// Loads the type named <paramref name="assemblyQualifiedName"/> from its assembly's file beside this one.
+        /// A runner whose dependency list does not name the assembly, as TestRunner's does not name an Avalonia
+        /// host, does not look for it by name.
+        /// </summary>
+        private static Type LoadTypeBesideTests(string assemblyQualifiedName)
+        {
+            var parts = assemblyQualifiedName.Split(',');
+            var folder = Path.GetDirectoryName(typeof(AbstractSkylineAppTest).Assembly.Location);
+            if (parts.Length != 2 || folder == null)
+                return null;
+            var path = Path.Combine(folder, parts[1].Trim() + @".dll");
+            if (!File.Exists(path))
+                return null;
+            // LoadFrom also finds the assembly's own dependencies in the same folder
+            return Assembly.LoadFrom(path).GetType(parts[0].Trim(), true);
         }
 
         /// <summary>Waits until the document and everything it refers to have loaded.</summary>

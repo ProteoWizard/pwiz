@@ -198,6 +198,20 @@ namespace pwiz.SkylineTestUtil
         }
 
         /// <summary>
+        /// The folder under a tutorial's documentation folder that holds its screenshots in the language of
+        /// <paramref name="cultureInfo"/>.
+        /// </summary>
+        public static string GetFolderNameForLanguage(CultureInfo cultureInfo)
+        {
+            var letters = cultureInfo.TwoLetterISOLanguageName;
+            if (Equals("iv", letters))
+                return "en";
+            if (Equals("zh", letters))
+                return "zh-CHS";
+            return letters;
+        }
+
+        /// <summary>
         /// Finds the ai/.tmp directory by walking up from the Skyline project directory
         /// looking for a sibling "ai" folder that contains a ".tmp" subfolder.
         /// Returns null if not found (e.g. on build servers without the ai repo).

@@ -293,8 +293,8 @@ namespace pwiz.SkylineTestUtil
         {
             if (!string.IsNullOrEmpty(tutorialPath) && !Directory.Exists(tutorialPath))
             {
-                var langLetters = AbstractFunctionalTest.GetFolderNameForLanguage(CultureInfo.CurrentCulture);
-                var langLettersInvariant = AbstractFunctionalTest.GetFolderNameForLanguage(CultureInfo.InvariantCulture);
+                var langLetters = AbstractUnitTest.GetFolderNameForLanguage(CultureInfo.CurrentCulture);
+                var langLettersInvariant = AbstractUnitTest.GetFolderNameForLanguage(CultureInfo.InvariantCulture);
                 if (!Equals(langLettersInvariant, langLetters) && tutorialPath.EndsWith(langLetters))
                 {
                     tutorialPath = tutorialPath.Substring(0, tutorialPath.Length - langLetters.Length) + langLettersInvariant;

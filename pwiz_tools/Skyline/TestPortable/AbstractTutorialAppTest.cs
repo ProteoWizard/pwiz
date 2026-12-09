@@ -19,6 +19,8 @@
  */
 
 using System;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Ui;
@@ -34,8 +36,33 @@ namespace pwiz.SkylineTestPortable
     /// </summary>
     public abstract class AbstractTutorialAppTest : AbstractSkylineAppTest
     {
+        // The Avalonia project's folder beside the Skyline folder, whose Documentation folder mirrors Skyline's
+        public const string AVALONIA_PROJECT_FOLDER = @"SkylineAvalonia";
+
         // The Document Grid's title names its report, so it is found again each time it is used
         protected IUiWindow DocumentGrid => FindWindow("DocumentGridForm");
+
+        /// <summary>The tutorial's folder under Documentation\Tutorials, the CoverShotName of its WinForms test.</summary>
+        protected string TutorialName { get; set; }
+
+        /// <summary>
+        /// In Auto-Screenshot mode, saves <paramref name="window"/> as screenshot <paramref name="number"/> of the
+        /// tutorial, in pwiz_tools\SkylineAvalonia\Documentation\Tutorials\{TutorialName}\{language}, laid out as
+        /// pwiz_tools\Skyline\Documentation is. The number is the one the tutorial gives the same step, so the image
+        /// can be compared with the WinForms one. A WinForms run saves nothing: the tutorial's own test takes those
+        /// screenshots.
+        /// </summary>
+        protected void TakeScreenshot(IUiWindow window, int number)
+        {
+            if (!IsAutoScreenshotMode || UiName == UI_WINFORMS)
+                return;
+            Assert.IsNotNull(TutorialName, @"Set TutorialName to take screenshots");
+            string folder = Path.GetFullPath(TestContext.GetProjectDirectory(Path.Combine(@"..", AVALONIA_PROJECT_FOLDER,
+                @"Documentation", @"Tutorials", TutorialName, GetFolderNameForLanguage(CultureInfo.CurrentCulture))));
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, @"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png"),
+                window.GetImage());
+        }
 
         protected IUiWindow FindWindow(string typeName)
         {

@@ -20,8 +20,11 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Ui;
@@ -67,6 +70,38 @@ internal sealed class UiWindows
     public ActionResult ClickMainMenuItem(string menuPath)
     {
         return Gesture(() => new MenuClicker(_mainWindow.MainMenu, @"the menu bar").Click(menuPath));
+    }
+
+    /// <summary>
+    /// The window or panel as PNG bytes, drawn from Skyline's own controls rather than copied from the
+    /// screen, so nothing covering it shows and no other application is captured. UI thread only.
+    /// </summary>
+    public byte[] FormPng(string formId)
+    {
+        var form = new OpenForms(_mainWindow).FindForm(formId)
+                   ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
+        var size = form.Bounds.Size;
+        // A dock tab behind another is taken out of its window, where it draws with no theme and no rows
+        if (!form.IsEffectivelyVisible || TopLevel.GetTopLevel(form) == null || size.Width < 1 || size.Height < 1)
+            throw new ArgumentException(@"The form " + formId + @" is not shown, as when it is behind another tab. Show it first.");
+        double scale = TopLevel.GetTopLevel(form)?.RenderScaling ?? 1;
+        var pixelSize = new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale));
+        using var bitmap = new RenderTargetBitmap(pixelSize, new Vector(96 * scale, 96 * scale));
+        // Subpixel text needs an opaque background, which a bitmap of one panel lacks, so it is drawn
+        // unsmoothed unless the panel asks for plain smoothing while it is drawn
+        var textRenderingMode = TextOptions.GetTextRenderingMode(form);
+        TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
+        try
+        {
+            bitmap.Render(form);
+        }
+        finally
+        {
+            TextOptions.SetTextRenderingMode(form, textRenderingMode);
+        }
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
     }
 
     /// <summary>
@@ -272,6 +307,11 @@ internal sealed class UiWindows
         public ControlInfo[] GetControls()
         {
             return _windows.OnUiThread(() => _windows.Controls(FormId).Describe());
+        }
+
+        public byte[] GetImage()
+        {
+            return _windows.OnUiThread(() => _windows.FormPng(FormId));
         }
 
         public ActionResult ClickButton(string button)
