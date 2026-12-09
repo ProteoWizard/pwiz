@@ -97,12 +97,11 @@ internal sealed class UiWindows
         {
             if (layoutSize != null)
             {
-                form.Measure(size);
-                form.Arrange(new Rect(bounds.Position, size));
-                form.UpdateLayout();
+                LayOut(form, new Rect(bounds.Position, size));
                 // A graph sizes its legend from the layout of its last rendering, which was at the size it shows
                 // at, so it is rendered once at the new size before the rendering kept
                 bitmap.Render(form);
+                LayOut(form, new Rect(bounds.Position, size));
             }
             bitmap.Render(form);
         }
@@ -119,6 +118,20 @@ internal sealed class UiWindows
         using var stream = new MemoryStream();
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Lays a form out at a size other than the one it shows at. The pass that follows lets the form's controls
+    /// settle, but a form whose wanted size changed has its parent lay it out again, at the size it shows at,
+    /// so it is measured and arranged once more after.
+    /// </summary>
+    private static void LayOut(Control form, Rect rect)
+    {
+        form.Measure(rect.Size);
+        form.Arrange(rect);
+        form.UpdateLayout();
+        form.Measure(rect.Size);
+        form.Arrange(rect);
     }
 
     /// <summary>

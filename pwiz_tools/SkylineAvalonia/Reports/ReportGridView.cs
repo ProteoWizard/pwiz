@@ -175,6 +175,8 @@ internal class ReportGridView : UserControl
     protected void AddToolbarItem(Control control)
     {
         DockPanel.SetDock(control, PanelDock.Right);
+        // Apart from Find, which follows it
+        control.Margin = new Thickness(control.Margin.Left, control.Margin.Top, Math.Max(control.Margin.Right, 12), control.Margin.Bottom);
         // Before the records count, the last child, which fills what is left
         _toolbar.Children.Insert(_toolbar.Children.Count - 1, control);
     }
@@ -1051,7 +1053,7 @@ internal class ReportGridView : UserControl
                     header.Tapped += (_, _) => BuildColumnMenu(column).ShowAt(header);
                     return header;
                 }),
-                Width = new GridLength(Math.Clamp(descriptor.DisplayName.Length * 7 + 24, 70, 220)),
+                Width = new GridLength(ColumnWidth(descriptor.DisplayName + sortMark, column)),
                 MinWidth = 30,
                 CanUserResize = true,
                 CellTemplate = new FuncDataTemplate<ReportRow>((row, _) =>
@@ -1118,6 +1120,29 @@ internal class ReportGridView : UserControl
             Margin = new Thickness(3, 0),
             Child = checkBox,
         };
+    }
+
+    // The most rows whose text a column is sized to, and the widest a column is made
+    private const int SIZING_ROWS = 50;
+    private const double MAX_COLUMN_WIDTH = 500;
+
+    /// <summary>
+    /// As Skyline's grid sizes its columns to what they show: wide enough for the header and the text of the
+    /// first rows, within limits, with room for the cell margins.
+    /// </summary>
+    private double ColumnWidth(string header, int column)
+    {
+        double width = TextWidth(header) + 24;
+        foreach (var row in _allRows.Take(SIZING_ROWS))
+            width = Math.Max(width, TextWidth(Text(row, column)) + 12);
+        return Math.Clamp(Math.Ceiling(width), 40, MAX_COLUMN_WIDTH);
+    }
+
+    private double TextWidth(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return 0;
+        return new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, FontSize, null).Width;
     }
 
     private object? Value(ReportRow row, int column)

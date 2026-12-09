@@ -733,7 +733,7 @@ namespace pwiz.SkylineTestPortable
             App.SelectedPath = proteinPath;
             Assert.IsTrue(protein.Molecules.Take(2).All(peptide => !peptide.Annotations.IsEmpty));
             if (IsTakingScreenshots)
-                TakeScreenshot(App.GetWindow(TARGETS_FORM), 79, TARGETS_CLIP_WIDTH, TARGETS_CLIP_HEIGHT);
+                TakeTopLeftScreenshot(App.GetWindow(TARGETS_FORM), 79, TARGETS_CLIP_WIDTH, TARGETS_CLIP_HEIGHT);
         }
 
         private void AddMissingPeaksReport()

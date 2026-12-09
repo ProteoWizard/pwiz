@@ -106,6 +106,17 @@ namespace pwiz.SkylineTestPortable
             SaveScreenshot(number, PngComposer.BottomRight(window.GetImage(), width, height));
         }
 
+        /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int)"/>, clipped to the window's top left corner, as a WinForms
+        /// screenshot of the first rows of the Targets tree.
+        /// </summary>
+        protected void TakeTopLeftScreenshot(IUiWindow window, int number, int width, int height)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, PngComposer.TopLeft(window.GetImage(), width, height));
+        }
+
         private void TakeScreenshot(IUiWindow window, int number, Size? size)
         {
             if (!IsTakingScreenshots)

@@ -60,10 +60,24 @@ namespace pwiz.SkylineTestPortable
         /// </summary>
         public static byte[] BottomRight(byte[] png, int width, int height)
         {
+            return Crop(png, width, height, true);
+        }
+
+        /// <summary>
+        /// The part of the image <paramref name="width"/> by <paramref name="height"/> pixels at its top left
+        /// corner, as a screenshot clips the first rows of a tree; the whole image where it is smaller.
+        /// </summary>
+        public static byte[] TopLeft(byte[] png, int width, int height)
+        {
+            return Crop(png, width, height, false);
+        }
+
+        private static byte[] Crop(byte[] png, int width, int height, bool bottomRight)
+        {
             var image = Decode(png);
             width = Math.Min(width, image.Width);
             height = Math.Min(height, image.Height);
-            int left = image.Width - width, top = image.Height - height;
+            int left = bottomRight ? image.Width - width : 0, top = bottomRight ? image.Height - height : 0;
             var pixels = new byte[width * height * 4];
             for (int y = 0; y < height; y++)
                 Array.Copy(image.Pixels, ((top + y) * image.Width + left) * 4, pixels, y * width * 4, width * 4);
