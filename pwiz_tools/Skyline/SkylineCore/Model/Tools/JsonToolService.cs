@@ -107,6 +107,8 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         private readonly string _pipeName;
+        private volatile string _pipeAddress;
+        private NamedPipeServerStream _firstPipe;
         private readonly Thread _serverThread;
         private readonly Dictionary<string, MethodInfo> _methods;
         private volatile bool _stopping;
@@ -239,8 +241,22 @@ namespace pwiz.Skyline.Model.Tools
 
         // ===== Server lifetime =====
 
+        /// <summary>
+        /// Creates the pipe before returning, so <see cref="WriteConnectionInfo"/> after it knows whether
+        /// there is one. If no pipe can be created, says why on the error output and serves nothing.
+        /// </summary>
         public void Start()
         {
+            try
+            {
+                _firstPipe = JsonPipeMessages.CreateFirstServerStream(_pipeName, out string pipeAddress);
+                _pipeAddress = pipeAddress;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                return;
+            }
             _serverThread.Start();
         }
 
@@ -257,20 +273,25 @@ namespace pwiz.Skyline.Model.Tools
         {
             _stopping = true;
             // Connect to unblock WaitForConnection, then close
-            try
+            if (_pipeAddress != null)
             {
-                using var client = new NamedPipeClientStream(@".", _pipeName, PipeDirection.InOut);
-                client.Connect(500);
-            }
-            catch
-            {
-                // Expected when shutting down
+                try
+                {
+                    using var client = new NamedPipeClientStream(@".", _pipeAddress, PipeDirection.InOut);
+                    client.Connect(500);
+                }
+                catch
+                {
+                    // Expected when shutting down
+                }
             }
             DeleteConnectionInfo();
         }
 
         public void WriteConnectionInfo()
         {
+            if (_pipeAddress == null)
+                return; // No pipe for a connection to use; Start said why
             string dir = JsonToolConstants.GetConnectionDirectory();
             Directory.CreateDirectory(dir);
             var info = new
@@ -725,7 +746,8 @@ namespace pwiz.Skyline.Model.Tools
             // server instance is disposed, resetting a client that connected just then: one making its next
             // call right after its last. So there the next instance is created as soon as a client connects,
             // and a client that comes while another is served waits its turn.
-            NamedPipeServerStream nextPipe = null;
+            NamedPipeServerStream nextPipe = _firstPipe;
+            _firstPipe = null;
             try
             {
                 while (!_stopping)
@@ -741,13 +763,13 @@ namespace pwiz.Skyline.Model.Tools
         {
             try
             {
-                using var pipe = nextPipe ?? JsonPipeMessages.CreateServerStream(_pipeName);
+                using var pipe = nextPipe ?? JsonPipeMessages.CreateServerStream(_pipeAddress);
                 nextPipe = null;
                 pipe.WaitForConnection();
                 if (_stopping)
                     return;
                 if (!OperatingSystem.IsWindows())
-                    nextPipe = JsonPipeMessages.CreateServerStream(_pipeName);
+                    nextPipe = JsonPipeMessages.CreateServerStream(_pipeAddress);
 
                 // Handle requests on this connection until client disconnects
                 while (pipe.IsConnected && !_stopping)

@@ -23,7 +23,11 @@ using System.IO.Pipes;
 using System.Runtime.CompilerServices;
 using System.Threading;
 #if NET5_0_OR_GREATER
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Text;
 #endif
 
 namespace SkylineTool
@@ -49,17 +53,108 @@ namespace SkylineTool
             new ConditionalWeakTable<PipeStream, MemoryStream>();
 
         /// <summary>
-        /// A server instance Skyline listens on. On Windows it is a single message-mode instance, because
-        /// tools built before the newline set message read mode, which fails on a byte-mode pipe. Elsewhere
-        /// there can be two, so the next one can be created while the current one is still open: a Unix
-        /// domain socket stops listening when its last instance is disposed.
+        /// Creates the first server instance of a pipe, and gives the address the next ones are created at.
+        /// On Windows the address is the name. Elsewhere it is the path of a Unix domain socket in the first
+        /// of the socket folders where one can be created.
         /// </summary>
-        public static NamedPipeServerStream CreateServerStream(string pipeName)
+        public static NamedPipeServerStream CreateFirstServerStream(string pipeName, out string pipeAddress)
         {
-            if (IsWindows)
-                return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
-            return new NamedPipeServerStream(pipeName, PipeDirection.InOut, 2, PipeTransmissionMode.Byte);
+#if NET5_0_OR_GREATER
+            if (!IsWindows)
+            {
+                var failures = new List<string>();
+                foreach (string folder in GetSocketFolders())
+                {
+                    string address = Path.Combine(folder, pipeName);
+                    if (Encoding.UTF8.GetByteCount(address) >= MAX_SOCKET_PATH_BYTES)
+                    {
+                        failures.Add(address + @": longer than a socket path may be");
+                        continue;
+                    }
+                    try
+                    {
+                        Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                        var stream = CreateServerStream(address);
+                        pipeAddress = address;
+                        return stream;
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add(address + @": " + ex.Message);
+                    }
+                }
+                throw new IOException(@"Skyline could not create the pipe tools connect to:" + Environment.NewLine +
+                                      string.Join(Environment.NewLine, failures));
+            }
+#endif
+            pipeAddress = pipeName;
+            return CreateServerStream(pipeName);
         }
+
+        /// <summary>
+        /// A server instance Skyline listens on, at an address from <see cref="CreateFirstServerStream"/>. On
+        /// Windows it is a single message-mode instance, because tools built before the newline set message
+        /// read mode, which fails on a byte-mode pipe. Elsewhere there can be two, so the next one can be
+        /// created while the current one is still open: a Unix domain socket stops listening when its last
+        /// instance is disposed. Only the same user's processes may connect there.
+        /// </summary>
+        public static NamedPipeServerStream CreateServerStream(string pipeAddress)
+        {
+#if NET5_0_OR_GREATER
+            if (!IsWindows)
+            {
+                return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut, 2, PipeTransmissionMode.Byte,
+                    PipeOptions.CurrentUserOnly);
+            }
+#endif
+            return new NamedPipeServerStream(pipeAddress, PipeDirection.InOut, 1, PipeTransmissionMode.Message);
+        }
+
+        /// <summary>
+        /// The address a client opens a pipe by. On Windows its name. Elsewhere the socket with that name in
+        /// the first socket folder that has one.
+        /// </summary>
+        public static string GetPipeAddress(string pipeName)
+        {
+#if NET5_0_OR_GREATER
+            if (!IsWindows && !Path.IsPathRooted(pipeName))
+            {
+                var addresses = GetSocketFolders().Select(folder => Path.Combine(folder, pipeName)).ToList();
+                return addresses.FirstOrDefault(File.Exists) ?? addresses[0];
+            }
+#endif
+            return pipeName;
+        }
+
+#if NET5_0_OR_GREATER
+        /// <summary>
+        /// Where a pipe's Unix domain socket may be, in the order tried. Not where .NET puts it by default,
+        /// $TMPDIR/CoreFxPipe_name: on macOS $TMPDIR is a long per-user folder, and the path of a socket named
+        /// as Skyline's pipe is too long. $XDG_RUNTIME_DIR, which Linux usually has, is the user's own and is
+        /// not cleaned up while they are logged in; /tmp exists on both macOS and Linux.
+        /// </summary>
+        private static IEnumerable<string> GetSocketFolders()
+        {
+            string runtimeFolder = Environment.GetEnvironmentVariable(@"XDG_RUNTIME_DIR");
+            if (!string.IsNullOrEmpty(runtimeFolder))
+                yield return Path.Combine(runtimeFolder, SOCKET_FOLDER);
+            yield return @"/tmp/" + SOCKET_FOLDER + @"-" + GetUserNameHash();
+            yield return Path.Combine(Path.GetTempPath(), SOCKET_FOLDER);
+        }
+
+        /// <summary>The user's own name in /tmp, as short whatever the user name is.</summary>
+        private static string GetUserNameHash()
+        {
+            using var sha256 = SHA256.Create();
+            byte[] hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(Environment.UserName));
+            return BitConverter.ToString(hash, 0, 4).Replace(@"-", string.Empty).ToLowerInvariant();
+        }
+
+        private const string SOCKET_FOLDER = @"skyline-mcp";
+
+        /// <summary>The bytes a socket path can have on macOS, with the null that ends it; Linux allows 108.</summary>
+        private const int MAX_SOCKET_PATH_BYTES = 104;
+#endif
 
         /// <summary>
         /// Connects a client, reading in message mode if the server's pipe is a message-mode pipe. Asynchronous is what lets a caller abandon a call
@@ -68,7 +163,12 @@ namespace SkylineTool
         /// </summary>
         public static NamedPipeClientStream Connect(string pipeName, int timeoutMillis)
         {
-            var pipe = new NamedPipeClientStream(@".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            var options = PipeOptions.Asynchronous;
+#if NET5_0_OR_GREATER
+            if (!IsWindows)
+                options |= PipeOptions.CurrentUserOnly;
+#endif
+            var pipe = new NamedPipeClientStream(@".", GetPipeAddress(pipeName), PipeDirection.InOut, options);
             try
             {
                 pipe.Connect(timeoutMillis);
