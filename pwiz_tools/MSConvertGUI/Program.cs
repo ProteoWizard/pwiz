@@ -124,8 +124,9 @@ namespace MSConvertGUI
                 if (string.IsNullOrEmpty(value))
                     return;
                 // The caller is often a writer mid-conversion; a log that cannot be shown
-                // (a closing window, say) must not abort it.
+                // (a closing window, say) must not abort it, whatever the display throws.
                 try { OnStderrCaptured(value); }
+                // ReSharper disable once EmptyGeneralCatchClause
                 catch (Exception) { }
             }
 

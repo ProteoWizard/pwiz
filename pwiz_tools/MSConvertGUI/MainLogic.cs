@@ -607,7 +607,9 @@ namespace MSConvertGUI
                         {
                             // Closing the progress window stops the write part way through;
                             // don't leave the truncated file behind under the output name.
-                            try { File.Delete(deduplicatedFilename); } catch { }
+                            try { File.Delete(deduplicatedFilename); }
+                            catch (IOException) { }
+                            catch (UnauthorizedAccessException) { }
                             throw;
                         }
                         ilr.removeListener(this);

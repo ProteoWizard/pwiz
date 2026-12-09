@@ -138,7 +138,7 @@ public class MainLogicTest
             // With parallel conversions, each line must name the job that wrote it - including from
             // a task the conversion started - so the progress window logs it only for that file.
             var job = new ProgressForm.JobInfo();
-            senders = new System.Collections.Concurrent.ConcurrentBag<object>();
+            senders.Clear();
             Program.CurrentJob.Value = job;
             try
             {

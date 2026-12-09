@@ -465,6 +465,7 @@ public class WriterIterationListenerTests
         }
         finally
         {
+            // ReSharper disable once EmptyGeneralCatchClause
             try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
