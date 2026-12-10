@@ -514,7 +514,21 @@ internal sealed class MainWindow : Window
     private void ShowFoldChangeBarGraph(GroupComparisonView grid)
     {
         string name = grid.GroupComparisonName;
-        ShowLiveReport("FoldChangeBarGraph:" + name, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+        string id = "FoldChangeBarGraph:" + name;
+        bool isNew = !_liveReports.ContainsKey(id);
+        ShowLiveReport(id, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+        // A new graph goes in a pane of its own to the right of the grid's, so both show
+        var gridDockable = _liveReports.Values.FirstOrDefault(entry => ReferenceEquals(entry.View, grid)).Dockable;
+        var graphDockable = _liveReports[id].Dockable;
+        if (isNew && gridDockable != null && ReferenceEquals(gridDockable.Owner, graphDockable.Owner))
+        {
+            _factory.NewHorizontalDocumentDock(graphDockable);
+            if (gridDockable.Owner is IDock gridDock)
+            {
+                _factory.SetActiveDockable(gridDockable);
+                _factory.SetFocusedDockable(gridDock, gridDockable);
+            }
+        }
     }
 
     /// <summary>

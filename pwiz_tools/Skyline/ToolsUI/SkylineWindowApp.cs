@@ -206,6 +206,17 @@ namespace pwiz.Skyline.ToolsUI
             throw new NotSupportedException(@"A WinForms window is captured at the size it is shown at.");
         }
 
+        public byte[] GetImageWithMenu(string control, string menuPath, int width, int height)
+        {
+            // The WinForms tutorial tests take their screenshots of open menus themselves
+            throw new NotSupportedException(@"A WinForms window is captured without its menus.");
+        }
+
+        public byte[] GetControlImage(string controlId)
+        {
+            throw new NotSupportedException(@"A WinForms window is captured whole.");
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             var form = (StandaloneForm) Resolve();

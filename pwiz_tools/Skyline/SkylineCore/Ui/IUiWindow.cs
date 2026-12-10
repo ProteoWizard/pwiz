@@ -51,6 +51,20 @@ namespace pwiz.Skyline.Ui
         byte[] GetImage(int width, int height);
 
         /// <summary>
+        /// As <see cref="GetImage(int, int)"/>, with a menu of the window open over it, as it shows when the user has
+        /// opened the drop-down menu of <paramref name="control"/> and points at the item at <paramref name="menuPath"/>:
+        /// each submenu on the way to the item is open, and the item is highlighted. The image is as large as the
+        /// window and its menus need, so it is larger than the window where a menu reaches past it. The menu is closed
+        /// again, and nothing is clicked.
+        /// </summary>
+        byte[] GetImageWithMenu(string control, string menuPath, int width, int height);
+
+        /// <summary>
+        /// One control of the window alone, as a PNG image, as a tutorial shows a button it tells the reader to click.
+        /// </summary>
+        byte[] GetControlImage(string controlId);
+
+        /// <summary>
         /// Zooms the window's graph to show retention times, or whatever its X axis shows, from <paramref name="xMin"/>
         /// to <paramref name="xMax"/>, as a user dragging across it does.
         /// </summary>

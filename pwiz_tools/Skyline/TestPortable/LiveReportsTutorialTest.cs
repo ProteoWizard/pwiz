@@ -82,6 +82,8 @@ namespace pwiz.SkylineTestPortable
         private const int DOCUMENT_WIDE_WIDTH = 434, DOCUMENT_WIDE_HEIGHT = 192, UNPIVOTED_WIDTH = 1084, SUBJECT_ID_WIDTH = 1184;
         private const int SUBJECT_PIVOT_WIDTH = 784, TALL_GRID_HEIGHT = 492, MAIN_WIDTH = 736, MAIN_HEIGHT = 546;
         private const int FOLD_CHANGE_WIDTH = 584, FOLD_CHANGE_WIDE = 984, FOLD_CHANGE_HEIGHT = 432;
+        // The height of a grid's tool bar, for a screenshot of it alone
+        private const int TOOLBAR_HEIGHT = 40;
 
         protected override void DoTest()
         {
@@ -150,6 +152,7 @@ namespace pwiz.SkylineTestPortable
         private void ShowProteinsAndReplicates()
         {
             Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            TakeMenuScreenshot(DocumentGrid, "Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Proteins, 4, GRID_WIDTH, GRID_HEIGHT);
             Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Proteins));
             Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + Resources.SkylineViewContext_GetDocumentGridRowSources_Proteins), DocumentGrid.FormId);
             TakeScreenshot(DocumentGrid, 5, GRID_WIDTH, GRID_HEIGHT);
@@ -158,6 +161,7 @@ namespace pwiz.SkylineTestPortable
             if (IsTakingScreenshots)
                 TakeScreenshot(App.GetWindow("SequenceTreeForm:Targets"), 6, TARGETS_WIDTH, TARGETS_HEIGHT);
             TakeStatusScreenshot(7);
+            TakeTopStripScreenshot(DocumentGrid, 8, GRID_WIDTH, GRID_HEIGHT, TOOLBAR_HEIGHT);
             Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates));
             TakeScreenshot(DocumentGrid, 9, GRID_WIDTH, GRID_HEIGHT);
         }
@@ -234,6 +238,12 @@ namespace pwiz.SkylineTestPortable
             Completed(ruleEditor.SetValue("Replacement", replacement));
             Completed(ruleEditor.SetValue("Target", target));
             TakeScreenshot(ruleEditor, ruleShot);
+            if (emptyRuleShot.HasValue && IsTakingScreenshots)
+            {
+                // The preview scrolled to where the file names stop matching the first rule
+                Completed(ruleEditor.SetCurrentCellAddress(null, 0, 18));
+                TakeScreenshot(ruleEditor, ruleShot + 1);
+            }
             Completed(ruleEditor.DismissWithButton("OK"));
             TakeScreenshot(ruleSetEditor, ruleSetShot);
         }
@@ -405,6 +415,7 @@ namespace pwiz.SkylineTestPortable
             Completed(viewEditor.ClickButton("Pivot Replicate Name"));
             Completed(viewEditor.DismissWithAcceptButton());
             CollectionAssert.Contains(Header(DocumentGrid), ColumnCaptions.Replicate);
+            TakeControlScreenshot(DocumentGrid, "Group/Total", 45);
         }
 
         private void PivotDocumentWide()
@@ -419,6 +430,7 @@ namespace pwiz.SkylineTestPortable
                 AggregateCaption(AggregateOperation.Mean, ColumnCaptions.NormalizedAreaStrict)), TabSeparate(Header(DocumentGrid)));
             Assert.AreEqual(1, Rows(DocumentGrid).Length);
             TakeScreenshot(DocumentGrid, 46, DOCUMENT_WIDE_WIDTH, DOCUMENT_WIDE_HEIGHT);
+            TakeMenuScreenshot(DocumentGrid, "Group/Total", "Transforms", 47, DOCUMENT_WIDE_WIDTH, DOCUMENT_WIDE_HEIGHT);
 
             Completed(DocumentGrid.ClickMenuItem("Group/Total", "Transforms > No Transforms"));
             CollectionAssert.Contains(Header(DocumentGrid), ColumnCaptions.NormalizedAreaRaw);
@@ -522,6 +534,7 @@ namespace pwiz.SkylineTestPortable
             Completed(groupComparisonGrid.ClickMenuItem(ColumnCaptions.FoldChangeResult, "Sort Ascending"));
             Completed(groupComparisonGrid.SetCurrentCellAddress(null, 1, 0));
             AssertPeptideSelected("WWGQEITELAQGPGR");
+            TakeScreenshot(new[] { "FoldChangeGrid", "FoldChangeBarGraph" }, FindWindow, 61, FOLD_CHANGE_WIDE, FOLD_CHANGE_HEIGHT);
             TakePeakAreasScreenshot(62, "View > Live Reports > Group Comparisons > " + GROUP_COMPARISON_NAME);
 
             int rowCount = Rows(groupComparisonGrid).Length;
@@ -532,6 +545,7 @@ namespace pwiz.SkylineTestPortable
             Completed(quickFilter.DismissWithAcceptButton());
             int filteredCount = Rows(groupComparisonGrid).Length;
             Assert.IsTrue(0 < filteredCount && filteredCount < rowCount, @"{0} rows of {1} have p < 0.05", filteredCount, rowCount);
+            TakeScreenshot(new[] { "FoldChangeGrid", "FoldChangeBarGraph" }, FindWindow, 64, FOLD_CHANGE_WIDE, FOLD_CHANGE_HEIGHT);
             Completed(FindWindow("FoldChangeBarGraph").DismissWithCancelButton());
             Assert.IsFalse(App.OpenWindows.Any(window => window.FormId.StartsWith("FoldChangeBarGraph:")));
 
@@ -544,6 +558,7 @@ namespace pwiz.SkylineTestPortable
                 TextUtil.SpaceSeparate(Header(groupComparisonGrid)));
                 TakeScreenshot(groupComparisonGrid, 65, FOLD_CHANGE_WIDE, FOLD_CHANGE_HEIGHT);
 
+            TakeMenuScreenshot(groupComparisonGrid, "Cluster", "Show Heat Map", 66, FOLD_CHANGE_WIDTH, FOLD_CHANGE_HEIGHT);
             Completed(groupComparisonGrid.ClickMenuItem("Cluster", "Show Heat Map"));
             var heatMap = FindWindow("HeatMapGraph");
             WaitForCondition(() => App.GetWindow(heatMap.FormId).GetFormInfo().HasGraph, message: @"Expecting a heat map");

@@ -96,6 +96,30 @@ namespace pwiz.SkylineTestPortable
         }
 
         /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int, int, int)"/>, with the drop-down menu of
+        /// <paramref name="control"/> open over the window and the item at <paramref name="menuPath"/> under the
+        /// mouse, as a tutorial shows a menu it tells the reader to open. A width of 0 leaves the window the size it
+        /// shows at.
+        /// </summary>
+        protected void TakeMenuScreenshot(IUiWindow window, string control, string menuPath, int number, int width = 0, int height = 0)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, window.GetImageWithMenu(control, menuPath, width, height));
+        }
+
+        /// <summary>
+        /// In Auto-Screenshot mode, saves one control of <paramref name="window"/> as screenshot
+        /// <paramref name="number"/>, as a tutorial shows a button in the middle of its text.
+        /// </summary>
+        protected void TakeControlScreenshot(IUiWindow window, string controlId, int number)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, window.GetControlImage(controlId));
+        }
+
+        /// <summary>
         /// As <see cref="TakeScreenshot(IUiWindow, int)"/>, clipped to the window's bottom right corner,
         /// <paramref name="width"/> by <paramref name="height"/> pixels, as a WinForms screenshot of the status bar's counts.
         /// </summary>
@@ -115,6 +139,17 @@ namespace pwiz.SkylineTestPortable
             if (!IsTakingScreenshots)
                 return;
             SaveScreenshot(number, PngComposer.TopLeft(window.GetImage(), width, height));
+        }
+
+        /// <summary>
+        /// As <see cref="TakeScreenshot(IUiWindow, int, int, int)"/>, clipped to the first <paramref name="stripHeight"/>
+        /// pixels from the top, as a WinForms screenshot of a grid's tool bar alone.
+        /// </summary>
+        protected void TakeTopStripScreenshot(IUiWindow window, int number, int width, int height, int stripHeight)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, PngComposer.TopLeft(window.GetImage(width, height), width, stripHeight));
         }
 
         private void TakeScreenshot(IUiWindow window, int number, Size? size)

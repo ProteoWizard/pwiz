@@ -36,16 +36,25 @@ internal sealed class TextGrid : UserControl
 
     public TextGrid()
     {
+        var scrollViewer = new ScrollViewer
+        {
+            Content = _cells,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        };
+        // The headers stay at the top while the rows scroll under them
+        scrollViewer.ScrollChanged += (_, _) => PlaceHeaders(scrollViewer.Offset.Y);
         Content = new Border
         {
             BorderBrush = Brushes.LightGray,
             BorderThickness = new Thickness(1),
-            Child = new ScrollViewer
-            {
-                Content = _cells,
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            },
+            Child = scrollViewer,
         };
+    }
+
+    private void PlaceHeaders(double offsetY)
+    {
+        foreach (var header in _cells.Children.Where(child => Grid.GetRow(child) == 0))
+            header.RenderTransform = new TranslateTransform(0, offsetY);
     }
 
     /// <summary>A cell was clicked, as its column and row (counting from the first row under the headers).</summary>
@@ -71,6 +80,8 @@ internal sealed class TextGrid : UserControl
                 BorderBrush = Brushes.LightGray,
                 BorderThickness = new Thickness(0, 0, 1, 1),
                 Child = new TextBlock { Text = _headers[column], Margin = new Thickness(4, 2), FontWeight = FontWeight.SemiBold },
+                // Over the rows that scroll under it
+                ZIndex = 1,
             };
             Grid.SetColumn(header, column);
             _cells.Children.Add(header);
@@ -95,6 +106,19 @@ internal sealed class TextGrid : UserControl
                 _cells.Children.Add(cell);
             }
         }
+    }
+
+    /// <summary>Scrolls so that a row, counted from the first one under the headers, is the first one shown.</summary>
+    public void ScrollToRow(int row)
+    {
+        if (row < 0 || row >= _rows.Count)
+            throw new ArgumentOutOfRangeException(nameof(row), @"The grid shows " + _rows.Count + @" rows, numbered from 0.");
+        var scrollViewer = (ScrollViewer)((Border)Content!).Child!;
+        UpdateLayout();
+        var cell = _cells.Children.First(child => Grid.GetRow(child) == row + 1);
+        var header = _cells.Children.First(child => Grid.GetRow(child) == 0);
+        scrollViewer.Offset = new Vector(scrollViewer.Offset.X, Math.Max(0, cell.Bounds.Y - header.Bounds.Height));
+        PlaceHeaders(scrollViewer.Offset.Y);
     }
 
     /// <summary>The column headers and the rows, as tab-separated columns and newline-separated rows.</summary>

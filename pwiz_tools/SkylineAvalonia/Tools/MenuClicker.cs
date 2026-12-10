@@ -101,6 +101,19 @@ internal sealed class MenuClicker
         return item;
     }
 
+    /// <summary>
+    /// The item among <paramref name="items"/> a user would mean by <paramref name="text"/>, matched as a
+    /// segment of a menu path is. Throws an <see cref="ArgumentException"/> naming the items when none matches.
+    /// </summary>
+    public static MenuItem FindItem(IEnumerable<MenuItem> items, string text)
+    {
+        var level = items.ToList();
+        string wanted = Normalize(text.Trim());
+        return level.FirstOrDefault(candidate => string.Equals(Text(candidate), wanted, StringComparison.CurrentCultureIgnoreCase))
+               ?? throw new ArgumentException(@"No menu item " + wanted + @". The items are: " +
+                                              string.Join(@", ", level.Select(Text).Where(itemText => itemText.Length > 0)) + @".");
+    }
+
     /// <summary>What the user reads: the header without its access key marker or a trailing ellipsis.</summary>
     private static string Text(MenuItem item)
     {

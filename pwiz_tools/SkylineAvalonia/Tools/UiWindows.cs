@@ -26,6 +26,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util.Extensions;
@@ -47,6 +48,9 @@ internal sealed class UiWindows
     // How long a grid verb waits for a report to run, and how often it looks
     private const int REPORT_TIMEOUT_MILLIS = 30000;
     private const int REPORT_POLL_MILLIS = 100;
+    // How long an opened menu may take to show its items, and the least width of one that does
+    private const int MENU_TIMEOUT_MILLIS = 5000;
+    private const double MIN_MENU_WIDTH = 20;
     public const string MESSAGE_SKYLINE_CLOSED = @"Skyline closed.";
 
     private readonly MainWindow _mainWindow;
@@ -118,6 +122,88 @@ internal sealed class UiWindows
         using var stream = new MemoryStream();
         bitmap.Save(stream, PngBitmapEncoderOptions.Default);
         return stream.ToArray();
+    }
+
+    /// <summary>One control of a form as a PNG image, at the size it shows at. UI thread only.</summary>
+    public byte[] ControlPng(string formId, string controlId)
+    {
+        var control = Controls(formId).Find(controlId, _ => true, @"control");
+        var size = control.Bounds.Size;
+        if (!control.IsEffectivelyVisible || size.Width < 1 || size.Height < 1)
+            throw new ArgumentException(@"The control " + controlId + @" of the form " + formId + @" is not shown.");
+        double scale = TopLevel.GetTopLevel(control)?.RenderScaling ?? 1;
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale)),
+            new Vector(96 * scale, 96 * scale));
+        var textRenderingMode = TextOptions.GetTextRenderingMode(control);
+        TextOptions.SetTextRenderingMode(control, TextRenderingMode.Antialias);
+        try
+        {
+            bitmap.Render(control);
+        }
+        finally
+        {
+            TextOptions.SetTextRenderingMode(control, textRenderingMode);
+        }
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
+    /// <summary>
+    /// As <see cref="FormPng"/>, with what the form's open menus show drawn over the form where each shows, in
+    /// the order given. The image is as large as the form and the menus together need. UI thread only.
+    /// </summary>
+    public byte[] FormPngWithPopups(string formId, IReadOnlyList<Control> popupContents, Size? layoutSize = null)
+    {
+        var form = new OpenForms(_mainWindow).FindForm(formId)
+                   ?? throw new ArgumentException(@"No open form has the id " + formId + @". Call get_open_forms for the ids of the open forms.");
+        double scale = TopLevel.GetTopLevel(form)?.RenderScaling ?? 1;
+        var formOrigin = form.PointToScreen(new Point(0, 0));
+        // Each menu's place over the form, in the pixels of the image
+        var popups = new List<(RenderTargetBitmap Image, PixelRect Rect)>();
+        using var formImage = new Bitmap(new MemoryStream(FormPng(formId, layoutSize)));
+        var union = new PixelRect(0, 0, formImage.PixelSize.Width, formImage.PixelSize.Height);
+        try
+        {
+            foreach (var content in popupContents)
+            {
+                var size = content.Bounds.Size;
+                if (!content.IsEffectivelyVisible || size.Width < 1 || size.Height < 1)
+                    throw new InvalidOperationException(@"A menu of the form " + formId + @" did not open.");
+                double popupScale = TopLevel.GetTopLevel(content)?.RenderScaling ?? scale;
+                var pixelSize = new PixelSize((int)Math.Ceiling(size.Width * popupScale), (int)Math.Ceiling(size.Height * popupScale));
+                var image = new RenderTargetBitmap(pixelSize, new Vector(96 * popupScale, 96 * popupScale));
+                var textRenderingMode = TextOptions.GetTextRenderingMode(content);
+                TextOptions.SetTextRenderingMode(content, TextRenderingMode.Antialias);
+                try
+                {
+                    image.Render(content);
+                }
+                finally
+                {
+                    TextOptions.SetTextRenderingMode(content, textRenderingMode);
+                }
+                var origin = content.PointToScreen(new Point(0, 0));
+                var rect = new PixelRect(origin.X - formOrigin.X, origin.Y - formOrigin.Y, pixelSize.Width, pixelSize.Height);
+                popups.Add((image, rect));
+                union = union.Union(rect);
+            }
+            using var bitmap = new RenderTargetBitmap(union.Size, new Vector(96, 96));
+            using (var context = bitmap.CreateDrawingContext())
+            {
+                context.DrawImage(formImage, new Rect(-union.X, -union.Y, formImage.PixelSize.Width, formImage.PixelSize.Height));
+                foreach (var (image, rect) in popups)
+                    context.DrawImage(image, new Rect(rect.X - union.X, rect.Y - union.Y, rect.Width, rect.Height));
+            }
+            using var stream = new MemoryStream();
+            bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+            return stream.ToArray();
+        }
+        finally
+        {
+            foreach (var (image, _) in popups)
+                image.Dispose();
+        }
     }
 
     /// <summary>
@@ -341,12 +427,113 @@ internal sealed class UiWindows
 
         public byte[] GetImage()
         {
+            WaitForRows();
             return _windows.OnUiThread(() => _windows.FormPng(FormId));
         }
 
         public byte[] GetImage(int width, int height)
         {
+            WaitForRows();
             return _windows.OnUiThread(() => _windows.FormPng(FormId, new Size(width, height)));
+        }
+
+        public byte[] GetControlImage(string controlId)
+        {
+            return _windows.OnUiThread(() => _windows.ControlPng(FormId, controlId));
+        }
+
+        // A grid still running its report shows no rows yet, so its image waits for them
+        private void WaitForRows()
+        {
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) != null)
+                _windows.WaitForReport(FormId);
+        }
+
+        /// <summary>
+        /// The window with the drop-down menu of <paramref name="control"/> open, as a click on the control opens
+        /// it, each submenu on the way to the item at <paramref name="menuPath"/> open too, and the item
+        /// highlighted as under the mouse. A width or height of 0 leaves the window the size it shows at.
+        /// </summary>
+        public byte[] GetImageWithMenu(string control, string menuPath, int width, int height)
+        {
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) != null)
+                _windows.WaitForReport(FormId);
+            MenuFlyout? flyout = null;
+            var opened = new List<MenuItem>();
+            var contents = new List<Control>();
+            try
+            {
+                _windows.Gesture(() =>
+                {
+                    var dropDown = _windows.Controls(FormId).Find(control, FormControls.HasMenu, @"drop-down menu");
+                    flyout = (MenuFlyout)(dropDown is Button button ? button.Flyout : ((SplitButton)dropDown).Flyout)!;
+                    flyout.ShowAt(dropDown);
+                });
+                var flyoutItems = _windows.OnUiThread(() => flyout!.Items.OfType<MenuItem>().ToList());
+                contents.Add(WaitForMenu(() => flyout!.Popup.Child, @"The menu of " + control + @" did not open."));
+                IEnumerable<MenuItem> items = flyoutItems;
+                var segments = menuPath.Split('>');
+                for (int i = 0; i < segments.Length; i++)
+                {
+                    var level = items;
+                    string segment = segments[i];
+                    MenuItem? item = null;
+                    bool hasSubMenu = false;
+                    _windows.Gesture(() =>
+                    {
+                        item = MenuClicker.FindItem(level, segment);
+                        item.IsSelected = true;
+                        // The mouse over an item with a submenu opens it, the last item of the path too
+                        hasSubMenu = item.HasSubMenu;
+                        if (hasSubMenu)
+                            item.Open();
+                        opened.Add(item);
+                    });
+                    if (!hasSubMenu)
+                    {
+                        if (i < segments.Length - 1)
+                            throw new ArgumentException(@"The menu item " + segment.Trim() + @" has no submenu.");
+                        break;
+                    }
+                    // The submenu shows in a popup of the item's own, found from an item it shows: a top level of
+                    // its own, or, where the platform has none, a layer over the window
+                    contents.Add(WaitForMenu(() => item!.Items.OfType<MenuItem>().FirstOrDefault() is { } subItem
+                        ? subItem.GetVisualAncestors().OfType<Avalonia.Controls.Primitives.OverlayPopupHost>().FirstOrDefault()
+                          ?? TopLevel.GetTopLevel(subItem) as Avalonia.Controls.Primitives.PopupRoot as Control
+                        : null, @"The submenu of " + segment.Trim() + @" did not open."));
+                    items = _windows.OnUiThread(() => item!.Items.OfType<MenuItem>().ToList());
+                }
+                Size? size = width > 0 && height > 0 ? new Size(width, height) : null;
+                return _windows.OnUiThread(() => _windows.FormPngWithPopups(FormId, contents, size));
+            }
+            finally
+            {
+                _windows.Gesture(() =>
+                {
+                    for (int i = opened.Count - 1; i >= 0; i--)
+                    {
+                        opened[i].IsSelected = false;
+                        opened[i].Close();
+                    }
+                    flyout?.Hide();
+                });
+            }
+        }
+
+        // A menu once it shows its items: it opens, and lays its items out, in passes after the one that asked for it
+        private Control WaitForMenu(Func<Control?> find, string failure)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (true)
+            {
+                _windows.WaitForUiIdle();
+                var menu = _windows.OnUiThread(() => find() is { IsEffectivelyVisible: true, Bounds.Width: > MIN_MENU_WIDTH } shown ? shown : null);
+                if (menu != null)
+                    return menu;
+                if (stopwatch.ElapsedMilliseconds > MENU_TIMEOUT_MILLIS)
+                    throw new InvalidOperationException(failure);
+                Thread.Sleep(REPORT_POLL_MILLIS);
+            }
         }
 
         public ActionResult ZoomGraphX(double xMin, double xMax)
@@ -474,6 +661,12 @@ internal sealed class UiWindows
                 _windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
             {
                 return _windows.Gesture(() => editableGrid.SetCurrentCell(column, row));
+            }
+            // A read-only preview has no current cell: the row is scrolled to, as a user scrolls to read it
+            if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
+                _windows.OnUiThread(() => _windows.FindTextGrid(FormId)) is { } textGrid)
+            {
+                return _windows.Gesture(() => textGrid.ScrollToRow(row));
             }
             var grid = _windows.WaitForReport(FormId);
             return _windows.Gesture(() => grid.SetCurrentCell(gridId, column, row));

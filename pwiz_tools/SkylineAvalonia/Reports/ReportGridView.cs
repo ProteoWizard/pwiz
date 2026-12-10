@@ -21,6 +21,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -74,7 +75,8 @@ internal class ReportGridView : UserControl
     private readonly SplitButton _clusterButton = new() { Content = "▦", Margin = new Thickness(0, 0, 8, 0) };
     // As the NavBar's Delete button, shown when the rows are of targets
     private readonly Button _deleteButton = new() { Content = "Delete", IsVisible = false, Margin = new Thickness(0, 0, 8, 0) };
-    private readonly TextBox _find = new() { Width = 200 };
+    private const double MIN_FIND_WIDTH = 60, MAX_FIND_WIDTH = 200;
+    private readonly TextBox _find = new() { Width = MAX_FIND_WIDTH, MinWidth = MIN_FIND_WIDTH };
     private readonly TextBlock _records = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), Foreground = Brushes.DimGray };
     private readonly TextBlock _note = new() { Margin = new Thickness(6, 0, 6, 4), Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _message = new()
@@ -86,7 +88,8 @@ internal class ReportGridView : UserControl
     private readonly TableView _table;
     private readonly AvaloniaList<ReportRow> _shown = new();
     private readonly DsvWriter _formatter = new(CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, '\t');
-    private readonly DockPanel _toolbar = new() { Margin = new Thickness(4) };
+    private readonly Grid _toolbar = new() { Margin = new Thickness(4) };
+    private readonly StackPanel _toolbarItems = new() { Orientation = Orientation.Horizontal };
     private IReadOnlyList<ReportChoice> _reports = Array.Empty<ReportChoice>();
     private ReportChoice? _current;
     private TransformStack _transformStack = TransformStack.EMPTY;
@@ -103,15 +106,17 @@ internal class ReportGridView : UserControl
 
     public ReportGridView()
     {
-        _reportsButton.Flyout = new MenuFlyout();
+        _reportsButton.Flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         ((MenuFlyout)_reportsButton.Flyout).Opening += (_, _) => FillReportsMenu();
+        ((MenuFlyout)_reportsButton.Flyout).Opened += (_, _) => ShowFilledItems((MenuFlyout)_reportsButton.Flyout);
         ToolTip.SetTip(_groupButton, "Group/Total");
-        _groupButton.Flyout = new MenuFlyout();
+        _groupButton.Flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         ((MenuFlyout)_groupButton.Flyout).Opening += (_, _) => FillGroupTotalMenu();
+        ((MenuFlyout)_groupButton.Flyout).Opened += (_, _) => ShowFilledItems((MenuFlyout)_groupButton.Flyout);
         _groupButton.Click += (_, _) => ShowPivotEditor(false);
         // As DataboundGridControl adds to its NavBar's ClusterSplitButton
         ToolTip.SetTip(_clusterButton, "Cluster");
-        var clusterMenu = new MenuFlyout();
+        var clusterMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         var showHeatMap = new MenuItem { Header = "Show Heat Map" };
         showHeatMap.Click += (_, _) => ShowHeatMap();
         clusterMenu.Items.Add(showHeatMap);
@@ -119,6 +124,7 @@ internal class ReportGridView : UserControl
         _clusterButton.Click += (_, _) => _clusterButton.Flyout.ShowAt(_clusterButton);
         _table =new TableView { ItemsSource = _shown, SelectionMode = SelectionMode.Multiple, CanUserResizeColumns = true, Name = MAIN_GRID_NAME };
         _table.SelectionChanged += (_, _) => SelectedRowChanged?.Invoke(this, EventArgs.Empty);
+        _table.SelectionChanged += (_, _) => ShowRecordPosition();
         _deleteButton.Click += (_, _) => DeleteSelectedRows();
         // As BoundDataGridView, whose Delete key deletes the selected rows' targets
         _table.KeyDown += (_, e) =>
@@ -136,25 +142,35 @@ internal class ReportGridView : UserControl
         };
         _replicateGrid.CellTapped += (column, row) => ClickReplicateCell(column, row);
 
-        var toolbar = _toolbar;
-        DockPanel.SetDock(_reportsButton, PanelDock.Left);
-        DockPanel.SetDock(_reportName, PanelDock.Left);
-        DockPanel.SetDock(_groupButton, PanelDock.Left);
-        DockPanel.SetDock(_clusterButton, PanelDock.Left);
-        DockPanel.SetDock(_deleteButton, PanelDock.Left);
+        // The buttons and the record count keep their widths, and the Find box at the right end takes what is
+        // left, down to its least width
+        var left = new StackPanel { Orientation = Orientation.Horizontal };
+        left.Children.Add(_reportsButton);
+        left.Children.Add(_reportName);
+        left.Children.Add(_groupButton);
+        left.Children.Add(_clusterButton);
+        left.Children.Add(_deleteButton);
         // The label first, so it names the box
-        var find = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        find.Children.Add(new TextBlock { Text = "Find:", VerticalAlignment = VerticalAlignment.Center });
+        var findLabel = new TextBlock { Text = "Find:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
+        var find = new StackPanel { Orientation = Orientation.Horizontal };
+        find.Children.Add(findLabel);
         find.Children.Add(_find);
-        DockPanel.SetDock(find, PanelDock.Right);
-        toolbar.Children.Add(_reportsButton);
-        toolbar.Children.Add(_reportName);
-        toolbar.Children.Add(_groupButton);
-        toolbar.Children.Add(_clusterButton);
-        toolbar.Children.Add(_deleteButton);
-        toolbar.Children.Add(find);
-        DockPanel.SetDock(_records, PanelDock.Left);
+        var toolbar = _toolbar;
+        toolbar.ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto,Auto");
+        Grid.SetColumn(_records, 1);
+        Grid.SetColumn(_toolbarItems, 3);
+        Grid.SetColumn(find, 4);
+        toolbar.Children.Add(left);
         toolbar.Children.Add(_records);
+        toolbar.Children.Add(_toolbarItems);
+        toolbar.Children.Add(find);
+        toolbar.LayoutUpdated += (_, _) =>
+        {
+            double others = left.DesiredSize.Width + _records.DesiredSize.Width + _toolbarItems.DesiredSize.Width + findLabel.DesiredSize.Width;
+            double width = Math.Clamp(Math.Floor(toolbar.Bounds.Width - others), MIN_FIND_WIDTH, MAX_FIND_WIDTH);
+            if (toolbar.Bounds.Width > 0 && Math.Abs(width - _find.Width) >= 1)
+                _find.Width = width;
+        };
 
         var panel = new DockPanel();
         DockPanel.SetDock(toolbar, PanelDock.Top);
@@ -174,11 +190,10 @@ internal class ReportGridView : UserControl
     /// </summary>
     protected void AddToolbarItem(Control control)
     {
-        DockPanel.SetDock(control, PanelDock.Right);
         // Apart from Find, which follows it
         control.Margin = new Thickness(control.Margin.Left, control.Margin.Top, Math.Max(control.Margin.Right, 12), control.Margin.Bottom);
-        // Before the records count, the last child, which fills what is left
-        _toolbar.Children.Insert(_toolbar.Children.Count - 1, control);
+        // Each new one to the left of the ones before it
+        _toolbarItems.Children.Insert(0, control);
     }
 
     /// <summary>The row selected in the grid, as the report's row object (a Peptide, an AuditLogRow...).</summary>
@@ -345,6 +360,19 @@ internal class ReportGridView : UserControl
             var manage = new MenuItem { Header = "Manage Reports..." };
             manage.Click += (_, _) => ManageReports();
             menu.Items.Add(manage);
+        }
+    }
+
+    /// <summary>
+    /// Makes an open flyout's menu show the items its Opening handler gave it. The menu is made before that
+    /// handler runs and does not show the items it then adds, so it is given the flyout's items again.
+    /// </summary>
+    private static void ShowFilledItems(MenuFlyout flyout)
+    {
+        if (flyout.Popup.Child is ItemsControl menu && menu.ItemCount != flyout.Items.Count)
+        {
+            menu.ItemsSource = null;
+            menu.ItemsSource = flyout.Items;
         }
     }
 
@@ -949,17 +977,37 @@ internal class ReportGridView : UserControl
         ShowRows();
         if (CurrentCell.Row >= _shown.Count || CurrentCell.Column >= _shownColumns.Count)
             CurrentCell = (0, 0);
-        _records.Text = string.Format(CultureInfo.CurrentCulture, "Records: {0:N0}", _shown.Count);
-        if (results.RowTransform is RowFilter && results.Parent != null &&
-            results.Parent.PivotedRows.RowCount != results.PivotedRows.RowCount)
-        {
-            _records.Text += string.Format(CultureInfo.CurrentCulture, " (Filtered from {0:N0})", results.Parent.PivotedRows.RowCount);
-        }
+        _filteredFrom = results.RowTransform is RowFilter && results.Parent != null &&
+                        results.Parent.PivotedRows.RowCount != results.PivotedRows.RowCount
+            ? results.Parent.PivotedRows.RowCount
+            : null;
+        ShowRecordPosition();
         RowsShown?.Invoke();
     }
 
     private List<ReportRow> _allRows = new();
+    // The number of rows the report had before the grid's own filter left some out, or null when it left none out
+    private long? _filteredFrom;
 
+    /// <summary>
+    /// Shows which row is the current one and how many there are, as the record navigator of Skyline's grid:
+    /// the selected row, or the row of the current cell when none is selected.
+    /// </summary>
+    private void ShowRecordPosition()
+    {
+        if (IsRunning)
+            return;
+        if (_current == null)
+        {
+            _records.Text = string.Empty;
+            return;
+        }
+        int row = _table.SelectedIndex >= 0 ? _table.SelectedIndex : CurrentCell.Row;
+        string text = string.Format(CultureInfo.CurrentCulture, "Record {0:N0} of {1:N0}", _shown.Count == 0 ? 0 : Math.Min(row, _shown.Count - 1) + 1, _shown.Count);
+        if (_filteredFrom.HasValue)
+            text += string.Format(CultureInfo.CurrentCulture, " (Filtered from {0:N0})", _filteredFrom.Value);
+        _records.Text = text;
+    }
     /// <summary>Shows the rows again, as after their columns' formats changed.</summary>
     private void ShowRows()
     {

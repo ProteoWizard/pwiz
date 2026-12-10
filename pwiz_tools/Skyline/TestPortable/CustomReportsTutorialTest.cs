@@ -268,6 +268,7 @@ namespace pwiz.SkylineTestPortable
             CollectionAssert.Contains(manageReports.GetOptions("ListBox"), SUMMARY_STATISTICS);
             TakeScreenshot(manageReports, 15);
             Completed(manageReports.DismissWithAcceptButton());
+            TakeMenuScreenshot(DocumentGrid, "Reports", SUMMARY_STATISTICS, 16, GRID_WIDTH, GRID_HEIGHT);
             Completed(DocumentGrid.ClickMenuItem("Reports", SUMMARY_STATISTICS));
             Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + SUMMARY_STATISTICS), DocumentGrid.FormId);
             TakeScreenshot(DocumentGrid, 17, GRID_WIDTH, GRID_HEIGHT);
