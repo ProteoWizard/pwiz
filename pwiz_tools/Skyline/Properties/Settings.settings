@@ -920,6 +920,9 @@
     <Setting Name="KoinaCallTimeoutSeconds" Type="System.Int32" Scope="Application">
       <Value Profile="(Default)">120</Value>
     </Setting>
+    <Setting Name="KoinaBatchCallTimeoutSeconds" Type="System.Int32" Scope="Application">
+      <Value Profile="(Default)">600</Value>
+    </Setting>
     <Setting Name="FeatureFindingMinIntensityPPM" Type="System.Double" Scope="User">
       <Value Profile="(Default)">100</Value>
     </Setting>

@@ -20,6 +20,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -30,6 +31,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Koina.Communication;
 using pwiz.Skyline.Model.Koina.Config;
+using pwiz.Skyline.Model.Koina.Models;
 using pwiz.SkylineTestUtil;
 
 namespace pwiz.SkylineTestConnected
@@ -37,7 +39,8 @@ namespace pwiz.SkylineTestConnected
     [TestClass]
     public class KoinaConfigTest : AbstractUnitTestEx
     {
-        private const int RETRY_COUNT = 3;
+        // With a 30 second ping deadline, enough attempts to ride out a Koina hang of a few minutes
+        private const int RETRY_COUNT = 10;
 
         /// <summary>
         /// Tests that a connection can successfully be made to the server specified in KoinaConfig.GetKoinaConfig().
@@ -61,7 +64,8 @@ namespace pwiz.SkylineTestConnected
             {
                 try
                 {
-                    PingKoina(client, KOINA_PING_TIMEOUT);
+                    KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
+                    KoinaRetentionTimeModel.GetInstance(KoinaRetentionTimeModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
                     return true;
                 }
                 catch (Exception ex)
@@ -97,7 +101,7 @@ namespace pwiz.SkylineTestConnected
                 };
                 var stopwatch = Stopwatch.StartNew();
                 silentServer.CallWithClient(client =>
-                    AssertEx.ThrowsException<KoinaException>(() => PingKoina(client, TimeSpan.FromSeconds(2)), ex =>
+                    AssertEx.ThrowsException<KoinaException>(() => KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, TimeSpan.FromSeconds(2)), ex =>
                     {
                         Assert.IsInstanceOfType(ex.InnerException, typeof(RpcException));
                         Assert.AreEqual(StatusCode.DeadlineExceeded, ((RpcException)ex.InnerException).StatusCode);

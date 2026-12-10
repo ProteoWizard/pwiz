@@ -68,6 +68,11 @@ namespace pwiz.Skyline.Model.Koina
                 progress.UpdateProgress(progressStatus = progressStatus.Complete());
                 return result;
             }
+            catch (OperationCanceledException)
+            {
+                progress.UpdateProgress(progressStatus.Cancel());
+                return false;
+            }
             catch (Exception exception)
             {
                 progress.UpdateProgress(progressStatus.ChangeErrorException(exception));

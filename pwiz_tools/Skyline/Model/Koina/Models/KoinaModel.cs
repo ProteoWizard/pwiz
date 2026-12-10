@@ -75,6 +75,13 @@ namespace pwiz.Skyline.Model.Koina.Models
         public static TimeSpan DefaultCallTimeout => TimeSpan.FromSeconds(Settings.Default.KoinaCallTimeoutSeconds);
 
         /// <summary>
+        /// How long one batch of predictions waits, once a ping has shown that Koina answers.
+        /// Longer than <see cref="DefaultCallTimeout"/>, because a large batch can take minutes on a busy
+        /// server. Zero or less means no deadline.
+        /// </summary>
+        public static TimeSpan BatchCallTimeout => TimeSpan.FromSeconds(Settings.Default.KoinaBatchCallTimeoutSeconds);
+
+        /// <summary>
         /// A signature that is required by TensorFlow, currently v1
         /// </summary>
         public abstract string Signature { get; }
@@ -126,6 +133,11 @@ namespace pwiz.Skyline.Model.Koina.Models
         /// <param name="exception">Exception that occured during the creating Process</param>
         /// <returns>The input at the Koina level</returns>
         public abstract TKoinaInputRow CreateKoinaInputRow(SrmSettings settings, TSkylineInputRow skylineInput, out KoinaException exception);
+
+        /// <summary>
+        /// A one-peptide input this model can predict, for checking that Koina answers.
+        /// </summary>
+        protected abstract TSkylineInputRow CreatePingInputRow();
 
         /// <summary>
         /// Constructs the final input (tensors) that is sent to Koina, given
@@ -199,8 +211,11 @@ namespace pwiz.Skyline.Model.Koina.Models
                 }
             }
 
+            // This request can be as large as a batch, so it gets the batch deadline. As in PredictBatches,
+            // a ping on the short deadline first checks that this model answers at all.
+            Ping(predictionClient, token);
             var koinaIn = CreateKoinaInput(koinaInputs);
-            var prediction = Predict(predictionClient, koinaIn, token);
+            var prediction = Predict(predictionClient, koinaIn, token, BatchCallTimeout);
             return CreateSkylineOutput(settings, validSkylineInputs, prediction);
         }
 
@@ -235,12 +250,7 @@ namespace pwiz.Skyline.Model.Koina.Models
                     return _cachedOutput;
             }
 
-            var koinaInputRow = CreateKoinaInputRow(settings, input, out var exception);
-            if (koinaInputRow == null)
-                throw exception;
-
-            var koinaIn = CreateKoinaInput(new[] { koinaInputRow });
-            var prediction = Predict(predictionClient, koinaIn, token, timeout);
+            var prediction = PredictSingleUncached(predictionClient, settings, input, token, timeout);
             var output = CreateSkylineOutput(settings, new[] { input }, prediction);
 
             lock (_cacheLock)
@@ -252,6 +262,31 @@ namespace pwiz.Skyline.Model.Koina.Models
             }
 
             return output;
+        }
+
+        /// <summary>
+        /// Makes a prediction for a single precursor, always asking Koina, without the cache
+        /// that <see cref="PredictSingle"/> keeps.
+        /// </summary>
+        public TKoinaOut PredictSingleUncached(GRPCInferenceService.GRPCInferenceServiceClient predictionClient,
+            SrmSettings settings, TSkylineInputRow input, CancellationToken token, TimeSpan? timeout = null)
+        {
+            var koinaInputRow = CreateKoinaInputRow(settings, input, out var exception);
+            if (koinaInputRow == null)
+                throw exception;
+
+            return Predict(predictionClient, CreateKoinaInput(new[] { koinaInputRow }), token, timeout);
+        }
+
+        /// <summary>
+        /// Asks this model for a one-peptide prediction, always contacting Koina, to show that it answers.
+        /// Throws <see cref="KoinaException"/> if it does not answer within <paramref name="timeout"/>,
+        /// or within <see cref="DefaultCallTimeout"/> if that is null.
+        /// </summary>
+        public TKoinaOut Ping(GRPCInferenceService.GRPCInferenceServiceClient predictionClient, CancellationToken token,
+            TimeSpan? timeout = null)
+        {
+            return PredictSingleUncached(predictionClient, SrmSettingsList.GetDefault(), CreatePingInputRow(), token, timeout);
         }
 
         /// <summary>
@@ -375,6 +410,7 @@ namespace pwiz.Skyline.Model.Koina.Models
         /// <param name="inputs">List of inputs to predict</param>
         /// <param name="token">Token for cancelling prediction</param>
         /// <returns>Predictions from Koina</returns>
+        /// <exception cref="OperationCanceledException">The user cancelled through <paramref name="progressMonitor"/></exception>
         public TKoinaOut PredictBatches(GRPCInferenceService.GRPCInferenceServiceClient predictionClient,
             IProgressMonitor progressMonitor, ref IProgressStatus progressStatus, SrmSettings settings, List<TKoinaInputRow> inputs, CancellationToken token)
         {
@@ -409,55 +445,54 @@ namespace pwiz.Skyline.Model.Koina.Models
                 }, maxThreads: KoinaConstants.MAX_THREADS);
 
             if (progressMonitor.UpdateProgress(localProgressStatus) == UpdateProgressResponse.cancel)
-                return null;
+                throw new OperationCanceledException();
 
             processed = 0;
             totalCount = inputsList.Sum(pi => pi.InputRows.Count);
 
             const int REQUESTING_INPUTS_FRACTION = 100;
-            progressStatus = progressStatus
+            localProgressStatus = progressStatus
                 .ChangeMessage(KoinaResources.KoinaModel_BatchPredict_Requesting_predictions_from_Koina)
                 .ChangePercentComplete(0);
-            if (progressMonitor.UpdateProgress(progressStatus) == UpdateProgressResponse.cancel)
-                return null;
+            if (progressMonitor.UpdateProgress(localProgressStatus) == UpdateProgressResponse.cancel)
+                throw new OperationCanceledException();
+
+            int retryCount = Settings.Default.KoinaRetryCount;
+            bool ReportRetry(KoinaException koinaException, int attempt)
+            {
+                lock (progressMonitor)
+                {
+                    string message = string.Format(
+                        KoinaResources.KoinaModel_PredictBatches_Error___0__retrying__1_____2__,
+                        koinaException.Message,
+                        attempt + 1, retryCount);
+                    // ReSharper disable AccessToModifiedClosure
+                    localProgressStatus = localProgressStatus.ChangeMessage(message);
+                    return progressMonitor.UpdateProgress(localProgressStatus) != UpdateProgressResponse.cancel;
+                    // ReSharper restore AccessToModifiedClosure
+                }
+            }
+
+            // A batch can take minutes on a busy Koina, longer than the deadline that ends a call to a
+            // stalled one. So first show with a one-peptide request on that short deadline that this
+            // model answers at all, and only then give the batches their longer deadline.
+            CallWithRetries(() => Ping(predictionClient, token), retryCount, ReportRetry, token);
+            // Clear any retry message the ping left, since the batches can run for minutes before the next update
+            localProgressStatus = localProgressStatus.ChangeMessage(KoinaResources.KoinaModel_BatchPredict_Requesting_predictions_from_Koina);
+            progressMonitor.UpdateProgress(localProgressStatus);
 
             // Make predictions batch by batch in sequence and merge the outputs
             var koinaOutput = new List<TKoinaOut>();
             for (int i = 0; i < inputsList.Count; ++i)
                 koinaOutput.Add(null);
-            int retryCount = Settings.Default.KoinaRetryCount;
             ParallelEx.For(0, inputsList.Count, batchIndex =>
             {
                 var koinaIn = inputsList[batchIndex];
 
                 if (progressMonitor.UpdateProgress(localProgressStatus) == UpdateProgressResponse.cancel)
-                    return;
-                var koinaExceptions = new List<KoinaException>();
-                for (int attempt = 0;; attempt++)
-                {
-                    try
-                    {
-                        koinaOutput[batchIndex] = Predict(predictionClient, koinaIn, token);
-                        break;
-                    }
-                    catch (KoinaException koinaException)
-                    {
-                        koinaExceptions.Add(koinaException);
-                        if (attempt >= retryCount)
-                        {
-                            throw new AggregateException(koinaExceptions);
-                        }
-                        lock (progressMonitor)
-                        {
-                            string message = string.Format(
-                                KoinaResources.KoinaModel_PredictBatches_Error___0__retrying__1_____2__,
-                                koinaException.Message,
-                                attempt + 1, retryCount);
-                            localProgressStatus = localProgressStatus.ChangeMessage(message);
-                            progressMonitor.UpdateProgress(localProgressStatus);
-                        }
-                    }
-                }
+                    throw new OperationCanceledException();
+                koinaOutput[batchIndex] = CallWithRetries(() => Predict(predictionClient, koinaIn, token, BatchCallTimeout),
+                    retryCount, ReportRetry, token);
 
                 lock(progressMonitor)
                 {
@@ -469,12 +504,41 @@ namespace pwiz.Skyline.Model.Koina.Models
                     progressMonitor.UpdateProgress(localProgressStatus);
                 }
             }, maxThreads: KoinaConstants.MAX_THREADS);
+            progressStatus = localProgressStatus.ChangeMessage(KoinaResources.KoinaModel_BatchPredict_Requesting_predictions_from_Koina);
 
             var koinaOutputAll = koinaOutput[0];
             for (int i = 1; i < koinaOutput.Count; ++i)
                 koinaOutputAll = koinaOutputAll.MergeOutputs(koinaOutput[i]);
 
             return koinaOutputAll;
+        }
+
+        /// <summary>
+        /// Makes a call to Koina, retrying up to <paramref name="retryCount"/> times when it fails with a
+        /// <see cref="KoinaException"/>, and throws all of the failures together if every attempt fails.
+        /// Stops with <see cref="OperationCanceledException"/> instead of retrying once the token is
+        /// cancelled or <paramref name="reportRetry"/> returns false, which it does when the user cancels.
+        /// </summary>
+        private static T CallWithRetries<T>(Func<T> call, int retryCount, Func<KoinaException, int, bool> reportRetry,
+            CancellationToken token)
+        {
+            var koinaExceptions = new List<KoinaException>();
+            for (int attempt = 0;; attempt++)
+            {
+                try
+                {
+                    return call();
+                }
+                catch (KoinaException koinaException)
+                {
+                    token.ThrowIfCancellationRequested();
+                    koinaExceptions.Add(koinaException);
+                    if (attempt >= retryCount)
+                        throw new AggregateException(koinaExceptions);
+                    if (!reportRetry(koinaException, attempt))
+                        throw new OperationCanceledException();
+                }
+            }
         }
     }
 

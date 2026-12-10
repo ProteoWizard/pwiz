@@ -96,6 +96,11 @@ namespace pwiz.Skyline.Model.Koina.Models
             return new PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
         }
 
+        protected override PeptidePrecursorNCE CreatePingInputRow()
+        {
+            return CreatePingInput();
+        }
+
         public const string SIGNATURE = "v1";
 
         public override string Signature => SIGNATURE;
