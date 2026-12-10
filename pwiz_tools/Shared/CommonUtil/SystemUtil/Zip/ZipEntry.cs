@@ -70,23 +70,23 @@ namespace pwiz.Common.SystemUtil.Zip
         /// data after it as <paramref name="maxDataLength"/> allows. Reading the data in the same
         /// request saves one for a small entry.
         /// </summary>
-        public ByteRange GetLocalHeaderRange(long maxDataLength)
+        public LongRange GetLocalHeaderRange(long maxDataLength)
         {
             long headerLength = LOCAL_HEADER_LENGTH + Encoding.UTF8.GetByteCount(Name) + LOCAL_EXTRA_ALLOWANCE;
-            return new ByteRange(LocalHeaderOffset, headerLength + Math.Max(0, Math.Min(maxDataLength, CompressedSize)));
+            return new LongRange(LocalHeaderOffset, headerLength + Math.Max(0, Math.Min(maxDataLength, CompressedSize)));
         }
 
         /// <summary>
         /// The range of the compressed data, from the local header that starts
         /// <paramref name="localHeader"/> (at least its first 30 bytes).
         /// </summary>
-        public ByteRange GetDataRange(ReadOnlySpan<byte> localHeader)
+        public LongRange GetDataRange(ReadOnlySpan<byte> localHeader)
         {
             if (localHeader.Length < LOCAL_HEADER_LENGTH || BinaryPrimitives.ReadUInt32LittleEndian(localHeader) != LOCAL_HEADER_SIGNATURE)
                 throw new InvalidDataException(ZipResources.ZipDirectoryReader_The_zip_file_is_damaged);
             int nameLength = BinaryPrimitives.ReadUInt16LittleEndian(localHeader.Slice(26));
             int extraLength = BinaryPrimitives.ReadUInt16LittleEndian(localHeader.Slice(28));
-            return new ByteRange(LocalHeaderOffset + LOCAL_HEADER_LENGTH + nameLength + extraLength, CompressedSize);
+            return new LongRange(LocalHeaderOffset + LOCAL_HEADER_LENGTH + nameLength + extraLength, CompressedSize);
         }
 
         /// <summary>

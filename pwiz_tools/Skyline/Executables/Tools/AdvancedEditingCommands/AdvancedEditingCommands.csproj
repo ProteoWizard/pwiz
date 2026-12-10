@@ -25,6 +25,11 @@
     <ProjectReference Include="..\..\..\SkylineTool\SkylineTool.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <!-- For TextFieldParser, which reads CSV. .NET 10 has it in its own runtime -->
+    <Reference Include="Microsoft.VisualBasic" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- CommandLineParser 2.9.1, for .NET Standard 2.0, so both builds can use it -->
     <Reference Include="CommandLine">

@@ -25,38 +25,19 @@ namespace pwiz.Common.SystemUtil.Zip
 {
     /// <summary>
     /// Reads the directory and chosen entries of a zip that is not all on hand, such as one on a
-    /// web server read with HTTP Range requests (<see cref="HttpRangeReader"/>), fetching only the
+    /// web server read with HTTP Range requests (<see cref="HttpZipReader"/>), fetching only the
     /// parts of the file it needs: usually the end of the file for the directory, and then one
     /// range per entry read.
     /// </summary>
-    public class PartialZipReader
+    public abstract class PartialZipReader
     {
-        private readonly Func<ByteRange, byte[]> _readRange;
         private ZipDirectoryReader _directory;
 
-        /// <param name="fileLength">The length of the whole zip file</param>
-        /// <param name="readRange">Returns the bytes of a range of the zip file</param>
-        public PartialZipReader(long fileLength, Func<ByteRange, byte[]> readRange)
-        {
-            FileLength = fileLength;
-            _readRange = readRange;
-        }
+        /// <summary>The length of the whole zip file.</summary>
+        public abstract long FileLength { get; }
 
-        /// <summary>
-        /// A reader over a seekable stream, such as a zip file on disk.
-        /// </summary>
-        public static PartialZipReader FromStream(Stream stream)
-        {
-            return new PartialZipReader(stream.Length, range =>
-            {
-                stream.Seek(range.Offset, SeekOrigin.Begin);
-                var bytes = new byte[range.Length];
-                stream.ReadExactly(bytes);
-                return bytes;
-            });
-        }
-
-        public long FileLength { get; }
+        /// <summary>The bytes of a range of the zip file.</summary>
+        protected abstract byte[] ReadRange(LongRange range);
 
         /// <summary>
         /// Whether the file is a zip at all. Reads the directory the first time it is asked for.
@@ -88,8 +69,8 @@ namespace pwiz.Common.SystemUtil.Zip
         {
             var headerRange = entry.GetLocalHeaderRange(entry.CompressedSize);
             // The allowance for the header's extra field can run past the end of a small zip
-            headerRange = new ByteRange(headerRange.Offset, Math.Min(headerRange.Length, FileLength - headerRange.Offset));
-            var headerBytes = _readRange(headerRange);
+            headerRange = new LongRange(headerRange.Start, Math.Min(headerRange.Length, FileLength - headerRange.Start));
+            var headerBytes = ReadRange(headerRange);
             var dataRange = entry.GetDataRange(headerBytes);
             if (dataRange.End > FileLength)
                 throw new InvalidDataException(ZipResources.ZipDirectoryReader_The_zip_file_is_damaged);
@@ -97,11 +78,11 @@ namespace pwiz.Common.SystemUtil.Zip
             if (headerRange.Contains(dataRange))
             {
                 compressedData = new byte[dataRange.Length];
-                Array.Copy(headerBytes, dataRange.Offset - headerRange.Offset, compressedData, 0, dataRange.Length);
+                Array.Copy(headerBytes, dataRange.Start - headerRange.Start, compressedData, 0, dataRange.Length);
             }
             else
             {
-                compressedData = _readRange(dataRange);
+                compressedData = ReadRange(dataRange);
             }
 
             using var decompressed = entry.OpenDecompressed(new MemoryStream(compressedData));
@@ -118,7 +99,7 @@ namespace pwiz.Common.SystemUtil.Zip
                 while (directory.NextRange.HasValue)
                 {
                     var range = directory.NextRange.Value;
-                    directory.Supply(range.Offset, _readRange(range));
+                    directory.Supply(range.Start, ReadRange(range));
                 }
                 _directory = directory;
             }

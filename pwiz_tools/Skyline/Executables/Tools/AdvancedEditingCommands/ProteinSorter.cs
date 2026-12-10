@@ -23,7 +23,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
+using Microsoft.VisualBasic.FileIO;
 using SkylineTool;
 
 namespace AdvancedEditingCommands
@@ -98,7 +98,7 @@ namespace AdvancedEditingCommands
             try
             {
                 _client.ExportReportFromDefinition(definition, csvFile, JsonToolConstants.CULTURE_INVARIANT);
-                return ParseRows(File.ReadAllLines(csvFile), !string.IsNullOrEmpty(column));
+                return ReadCsvRows(csvFile, !string.IsNullOrEmpty(column));
             }
             finally
             {
@@ -107,15 +107,27 @@ namespace AdvancedEditingCommands
             }
         }
 
-        private static List<Row> ParseRows(IEnumerable<string> csvLines, bool hasSortColumn)
+        /// <summary>
+        /// Reads the report with <see cref="TextFieldParser"/>, which handles what a line by line
+        /// split cannot: a field in double quotes may hold commas, doubled double quotes and line
+        /// breaks, which a protein note can have.
+        /// </summary>
+        private static List<Row> ReadCsvRows(string csvFile, bool hasSortColumn)
         {
             var rows = new List<Row>();
-            foreach (var fields in csvLines.Skip(1).Where(line => line.Length > 0).Select(ParseCsvLine))
+            using var parser = new TextFieldParser(csvFile);
+            parser.SetDelimiters(",");
+            // The default trims the spaces at the ends of every field
+            parser.TrimWhiteSpace = false;
+            // The column headers
+            parser.ReadFields();
+            while (!parser.EndOfData)
             {
+                var fields = parser.ReadFields();
                 var row = new Row { Locator = fields[0] };
                 if (hasSortColumn)
                 {
-                    row.TextValue = fields.Count > 1 ? fields[1] : null;
+                    row.TextValue = fields.Length > 1 ? fields[1] : null;
                     if (string.IsNullOrEmpty(row.TextValue))
                         continue;
                     if (double.TryParse(row.TextValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var number))
@@ -124,46 +136,6 @@ namespace AdvancedEditingCommands
                 rows.Add(row);
             }
             return rows;
-        }
-
-        /// <summary>
-        /// The fields of one line of CSV, where a field in double quotes may hold commas and
-        /// doubled double quotes. Skyline's reports put no line breaks in protein locators or
-        /// the protein columns sorted on.
-        /// </summary>
-        private static List<string> ParseCsvLine(string line)
-        {
-            var fields = new List<string>();
-            var field = new StringBuilder();
-            bool inQuotes = false;
-            for (int i = 0; i < line.Length; i++)
-            {
-                char ch = line[i];
-                if (inQuotes)
-                {
-                    if (ch != '"')
-                        field.Append(ch);
-                    else if (i + 1 < line.Length && line[i + 1] == '"')
-                        field.Append(line[++i]);
-                    else
-                        inQuotes = false;
-                }
-                else if (ch == '"')
-                {
-                    inQuotes = true;
-                }
-                else if (ch == ',')
-                {
-                    fields.Add(field.ToString());
-                    field.Clear();
-                }
-                else
-                {
-                    field.Append(ch);
-                }
-            }
-            fields.Add(field.ToString());
-            return fields;
         }
 
         private class Row

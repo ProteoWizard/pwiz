@@ -543,7 +543,7 @@ namespace pwiz.SkylineTestFunctional
         public ToolManifest GetToolManifest(ToolStoreItem tool)
         {
             using var zipStream = File.OpenRead(tool.FilePath);
-            return ToolManifest.ReadFromZip(PartialZipReader.FromStream(zipStream));
+            return ToolManifest.ReadFromZip(new StreamZipReader(zipStream));
         }
 
         public bool IsToolUpdateAvailable(string identifier, Version version)

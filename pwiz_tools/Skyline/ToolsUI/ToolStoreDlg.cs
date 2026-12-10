@@ -30,6 +30,7 @@ using JetBrains.Annotations;
 using Newtonsoft.Json;
 using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.Zip;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
@@ -464,7 +465,7 @@ namespace pwiz.Skyline.ToolsUI
             var zipUri = GetToolZipWebDavUri(httpClient, tool);
             if (zipUri == null)
                 return null;
-            return ToolManifest.ReadFromZip(new HttpRangeReader(httpClient, zipUri).GetZipReader());
+            return ToolManifest.ReadFromZip(new HttpZipReader(httpClient, zipUri));
         }
 
         /// <summary>
