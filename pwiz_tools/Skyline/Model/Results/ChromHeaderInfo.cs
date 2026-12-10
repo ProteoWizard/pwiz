@@ -1076,7 +1076,7 @@ namespace pwiz.Skyline.Model.Results
                          IFoundPeak peak,
                          FlagValues flags,
                          TimeIntensities timeIntensities,
-                         IList<float> rawTimes,
+                         ArrayImmutableList<float> rawTimes,
                          MedianPeakShape medianPeakShape)
             : this()
         {
@@ -1165,17 +1165,7 @@ namespace pwiz.Skyline.Model.Results
             }
             if (rawTimes != null)
             {
-                int startIndex = CollectionUtil.BinarySearch(rawTimes, StartTime);
-                if (startIndex < 0)
-                {
-                    startIndex = ~startIndex;
-                }
-                int endIndex = CollectionUtil.BinarySearch(rawTimes, EndTime);
-                if (endIndex < 0)
-                {
-                    endIndex = ~endIndex - 1;
-                }
-                int pointsAcross = endIndex - startIndex + 1;
+                int pointsAcross = CountPointsAcross(rawTimes.AsSpan(), StartTime, EndTime);
                 if (pointsAcross >= 0)
                 {
                     _pointsAcross = (short) Math.Min(pointsAcross, ushort.MaxValue);
@@ -1198,6 +1188,20 @@ namespace pwiz.Skyline.Model.Results
             {
                 _flagValues &= ~FlagValues.has_peak_shape;
             }
+        }
+
+        /// <summary>
+        /// Returns the number of raw time points from the first one at or after the start time through
+        /// the first one equal to the end time, or else the last one before it. The result is zero or
+        /// negative when no raw time falls within the range.
+        /// </summary>
+        public static int CountPointsAcross(ReadOnlySpan<float> rawTimes, float startTime, float endTime)
+        {
+            int startIndex = ArrayUtil.LowerBound(rawTimes, startTime);
+            int endIndex = ArrayUtil.LowerBound(rawTimes, endTime);
+            if (endIndex == rawTimes.Length || rawTimes[endIndex].CompareTo(endTime) != 0)
+                endIndex--;
+            return endIndex - startIndex + 1;
         }
 
         public float RetentionTime { get { return _retentionTime; } }

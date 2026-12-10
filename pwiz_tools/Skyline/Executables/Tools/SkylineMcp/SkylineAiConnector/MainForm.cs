@@ -34,8 +34,8 @@ namespace SkylineAiConnector
     {
         /// <summary>
         /// The oldest Skyline the connector supports: the first Skyline-daily with the JSON-RPC
-        /// IJsonToolService. Every MCP tool works with it unless the tool declares a newer method
-        /// with [RequiresJsonToolServiceMethod].
+        /// IJsonToolService. A tool added since then answers, when called against an older
+        /// Skyline, that it needs a newer one.
         /// </summary>
         public static readonly System.Version MIN_SKYLINE_VERSION = new System.Version(26, 1, 1, 83);
 
@@ -52,6 +52,9 @@ namespace SkylineAiConnector
 
         private int _skylineProcessId;
         private RemoteClient _remoteClient;
+        private bool _mcpConnected; // Skyline supports AI connections and has started one
+        private bool _claudePartlyRegistered; // The Claude checkbox shows its third state
+        private bool _claudeLastAttemptFailed; // Registering or removing Claude last threw
         private Timer _skylineMonitorTimer;
 
         public MainForm(string[] args)
@@ -82,6 +85,10 @@ namespace SkylineAiConnector
 
         private void ConnectToSkyline(string[] args)
         {
+            // Nothing below the status line applies until Skyline has started its MCP connection:
+            // not at all for a Skyline that is too old or cannot be reached.
+            checkAutoConnect.Enabled = false;
+
             if (args.Length == 0 || string.IsNullOrEmpty(args[0]))
             {
                 labelStatus.Text = "No Skyline connection argument provided.";
@@ -134,6 +141,8 @@ namespace SkylineAiConnector
                 return;
             }
 
+            _mcpConnected = true;
+            checkAutoConnect.Enabled = true;
             _autoConnectEnabled = ParseAutoConnect(mcpResult);
             _suppressCheckEvents = true;
             checkAutoConnect.Checked = _autoConnectEnabled;
@@ -158,25 +167,6 @@ namespace SkylineAiConnector
 
         private void DeployMcpServer()
         {
-            if (!McpServerDeployer.IsDotNetDesktopRuntimeInstalled())
-            {
-                var result = MessageBox.Show(this,
-                    "The AI Connector requires the .NET 10.0 Desktop Runtime, which was not found on this computer.\n\n" +
-                    "Would you like to open the download page?",
-                    ".NET 10.0 Required",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Warning);
-                if (result == DialogResult.Yes)
-                {
-                    // UseShellExecute defaults to false on .NET Core and later, where the string
-                    // overload starts an executable and a URL throws Win32Exception. This prompt is
-                    // what a user sees when the runtime is missing, so the download page has to open.
-                    Process.Start(new ProcessStartInfo(McpServerDeployer.DotNetDownloadUrl) { UseShellExecute = true });
-                }
-                labelStatus.Text = ".NET 10.0 Desktop Runtime is required.";
-                return;
-            }
-
             try
             {
                 if (!McpServerDeployer.Deploy())
@@ -271,7 +261,7 @@ namespace SkylineAiConnector
 
         private void UpdateDocumentPath()
         {
-            if (_remoteClient == null)
+            if (!_mcpConnected)
                 return;
 
             try
@@ -300,56 +290,65 @@ namespace SkylineAiConnector
 
         // -- Checkbox handlers --
 
-        private void checkClaudeDesktop_CheckedChanged(object sender, EventArgs e)
+        private const string CLAUDE_PARTLY_REGISTERED =
+            "Claude: Skyline is registered for some Claude apps but not all. Click Claude to finish.";
+
+        private void checkClaude_CheckedChanged(object sender, EventArgs e)
         {
             if (_suppressCheckEvents)
                 return;
+            // A click on the partly registered state finishes the registration. Left to itself the
+            // checkbox would go from there to unchecked, and remove what is registered. When the
+            // last attempt failed and left it partly registered, the click removes instead, so
+            // there is always a way out of that state.
+            bool register = checkClaude.Checked || (_claudePartlyRegistered && !_claudeLastAttemptFailed);
             if (!EnsureClaudeDesktopStopped())
             {
-                RevertCheckbox(checkClaudeDesktop);
+                ShowClaudeRegistration();
                 return;
             }
             try
             {
-                if (checkClaudeDesktop.Checked)
-                {
-                    ChatAppRegistry.AddToClaudeDesktop();
-                    labelSetupStatus.Text = "Claude Desktop: Registered. Start Claude Desktop to activate.";
-                }
+                if (register)
+                    ChatAppRegistry.AddToClaude();
                 else
-                {
-                    ChatAppRegistry.RemoveFromClaudeDesktop();
-                    labelSetupStatus.Text = "Claude Desktop: Removed.";
-                }
+                    ChatAppRegistry.RemoveFromClaude();
+                _claudeLastAttemptFailed = false;
+                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
+                else if (register)
+                    labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
+                else
+                    labelSetupStatus.Text = "Claude: Removed.";
             }
             catch (Exception ex)
             {
-                labelSetupStatus.Text = "Claude Desktop: " + ex.Message;
-                RevertCheckbox(checkClaudeDesktop);
+                // Part of it may have been done, so show what is there now
+                _claudeLastAttemptFailed = true;
+                labelSetupStatus.Text = "Claude: " + ex.Message;
+                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text += " Click Claude again to remove Skyline from Claude.";
             }
         }
 
-        private void checkClaudeCode_CheckedChanged(object sender, EventArgs e)
+        /// <summary>
+        /// Sets the Claude checkbox from what is registered, without firing its handler: checked
+        /// for every Claude app present, unchecked for none, the third state for some of them.
+        /// </summary>
+        private CheckState ShowClaudeRegistration()
         {
-            if (_suppressCheckEvents)
-                return;
+            bool suppressed = _suppressCheckEvents;
+            _suppressCheckEvents = true;
             try
             {
-                if (checkClaudeCode.Checked)
-                {
-                    ChatAppRegistry.AddToClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Registered. Restart Claude Code to activate.";
-                }
-                else
-                {
-                    ChatAppRegistry.RemoveFromClaudeCode();
-                    labelSetupStatus.Text = "Claude Code: Removed. Restart Claude Code to apply.";
-                }
+                var registration = ChatAppRegistry.GetClaudeRegistration();
+                _claudePartlyRegistered = registration == CheckState.Indeterminate;
+                checkClaude.CheckState = registration;
+                return registration;
             }
-            catch (Exception ex)
+            finally
             {
-                labelSetupStatus.Text = "Claude Code: " + ex.Message;
-                RevertCheckbox(checkClaudeCode);
+                _suppressCheckEvents = suppressed;
             }
         }
 
@@ -499,21 +498,13 @@ namespace SkylineAiConnector
             _suppressCheckEvents = true;
             try
             {
-                // Claude Desktop
-                bool desktopInstalled = ChatAppRegistry.IsClaudeDesktopInstalled();
-                checkClaudeDesktop.Enabled = desktopInstalled;
-                if (desktopInstalled)
-                    checkClaudeDesktop.Checked = ChatAppRegistry.IsRegisteredInClaudeDesktop();
-                else
-                    checkClaudeDesktop.Text = "Claude Desktop (not installed)";
-
-                // Claude Code
-                bool codeInstalled = ChatAppRegistry.IsClaudeCodeInstalled();
-                checkClaudeCode.Enabled = codeInstalled;
-                if (codeInstalled)
-                    checkClaudeCode.Checked = ChatAppRegistry.IsRegisteredInClaudeCode();
-                else
-                    checkClaudeCode.Text = "Claude Code (not installed)";
+                // Claude: Claude Desktop (chat and Code tab) and the Claude Code command line
+                bool claudeInstalled = ChatAppRegistry.IsClaudeInstalled();
+                checkClaude.Enabled = claudeInstalled;
+                if (!claudeInstalled)
+                    checkClaude.Text = "Claude (not installed)";
+                else if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                    labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
 
                 // Gemini / Antigravity
                 bool geminiInstalled = ChatAppRegistry.IsGeminiCliInstalled();
@@ -564,8 +555,10 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Claude Desktop keeps its config in memory and overwrites the file on exit.
-        /// Ensure it is fully stopped before we write to the config file.
+        /// Claude Desktop keeps its config in memory and overwrites the file on exit, and neither
+        /// its chat nor its Code tab sees a change until it has been restarted, which closing its
+        /// window does not do: it stays in the notification area. So it is stopped here, with the
+        /// user's agreement, before the config files are written.
         /// Returns true if safe to proceed, false if the user cancelled.
         /// </summary>
         private bool EnsureClaudeDesktopStopped()
@@ -573,24 +566,14 @@ namespace SkylineAiConnector
             if (!ChatAppRegistry.IsClaudeDesktopRunning())
                 return true;
 
-            MessageBox.Show(this,
-                "Claude Desktop must be closed before changing its configuration.\n\n" +
-                "Please close Claude Desktop, then click OK.",
-                "Claude Desktop Running",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
-
-            if (!ChatAppRegistry.IsClaudeDesktopRunning())
-                return true;
-
             var result = MessageBox.Show(this,
-                "Claude Desktop is still running.\n\n" +
-                "Would you like to stop it now?",
-                "Stop Claude Desktop?",
-                MessageBoxButtons.YesNo,
+                "Claude is running and must be closed to change its configuration.\n\n" +
+                "Close Claude now? Start it again afterward to use the change.",
+                "Close Claude?",
+                MessageBoxButtons.OKCancel,
                 MessageBoxIcon.Warning);
 
-            if (result != DialogResult.Yes)
+            if (result != DialogResult.OK)
                 return false;
 
             ChatAppRegistry.StopClaudeDesktop();
@@ -600,7 +583,7 @@ namespace SkylineAiConnector
 
         private void checkAutoConnect_CheckedChanged(object sender, EventArgs e)
         {
-            if (_suppressCheckEvents || _remoteClient == null)
+            if (_suppressCheckEvents || !_mcpConnected)
                 return;
             try
             {
