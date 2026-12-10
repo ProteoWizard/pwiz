@@ -33,7 +33,6 @@ IF EXIST Test\ProtocolBuffers\tmp rmdir /s /q Test\ProtocolBuffers\tmp
 IF EXIST Test\ProtocolBuffers\GeneratedCode\*.cs del /q Test\ProtocolBuffers\GeneratedCode\*.cs
 IF EXIST TestSettings_x64.testsettings del /q TestSettings_x64.testsettings
 IF EXIST TestSettings_x86.testsettings del /q TestSettings_x86.testsettings
-IF EXIST Executables\Installer\FileList64.txt del /q Executables\Installer\FileList64.txt
 IF EXIST Executables\Hardklor\x64 rmdir /s /q Executables\Hardklor\x64
 IF EXIST Executables\SkylineBatch\SkylineBatch\Properties\AssemblyInfo.cs del /q Executables\SkylineBatch\SkylineBatch\Properties\AssemblyInfo.cs
 IF EXIST Properties\AssemblyInfo.cs del /q Properties\AssemblyInfo.cs
