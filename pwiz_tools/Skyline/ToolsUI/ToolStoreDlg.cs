@@ -70,7 +70,10 @@ namespace pwiz.Skyline.ToolsUI
         private void PopulateToolList()
         {
             listBoxTools.DataSource = _tools;
-            listBoxTools.DisplayMember = @"Name";
+            listBoxTools.DisplayMember = nameof(ToolStoreItem.DisplayName);
+            // Every tool's tool.json, not only the selected tool's, because the list shows the name from it
+            foreach (var tool in _tools)
+                RequestManifest(tool);
         }
 
         private ToolStoreItem SelectedTool =>
@@ -131,8 +134,8 @@ namespace pwiz.Skyline.ToolsUI
         }
 
         /// <summary>
-        /// Reads the tool's tool.json from the Tool Store in the background, the first time the tool
-        /// is shown, and shows the tool again with it. The Tool Store server knows nothing of
+        /// Reads the tool's tool.json from the Tool Store in the background, and shows the tool
+        /// again with it. The Tool Store server knows nothing of
         /// tool.json, so this is the only way to see it before installing the tool. A tool without
         /// one, or a failure to read it, leaves what the server describes.
         /// </summary>
@@ -157,7 +160,11 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     toolStoreItem.Manifest = manifest;
                     toolStoreItem.ManifestRead = true;
-                    if (manifest != null && ReferenceEquals(SelectedTool, toolStoreItem))
+                    if (manifest == null)
+                        return;
+                    // Shows the tool's name from its tool.json in the list
+                    ((CurrencyManager) listBoxTools.BindingContext[_tools]).Refresh();
+                    if (ReferenceEquals(SelectedTool, toolStoreItem))
                         UpdateDisplayedTool();
                 });
             });
@@ -285,7 +292,7 @@ namespace pwiz.Skyline.ToolsUI
                 try
                 {
                     // Download to FileSaver temp file (~SK*.tmp in tools directory)
-                    var downloadMessage = string.Format(ToolsUIResources.ToolStoreDlg_DownloadSelectedTool_Downloading__0_, toolName);
+                    var downloadMessage = string.Format(ToolsUIResources.ToolStoreDlg_DownloadSelectedTool_Downloading__0_, selectedTool.DisplayName);
                     var progressStatus = new ProgressStatus(downloadMessage);
                     IProgressStatus downloadStatus;
                     using (var dlg = new LongWaitDlg())
@@ -346,6 +353,8 @@ namespace pwiz.Skyline.ToolsUI
         public string DescriptionText => textBoxDescription.Text;
 
         public bool InstallEnabled => buttonInstallUpdate.Enabled;
+
+        public string SelectedToolText => listBoxTools.GetItemText(listBoxTools.SelectedItem);
 
         #endregion
     }
@@ -542,6 +551,13 @@ namespace pwiz.Skyline.ToolsUI
         /// The tool's tool.json, once read from the Tool Store, if it has one.
         /// </summary>
         public ToolManifest Manifest { get; set; }
+
+        /// <summary>
+        /// The tool's name in the user interface language, which only its tool.json can give.
+        /// <see cref="Name"/> is what the Tool Store calls the tool.
+        /// </summary>
+        public string DisplayName => Manifest?.Name?.GetText(CultureInfo.CurrentUICulture) ?? Name;
+
         public bool ManifestRequested { get; set; }
         /// <summary>
         /// True once the attempt to read <see cref="Manifest"/> has finished, whether or not it found one.

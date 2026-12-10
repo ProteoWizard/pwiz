@@ -450,6 +450,8 @@ namespace pwiz.SkylineTestFunctional
             };
             manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
             manifest.MenuItems[1].Title.Translations.Add("zh", "Full zh");
+            // The name the tutorial folders use for Skyline's Chinese, which is zh-Hans
+            manifest.MenuItems[2].Title.Translations.Add("zh-CHS", "Current zh");
             string toolPath = TestFilesDir.GetTestPath("ToolManifestTest");
             WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
             WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
@@ -461,8 +463,11 @@ namespace pwiz.SkylineTestFunctional
 
             var fullTool = retval.ValidToolsFound[0];
             Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
-            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-CHS"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => fullTool.DisplayTitle));
             Assert.AreEqual("Full", LocalizationHelper.CallWithCulture(new CultureInfo("en-US"), () => fullTool.DisplayTitle));
+            var currentTool = retval.ValidToolsFound[1];
+            Assert.AreEqual("Current zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => currentTool.DisplayTitle));
+            Assert.AreEqual("Current", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => currentTool.DisplayTitle));
             AssertEx.Serializable(fullTool, (expected, actual) =>
                 AssertEx.AreEqual(expected.TitleTranslations["ja"], actual.TitleTranslations["ja"]),
                 checkAgainstSkylineSchema: false);

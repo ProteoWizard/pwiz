@@ -296,7 +296,7 @@ namespace pwiz.Skyline.Model.Tools
 
     /// <summary>
     /// Text shown to the user, in English and optionally other languages. In JSON it is either a
-    /// string, or an object from language names (such as "ja" or "zh-CHS") to text, which must
+    /// string, or an object from language names (such as "ja" or "zh-Hans") to text, which must
     /// include "en".
     /// </summary>
     [JsonConverter(typeof(LocalizedTextJsonConverter))]
@@ -325,8 +325,10 @@ namespace pwiz.Skyline.Model.Tools
         public Dictionary<string, string> Translations { get; set; }
 
         /// <summary>
-        /// The text for a culture, trying the culture and then its parents (e.g. "zh-CHS" then
-        /// "zh-Hans" then "zh") before falling back to English.
+        /// The text for a culture, trying the culture and then its parents (e.g. "zh-Hans" then
+        /// "zh"), and then a translation for a culture within it, before falling back to English.
+        /// Skyline's Chinese is "zh-Hans", so that last step is what finds a translation a tool
+        /// author named "zh-CN" or, as the tutorial folders are, "zh-CHS".
         /// </summary>
         public string GetText(CultureInfo culture)
         {
@@ -337,8 +339,32 @@ namespace pwiz.Skyline.Model.Tools
                     if (Translations.TryGetValue(c.Name, out var translation))
                         return translation;
                 }
+                foreach (var translation in Translations)
+                {
+                    if (IsWithin(translation.Key, culture))
+                        return translation.Value;
+                }
             }
             return Text;
+        }
+
+        private static bool IsWithin(string cultureName, CultureInfo culture)
+        {
+            CultureInfo c;
+            try
+            {
+                c = CultureInfo.GetCultureInfo(cultureName);
+            }
+            catch (CultureNotFoundException)
+            {
+                return false;
+            }
+            for (c = c.Parent; !Equals(c, CultureInfo.InvariantCulture); c = c.Parent)
+            {
+                if (Equals(c, culture))
+                    return true;
+            }
+            return false;
         }
 
         public override string ToString()

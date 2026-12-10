@@ -111,7 +111,11 @@ namespace pwiz.SkylineTestFunctional
             {
                 Identifier = IDENTIFIER,
                 Version = VERSION,
-                Name = new LocalizedText(INFO_NAME),
+                // Not the name in info.properties, which is all the Tool Store itself knows
+                Name = new LocalizedText("English name")
+                {
+                    Translations = { { "ja", "Japanese name" }, { "zh", "Chinese name" } }
+                },
                 Description = new LocalizedText("English description")
                 {
                     Translations = { { "ja", "Japanese description" }, { "zh", "Chinese description" } }
@@ -119,6 +123,7 @@ namespace pwiz.SkylineTestFunctional
                 MinSkylineVersion = nextMajorVersion,
                 MenuItems = { new ToolManifestMenuItem { Title = new LocalizedText(TITLE), Command = COMMAND } }
             };
+            string manifestName = manifest.Name.GetText(CultureInfo.CurrentUICulture);
 
             // Too new for this Skyline
             var toolStoreDlg = ShowManifestTool(manifest);
@@ -126,8 +131,9 @@ namespace pwiz.SkylineTestFunctional
             {
                 Assert.AreEqual(GetExpectedDescription(manifest,
                     string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                        INFO_NAME, Skyline.Program.Name, nextMajorVersion, skylineVersion)), toolStoreDlg.DescriptionText);
+                        manifestName, Skyline.Program.Name, nextMajorVersion, skylineVersion)), toolStoreDlg.DescriptionText);
                 Assert.IsFalse(toolStoreDlg.InstallEnabled);
+                Assert.AreEqual(manifestName, toolStoreDlg.SelectedToolText);
             });
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
 
@@ -161,7 +167,7 @@ namespace pwiz.SkylineTestFunctional
             {
                 Assert.AreEqual(GetExpectedDescription(manifest,
                     string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
-                        INFO_NAME, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS))),
+                        manifestName, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS))),
                     toolStoreDlg.DescriptionText);
                 Assert.IsFalse(toolStoreDlg.InstallEnabled);
             });
