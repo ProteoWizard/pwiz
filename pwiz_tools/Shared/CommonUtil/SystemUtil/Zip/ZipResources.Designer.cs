@@ -61,6 +61,16 @@ namespace pwiz.Common.SystemUtil.Zip {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The file {0} in the zip is larger than the {1} bytes allowed..
+        /// </summary>
+        public static string PartialZipReader_ReadEntry_The_file__0__in_the_zip_is_larger_than_the__1__bytes_allowed_ {
+            get {
+                return ResourceManager.GetString("PartialZipReader_ReadEntry_The_file__0__in_the_zip_is_larger_than_the__1__bytes_a" +
+                        "llowed_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The zip file is damaged..
         /// </summary>
         public static string ZipDirectoryReader_The_zip_file_is_damaged {

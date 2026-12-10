@@ -311,19 +311,11 @@ namespace pwiz.Skyline.Model.Tools
                 var skylineVersion = GetSkylineVersion();
                 var manifest = ReadManifest(toolInfDir, retval);
                 var toolInfo = new ToolInfo(manifest);
-                if (!manifest.AppliesTo(skylineVersion))
-                {
-                    throw new ToolExecutionException(string.Format(
-                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                        toolInfo.PackageName, Program.Name, manifest.MinSkylineVersion, skylineVersion));
-                }
+                // Before anything installed is touched
+                string incompatibilityMessage = manifest.GetIncompatibilityMessage(toolInfo.PackageName);
+                if (incompatibilityMessage != null)
+                    throw new ToolExecutionException(incompatibilityMessage);
                 var platform = ToolManifestMenuItem.CurrentPlatform;
-                if (!manifest.RunsOn(platform, skylineVersion))
-                {
-                    throw new ToolExecutionException(string.Format(
-                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
-                        toolInfo.PackageName, ToolManifestMenuItem.GetPlatformDisplayName(platform)));
-                }
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.

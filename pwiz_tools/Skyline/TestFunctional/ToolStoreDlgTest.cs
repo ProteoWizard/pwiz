@@ -23,6 +23,7 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
@@ -126,16 +127,9 @@ namespace pwiz.SkylineTestFunctional
             string manifestName = manifest.Name.GetText(CultureInfo.CurrentUICulture);
 
             // Too new for this Skyline
-            var toolStoreDlg = ShowManifestTool(manifest);
-            RunUI(() =>
-            {
-                Assert.AreEqual(GetExpectedDescription(manifest,
-                    string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                        manifestName, Skyline.Program.Name, nextMajorVersion, skylineVersion)), toolStoreDlg.DescriptionText);
-                Assert.IsFalse(toolStoreDlg.InstallEnabled);
-                Assert.AreEqual(manifestName, toolStoreDlg.SelectedToolText);
-            });
-            OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    manifestName, Skyline.Program.Name, nextMajorVersion, skylineVersion));
 
             // Installable, with a menu item that needs a newer Skyline
             manifest.MinSkylineVersion = new Version(1, 0);
@@ -143,9 +137,12 @@ namespace pwiz.SkylineTestFunctional
             {
                 Title = new LocalizedText("Later"), Command = COMMAND, MinSkylineVersion = nextMajorVersion
             });
-            toolStoreDlg = ShowManifestTool(manifest);
+            var toolStoreDlg = ShowManifestTool(manifest);
             RunUI(() =>
             {
+                Assert.AreEqual(1, toolStoreDlg.VisibleToolCount);
+                Assert.IsTrue(toolStoreDlg.IsSelectedToolCompatible);
+                Assert.AreEqual(manifestName, toolStoreDlg.SelectedToolText);
                 Assert.AreEqual(GetExpectedDescription(manifest, TextUtil.LineSeparate(
                     string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
                         Skyline.Program.Name, manifest.MinSkylineVersion),
@@ -155,6 +152,16 @@ namespace pwiz.SkylineTestFunctional
             });
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
 
+            // Menu items only for other versions of Skyline
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(TITLE), Command = COMMAND, BeforeSkylineVersion = new Version(1, 0)
+            });
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    manifestName, Skyline.Program.Name, skylineVersion));
+
             // Menu items only for other platforms
             manifest.MenuItems.Clear();
             manifest.MenuItems.Add(new ToolManifestMenuItem
@@ -162,14 +169,33 @@ namespace pwiz.SkylineTestFunctional
                 Title = new LocalizedText(TITLE), Command = COMMAND,
                 Platforms = new List<string> { ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX }
             });
-            toolStoreDlg = ShowManifestTool(manifest);
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifestName, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
+        }
+
+        /// <summary>
+        /// A tool this Skyline cannot install is left out of the list until incompatible tools are
+        /// asked for, and then says why it cannot be installed.
+        /// </summary>
+        private void TestIncompatibleManifestTool(ToolManifest manifest, string expectedMessage)
+        {
+            var toolStoreDlg = ShowManifestTool(manifest);
             RunUI(() =>
             {
-                Assert.AreEqual(GetExpectedDescription(manifest,
-                    string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
-                        manifestName, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS))),
-                    toolStoreDlg.DescriptionText);
+                Assert.AreEqual(1, toolStoreDlg.ToolCount);
+                Assert.AreEqual(0, toolStoreDlg.VisibleToolCount);
                 Assert.IsFalse(toolStoreDlg.InstallEnabled);
+
+                toolStoreDlg.ShowIncompatibleTools = true;
+                Assert.AreEqual(1, toolStoreDlg.VisibleToolCount);
+                Assert.IsFalse(toolStoreDlg.IsSelectedToolCompatible);
+                Assert.AreEqual(manifest.Name.GetText(CultureInfo.CurrentUICulture), toolStoreDlg.SelectedToolText);
+                Assert.AreEqual(GetExpectedDescription(manifest, expectedMessage), toolStoreDlg.DescriptionText);
+                Assert.IsFalse(toolStoreDlg.InstallEnabled);
+
+                toolStoreDlg.ShowIncompatibleTools = false;
+                Assert.AreEqual(0, toolStoreDlg.VisibleToolCount);
             });
             OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
         }
@@ -189,7 +215,9 @@ namespace pwiz.SkylineTestFunctional
                 zipFile.AddEntry(toolInf + ToolInstaller.INFO_PROPERTIES, TextUtil.LineSeparate(
                     "Name = " + INFO_NAME, "Version = " + VERSION, "Identifier = " + IDENTIFIER,
                     "Author = " + AUTHOR, "Provider = " + PROVIDER, "Description = " + DESCRIPTION));
-                zipFile.AddEntry(toolInf + ToolManifest.FILE_NAME, manifest.Serialize());
+                // With a byte order mark, as an editor may well save it
+                zipFile.AddEntry(toolInf + ToolManifest.FILE_NAME,
+                    Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(manifest.Serialize())).ToArray());
                 zipFile.Save(Path.Combine(toolsDir, INFO_NAME + ToolDescription.EXT_INSTALL));
             }
             var client = CreateToolStoreClient("TestManifestDisplay");

@@ -19,6 +19,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace pwiz.Common.SystemUtil.Zip
@@ -63,10 +64,13 @@ namespace pwiz.Common.SystemUtil.Zip
 
         /// <summary>
         /// The decompressed contents of an entry. Fetches the entry's header and data in one range,
-        /// so it is meant for entries small enough to hold in memory.
+        /// so it is meant for entries small enough to hold in memory: one longer than
+        /// <paramref name="maxLength"/>, compressed or not, throws <see cref="InvalidDataException"/>.
         /// </summary>
-        public byte[] ReadEntry(ZipEntry entry)
+        public byte[] ReadEntry(ZipEntry entry, int maxLength)
         {
+            if (entry.CompressedSize > maxLength || entry.UncompressedSize > maxLength)
+                throw NewEntryTooLargeException(entry, maxLength);
             var headerRange = entry.GetLocalHeaderRange(entry.CompressedSize);
             // The allowance for the header's extra field can run past the end of a small zip
             headerRange = new LongRange(headerRange.Start, Math.Min(headerRange.Length, FileLength - headerRange.Start));
@@ -87,8 +91,23 @@ namespace pwiz.Common.SystemUtil.Zip
 
             using var decompressed = entry.OpenDecompressed(new MemoryStream(compressedData));
             using var result = new MemoryStream();
-            decompressed.CopyTo(result);
+            var buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = decompressed.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                // The size in the directory is only what the zip says of itself
+                if (result.Length + bytesRead > maxLength)
+                    throw NewEntryTooLargeException(entry, maxLength);
+                result.Write(buffer, 0, bytesRead);
+            }
             return result.ToArray();
+        }
+
+        private static InvalidDataException NewEntryTooLargeException(ZipEntry entry, int maxLength)
+        {
+            return new InvalidDataException(string.Format(CultureInfo.CurrentCulture,
+                ZipResources.PartialZipReader_ReadEntry_The_file__0__in_the_zip_is_larger_than_the__1__bytes_allowed_,
+                entry.Name, maxLength));
         }
 
         private ZipDirectoryReader GetDirectory()

@@ -51,13 +51,13 @@ namespace pwiz.Common.SystemUtil.Zip
             ContentRangeHeaderValue contentRange;
             try
             {
-                _tail = Fetch(new RangeHeaderValue(null, tailLength), out contentRange);
+                _tail = Fetch(new RangeHeaderValue(null, tailLength), tailLength, out contentRange);
             }
             catch (NetworkRequestException exception) when (exception.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
             {
                 // A file shorter than the tail. HTTP says to send all of it, but LabKey's WebDAV
                 // refuses instead, so ask for all of it
-                _tail = Fetch(new RangeHeaderValue(0, null), out contentRange);
+                _tail = Fetch(new RangeHeaderValue(0, null), tailLength, out contentRange);
             }
             FileLength = contentRange.Length ?? throw new IOException(string.Format(@"{0} did not report its length", uri));
             _tailRange = new LongRange(contentRange.From ?? FileLength - _tail.Length, _tail.Length);
@@ -75,7 +75,7 @@ namespace pwiz.Common.SystemUtil.Zip
             }
             if (range.Length == 0)
                 return Array.Empty<byte>();
-            var data = Fetch(new RangeHeaderValue(range.Start, range.End - 1), out var contentRange);
+            var data = Fetch(new RangeHeaderValue(range.Start, range.End - 1), range.Length, out var contentRange);
             if (contentRange.From != range.Start || contentRange.Length != FileLength || data.Length != range.Length)
             {
                 throw new IOException(string.Format(@"Unexpected Content-Range '{0}' from {1}; the file may have changed",
@@ -84,18 +84,23 @@ namespace pwiz.Common.SystemUtil.Zip
             return data;
         }
 
-        private byte[] Fetch(RangeHeaderValue range, out ContentRangeHeaderValue contentRange)
+        /// <summary>
+        /// Fetches a range of at most <paramref name="maxLength"/> bytes. The body is read only
+        /// once the server has answered with part of the file, so that one which ignores Range and
+        /// sends the whole zip costs no more than its headers.
+        /// </summary>
+        private byte[] Fetch(RangeHeaderValue range, long maxLength, out ContentRangeHeaderValue contentRange)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
             request.Headers.Range = range;
-            using var response = _httpClient.SendRequest(request);
+            using var response = _httpClient.SendRequest(request, HttpCompletionOption.ResponseHeadersRead);
             contentRange = response.Content.Headers.ContentRange;
             if (response.StatusCode != HttpStatusCode.PartialContent || contentRange == null)
             {
                 throw new IOException(string.Format(@"{0} answered a Range request with {1} {2}",
                     _uri, (int)response.StatusCode, response.StatusCode));
             }
-            return response.Content.ReadAsByteArrayAsync().Result;
+            return _httpClient.ReadContent(response, maxLength);
         }
     }
 }

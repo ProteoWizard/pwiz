@@ -52,7 +52,7 @@ namespace pwiz.SkylineTestConnected
             var zipReader = new HttpZipReader(httpClient, zipUri);
             var infoProperties = zipReader.FindEntry(ToolInstaller.TOOL_INF + "/" + ToolInstaller.INFO_PROPERTIES);
             Assert.IsNotNull(infoProperties, "{0} has no {1}", zipUri, ToolInstaller.INFO_PROPERTIES);
-            StringAssert.Contains(Encoding.UTF8.GetString(zipReader.ReadEntry(infoProperties)), AI_CONNECTOR_IDENTIFIER);
+            StringAssert.Contains(Encoding.UTF8.GetString(zipReader.ReadEntry(infoProperties, ToolManifest.MAX_FILE_LENGTH)), AI_CONNECTOR_IDENTIFIER);
 
             // Older versions of the AI Connector have no tool.json
             var manifest = webToolStoreClient.GetToolManifest(tool);

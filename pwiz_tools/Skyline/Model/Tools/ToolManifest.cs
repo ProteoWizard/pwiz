@@ -43,6 +43,12 @@ namespace pwiz.Skyline.Model.Tools
     {
         public const string FILE_NAME = "tool.json";
 
+        /// <summary>
+        /// The longest tool.json that is read from a tool zip that has not been downloaded, where
+        /// one that claims to be enormous would otherwise be read into memory.
+        /// </summary>
+        public const int MAX_FILE_LENGTH = 1024 * 1024;
+
         private static readonly JsonSerializerSettings SERIALIZER_SETTINGS = new JsonSerializerSettings
         {
             ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() },
@@ -111,7 +117,9 @@ namespace pwiz.Skyline.Model.Tools
                 string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
             if (entry == null)
                 return null;
-            return Deserialize(Encoding.UTF8.GetString(zipReader.ReadEntry(entry)));
+            // A StreamReader, so that a byte order mark is skipped as File.ReadAllText skips it on installation
+            using var reader = new StreamReader(new MemoryStream(zipReader.ReadEntry(entry, MAX_FILE_LENGTH)), Encoding.UTF8);
+            return Deserialize(reader.ReadToEnd());
         }
 
         public string Identifier { get; set; }
@@ -169,6 +177,16 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
+        /// False when the tool has menu items, but none for the version of Skyline: installing it
+        /// would add nothing to the Tools menu, and an update would take away the items of the
+        /// installed version. A tool without menu items adds only reports or annotations.
+        /// </summary>
+        public bool HasMenuItemsFor(Version skylineVersion)
+        {
+            return MenuItems.Count == 0 || MenuItems.Any(item => item.AppliesTo(skylineVersion));
+        }
+
+        /// <summary>
         /// False when the version of Skyline would install menu items from the tool, but none of them
         /// on this platform. A tool without menu items, which adds only reports or annotations, runs
         /// everywhere.
@@ -177,6 +195,34 @@ namespace pwiz.Skyline.Model.Tools
         {
             var menuItems = MenuItems.Where(item => item.AppliesTo(skylineVersion)).ToList();
             return menuItems.Count == 0 || menuItems.Any(item => item.RunsOn(platform));
+        }
+
+        /// <summary>
+        /// Why this Skyline cannot install the tool, or null if it can. <paramref name="toolName"/>
+        /// is what the message calls the tool.
+        /// </summary>
+        public string GetIncompatibilityMessage(string toolName)
+        {
+            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            if (!AppliesTo(skylineVersion))
+            {
+                return string.Format(
+                    ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    toolName, Program.Name, MinSkylineVersion, skylineVersion);
+            }
+            if (!HasMenuItemsFor(skylineVersion))
+            {
+                return string.Format(
+                    ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    toolName, Program.Name, skylineVersion);
+            }
+            var platform = ToolManifestMenuItem.CurrentPlatform;
+            if (!RunsOn(platform, skylineVersion))
+            {
+                return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    toolName, ToolManifestMenuItem.GetPlatformDisplayName(platform));
+            }
+            return null;
         }
     }
 

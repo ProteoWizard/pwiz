@@ -488,8 +488,12 @@ namespace pwiz.Common.SystemUtil
         /// Sends an HTTP request with cancellation support.
         /// Used for custom HTTP methods like HEAD, DELETE, MOVE that aren't covered by standard download/upload methods.
         /// Applies per-instance headers (Authorization, custom headers) and cookies to the request.
+        /// <para>With <see cref="HttpCompletionOption.ResponseHeadersRead"/> the body has not been
+        /// read when this returns, so the caller can look at the status and headers before deciding
+        /// to read it, with <see cref="ReadContent"/>.</para>
         /// </summary>
-        public HttpResponseMessage SendRequest(HttpRequestMessage request)
+        public HttpResponseMessage SendRequest(HttpRequestMessage request,
+            HttpCompletionOption completionOption = HttpCompletionOption.ResponseContentRead)
         {
             // Apply per-instance headers and cookies to the request
             ApplyHeadersToRequest(request);
@@ -511,17 +515,43 @@ namespace pwiz.Common.SystemUtil
                 }
             }
 
-            // Bounded like the download path. This one reads the body too (ResponseContentRead),
-            // because callers of SendRequest read Content afterwards and ReadChunk's per-chunk guard
-            // covers only the download loop, so an unbounded send here could still hang on a server
-            // that answers with headers and then stalls the body.
+            // Bounded like the download path. By default this one reads the body too
+            // (ResponseContentRead), because callers of SendRequest read Content afterwards and
+            // ReadChunk's per-chunk guard covers only the download loop and ReadContent, so an
+            // unbounded send here could still hang on a server that answers with headers and then
+            // stalls the body.
             var response = WithExceptionHandling(request.RequestUri,
-                () => SendWithResponseTimeout(request, HttpCompletionOption.ResponseContentRead));
+                () => SendWithResponseTimeout(request, completionOption));
 
             // Process cookies from response
             ProcessResponseCookies(response, request.RequestUri);
 
             return response;
+        }
+
+        /// <summary>
+        /// Reads the body of a response that <see cref="SendRequest"/> returned with
+        /// <see cref="HttpCompletionOption.ResponseHeadersRead"/>. Stops with an
+        /// <see cref="IOException"/> as soon as the body is longer than <paramref name="maxLength"/>,
+        /// so a server that sends more than was asked for cannot fill memory.
+        /// </summary>
+        public byte[] ReadContent(HttpResponseMessage response, long maxLength)
+        {
+            var uri = response.RequestMessage?.RequestUri;
+            return WithExceptionHandling(uri, () =>
+            {
+                using var contentStream = response.Content.ReadAsStreamAsync().Result;
+                using var content = new MemoryStream();
+                var buffer = new byte[8192];
+                int bytesRead;
+                while ((bytesRead = ReadChunk(contentStream, buffer, uri)) > 0)
+                {
+                    if (content.Length + bytesRead > maxLength)
+                        throw new IOException(string.Format(@"{0} sent more than the {1} bytes expected", uri, maxLength));
+                    content.Write(buffer, 0, bytesRead);
+                }
+                return content.ToArray();
+            });
         }
 
         /// <summary>

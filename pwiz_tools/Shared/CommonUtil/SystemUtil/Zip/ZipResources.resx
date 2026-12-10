@@ -118,6 +118,9 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
+  <data name="PartialZipReader_ReadEntry_The_file__0__in_the_zip_is_larger_than_the__1__bytes_allowed_" xml:space="preserve">
+    <value>The file {0} in the zip is larger than the {1} bytes allowed.</value>
+  </data>
   <data name="ZipDirectoryReader_The_zip_file_is_damaged" xml:space="preserve">
     <value>The zip file is damaged.</value>
   </data>
