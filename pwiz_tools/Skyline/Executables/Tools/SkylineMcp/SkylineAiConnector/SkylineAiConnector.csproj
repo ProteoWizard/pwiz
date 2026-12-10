@@ -34,7 +34,7 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
-    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <!-- Reads Skyline's SkylineTool.dll to see which IJsonToolService methods it has -->
     <PackageReference Include="System.Reflection.Metadata" Version="10.0.0" />
   </ItemGroup>
