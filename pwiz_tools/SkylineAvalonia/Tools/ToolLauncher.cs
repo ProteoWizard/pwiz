@@ -44,32 +44,37 @@ internal sealed class ToolLauncher
         _getState = getState;
     }
 
-    public void Run(ToolDescription tool)
+    /// <summary>
+    /// Starts the tool. It may first download the .NET runtime the tool needs, so it is called off the
+    /// UI thread, with <paramref name="progressMonitor"/> showing the download.
+    /// </summary>
+    public void Run(ToolDescription tool, IProgressMonitor progressMonitor)
     {
         if (!string.IsNullOrEmpty(tool.ReportTitle))
             throw new NotSupportedException(tool.DisplayTitle + " takes a report as input, which this version of Skyline cannot give it yet.");
 
         var state = _getState();
         var macroProvider = new MacroProvider(state);
-        var progressMonitor = new SilentProgressMonitor();
-        string command = ToolMacros.ReplaceMacrosCommand(state?.Document, macroProvider, tool, progressMonitor);
+        var macroProgressMonitor = new SilentProgressMonitor();
+        string command = ToolMacros.ReplaceMacrosCommand(state?.Document, macroProvider, tool, macroProgressMonitor);
         if (tool.IsWebPage)
         {
             Process.Start(new ProcessStartInfo(command) { UseShellExecute = true });
             return;
         }
-        string arguments = ToolMacros.ReplaceMacrosArguments(state?.Document, macroProvider, tool, progressMonitor);
-        Process.Start(CreateStartInfo(command, arguments, tool.ToolDirPath));
+        string arguments = ToolMacros.ReplaceMacrosArguments(state?.Document, macroProvider, tool, macroProgressMonitor);
+        string dotnetRoot = new ToolDotNetRuntimes().GetDotNetRoot(command, progressMonitor);
+        Process.Start(CreateStartInfo(command, arguments, tool.ToolDirPath, dotnetRoot));
     }
 
     /// <summary>
     /// Where there are no exe files, a .NET tool's "MyTool.exe" is started as its MyTool.dll with the
-    /// dotnet this Skyline runs on. Either way the tool is given Skyline's runtime, so a .NET tool needs
-    /// no runtime installed of its own.
+    /// dotnet host of the runtime it runs on: Skyline's own when the tool accepts it, otherwise one
+    /// Skyline downloaded for it (<see cref="ToolDotNetRuntimes"/>), so a .NET tool needs no runtime
+    /// installed of its own.
     /// </summary>
-    private static ProcessStartInfo CreateStartInfo(string command, string arguments, string toolDir)
+    private static ProcessStartInfo CreateStartInfo(string command, string arguments, string toolDir, string dotnetRoot)
     {
-        string dotnetRoot = DotnetRoot;
         string dotnet = dotnetRoot == null ? null : Path.Combine(dotnetRoot, OperatingSystem.IsWindows() ? @"dotnet.exe" : @"dotnet");
         string dll = Path.ChangeExtension(command, @".dll");
         ProcessStartInfo startInfo;
@@ -81,22 +86,8 @@ internal sealed class ToolLauncher
         if (!string.IsNullOrEmpty(toolDir) && Directory.Exists(toolDir))
             startInfo.WorkingDirectory = toolDir;
         if (dotnetRoot != null)
-            startInfo.Environment[@"DOTNET_ROOT"] = dotnetRoot;
+            startInfo.Environment[DotNetRuntimeConfig.DOTNET_ROOT] = dotnetRoot;
         return startInfo;
-    }
-
-    /// <summary>
-    /// The folder of the .NET runtime this process runs on: three levels above its core library
-    /// (dotnet/shared/Microsoft.NETCore.App/&lt;version&gt;/), or null if that is not a dotnet folder.
-    /// </summary>
-    private static string DotnetRoot
-    {
-        get
-        {
-            string runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location);
-            string root = string.IsNullOrEmpty(runtimeDir) ? null : Directory.GetParent(runtimeDir)?.Parent?.Parent?.FullName;
-            return root != null && Directory.Exists(Path.Combine(root, @"shared")) ? root : null;
-        }
     }
 
     private static string Quote(string path)

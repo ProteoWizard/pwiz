@@ -257,6 +257,33 @@ namespace pwiz.Skyline.Model.Tools {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Downloading .NET {0} runtime.
+        /// </summary>
+        public static string ToolDotNetRuntimes_Download_Downloading__NET__0__runtime {
+            get {
+                return ResourceManager.GetString("ToolDotNetRuntimes_Download_Downloading__NET__0__runtime", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Microsoft offers no download of {0} {1} for {2}..
+        /// </summary>
+        public static string ToolDotNetRuntimes_Download_Microsoft_offers_no_download_of__0___1__for__2__ {
+            get {
+                return ResourceManager.GetString("ToolDotNetRuntimes_Download_Microsoft_offers_no_download_of__0___1__for__2__", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} does not match the hash Microsoft publishes for it..
+        /// </summary>
+        public static string ToolDotNetRuntimes_DownloadAndExtract_The_file__0__does_not_match_the_hash_Microsoft_publishes_for_it_ {
+            get {
+                return ResourceManager.GetString("ToolDotNetRuntimes_DownloadAndExtract_The_file__0__does_not_match_the_hash_Microsoft_publishes_for_it_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The tool {0} does not run on {1}..
         /// </summary>
         public static string ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__ {

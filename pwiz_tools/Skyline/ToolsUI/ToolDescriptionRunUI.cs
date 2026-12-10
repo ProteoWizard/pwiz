@@ -245,6 +245,9 @@ namespace pwiz.Skyline.ToolsUI
                     }
 
 
+                    startInfo.UseShellExecute = false;
+                    // Outside the try below, so that a failed download is not reported as a tool to reconfigure
+                    new ToolDotNetRuntimes().PrepareToStart(startInfo, progressMonitor);
                     Process p = new Process { StartInfo = startInfo };
                     if (toolDesc.OutputToImmediateWindow)
                     {
@@ -275,8 +278,6 @@ namespace pwiz.Skyline.ToolsUI
                     }
                     try
                     {
-                        p.StartInfo.UseShellExecute = false;
-                        new PrivateDotNetRuntime().ShareWith(p.StartInfo);
                         p.Start();
                         if (toolDesc.OutputToImmediateWindow)
                         {

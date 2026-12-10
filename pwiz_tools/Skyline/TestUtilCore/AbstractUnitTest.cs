@@ -595,8 +595,10 @@ namespace pwiz.SkylineTestUtil
             // like nightly test runs or on a developer machine where the same downloaded files can be
             // used for months on end, and even in cases where the computer is disconnected from a network.
             // In a single run case on a pristine VM (like TeamCity), however, removing them greatly reduces
-            // the disk space required to run the tests.
-            if (_testFilesZips != null && DesiredCleanupLevel > DesiredCleanupLevel.persistent_files)
+            // the disk space required to run the tests. A long-lived CI agent opts out of this with
+            // SKYLINE_KEEP_DOWNLOADS=1 or 2 (see TestFilesDir.SKYLINE_KEEP_DOWNLOADS).
+            if (_testFilesZips != null && DesiredCleanupLevel > DesiredCleanupLevel.persistent_files &&
+                !TestFilesDir.IsKeepDownloads())
             {
                 // Only remove files from the Downloads folder
                 string downloadFolder = PathEx.GetDownloadsPath();

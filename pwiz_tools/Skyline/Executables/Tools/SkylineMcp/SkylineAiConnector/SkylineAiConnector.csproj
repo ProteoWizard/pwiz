@@ -6,9 +6,15 @@
          tool-inf/tool.json launches, including the .NET Framework Skyline-daily 26.1.1 on machines
          with no .NET 10: .NET Framework is part of Windows, and the MCP server is native code. Newer
          Skylines read tool.json and launch the Avalonia connector (..\SkylineAiConnectorAvalonia) in
-         the ZIP's net10 folder, on the runtime Skyline runs on, on any platform. This project goes
-         once no supported Skyline needs it (after Skyline 27.1); until then it also packages the ZIP. -->
+         the ZIP's net10 folder, on any platform. This project goes once no supported Skyline needs
+         it (after Skyline 27.1); until then it also packages the ZIP. -->
     <TargetFramework>net472</TargetFramework>
+    <!-- The .NET version of the Avalonia connector. The Tool Store build is .NET 10, the version
+         Skyline runs on. dotnet build -c Release -p:ConnectorDotNet=9 (or 11, with the .NET 11 SDK)
+         makes ..\Testing\SkylineAiConnector-net9.zip, whose tool.json points at net9\. Those
+         ZIPs are built once and committed for ad hoc testing: left to drift from Skyline, they
+         show whether it still runs an old connector, on a runtime it does not run on itself. -->
+    <ConnectorDotNet Condition="'$(ConnectorDotNet)' == ''">10</ConnectorDotNet>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -83,8 +89,10 @@
     <PropertyGroup>
       <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineMcp\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\SkylineAiConnector.zip</_ToolZipPath>
+      <_ToolZipPath Condition="'$(ConnectorDotNet)' != '10'">$(MSBuildProjectDirectory)\..\Testing\SkylineAiConnector-net$(ConnectorDotNet).zip</_ToolZipPath>
       <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
-      <_Net10BinDir>$(MSBuildProjectDirectory)\..\SkylineAiConnectorAvalonia\bin\$(Configuration)\net10.0\</_Net10BinDir>
+      <_NetFolder>net$(ConnectorDotNet)</_NetFolder>
+      <_NetBinDir>$(MSBuildProjectDirectory)\..\SkylineAiConnectorAvalonia\bin\$(Configuration)\$(_NetFolder).0\</_NetBinDir>
       <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0\win-x64\publish\</_McpServerBinDir>
       <_PortableMcpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0\publish\</_PortableMcpServerBinDir>
     </PropertyGroup>
@@ -93,7 +101,7 @@
     <RemoveDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)tool-inf\" />
-    <MakeDir Directories="$(_ToolZipDir)net10\" />
+    <MakeDir Directories="$(_ToolZipDir)$(_NetFolder)\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server-net10\" />
 
@@ -105,16 +113,16 @@
     </ItemGroup>
     <Copy SourceFiles="@(NetFrameworkConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
 
-    <!-- The Avalonia connector in net10\, where tool.json points. *.json is the runtimeconfig.json
-         and deps.json the exe needs to launch, and that Skyline reads to decide whether to share its
-         own runtime with it. Of the native SkiaSharp and HarfBuzz libraries in runtimes\, only those
-         for the platforms Skyline runs on (win-x64, win-arm64, osx, linux-x64, linux-arm64): each of
-         the others adds 10 to 20 MB. -->
+    <!-- The Avalonia connector in net10\ (or net9\ ...), where tool.json points. *.json is the
+         runtimeconfig.json and deps.json the exe needs to launch, and that Skyline reads to decide
+         which runtime to start it on. Of the native SkiaSharp and HarfBuzz libraries in runtimes\,
+         only those for the platforms Skyline runs on (win-x64, win-arm64, osx, linux-x64,
+         linux-arm64): each of the others adds 10 to 20 MB. -->
     <ItemGroup>
-      <Net10ConnectorFiles Include="$(_Net10BinDir)**\*"
-                           Exclude="$(_Net10BinDir)**\*.pdb;$(_Net10BinDir)runtimes\win-x86\**;$(_Net10BinDir)runtimes\linux-musl-*\**;$(_Net10BinDir)runtimes\linux-bionic-*\**;$(_Net10BinDir)runtimes\linux-arm\**;$(_Net10BinDir)runtimes\linux-x86\**;$(_Net10BinDir)runtimes\linux-loongarch64\**;$(_Net10BinDir)runtimes\linux-riscv64\**" />
+      <NetConnectorFiles Include="$(_NetBinDir)**\*"
+                         Exclude="$(_NetBinDir)**\*.pdb;$(_NetBinDir)runtimes\win-x86\**;$(_NetBinDir)runtimes\linux-musl-*\**;$(_NetBinDir)runtimes\linux-bionic-*\**;$(_NetBinDir)runtimes\linux-arm\**;$(_NetBinDir)runtimes\linux-x86\**;$(_NetBinDir)runtimes\linux-loongarch64\**;$(_NetBinDir)runtimes\linux-riscv64\**" />
     </ItemGroup>
-    <Copy SourceFiles="@(Net10ConnectorFiles)" DestinationFolder="$(_ToolZipDir)net10\%(RecursiveDir)" />
+    <Copy SourceFiles="@(NetConnectorFiles)" DestinationFolder="$(_ToolZipDir)$(_NetFolder)\%(RecursiveDir)" />
 
     <!-- Copy tool-inf (recursive to include docs/ subdirectory) -->
     <ItemGroup>
@@ -126,7 +134,7 @@
          info.properties and tool.json, replacing the ${version} placeholder. tool.json is
          UTF-8, which Get-Content and Set-Content would read and write in the ANSI code page. -->
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
-    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllText('$(_ToolZipDir)tool-inf\tool.json', [IO.File]::ReadAllText('$(_ToolZipDir)tool-inf\tool.json').Replace('${version}','$(SkylineNumericVersion)'))&quot;" />
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllText('$(_ToolZipDir)tool-inf\tool.json', [IO.File]::ReadAllText('$(_ToolZipDir)tool-inf\tool.json').Replace('${version}','$(SkylineNumericVersion)').Replace('net10\\','$(_NetFolder)\\'))&quot;" />
 
     <!-- The Windows MCP server: the native SkylineMcpServer.exe and the SkylineRunner executables
          it ships beside it (no .pdb) -->
@@ -149,6 +157,12 @@
     <ZipDirectory SourceDirectory="$(_ToolZipDir)" DestinationFile="$(_ToolZipPath)" />
 
     <Message Importance="high" Text="Tool ZIP created: $(_ToolZipPath)" />
+
+    <!-- SkylineMcpTest checks the committed Tool Store ZIP against EXPECTED_ZIP_VERSION, so
+         set it to the version just stamped. Written only when it changes, so that an unchanged
+         version does not make TestFunctional rebuild. \x22 is the double quote. -->
+    <Exec Condition="'$(ConnectorDotNet)' == '10'"
+          Command="powershell -NoProfile -Command &quot;$p='$(MSBuildProjectDirectory)\..\..\..\..\TestFunctional\SkylineMcpTest.cs'; $t=[IO.File]::ReadAllText($p); $n=[regex]::Replace($t,'(EXPECTED_ZIP_VERSION = \x22)[^\x22]*','${1}$(SkylineNumericVersion)'); if ($n -ne $t) { [IO.File]::WriteAllText($p,$n); Write-Host 'Set EXPECTED_ZIP_VERSION in SkylineMcpTest.cs to $(SkylineNumericVersion)' }&quot;" />
   </Target>
 
 </Project>

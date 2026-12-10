@@ -6,7 +6,10 @@
        window is the same source as that connector. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- .NET 10, the version Skyline runs on, except in the test ZIPs that
+         ..\SkylineAiConnector\SkylineAiConnector.csproj makes with -p:ConnectorDotNet=9 or 11 -->
+    <ConnectorDotNet Condition="'$(ConnectorDotNet)' == ''">10</ConnectorDotNet>
+    <TargetFramework>net$(ConnectorDotNet).0</TargetFramework>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>

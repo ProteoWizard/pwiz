@@ -771,6 +771,15 @@ namespace pwiz.Skyline.ToolsUI {
                         "", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The tool is installed, but the .NET runtime it needs could not be downloaded. Skyline will try again when you run the tool..
+        /// </summary>
+        public static string ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_ {
+            get {
+                return ResourceManager.GetString("ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Are you sure you want to clear all saved settings? This will immediately return {0} to its original configuration and cannot be undone..

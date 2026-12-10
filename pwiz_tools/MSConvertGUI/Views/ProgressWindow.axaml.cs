@@ -113,15 +113,15 @@ internal sealed partial class ProgressWindow : Window
         });
     }
 
-    /// <summary>What readers write to stderr goes to the log of every running job, as it cannot
-    /// be told which one wrote it.</summary>
-    private void OnErrorOutput(string line)
+    /// <summary>Adds a line written to stderr to the log of the job that wrote it, or to every
+    /// running job's log when no job is known to have written it.</summary>
+    private void OnErrorOutput(JobInfo? writer, string line)
     {
         Dispatcher.UIThread.Post(() =>
         {
             if (_closed)
                 return;
-            foreach (var job in Jobs.Where(j => j.Info.Started && !j.Info.Finished))
+            foreach (var job in Jobs.Where(j => writer != null ? j.Info == writer : j.Info.Started && !j.Info.Finished))
                 job.AppendLog(line);
         });
     }

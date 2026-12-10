@@ -634,9 +634,10 @@ namespace pwiz.Skyline.ToolsUI
                             Directory.Exists(removeTool.ToolDirPath) &&
                             !referencedPaths.Contains(removeTool.ToolDirPath))
                         {
-                            DirectoryEx.SafeDelete(removeTool.ToolDirPath);                                                                            
+                            DirectoryEx.SafeDelete(removeTool.ToolDirPath);
                         }
-                    }    
+                    }
+                    new ToolDotNetRuntimes().RemoveUnneeded(ToolList);
                 }
 
                 Settings.Default.ToolList = Properties.ToolList.CopyTools(ToolList); 

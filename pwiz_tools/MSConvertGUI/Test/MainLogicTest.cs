@@ -116,6 +116,54 @@ public class MainLogicTest
         AssertEquivalentMzml(cliOut, guiOut);
     }
 
+    /// <summary>The GUI always converts with --continueOnError, and the writers report each
+    /// skipped spectrum on Console.Error. Those lines must reach the progress window's log, the
+    /// log of the file they are about, or a file with missing spectra reports nothing.</summary>
+    [TestMethod]
+    public void ErrorOutput_ForwardsLinesToTheProgressLog()
+    {
+        var original = Console.Error;
+        var lines = new System.Collections.Concurrent.ConcurrentQueue<(JobInfo? Job, string Text)>();
+        Action<JobInfo?, string> handler = (job, text) => lines.Enqueue((job, text));
+        ErrorOutputForwarder.LineWritten += handler;
+        try
+        {
+            ErrorOutputForwarder.Install();
+            Console.Error.Write("Skipping spectrum 1 ");
+            Console.Error.WriteLine("\"scan=2\": unreadable scan");
+            CollectionAssert.AreEqual(new[] { ((JobInfo?)null, "Skipping spectrum 1 \"scan=2\": unreadable scan") }, lines.ToArray(),
+                "text written outside a conversion names no job");
+
+            // With parallel conversions, each line must name the job that wrote it - including from
+            // a task the conversion started - so the progress window logs it only for that file.
+            var writer = new JobInfo();
+            lines.Clear();
+            ErrorOutputForwarder.CurrentJob.Value = writer;
+            try
+            {
+                Console.Error.WriteLine("from the job's thread");
+                Task.Run(() => Console.Error.WriteLine("from a task it started")).Wait();
+            }
+            finally
+            {
+                ErrorOutputForwarder.CurrentJob.Value = null;
+            }
+            CollectionAssert.AreEqual(new[] { writer }, lines.Select(line => line.Job).Distinct().ToArray(),
+                "every line names the writing job");
+
+            // Lines from threads writing at once each arrive whole.
+            lines.Clear();
+            Parallel.For(0, 200, i => Console.Error.WriteLine($"line {i}"));
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, 200).Select(i => $"line {i}").ToArray(),
+                lines.Select(line => line.Text).ToArray(), "a line was split or spliced");
+        }
+        finally
+        {
+            ErrorOutputForwarder.LineWritten -= handler;
+            Console.SetError(original);
+        }
+    }
+
     /// <summary>mzML→mzXML through both paths must agree (file-name extension + format flag).</summary>
     [TestMethod]
     public void MzML_To_MzXML_GuiMatchesCli()
@@ -151,6 +199,23 @@ public class MainLogicTest
             var config = MainLogic.ParseCommandLine(_tempDir, args);
             Assert.AreEqual(expected, config.WriteConfig.EncoderConfig.Compression, args);
         }
+    }
+
+    /// <summary>The writers stop when a progress update returns Cancel, and the GUI then deletes the
+    /// partial output. A progress window that fails to show an update must not be read as the user
+    /// cancelling, or the conversion is lost; only a real cancel stops it.</summary>
+    [TestMethod]
+    public void Update_CancelsOnlyWhenTheUserCancels()
+    {
+        var logic = new MainLogic(new JobInfo(), new Map<string, int>(), calculateSHA1Mutex: new object())
+        {
+            PercentageUpdate = (_, _, _) => throw new InvalidOperationException("window handle not created"),
+        };
+        var message = new IterationListener.UpdateMessage { iterationIndex = 5, iterationCount = 20, message = string.Empty };
+        Assert.AreEqual(IterationListener.Status.Ok, logic.update(message), "a failed progress update cancelled the conversion");
+
+        logic.ForceExit();
+        Assert.AreEqual(IterationListener.Status.Cancel, logic.update(message), "a real cancel must still stop the write");
     }
 
     /// <summary>mz5 (read-only) and the pwiz text format have no writer. A <c>--mz5</c> or

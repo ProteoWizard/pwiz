@@ -21,6 +21,7 @@
 // ToolInstaller predates nullable annotations
 #nullable disable
 
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
@@ -37,22 +38,36 @@ namespace pwiz.SkylineAvalonia.Tools;
 internal sealed class ZipToolInstaller : IUnpackZipToolSupport
 {
     /// <summary>
-    /// Installs the tool and saves the tool list. Returns the messages the installation produced.
+    /// Installs the tool and saves the tool list. Returns the tools installed and the messages the
+    /// installation produced.
     /// </summary>
-    public IReadOnlyList<string> Install(string zipPath)
+    public (IList<ToolDescription> Tools, IList<string> Messages) Install(string zipPath)
     {
         var toolListStart = ToolList.CopyTools(Settings.Default.ToolList);
         try
         {
             var result = ToolInstaller.UnpackZipTool(zipPath, this);
             Settings.Default.Save();
-            return result.MessagesThrown;
+            return (result.ValidToolsFound, result.MessagesThrown);
         }
         catch
         {
             Settings.Default.ToolList = toolListStart;
             throw;
         }
+    }
+
+    /// <summary>
+    /// Downloads the .NET runtimes newly installed tools need, and removes those that the tools they
+    /// replaced needed and no tool needs now, as Skyline's ToolInstallUI does. Downloads, so it is
+    /// called off the UI thread. A tool whose runtime could not be downloaded stays installed:
+    /// <see cref="ToolLauncher"/> tries again when it is run.
+    /// </summary>
+    public static void UpdateDotNetRuntimes(IList<ToolDescription> installedTools, IProgressMonitor progressMonitor)
+    {
+        var runtimes = new ToolDotNetRuntimes();
+        runtimes.RemoveUnneeded(Settings.Default.ToolList);
+        runtimes.DownloadFor(installedTools, progressMonitor);
     }
 
     public bool? ShouldOverwriteAnnotations(List<AnnotationDef> annotations)

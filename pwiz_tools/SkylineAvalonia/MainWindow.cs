@@ -792,15 +792,16 @@ internal sealed class MainWindow : Window
 
     private void RunTool(ToolDescription tool)
     {
-        try
+        // Off the UI thread: the tool may need a .NET runtime downloaded first
+        var state = _state!;
+        var launcher = new ToolLauncher(() => state);
+        var progressMonitor = new StatusBarProgressMonitor(this);
+        Task.Run(() => launcher.Run(tool, progressMonitor)).ContinueWith(task =>
         {
-            new ToolLauncher(() => _state!).Run(tool);
-            _status.Text = "Started " + tool.DisplayTitle;
-        }
-        catch (Exception e)
-        {
-            _status.Text = "Failed to start " + tool.DisplayTitle + ": " + e.Message;
-        }
+            _status.Text = task.Exception == null
+                ? "Started " + tool.DisplayTitle
+                : "Failed to start " + tool.DisplayTitle + ": " + task.Exception.GetBaseException().Message;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>File > Export > Report..., as Skyline's ShowExportReportDialog.</summary>
@@ -1173,17 +1174,28 @@ internal sealed class MainWindow : Window
         {
             if (task.Result is not { } path)
                 return;
+            (IList<ToolDescription> Tools, IList<string> Messages) installed;
             try
             {
-                var messages = new ZipToolInstaller().Install(path);
-                _status.Text = messages.Count > 0
-                    ? string.Join(" ", messages)
-                    : "Installed " + Path.GetFileName(path);
+                installed = new ZipToolInstaller().Install(path);
             }
             catch (Exception e)
             {
                 _status.Text = "Failed to install " + Path.GetFileName(path) + ": " + e.Message;
+                return;
             }
+            string installedText = installed.Messages.Count > 0
+                ? string.Join(" ", installed.Messages)
+                : "Installed " + Path.GetFileName(path);
+            _status.Text = installedText;
+            var progressMonitor = new StatusBarProgressMonitor(this);
+            Task.Run(() => ZipToolInstaller.UpdateDotNetRuntimes(installed.Tools, progressMonitor)).ContinueWith(update =>
+            {
+                _status.Text = update.Exception == null
+                    ? installedText
+                    : installedText + " The .NET runtime it needs could not be downloaded (" +
+                      update.Exception.GetBaseException().Message + "). Skyline will try again when you run the tool.";
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
     /// <summary>View > Live Reports, with Skyline's items in Skyline's order.</summary>

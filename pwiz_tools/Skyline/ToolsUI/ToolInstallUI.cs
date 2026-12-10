@@ -158,11 +158,37 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     MessageDlg.Show(parent, message);
                 }
+                UpdateDotNetRuntimes(parent, result.ValidToolsFound);
             }
             else
             {
                 // If result is Null, then we want to discard changes made to the ToolsList
                 Settings.Default.ToolList = toolListStart;
+            }
+        }
+
+        /// <summary>
+        /// Downloads the .NET runtimes newly installed tools need, and removes those that the tools
+        /// they replaced needed and no tool needs now. A tool whose runtime could not be downloaded
+        /// stays installed: Skyline tries again when it is run.
+        /// </summary>
+        private static void UpdateDotNetRuntimes(Control parent, IList<ToolDescription> installedTools)
+        {
+            var runtimes = new ToolDotNetRuntimes();
+            try
+            {
+                runtimes.RemoveUnneeded(Settings.Default.ToolList);
+                bool needsDownload = installedTools.Select(ToolDotNetRuntimes.GetRuntimeConfig)
+                    .Any(config => config != null && runtimes.FindDotNetRoot(config) == null);
+                if (!needsDownload)
+                    return;
+                using var dlg = new LongWaitDlg();
+                dlg.PerformWork(parent, 1000, progressMonitor => runtimes.DownloadFor(installedTools, progressMonitor));
+            }
+            catch (Exception x)
+            {
+                ExceptionUtilUI.DisplayOrReportException(parent, x,
+                    ToolsUIResources.ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_);
             }
         }
 

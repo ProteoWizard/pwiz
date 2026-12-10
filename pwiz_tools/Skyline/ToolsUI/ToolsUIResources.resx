@@ -291,6 +291,9 @@
   <data name="ToolInstallUI_InstallZipFromWeb_The_server_returned_an_invalid_response__It_might_be_down_for_maintenance__Please_check_the_Tool_Store_on_the_skyline_ms_website_" xml:space="preserve">
     <value>The server returned an invalid response. It might be down for maintenance. Please check the Tool Store on the skyline.ms website.</value>
   </data>
+  <data name="ToolInstallUI_UpdateDotNetRuntimes_The_tool_is_installed__but_the__NET_runtime_it_needs_could_not_be_downloaded__Skyline_will_try_again_when_you_run_the_tool_" xml:space="preserve">
+    <value>The tool is installed, but the .NET runtime it needs could not be downloaded. Skyline will try again when you run the tool.</value>
+  </data>
   <data name="ToolOptionsUI_btnResetSettings_Click_Are_you_sure_you_want_to_clear_all_saved_settings__This_will_immediately_return__0__to_its_original_configuration_and_cannot_be_undone_" xml:space="preserve">
     <value>Are you sure you want to clear all saved settings? This will immediately return {0} to its original configuration and cannot be undone.</value>
   </data>

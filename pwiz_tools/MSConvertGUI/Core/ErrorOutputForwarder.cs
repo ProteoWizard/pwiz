@@ -23,22 +23,36 @@ using System.Text;
 namespace MSConvertGUI;
 
 /// <summary>
-/// Stands in for Console.Error so that what the readers and vendor SDKs write there (Thermo and
-/// Bruker report problems that way) reaches the conversion log, a whole line at a time. Writes
-/// still go to the original stream too.
+/// Stands in for Console.Error so that what the readers and vendor SDKs write there reaches the
+/// conversion log a whole line at a time: the library's --continueOnError skip messages, and the
+/// problems Thermo and Bruker report. Writes still go to the original stream too.
 /// </summary>
+/// <remarks>
+/// Each line names the job whose conversion wrote it, through <see cref="CurrentJob"/>, so with
+/// files converting in parallel it is logged only for its own file. Partial lines are kept per
+/// job, so pieces from parallel conversions are not spliced into each other's lines.
+/// </remarks>
 internal sealed class ErrorOutputForwarder : TextWriter
 {
     private readonly TextWriter _original;
-    private readonly StringBuilder _line = new();
-    private readonly object _lock = new();
+    private readonly Dictionary<object, StringBuilder> _lines = new();
+    private readonly object _noJob = new();
 
     private ErrorOutputForwarder(TextWriter original)
     {
         _original = original;
     }
 
-    public static event Action<string>? LineWritten;
+    /// <summary>
+    /// The job whose conversion is running in this flow of execution. <see cref="MainLogic"/> sets
+    /// it around each conversion, and it flows into the tasks the conversion starts. Threads the
+    /// conversion did not start, such as a vendor SDK's own, do not carry it.
+    /// </summary>
+    public static readonly AsyncLocal<JobInfo?> CurrentJob = new();
+
+    /// <summary>Raised for each line, with the job that wrote it, or null when no job is known to
+    /// have written it.</summary>
+    public static event Action<JobInfo?, string>? LineWritten;
 
     public static void Install()
     {
@@ -48,31 +62,47 @@ internal sealed class ErrorOutputForwarder : TextWriter
 
     public override Encoding Encoding => _original.Encoding;
 
-    public override void Write(char value)
-    {
-        _original.Write(value);
-        string? line = null;
-        lock (_lock)
-        {
-            if (value == '\n')
-            {
-                line = _line.ToString().TrimEnd('\r');
-                _line.Clear();
-            }
-            else
-            {
-                _line.Append(value);
-            }
-        }
-        if (line != null)
-            LineWritten?.Invoke(line);
-    }
+    public override void Write(char value) => Write(value.ToString());
+
+    public override void Write(char[] buffer, int index, int count) => Write(new string(buffer, index, count));
+
+    // The base class writes the text and the line end separately, and another thread's text could
+    // land between them.
+    public override void WriteLine(string? value) => Write(value + NewLine);
 
     public override void Write(string? value)
     {
-        if (value == null)
+        if (string.IsNullOrEmpty(value))
             return;
-        foreach (char c in value)
-            Write(c);
+        _original.Write(value);
+        var job = CurrentJob.Value;
+        var completed = new List<string>();
+        lock (_lines)
+        {
+            object key = (object?)job ?? _noJob;
+            if (!_lines.TryGetValue(key, out var line))
+                _lines[key] = line = new StringBuilder();
+            foreach (char c in value)
+            {
+                if (c == '\n')
+                {
+                    completed.Add(line.ToString().TrimEnd('\r'));
+                    line.Clear();
+                }
+                else
+                {
+                    line.Append(c);
+                }
+            }
+            if (line.Length == 0)
+                _lines.Remove(key);
+        }
+        // The caller is often a writer mid-conversion; a log that cannot be shown must not abort it
+        foreach (string text in completed)
+        {
+            try { LineWritten?.Invoke(job, text); }
+            // ReSharper disable once EmptyGeneralCatchClause
+            catch (Exception) { }
+        }
     }
 }

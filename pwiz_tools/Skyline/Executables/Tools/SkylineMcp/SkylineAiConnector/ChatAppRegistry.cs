@@ -269,7 +269,7 @@ namespace SkylineAiConnector
                     RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 // Quoted so a user profile path with a space stays one argument
                 RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- " +
-                                        string.Join(" ", ServerCommandLine.Select(QuoteArgument)));
+                                        string.Join(" ", GetServerCommandLine().Select(QuoteArgument)));
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -485,7 +485,7 @@ namespace SkylineAiConnector
 
         public static void AddToCodex()
         {
-            RunCodexCli(new[] { "mcp", "add", MCP_SERVER_NAME, "--" }.Concat(ServerCommandLine).ToArray());
+            RunCodexCli(new[] { "mcp", "add", MCP_SERVER_NAME, "--" }.Concat(GetServerCommandLine()).ToArray());
         }
 
         public static void RemoveFromCodex()
@@ -770,9 +770,9 @@ namespace SkylineAiConnector
         }
 
         // The command and its arguments after the "--" of `claude mcp add` and `codex mcp add`
-        private static string[] ServerCommandLine
+        private static string[] GetServerCommandLine()
         {
-            get { return new[] { McpServerDeployer.ServerCommand }.Concat(McpServerDeployer.ServerArguments).ToArray(); }
+            return new[] { McpServerDeployer.ServerCommand }.Concat(McpServerDeployer.ServerArguments).ToArray();
         }
 
         // -- Helpers --
@@ -891,8 +891,9 @@ namespace SkylineAiConnector
                 commandLine.Add(text);
             }
             var comparison = McpServerDeployer.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            return commandLine.Count == ServerCommandLine.Length &&
-                   commandLine.Zip(ServerCommandLine, (actual, expected) =>
+            var serverCommandLine = GetServerCommandLine();
+            return commandLine.Count == serverCommandLine.Length &&
+                   commandLine.Zip(serverCommandLine, (actual, expected) =>
                        string.Equals(actual.Replace('\\', '/'), expected, comparison)).All(match => match)
                 ? entry
                 : null;
