@@ -265,7 +265,7 @@ namespace SkylineAiConnector
                     RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
                 // Quoted so a user profile path with a space stays one argument
                 RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- " +
-                                        string.Join(" ", ServerCommandLine.Select(QuoteArgument)));
+                                        string.Join(" ", GetServerCommandLine().Select(QuoteArgument)));
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -805,13 +805,13 @@ namespace SkylineAiConnector
         /// "--" and an entry holds them in "command" and "args". The native Windows server takes no
         /// arguments; a server started through dotnet takes its dll as one.
         /// </summary>
-        private static string[] ServerCommandLine
+        private static string[] GetServerCommandLine()
         {
-            get { return new[] { McpServerDeployer.DeployedExePath.Replace('\\', '/') }; }
+            return new[] { McpServerDeployer.DeployedExePath.Replace('\\', '/') };
         }
 
         /// <summary>
-        /// Returns the server entry if it runs <see cref="ServerCommandLine"/>, its command and then all of
+        /// Returns the server entry if it runs <see cref="GetServerCommandLine"/>, its command and then all of
         /// its arguments, else null.
         /// </summary>
         private static JsonNode IsEntryForServer(JsonNode entry)
@@ -826,8 +826,9 @@ namespace SkylineAiConnector
                     return null;
                 commandLine.Add(text);
             }
-            return commandLine.Count == ServerCommandLine.Length &&
-                   commandLine.Zip(ServerCommandLine, (actual, expected) =>
+            var serverCommandLine = GetServerCommandLine();
+            return commandLine.Count == serverCommandLine.Length &&
+                   commandLine.Zip(serverCommandLine, (actual, expected) =>
                        string.Equals(actual.Replace('\\', '/'), expected, StringComparison.OrdinalIgnoreCase)).All(match => match)
                 ? entry
                 : null;
