@@ -162,7 +162,8 @@ internal static class MzmlXml
     /// an mzML file. As a string it is two bytes per char allocated once by the reader's value
     /// builder and again for the string, per array, per spectrum.
     /// <paramref name="lengthHint"/> is the expected length (the <c>encodedLength</c>
-    /// attribute); the buffer grows if the text is longer.
+    /// attribute). It is only a hint, taken from the file: it is capped, and the buffer grows
+    /// if the text is longer.
     /// </remarks>
     internal static char[] ReadElementChars(XmlReader r, int lengthHint, out int length)
     {
@@ -176,14 +177,17 @@ internal static class MzmlXml
             return copy;
         }
 
-        char[] buffer = System.Buffers.ArrayPool<char>.Shared.Rent(System.Math.Max(lengthHint, 0) + 256);
+        if (r.IsEmptyElement)
+        {
+            // mzMLb's <binary/>, whose data is in HDF5: nothing to read, so nothing to size.
+            r.Read();
+            return System.Buffers.ArrayPool<char>.Shared.Rent(1);
+        }
+
+        const int maxHint = 1 << 20;
+        char[] buffer = System.Buffers.ArrayPool<char>.Shared.Rent(System.Math.Clamp(lengthHint, 0, maxHint) + 256);
         try
         {
-            if (r.IsEmptyElement)
-            {
-                r.Read();
-                return buffer;
-            }
             r.Read();
             while (r.NodeType != XmlNodeType.EndElement)
             {
@@ -197,7 +201,7 @@ internal static class MzmlXml
                         {
                             if (length == buffer.Length)
                             {
-                                char[] bigger = System.Buffers.ArrayPool<char>.Shared.Rent(buffer.Length * 2);
+                                char[] bigger = System.Buffers.ArrayPool<char>.Shared.Rent(GrownLength(buffer.Length));
                                 System.Array.Copy(buffer, bigger, length);
                                 System.Buffers.ArrayPool<char>.Shared.Return(buffer);
                                 buffer = bigger;
@@ -227,6 +231,15 @@ internal static class MzmlXml
             System.Buffers.ArrayPool<char>.Shared.Return(buffer);
             throw;
         }
+    }
+
+    /// <summary>Twice <paramref name="length"/>, up to the largest array there can be.
+    /// Throws when a buffer of that size is already full.</summary>
+    internal static int GrownLength(int length)
+    {
+        if (length >= System.Array.MaxLength)
+            throw new System.IO.InvalidDataException("A binary data array is too large to read into memory.");
+        return (int)System.Math.Min(System.Math.Max(2L * length, 256), System.Array.MaxLength);
     }
 
     /// <summary>Advances the reader to the next element, returning true when positioned on one.</summary>

@@ -670,7 +670,7 @@ public sealed class BinaryDataEncoder
     {
         using var input = new MemoryStream(compressed, 0, length, writable: false);
         using var z = new ZLibStream(input, CompressionMode.Decompress);
-        byte[] output = ArrayPool<byte>.Shared.Rent(Math.Max(4096, length * 4));
+        byte[] output = ArrayPool<byte>.Shared.Rent((int)Math.Clamp(4L * length, 4096, 1 << 30));
         int total = 0;
         try
         {
@@ -678,7 +678,9 @@ public sealed class BinaryDataEncoder
             {
                 if (total == output.Length)
                 {
-                    byte[] bigger = ArrayPool<byte>.Shared.Rent(output.Length * 2);
+                    if (output.Length >= Array.MaxLength)
+                        throw new InvalidDataException("A compressed binary data array is too large to read into memory.");
+                    byte[] bigger = ArrayPool<byte>.Shared.Rent((int)Math.Min(2L * output.Length, Array.MaxLength));
                     Buffer.BlockCopy(output, 0, bigger, 0, total);
                     ArrayPool<byte>.Shared.Return(output);
                     output = bigger;

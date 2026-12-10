@@ -25,7 +25,8 @@ public class MzmlWindowReadTests
     // the file's last spectrum.
     private const int SpectrumCount = 150;
 
-    // The workers start on the third forward read in a row.
+    // A window is read on the second forward read in a row, and the workers start on the third.
+    private const int ReadsBeforeWindow = 1;
     private const int ReadsBeforeParseAhead = 2;
 
     [TestMethod]
@@ -48,7 +49,9 @@ public class MzmlWindowReadTests
                 // On one thread 150 spectra are three windows of 64; on several, the 148 the
                 // workers are started for are ten of 16. Fewer means the walk left the windows
                 // for the original path, and the comparison above proved nothing about them.
-                int windows = threads == 1 ? 3 : (SpectrumCount - ReadsBeforeParseAhead + 15) / 16;
+                int windows = list.DecodeThreadsInEffect == 1
+                    ? (SpectrumCount - ReadsBeforeWindow + 63) / 64
+                    : (SpectrumCount - ReadsBeforeParseAhead + 15) / 16;
                 Assert.AreEqual(windows, list.WindowsLoaded, $"threads {threads}: windows loaded");
                 Assert.IsFalse(list.WindowUnusable, $"threads {threads}: the window was abandoned");
                 // Workers that reach the end of the spectra exit; they do not wait for Dispose.
@@ -116,6 +119,8 @@ public class MzmlWindowReadTests
         try
         {
             var expected = ReadEager(path);
+            if (Environment.ProcessorCount < 2)
+                Assert.Inconclusive("needs two processors: the thread count is clamped to the processor count");
             using var msd = new MSData();
             // Two workers stay within 64 spectra of the caller, so partway through this file
             // they are still running, which is what the checks below need.
@@ -142,15 +147,55 @@ public class MzmlWindowReadTests
             AssertSame(expected[firstLeg + 1], Snapshot(twice), "second read");
             Assert.IsTrue(list.ParsingAhead, "a repeated read stopped the workers");
 
-            // Going back leaves the walk: the workers stop.
-            AssertSame(expected[5], Snapshot(list.GetSpectrum(5, getBinaryData: true)), "back");
-            Assert.IsFalse(list.ParsingAhead, "the workers kept running after the caller went back");
+            // One look back - a filter fetching an earlier MS1 scan - is served and the workers
+            // carry on with the walk.
+            AssertSame(expected[4], Snapshot(list.GetSpectrum(4, getBinaryData: true)), "look back");
+            Assert.IsTrue(list.ParsingAhead, "one read off the walk stopped the workers");
+            AssertSame(expected[firstLeg + 2], Snapshot(list.GetSpectrum(firstLeg + 2, getBinaryData: true)), "after looking back");
+            Assert.IsTrue(list.ParsingAhead);
 
-            // And a new forward walk from there starts them again.
+            // Going back and staying there leaves the walk: the workers stop.
+            foreach (int i in new[] { 20, 12, 5, 30 })
+                AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "scattered");
+            Assert.IsFalse(list.ParsingAhead, "the workers kept running after the caller left the walk");
+
+            // And a new forward walk starts them again.
             for (int i = 6; i < list.Count; i++)
                 AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "second walk");
             Assert.IsTrue(list.WindowsLoaded >= windowsForFirstLeg + 8, "the workers did not restart for the second walk");
             Assert.IsFalse(list.WindowUnusable);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Spectra of several megabytes each - profile data - are more than a worker's preferred
+    /// window, so each is read as a window of its own, and the walk still returns what the
+    /// eager parse returns.
+    /// </summary>
+    [TestMethod]
+    public void Window_LargeSpectraAreReadOnePerWorkerWindow()
+    {
+        const int count = 12;
+        string path = WriteFixture(count, peaksPerSpectrum: 150_000);
+        try
+        {
+            Assert.IsTrue(new FileInfo(path).Length > count * (3L << 20), "fixture spectra are not large");
+            Assert.IsTrue(new FileInfo(path).Length < 64L << 20, "fixture no longer fits one single-thread window");
+            var expected = ReadEager(path);
+            foreach (int threads in new[] { 1, 8 })
+            {
+                using var msd = new MSData();
+                var list = OpenLazy(path, msd, threads);
+                for (int i = 0; i < list.Count; i++)
+                    AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), $"large, threads {threads}");
+                Assert.AreEqual(list.DecodeThreadsInEffect == 1 ? 1 : count - ReadsBeforeParseAhead, list.WindowsLoaded,
+                    $"threads {threads}: windows loaded");
+                Assert.IsFalse(list.WindowUnusable);
+            }
         }
         finally
         {
@@ -168,6 +213,8 @@ public class MzmlWindowReadTests
         string path = WriteFixture();
         try
         {
+            if (Environment.ProcessorCount < 2)
+                Assert.Inconclusive("needs two processors: the thread count is clamped to the processor count");
             using (var msd = new MSData())
             {
                 var list = OpenLazy(path, msd, threads: 2);
@@ -229,7 +276,7 @@ public class MzmlWindowReadTests
                 Assert.IsFalse(list.ParsingAhead, $"threads {threads}: workers left running");
                 // One window on one thread. Workers may have read several before the first bad
                 // slice was asked for, but none after.
-                Assert.IsTrue(threads == 1 ? list.WindowsLoaded == 1 : list.WindowsLoaded >= 1,
+                Assert.IsTrue(list.DecodeThreadsInEffect == 1 ? list.WindowsLoaded == 1 : list.WindowsLoaded >= 1,
                     $"threads {threads}: {list.WindowsLoaded} windows read");
                 int windows = list.WindowsLoaded;
                 for (int i = 0; i < list.Count; i++)
@@ -340,11 +387,11 @@ public class MzmlWindowReadTests
     /// differ in length - with an integer array on some, a precursor on the MS2 ones, and
     /// one spectrum with no peaks at all.
     /// </summary>
-    private static string WriteFixture()
+    private static string WriteFixture(int spectrumCount = SpectrumCount, int peaksPerSpectrum = 0)
     {
         var msd = new MSData();
         var simple = new SpectrumListSimple();
-        for (int i = 0; i < SpectrumCount; i++)
+        for (int i = 0; i < spectrumCount; i++)
         {
             bool ms2 = i % 4 != 0;
             var spectrum = new Spectrum { Index = i, Id = $"scan={i + 1}" };
@@ -358,7 +405,7 @@ public class MzmlWindowReadTests
                 spectrum.Precursors.Add(precursor);
             }
 
-            int peaks = i == 37 ? 0 : 5 + ((i * 37) % 400);
+            int peaks = peaksPerSpectrum > 0 ? peaksPerSpectrum : i == 37 ? 0 : 5 + ((i * 37) % 400);
             var mz = new BinaryDataArray();
             mz.Params.Set(CVID.MS_m_z_array);
             var intensity = new BinaryDataArray();

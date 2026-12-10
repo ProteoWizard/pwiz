@@ -34,7 +34,8 @@ public class MzmlBinaryTextTests
 
         foreach (string document in documents)
         foreach (bool ignoreWhitespace in new[] { true, false })
-        foreach (int hint in new[] { 0, 3, 100_000 })
+        // The hint comes from the file (encodedLength), so a wrong one must do no harm.
+        foreach (int hint in new[] { 0, 3, 100_000, -5, int.MaxValue })
         {
             string what = $"{document[..Math.Min(document.Length, 60)]}, ignoreWhitespace {ignoreWhitespace}, hint {hint}";
             using var expectedReader = OpenAtBinary(document, ignoreWhitespace);

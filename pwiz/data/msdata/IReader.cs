@@ -221,25 +221,27 @@ public sealed class ReaderConfig
     ///   <item>
     ///     A host that reads one file at a time should set it. Measured on a 3.85 GB Astral
     ///     mzML (163,594 spectra) already in the operating system's cache, walking every
-    ///     spectrum with its peaks and nothing else: 1 thread 15.6 s, 2 threads 9.2 s,
-    ///     4 threads 5.7 s, 8 threads 4.3 s, 16 threads 4.4 s. Read cold from a hard drive the
-    ///     same file takes 19 s at 1 thread and 18 s at 8, where the disk is the limit. 8 is a
-    ///     reasonable setting; more buys nothing.
+    ///     spectrum with its peaks and nothing else: 1 thread 15 s, 2 threads 8.4 s,
+    ///     4 threads 5.5 s, 8 threads 4.2 s, 16 threads 4.8 s. Read cold from a hard drive the
+    ///     same file takes 19 s at 1 thread and 18 s at 8, where the disk is the limit; cold
+    ///     from an NVMe drive, 15 s and 3.9 s. 8 is a reasonable setting; more buys nothing.
     ///   </item>
     /// </list>
     /// <para>
     /// Whatever this is set to, a caller walking indices FORWARD and asking for peaks is served
     /// from windows: the bytes of a run of consecutive spectra, read from the file in one
     /// forward read through a handle opened for sequential access. At 1 the window is 64
-    /// spectra and each is parsed from it as it is asked for, so nothing but the encoded bytes
-    /// is held. Above 1, each worker in turn reads a window of 16 spectra and parses it while
-    /// the next worker reads the one after; the workers keep within a few hundred spectra (and
-    /// 32 MB of encoded bytes) of the caller, and that many decoded spectra are held. They
-    /// start on the third forward read in a row, follow a caller that skips spectra or reads a
-    /// spectrum's metadata before its peaks, and stop when the caller goes back or jumps away,
-    /// when the list is disposed, at the end of the spectra, or after five seconds without a
-    /// read. Anything else - reading backward, by permutation, strided or metadata only -
-    /// takes the original seek-and-parse path and pays nothing.
+    /// spectra, read on the second forward read in a row, and each spectrum is parsed from it
+    /// as it is asked for, so nothing but the encoded bytes is held. Above 1, each worker in
+    /// turn reads a window of 16 spectra and parses it while the next worker reads the one
+    /// after; the workers keep within a few hundred spectra (and 32 MB of encoded bytes) of
+    /// the caller, and that many decoded spectra are held. They start on the third forward
+    /// read in a row, follow a caller that passes over a few spectra or reads a spectrum's
+    /// metadata before its peaks, sit out a single read elsewhere, and stop when the caller
+    /// leaves the walk, when the list is disposed, at the end of the spectra, or after five
+    /// seconds in which the caller takes nothing from them. Anything else - reading backward,
+    /// by permutation, in wide strides or metadata only - takes the original seek-and-parse
+    /// path and pays nothing.
     /// </para>
     /// <para>
     /// No reader is ever asked for spectra concurrently by this: the list still serves one

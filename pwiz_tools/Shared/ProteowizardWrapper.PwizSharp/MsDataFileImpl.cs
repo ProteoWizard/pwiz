@@ -201,7 +201,7 @@ namespace pwiz.ProteowizardWrapper
             bool combineIonMobilitySpectra = true, // Ask for IMS data in 3-array format by default (not guaranteed)
             bool trimNativeId = true,
             bool passEntireDiaPasefFrame = false, // Ask for Bruker DiaPASEF frames as a single chunk
-            int mzmlDecodeThreads = 1, // >1 decodes mzML binary arrays on a thread pool
+            int mzmlDecodeThreads = 1, // >1 parses mzML spectra ahead of a forward walk on that many threads
             SpectrumListDemux.Params demultiplex = null // Demultiplex overlapping-window or MSX DIA, when the run is multiplexed
             )
         {

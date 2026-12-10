@@ -120,15 +120,28 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
     private readonly bool[] _batchTaken = new bool[ParseAhead.SpectraPerWindow];
 
     // The index a caller walking forward through the peaks would ask for next (-1 until the
-    // first such read), and how many reads in a row have matched it. Reads without binary data
-    // do not count either way: a caller that looks at each spectrum's metadata before asking
-    // for its peaks is still walking forward.
+    // first such read), and how many reads in a row have gone forward from it. Reads without
+    // binary data do not count either way: a caller that looks at each spectrum's metadata
+    // before asking for its peaks is still walking forward. So is one that passes over a few
+    // spectra it does not want - the MS1 scans, for a caller after MS2 peaks.
     private int _nextSequential = -1;
     private int _forwardRun;
+    private const int MaxForwardSkip = 4;
 
-    // The workers start once this many reads in a row have gone forward, so that a caller
-    // reading a few spectra here and there never starts them.
+    // A window is read on the second forward read in a row, and the workers start on the
+    // third, so that a caller reading a spectrum here and there reads no more than it asks for.
+    private const int ForwardRunToReadWindow = 2;
     private const int ForwardRunToParseAhead = 3;
+
+    // Reads in a row that the workers could not serve. One read off the walk - a filter
+    // looking back at an MS1 scan - is served on the original path and the workers carry on;
+    // this many in a row and the caller has left the walk.
+    private int _aheadMisses;
+    private const int AheadMissesToStop = 4;
+
+    // Times in a row the workers were started and could not produce their first window.
+    private int _aheadFailedStarts;
+    private const int AheadFailedStartsToGiveUp = 3;
 
     /// <summary>Constructs a lazy spectrum list backed by an arbitrary seekable stream.
     /// <paramref name="openStream"/> is invoked once on first access — for plain mzML
@@ -233,7 +246,8 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
             Spectrum? spectrum = null;
             if (getBinaryData)
             {
-                bool forward = index == _nextSequential || _nextSequential < 0;
+                bool forward = _nextSequential < 0 ||
+                               (index >= _nextSequential && index - _nextSequential <= MaxForwardSkip);
                 _forwardRun = forward ? _forwardRun + 1 : 0;
                 _nextSequential = index + 1;
                 if (!_windowUnusable && _context.ExternalBinarySource is null)
@@ -263,15 +277,29 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
         if (_batch is null || index < _batchFirst || index >= _batchFirst + _batch.Length)
         {
             // Not in the window being served. The workers have the windows that follow it, in
-            // order; a request for anything behind them or far beyond them means the caller
-            // has left the walk they were started for. Filters that read backward
+            // order; a request for anything behind them or far beyond them is off the walk
+            // they were started for. One such read is served on the original path and the
+            // workers carry on. Several in a row - filters that read backward
             // (SpectrumList_PrecursorRefine), by permutation (SpectrumListSorter) or scattered
-            // across the run (SpectrumListScanSummer) end up here and are served on the
-            // original path with no workers running.
-            _batch = null;
-            if (_ahead is null || !_ahead.TryTake(index, out _batch, out _batchFirst))
+            // across the run (SpectrumListScanSummer) - and the workers are stopped.
+            if (_ahead is not null)
             {
-                StopParsingAhead();
+                if (_ahead.TryTake(index, out var taken, out int takenFirst))
+                {
+                    _batch = taken;
+                    _batchFirst = takenFirst;
+                    _aheadMisses = 0;
+                    _aheadFailedStarts = 0;
+                    System.Array.Clear(_batchTaken);
+                }
+                else if (_ahead.IsLive && ++_aheadMisses < AheadMissesToStop)
+                    return null;
+                else
+                    StopParsingAhead();
+            }
+
+            if (_ahead is null)
+            {
                 if (!forward || _forwardRun < ForwardRunToParseAhead)
                     return null;
 
@@ -280,14 +308,21 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
                 if (!_ahead.TryTake(index, out _batch, out _batchFirst))
                 {
                     // The workers could not produce the very window they were started on: the
-                    // index gives no usable byte range here, or the read failed. The original
-                    // path will say which.
+                    // index gives no usable byte range here (a spectrum too large for a
+                    // window, say), or the read failed. This spectrum goes to the original
+                    // path, which reports a failed read, and the next forward read starts
+                    // the workers again after it - unless it keeps happening.
                     StopParsingAhead();
-                    _windowUnusable = true;
+                    if (++_aheadFailedStarts >= AheadFailedStartsToGiveUp)
+                        _windowUnusable = true;
                     return null;
                 }
+                _aheadMisses = 0;
+                _aheadFailedStarts = 0;
+                System.Array.Clear(_batchTaken);
             }
-            System.Array.Clear(_batchTaken);
+            if (_batch is null || index < _batchFirst || index >= _batchFirst + _batch.Length)
+                return null;
         }
 
         int k = index - _batchFirst;
@@ -310,6 +345,7 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
         _ahead?.Stop();
         _ahead = null;
         _batch = null;
+        _aheadMisses = 0;
     }
 
     /// <summary>Reads on the original path a spectrum whose slice of the window did not
@@ -334,7 +370,7 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
     private Spectrum? ReadFromWindow(int index, bool forward)
     {
         bool inWindow = index >= _windowFirst && index < _windowFirst + _windowCount;
-        if (!inWindow && (!forward || !LoadWindow(index)))
+        if (!inWindow && (!forward || _forwardRun < ForwardRunToReadWindow || !LoadWindow(index)))
             return null;
 
         try
@@ -352,6 +388,9 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
     /// holds <see cref="_streamLock"/>.</summary>
     private bool LoadWindow(int first)
     {
+        // No window while the read is under way: it overwrites the buffer and the starts, and
+        // if it throws, the previous window must not be left describing the new bytes.
+        _windowCount = 0;
         _windowStream ??= _openSequentialStream?.Invoke() ?? (_stream ??= _openStream());
         _windowCount = ReadWindow(_windowStream, first, WindowSpectra, MaxWindowBytes, ref _window, _windowStarts);
         _windowFirst = first;
@@ -394,7 +433,9 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
             buffer = new byte[System.Math.Min(MaxWindowBytes, System.Math.Max(length, 2 * (buffer?.Length ?? 0)))];
 
         stream.Position = start;
-        if (stream.ReadAtLeast(buffer, length, throwOnEndOfStream: false) < length)
+        // Exactly the window: handed the whole buffer, an unbuffered stream would fill it,
+        // and the surplus would be read again for the next window.
+        if (stream.ReadAtLeast(buffer.AsSpan(0, length), length, throwOnEndOfStream: false) < length)
             return 0;
 
         Interlocked.Increment(ref _windowsLoaded);
@@ -488,7 +529,7 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
     /// <see cref="MaxAheadBytes"/> encoded bytes of the caller, so what is held is bounded
     /// however slowly the caller consumes. They are background threads, and they stop when the
     /// list stops them (the caller left the walk, or disposed the list), when they reach the
-    /// end of the spectra, or when the caller has taken nothing for <see cref="IdleExitMs"/> -
+    /// end of the spectra, or when the caller has taken no window for <see cref="IdleExitMs"/> -
     /// so a list that is abandoned without being disposed does not keep threads. The list
     /// starts a new set if the caller then resumes.</para>
     /// </remarks>

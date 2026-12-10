@@ -7,15 +7,15 @@ using Pwiz.Data.MsData.Spectra;
 namespace Pwiz.Data.MsData.Tests.Mzml;
 
 /// <summary>
-/// Pins the one property <see cref="ReaderConfig.MzmlDecodeThreads"/> rests on: decoding
-/// binary arrays on a thread pool must produce exactly the values the sequential path
-/// produces, in the same order.
+/// Pins the one property <see cref="ReaderConfig.MzmlDecodeThreads"/> rests on: parsing
+/// and decoding spectra on worker threads must produce exactly the values the sequential
+/// path produces, in the same order.
 ///
-/// That holds because decoding is a pure function of (base64 payload, encoder config) -
-/// <c>BinaryDataEncoder</c> carries nothing but a readonly config and its helpers are
-/// static - but "it should be pure" is an argument, and this is the check. Exact equality,
-/// not a tolerance: any tolerance here would hide the reordering bug the test exists to
-/// catch.
+/// That holds because parsing a spectrum is a pure function of its bytes and the document's
+/// reference maps - <c>BinaryDataEncoder</c> carries nothing but a readonly config and its
+/// helpers are static - but "it should be pure" is an argument, and this is the check. Exact
+/// equality, not a tolerance: any tolerance here would hide the reordering bug the test
+/// exists to catch.
 ///
 /// The peak fixture is <c>tiny.pwiz.1.1.mzML</c>, which the test project already copies to
 /// the output directory, so this cannot silently skip on a machine lacking the cpp test
