@@ -121,6 +121,7 @@ internal sealed class MainWindow : Window
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
     private readonly MenuItem _undoItem = new() { Header = "_Undo" };
     private readonly MenuItem _redoItem = new() { Header = "_Redo" };
+    private readonly MenuItem _peptideSettingsItem = new() { Header = "_Peptide Settings..." };
     private const string UNDO_REDO_LIST_CLASS = "undoRedoList";
     private readonly SplitButton _undoButton =CreateUndoRedoButton("Undo", "Edit_Undo");
     private readonly SplitButton _redoButton = CreateUndoRedoButton("Redo", "Edit_Redo");
@@ -400,6 +401,10 @@ internal sealed class MainWindow : Window
 
     private void ShowModeUI()
     {
+        // As SkylineWindow, whose menu names the settings for the targets of the interface
+        _peptideSettingsItem.Header = _modeUI == SrmDocument.DOCUMENT_TYPE.small_molecules
+            ? "_Molecule Settings..."
+            : "_Peptide Settings...";
         _settingModeUI = true;
         try
         {
@@ -548,12 +553,11 @@ internal sealed class MainWindow : Window
         // The rest of Skyline's menu bar, for the look of it.
         menu.Items.Add(new MenuItem { Header = "_Refine", IsEnabled = false });
         menu.Items.Add(view);
-        var peptideSettings = new MenuItem { Header = "_Peptide Settings..." };
-        peptideSettings.Click += (_, _) => ShowPeptideSettingsUI();
+        _peptideSettingsItem.Click += (_, _) => ShowPeptideSettingsUI();
         var documentSettings = new MenuItem { Header = "_Document Settings..." };
         documentSettings.Click += (_, _) => ShowDocumentSettingsDialog();
         var settings = new MenuItem { Header = "_Settings" };
-        settings.Items.Add(peptideSettings);
+        settings.Items.Add(_peptideSettingsItem);
         var transitionSettings = new MenuItem { Header = "_Transition Settings..." };
         transitionSettings.Click += (_, _) => ShowTransitionSettingsUI();
         settings.Items.Add(transitionSettings);
@@ -624,7 +628,7 @@ internal sealed class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.TransitionSettingsUI(document);
+        var dlg = new SettingsUI.TransitionSettingsUI(document, ModeUI);
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.TransitionSettings?>(this).ContinueWith(task =>
         {
             var transitionSettings = task.Result;
@@ -705,7 +709,7 @@ internal sealed class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.PeptideSettingsUI(document) { FileDialogs = FileDialogs };
+        var dlg = new SettingsUI.PeptideSettingsUI(document, ModeUI) { FileDialogs = FileDialogs };
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
             var peptideSettings = task.Result;
@@ -2501,7 +2505,7 @@ internal sealed class MainWindow : Window
         string documentName = path != null ? Path.GetFileName(path) : "(new document)";
         _summaryDocument.Title = documentName;
         AddHeading(documentName);
-        AddLine("Location", path != null ? Path.GetDirectoryName(path) ?? string.Empty : "Not saved");
+        AddLine("Location", path != null ? GetSummaryLocation(path) : "Not saved");
         AddLine("Format version", document.FormatVersion.ToString());
 
         var settings = document.Settings;
@@ -2539,6 +2543,16 @@ internal sealed class MainWindow : Window
         line.Children.Add(new TextBlock { Text = name, Width = 160, Foreground = Brushes.DimGray });
         line.Children.Add(new SelectableTextBlock { Text = value, TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
         _summary.Children.Add(line);
+    }
+
+    /// <summary>
+    /// The folder of the document, in full, or by its own name alone in a functional test, so that a
+    /// screenshot shows no folders of the machine it was taken on.
+    /// </summary>
+    private static string GetSummaryLocation(string path)
+    {
+        string folder = Path.GetDirectoryName(path) ?? string.Empty;
+        return ProgramContext.FunctionalTest ? Path.GetFileName(folder) : folder;
     }
 
     private void ShowProperties(TargetNode? node)

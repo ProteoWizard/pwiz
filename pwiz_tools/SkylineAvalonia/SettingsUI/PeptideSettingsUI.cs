@@ -108,12 +108,13 @@ internal sealed class PeptideSettingsUI : Window
     private readonly TextBox _ionRatioThreshold = new() { Width = 70 };
     private bool _loading;
 
-    public PeptideSettingsUI(SrmDocument document, TABS? tab = null)
+    public PeptideSettingsUI(SrmDocument document,
+        SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.proteomic, TABS? tab = null)
     {
         _document = document;
         _peptideSettings = document.Settings.PeptideSettings;
         _quantification = _peptideSettings.Quantification;
-        Title = "Peptide Settings";
+        Title = modeUI == SrmDocument.DOCUMENT_TYPE.small_molecules ? "Molecule Settings" : "Peptide Settings";
         Width = 460;
         SizeToContent = SizeToContent.Height;
         CanResize = false;

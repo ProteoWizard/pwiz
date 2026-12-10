@@ -70,7 +70,7 @@ internal sealed record ReportChoice(string Name, ViewInfo ViewInfo, ViewLayout? 
 /// When the replicates are pivoted into columns, the columns that are the same in every row, as the
 /// replicate's own, are shown in a grid of their own above the rows, as Skyline shows them.
 /// </summary>
-internal class ReportGridView : UserControl, IScrollToCurrent
+internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
 {
     /// <summary>The name the AI Connector knows the grid of rows by, its name in Skyline.</summary>
     public const string MAIN_GRID_NAME = "boundDataGridView";
@@ -88,6 +88,9 @@ internal class ReportGridView : UserControl, IScrollToCurrent
         OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
     private readonly Button _deleteButton = new() { Content = "Delete", IsVisible = false, Margin = new Thickness(0, 0, 8, 0) };
     private const double MIN_FIND_WIDTH = 60, MAX_FIND_WIDTH = 200;
+    // The most rows that are all made for an image taller than the window shows, which takes longer the more
+    // there are; a grid with more is drawn with the rows the window shows
+    private const int MAX_ALL_ROWS = 200;
     private readonly TextBox _find = new() { Width = MAX_FIND_WIDTH, MinWidth = MIN_FIND_WIDTH };
     private readonly TextBlock _records = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), Foreground = Brushes.DimGray };
     private readonly TextBlock _note = new() { Margin = new Thickness(6, 0, 6, 4), Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -781,6 +784,16 @@ internal class ReportGridView : UserControl, IScrollToCurrent
         double right = left + _table.Columns[column].Width.Value;
         double x = Math.Max(scrollViewer.Offset.X, right - scrollViewer.Viewport.Width);
         scrollViewer.Offset = new Vector(Math.Min(x, left), scrollViewer.Offset.Y);
+    }
+
+    /// <summary>
+    /// Lays the rows in a panel that makes them all, when there are few enough of them to draw at once, until
+    /// the result is disposed.
+    /// </summary>
+    public IDisposable RealizeAllRows()
+    {
+        return new ItemsPanelChange(_shown.Count <= MAX_ALL_ROWS ? _table : null,
+            new FuncTemplate<Panel?>(() => new StackPanel()));
     }
 
     /// <summary>
@@ -1569,6 +1582,31 @@ internal class ReportGridView : UserControl, IScrollToCurrent
                 .SetParameters(parameters)
                 .SetSourceRows(new RowSourceWrapper(rowSource).ListRowItems());
             return RunAll(cancellationToken, queryResults).TransformResults;
+        }
+    }
+
+    /// <summary>
+    /// Another panel for the items of a control, until disposed, when its own comes back. With no control,
+    /// nothing changes.
+    /// </summary>
+    private sealed class ItemsPanelChange : IDisposable
+    {
+        private readonly ItemsControl? _itemsControl;
+        private readonly ITemplate<Panel?>? _itemsPanel;
+
+        public ItemsPanelChange(ItemsControl? itemsControl, ITemplate<Panel?> itemsPanel)
+        {
+            _itemsControl = itemsControl;
+            if (itemsControl == null)
+                return;
+            _itemsPanel = itemsControl.ItemsPanel;
+            itemsControl.ItemsPanel = itemsPanel;
+        }
+
+        public void Dispose()
+        {
+            if (_itemsControl != null)
+                _itemsControl.ItemsPanel = _itemsPanel!;
         }
     }
 }

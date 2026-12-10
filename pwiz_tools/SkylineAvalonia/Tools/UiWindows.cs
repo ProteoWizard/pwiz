@@ -97,6 +97,10 @@ internal sealed class UiWindows
         var textRenderingMode = TextOptions.GetTextRenderingMode(form);
         TextOptions.SetTextRenderingMode(form, TextRenderingMode.Antialias);
         var bounds = form.Bounds;
+        // Rows a grid would make only once they scroll into the window are made for an image taller than the form
+        var allRows = layoutSize == null || size.Height <= bounds.Height
+            ? new List<IDisposable>()
+            : form.GetSelfAndVisualDescendants().OfType<IRealizeAllRows>().Select(grid => grid.RealizeAllRows()).ToList();
         try
         {
             if (layoutSize != null)
@@ -115,6 +119,8 @@ internal sealed class UiWindows
         finally
         {
             TextOptions.SetTextRenderingMode(form, textRenderingMode);
+            foreach (var rows in allRows)
+                rows.Dispose();
             if (layoutSize != null)
             {
                 form.Measure(bounds.Size);
@@ -164,10 +170,9 @@ internal sealed class UiWindows
         var formOrigin = form.PointToScreen(new Point(0, 0));
         // Each menu's place over the form, in the pixels of the image
         var popups = new List<(RenderTargetBitmap Image, PixelRect Rect)>();
-        using var formImage = new Bitmap(new MemoryStream(FormPng(formId, layoutSize)));
-        var union = new PixelRect(0, 0, formImage.PixelSize.Width, formImage.PixelSize.Height);
         try
         {
+            // The menus first: laying the form out for its image may remake the grid cell a list drops from
             foreach (var content in popupContents)
             {
                 var size = content.Bounds.Size;
@@ -189,8 +194,11 @@ internal sealed class UiWindows
                 var origin = content.PointToScreen(new Point(0, 0));
                 var rect = new PixelRect(origin.X - formOrigin.X, origin.Y - formOrigin.Y, pixelSize.Width, pixelSize.Height);
                 popups.Add((image, rect));
-                union = union.Union(rect);
             }
+            using var formImage = new Bitmap(new MemoryStream(FormPng(formId, layoutSize)));
+            var union = new PixelRect(0, 0, formImage.PixelSize.Width, formImage.PixelSize.Height);
+            foreach (var (_, rect) in popups)
+                union = union.Union(rect);
             using var bitmap = new RenderTargetBitmap(union.Size, new Vector(96, 96));
             using (var context = bitmap.CreateDrawingContext())
             {

@@ -22,6 +22,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
@@ -35,11 +36,12 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
 /// The transition settings, as Skyline's TransitionSettingsUI (Transition Settings). Its Prediction, Filter,
-/// Instrument and Full-Scan tabs are here; the Filter tab has the peptide fields only, and the Full-Scan tab
-/// chooses isotope enrichments and isolation schemes from the saved lists without editing them. The library,
-/// ion mobility and integration settings, the spectrum filter, and the molecule adducts and ion types of the
-/// filter, stay as the document has them. Closing with OK gives the transition settings as chosen, which
-/// <see cref="ChangeDocument"/> puts into a document; Cancel gives null.
+/// Instrument and Full-Scan tabs are here. The Filter tab has the fields for peptides in the proteomics
+/// interface, the fields for molecules in the molecule interface, and a page of each in the mixed interface;
+/// the fields the interface leaves out stay as the document has them. The Full-Scan tab chooses isotope
+/// enrichments and isolation schemes from the saved lists without editing them. The library, ion mobility and
+/// integration settings and the spectrum filter stay as the document has them. Closing with OK gives the
+/// transition settings as chosen, which <see cref="ChangeDocument"/> puts into a document; Cancel gives null.
 /// </summary>
 internal sealed class TransitionSettingsUI : Window
 {
@@ -72,6 +74,9 @@ internal sealed class TransitionSettingsUI : Window
     private readonly ComboBox _rangeFrom = new() { MinWidth = 220 };
     private readonly ComboBox _rangeTo = new() { MinWidth = 220 };
     private readonly CheckedListBox _specialIons = new() { Height = 110 };
+    private readonly TextBox _moleculePrecursorAdducts = new() { Width = 280 };
+    private readonly TextBox _moleculeFragmentAdducts = new() { Width = 280 };
+    private readonly TextBox _moleculeIonTypes = new() { Width = 70 };
     private readonly TextBox _exclusionWindow = new() { Width = 70 };
     private readonly CheckBox _exclusionUseDiaWindow = new() { Content = "Use DIA precursor window for exclusion" };
     private readonly CheckBox _autoSelect = new() { Content = "Auto-select all matching transitions" };
@@ -125,7 +130,8 @@ internal sealed class TransitionSettingsUI : Window
     private readonly RadioButton _timeAroundMs2Ids = new() { Content = "Use only scans near MS/MS IDs, within", GroupName = "RetentionTime" };
     private readonly TextBox _timeAroundMs2IdsText = new() { Width = 50 };
 
-    public TransitionSettingsUI(SrmDocument document, TABS? tab = null)
+    public TransitionSettingsUI(SrmDocument document,
+        SrmDocument.DOCUMENT_TYPE modeUI = SrmDocument.DOCUMENT_TYPE.proteomic, TABS? tab = null)
     {
         _transitionSettings = document.Settings.TransitionSettings;
         Title = "Transition Settings";
@@ -146,7 +152,7 @@ internal sealed class TransitionSettingsUI : Window
         _tabs.ItemsSource = new[]
         {
             new TabItem { Header = "Prediction", Content = CreatePredictionTab() },
-            new TabItem { Header = "Filter", Content = CreateFilterTab() },
+            new TabItem { Header = "Filter", Content = CreateFilterTab(modeUI) },
             new TabItem { Header = "Instrument", Content = CreateInstrumentTab() },
             new TabItem { Header = "Full-Scan", Content = CreateFullScanTab() },
         };
@@ -275,6 +281,9 @@ internal sealed class TransitionSettingsUI : Window
         _rangeTo.SelectedItem = filter.FragmentRangeLast.Label;
         var chosenIons = filter.MeasuredIons.Select(ion => ion.GetKey()).ToList();
         _specialIons.SetItems(Settings.Default.MeasuredIonList.Select(ion => ion.GetKey()).Union(chosenIons), chosenIons);
+        _moleculePrecursorAdducts.Text = filter.SmallMoleculePrecursorAdductsString;
+        _moleculeFragmentAdducts.Text = filter.SmallMoleculeFragmentAdductsString;
+        _moleculeIonTypes.Text = filter.SmallMoleculeIonTypesString;
         if (filter.PrecursorMzWindow != 0)
             _exclusionWindow.Text = filter.PrecursorMzWindow.ToString(CultureInfo.CurrentCulture);
         _exclusionUseDiaWindow.IsChecked = filter.ExclusionUseDIAWindow;
@@ -297,9 +306,45 @@ internal sealed class TransitionSettingsUI : Window
         return panel;
     }
 
-    private Control CreateFilterTab()
+    /// <summary>
+    /// The Filter tab: the fields for peptides alone in the proteomics interface, else a page for each kind of
+    /// target the interface is for, then the fields that hold for both.
+    /// </summary>
+    private Control CreateFilterTab(SrmDocument.DOCUMENT_TYPE modeUI)
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        if (modeUI == SrmDocument.DOCUMENT_TYPE.proteomic)
+        {
+            AddPeptideFilterFields(panel);
+        }
+        else
+        {
+            var pages = new List<TabItem>();
+            if (modeUI != SrmDocument.DOCUMENT_TYPE.small_molecules)
+            {
+                var peptides = new StackPanel { Margin = new Thickness(8), Spacing = 3 };
+                AddPeptideFilterFields(peptides);
+                pages.Add(new TabItem { Header = "Peptides", Content = peptides });
+            }
+            var molecules = new StackPanel { Margin = new Thickness(8), Spacing = 3 };
+            AddField(molecules, "Precursor adducts:", _moleculePrecursorAdducts);
+            AddField(molecules, "Fragment adducts:", _moleculeFragmentAdducts);
+            AddField(molecules, "Ion types:", _moleculeIonTypes);
+            pages.Add(new TabItem { Header = "Molecules", Content = molecules });
+            panel.Children.Add(new TabControl { ItemsSource = pages });
+        }
+        _exclusionWindowRow.Children.Add(_exclusionWindow);
+        _exclusionWindowRow.Children.Add(new TextBlock { Text = "m/z", VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(_exclusionWindowLabel);
+        panel.Children.Add(_exclusionWindowRow);
+        panel.Children.Add(_exclusionUseDiaWindow);
+        _autoSelect.Margin = new Thickness(0, 8, 0, 0);
+        panel.Children.Add(_autoSelect);
+        return panel;
+    }
+
+    private void AddPeptideFilterFields(Panel panel)
+    {
         AddField(panel, "Precursor charges:", _precursorCharges);
         AddField(panel, "Ion charges:", _ionCharges);
         AddField(panel, "Ion types:", _ionTypes);
@@ -310,14 +355,6 @@ internal sealed class TransitionSettingsUI : Window
         selection.Children.Add(new TextBlock { Text = "Special ions:", Margin = new Thickness(0, 6, 0, 0) });
         selection.Children.Add(_specialIons);
         panel.Children.Add(selection);
-        _exclusionWindowRow.Children.Add(_exclusionWindow);
-        _exclusionWindowRow.Children.Add(new TextBlock { Text = "m/z", VerticalAlignment = VerticalAlignment.Center });
-        panel.Children.Add(_exclusionWindowLabel);
-        panel.Children.Add(_exclusionWindowRow);
-        panel.Children.Add(_exclusionUseDiaWindow);
-        _autoSelect.Margin = new Thickness(0, 8, 0, 0);
-        panel.Children.Add(_autoSelect);
-        return panel;
     }
 
     private static void AddField(Panel panel, string label, Control control)
@@ -381,6 +418,17 @@ internal sealed class TransitionSettingsUI : Window
             return null;
         }
         ionTypes = ionTypes.Distinct().ToArray();
+        if (!TryGetAdducts(_moleculePrecursorAdducts, "Precursor adducts", out var moleculePrecursorAdducts))
+            return null;
+        if (!TryGetAdducts(_moleculeFragmentAdducts, "Fragment adducts", out var moleculeFragmentAdducts))
+            return null;
+        var moleculeIonTypes = TransitionFilter.ParseSmallMoleculeTypes(_moleculeIonTypes.Text ?? string.Empty, new IonType[0]);
+        if (moleculeIonTypes.Length == 0)
+        {
+            ShowError(TABS.Filter, "Ion types must contain a comma separated list of ion types. Valid types are \"f\" (for fragment) and/or \"p\" (for precursor).", _moleculeIonTypes);
+            return null;
+        }
+        moleculeIonTypes = moleculeIonTypes.Distinct().ToArray();
 
         double exclusionWindow = 0;
         var exclusionText = IsDia ? string.Empty : _exclusionWindow.Text?.Trim() ?? string.Empty;
@@ -401,7 +449,7 @@ internal sealed class TransitionSettingsUI : Window
                                                       !Settings.Default.MeasuredIonList.ContainsKey(ion.GetKey())))
             .ToArray();
         return new TransitionFilter(precursorCharges, productCharges, ionTypes,
-            current.SmallMoleculePrecursorAdducts, current.SmallMoleculeFragmentAdducts, current.SmallMoleculeIonTypes,
+            moleculePrecursorAdducts, moleculeFragmentAdducts, moleculeIonTypes,
             fragmentRangeFirst, fragmentRangeLast, measuredIons, exclusionWindow,
             IsDia && _exclusionUseDiaWindow.IsChecked == true, _autoSelect.IsChecked == true);
     }
@@ -421,6 +469,27 @@ internal sealed class TransitionSettingsUI : Window
         }
         ShowError(TABS.Filter, string.Format(CultureInfo.CurrentCulture,
             "{0} must contain a comma separated list of integers describing charge states between {1} and {2}.",
+            name, min, max), textBox);
+        return false;
+    }
+
+    /// <summary>
+    /// As TransitionSettingsControl.ValidateAdductListTextBox for molecules: a comma separated list of adducts,
+    /// or of charges, each taken for the adduct of that charge alone, without repeats.
+    /// </summary>
+    private bool TryGetAdducts(TextBox textBox, string name, out Adduct[] adducts)
+    {
+        const int min = Transition.MIN_PRODUCT_CHARGE;
+        const int max = Transition.MAX_PRODUCT_CHARGE;
+        adducts = ArrayUtil.Parse(textBox.Text ?? string.Empty, Adduct.FromStringAssumeChargeOnly,
+            TextUtil.SEPARATOR_CSV, new Adduct[0]);
+        if (adducts.Length > 0 && adducts.All(adduct => TransitionFilter.IsChargeInRange(adduct, min, max, false)))
+        {
+            adducts = adducts.Distinct().ToArray();
+            return true;
+        }
+        ShowError(TABS.Filter, string.Format(CultureInfo.CurrentCulture,
+            "{0} must contain a comma separated list of adducts or integers describing charge states with absolute values from {1} to {2}.",
             name, min, max), textBox);
         return false;
     }
@@ -487,6 +556,9 @@ internal sealed class TransitionSettingsUI : Window
     private void ShowError(TABS tab, string message, Control control)
     {
         SelectedTab = tab;
+        // A field of the Filter tab may be on the page behind the one showing
+        foreach (var page in control.GetLogicalAncestors().OfType<TabItem>())
+            page.IsSelected = true;
         control.Focus();
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
     }

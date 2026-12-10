@@ -44,6 +44,10 @@ internal abstract class GraphView : PlotView, ILiveReport
     private const int TICK_LABEL_HEIGHT = 24;
     // Room under the names for the axis title
     private const int AXIS_TITLE_HEIGHT = 22;
+    // The most of the graph's height names standing on end may take, beyond which their font shrinks, as in
+    // Skyline, down to a smallest fraction of its size
+    private const float MAX_NAME_HEIGHT_FRACTION = 0.3f;
+    private const float MIN_NAME_FONT_SCALE = 0.5f;
 
     private object? _offerKey;
     private string? _title;
@@ -52,6 +56,7 @@ internal abstract class GraphView : PlotView, ILiveReport
     // size, and a width shared between them let one rendering wrap its legend to the other's width.
     private readonly ThreadLocal<float> _renderWidth = new();
     private float FigureWidth => _renderWidth.Value;
+    private readonly float _tickLabelFontSize;
     // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
     private (int Count, int Longest, bool HasTitle)? _nameTicks;
 
@@ -75,11 +80,14 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     protected GraphView()
     {
+        _tickLabelFontSize = Plot.Axes.Bottom.TickLabelStyle.FontSize;
         Plot.RenderManager.RenderStarting += (_, rp) =>
         {
             _renderWidth.Value = rp.FigureRect.Width;
-            LayOutNameTicks();
         };
+        // ScottPlot measures the axes before it raises RenderStarting, so the names are laid out for a new size
+        // as the size changes, before the plot renders at it
+        SizeChanged += (_, _) => LayOutNameTicks();
         ExtendContextMenu = menu =>
         {
             var options = new List<MenuItem>();
@@ -201,6 +209,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
+        Plot.Axes.Bottom.TickLabelStyle.FontSize = _tickLabelFontSize;
         Plot.Axes.Bottom.MinimumSize = 0;
         _nameTicks = null;
         // A right axis whose range was set shows its ticks, though nothing uses it now
@@ -496,7 +505,8 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     /// <summary>
     /// Lays the names along the X axis as Skyline does: across when each fits in its share of the width the graph
-    /// is drawn at, else up the axis. Done as each rendering starts, at its size.
+    /// is drawn at, else up the axis, in a smaller font when the longest would take too much of the height. Done
+    /// at the size the graph has, each time it changes. UI thread only.
     /// </summary>
     private void LayOutNameTicks()
     {
@@ -506,7 +516,14 @@ internal abstract class GraphView : PlotView, ILiveReport
         // Space the left and right axes take from the width, roughly
         const float axesWidth = 100;
         float textWidth = longest * TICK_LABEL_CHAR_WIDTH;
-        bool across = FigureWidth > 0 && textWidth + TICK_LABEL_PADDING < (FigureWidth - axesWidth) / count;
+        var size = Bounds.Size;
+        bool across = size.Width > 0 && textWidth + TICK_LABEL_PADDING < (size.Width - axesWidth) / count;
+        float fontScale = 1;
+        float maxTextWidth = (float)size.Height * MAX_NAME_HEIGHT_FRACTION - TICK_LABEL_PADDING;
+        if (!across && size.Height > 0 && textWidth > maxTextWidth)
+            fontScale = Math.Max(MIN_NAME_FONT_SCALE, maxTextWidth / textWidth);
+        textWidth *= fontScale;
+        bottom.TickLabelStyle.FontSize = _tickLabelFontSize * fontScale;
         bottom.TickLabelStyle.Rotation = across ? 0 : -90;
         bottom.TickLabelStyle.Alignment = across ? Alignment.UpperCenter : Alignment.MiddleRight;
         bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) +
