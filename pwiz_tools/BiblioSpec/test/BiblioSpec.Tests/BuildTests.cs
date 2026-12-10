@@ -1464,6 +1464,27 @@ public class BuildTests
     /// Oxidation and with Carbamidomethyl on residue 1, 12 precursors modified on their last
     /// residue, and 3 precursors absent from the search file.
     /// </summary>
+    /// <summary>
+    /// A Spectronaut SILAC export. Its precursor ids spell the labels with Spectronaut's own
+    /// aliases - <c>[Lys8]</c>, <c>[Arg10]</c> - which are not Unimod titles and resolve to
+    /// nothing, so the mods must come from Modified_Sequence, which spells them as bracketed
+    /// Unimod ids (<c>[UniMod:259]</c>). The precursor id is only the key matching a library
+    /// entry to its report rows. Also covers charges 1-6, ion mobility, 28 precursors modified
+    /// on their last residue, 4 absent from the search file, and q-values written with a comma
+    /// decimal separator by an exporter in a comma locale.
+    /// </summary>
+    [TestMethod]
+    public void Spectronaut_SnReport_Silac()
+    {
+        TestRunner.RunBlibTest(
+            testName: nameof(Spectronaut_SnReport_Silac),
+            tool: BlibTool.BlibBuild,
+            args: new[] { "-o", "-c", "0" },
+            inputFilenames: new[] { "spectronaut-parquet/silac-edge600.sn-report.zip" },
+            outputBlibName: "spectronaut-silac.blib",
+            referenceCheckName: "spectronaut-silac.check");
+    }
+
     [TestMethod]
     public void Spectronaut_SnReport_PrecursorIds()
     {

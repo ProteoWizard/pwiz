@@ -263,7 +263,12 @@ public sealed class DiaNNSpecLibReader : BuildParser
                 SpecIndex = entry.Target.Index,
                 Score = 2.0, // sentinel: not yet added
             };
-            psm.UnmodSeq = ParseSequenceAndMods(entry.Name, psm.Mods);
+            // The modified sequence spells its mods as Unimod ids or titles; the precursor id
+            // spells them with Spectronaut's own aliases ("Lys8"), which are not Unimod titles
+            // and are not stable across exports. The precursor id is only the key that matches
+            // a library entry to its report rows. The binary speclib has no separate column, so
+            // its entries fall back to the name.
+            psm.UnmodSeq = ParseSequenceAndMods(entry.ModifiedSequence ?? entry.Name, psm.Mods);
             psmByPrecursorId[entry.Name] = psm;
         }
         Verbosity.Debug("Finished creating PSMs.");
@@ -881,7 +886,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
                 if (precursorId[i] != lastPrecursorId || currentEntry is null)
                 {
                     int idx = _specLib.Entries.Count;
-                    currentEntry = new Entry { Name = precursorId[i] };
+                    currentEntry = new Entry { Name = precursorId[i], ModifiedSequence = modSeq[i] };
                     currentEntry.Target.Index = idx;
                     currentEntry.Target.Charge = (int)charge[i];
                     currentEntry.Target.Length = modSeq[i]?.Length ?? 0;
@@ -1259,16 +1264,16 @@ public sealed class DiaNNSpecLibReader : BuildParser
         return close < 0 ? name : name.Substring(1, close - 1);
     }
 
+    /// <summary>Precedes a Unimod id in a modified sequence, however the writer brackets it.</summary>
+    private const string UniModPrefix = "UniMod:";
+
     /// <summary>
-    /// Strip modifications from a DIA-NN modified-sequence name, populating
-    /// <paramref name="mods"/> with the resolved (position, deltaMass) pairs. cpp parity:
-    /// DiaNNSpecLibReader.cpp:193 <c>get_aas</c>.
+    /// Strip modifications from a modified sequence, populating <paramref name="mods"/> with the
+    /// resolved (position, deltaMass) pairs. cpp parity: DiaNNSpecLibReader.cpp:193
+    /// <c>get_aas</c>.
     /// </summary>
     internal static string ParseSequenceAndMods(string name, List<SeqMod> mods)
     {
-        const string modPrefix = "(UniMod:";
-        const int modPrefixLength = 8;
-
         name = SequenceSpan(name);
 
         var result = new StringBuilder();
@@ -1287,32 +1292,29 @@ public sealed class DiaNNSpecLibReader : BuildParser
 
                 int end = ClosingBracket(name, symbol, i);
                 int position = Math.Max(1, j);
+                string modText = name.Substring(i + 1, end - i - 1);
+                double modMass;
 
-                // cpp parity: DiaNNSpecLibReader.cpp:206 — check "(UniMod:" prefix at i.
-                bool isUniMod = symbol == '(' && i + modPrefixLength <= name.Length
-                    && string.CompareOrdinal(name, i, modPrefix, 0, modPrefixLength) == 0;
-
-                if (!isUniMod)
+                // cpp parity: DiaNNSpecLibReader.cpp:206 - a UniMod id. DIA-NN parenthesises it,
+                // (UniMod:4); Spectronaut brackets it, [UniMod:4].
+                if (modText.StartsWith(UniModPrefix, StringComparison.OrdinalIgnoreCase))
                 {
-                    // cpp parity: DiaNNSpecLibReader.cpp:208 — treat as a delta-mass literal,
-                    // else (Spectronaut) as a Unimod title.
-                    string modText = name.Substring(i + 1, end - i - 1);
-                    double modMass;
-                    if (modText.IndexOfAny(_nonNumericMod) < 0)
-                        modMass = double.Parse(modText, NumberStyles.Float, CultureInfo.InvariantCulture);
-                    else if (!TryGetUnimodDeltaMassByTitle(modText, out modMass))
-                        throw new BlibException(false,
-                            $"unable to handle mod in library entry as a UniMod id, a Unimod title or " +
-                            $"a delta mass: {modText} in {name}");
-                    AddOrMergeMod(mods, position, modMass);
+                    string modIdStr = modText.Substring(UniModPrefix.Length);
+                    modMass = GetUnimodDeltaMass(
+                        int.Parse(modIdStr, NumberStyles.Integer, CultureInfo.InvariantCulture));
                 }
-                else
+                // cpp parity: DiaNNSpecLibReader.cpp:208 - a delta mass. Spectronaut signs it and
+                // may write it in the exporting machine's locale, so "+57", "+57.0215", "+57,0215".
+                else if (DiannLibraryParquetReader.TryParseNumber(modText, out modMass))
                 {
-                    int idStart = i + modPrefixLength;
-                    string modIdStr = name.Substring(idStart, end - idStart);
-                    int unimodId = int.Parse(modIdStr, NumberStyles.Integer, CultureInfo.InvariantCulture);
-                    AddOrMergeMod(mods, position, GetUnimodDeltaMass(unimodId));
                 }
+                else if (!TryGetUnimodDeltaMassByTitle(modText, out modMass))
+                {
+                    throw new BlibException(false,
+                        $"unable to handle mod in library entry as a UniMod id, a Unimod title or " +
+                        $"a delta mass: {modText} in {name}");
+                }
+                AddOrMergeMod(mods, position, modMass);
 
                 i = end + 1;
                 continue;
@@ -1329,9 +1331,6 @@ public sealed class DiaNNSpecLibReader : BuildParser
     /// scans the whole table, and this runs once per modified residue of every entry.</summary>
     private static readonly Dictionary<string, double?> _unimodTitleCache = new(StringComparer.Ordinal);
 
-    private static readonly char[] _nonNumericMod = { 'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z',
-                                                       'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
-                                                       ' ','\t',';',',','/','\\','+','-','(',')','[',']','{','}','<','>','=','!','@','#','$','%','^','&','*' };
 
     // Cache of UniMod id → monoisotopic delta mass computed from the composition string.
     // cpp parity: pwiz <c>unimod::modification(...).deltaMonoisotopicMass()</c> recomputes from
@@ -1644,6 +1643,10 @@ public sealed class DiaNNSpecLibReader : BuildParser
         public int Proteotypic;
         public int PidIndex;
         public string Name = string.Empty;
+
+        /// <summary>The library's own modified sequence, when the format has one. Null for the
+        /// binary speclib, whose entries carry only <see cref="Name"/>.</summary>
+        public string? ModifiedSequence;
         public float PgQValue;
         public float PtmQValue;
         public float SiteConf;

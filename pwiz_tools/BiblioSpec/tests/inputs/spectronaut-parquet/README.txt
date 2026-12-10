@@ -28,3 +28,15 @@ on their last residue, N-terminal Acetyl merged with Oxidation and with Carbamid
 residue 1 (58.005479 and 99.032028), and 3 precursors absent from the search file. Both
 parquet files are written in several row groups, as the exports are, so a precursor whose
 fragments straddle a row-group boundary is exercised.
+
+silac-edge600.sn-report.zip is a 48-precursor subset of a Spectronaut SILAC export (December
+2026). Its precursor ids spell the labels with Spectronaut's own aliases - [Lys8], [Arg10] -
+which are not Unimod titles and resolve to nothing, so a reader that takes its mod masses from
+the precursor id fails on it outright. Modified_Sequence spells the same mods as bracketed
+Unimod ids, [UniMod:259] and [UniMod:267], and is where the masses come from; the precursor id
+is only the key matching a library entry to its report rows.
+
+It also covers charges 1-6, ion mobility, 28 precursors modified on their last residue, 4
+absent from the search file, and q-values written with a comma decimal separator, which the
+exporting locale decides. Two of its q-values are below the smallest float32 denormal and so
+read as zero.
