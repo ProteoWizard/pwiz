@@ -39,13 +39,13 @@ namespace pwiz.Osprey.Tasks
     /// (<c>--spectra-cache off</c>, the default), where the second-pass re-score reads each file
     /// again.
     ///
-    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreadsFor"/> threads at
+    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreadsInEffect"/> threads at
     /// above-normal priority: one decode thread competing with every scoring thread fell behind
     /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).
-    /// The default for a vendor format is nonetheless one thread: two Thermo files read at once
-    /// from one spinning disk each took about 90 s against about 27 s for one, which cost more than
-    /// the second thread gained. An mzML read is bound by its single-threaded XML parse, not the
-    /// disk, so mzML inputs default to two.</para>
+    /// The default is nonetheless one file at a time, for every format: two Thermo files read at
+    /// once from one spinning disk each took about 90 s against about 27 s for one, which cost
+    /// more than the second thread gained, and an mzML read parses ahead on threads of its own
+    /// (<see cref="OspreyEnvironment.MzmlDecodeThreads"/>).</para>
     ///
     /// <para>Memory is bounded by a byte budget over every file's resident peaks: (lanes +
     /// <see cref="OspreyEnvironment.ReadAhead"/>) times the first file's, which is unknown
@@ -95,9 +95,7 @@ namespace pwiz.Osprey.Tasks
             PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
-            // The mzML default only when every input is mzML: a second reader of vendor files costs
-            // more on a spinning disk than it gains an mzML among them.
-            _readThreads = OspreyEnvironment.ReadThreadsFor(_inputs.Count > 0 && _inputs.TrueForAll(SpectrumFileReader.IsMzml));
+            _readThreads = OspreyEnvironment.ReadThreadsInEffect;
             _demultiplex = demultiplex;
             _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;

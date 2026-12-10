@@ -474,28 +474,29 @@ namespace pwiz.Osprey.Core
         public static double RescoreReadAhead { get; set; } = ParseDoubleOrNull(ENV_RESCORE_READ_AHEAD) ?? 1;
 
         private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin are read at once. Unset, 2 for mzML inputs and 1 for " +
-            @"any other format: two vendor files read at once from one spinning disk each took about three " +
-            @"times as long as one.")
-            { DefaultValue = @"2 for mzML, else 1" };
+            @"How many input files without a .spectra.bin are read at once. Unset, 1: two vendor files read " +
+            @"at once from one spinning disk each took about three times as long as one.")
+            { DefaultValue = @"1" };
 
         /// <summary>
         /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
-        /// its own thread; null for the default by format (<see cref="ReadThreadsFor"/>).
+        /// its own thread; null for the default (<see cref="READ_THREADS_DEFAULT"/>).
         /// </summary>
         public static int? ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS);
 
         /// <summary>
-        /// <see cref="ReadThreads"/>, or its default by input format when unset. A vendor file is
-        /// read by one thread because two Thermo files read at once from one spinning disk each took
-        /// about 90 s against about 27 s for one read alone, so the second thread lost more than it
-        /// gained (8 SEA-AD files, one lane: 42.5 min with one reader, 45.7 with two). An mzML is read
-        /// by two because its read is bound by the single-threaded XML parse, not the disk (the same
-        /// files as mzML: 44.2 min with one reader, 40.3 with two).
+        /// Default for <see cref="ReadThreads"/>, for every format. Two Thermo files read at once from
+        /// one spinning disk each took about 90 s against about 27 s for one read alone, so the second
+        /// thread lost more than it gained (8 SEA-AD files, one lane: 42.5 min with one reader, 45.7
+        /// with two). An mzML read has threads of its own (<see cref="MzmlDecodeThreads"/>) and is
+        /// likewise bound by the disk: about 18 s for a 3.85 GiB file from a spinning disk.
         /// </summary>
-        public static int ReadThreadsFor(bool mzml)
+        public const int READ_THREADS_DEFAULT = 1;
+
+        /// <summary><see cref="ReadThreads"/>, or its default when unset.</summary>
+        public static int ReadThreadsInEffect
         {
-            return Math.Max(1, ReadThreads ?? (mzml ? 2 : 1));
+            get { return Math.Max(1, ReadThreads ?? READ_THREADS_DEFAULT); }
         }
 
         /// <summary>
@@ -1707,19 +1708,19 @@ namespace pwiz.Osprey.Core
             ParseIntOrNull(ENV_GBT_PATIENCE) is { } patience && patience > 0 ? patience : GBT_PATIENCE_DEFAULT;
 
         private static readonly EnvVar ENV_MZML_DECODE_THREADS = new EnvVar(@"OSPREY_MZML_DECODE_THREADS", EnvVarGroup.performance,
-            @"Threads that decode mzML binary arrays. 1 is the serial decode, the A/B arm.")
+            @"Threads that read and parse an mzML ahead of the read loop. 1 parses on the read thread, the A/B arm.")
             { ValueExample = @"<N>", DefaultValue = @"8" };
 
-        /// <summary>Threads pwiz-sharp uses to decode mzML binary arrays
-        /// (OSPREY_MZML_DECODE_THREADS, default 8). The library ships this OFF (1, decode
-        /// inline on the read thread) because a host processing several FILES at once should
-        /// not also go wide underneath its own parallelism. Osprey is the other shape: it
-        /// funnels reads through a one-permit gate, so the read phase has the machine to
-        /// itself. Measured on a 5.99 GB Astral mzML, 1 thread takes 83.4s and 8 takes 54.6s,
-        /// after which the curve is flat -- 16, 24 and 32 all land within a second of 8,
-        /// because the floor is the XML parse, which stays serial. Past the knee extra threads
-        /// only add memory pressure, so this does NOT scale off core count or --threads.
-        /// Set to 1 to A/B against the serial decode without a rebuild.</summary>
+        /// <summary>Threads pwiz-sharp uses to read and parse an mzML ahead of the read loop
+        /// (OSPREY_MZML_DECODE_THREADS, default 8): each reads a run of spectra and parses
+        /// it - XML and binary arrays both - while the next reads the run after. The library
+        /// ships this OFF (1, parse on the read thread) because a host processing several
+        /// FILES at once should not also go wide underneath its own parallelism. Osprey is
+        /// the other shape: it reads one file at a time. Measured on a 3.85 GiB Astral mzML
+        /// held in memory, the read alone takes 15 s at 1 thread, 8.4 s at 2, 5.5 s at 4 and
+        /// 4.2 s at 8, and no less at 16; from a spinning disk it takes about 18 s at any
+        /// count, the disk being the limit. So this does NOT scale off core count or
+        /// --threads. Set to 1 to A/B against the one-thread read without a rebuild.</summary>
         public static readonly int MzmlDecodeThreads = ParseIntOrNull(ENV_MZML_DECODE_THREADS) ?? 8;
 
         /// <summary>The <see cref="OspreyConfig.Pass2QValue"/> confidence-transfer mode: do NOT retrain
