@@ -1573,18 +1573,37 @@ namespace pwiz.Skyline.Util
 
         public Dictionary<int, double> CrossCorrelation(Statistics s, bool normalize)
         {
+            var correlations = CrossCorrelationByDelay(s, normalize);
+            if (correlations == null)
+                return null;
+
+            int length = Length;
+            var result = new Dictionary<int, double>(correlations.Length);
+            for (int delay = -length; delay <= length; delay++)
+                result.Add(delay, correlations[delay + length]);
+            return result;
+        }
+
+        /// <summary>
+        /// The cross-correlation of these values with those of another set of the same length at each
+        /// delay from -Length to Length, in that order, or null if the lengths differ
+        /// </summary>
+        public double[] CrossCorrelationByDelay(Statistics s, bool normalize)
+        {
             if (Length != s.Length)
                 return null;
 
-            double mean1 = Mean();
-            double mean2 = s.Mean();
-            double invdenominator = 1; // 1/denominator for normalization
             int length = Length; // cache this - profiling shows a surprising cost for repeated access
-            var result = new Dictionary<int, double>(1 + (2 * length));
+            var result = new double[1 + (2 * length)];
+            double invdenominator = 1; // 1/denominator for normalization
+            double[] values1 = _list;
+            double[] values2 = s._list;
 
             // Normalized cross-correlation = subtract the mean and divide by the standard deviation
             if (normalize)
             {
+                double mean1 = Mean();
+                double mean2 = s.Mean();
                 double sqsum1 = 0;
                 double sqsum2 = 0;
                 foreach (double v in _list)
@@ -1600,12 +1619,11 @@ namespace pwiz.Skyline.Util
                 else
                 {
                     // all datapoints are zero
-                    for (int delay = -length; delay <= length; delay++)
-                    {
-                        result.Add(delay,0);
-                    }
                     return result;
                 }
+                // Subtract the means once, rather than once for every delay
+                values1 = SubtractFromEach(_list, mean1);
+                values2 = SubtractFromEach(s._list, mean2);
             }
 
             for (int delay = -length; delay <= length; delay++)
@@ -1613,15 +1631,18 @@ namespace pwiz.Skyline.Util
                 double sxy = 0;
                 int upper = Math.Min(length, length - delay); // i and i+delay must both be in range(0,length)
                 for (int i = Math.Max(0, -delay); i < upper; i++)  // i and i+delay must both be in range(0,length)
-                {
-                    if (normalize)
-                        sxy += (_list[i] - mean1) * (s._list[i + delay] - mean2);
-                    else
-                        sxy += (_list[i]) * (s._list[i + delay]);
-                }
+                    sxy += values1[i] * values2[i + delay];
 
-                result.Add(delay, sxy * invdenominator); 
+                result[delay + length] = sxy * invdenominator;
             }
+            return result;
+        }
+
+        private static double[] SubtractFromEach(double[] values, double subtrahend)
+        {
+            var result = new double[values.Length];
+            for (int i = 0; i < values.Length; i++)
+                result[i] = values[i] - subtrahend;
             return result;
         }
     }
