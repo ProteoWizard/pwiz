@@ -201,9 +201,9 @@ public sealed class ReaderConfig
     public bool VerifyNonEmptySpectraAtIndex { get; set; }
 
     /// <summary>
-    /// Threads used to decode mzML binary arrays. 1 (the default) decodes inline on the
-    /// read thread, which is the original behaviour; higher values parse a batch of spectra
-    /// with decoding deferred and then decode them in parallel.
+    /// Threads used to parse and decode mzML spectra. 1 (the default) parses each spectrum on
+    /// the read thread; higher values parse and decode a window of 64 spectra at once on that
+    /// many threads when the caller is walking forward.
     /// </summary>
     /// <remarks>
     /// Off by default because the host, not this library, knows what else is already running.
@@ -218,30 +218,30 @@ public sealed class ReaderConfig
     ///     its own parallelism.
     ///   </item>
     ///   <item>
-    ///     A host that reads one file at a time should set it, but modestly: measured on a
-    ///     5.99 GB Astral mzML, 1 thread takes 83.4s and 8 takes 54.6s, after which the curve
-    ///     is flat - 16, 24 and 32 all land within a second of 8. The floor is the XML parse,
-    ///     which stays serial, so past the knee extra threads only add memory pressure (each
-    ///     batch holds 64 spectra). 8 is a reasonable default; core count buys nothing.
-    ///     Osprey funnels its reads through a one-permit gate, so its read phase has the
-    ///     machine to itself and nothing competes with the decode.
+    ///     A host that reads one file at a time should set it, but modestly. Measured on a
+    ///     3.85 GB Astral mzML already in the operating system's cache, read through Osprey:
+    ///     1 thread 22 s, 2 threads 15.5 s, 4 threads 11.7 s, 8 threads 9.7 s, 16 threads
+    ///     9.2 s. Read cold from a hard drive the same file takes 22 s at 1 thread and 18 s at
+    ///     8, where the disk is the limit. 8 is a reasonable default; core count buys little.
     ///   </item>
     /// </list>
     /// <para>
-    /// Read-ahead engages only for a caller walking indices FORWARD. Anything else - reading
-    /// backward, by permutation, strided, or metadata-then-peaks for the same index - falls
-    /// back to the original per-spectrum path. Measured on the same 5.99 GB file, a reverse
-    /// walk takes 81.2s and a random walk 82.4s whether this is 1 or 8, so a non-linear
-    /// reader pays nothing for having it on; it simply gains nothing.
+    /// Whatever this is set to, a caller walking indices FORWARD and asking for peaks is served
+    /// from a window: the bytes of the next 64 spectra, read from the file in one forward read
+    /// through a handle opened for sequential access. At 1 each spectrum is parsed from the
+    /// window as it is asked for, so nothing but the encoded bytes is held; above 1 the whole
+    /// window is parsed and decoded on that many threads, one spectrum per work item, and 64
+    /// decoded spectra are held. Anything else - reading backward, by permutation, strided,
+    /// metadata only, or metadata-then-peaks for the same index - takes the original
+    /// seek-and-parse path and pays nothing.
     /// </para>
     /// <para>
-    /// Note what this does and does not parallelise. The XML parse stays single-threaded on
-    /// the one stream; only the base64/zlib decode of already-extracted payloads goes wide. So
-    /// no reader is ever asked for spectra concurrently, and this composes with a host's
+    /// No reader is ever asked for spectra concurrently by this: the list still serves one
+    /// caller at a time and the parallelism is inside one call. So it composes with a host's
     /// per-file parallelism rather than contending with it for thread-safety. It is honoured
     /// by the mzML reader alone, in the same way <see cref="VerifyNonEmptySpectraAtIndex"/> is
-    /// read by one reader. Values below 1 are treated as 1, and the count is clamped to the
-    /// processor count.
+    /// read by one reader; mzMLb, whose arrays live in HDF5, always reads one spectrum at a
+    /// time. Values below 1 are treated as 1, and the count is clamped to the processor count.
     /// </para>
     /// </remarks>
     public int MzmlDecodeThreads { get; set; } = 1;

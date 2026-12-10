@@ -84,57 +84,6 @@ public sealed class MzmlReader
     /// the indexList footer.</summary>
     internal bool Halted { get; private set; }
 
-    /// <summary>
-    /// Per-call flag set by <see cref="ReadOneSpectrum"/> to make
-    /// <see cref="ReadBinaryDataArray"/> skip the actual base64 / HDF5 decode
-    /// while still recording the binary-array cv params (encoding precision,
-    /// compression, array kind). Matches the cpp <c>SpectrumList::spectrum(i, false)</c>
-    /// contract — caller gets all the metadata but no peak values.
-    /// </summary>
-    private bool _skipBinaryData;
-
-    /// <summary>
-    /// When non-null, <see cref="ReadBinaryDataArray"/> records the base64 payload and its
-    /// encoder config here INSTEAD of decoding it, so the caller can run the decodes
-    /// elsewhere - in practice on a thread pool, across a batch of spectra.
-    ///
-    /// This is sound because decoding is already a pure function of (payload, config):
-    /// <see cref="BinaryDataEncoder"/> holds nothing but a readonly config and its decode
-    /// helpers are static, and a fresh encoder is constructed per array. Nothing in the
-    /// decode path touches the reader's reference maps or <see cref="_skipBinaryData"/>,
-    /// so deferring it changes only WHERE the work happens, never the result.
-    ///
-    /// XML parsing itself stays single-threaded - the collector is filled during a
-    /// sequential parse - so this needs no reentrancy work on the reader and no second
-    /// stream. That is deliberately the cheap half of the problem: on an mzML with 64-bit
-    /// zlib arrays the inflate-plus-convert dominates, and it is the half that parallelises.
-    /// </summary>
-    internal List<PendingDecode>? PendingDecodes { get; set; }
-
-    /// <summary>One deferred binary-array decode: everything needed to produce the values,
-    /// and nothing shared with any other pending decode.</summary>
-    internal sealed class PendingDecode
-    {
-        internal BinaryDataArray? DoubleArray;
-        internal IntegerDataArray? IntegerArray;
-        internal string Base64 = string.Empty;
-        internal BinaryEncoderConfig Config = new();
-
-        /// <summary>Decodes into the target array. Safe to call concurrently with other
-        /// PendingDecode instances: each owns its own target array and encoder.</summary>
-        internal void Run()
-        {
-            var encoder = new BinaryDataEncoder(Config);
-            if (IntegerArray is not null)
-                IntegerArray.Data.AddRange(encoder.DecodeIntegers(Base64));
-            else if (DoubleArray is not null)
-            {
-                var decoded = encoder.DecodeDoubles(Base64);
-                DoubleArray.Data.Attach(decoded, decoded.Length);
-            }
-        }
-    }
-
     /// <summary>Parses mzML from a string.</summary>
     public MSData Read(string mzml)
     {
@@ -576,19 +525,20 @@ public sealed class MzmlReader
     /// <param name="r">An XmlReader positioned at a <c>&lt;spectrum&gt;</c> start element.</param>
     /// <param name="getBinaryData">When false, <see cref="BinaryDataArray.Data"/> is left empty
     /// but the cv params describing precision / compression / array type are still populated.</param>
+    /// <remarks>
+    /// Safe to call from several threads at once, each with its own <paramref name="r"/>, for a
+    /// reader whose <see cref="ExternalBinarySource"/> is null: a per-spectrum parse only looks
+    /// things up in the document-level reference maps, which nothing writes once the header has
+    /// been read, and whether to decode the binary arrays travels as an argument rather than
+    /// as state on this instance. <see cref="SpectrumList_Mzml"/> relies on that to parse a
+    /// window of spectra in parallel.
+    /// </remarks>
     internal Spectrum ReadOneSpectrum(XmlReader r, bool getBinaryData)
     {
-        bool prev = _skipBinaryData;
-        _skipBinaryData = !getBinaryData;
-        try
-        {
-            var spec = ReadSpectrum(r, advancePastEnd: false);
-            return spec;
-        }
-        finally { _skipBinaryData = prev; }
+        return ReadSpectrum(r, advancePastEnd: false, skipBinaryData: !getBinaryData);
     }
 
-    private Spectrum ReadSpectrum(XmlReader r) => ReadSpectrum(r, advancePastEnd: true);
+    private Spectrum ReadSpectrum(XmlReader r) => ReadSpectrum(r, advancePastEnd: true, skipBinaryData: false);
 
     /// <summary>Parses one <c>&lt;spectrum&gt;</c> element. When
     /// <paramref name="advancePastEnd"/> is true (the eager <see cref="ReadSpectrumList"/>
@@ -596,8 +546,12 @@ public sealed class MzmlReader
     /// when false (the lazy <see cref="ReadOneSpectrum"/> caller) the reader is left ON
     /// the <c>&lt;/spectrum&gt;</c> end element. The lazy caller can't advance past — in
     /// Fragment mode it would try to consume <c>&lt;/spectrumList&gt;</c> with no
-    /// matching start tag in scope and throw "Unexpected end tag".</summary>
-    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd)
+    /// matching start tag in scope and throw "Unexpected end tag".
+    /// When <paramref name="skipBinaryData"/> is true the base64 / HDF5 payloads are skipped
+    /// while the binary-array cv params (precision, compression, array kind) are still
+    /// recorded. Matches the cpp <c>SpectrumList::spectrum(i, false)</c> contract: all the
+    /// metadata, no peak values.</summary>
+    private Spectrum ReadSpectrum(XmlReader r, bool advancePastEnd, bool skipBinaryData)
     {
         var spec = new Spectrum
         {
@@ -628,7 +582,7 @@ public sealed class MzmlReader
             {
                 case "scanList":           ReadScanList(r, spec.ScanList); break;
                 case "precursorList":      ReadPrecursorList(r, spec); break;
-                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec); break;
+                case "binaryDataArrayList": ReadBinaryDataArrayList(r, spec, skipBinaryData); break;
                 default:                   MzmlXml.SkipElement(r); break;
             }
             _ = pendingArrayConfig;
@@ -757,22 +711,23 @@ public sealed class MzmlReader
         r.Read();
     }
 
-    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec) =>
-        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays);
+    private void ReadBinaryDataArrayList(XmlReader r, Spectrum spec, bool skipBinaryData) =>
+        ReadBinaryDataArrayListImpl(r, spec.BinaryDataArrays, spec.IntegerDataArrays, skipBinaryData);
 
     private void ReadBinaryDataArrayList(XmlReader r, Chromatogram chrom) =>
-        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays);
+        ReadBinaryDataArrayListImpl(r, chrom.BinaryDataArrays, chrom.IntegerDataArrays, skipBinaryData: false);
 
     private void ReadBinaryDataArrayListImpl(XmlReader r,
         List<BinaryDataArray> doubleArrays,
-        List<IntegerDataArray> integerArrays)
+        List<IntegerDataArray> integerArrays,
+        bool skipBinaryData)
     {
         if (!MzmlXml.MoveToFirstChildElement(r)) { r.Read(); return; }
         while (r.NodeType != XmlNodeType.EndElement)
         {
             if (r.LocalName == "binaryDataArray" && r.NodeType == XmlNodeType.Element)
             {
-                ReadBinaryDataArray(r, doubleArrays, integerArrays);
+                ReadBinaryDataArray(r, doubleArrays, integerArrays, skipBinaryData);
             }
             else r.Read();
         }
@@ -781,7 +736,8 @@ public sealed class MzmlReader
 
     private void ReadBinaryDataArray(XmlReader r,
         List<BinaryDataArray> doubleArrays,
-        List<IntegerDataArray> integerArrays)
+        List<IntegerDataArray> integerArrays,
+        bool skipBinaryData)
     {
         // Parse cvParams first (keep them on a temp ParamContainer) so we can decide int vs double.
         var tempParams = new ParamContainer();
@@ -806,7 +762,7 @@ public sealed class MzmlReader
             {
                 if (r.LocalName == "binary" && r.NodeType == XmlNodeType.Element)
                 {
-                    if (_skipBinaryData) MzmlXml.SkipElement(r); else base64 = r.ReadElementContentAsString();
+                    if (skipBinaryData) MzmlXml.SkipElement(r); else base64 = r.ReadElementContentAsString();
                 }
                 else r.Read();
             }
@@ -848,7 +804,7 @@ public sealed class MzmlReader
             {
                 var arr = new IntegerDataArray { DataProcessing = dp };
                 CopyParams(tempParams, arr);
-                if (!_skipBinaryData && externalLength > 0)
+                if (!skipBinaryData && externalLength > 0)
                 {
                     var buf = new long[externalLength];
                     int got = ExternalBinarySource.ReadInt64(externalDataset!, externalOffset, buf);
@@ -860,7 +816,7 @@ public sealed class MzmlReader
             {
                 var arr = new BinaryDataArray { DataProcessing = dp };
                 CopyParams(tempParams, arr);
-                if (!_skipBinaryData)
+                if (!skipBinaryData)
                 {
                     if (encoderConfig.Numpress != BinaryNumpress.None && encodedLengthAttr > 0)
                     {
@@ -892,30 +848,18 @@ public sealed class MzmlReader
         {
             var arr = new IntegerDataArray { DataProcessing = dp };
             CopyParams(tempParams, arr);
-            if (!_skipBinaryData && base64 is not null && base64.Length > 0)
-            {
-                if (PendingDecodes is not null)
-                    PendingDecodes.Add(new PendingDecode
-                        { IntegerArray = arr, Base64 = base64, Config = encoderConfig });
-                else
-                    arr.Data.AddRange(new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64));
-            }
+            if (!skipBinaryData && base64 is not null && base64.Length > 0)
+                arr.Data.AddRange(new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64));
             integerArrays.Add(arr);
         }
         else
         {
             var arr = new BinaryDataArray { DataProcessing = dp };
             CopyParams(tempParams, arr);
-            if (!_skipBinaryData && base64 is not null && base64.Length > 0)
+            if (!skipBinaryData && base64 is not null && base64.Length > 0)
             {
-                if (PendingDecodes is not null)
-                    PendingDecodes.Add(new PendingDecode
-                        { DoubleArray = arr, Base64 = base64, Config = encoderConfig });
-                else
-                {
-                    var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64);
-                    arr.Data.Attach(decoded, decoded.Length);
-                }
+                var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64);
+                arr.Data.Attach(decoded, decoded.Length);
             }
             doubleArrays.Add(arr);
         }

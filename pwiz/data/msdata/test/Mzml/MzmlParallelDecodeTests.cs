@@ -69,8 +69,8 @@ public class MzmlParallelDecodeTests
     }
 
     /// <summary>
-    /// Covers the half of the deferral code the peak arrays never reach:
-    /// <c>PendingDecode.IntegerArray</c>. No shipped mzML fixture carries an integer binary
+    /// Covers the half of the decode the peak arrays never reach: an integer binary array
+    /// decoded on a worker thread. No shipped mzML fixture carries an integer binary
     /// array - the assertion that first went looking for one failed - so this writes an
     /// indexed mzML that does, then reads it back both ways.
     /// </summary>
