@@ -3728,6 +3728,42 @@ namespace pwiz.Skyline {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Downloading the {0} installer.
+        /// </summary>
+        public static string UpgradeManager_Install_Downloading_the__0__installer {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Downloading_the__0__installer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Failed attempting to upgrade..
+        /// </summary>
+        public static string UpgradeManager_Install_Failed_attempting_to_upgrade_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Failed_attempting_to_upgrade_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The downloaded installer {0} is not signed by the publisher of {1} and was not run..
+        /// </summary>
+        public static string UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrading {0}.
+        /// </summary>
+        public static string UpgradeManager_Install_Upgrading__0_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Upgrading__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The value &apos;{0}&apos; is not valid for the argument {1} which requires a comma-separated list of annotation targets {2}..
         /// </summary>
         public static string ValueInvalidAnnotationTargetListException_ValueInvalidAnnotationTargetListException_The_value__0___is_not_valid_for_the_argument___1___which_requires_a_comma_separated_list_of_annotation_targets___2___ {
