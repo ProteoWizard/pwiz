@@ -289,13 +289,13 @@ namespace TestPerf
             // the PerformAction escape hatch, which stays fire-and-forget (no ActionResult to AssertComplete). It
             // has no completion signal, so each is wrapped in WaitForAction to wait the posted gesture out -- without
             // it, the next poll races an in-flight gesture (GetControls returns null mid-gesture).
-            var groupProteinsCheckBox = McpConnector.GetControls(associate).First(control => Equals(control.Path.Type, @"CheckBox")).Path;
+            var groupProteinsCheckBox = GetProteinAssociationOptions(associate).First(control => Equals(control.Path.Type, @"CheckBox")).Path;
             WaitForAction(() => McpConnector.PerformAction(groupProteinsCheckBox, @"set_value", "true"));
             // Drop shared (non-unique) peptides via the dialog's only combo box; the value is the localized
             // EnumNames resource, so it matches in any language. Address it by type and position only (clearing
             // the path's Text) -- the way a client would target "the only combo box" -- because enabling
             // grouping re-lays-out the dialog and changes the label the combo would otherwise be matched by.
-            var sharedPeptidesCombo = McpConnector.GetControls(associate)
+            var sharedPeptidesCombo = GetProteinAssociationOptions(associate)
                 .Single(control => Equals(control.Path.Type, @"ComboBox")).Path.ChangeText(null);
             WaitForAction(() => McpConnector.PerformAction(sharedPeptidesCombo, @"set_value", EnumNames.SharedPeptidesGroup_Removed));
             // Each option change recomputes the parsimony on a background thread and DISABLES the OK button while it
@@ -307,6 +307,17 @@ namespace TestPerf
 
             // Capture the populated Targets view of the main window (assumed built by the accept above).
             PauseForMcpScreenShot(GetOpenFormId<SkylineWindow>(), "Targets populated"); // s-09
+        }
+
+        /// <summary>
+        /// The Associate Proteins options. They are in a <see cref="ProteinAssociationOptionsControl"/>, a user
+        /// control the dialog's own listing stops at, so they are listed as that control's children.
+        /// </summary>
+        private ControlInfo[] GetProteinAssociationOptions(string associate)
+        {
+            var optionsControl = McpConnector.GetControls(associate)
+                .First(control => Equals(control.Path.Type, nameof(ProteinAssociationOptionsControl))).Path;
+            return (ControlInfo[]) McpConnector.PerformAction(optionsControl, @"get_children", null);
         }
 
         /// <summary>
