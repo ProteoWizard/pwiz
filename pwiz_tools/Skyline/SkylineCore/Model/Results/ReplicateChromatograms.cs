@@ -76,6 +76,9 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public bool ShowsPeptides { get; private set; }
 
+        /// <summary>The precursors whose chromatograms the curves show, none when the curves are of peptides.</summary>
+        public ImmutableList<IdentityPath> PrecursorPaths { get; private set; } = ImmutableList<IdentityPath>.EMPTY;
+
         /// <summary>The retention time of the peak's apex, or null.</summary>
         public double? PeakApexTime { get; private set; }
 
@@ -91,6 +94,7 @@ namespace pwiz.Skyline.Model.Results
         {
             ShowsPeptides = false;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;
@@ -114,6 +118,7 @@ namespace pwiz.Skyline.Model.Results
             float tolerance = (float)Document.Settings.TransitionSettings.Instrument.MzMatchTolerance;
             var precursors = precursor != null ? new[] { precursor } : peptide.TransitionGroups.ToArray();
             var curves = new List<ChromatogramCurve>();
+            var precursorPaths = new List<IdentityPath>();
             int countLabelTypes = Document.Settings.PeptideSettings.Modifications.CountLabelTypes;
             foreach (var group in precursors)
             {
@@ -130,6 +135,7 @@ namespace pwiz.Skyline.Model.Results
                 AddPeak(group.GetChromInfo(replicateIndex, fileId));
 
                 var groupPath = selection.GetPrecursorPath(group);
+                precursorPaths.Add(groupPath);
                 var transitions = Transitions.GetTransitions(Document.Settings, group);
                 if (precursor != null && Transitions != TransitionDisplay.Total)
                     curves.AddRange(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition));
@@ -148,6 +154,7 @@ namespace pwiz.Skyline.Model.Results
                 return;
             }
             Curves = ImmutableList.ValueOf(curves);
+            PrecursorPaths = ImmutableList.ValueOf(precursorPaths);
             Status = GraphStatus.Ok;
         }
 
@@ -204,6 +211,7 @@ namespace pwiz.Skyline.Model.Results
         {
             ShowsPeptides = true;
             Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
             PeakStartTime = PeakEndTime = PeakApexTime = null;
             FilePath = null;
             var measuredResults = Document.Settings.MeasuredResults;

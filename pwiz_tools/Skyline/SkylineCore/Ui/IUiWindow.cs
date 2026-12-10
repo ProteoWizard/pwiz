@@ -82,6 +82,12 @@ namespace pwiz.Skyline.Ui
         /// </summary>
         ActionResult ZoomGraphX(double xMin, double xMax);
 
+        /// <summary>
+        /// Drags beneath the X axis of the window's graph from <paramref name="xMin"/> to <paramref name="xMax"/>, as
+        /// a user does who integrates the peak between two retention times of a chromatogram graph.
+        /// </summary>
+        ActionResult DragGraphXAxis(double xMin, double xMax);
+
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);
 

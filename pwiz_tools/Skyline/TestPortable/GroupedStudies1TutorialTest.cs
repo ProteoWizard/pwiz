@@ -523,6 +523,19 @@ namespace pwiz.SkylineTestPortable
             var groupPath = new IdentityPath(peptidePath, peptide.TransitionGroups.First().Id);
             var filePath = chromatograms.MSDataFilePaths.First();
             bool remove = !startTime.HasValue;
+            if (UiName != UI_WINFORMS)
+            {
+                // In the chromatogram graph of the replicate, as the tutorial has the reader do it
+                int shownReplicate = App.SelectedResultsIndex;
+                ActivateReplicate(replicate);
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+                var chromatogramGraph = FindWindow("GraphChromatogram");
+                Completed(remove
+                    ? chromatogramGraph.ClickMenuItem(null, "Remove Peak")
+                    : chromatogramGraph.DragGraphXAxis(startTime.Value, endTime.Value));
+                App.SelectedResultsIndex = shownReplicate;
+                return;
+            }
             App.ModifyDocument(remove ? @"Remove peak" : @"Change peak",
                 doc => doc.ChangePeak(groupPath, replicate, filePath, null, startTime, endTime, UserSet.TRUE, null, false),
                 docPair => remove

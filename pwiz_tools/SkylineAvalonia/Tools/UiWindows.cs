@@ -579,6 +579,17 @@ internal sealed class UiWindows
             throw new ArgumentException(side + @" is not a side to dock at. The sides are Left, Right, Top and Bottom.");
         }
 
+        public ActionResult DragGraphXAxis(double xMin, double xMax)
+        {
+            return _windows.Gesture(() =>
+            {
+                var graph = new OpenForms(_windows._mainWindow).FindGraph(FormId)
+                            ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
+                if (!graph.DragXAxis(xMin, xMax))
+                    throw new InvalidOperationException(@"The graph of the form " + FormId + @" takes no drag beneath its axis.");
+            });
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             return _windows.Gesture(() =>

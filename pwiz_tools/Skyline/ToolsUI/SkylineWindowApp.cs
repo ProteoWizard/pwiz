@@ -227,6 +227,11 @@ namespace pwiz.Skyline.ToolsUI
             throw new NotSupportedException(@"A WinForms panel is docked by restoring a layout.");
         }
 
+        public ActionResult DragGraphXAxis(double xMin, double xMax)
+        {
+            throw new NotSupportedException(@"A drag beneath the axis of a WinForms graph is not automated.");
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             var form = (StandaloneForm) Resolve();

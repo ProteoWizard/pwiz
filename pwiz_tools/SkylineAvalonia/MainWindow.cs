@@ -219,6 +219,17 @@ internal sealed class MainWindow : Window
                 e.Handled = true;
             }
         };
+        // Ctrl+Up and Ctrl+Down show the replicate before and after the one shown, as in SkylineWindow, before the
+        // control with the keyboard scrolls for them
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.KeyModifiers != COMMAND_KEY || e.Key != Key.Up && e.Key != Key.Down || e.Source is TextBox)
+                return;
+            int index = _replicates.SelectedIndex + (e.Key == Key.Up ? -1 : 1);
+            if (index >= 0 && index < _replicates.ItemCount)
+                _replicates.SelectedIndex = index;
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         // The JSON pipe external tools and the AI Connector talk to. Skyline names it, and the pipe of
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
@@ -1035,6 +1046,8 @@ internal sealed class MainWindow : Window
             }
             if (view is ResultsGridView resultsGrid)
                 resultsGrid.ReplicateChosen += SelectReplicate;
+            if (view is ChromatogramView chromatogram)
+                chromatogram.PeakChangeRequested += ChangePeak;
             if (view is GroupComparisonView groupComparison)
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
             if (view is GraphView graph)
@@ -1058,6 +1071,26 @@ internal sealed class MainWindow : Window
         }
         _factory.SetActiveDockable(entry.Dockable);
         _factory.SetFocusedDockable(entry.Dockable.Owner as IDock ?? _documents, entry.Dockable);
+    }
+
+    /// <summary>
+    /// As SkylineWindow's change of a peak picked or removed in a chromatogram graph: the peak of each of the
+    /// precursors is integrated between the new times in the replicate's file, or removed, as one change of the
+    /// document.
+    /// </summary>
+    private void ChangePeak(ChromatogramView.PeakChange change)
+    {
+        bool remove = !change.StartTime.HasValue;
+        _documentWindow.ModifyDocument(remove ? "Remove peak" : "Change peak",
+            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => current.ChangePeak(path, change.ReplicateName,
+                change.FilePath, null, change.StartTime, change.EndTime, UserSet.TRUE, null, false)),
+            docPair => remove
+                ? pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.removed_peak_from,
+                    docPair.OldDocumentType,
+                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(change.PrecursorPaths[0])),
+                    change.ReplicateName)
+                : pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_bounds,
+                    docPair.OldDocumentType));
     }
 
     private const double MAX_TILED_ASPECT_RATIO = 2;

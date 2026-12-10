@@ -121,6 +121,8 @@ public class PlotView : Panel
     private bool _pressed;
     private bool _dragging;
     private bool _panning;
+    // True for a drag that started beneath the X axis while something listens for those
+    private bool _axisDrag;
     private Point _dragStart;
     private Point _dragCurrent;
     private (double Min, double Max) _panStartRange;
@@ -321,6 +323,25 @@ public class PlotView : Panel
         return true;
     }
 
+    /// <summary>
+    /// Raised with the X range, in data units, of a drag that starts beneath the X axis. With no listener such a
+    /// drag zooms, as a drag across the graph does.
+    /// </summary>
+    public event Action<double, double>? XAxisDragged;
+
+    /// <summary>
+    /// Drags beneath the X axis from one X to another in data units, as a user's drag there would, raising
+    /// <see cref="XAxisDragged"/>. False when no graph is shown or nothing listens for the drag.
+    /// </summary>
+    public bool DragXAxis(double xFrom, double xTo)
+    {
+        double min = Math.Min(xFrom, xTo), max = Math.Max(xFrom, xTo);
+        if (!HasPlot || max <= min || XAxisDragged == null)
+            return false;
+        XAxisDragged(min, max);
+        return true;
+    }
+
     /// <summary>Keeps the size the graph is shown at, for its image while it is hidden.</summary>
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
@@ -484,6 +505,7 @@ public class PlotView : Panel
         _dragging = false;
         _dragStart = _dragCurrent = e.GetPosition(this);
         _panning = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        _axisDrag = !_panning && XAxisDragged != null && DataRect() is { } pressedRect && _dragStart.Y > pressedRect.Bottom;
         _panStartRange = VisibleXRange();
         e.Pointer.Capture(_gestures);
         e.Handled = true;
@@ -531,7 +553,11 @@ public class PlotView : Panel
             {
                 double a = ToDataX(dataRect, Math.Min(_dragStart.X, _dragCurrent.X));
                 double b = ToDataX(dataRect, Math.Max(_dragStart.X, _dragCurrent.X));
-                if (b > a)
+                if (b <= a)
+                    return;
+                if (_axisDrag)
+                    XAxisDragged?.Invoke(a, b);
+                else
                     Zoom(a, b, true);
             }
             return;

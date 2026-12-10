@@ -21,6 +21,8 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Pwiz.Graph;
+using pwiz.CommonMsData;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.SkylineAvalonia.Reports;
@@ -54,6 +56,27 @@ internal sealed class ChromatogramView : GraphView
     public ChromatogramView()
     {
         FitYToVisibleCurves = true;
+        // As GraphChromatogram: a drag beneath the X axis integrates the peak between the times dragged across
+        XAxisDragged += (start, end) => RequestPeakChange(start, end);
+    }
+
+    /// <summary>
+    /// A change of the integrated peak of the precursors shown, in a replicate's file: the peak's new start and
+    /// end times, or none of either to remove the peak.
+    /// </summary>
+    public sealed record PeakChange(IReadOnlyList<IdentityPath> PrecursorPaths, string ReplicateName, MsDataFileUri FilePath,
+                                    double? StartTime, double? EndTime);
+
+    /// <summary>Raised when the user changes or removes the integrated peak of the precursors shown.</summary>
+    public event Action<PeakChange>? PeakChangeRequested;
+
+    private void RequestPeakChange(double? startTime, double? endTime)
+    {
+        if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0 } chromatograms)
+        {
+            PeakChangeRequested?.Invoke(new PeakChange(chromatograms.PrecursorPaths, chromatograms.ReplicateName,
+                                                       chromatograms.FilePath, startTime, endTime));
+        }
     }
 
     protected override object OfferKey(LiveReportState state) =>
@@ -192,8 +215,16 @@ internal sealed class ChromatogramView : GraphView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
-        if (_chromatograms != null)
-            options.Add(TransitionsMenu(_chromatograms.Document));
+        if (_chromatograms == null)
+            return;
+        if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0, PeakStartTime: not null })
+        {
+            // As the Remove Peak of GraphChromatogram's context menu
+            var removePeak = new MenuItem { Header = "Remove Peak" };
+            removePeak.Click += (_, _) => RequestPeakChange(null, null);
+            options.Add(removePeak);
+        }
+        options.Add(TransitionsMenu(_chromatograms.Document));
     }
 
     protected override void WriteData(TextWriter writer)
