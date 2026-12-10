@@ -31,8 +31,9 @@ namespace pwiz.SkylineTestConnected
         [TestMethod, NoParallelTesting(TestExclusionReason.DOCKER_ROOT_CERTS)]
         public void TestKoinaBuildLibraryFromCsv()
         {
-            if (!HasKoinaServer() || !IsKoinaServerResponding())
+            if (!HasKoinaServer())
                 return;
+            AssertKoinaServerResponding();
 
             TestAllPredictionModels();
         }

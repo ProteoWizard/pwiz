@@ -56,8 +56,8 @@ namespace pwiz.SkylineTestFunctional
                 return;
             }
             // Only with UseOriginalURLs does the test ask Koina for predictions, instead of using its cached library
-            if (Program.UseOriginalURLs && !IsKoinaServerResponding())
-                return;
+            if (Program.UseOriginalURLs)
+                AssertKoinaServerResponding();
 
             PrepareDocument("EncyclopeDiaSearchTest.sky");
             string fastaFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705.fasta");

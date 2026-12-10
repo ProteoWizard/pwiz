@@ -158,14 +158,13 @@ namespace pwiz.SkylineTestUtil
         public static readonly TimeSpan KOINA_PING_TIMEOUT = TimeSpan.FromSeconds(30);
 
         /// <summary>
-        /// Returns true if the configured Koina server answers a one-peptide prediction from the first
-        /// intensity and retention time models within <see cref="KOINA_PING_TIMEOUT"/>. A test that
-        /// needs a live Koina skips when this is false, so that a Koina outage costs a nightly run
-        /// seconds per test instead of a timeout per call. Any other error, such as Koina rejecting
-        /// the request, is not an outage and fails the test.
-        /// TestKoinaConnection does not skip: it is the test that reports Koina being unreachable.
+        /// Fails the test unless the configured Koina server answers a one-peptide prediction from the
+        /// first intensity and retention time models within <see cref="KOINA_PING_TIMEOUT"/>. A test
+        /// that needs a live Koina calls this first, so that a Koina outage fails it in seconds, with a
+        /// message naming the outage, instead of after a timeout per call. Any other error, such as
+        /// Koina rejecting the request, fails the test with its own message.
         /// </summary>
-        public static bool IsKoinaServerResponding()
+        public static void AssertKoinaServerResponding()
         {
             try
             {
@@ -174,12 +173,11 @@ namespace pwiz.SkylineTestUtil
                     KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
                     KoinaRetentionTimeModel.GetInstance(KoinaRetentionTimeModel.Models.First()).Ping(client, CancellationToken.None, KOINA_PING_TIMEOUT);
                 });
-                return true;
             }
             catch (KoinaException ex) when (IsKoinaOutage(ex))
             {
-                Console.Error.WriteLine(@"NOTE: skipping test because the Koina server is not answering: " + ex.Message);
-                return false;
+                Assert.Fail(@"Koina server outage (external service, not a Skyline failure): the Koina server did not answer a ping within {0} seconds: {1}",
+                    KOINA_PING_TIMEOUT.TotalSeconds, ex.Message);
             }
         }
 
