@@ -685,7 +685,7 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
                         // thread, which is where its exception belongs.
 #pragma warning disable CA1031 // Do not catch general exception types
                         try { parsed[k] = _list.ParseSlice(buffer!, starts[k], starts[k + 1] - starts[k], first + k); }
-                        catch (System.Exception) { }
+                        catch (System.Exception) { parsed[k] = null; }
 #pragma warning restore CA1031
                     }
 
