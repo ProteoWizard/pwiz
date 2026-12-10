@@ -262,13 +262,13 @@ namespace pwiz.Skyline.Model.Results
                 chromSources);
         }
 
-        public ImmutableList<float> GetInterpolatedTimes()
+        public ArrayImmutableList<float> GetInterpolatedTimes()
         {
             if (InterpolationParams == null)
             {
                 return TransitionTimeIntensities.First().Times;
             }
-            return ImmutableList.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
+            return ArrayImmutableList<float>.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
         }
         
         public override void WriteToStream(Stream stream)
@@ -334,9 +334,20 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static RawTimeIntensities FromSkyd(Skyd.SkydChromatogramGroup chromatograms)
         {
-            var timeIntensitiesList = chromatograms.Chromatograms.Select(chromatogram =>
-                new TimeIntensities(chromatogram.Times, chromatogram.Intensities, chromatogram.MassErrors,
-                    chromatogram.ScanIds));
+            // Chromatograms that share a time list share one times array; wrap each array once, so that
+            // they also share one copy as TimeIntensities stores its times
+            var sharedTimes = new Dictionary<float[], ArrayImmutableList<float>>();
+            var timeIntensitiesList = new List<TimeIntensities>();
+            foreach (var chromatogram in chromatograms.Chromatograms)
+            {
+                if (!sharedTimes.TryGetValue(chromatogram.Times, out var times))
+                {
+                    times = ArrayImmutableList<float>.ValueOf(chromatogram.Times);
+                    sharedTimes.Add(chromatogram.Times, times);
+                }
+                timeIntensitiesList.Add(new TimeIntensities(times, chromatogram.Intensities,
+                    chromatogram.MassErrors, chromatogram.ScanIds));
+            }
             InterpolationParams interpolationParams = null;
             if (chromatograms.InterpolatedNumPoints != 0)
             {

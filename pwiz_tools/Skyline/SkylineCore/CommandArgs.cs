@@ -221,6 +221,8 @@ namespace pwiz.Skyline
             (c, p) => ProgramContext.ReplicateCachePath = p.Value) {InternalUse = true};
         public static readonly Argument ARG_INTERNAL_IMPORT_PROGRESS_PIPE = new DocArgument(@"import-progress-pipe", PIPE_NAME_VALUE,
             (c, p) => ProgramContext.ImportProgressPipe = p.Value) {InternalUse = true};
+        public static readonly Argument ARG_INTERNAL_IMPORT_CONCURRENT_PROCESSES = new Argument(@"import-concurrent-processes", INT_VALUE,
+            (c, p) => SpillBufferBudget.ImportProcesses = p.ValueInt) {InternalUse = true};
         public static readonly Argument ARG_TEST_UI = new Argument(@"ui",
             (c, p) => /* Handled by Program */ true) {InternalUse = true};
         public static readonly Argument ARG_TEST_HIDEACG = new Argument(@"hideacg",
@@ -232,7 +234,7 @@ namespace pwiz.Skyline
 
         private static readonly ArgumentGroup GROUP_INTERNAL = new ArgumentGroup(() => CommandArgUsage.CommandArgs_GROUP_INTERNAL, false,
             ARG_INTERNAL_SCREEN_WIDTH, ARG_INTERNAL_IMPORT_FILE_CACHE, ARG_INTERNAL_IMPORT_PROGRESS_PIPE,
-            ARG_TEST_UI, ARG_TEST_HIDEACG, ARG_TEST_NOACG, ARG_TEST_EXCEPTION);
+            ARG_INTERNAL_IMPORT_CONCURRENT_PROCESSES, ARG_TEST_UI, ARG_TEST_HIDEACG, ARG_TEST_NOACG, ARG_TEST_EXCEPTION);
 
         public bool HideAllChromatogramsGraph { get; private set; }
         public bool NoAllChromatogramsGraph { get; private set; }
