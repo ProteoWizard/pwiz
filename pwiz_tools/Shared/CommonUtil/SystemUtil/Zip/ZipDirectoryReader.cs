@@ -62,7 +62,7 @@ namespace pwiz.Common.SystemUtil.Zip
         private long _endOfCentralDirectory;
         private long _zip64EndOfCentralDirectory;
         private long _entryCount;
-        private ByteRange _centralDirectory;
+        private LongRange _centralDirectory;
 
         public ZipDirectoryReader(long fileLength)
         {
@@ -70,13 +70,13 @@ namespace pwiz.Common.SystemUtil.Zip
                 throw new ArgumentOutOfRangeException(nameof(fileLength));
             FileLength = fileLength;
             long tailLength = Math.Min(fileLength, TAIL_LENGTH);
-            NextRange = new ByteRange(fileLength - tailLength, tailLength);
+            NextRange = new LongRange(fileLength - tailLength, tailLength);
         }
 
         public long FileLength { get; }
 
         /// <summary>The part of the file to read next, or null when the directory is read.</summary>
-        public ByteRange? NextRange { get; private set; }
+        public LongRange? NextRange { get; private set; }
 
         /// <summary>
         /// Once <see cref="NextRange"/> is null, whether the file was a zip. A file that is not
@@ -96,7 +96,7 @@ namespace pwiz.Common.SystemUtil.Zip
         {
             if (!NextRange.HasValue)
                 throw new InvalidOperationException(@"The directory has already been read");
-            if (!new ByteRange(offset, bytes.Length).Contains(NextRange.Value))
+            if (!new LongRange(offset, bytes.Length).Contains(NextRange.Value))
                 throw new ArgumentException($@"The bytes at {offset} do not hold {NextRange.Value}", nameof(bytes));
             _supplied.Add(new KeyValuePair<long, byte[]>(offset, bytes));
             NextRange = null;
@@ -151,6 +151,10 @@ namespace pwiz.Common.SystemUtil.Zip
                 if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i)) != END_OF_CENTRAL_DIRECTORY_SIGNATURE)
                     continue;
                 var record = bytes.AsSpan(i);
+                // The signature bytes inside the zip comment, not a record, when its comment would run past the end
+                int commentLength = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(20));
+                if (i + END_OF_CENTRAL_DIRECTORY_LENGTH + commentLength > bytes.Length)
+                    continue;
                 _endOfCentralDirectory = tail.Key + i;
                 _entryCount = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(10));
                 long length = BinaryPrimitives.ReadUInt32LittleEndian(record.Slice(12));
@@ -162,7 +166,7 @@ namespace pwiz.Common.SystemUtil.Zip
                 }
                 else
                 {
-                    _centralDirectory = new ByteRange(offset, length);
+                    _centralDirectory = new LongRange(offset, length);
                     _step = Step.central_directory;
                 }
                 return;
@@ -172,7 +176,7 @@ namespace pwiz.Common.SystemUtil.Zip
 
         private void ReadZip64Locator()
         {
-            var range = GetRange(_endOfCentralDirectory - ZIP64_LOCATOR_LENGTH, ZIP64_LOCATOR_LENGTH);
+            var range = new LongRange(_endOfCentralDirectory - ZIP64_LOCATOR_LENGTH, ZIP64_LOCATOR_LENGTH);
             var locator = GetSupplied(range);
             if (locator == null)
                 return;
@@ -184,13 +188,13 @@ namespace pwiz.Common.SystemUtil.Zip
 
         private void ReadZip64EndOfCentralDirectory()
         {
-            var record = GetSupplied(GetRange(_zip64EndOfCentralDirectory, ZIP64_END_OF_CENTRAL_DIRECTORY_LENGTH));
+            var record = GetSupplied(new LongRange(_zip64EndOfCentralDirectory, ZIP64_END_OF_CENTRAL_DIRECTORY_LENGTH));
             if (record == null)
                 return;
             if (BinaryPrimitives.ReadUInt32LittleEndian(record) != ZIP64_END_OF_CENTRAL_DIRECTORY_SIGNATURE)
                 throw Damaged();
             _entryCount = (long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(32));
-            _centralDirectory = GetRange((long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(48)),
+            _centralDirectory = new LongRange((long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(48)),
                 (long)BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(40)));
             _step = Step.central_directory;
         }
@@ -279,27 +283,28 @@ namespace pwiz.Common.SystemUtil.Zip
         /// The bytes of <paramref name="range"/> from a part already supplied, or null after
         /// asking for them with <see cref="NextRange"/>.
         /// </summary>
-        private byte[] GetSupplied(ByteRange range)
+        private byte[] GetSupplied(LongRange range)
         {
-            if (range.Offset < 0 || range.End > FileLength)
+            ValidateRange(range);
+            if (range.End > FileLength)
                 throw Damaged();
             foreach (var part in _supplied)
             {
-                if (new ByteRange(part.Key, part.Value.Length).Contains(range))
-                    return part.Value.AsSpan((int)(range.Offset - part.Key), (int)range.Length).ToArray();
+                if (new LongRange(part.Key, part.Value.Length).Contains(range))
+                    return part.Value.AsSpan((int)(range.Start - part.Key), (int)range.Length).ToArray();
             }
             NextRange = range;
             return null;
         }
 
         /// <summary>
-        /// A range read from the zip's own records, which in a damaged zip may be negative.
+        /// Throws if a range read from the zip's own records is negative, as it may be in a
+        /// damaged zip. An end past long.MaxValue reads as negative.
         /// </summary>
-        private static ByteRange GetRange(long offset, long length)
+        private static void ValidateRange(LongRange range)
         {
-            if (offset < 0 || length < 0)
+            if (range.Start < 0 || range.Length < 0 || range.End < 0)
                 throw Damaged();
-            return new ByteRange(offset, length);
         }
 
         private static InvalidDataException Damaged()

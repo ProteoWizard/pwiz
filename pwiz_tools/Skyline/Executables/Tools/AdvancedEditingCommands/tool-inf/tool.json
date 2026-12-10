@@ -1,11 +1,15 @@
 {
   "identifier": "URN:LSID:advancededitingcommands.maccoss.com",
   "version": "2.0.0.0",
-  "name": "Advanced Editing Commands",
+  "name": {
+    "en": "Advanced Editing Commands",
+    "ja": "高度な編集コマンド",
+    "zh-Hans": "高级编辑命令"
+  },
   "description": {
     "en": "Editing commands that Skyline does not have: marking truncated transitions non-quantitative, and sorting proteins by abundance, by note, in reverse, or at random.",
     "ja": "Skylineにない編集コマンド：切り捨てられたトランジションを非定量としてマークし、タンパク質を存在量、注記、逆順、またはランダムに並べ替えます。",
-    "zh-CHS": "Skyline 中没有的编辑命令：将截断的离子对标记为非定量，并按丰度、注释、倒序或随机顺序对蛋白质排序。"
+    "zh-Hans": "Skyline 中没有的编辑命令：将截断的离子对标记为非定量，并按丰度、注释、倒序或随机顺序对蛋白质排序。"
   },
   "author": "Nicholas Shulman",
   "organization": "MacCoss Lab, UW",
@@ -17,7 +21,7 @@
       "title": {
         "en": "Mark Truncated Transitions Non-Quantitative",
         "ja": "切り捨てられたトランジションを非定量としてマーク",
-        "zh-CHS": "将截断的离子对标记为非定量"
+        "zh-Hans": "将截断的离子对标记为非定量"
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "markTruncatedNonQuantitative --SkylineConnection $(SkylineConnection)",
@@ -27,7 +31,7 @@
       "title": {
         "en": "Sort Proteins\\By Abundance",
         "ja": "タンパク質の並べ替え\\存在量順",
-        "zh-CHS": "蛋白质排序\\按丰度"
+        "zh-Hans": "蛋白质排序\\按丰度"
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --order_by ProteinAbundanceRaw --reverse",
@@ -37,7 +41,7 @@
       "title": {
         "en": "Sort Proteins\\By Note",
         "ja": "タンパク質の並べ替え\\注記順",
-        "zh-CHS": "蛋白质排序\\按注释"
+        "zh-Hans": "蛋白质排序\\按注释"
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --order_by ProteinNote",
@@ -47,7 +51,7 @@
       "title": {
         "en": "Sort Proteins\\Reverse",
         "ja": "タンパク質の並べ替え\\逆順",
-        "zh-CHS": "蛋白质排序\\倒序"
+        "zh-Hans": "蛋白质排序\\倒序"
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --reverse",
@@ -57,7 +61,7 @@
       "title": {
         "en": "Sort Proteins\\Shuffle",
         "ja": "タンパク質の並べ替え\\シャッフル",
-        "zh-CHS": "蛋白质排序\\随机"
+        "zh-Hans": "蛋白质排序\\随机"
       },
       "command": "net10\\AdvancedEditingCommands.exe",
       "arguments": "sortProteins --SkylineConnection $(SkylineConnection) --random",

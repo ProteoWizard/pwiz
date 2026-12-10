@@ -1700,17 +1700,18 @@ namespace pwiz.Skyline.Controls
 
     public class ModFontHolder
     {
-        private readonly Control _control;
-
-        public ModFontHolder(Control control)
+        public ModFontHolder(Control control) : this(control.Font)
         {
-            _control = control;
+        }
 
+        public ModFontHolder(Font plain)
+        {
+            Plain = plain;
             Heavy = new Font(Plain, FontStyle.Bold);
             Light = new Font(Plain, FontStyle.Bold | FontStyle.Underline);
         }
 
-        public Font Plain { get { return _control.Font; } }
+        public Font Plain { get; }
         public Font Light { get; private set; }
         public Font Heavy { get; private set; }
         public Font LightAndHeavy { get { return Light; } }

@@ -169,6 +169,9 @@
   <data name="ToolInstaller_UnpackZipTool_The_tool__0__was_installed_for_all_users_of_this_Skyline_installation__Only_the_owner_of_the_installation_folder_can_reinstall_or_update_it_" xml:space="preserve">
     <value>The tool {0} was installed for all users of this Skyline installation. Only the owner of the installation folder can reinstall or update it.</value>
   </data>
+  <data name="ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__" xml:space="preserve">
+    <value>The tool {0} has no Tools menu items for {1} version {2}.</value>
+  </data>
   <data name="ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_" xml:space="preserve">
     <value>Tool Uses R and specifies Packages without an {0} file in the tool-inf directory.</value>
   </data>

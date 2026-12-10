@@ -262,13 +262,13 @@ namespace pwiz.Skyline.Model.Results
                 chromSources);
         }
 
-        public ImmutableList<float> GetInterpolatedTimes()
+        public ArrayImmutableList<float> GetInterpolatedTimes()
         {
             if (InterpolationParams == null)
             {
                 return TransitionTimeIntensities.First().Times;
             }
-            return ImmutableList.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
+            return ArrayImmutableList<float>.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
         }
         
         public override void WriteToStream(Stream stream)
@@ -334,9 +334,19 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static RawTimeIntensities FromSkyd(Skyd.SkydChromatogramGroup chromatograms)
         {
+            // The decoder gives chromatograms that share a time list the same array. Each such array becomes
+            // one array-backed list, as TimeIntensities stores its times, so that they share this one copy.
+            var timeLists = new Dictionary<float[], ArrayImmutableList<float>>(ReferenceEqualityComparer.Instance);
             var timeIntensitiesList = chromatograms.Chromatograms.Select(chromatogram =>
-                new TimeIntensities(chromatogram.Times, chromatogram.Intensities, chromatogram.MassErrors,
-                    chromatogram.ScanIds));
+            {
+                if (!timeLists.TryGetValue(chromatogram.Times, out var times))
+                {
+                    times = ArrayImmutableList<float>.ValueOf(chromatogram.Times);
+                    timeLists.Add(chromatogram.Times, times);
+                }
+                return new TimeIntensities(times, chromatogram.Intensities, chromatogram.MassErrors,
+                    chromatogram.ScanIds);
+            }).ToList();
             InterpolationParams interpolationParams = null;
             if (chromatograms.InterpolatedNumPoints != 0)
             {

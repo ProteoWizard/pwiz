@@ -789,6 +789,7 @@ namespace pwiz.Skyline.Model.Results
                 "--import-file=\"" + msDataFileUri.GetFilePath() + "\" " +
                 "--import-file-cache=\"" + cachePath + "\" " +
                 "--import-progress-pipe=\"" + importProgressPipe + "\" " +
+                "--import-concurrent-processes=" + SpillBufferBudget.ConcurrentImports + " " +
                 "--import-no-join";
                 // ReSharper restore LocalizableElement
             var psi = new ProcessStartInfo

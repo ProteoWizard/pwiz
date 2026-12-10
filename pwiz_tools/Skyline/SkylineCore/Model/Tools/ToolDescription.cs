@@ -400,7 +400,20 @@ namespace pwiz.Skyline.Model.Tools
                     Equals(ToolDirPath, tool.ToolDirPath) &&
                     Equals(PackageVersion, tool.PackageVersion) &&
                     Equals(PackageIdentifier, tool.PackageIdentifier) &&
-                    Equals(PackageName, tool.PackageName);
+                    Equals(PackageName, tool.PackageName) &&
+                    TitleTranslationsEqual(TitleTranslations, tool.TitleTranslations);
+        }
+
+        /// <summary>
+        /// No translations are the same null or empty, which is how they are saved.
+        /// </summary>
+        private static bool TitleTranslationsEqual(Dictionary<string, string> translations1, Dictionary<string, string> translations2)
+        {
+            int count = translations1?.Count ?? 0;
+            if (count != (translations2?.Count ?? 0))
+                return false;
+            return count == 0 || translations1.All(translation =>
+                translations2.TryGetValue(translation.Key, out var text) && Equals(translation.Value, text));
         }
 
         public override bool Equals(object obj)
@@ -423,6 +436,7 @@ namespace pwiz.Skyline.Model.Tools
             hashCode.Add(PackageVersion);
             hashCode.Add(PackageIdentifier);
             hashCode.Add(PackageName);
+            hashCode.Add(TitleTranslations?.Count ?? 0);
             return hashCode.ToHashCode();
         }
 

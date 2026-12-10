@@ -1,0 +1,1293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mzML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://psi.hupo.org/ms/mzml http://psidev.info/files/ms/mzML/xsd/mzML1.1.0.xsd" id="FT-MSX-DIA" version="1.1.0" xmlns="http://psi.hupo.org/ms/mzml">
+  <cvList count="2">
+    <cv id="MS" fullName="Proteomics Standards Initiative Mass Spectrometry Ontology" version="4.1.257" URI="http://purl.obolibrary.org/obo/ms/psi-ms.obo" />
+    <cv id="UO" fullName="Unit Ontology" version="releases/2026-01-16" URI="http://purl.obolibrary.org/obo/uo.obo" />
+  </cvList>
+  <fileDescription>
+    <fileContent>
+      <cvParam cvRef="MS" accession="MS:1000579" name="MS1 spectrum" value="" />
+      <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+    </fileContent>
+    <sourceFileList count="1">
+      <sourceFile id="RAW1" name="FT-MSX-DIA.raw" location="file:///C:\dev\pwiz-sharebuild\pwiz\data\vendor_readers\Thermo\Reader_Thermo_Test.data">
+        <cvParam cvRef="MS" accession="MS:1000768" name="Thermo nativeID format" value="" />
+        <cvParam cvRef="MS" accession="MS:1000563" name="Thermo RAW format" value="" />
+        <cvParam cvRef="MS" accession="MS:1000569" name="SHA-1" value="bb6dcc2e031f6f9699792e4e38b296cbbe54ddb3" />
+      </sourceFile>
+    </sourceFileList>
+  </fileDescription>
+  <referenceableParamGroupList count="1">
+    <referenceableParamGroup id="CommonInstrumentParams">
+      <cvParam cvRef="MS" accession="MS:1002634" name="Q Exactive Plus" value="" />
+      <cvParam cvRef="MS" accession="MS:1000529" name="instrument serial number" value="Exactive Series slot #397" />
+    </referenceableParamGroup>
+  </referenceableParamGroupList>
+  <softwareList count="2">
+    <software id="Xcalibur" version="2.6-264001/2.6.0.2640">
+      <cvParam cvRef="MS" accession="MS:1000532" name="Xcalibur" value="" />
+    </software>
+    <software id="pwiz" version="4.0.26339">
+      <cvParam cvRef="MS" accession="MS:1000615" name="ProteoWizard software" value="" />
+    </software>
+  </softwareList>
+  <instrumentConfigurationList count="1">
+    <instrumentConfiguration id="IC1">
+      <referenceableParamGroupRef ref="CommonInstrumentParams" />
+      <componentList count="4">
+        <source order="1">
+          <cvParam cvRef="MS" accession="MS:1000398" name="nanoelectrospray" value="" />
+          <cvParam cvRef="MS" accession="MS:1000485" name="nanospray inlet" value="" />
+        </source>
+        <analyzer order="2">
+          <cvParam cvRef="MS" accession="MS:1000081" name="quadrupole" value="" />
+        </analyzer>
+        <analyzer order="3">
+          <cvParam cvRef="MS" accession="MS:1000484" name="orbitrap" value="" />
+        </analyzer>
+        <detector order="4">
+          <cvParam cvRef="MS" accession="MS:1000624" name="inductive detector" value="" />
+        </detector>
+      </componentList>
+      <softwareRef ref="Xcalibur" />
+    </instrumentConfiguration>
+  </instrumentConfigurationList>
+  <dataProcessingList count="1">
+    <dataProcessing id="pwiz_Reader_Thermo_conversion">
+      <processingMethod order="0" softwareRef="pwiz">
+        <cvParam cvRef="MS" accession="MS:1000544" name="Conversion to mzML" value="" />
+      </processingMethod>
+    </dataProcessing>
+  </dataProcessingList>
+  <run id="FT-MSX-DIA" defaultInstrumentConfigurationRef="IC1" startTimeStamp="2026-12-08T13:58:54Z" defaultSourceFileRef="RAW1">
+    <spectrumList count="12" defaultDataProcessingRef="pwiz_Reader_Thermo_conversion">
+      <spectrum index="0" id="controllerType=0 controllerNumber=1 scan=1" defaultArrayLength="6">
+        <cvParam cvRef="MS" accession="MS:1000579" name="MS1 spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="1" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="848.1824842" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="305.96811" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="1621.5098" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="562.525207519531" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="925.127685546875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.0027600474" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="70000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full ms [455.00-955.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="1" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="100.000001490116" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="455.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="955.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="44">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJybu5DHZfc6aRcFbR2X/kRdl3XcIS46HukuAGrcB+M=</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="44">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJyrWlPh/H5fn/PPN0XOQXdynF//nuGsdWaaMwCsdQ1n</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="1" id="controllerType=0 controllerNumber=1 scan=2" defaultArrayLength="19">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67500976" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="16461.107" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="64097.578000000001" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="90.11296081543" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1468.766357421875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.0072192979" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 818.12@hcd27.00 863.14@hcd27.00 838.13@hcd27.00 638.04@hcd27.00 [88.33-1785.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="88.333335876465" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1785.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="638.039903" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="638.039903" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="838.130853" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="838.130853" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="863.142222" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="863.142222" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="818.121758" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="818.121758" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="116">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBTACz/9Y5tEKbWcFCHVTsQmo17kLNGx9DOWguQ0o9MUPvMDdDyq1QQ6MdYUM6IGFDPh5iQ+mN1kMNHQhE/uoSRB+LNUTHq0BEpHaXRIaYt0SCuh4y</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="116">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJzb0yXnaj6rwS1NV9iVX0bY9cQVA1enenZXZStFV5trQq5L9cVdxUyDXA2X6rs6/9FxPeAn5TqHScr1wB8lVxZvR9cuXz3Xt/8NXC2VjFwBrW0Y5A==</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="2" id="controllerType=0 controllerNumber=1 scan=3" defaultArrayLength="20">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67530456" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="14769.415999999999" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="64422.093999999997" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="93.22216796875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1874.17138671875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.0095506183" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 613.03@hcd27.00 703.07@hcd27.00 828.13@hcd27.00 908.16@hcd27.00 [85.00-1875.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="85.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1875.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="908.162686" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="908.162686" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="828.126306" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="828.126306" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="703.069462" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="703.069462" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="613.028534" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="613.028534" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="124">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBUACv/8BxukLl1rxCwlnBQiZK50LGBBFDRccUQ1RLIkM6GidDasY1Q4/INUMEGmFDeUtvQ5Pl30OW/xlEuBkqRPjHZEQiZb5EkPTVRBsU6UR8RepEZGMiMw==</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="124">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBUACv/2/IF0XXnxNFqsVmRoxuO0VC7BhFUpctRQJyB0WkpBpFZqYIRWvTMUUCLitFROQnRUGjFUUjUQ1FwR4jRTWzI0Ua5ilFab4/RU2qPUU8ODFFo4wbnA==</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="3" id="controllerType=0 controllerNumber=1 scan=4" defaultArrayLength="38">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="301.0581482" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="29692.280999999999" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="2.0947738e05" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="73.047386169434" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1873.823974609375" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.011856865" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 763.10@hcd27.00 953.18@hcd27.00 522.99@hcd27.00 728.08@hcd27.00 [72.67-1965.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="72.666664123535" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1965.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="728.080831" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="728.080831" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="522.987607" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="522.987607" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="953.183149" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="953.183149" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="763.096747" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="763.096747" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="220">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBmABn/0MYkkKD4JNCbTGWQssop0IQXatCx9yxQnodtkIuWcFCIU/sQmfV70JTG/BCfwsVQ8GBIUMvDidD9g0oQ2INKUP7uGBDd7xgQyYYb0NFlnRD3t12Q+KHlUPnB5ZDcYeWQ08ZnkOGfK1DjIOzQ1KE0EOKywtEbg8ZRFPNPESREnhEutaNREfbjUR59Y5EeeGTRJM4mkReOupE6dBAuw==</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="220">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBmABn/9jloUXjRRJFb88VReciL0WLCg5FbngbRdsSgUV/5GpG1+QMRQxLHkU8riBF2wtURWbZF0XFbLhGauwqRUWemEVmnoJF9BkqRW4kO0XIUilF0+8WRdjsrUYOtYtGkPjnRq2iJ0Xz3Y1Fl7yFRavDrEXwUCFFTZYMRWHCG0WE7SlFjBcfRY0UMUUcqDtF8+0yRRC2IUU7xCZFV9pAcQ==</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="4" id="controllerType=0 controllerNumber=1 scan=5" defaultArrayLength="19">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67575948" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="9595.9629" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="59609.906000000003" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="68.886497497559" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1570.74169921875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.014152649" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 492.97@hcd27.00 873.15@hcd27.00 588.02@hcd27.00 618.03@hcd27.00 [68.67-1805.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="68.666664123535" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1805.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="618.030808" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="618.030808" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="588.017166" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="588.017166" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="873.146769" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="873.146769" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="492.973964" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="492.973964" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="116">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBTACz/+PFiUKJK55C3h6zQqFYwUL9WcFChILZQrmESUMbuWBDJaKBQ+YJuENlZQZEs3klRHY9O0SY3D1EAuFXRPycikQKMpFEfj62RLxXxERNZyG6</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="116">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBTACz/xFtJEVGzSlFUrwyRfapJkXa7xVGlq0nRYa6GUUqMmZFBYwWRVSdHEXyzw9FQsE7RQz2PUVrFjZFmLcrRSdKMUVDGz1FecYiRRD6NkVHlBt3</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="5" id="controllerType=0 controllerNumber=1 scan=6" defaultArrayLength="22">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67553192" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="14907.617" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="88686.452999999994" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="72.201080322266" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="899.881225585938" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.016444333" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 507.98@hcd27.00 527.99@hcd27.00 943.18@hcd27.00 608.03@hcd27.00 [70.67-1945.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="70.666664123535" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1945.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="608.026261" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="608.026261" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="943.178602" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="943.178602" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="527.989881" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="527.989881" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="507.980786" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="507.980786" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="132">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBWACn//RmkEI73JFCuByuQiW6uUJXWMFC31nBQmCcIEM6DidDpftYQ9fSYENw1WBDAgthQ66iZENQGG9DLxhwQ9+HlUOBtqJD84fBQx/pEETbjTFE9/JgRGb4YETL9Cd+</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="132">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBWACn/0g1FkUzNhJFOxIkRVqgK0VbjlVFeO5oRlRnJEUSkWtFk24PRZSNhEUHBaVFat90RQ3PFkVqojhGsmhdReV4mEVYvhZFLxIWRcMcGEUUBxtF8xkvRS1TN0UFpRz1</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="6" id="controllerType=0 controllerNumber=1 scan=7" defaultArrayLength="13">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67428641" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="11878.723" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="53394.766000000003" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="69.706535339355" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1389.616455078125" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.018735865" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 482.97@hcd27.00 853.14@hcd27.00 938.18@hcd27.00 537.99@hcd27.00 [67.33-1935.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="67.333335876465" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1935.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="537.994428" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="537.994428" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="938.176328" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="938.176328" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="853.137674" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="853.137674" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="482.969417" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="482.969417" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="84">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJzbn9ntZGK4zckm8qBTxTFVZz6pROcizXTne+1TnS+zT3MuZ9joLLNBzKWu2dLlo3iLy67Na10AGaEUzw==</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="84">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJxTrNBy5RWycX0yy9JNpovXdcYRSdd7BwVc58zScmuVTXeVb7V1bZmv6xruIu46+Yaeq0OMoysA1dgR8g==</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="7" id="controllerType=0 controllerNumber=1 scan=8" defaultArrayLength="43">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="299.0616284" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="1.9532117e05" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="6.1064656e05" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="72.537948608398" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1609.54345703125" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.021058884" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 517.99@hcd27.00 743.09@hcd27.00 773.10@hcd27.00 898.16@hcd27.00 [72.00-1855.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="72.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1855.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="898.158138" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="898.158138" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="773.101294" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="773.101294" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="743.087652" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="743.087652" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="517.985333" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="517.985333" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="244">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBrABT/24TkUIYz51CkB22Qm0duEK4RbtC2BS9QoVYwULkWcFCmLTsQpgI80L0vQdDA5oUQ2wLFUOORRpDKg4nQ+GIPEMyzkpDVhBfQzMAYUMBC2FDGSVhQ3coYUOrIm5DPBhvQ3WGjEOrPpJDqYWVQ+OHlUPwB5ZD+nysQ/P8rEO4Q7JDnoOzQ6oDtENDs7lDtITPQ90E0EPG6CpE25hgRB3IhkQGLZtEZd6rRGQxyUSEaEhb</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="244">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBrABT/2ySKkUq6BNF3w32Rkj5hkVLjRpF6pwRRSX7QUUNEl9GG5wIRaBrH0VDsxBFJSIeRT0jdUZ7ThdF3mjBR1ZpHkUsOB1FBk0tRthNO0XMnLtFA/Q4RXQra0Vp4DVFMJfDRtCTK0b7WiBFqICRRUu+PkhAaJhGeTrrRuCXKUVsGzJFu4kER990hkV6niNFp6DuRkTlWkU+FitFsYYmRUFGO0UZYSZFtsMpRRYXZEWr9EB3</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="8" id="controllerType=0 controllerNumber=1 scan=9" defaultArrayLength="13">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="122.8298976" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="3067.1001" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="34379.75" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="99.829582214355" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1735.675537109375" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.023350532" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 633.04@hcd27.00 723.08@hcd27.00 858.14@hcd27.00 603.02@hcd27.00 [83.67-1775.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="83.666664123535" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1775.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="603.023987" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="603.023987" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="858.139948" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="858.139948" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="723.078557" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="723.078557" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="633.037629" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="633.037629" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="84">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBNADL/7+ox0LoqPVCI0EuQy8sMUOsMj1Drzk9QzpFkkMDA6BDoF/0Q5t+UURu55REbi2qRJ712EQ8+RYo</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="84">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBNADL/xziGUWasT9F8DwiRRwSJkXoWBxFvM0iRRL2KkXP8RRF1OkQRQdIIEVJMzFFqaMlRYLAO0UNxROp</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="9" id="controllerType=0 controllerNumber=1 scan=10" defaultArrayLength="17">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="96.67620543" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="3744.8538" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="46785.156000000003" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="96.676208496094" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1678.690185546875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.025658885" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 738.09@hcd27.00 583.01@hcd27.00 568.01@hcd27.00 843.13@hcd27.00 [78.67-1745.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="78.666664123535" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1745.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="843.133127" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="843.133127" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="568.008071" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="568.008071" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="583.014892" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="583.014892" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="738.085378" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="738.085378" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="108">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBRAC7/zhawULJABdDN+svQ3g3NUPcPE1DWQ1hQ5KHaEMnMZRDBaO0Q3y8t0PWXNZD8NsJRGAYZERCJI9EkG2XRMSioUQW1tFEga0byg==</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="104">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJxbyZvlyqQh7Xq+Usp1jbyQK0O1ouupbe6uSe4ari++y7imiwu5JuTqulaay7u6uSm4GhXouypeUnd1f+fsevCgiWvJHRtXAPSxFxM=</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="10" id="controllerType=0 controllerNumber=1 scan=11" defaultArrayLength="37">
+        <cvParam cvRef="MS" accession="MS:1000580" name="MSn spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="2" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="67.0479765" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="74374.116999999998" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="3.9646666e05" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="63.713104248047" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="1475.942138671875" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.027950501" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="35000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full msx ms2 753.09@hcd27.00 457.96@hcd27.00 553.00@hcd27.00 563.01@hcd27.00 [63.67-1560.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="2" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="59.999998658895" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <userParam name="[Thermo Trailer Extra]Monoisotopic M/Z:" value="0" type="xsd:float" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="63.666667938232" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="1560.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <precursorList count="4">
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="563.005797" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="563.005797" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="553.001249" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="553.001249" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="457.958048" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="457.958048" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+          <precursor spectrumRef="controllerType=0 controllerNumber=1 scan=1">
+            <isolationWindow>
+              <cvParam cvRef="MS" accession="MS:1000827" name="isolation window target m/z" value="753.092199" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000828" name="isolation window lower offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <cvParam cvRef="MS" accession="MS:1000829" name="isolation window upper offset" value="2.5" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              <userParam name="ms level" value="1" />
+            </isolationWindow>
+            <selectedIonList count="1">
+              <selectedIon>
+                <cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="753.092199" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </selectedIon>
+            </selectedIonList>
+            <activation>
+              <cvParam cvRef="MS" accession="MS:1000422" name="beam-type collision-induced dissociation" value="" />
+              <cvParam cvRef="MS" accession="MS:1000045" name="collision energy" value="27.0" unitCvRef="UO" unitAccession="UO:0000266" unitName="electronvolt" />
+            </activation>
+          </precursor>
+        </precursorList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="212">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwBlABr/zjafkKKLINCuxeGQpAYhkJYGJJCqoqTQkQfnEJxv6BCkR22Qk5ZwUKH0dJC3KMSQ3wLFUMuDidDFVQpQ9efOUOhvk1DiRVdQ/cKYUOqBWNDSBhvQysYcEN+hoxD30WRQzONk0Pgh5VDCgiWQ3mOnEMim6JDL2KrQ/uIsUNSzexDiYDtQ+JBTkQhF4FE0OqIRCZ+uEQNdTxr</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="212">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBlABr/1COD0UXiyBFN3cIRg9DkUd8fi1F72UbRWOoG0VHrRZF+UaLRsjgMEaHjwpFkV0lRQU4Eka7uitHBa8lRexQLUW0OA5FVPQeRgHxLkfgFatFWU80R641MUVKRylF8aciRUk+OEY/rwxHgixkRUc2REVyKixGD4MpReWRQ0WSbVBFZhI2ReYpH0Wk4yhFeqskRXu8OUX7oTP+</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+      <spectrum index="11" id="controllerType=0 controllerNumber=1 scan=12" defaultArrayLength="403">
+        <cvParam cvRef="MS" accession="MS:1000579" name="MS1 spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="1" />
+        <cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value="" />
+        <cvParam cvRef="MS" accession="MS:1000127" name="centroid spectrum" value="" />
+        <cvParam cvRef="MS" accession="MS:1000504" name="base peak m/z" value="519.1386756" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000505" name="base peak intensity" value="5.9336894e05" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+        <cvParam cvRef="MS" accession="MS:1000285" name="total ion current" value="4.4792095e06" />
+        <cvParam cvRef="MS" accession="MS:1000528" name="lowest observed m/z" value="455.408203125" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <cvParam cvRef="MS" accession="MS:1000527" name="highest observed m/z" value="925.874206542969" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+        <scanList count="1">
+          <cvParam cvRef="MS" accession="MS:1000795" name="no combination" value="" />
+          <scan>
+            <cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="0.032345266" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <cvParam cvRef="MS" accession="MS:1000800" name="mass resolving power" value="70000" />
+            <cvParam cvRef="MS" accession="MS:1000512" name="filter string" value="FTMS + c NSI Full ms [455.00-955.00]" />
+            <cvParam cvRef="MS" accession="MS:1000616" name="preset scan configuration" value="1" />
+            <cvParam cvRef="MS" accession="MS:1000927" name="ion injection time" value="100.000001490116" unitCvRef="UO" unitAccession="UO:0000028" unitName="millisecond" />
+            <scanWindowList count="1">
+              <scanWindow>
+                <cvParam cvRef="MS" accession="MS:1000501" name="scan window lower limit" value="455.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+                <cvParam cvRef="MS" accession="MS:1000500" name="scan window upper limit" value="955.0" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+              </scanWindow>
+            </scanWindowList>
+          </scan>
+        </scanList>
+        <binaryDataArrayList count="2">
+          <binaryDataArray encodedLength="1932">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000514" name="m/z array" value="" unitCvRef="MS" unitAccession="MS:1000040" unitName="m/z" />
+            <binary>eJwFwQtQ0wUcB3D+kz3ZE5jbCPABiDBToRyBocjvOzb2YGiU+QKvTi3NOC0q4zy1VF7beKggmpl1Wdmd2llKaCQhj41tcp0eV9dDT9l4gwIibcM+n6wfH9B3Mw9o8NhDSv/6IS2feUjfJfTRt7V9FFLfR9mn+ujy6T66e6aPFHO9pIny0qIaL5064aXlp71UdNFLKVe8tOqGl3aIfXQ13Ec35T5qW+qjr2t85KzzUcEJH21p8VG1tJ9KwvupQN5P62r6aV9dPzHX+umP6/30ys1+ipAO0MrwAVLWDFBO3QDlnxikzVcHaVoxRHc1Q9T+6hC93zBEH8mHiYkapjvHh6micZiyFCMUXzdCrfUj9PblEboTOUpvqkbp/P5RKjw+Sh80jtL1uWPEUo1RWuMYbfltjN6QjNOwcpy+rx2noqvjdOnXcVoQ8Ygeb39EW5sekeelx/RV7WOqPP6YNikm6H79BH0eOUncskl6sWKSDlZPkur4JIkbJunsmUmK4U7RGsUUuY5OUW39FDGnp2in5AkV3HpC55hpeq9pmmyD09RgfUpvNj8lT8YMldfPkOH6DPWc/I+KRX6akPipROmnGzY/vVDrp4X1fho55acOUYCa5QH6UhmgiKoAHbEFyHosQEknAxQRFqQjoiDtUwTJHRWk3eVB6q0M0rg1SO2nglTWESQba5b28WapVzBL1RGzVHzjGb0TG4ItphCcKwzBTgGDp2EMynUMUg0MnjMxOJzHYKacAVUyWHaZQU4Hg3tdDNhuBoM8FngiFqp0LDTpWdhlZOG+kYWDZSxcK2fB0slCaRcLpbw5SNPNwR79HCwrmgO2NRR73aFoEbDRKWQjxcRGhpUNt5ONUBcb2XwOqgUcyIQc7MvloNHAAd/EQXElB/FWDg45OfDruGhzcmEZ4eK2kYf0Ch4OVvGQbOPhho2Hd508tIr5GMvhIzaXD6+ND6GTj6duPixhAjSLBPjZLMDzVQJIJEJ8YhSixSxE7y0hZh1CeF1CmPgiFJEIWVUSLBVKIdNLEVUuRXOHFMIuKS45pGjhyDDFlaFXIMPrWhlO58jw5VEZSjpk2OgOR5cnHGttEWjojkBlWCQiDJFYbY5ETGUkph2RmOLLcU8rx6d6Oe7nyjFUIYfPIUeLeC5+cc1Fq0EBjlmBbW4FPhApkW1WoqVKiXybEo+6lVC4legMU0EnUiHXoMJFowr2ShWarqhw2BWFBEk0BJZoeO3RYG5GQ3U7GgJJDDa5YjDricHuf2OwSxyLHeZYrLfGYsYdi/Oiefjs1jy0h87HXt188I0LkOtYiDX8OPypi4MuNw7DZXHYUxGHYlscnJ1x6OTGo10Xjy+s8dA74rHSkwD23wmg7kXID0vEX6JEpBgTkVqViMjuRAz0JCIkbDFSjYvxnHkxSiyLkWZPwl1nEha6k6C5nYSGvGSctydD50rGAU8yRoVq2MVqxK5Wo8moBtesxsk8NZqtarTa1WjrVkMiWoIk8xIkWJZgbc1SvNazFFnSZVBYlqHMtBy94hT4PSn4IywV3aJUXNOm4sKRVGwzrMCzrhWI52sQmqtBqUmDQLkGezs1qHZrYJGk4a+8NOg70nBm3UsoMaVjvzUdRa50FAozUCzJwHpTBrKsGdhoz8AFRwZu8Vfi99svo06UiVZJJv6xZMJly4SjOhP5nkysFq/CG3mroNmzCm+tXYMJ2xpcFGej3ZyNf/OzEdIJBDhalGq1uHNEiw/btZD8roUAOVh0OAe+thxsMOjhsOphduqxozMXu7kG7NIZYCgzoLTGgG/cRvwgMuGs2YSzNhPOuU1oE5nxVaUZk/kWTNRYEOix4D9xPj625OMjewEa2wqwtXY9VrM3IM+4AaOHN+CAfjMOdW2GL68QPnshttcW4idPIXrERbiZV4SO8G1IC9+OiQ934H+6B3yy</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="2024">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwFwQ081fceB3APOQ+ejpOHs3HOIeqQ9EDzNA9x/p/v76/cQjcOWtiSvThb5lodTJNGr0zCum4jlFVSsd2bW3E3u3bLQ7qiqSQPta07csNuJUy473eihQEWtS9wujoc73krWHF7NIpu2VCTxpXkiUMhocftaHrHKMYMf+Ekpr4hzqfk6N4/yfWNd/MTr4SYyxKzvnv3ucUOAWp6p7jdzZf4PRbTTJ3uR9fOfsW67BdY+s5Jso8Zw6efL2OBtUeYm+MCzn7bSi5bLtDXlxTIbJ3mSr2XcKdEhl+6BrF/bA2+0U5xE2UTnN2QPjkXWsIg5ifE5zzlqk4Go+4/PD6fEKFscR/W3eZQW7kFV/4sR4JuCeW7XcgzoAX6g3n8X+6NcEn5llhl3c6uHK1G++10dqf8Mi2xGCzrmeHGRtIwEWeDE98qkdSSioI6B6yP00POih5K83+Cn/vtMLBJhqAvJHjE++CavytO7A8hp0VT4Nh2tImdcM3qPIV46OOvR1rQNTkLcacNAppn0JorAF8tw1rxb9xV3RinNeChK4hBAWxxLiOXFWaep+z5ec5w6iNEmFjgpqkA3ZVD3FNfFe7q5HxjuRdsk3sQlRIEG4cS1qASwWFCCV1LNEuqcmCpX0QgQuKFFq8munP+AHW83orCxr0IqJmF+H4cSX6c5xx7BFBHitHns8Q1+unhxJACpleNkaXJZaQuolOhCoTl6xBMhghK1UOT0WvuUHYnTa5NwGYrDzxKFsA3TEp/SBRi3DeSioctNgc9fYDwW4dD/LWuMNn7ipbGfEOyto1yFX9/E5/1RlM99ye+tqwXc04VTIUacmg2Q7z4HXRlj6NGZILhG/qosrFE6bM3qN/PJERgdYTX9KuJplS8yUgSikrGmeZ6DJuVGpBehjebf3qAWosNWZzHQ5hlc2R9eQbrHPfgWJEZxnc5IT5gBWb7rNASaIU9Z2T4pn0bjD4yQsWb5rh61xiTL1LY42wT9F6coTM7ApCv9w/Kj8vCqbBYDLrNcBFXrdGcGAKX1zZAhgjy4Z3Y9sIQVzIzcL5hA3ZO2WFf15esfMyVCb7LYHdnC2mPxyo8eb6MfWhQhS8fO2OwfYGzrs4kfoM5mVvEILhSjGixEoHRKTCvVKOzwR5W594JSXneAZ/CGV7Vd5EvPyjk/yiyx4bbm1Gh82GW3X6UOuCI2rVhGIg3R9mZcCg0vhB4nOTV9xz5HVXjrPF7f9ZW485io4qoQz+fzF7upN43XDD5NzWKHvTjmYUS/XlCHKyY47oujdPo4TwS/phFfp5vQ1+8ErbDy2E60oq3dmmgNDWH9ogK/zzI8DzFBWtSHSE6EIFH9SupzSgUqx8LoS1+zdX13SV5Ti7FOoeySfUTfOxqz96aVWFf5Qc4FDlCl6V21NOrwWKMEhlpEhjVABlxWTi88G++XnCIVzisRXKDJ69srGT91+3Y0mF3DCj86OSVYPg7eyPQa55z3LIGzmkSaJIskR27Hrl+En5qUw3LvxiFe7OfsA7/Ojr+w336+JUnVvzPHWHTIvouOAMGaU5E9snoHJVDuEOO+k2OMB3bhZ/T3qfvSw6gxO0GWqNE+H2rGfTkUsz9KkLZb9YYPG2Lo9IE6H2gxN6HOriXtFDeVAF1VjuQNMMG7qMLSFhvgehBKWzviDDl0wZf7dswLt0Oydkk/uZXMn7h5ku2bauWdf/gj/bkWyQMkNL6+g14lm+N9mQ1+td5M6/fI7FpuyE7Z95ASrdIyqyxpekoGdX5TqP94RwnOy5AglCD2QEFhNnheH/5RrznFIAPjd8FlZojx/4CYvaHoqBfQd3LVVB90oIAtyBU9EoR3yujn66vwszmcHT+y4UuWJmQ12ojqt2YiL2r9REraGKf5p1g8cZadvTBS/r1WB6taXTDyhQBLsod6LOCdORsNKTm4WMQygNRrCPs9rLDjUwLSEplaHxXH975l3GwYASSr9PR1GbEChuv0ZC9G8qsn9C++6ep/MwjXJ/xgNl/XeHZY4D/Ax2ej3I=</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </spectrum>
+    </spectrumList>
+    <chromatogramList count="1" defaultDataProcessingRef="pwiz_Reader_Thermo_conversion">
+      <chromatogram index="0" id="TIC" defaultArrayLength="12">
+        <cvParam cvRef="MS" accession="MS:1000235" name="total ion current chromatogram" value="" />
+        <binaryDataArrayList count="3">
+          <binaryDataArray encodedLength="80">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000595" name="time array" value="" unitCvRef="UO" unitAccession="UO:0000031" unitName="minute" />
+            <binary>eJwBMADP/+nhNDvcj+w7MnocPExDQjyD4Gc8RLaGPPV7mTyug6w8nUm/PJUy0jxz+OQ8eHwEPS4PFnM=</binary>
+          </binaryDataArray>
+          <binaryDataArray encodedLength="80">
+            <cvParam cvRef="MS" accession="MS:1000521" name="32-bit float" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000515" name="intensity array" value="" unitCvRef="MS" unitAccession="MS:1000131" unitName="number of detector counts" />
+            <binary>eJwBMADP/1CwykSUYXpHGKZ7R1iRTEjo2WhHOjetR8SSUEdpFRVJwEsGRyjBNkdVlsFI07GISvkBFGg=</binary>
+          </binaryDataArray>
+          <binaryDataArray arrayLength="12" encodedLength="24">
+            <cvParam cvRef="MS" accession="MS:1000522" name="64-bit integer" value="" />
+            <cvParam cvRef="MS" accession="MS:1000574" name="zlib compression" value="" />
+            <cvParam cvRef="MS" accession="MS:1000786" name="non-standard data array" value="ms level" unitCvRef="UO" unitAccession="UO:0000186" unitName="dimensionless unit" />
+            <binary>eJxjZIAAJirTjFAaAATYABc=</binary>
+          </binaryDataArray>
+        </binaryDataArrayList>
+      </chromatogram>
+    </chromatogramList>
+  </run>
+</mzML>

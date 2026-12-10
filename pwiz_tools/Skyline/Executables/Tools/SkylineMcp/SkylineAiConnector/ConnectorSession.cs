@@ -37,8 +37,8 @@ namespace SkylineAiConnector
     {
         /// <summary>
         /// The oldest Skyline the connector supports: the first Skyline-daily with the JSON-RPC
-        /// IJsonToolService. Every MCP tool works with it unless the tool declares a newer method
-        /// with [RequiresJsonToolServiceMethod].
+        /// IJsonToolService. A tool added since then answers, when called against an older
+        /// Skyline, that it needs a newer one.
         /// </summary>
         public static readonly Version MIN_SKYLINE_VERSION = new Version(26, 1, 1, 83);
 

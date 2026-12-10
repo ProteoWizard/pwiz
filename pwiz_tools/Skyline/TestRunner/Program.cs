@@ -1641,6 +1641,12 @@ namespace TestRunner
 
                     long perWorkerBytes = availableBytesForNormalWorkers / normalWorkerCount;
 
+                    // The download cache the workers share exists before any of them starts. A worker
+                    // in a container that looked for the folder, and then found another worker had
+                    // created it, went on being told for about 5 seconds that it was not there, and
+                    // could not create its temporary file in it ("Win32 Error: 267").
+                    Directory.CreateDirectory(SimpleFileDownloader.GetCachedDownloadsDirectory());
+
                     void LaunchDockerWorkers()
                     {
                         bool waitForWorkerConnect = commandLineArgs.ArgAsBool("waitforworkers");

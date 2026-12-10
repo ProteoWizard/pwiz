@@ -450,6 +450,8 @@ namespace pwiz.SkylineTestFunctional
             };
             manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
             manifest.MenuItems[1].Title.Translations.Add("zh", "Full zh");
+            // The name the tutorial folders use for Skyline's Chinese, which is zh-Hans
+            manifest.MenuItems[2].Title.Translations.Add("zh-CHS", "Current zh");
             string toolPath = TestFilesDir.GetTestPath("ToolManifestTest");
             WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
             WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
@@ -461,8 +463,11 @@ namespace pwiz.SkylineTestFunctional
 
             var fullTool = retval.ValidToolsFound[0];
             Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
-            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-CHS"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => fullTool.DisplayTitle));
             Assert.AreEqual("Full", LocalizationHelper.CallWithCulture(new CultureInfo("en-US"), () => fullTool.DisplayTitle));
+            var currentTool = retval.ValidToolsFound[1];
+            Assert.AreEqual("Current zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => currentTool.DisplayTitle));
+            Assert.AreEqual("Current", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => currentTool.DisplayTitle));
             AssertEx.Serializable(fullTool, (expected, actual) =>
                 AssertEx.AreEqual(expected.TitleTranslations["ja"], actual.TitleTranslations["ja"]),
                 checkAgainstSkylineSchema: false);
@@ -481,8 +486,20 @@ namespace pwiz.SkylineTestFunctional
                     ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
                     manifest.Name.Text, Skyline.ProgramContext.Name, nextMajorVersion, skylineVersion));
 
-            // Nor does it install a tool whose menu items run only on other platforms
+            // Nor a tool with menu items, none of them for this version of Skyline, which would
+            // replace an installed version of the tool with nothing
             manifest.MinSkylineVersion = null;
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(NewManifestMenuItem("Reduced", null, new Version(1, 0)));
+            manifest.MenuItems.Add(NewManifestMenuItem("Future", nextMajorVersion, null));
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(
+                    ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    manifest.Name.Text, Skyline.ProgramContext.Name, skylineVersion));
+
+            // Nor does it install a tool whose menu items run only on other platforms
             manifest.MenuItems.Clear();
             manifest.MenuItems.Add(NewManifestMenuItem("Mac", null, null, ToolManifestMenuItem.PLATFORM_MACOS));
             manifest.MenuItems.Add(NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX));

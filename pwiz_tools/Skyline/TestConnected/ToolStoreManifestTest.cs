@@ -22,6 +22,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.Zip;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.ToolsUI;
 using pwiz.SkylineTestUtil;
@@ -48,10 +49,10 @@ namespace pwiz.SkylineTestConnected
             var zipUri = WebToolStoreClient.GetToolZipWebDavUri(httpClient, tool);
             Assert.IsNotNull(zipUri, "No WebDAV address for the zip of {0}", tool.Name);
 
-            var zipReader = new HttpRangeReader(httpClient, zipUri).GetZipReader();
+            var zipReader = new HttpZipReader(httpClient, zipUri);
             var infoProperties = zipReader.FindEntry(ToolInstaller.TOOL_INF + "/" + ToolInstaller.INFO_PROPERTIES);
             Assert.IsNotNull(infoProperties, "{0} has no {1}", zipUri, ToolInstaller.INFO_PROPERTIES);
-            StringAssert.Contains(Encoding.UTF8.GetString(zipReader.ReadEntry(infoProperties)), AI_CONNECTOR_IDENTIFIER);
+            StringAssert.Contains(Encoding.UTF8.GetString(zipReader.ReadEntry(infoProperties, ToolManifest.MAX_FILE_LENGTH)), AI_CONNECTOR_IDENTIFIER);
 
             // Older versions of the AI Connector have no tool.json
             var manifest = webToolStoreClient.GetToolManifest(tool);

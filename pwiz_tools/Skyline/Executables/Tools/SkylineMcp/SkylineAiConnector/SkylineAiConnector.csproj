@@ -29,7 +29,7 @@
   <ItemGroup>
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
-    <PackageReference Include="System.Text.Json" Version="10.0.0" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -123,9 +123,10 @@
     <Copy SourceFiles="@(ToolInfFiles)" DestinationFolder="$(_ToolZipDir)tool-inf\%(RecursiveDir)" />
 
     <!-- Stamp the central Skyline version (SkylineVersion.targets) into the staged
-         info.properties and tool.json, replacing the ${version} placeholder. -->
+         info.properties and tool.json, replacing the ${version} placeholder. tool.json is
+         UTF-8, which Get-Content and Set-Content would read and write in the ANSI code page. -->
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
-    <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\tool.json') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\tool.json'&quot;" />
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllText('$(_ToolZipDir)tool-inf\tool.json', [IO.File]::ReadAllText('$(_ToolZipDir)tool-inf\tool.json').Replace('${version}','$(SkylineNumericVersion)'))&quot;" />
 
     <!-- The Windows MCP server: the native SkylineMcpServer.exe and the SkylineRunner executables
          it ships beside it (no .pdb) -->

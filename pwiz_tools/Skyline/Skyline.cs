@@ -155,9 +155,12 @@ namespace pwiz.Skyline
             InitializeComponent();
             statusStrip.Renderer = new ClassicSizingGripRenderer();
             InitializeMenus();
-            // Osprey is unreleased: the wizard and its test are complete, but the menu item shows only
-            // in a developer build until Osprey's release is decided.
-            ospreySearchMenuItem.Visible = Install.IsDeveloperInstall;
+            // Osprey is unreleased: the wizard and its tests are complete, but the menu item is only
+            // there in a developer build until Osprey's release is decided. Removed, not hidden:
+            // the UI mode handler shows and hides the proteomic items it knows, this one among
+            // them, and made a hidden item visible again.
+            if (!Install.ShowUnreleasedFeatures)
+                (ospreySearchMenuItem.OwnerItem as ToolStripMenuItem)?.DropDownItems.Remove(ospreySearchMenuItem);
             _undoManager = new UndoManager(this);
             _undoRedoButtons = new UndoRedoButtons(_undoManager,
                 EditMenu.UndoMenuItem, undoToolBarButton,

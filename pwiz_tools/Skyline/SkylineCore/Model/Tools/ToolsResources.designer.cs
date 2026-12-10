@@ -247,6 +247,16 @@ namespace pwiz.Skyline.Model.Tools {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to The tool {0} has no Tools menu items for {1} version {2}..
+        /// </summary>
+        public static string ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__ {
+            get {
+                return ResourceManager.GetString("ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__" +
+                        "1__version__2__", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The tool {0} does not run on {1}..
         /// </summary>
         public static string ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__ {

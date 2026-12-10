@@ -311,19 +311,11 @@ namespace pwiz.Skyline.Model.Tools
                 var skylineVersion = GetSkylineVersion();
                 var manifest = ReadManifest(toolInfDir, retval);
                 var toolInfo = new ToolInfo(manifest);
-                if (!manifest.AppliesTo(skylineVersion))
-                {
-                    throw new ToolExecutionException(string.Format(
-                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
-                        toolInfo.PackageName, ProgramContext.Name, manifest.MinSkylineVersion, skylineVersion));
-                }
+                // Before anything installed is touched
+                string incompatibilityMessage = manifest.GetIncompatibilityMessage(toolInfo.PackageName);
+                if (incompatibilityMessage != null)
+                    throw new ToolExecutionException(incompatibilityMessage);
                 var platform = ToolManifestMenuItem.CurrentPlatform;
-                if (!manifest.RunsOn(platform, skylineVersion))
-                {
-                    throw new ToolExecutionException(string.Format(
-                        ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
-                        toolInfo.PackageName, ToolManifestMenuItem.GetPlatformDisplayName(platform)));
-                }
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.
@@ -569,7 +561,7 @@ namespace pwiz.Skyline.Model.Tools
             }
             // ReSharper disable LocalizableElement
             CheckNonEmptyValue(manifest.Identifier, ToolManifest.FILE_NAME, "identifier");
-            CheckNonEmptyValue(manifest.Version, ToolManifest.FILE_NAME, "version");
+            CheckNonEmptyValue(Version.TryParse(manifest.Version, out _) ? manifest.Version : null, ToolManifest.FILE_NAME, "version");
             CheckNonEmptyValue(manifest.Name?.Text, ToolManifest.FILE_NAME, "name");
             // ReSharper restore LocalizableElement
             var validMenuItems = new List<ToolManifestMenuItem>();
@@ -721,7 +713,8 @@ namespace pwiz.Skyline.Model.Tools
             foreach (var fileName in fileNames)
             {
                 var file = new FileInfo(Path.Combine(toolInfDir.FullName, fileName));
-                if (!file.Exists)
+                // A name with a folder in it could be a file outside the tool
+                if (fileName != Path.GetFileName(fileName) || !file.Exists)
                 {
                     throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed,
                         Path.Combine(TOOL_INF, fileName), toolInfo.PackageName));

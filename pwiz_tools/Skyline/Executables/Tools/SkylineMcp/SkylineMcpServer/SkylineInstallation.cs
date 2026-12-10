@@ -21,7 +21,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace SkylineMcpServer;
 
@@ -40,6 +43,7 @@ public class SkylineInstallation
 
     public const string SCOPE_CLICK_ONCE = "user_clickonce";
     public const string SCOPE_ADMIN = "system_admin";
+    public const string SCOPE_USER = "user_installer";
 
     /// <summary>
     /// Display name, currently the same as <see cref="Release"/>.
@@ -53,15 +57,17 @@ public class SkylineInstallation
     public string Release { get; set; }
 
     /// <summary>
-    /// Version string. For admin installs this is
-    /// FileVersionInfo.ProductVersion on the GUI exe. For ClickOnce installs
-    /// this is parsed from the deployment URL inside the .appref-ms when
-    /// possible, otherwise "ClickOnce (auto-update)".
+    /// Version string: FileVersionInfo.ProductVersion of the GUI exe. For a
+    /// ClickOnce install that is the newest copy in the ClickOnce application
+    /// store; when none is found there, the version in the deployment URL
+    /// inside the .appref-ms, otherwise "ClickOnce (auto-update)".
     /// </summary>
     public string Version { get; set; }
 
     /// <summary>
-    /// <see cref="SCOPE_ADMIN"/> for installs under %ProgramFiles%,
+    /// <see cref="SCOPE_ADMIN"/> for installs for everyone (under
+    /// %ProgramFiles%, or registered for the machine),
+    /// <see cref="SCOPE_USER"/> for an installer's "for me" install,
     /// <see cref="SCOPE_CLICK_ONCE"/> for per-user ClickOnce installs.
     /// </summary>
     public string InstallScope { get; set; }
@@ -91,15 +97,21 @@ public class SkylineInstallation
     public string RunnerPath { get; set; }
 
     /// <summary>
-    /// Enumerate all detected Skyline installs. Returns admin installs
-    /// from %ProgramFiles% and ClickOnce installs from the Programs
-    /// folder. When both are present for the same release, both are
+    /// Enumerate all detected Skyline installs: those an installer
+    /// registered in Programs and Features, for everyone or for this user,
+    /// those under %ProgramFiles%, and ClickOnce installs from the Programs
+    /// folder. When more than one is present for the same release, all are
     /// returned and the caller chooses.
     /// </summary>
     public static List<SkylineInstallation> FindAll()
     {
         var results = new List<SkylineInstallation>();
-        results.AddRange(FindAdministrative());
+        if (OperatingSystem.IsWindows())
+            results.AddRange(FindRegistered());
+        // The same folder is not listed twice
+        var folders = new HashSet<string>(results.Select(install => Path.GetDirectoryName(install.CliPath)),
+            StringComparer.OrdinalIgnoreCase);
+        results.AddRange(FindAdministrative().Where(install => !folders.Contains(Path.GetDirectoryName(install.CliPath))));
         results.AddRange(FindClickOnce());
         return results;
     }
@@ -113,6 +125,88 @@ public class SkylineInstallation
     private const string SKYLINE_DAILY_RUNNER_EXE = "SkylineDailyRunner.exe";
     private const string APPREF_EXT = ".appref-ms";
     private const string MACCOSS_LAB_FOLDER = "MacCoss Lab, UW";
+
+    private const string UNINSTALL_KEY_PATH = @"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+    private const string INSTALL_LOCATION = "InstallLocation";
+
+    /// <summary>
+    /// Installs the Skyline installer registered in Programs and Features. An
+    /// install "for me" goes where the user chose, by default under
+    /// %LOCALAPPDATA%\Programs, and is registered under HKEY_CURRENT_USER, so
+    /// the registry is the only place that says where it is. Mirrors
+    /// pwiz_tools/Skyline/Util/RegisteredInstallations.cs.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    private static IEnumerable<SkylineInstallation> FindRegistered()
+    {
+        var results = new List<SkylineInstallation>();
+        var foldersSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (hive, scope) in new[]
+                 {
+                     (RegistryHive.CurrentUser, SCOPE_USER),
+                     (RegistryHive.LocalMachine, SCOPE_ADMIN)
+                 })
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                try
+                {
+                    using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                    using var uninstallKey = baseKey.OpenSubKey(UNINSTALL_KEY_PATH);
+                    if (uninstallKey == null)
+                        continue;
+                    foreach (string name in uninstallKey.GetSubKeyNames())
+                    {
+                        using var entryKey = uninstallKey.OpenSubKey(name);
+                        string folder = (entryKey?.GetValue(INSTALL_LOCATION) as string)?.Trim().Trim('"')
+                            .TrimEnd(Path.DirectorySeparatorChar);
+                        if (string.IsNullOrEmpty(folder) || !foldersSeen.Add(folder))
+                            continue;
+                        var install = FromInstallFolder(folder, scope);
+                        if (install != null)
+                            results.Add(install);
+                    }
+                }
+                catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException ||
+                                           ex is IOException)
+                {
+                    // A hive or view this process cannot read lists nothing
+                }
+            }
+        }
+        return results;
+    }
+
+    /// <summary>
+    /// The install in a folder, or null if the folder does not hold one. The
+    /// folder is a Skyline install when it has the GUI exe of one of the
+    /// releases and SkylineCmd.exe.
+    /// </summary>
+    private static SkylineInstallation FromInstallFolder(string folder, string scope)
+    {
+        foreach (var (release, guiExe) in new[]
+                 {
+                     (SKYLINE, SKYLINE_EXE),
+                     (SKYLINE_DAILY, SKYLINE_DAILY_EXE)
+                 })
+        {
+            string guiPath = Path.Combine(folder, guiExe);
+            string cliPath = Path.Combine(folder, SKYLINE_CMD_EXE);
+            if (!File.Exists(guiPath) || !File.Exists(cliPath))
+                continue;
+            return new SkylineInstallation
+            {
+                Name = release,
+                Release = release,
+                Version = TryGetFileVersion(guiPath),
+                InstallScope = scope,
+                GuiPath = guiPath,
+                CliPath = cliPath,
+                RunnerPath = null
+            };
+        }
+        return null;
+    }
 
     private static IEnumerable<SkylineInstallation> FindAdministrative()
     {
@@ -153,6 +247,7 @@ public class SkylineInstallation
             string shortcutPath = FindClickOnceShortcut(release);
             if (shortcutPath == null)
                 continue;
+            string exePath = FindClickOnceExe(release + ".exe");
             // The runner shim is bundled with the MCP server via Content Include,
             // so it sits next to this assembly. We do not File.Exists-check here:
             // if the shim is missing the MCP server itself is broken (packaging
@@ -164,7 +259,7 @@ public class SkylineInstallation
             {
                 Name = release,
                 Release = release,
-                Version = TryParseClickOnceVersion(shortcutPath),
+                Version = exePath != null ? TryGetFileVersion(exePath) : TryParseClickOnceVersion(shortcutPath),
                 InstallScope = SCOPE_CLICK_ONCE,
                 GuiPath = shortcutPath,
                 CliPath = null,
@@ -187,6 +282,42 @@ public class SkylineInstallation
                 return candidate;
         }
         return null;
+    }
+
+    /// <summary>
+    /// The newest copy of a ClickOnce application's executable in the ClickOnce
+    /// application store, %LOCALAPPDATA%\Apps\2.0\[x]\[y]\[application], or
+    /// null. The store keeps the version before an update too, so the highest
+    /// file version is the installed one. Used for the version only: a
+    /// ClickOnce application is started through its shortcut.
+    /// </summary>
+    private static string FindClickOnceExe(string exeName)
+    {
+        string newestExe = null;
+        Version newestVersion = null;
+        string store = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Apps", "2.0");
+        try
+        {
+            if (!Directory.Exists(store))
+                return null;
+            var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true };
+            foreach (string exePath in Directory.EnumerateFiles(store, exeName, options))
+            {
+                if (!System.Version.TryParse(FileVersionInfo.GetVersionInfo(exePath).FileVersion, out var version))
+                    continue;
+                if (newestVersion == null || version > newestVersion)
+                {
+                    newestVersion = version;
+                    newestExe = exePath;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            // Whatever was found before the store could not be read further
+        }
+        return newestExe;
     }
 
     private static string TryGetFileVersion(string exePath)

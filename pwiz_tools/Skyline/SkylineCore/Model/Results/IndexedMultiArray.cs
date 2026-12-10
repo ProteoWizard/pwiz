@@ -58,7 +58,7 @@ namespace pwiz.Skyline.Model.Results
             }
 
             return IndexedMultiArray<T>.FromCounts(valueLists.Select(valueList => valueList?.Count ?? 0),
-                valueLists.Where(valueList => valueList != null).SelectMany(valueList => valueList).ToArray());
+                valueLists.Where(valueList => valueList != null).SelectMany(valueList => valueList));
         }
 
         /// <summary>
@@ -76,7 +76,7 @@ namespace pwiz.Skyline.Model.Results
                 counts.Add(flatValues.Count - prevCount);
             }
 
-            return IndexedMultiArray<T>.FromCounts(counts, flatValues.ToArray());
+            return IndexedMultiArray<T>.FromCounts(counts, flatValues);
         }
     }
 
@@ -100,7 +100,7 @@ namespace pwiz.Skyline.Model.Results
         /// order, which is the shape that <see cref="GetCount"/> and <see cref="FlatValues"/>
         /// return.
         /// </summary>
-        public static IndexedMultiArray<T> FromCounts(IEnumerable<int> counts, T[] values)
+        public static IndexedMultiArray<T> FromCounts(IEnumerable<int> counts, IEnumerable<T> values)
         {
             var replicatePositions = ReplicatePositions.FromCounts(counts);
             if (replicatePositions.TotalCount == 0)
@@ -108,7 +108,7 @@ namespace pwiz.Skyline.Model.Results
                 return EMPTY;
             }
 
-            return new IndexedMultiArray<T>(replicatePositions, ImmutableList<T>.ValueOf(values, true));
+            return new IndexedMultiArray<T>(replicatePositions, ImmutableList.ValueOf(values));
         }
 
         private IndexedMultiArray(ReplicatePositions replicatePositions, ImmutableList<T> flatValues)

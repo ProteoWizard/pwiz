@@ -43,6 +43,12 @@ namespace pwiz.Skyline.Model.Tools
     {
         public const string FILE_NAME = "tool.json";
 
+        /// <summary>
+        /// The longest tool.json that is read from a tool zip that has not been downloaded, where
+        /// one that claims to be enormous would otherwise be read into memory.
+        /// </summary>
+        public const int MAX_FILE_LENGTH = 1024 * 1024;
+
         private static readonly JsonSerializerSettings SERIALIZER_SETTINGS = new JsonSerializerSettings
         {
             ContractResolver = new DefaultContractResolver { NamingStrategy = new CamelCaseNamingStrategy() },
@@ -111,7 +117,9 @@ namespace pwiz.Skyline.Model.Tools
                 string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
             if (entry == null)
                 return null;
-            return Deserialize(Encoding.UTF8.GetString(zipReader.ReadEntry(entry)));
+            // A StreamReader, so that a byte order mark is skipped as File.ReadAllText skips it on installation
+            using var reader = new StreamReader(new MemoryStream(zipReader.ReadEntry(entry, MAX_FILE_LENGTH)), Encoding.UTF8);
+            return Deserialize(reader.ReadToEnd());
         }
 
         public string Identifier { get; set; }
@@ -169,6 +177,16 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
+        /// False when the tool has menu items, but none for the version of Skyline: installing it
+        /// would add nothing to the Tools menu, and an update would take away the items of the
+        /// installed version. A tool without menu items adds only reports or annotations.
+        /// </summary>
+        public bool HasMenuItemsFor(Version skylineVersion)
+        {
+            return MenuItems.Count == 0 || MenuItems.Any(item => item.AppliesTo(skylineVersion));
+        }
+
+        /// <summary>
         /// False when the version of Skyline would install menu items from the tool, but none of them
         /// on this platform. A tool without menu items, which adds only reports or annotations, runs
         /// everywhere.
@@ -177,6 +195,34 @@ namespace pwiz.Skyline.Model.Tools
         {
             var menuItems = MenuItems.Where(item => item.AppliesTo(skylineVersion)).ToList();
             return menuItems.Count == 0 || menuItems.Any(item => item.RunsOn(platform));
+        }
+
+        /// <summary>
+        /// Why this Skyline cannot install the tool, or null if it can. <paramref name="toolName"/>
+        /// is what the message calls the tool.
+        /// </summary>
+        public string GetIncompatibilityMessage(string toolName)
+        {
+            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            if (!AppliesTo(skylineVersion))
+            {
+                return string.Format(
+                    ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    toolName, ProgramContext.Name, MinSkylineVersion, skylineVersion);
+            }
+            if (!HasMenuItemsFor(skylineVersion))
+            {
+                return string.Format(
+                    ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    toolName, ProgramContext.Name, skylineVersion);
+            }
+            var platform = ToolManifestMenuItem.CurrentPlatform;
+            if (!RunsOn(platform, skylineVersion))
+            {
+                return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    toolName, ToolManifestMenuItem.GetPlatformDisplayName(platform));
+            }
+            return null;
         }
     }
 
@@ -298,7 +344,7 @@ namespace pwiz.Skyline.Model.Tools
 
     /// <summary>
     /// Text shown to the user, in English and optionally other languages. In JSON it is either a
-    /// string, or an object from language names (such as "ja" or "zh-CHS") to text, which must
+    /// string, or an object from language names (such as "ja" or "zh-Hans") to text, which must
     /// include "en".
     /// </summary>
     [JsonConverter(typeof(LocalizedTextJsonConverter))]
@@ -327,8 +373,10 @@ namespace pwiz.Skyline.Model.Tools
         public Dictionary<string, string> Translations { get; set; }
 
         /// <summary>
-        /// The text for a culture, trying the culture and then its parents (e.g. "zh-CHS" then
-        /// "zh-Hans" then "zh") before falling back to English.
+        /// The text for a culture, trying the culture and then its parents (e.g. "zh-Hans" then
+        /// "zh"), and then a translation for a culture within it, before falling back to English.
+        /// Skyline's Chinese is "zh-Hans", so that last step is what finds a translation a tool
+        /// author named "zh-CN" or, as the tutorial folders are, "zh-CHS".
         /// </summary>
         public string GetText(CultureInfo culture)
         {
@@ -339,8 +387,32 @@ namespace pwiz.Skyline.Model.Tools
                     if (Translations.TryGetValue(c.Name, out var translation))
                         return translation;
                 }
+                foreach (var translation in Translations)
+                {
+                    if (IsWithin(translation.Key, culture))
+                        return translation.Value;
+                }
             }
             return Text;
+        }
+
+        private static bool IsWithin(string cultureName, CultureInfo culture)
+        {
+            CultureInfo c;
+            try
+            {
+                c = CultureInfo.GetCultureInfo(cultureName);
+            }
+            catch (CultureNotFoundException)
+            {
+                return false;
+            }
+            for (c = c.Parent; !Equals(c, CultureInfo.InvariantCulture); c = c.Parent)
+            {
+                if (Equals(c, culture))
+                    return true;
+            }
+            return false;
         }
 
         public override string ToString()
@@ -375,7 +447,8 @@ namespace pwiz.Skyline.Model.Tools
                 }
                 if (string.Equals(property.Name, LocalizedText.DEFAULT_LANGUAGE, StringComparison.OrdinalIgnoreCase))
                     localizedText.Text = (string) property.Value;
-                else
+                // A blank translation falls back to English, as it does in the saved tool settings
+                else if (!string.IsNullOrWhiteSpace((string) property.Value))
                     localizedText.Translations[property.Name] = (string) property.Value;
             }
             if (localizedText.Text == null)
