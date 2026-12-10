@@ -230,16 +230,16 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// Whether this node holds what measuring <paramref name="input"/>'s summary reads besides
-        /// the first-pass artifacts: its calibration and its spectra - a spectra cache or, in a
-        /// run that writes none, the data file, which is what
-        /// <see cref="ScoringTaskShared.LoadSpectraForRescore"/> then reads. A node shipped only the
-        /// summaries (one rendering the report) has neither, and keeps the summary it was given.
+        /// the first-pass artifacts: its calibration and its spectra - a spectra cache or, with
+        /// none, the data file, which is what <see cref="ScoringTaskShared.LoadSpectraForRescore"/>
+        /// then reads. A node shipped only the summaries (one rendering the report) has neither,
+        /// and keeps the summary it was given.
         /// </summary>
-        public static bool CanMeasure(string input, OspreyConfig config)
+        public static bool CanMeasure(string input)
         {
             return File.Exists(CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input))) &&
                    (File.Exists(SpectraCache.GetCachePath(input)) || File.Exists(SpectraCache.GetDemuxCachePath(input)) ||
-                    (!config.SpectraCache && (File.Exists(input) || Directory.Exists(input))));
+                    File.Exists(input) || Directory.Exists(input));
         }
 
         /// <summary>
@@ -255,7 +255,7 @@ namespace pwiz.Osprey.Tasks
         {
             return FormatTerm()
                 + @"calib=" + IdentityOrAbsent(CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input)))
-                + @";spectra=" + IdentityOrAbsent(SpectraCache.GetCachePath(input))
+                + @";spectra=" + IdentityOrAbsent(ScoringTaskShared.SpectraSourcePath(input))
                 + (File.Exists(SpectraCache.GetDemuxCachePath(input))
                     ? @";demuxspectra=" + IdentityOrAbsent(SpectraCache.GetDemuxCachePath(input))
                     : string.Empty);

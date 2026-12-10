@@ -95,8 +95,9 @@ namespace pwiz.Osprey.Tasks
             PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
-            // By the first input's format: a run's inputs are of one format in practice.
-            _readThreads = OspreyEnvironment.ReadThreadsFor(_inputs.Count > 0 && SpectrumFileReader.IsMzml(_inputs[0]));
+            // The mzML default only when every input is mzML: a second reader of vendor files costs
+            // more on a spinning disk than it gains an mzML among them.
+            _readThreads = OspreyEnvironment.ReadThreadsFor(_inputs.Count > 0 && _inputs.TrueForAll(SpectrumFileReader.IsMzml));
             _demultiplex = demultiplex;
             _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;

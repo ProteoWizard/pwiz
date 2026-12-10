@@ -394,7 +394,7 @@ namespace pwiz.Osprey.Tasks
                 + @";runq=" + (pass == FdrScoresSidecar.Pass.SecondPass ? @"2:" : @"1:")
                 + IdentityOrAbsent(FdrScoresSidecar.ReadablePath(runQPath, pass))
                 + @";calib=" + IdentityOrAbsent(CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input)))
-                + @";spectra=" + IdentityOrAbsent(SpectraCache.GetCachePath(input))
+                + @";spectra=" + IdentityOrAbsent(ScoringTaskShared.SpectraSourcePath(input))
                 + DemuxSpectraIdentity(input);
         }
 

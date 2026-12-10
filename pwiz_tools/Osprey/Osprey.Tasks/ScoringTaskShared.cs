@@ -140,13 +140,26 @@ namespace pwiz.Osprey.Tasks
             if (ctx.Config.SpectraCache || ctx.Config.DemuxMode != DemuxMode.off)
                 return;
             // A cache that exists is read where it is needed, and one found stale there is read from
-            // its source there.
-            var uncached = inputs.Where(inputFile => !File.Exists(SpectraCache.GetCachePath(inputFile)) &&
+            // its source there. An input with no source here (a node shipped neither) is left to the
+            // stage's own read, which reports the missing cache.
+            var uncached = inputs.Where(inputFile => (File.Exists(inputFile) || Directory.Exists(inputFile)) &&
+                                                     !File.Exists(SpectraCache.GetCachePath(inputFile)) &&
                                                      !File.Exists(SpectraCache.GetDemuxCachePath(inputFile))).ToList();
             if (uncached.Count == 0)
                 return;
             ctx.RunPlan.Prefetcher = new SpectraPrefetcher(uncached, lanes, DemuxCache.CreateParams(ctx.Config), ctx,
                 readAhead ?? OspreyEnvironment.ReadAhead);
+        }
+
+        /// <summary>
+        /// The file a stage after scoring reads <paramref name="inputFile"/>'s spectra from: its
+        /// <c>.spectra.bin</c> when there is one, else the data file itself. For declaring a task's
+        /// inputs and for keying an output on the spectra it was made from.
+        /// </summary>
+        internal static string SpectraSourcePath(string inputFile)
+        {
+            string cachePath = SpectraCache.GetCachePath(inputFile);
+            return File.Exists(cachePath) || !(File.Exists(inputFile) || Directory.Exists(inputFile)) ? cachePath : inputFile;
         }
 
         /// <summary>Stops the reader <see cref="StartPrefetch"/> started, if any.</summary>
@@ -347,18 +360,16 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Build a streaming <see cref="SpectraWindowIndex"/> over the <c>.spectra.bin</c>
-        /// cache the original Stage 1-4 run wrote, so a task that starts after it (the Stage-6
-        /// rescore, the training export) loads each isolation window's MS2 on demand instead of
-        /// materializing the whole ~6 GB resident <c>List&lt;Spectrum&gt;</c>. MS1 + the
-        /// isolation windows come from the same index, MS1 only when
-        /// <paramref name="loadMs1"/>. There is NO mzML fallback: such a task always runs
-        /// against a file the upstream stages already cached, so an absent/invalid cache is a
-        /// deployment error (the mzML may not even be shipped to the worker), and re-reading
-        /// the 6 GB mzML would defeat the streaming this method exists to enable. Throws
-        /// <see cref="SpectraCacheException"/> when the cache cannot be indexed, naming
-        /// <paramref name="consumer"/> as the stage that needed it. Moved unchanged from
-        /// <c>PerFileRescoreTask</c>.
+        /// The spectra of a run for a task that starts after Stages 1-4 (the Stage-6 rescore, the
+        /// training export). With a <c>.spectra.bin</c>, a streaming
+        /// <see cref="SpectraWindowIndex"/> over it, which loads each isolation window's MS2 on
+        /// demand instead of materializing the whole ~6 GB resident <c>List&lt;Spectrum&gt;</c>.
+        /// With none (the default, <c>--spectra-cache off</c>), the run's data file read again in
+        /// full: by the stage's <see cref="SpectraPrefetcher"/> ahead of the lanes, or here. MS1 +
+        /// the isolation windows come from the same index, MS1 only when
+        /// <paramref name="loadMs1"/>. A worker shipped neither a usable cache nor the data file
+        /// cannot be served: throws <see cref="SpectraCacheException"/>, naming
+        /// <paramref name="consumer"/> as the stage that needed the spectra.
         /// </summary>
         internal static SpectraWindowIndex LoadSpectraForRescore(string inputFile, string fileName,
             string consumer, bool loadMs1, PipelineContext ctx)
@@ -369,19 +380,20 @@ namespace pwiz.Osprey.Tasks
             if (demuxIndex != null)
                 return demuxIndex;
 
-            // The run writes no cache: read the source again in full rather than a cache that was
-            // never written.
+            // No cache was written for the run: the spectra the stage's reader read ahead.
             var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, loadMs1, out _);
             if (prefetched != null)
                 return prefetched;
             string cachePath = SpectraCache.GetCachePath(inputFile);
-            // With no source here to read (a worker shipped only the cache), the cache is the one
-            // way to the spectra, so its absence or rejection is reported below as it is for a
-            // run that writes its caches.
-            if (!ctx.Config.SpectraCache && (File.Exists(inputFile) || Directory.Exists(inputFile)))
+            // With the source here, a run with no usable cache is read from it again in full,
+            // whatever --spectra-cache says now: scoring may have run when the setting was off, and it
+            // is not re-run to write a cache. With no source here to read (a worker shipped only the
+            // cache), the cache is the one way to the spectra, so its absence or rejection is
+            // reported below.
+            if (File.Exists(inputFile) || Directory.Exists(inputFile))
             {
-                // A cache that exists is read here as in scoring; one scoring found stale it did not
-                // rewrite, so that one is passed over for the source too.
+                // A cache that exists is read here as in scoring; one that cannot be used is passed
+                // over for the source.
                 SpectraWindowIndex cached = null;
                 if (File.Exists(cachePath))
                 {

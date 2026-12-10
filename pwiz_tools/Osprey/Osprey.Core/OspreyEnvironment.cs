@@ -504,10 +504,12 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DescribeWindowReads()
         {
-            string readAhead = ReadAhead != 0 || ReadThreads.HasValue
+            string readAhead = ReadAhead != 0 || RescoreReadAhead != 1 || ReadThreads.HasValue
                 ? string.Format(CultureInfo.InvariantCulture,
-                    @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
-                    ReadAhead, ReadThreads.HasValue ? ReadThreads.Value.ToString(CultureInfo.InvariantCulture) : @"default")
+                    @"; uncached inputs read {0} file(s) ahead of the lanes ({2} in the re-score) on {1} thread(s) " +
+                    @"(OSPREY_READ_AHEAD, OSPREY_RESCORE_READ_AHEAD, OSPREY_READ_THREADS)",
+                    ReadAhead, ReadThreads.HasValue ? ReadThreads.Value.ToString(CultureInfo.InvariantCulture) : @"default",
+                    Math.Max(ReadAhead, RescoreReadAhead))
                 : string.Empty;
             if (SerialWindowReads && !SerialReadsProcessWide && readAhead.Length == 0)
                 return null;
