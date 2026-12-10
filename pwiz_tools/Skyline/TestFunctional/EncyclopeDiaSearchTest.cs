@@ -54,6 +54,8 @@ namespace pwiz.SkylineTestFunctional
                 Console.Error.WriteLine("NOTE: skipping EncyclopeDIA test because Koina is not configured (replace KoinaConfig.xml in Skyline\\Model\\Koina\\Config - see https://skyline.ms/wiki/home/development/page.view?name=Prosit)");
                 return;
             }
+            if (!IsKoinaServerResponding())
+                return;
 
             PrepareDocument("EncyclopeDiaSearchTest.sky");
             string fastaFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705.fasta");

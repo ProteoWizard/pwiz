@@ -64,11 +64,7 @@ namespace pwiz.Skyline.ToolsUI
             FindInstallations = () => new SkylineInstallations().ListOtherInstallations();
             RunUninstall = SettingsImporter.RunCommand;
 
-            var pingPep = new Peptide(@"PING");
-            var peptide = new PeptideDocNode(pingPep);
-            var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
-                new TransitionDocNode[0]);
-            _pingInput = new KoinaIntensityModel.PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
+            _pingInput = KoinaIntensityModel.CreatePingInput();
             _settingsNoMod = settings.ChangePeptideModifications(
                 pm => new PeptideModifications(new StaticMod[0], new TypedModifications[0]));
 

@@ -1,6 +1,7 @@
 /*
  * Original author: Brian Pratt <bspratt .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2017 University of Washington - Seattle, WA
  *
@@ -27,13 +28,18 @@ using System.Linq;
 using System.Reflection;
 using System.Resources;
 using System.Text;
+using System.Threading;
 using System.Xml;
 using System.Xml.Serialization;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Koina;
+using pwiz.Skyline.Model.Koina.Communication;
 using pwiz.Skyline.Model.Koina.Config;
+using pwiz.Skyline.Model.Koina.Models;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util.Extensions;
 using Formatting = Newtonsoft.Json.Formatting;
 
@@ -148,6 +154,38 @@ namespace pwiz.SkylineTestUtil
         public static bool HasKoinaServer()
         {
             return !string.IsNullOrEmpty(KoinaConfig.GetKoinaConfig().Server);
+        }
+
+        public static readonly TimeSpan KOINA_PING_TIMEOUT = TimeSpan.FromSeconds(30);
+
+        /// <summary>
+        /// Returns true if the configured Koina server answers a one-peptide prediction within
+        /// <see cref="KOINA_PING_TIMEOUT"/>. A test that needs a live Koina skips when this is false,
+        /// so that a Koina outage costs a nightly run seconds per test instead of a timeout per call.
+        /// TestKoinaConnection does not skip: it is the test that reports Koina being unreachable.
+        /// </summary>
+        public static bool IsKoinaServerResponding()
+        {
+            try
+            {
+                KoinaConfig.GetKoinaConfig().CallWithClient(client => PingKoina(client, KOINA_PING_TIMEOUT));
+                return true;
+            }
+            catch (KoinaException ex)
+            {
+                Console.Error.WriteLine(@"NOTE: skipping test because the Koina server is not answering: " + ex.Message);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Asks Koina for one prediction. Throws <see cref="KoinaException"/> if it does not answer.
+        /// </summary>
+        public static void PingKoina(KoinaPredictionClient client, TimeSpan? timeout = null)
+        {
+            var intensityModel = KoinaIntensityModel.GetInstance(KoinaIntensityModel.Models.First());
+            intensityModel.PredictSingle(client, SrmSettingsList.GetDefault(), KoinaIntensityModel.CreatePingInput(),
+                CancellationToken.None, timeout);
         }
 
         /// <summary>

@@ -1,6 +1,7 @@
 /*
  * Original author: Tobias Rohde <tobiasr .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2019 University of Washington - Seattle, WA
  * 
@@ -67,6 +68,11 @@ namespace pwiz.Skyline.Model.Koina.Models
         where TKoinaIn : KoinaInput<TKoinaInputRow>
         where TKoinaOut : KoinaOutput<TKoinaOut, TKoinaOutputRow>, new()
     {
+        /// <summary>
+        /// How long one call waits for Koina to answer before it fails and can be retried.
+        /// </summary>
+        public static TimeSpan DefaultCallTimeout => TimeSpan.FromSeconds(Settings.Default.KoinaCallTimeoutSeconds);
+
         /// <summary>
         /// A signature that is required by TensorFlow, currently v1
         /// </summary>
@@ -215,9 +221,10 @@ namespace pwiz.Skyline.Model.Koina.Models
         /// <param name="settings">Settings to use for creating inputs and outputs</param>
         /// <param name="input">Precursor and other information</param>
         /// <param name="token">Token for cancelling prediction</param>
+        /// <param name="timeout">How long to wait for Koina to answer, or null for <see cref="DefaultCallTimeout"/></param>
         /// <returns>Prediction from Koina</returns>
         public TSkylineOutput PredictSingle(GRPCInferenceService.GRPCInferenceServiceClient predictionClient,
-            SrmSettings settings, TSkylineInputRow input, CancellationToken token)
+            SrmSettings settings, TSkylineInputRow input, CancellationToken token, TimeSpan? timeout = null)
         {
             lock (_cacheLock)
             {
@@ -232,7 +239,7 @@ namespace pwiz.Skyline.Model.Koina.Models
                 throw exception;
 
             var koinaIn = CreateKoinaInput(new[] { koinaInputRow });
-            var prediction = Predict(predictionClient, koinaIn, token);
+            var prediction = Predict(predictionClient, koinaIn, token, timeout);
             var output = CreateSkylineOutput(settings, new[] { input }, prediction);
 
             lock (_cacheLock)
@@ -253,8 +260,10 @@ namespace pwiz.Skyline.Model.Koina.Models
         /// <param name="predictionClient">Client to use for prediction</param>
         /// <param name="inputData">Input data, consisting tensors to send for prediction</param>
         /// <param name="token">Token for cancelling prediction</param>
+        /// <param name="timeout">How long to wait for Koina to answer, or null for <see cref="DefaultCallTimeout"/></param>
         /// <returns>Predicted tensors from Koina</returns>
-        private TKoinaOut Predict(GRPCInferenceService.GRPCInferenceServiceClient predictionClient, TKoinaIn inputData, CancellationToken token)
+        private TKoinaOut Predict(GRPCInferenceService.GRPCInferenceServiceClient predictionClient, TKoinaIn inputData, CancellationToken token,
+            TimeSpan? timeout = null)
         {
             var predictRequest = new ModelInferRequest();
             predictRequest.ModelName = Model;
@@ -272,8 +281,11 @@ namespace pwiz.Skyline.Model.Koina.Models
                 }
                 predictRequest.Outputs.AddRange(inputData.OutputTensorNames.Select(n => new InferRequestedOutputTensor { Name = n }));
 
-                // Make prediction
-                var predictResponse = predictionClient.ModelInfer(predictRequest, cancellationToken: token);
+                // Make prediction. Without a deadline a call to a stalled Koina waits until the
+                // gateway in front of the server gives up, which takes 5 minutes. A missed deadline
+                // throws an RpcException (DeadlineExceeded), so it is retried like any other error.
+                var deadline = DateTime.UtcNow + (timeout ?? DefaultCallTimeout);
+                var predictResponse = predictionClient.ModelInfer(predictRequest, deadline: deadline, cancellationToken: token);
                 return CreateKoinaOutput(predictResponse);
             }
             catch (RpcException ex) {
