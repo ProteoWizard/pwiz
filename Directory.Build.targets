@@ -16,7 +16,7 @@
           BeforeTargets="GetAssemblyVersion">
     <PropertyGroup>
       <Version>$(PwizSharpVersionMajor).$(PwizSharpVersionMinor).$(PwizVersionYear2)$(PwizVersionDayOfYear)</Version>
-      <InformationalVersion>$(Version)-$(PwizVersionGitHash) ($(_BuildKindSuffix))</InformationalVersion>
+      <InformationalVersion>$(Version)-$(PwizVersionGitHash)$(_BuildKindSuffix)</InformationalVersion>
     </PropertyGroup>
   </Target>
 

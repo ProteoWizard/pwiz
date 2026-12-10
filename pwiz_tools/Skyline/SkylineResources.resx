@@ -1196,6 +1196,18 @@ Try uninstalling and reinstalling Skyline, or contact your IT department if the 
   <data name="UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_" xml:space="preserve">
     <value>The update information at {0} could not be read.</value>
   </data>
+  <data name="UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_" xml:space="preserve">
+    <value>The downloaded installer {0} is not signed by the publisher of {1} and was not run.</value>
+  </data>
+  <data name="UpgradeManager_Install_Upgrading__0_" xml:space="preserve">
+    <value>Upgrading {0}</value>
+  </data>
+  <data name="UpgradeManager_Install_Downloading_the__0__installer" xml:space="preserve">
+    <value>Downloading the {0} installer</value>
+  </data>
+  <data name="UpgradeManager_Install_Failed_attempting_to_upgrade_" xml:space="preserve">
+    <value>Failed attempting to upgrade.</value>
+  </data>
   <data name="ValueInvalidAnnotationTargetListException_ValueInvalidAnnotationTargetListException_The_value__0___is_not_valid_for_the_argument___1___which_requires_a_comma_separated_list_of_annotation_targets___2___" xml:space="preserve">
     <value>The value '{0}' is not valid for the argument {1} which requires a comma-separated list of annotation targets {2}.</value>
   </data>
