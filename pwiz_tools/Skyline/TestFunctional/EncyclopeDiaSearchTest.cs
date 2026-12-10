@@ -54,7 +54,8 @@ namespace pwiz.SkylineTestFunctional
                 Console.Error.WriteLine("NOTE: skipping EncyclopeDIA test because Koina is not configured (replace KoinaConfig.xml in Skyline\\Model\\Koina\\Config - see https://skyline.ms/wiki/home/development/page.view?name=Prosit)");
                 return;
             }
-            if (!IsKoinaServerResponding())
+            // Only with UseOriginalURLs does the test ask Koina for predictions, instead of using its cached library
+            if (Program.UseOriginalURLs && !IsKoinaServerResponding())
                 return;
 
             PrepareDocument("EncyclopeDiaSearchTest.sky");

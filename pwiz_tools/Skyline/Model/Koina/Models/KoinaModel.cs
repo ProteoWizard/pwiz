@@ -70,6 +70,7 @@ namespace pwiz.Skyline.Model.Koina.Models
     {
         /// <summary>
         /// How long one call waits for Koina to answer before it fails and can be retried.
+        /// Zero or less means no deadline.
         /// </summary>
         public static TimeSpan DefaultCallTimeout => TimeSpan.FromSeconds(Settings.Default.KoinaCallTimeoutSeconds);
 
@@ -284,7 +285,8 @@ namespace pwiz.Skyline.Model.Koina.Models
                 // Make prediction. Without a deadline a call to a stalled Koina waits until the
                 // gateway in front of the server gives up, which takes 5 minutes. A missed deadline
                 // throws an RpcException (DeadlineExceeded), so it is retried like any other error.
-                var deadline = DateTime.UtcNow + (timeout ?? DefaultCallTimeout);
+                var callTimeout = timeout ?? DefaultCallTimeout;
+                DateTime? deadline = callTimeout > TimeSpan.Zero ? DateTime.UtcNow + callTimeout : null;
                 var predictResponse = predictionClient.ModelInfer(predictRequest, deadline: deadline, cancellationToken: token);
                 return CreateKoinaOutput(predictResponse);
             }
