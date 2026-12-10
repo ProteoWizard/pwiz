@@ -313,7 +313,7 @@ public class MzmlWindowReadTests
                 {
                     if (i == broken)
                     {
-                        Assert.ThrowsException<FormatException>(() => list.GetSpectrum(i, getBinaryData: true),
+                        Assert.ThrowsException<FormatException>(() => list.GetSpectrum(broken, getBinaryData: true),
                             $"threads {threads}");
                         continue;
                     }
