@@ -1033,16 +1033,35 @@ namespace TestPerf
             {
                 var expected = expectedCoefficients[i];
                 var actual = actualCoefficients[i];
-                if (expected.HasValue != actual.HasValue ||
-                    (expected.HasValue && Math.Abs(expected.Value - actual.Value) > FULL_FILESET_COEFFICIENT_TOLERANCE))
+                if (expected.HasValue != actual.HasValue)
                 {
-                    Assert.Fail("Expected coefficients <{0}> do not match actual <{1}> within {2}.",
-                        expectedText, actualText, FULL_FILESET_COEFFICIENT_TOLERANCE);
+                    Assert.Fail("Expected coefficients <{0}> do not match actual <{1}>.", expectedText, actualText);
+                }
+                if (!expected.HasValue)
+                    continue;
+                double tolerance = GetFullFilesetCoefficientTolerance(expected.Value);
+                if (Math.Abs(expected.Value - actual.Value) > tolerance)
+                {
+                    Assert.Fail("Coefficient {0} expected {1} but was {2}, outside tolerance {3}. Expected coefficients <{4}>, actual <{5}>.",
+                        i, expected.Value, actual.Value, tolerance, expectedText, actualText);
                 }
             }
         }
 
-        private const double FULL_FILESET_COEFFICIENT_TOLERANCE = 0.15;
+        // Small coefficients vary most in relative terms (up to 16% between machines) and the
+        // largest absolute difference seen is 0.1, so the tolerance is relative to the expected
+        // value but bounded on both sides. The floor is below every expected coefficient, so
+        // none can change sign.
+        private const double FULL_FILESET_COEFFICIENT_RELATIVE_TOLERANCE = 0.2;
+        private const double FULL_FILESET_COEFFICIENT_MIN_TOLERANCE = 0.03;
+        private const double FULL_FILESET_COEFFICIENT_MAX_TOLERANCE = 0.15;
+
+        private static double GetFullFilesetCoefficientTolerance(double expected)
+        {
+            double tolerance = Math.Abs(expected) * FULL_FILESET_COEFFICIENT_RELATIVE_TOLERANCE;
+            return Math.Min(FULL_FILESET_COEFFICIENT_MAX_TOLERANCE,
+                Math.Max(FULL_FILESET_COEFFICIENT_MIN_TOLERANCE, tolerance));
+        }
 
         private void ValidateMassErrors(MassErrorHistogramGraphPane massErrorPane, int index)
         {
