@@ -281,12 +281,20 @@ namespace pwiz.Skyline.Model.Koina.Models
         /// <summary>
         /// Asks this model for a one-peptide prediction, always contacting Koina, to show that it answers.
         /// Throws <see cref="KoinaException"/> if it does not answer within <paramref name="timeout"/>,
-        /// or within <see cref="DefaultCallTimeout"/> if that is null.
+        /// or within <see cref="DefaultCallTimeout"/> if that is null, or if the answer does not hold
+        /// exactly one prediction.
         /// </summary>
         public TKoinaOut Ping(GRPCInferenceService.GRPCInferenceServiceClient predictionClient, CancellationToken token,
             TimeSpan? timeout = null)
         {
-            return PredictSingleUncached(predictionClient, SrmSettingsList.GetDefault(), CreatePingInputRow(), token, timeout);
+            var output = PredictSingleUncached(predictionClient, SrmSettingsList.GetDefault(), CreatePingInputRow(), token, timeout);
+            if (output.OutputRows.Count != 1)
+            {
+                throw new KoinaException(string.Format(
+                    KoinaResources.KoinaModel_Ping_Koina_returned__0__predictions_for_a_one_peptide_request_,
+                    output.OutputRows.Count));
+            }
+            return output;
         }
 
         /// <summary>
