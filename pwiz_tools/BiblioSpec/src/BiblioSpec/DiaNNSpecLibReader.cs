@@ -498,7 +498,7 @@ public sealed class DiaNNSpecLibReader : BuildParser
         int colProteinGroup = MustFindColumn(hdrCols, "Protein.Group", reportPath);
         int colPrecursorId = MustFindColumn(hdrCols, "Precursor.Id", reportPath);
         int colGlobalQValue = MustFindColumn(hdrCols, "Global.Q.Value", reportPath);
-        int colGlobalPgQValue = Array.IndexOf(hdrCols, GlobalPgQValueColumn);
+        int colGlobalPgQValue = FindColumn(hdrCols, GlobalPgQValueColumn);
         int colQValue = MustFindColumn(hdrCols, "Q.Value", reportPath);
         int colRt = MustFindColumn(hdrCols, "RT", reportPath);
         int colRtStart = MustFindColumn(hdrCols, "RT.Start", reportPath);
@@ -736,16 +736,26 @@ public sealed class DiaNNSpecLibReader : BuildParser
         {
             var text = await ReadStringColumn(rgReader, field).ConfigureAwait(false);
             var parsed = new float[text.Length];
+            int unreadable = 0;
             for (int i = 0; i < text.Length; i++)
             {
                 // TryParseNumber, not float.TryParse: Spectronaut writes these in the exporting
                 // machine's locale, so a q-value arrives as "1,05E-06" from a comma locale. A
                 // cell that still will not parse is missing, not zero: zero is the BEST possible
                 // q-value and would make a junk row outscore every real one.
-                parsed[i] = DiannLibraryParquetReader.TryParseNumber(text[i], out var number)
-                    ? (float)number
-                    : nullValue;
+                if (DiannLibraryParquetReader.TryParseNumber(text[i], out var number))
+                {
+                    parsed[i] = (float)number;
+                }
+                else
+                {
+                    parsed[i] = nullValue;
+                    ++unreadable;
+                }
             }
+            if (unreadable > 0)
+                Verbosity.Warn($"{unreadable} of {text.Length} values in column '{field.Name}' " +
+                               "are not numbers; they were read as missing.");
             return parsed;
         }
 
@@ -885,6 +895,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
 
                 if (precursorId[i] != lastPrecursorId || currentEntry is null)
                 {
+                    if (string.IsNullOrEmpty(modSeq[i]))
+                        throw new BlibException(false,
+                            $"'{filepath}' has no modified sequence for precursor " +
+                            $"'{precursorId[i]}'; it is where the modifications are read from.");
+
                     int idx = _specLib.Entries.Count;
                     currentEntry = new Entry { Name = precursorId[i], ModifiedSequence = modSeq[i] };
                     currentEntry.Target.Index = idx;
@@ -1297,11 +1312,11 @@ public sealed class DiaNNSpecLibReader : BuildParser
 
                 // cpp parity: DiaNNSpecLibReader.cpp:206 - a UniMod id. DIA-NN parenthesises it,
                 // (UniMod:4); Spectronaut brackets it, [UniMod:4].
-                if (modText.StartsWith(UniModPrefix, StringComparison.OrdinalIgnoreCase))
+                if (modText.StartsWith(UniModPrefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(modText.AsSpan(UniModPrefix.Length), NumberStyles.Integer,
+                           CultureInfo.InvariantCulture, out int unimodId))
                 {
-                    string modIdStr = modText.Substring(UniModPrefix.Length);
-                    modMass = GetUnimodDeltaMass(
-                        int.Parse(modIdStr, NumberStyles.Integer, CultureInfo.InvariantCulture));
+                    modMass = GetUnimodDeltaMass(unimodId);
                 }
                 // cpp parity: DiaNNSpecLibReader.cpp:208 - a delta mass. Spectronaut signs it and
                 // may write it in the exporting machine's locale, so "+57", "+57.0215", "+57,0215".

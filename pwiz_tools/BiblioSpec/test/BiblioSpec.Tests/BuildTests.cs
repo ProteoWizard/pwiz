@@ -1456,15 +1456,6 @@ public class BuildTests
     }
 
     /// <summary>
-    /// A Spectronaut timsTOF export whose precursor ids carry Spectronaut's own id after the
-    /// charge - <c>_PEPTIDE_.2 [1869359426]</c>. Being all digits, that id read as a delta mass
-    /// on the last residue of every precursor, and merged with any real modification there. The
-    /// sgs-sample1 fixtures cannot cover it: they came from an export that writes no id.
-    /// The subset also carries measured ion mobility, charges 1-6, N-terminal Acetyl merged with
-    /// Oxidation and with Carbamidomethyl on residue 1, 12 precursors modified on their last
-    /// residue, and 3 precursors absent from the search file.
-    /// </summary>
-    /// <summary>
     /// A Spectronaut SILAC export. Its precursor ids spell the labels with Spectronaut's own
     /// aliases - <c>[Lys8]</c>, <c>[Arg10]</c> - which are not Unimod titles and resolve to
     /// nothing, so the mods must come from Modified_Sequence, which spells them as bracketed
@@ -1485,6 +1476,15 @@ public class BuildTests
             referenceCheckName: "spectronaut-silac.check");
     }
 
+    /// <summary>
+    /// A Spectronaut timsTOF export whose precursor ids carry Spectronaut's own id after the
+    /// charge - <c>_PEPTIDE_.2 [1869359426]</c>. Being all digits, that id read as a delta mass
+    /// on the last residue of every precursor, and merged with any real modification there. The
+    /// sgs-sample1 fixtures cannot cover it: they came from an export that writes no id.
+    /// The subset also carries measured ion mobility, charges 1-6, N-terminal Acetyl merged with
+    /// Oxidation and with Carbamidomethyl on residue 1, 12 precursors modified on their last
+    /// residue, and 3 precursors absent from the search file.
+    /// </summary>
     [TestMethod]
     public void Spectronaut_SnReport_PrecursorIds()
     {
