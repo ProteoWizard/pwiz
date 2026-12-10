@@ -84,21 +84,13 @@ namespace pwiz.Skyline.Model.Koina.Models
             }
         }
 
-        /// <summary>
-        /// A one-peptide prediction request for checking that a Koina server answers.
-        /// </summary>
-        public static PeptidePrecursorNCE CreatePingInput()
+        protected override PeptidePrecursorNCE CreatePingInputRow()
         {
             var pingPep = new Peptide(@"PING");
             var peptide = new PeptideDocNode(pingPep);
             var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
                 Array.Empty<TransitionDocNode>());
             return new PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
-        }
-
-        protected override PeptidePrecursorNCE CreatePingInputRow()
-        {
-            return CreatePingInput();
         }
 
         public const string SIGNATURE = "v1";

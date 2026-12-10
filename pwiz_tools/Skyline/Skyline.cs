@@ -2604,7 +2604,7 @@ namespace pwiz.Skyline
 
         public void ShowToolOptionsUI()
         {
-            using (var dlg = new ToolOptionsUI(_documentUI.Settings))
+            using (var dlg = new ToolOptionsUI())
             {
                 dlg.ShowDialog(this);
             }
@@ -2612,7 +2612,7 @@ namespace pwiz.Skyline
 
         public void ShowToolOptionsUI(IWin32Window owner, ToolOptionsUI.TABS tab)
         {
-            using (var dlg = new ToolOptionsUI(_documentUI.Settings))
+            using (var dlg = new ToolOptionsUI())
             {
                 dlg.NavigateToTab(tab);
                 dlg.ShowDialog(owner);
