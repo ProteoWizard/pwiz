@@ -23,6 +23,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -74,6 +75,9 @@ internal class ReportGridView : UserControl
     private readonly SplitButton _groupButton = new() { Content = "⊞", Margin = new Thickness(0, 0, 8, 0) };
     private readonly SplitButton _clusterButton = new() { Content = "▦", Margin = new Thickness(0, 0, 8, 0) };
     // As the NavBar's Delete button, shown when the rows are of targets
+    private readonly Button _copyButton = new() { Content = "Copy", Margin = new Thickness(0, 0, 8, 0) };
+    private static readonly Avalonia.Input.KeyModifiers COMMAND_KEY =
+        OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control;
     private readonly Button _deleteButton = new() { Content = "Delete", IsVisible = false, Margin = new Thickness(0, 0, 8, 0) };
     private const double MIN_FIND_WIDTH = 60, MAX_FIND_WIDTH = 200;
     private readonly TextBox _find = new() { Width = MAX_FIND_WIDTH, MinWidth = MIN_FIND_WIDTH };
@@ -135,6 +139,22 @@ internal class ReportGridView : UserControl
                 e.Handled = true;
             }
         };
+        // As BoundDataGridView: Ctrl+C copies the selected rows, and Ctrl+V pastes at the current cell. A box
+        // being typed in keeps its own copy and paste.
+        KeyDown += (_, e) =>
+        {
+            if (e.KeyModifiers != COMMAND_KEY || e.Source is TextBox)
+                return;
+            if (e.Key == Avalonia.Input.Key.C)
+                CopySelectedRows();
+            else if (e.Key == Avalonia.Input.Key.V)
+                PasteFromClipboard();
+            else
+                return;
+            e.Handled = true;
+        };
+        _copyButton.Click += (_, _) => SetClipboardText(GetText());
+        ToolTip.SetTip(_copyButton, "Copy all rows, with the column headers");
         _find.TextChanged += (_, _) =>
         {
             if (!_settingFind)
@@ -150,6 +170,7 @@ internal class ReportGridView : UserControl
         left.Children.Add(_groupButton);
         left.Children.Add(_clusterButton);
         left.Children.Add(_deleteButton);
+        left.Children.Add(_copyButton);
         // The label first, so it names the box
         var findLabel = new TextBlock { Text = "Find:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         var find = new StackPanel { Orientation = Orientation.Horizontal };
@@ -180,7 +201,14 @@ internal class ReportGridView : UserControl
         panel.Children.Add(_note);
         panel.Children.Add(_replicateGrid);
         // A message, when there is one, stands in the middle of the empty grid.
-        panel.Children.Add(new Panel { Children = { _table, _message } });
+        var tableArea = new Panel { Background = Brushes.Transparent, Children = { _table, _message } };
+        // A grid with no rows still takes the keyboard when clicked, so that a paste reaches it
+        tableArea.PointerPressed += (_, _) =>
+        {
+            if (_shown.Count == 0)
+                _table.Focus();
+        };
+        panel.Children.Add(tableArea);
         Content = panel;
     }
 
@@ -740,6 +768,72 @@ internal class ReportGridView : UserControl
     /// </summary>
     protected virtual bool CanDeleteRows => false;
 
+    /// <summary>
+    /// Copies the selected rows to the clipboard, tab-separated, a line for each row, in the order the grid shows
+    /// them; all the rows selected are copied with the column headers, as Copy All copies them.
+    /// </summary>
+    public void CopySelectedRows()
+    {
+        var selected = (_table.SelectedItems?.OfType<ReportRow>() ?? Enumerable.Empty<ReportRow>()).ToHashSet();
+        if (selected.Count == 0)
+            return;
+        if (selected.Count == _shown.Count)
+        {
+            SetClipboardText(GetText());
+            return;
+        }
+        var lines = _shown.Where(selected.Contains)
+            .Select(row => string.Join("\t", _shownColumns.Select(column => Text(row, column))));
+        SetClipboardText(string.Join(Environment.NewLine, lines) + Environment.NewLine);
+    }
+
+    private void SetClipboardText(string text)
+    {
+        TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text);
+    }
+
+    /// <summary>
+    /// Pastes the text on the clipboard at the current cell, as <see cref="Paste"/>; in a grid the user adds rows
+    /// to, with no row selected, after the last row.
+    /// </summary>
+    public void PasteFromClipboard()
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard || IsRunning || _current == null)
+            return;
+        clipboard.TryGetTextAsync().ContinueWith(task =>
+        {
+            if (task.IsFaulted || string.IsNullOrEmpty(task.Result))
+                return;
+            try
+            {
+                if (_table.SelectedIndex < 0)
+                    CurrentCell = (0, CanAddRows ? _shown.Count : 0);
+                Paste(task.Result);
+            }
+            catch (Exception e)
+            {
+                if (OwnerWindow is { } owner)
+                    _ = MessageDialog.ShowAsync(owner, e.Message, @"Skyline");
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Selects the first row whose value <paramref name="isRow"/> accepts, if it is not selected already, and
+    /// scrolls to it; the current cell keeps its column.
+    /// </summary>
+    protected void SelectRowWhere(Func<object?, bool> isRow)
+    {
+        if (isRow(SelectedRowValue))
+            return;
+        int index = _shown.ToList().FindIndex(row => isRow(row.Item.Value));
+        if (index < 0)
+            return;
+        _table.SelectedIndex = index;
+        _table.ScrollIntoView(index);
+        CurrentCell = (Math.Min(CurrentCell.Column, Math.Max(0, _shownColumns.Count - 1)), index);
+    }
+
     /// <summary>The type of the rows of the report shown, as a Peptide, or null.</summary>
     protected Type? ReportRowType => _current?.ViewInfo.ParentColumn.PropertyType;
 
@@ -1127,11 +1221,20 @@ internal class ReportGridView : UserControl
                         cell.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
                         cell.Tapped += (_, _) => ClickCell(row, column);
                     }
-                    if (row == null || descriptor.IsReadOnly)
+                    if (row == null)
                         return cell;
+                    // The cell pressed is the current one, where a paste starts
+                    var host = new Panel { Background = Brushes.Transparent, Children = { cell } };
+                    host.PointerPressed += (_, _) =>
+                    {
+                        int rowIndex = _shown.IndexOf(row);
+                        if (rowIndex >= 0)
+                            CurrentCell = (shownColumn, rowIndex);
+                    };
+                    if (descriptor.IsReadOnly)
+                        return host;
                     // A cell the user can change: a click on one that offers a list of values shows the list, and
                     // a double click on any other lets the user type
-                    var host = new Panel { Background = Brushes.Transparent, Children = { cell } };
                     var values = DropDownValues(descriptor);
                     if (values != null)
                     {

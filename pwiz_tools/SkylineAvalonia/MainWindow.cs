@@ -1033,6 +1033,8 @@ internal sealed class MainWindow : Window
                 if (view is DocumentGridView or AuditLogView)
                     grid.ReportNameChanged += reportName => dockable.Title = reportName == null ? title : title + ": " + reportName;
             }
+            if (view is ResultsGridView resultsGrid)
+                resultsGrid.ReplicateChosen += SelectReplicate;
             if (view is GroupComparisonView groupComparison)
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
             if (view is GraphView graph)

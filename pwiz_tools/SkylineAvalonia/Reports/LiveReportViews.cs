@@ -49,7 +49,7 @@ internal abstract class LiveReportView : ReportGridView, ILiveReport
     private SkylineDataSchema? _offerSchema;
     private LiveReportState? _state;
 
-    public void Update(LiveReportState state)
+    public virtual void Update(LiveReportState state)
     {
         _state = state;
         // Rerun only when something the offer depends on changed, or the document is a new one: a document
@@ -115,6 +115,56 @@ internal sealed class DocumentGridView : LiveReportView
 internal sealed class ResultsGridView : LiveReportView
 {
     private string? _rowSourceName;
+    private int _replicateIndex = -1;
+    // True while the grid selects the row of the replicate chosen elsewhere
+    private bool _followingReplicate;
+
+    public ResultsGridView()
+    {
+        // As LiveResultsGrid: the row selected is the selected replicate's, each following the other
+        SelectedRowChanged += (_, _) =>
+        {
+            if (!_followingReplicate && ReplicateIndexOf(SelectedRowValue) is { } replicateIndex && replicateIndex != _replicateIndex)
+                ReplicateChosen?.Invoke(replicateIndex);
+        };
+        RowsShown += SelectReplicateRow;
+    }
+
+    /// <summary>Raised with the index of its replicate when the user selects a row of another replicate's results.</summary>
+    public event Action<int>? ReplicateChosen;
+
+    private static int? ReplicateIndexOf(object? rowValue)
+    {
+        return rowValue switch
+        {
+            Result result => result.GetResultFile().Replicate.ReplicateIndex,
+            Replicate replicate => replicate.ReplicateIndex,
+            _ => null,
+        };
+    }
+
+    private void SelectReplicateRow()
+    {
+        _followingReplicate = true;
+        try
+        {
+            SelectRowWhere(value => ReplicateIndexOf(value) == _replicateIndex);
+        }
+        finally
+        {
+            _followingReplicate = false;
+        }
+    }
+
+    public override void Update(LiveReportState state)
+    {
+        base.Update(state);
+        if (_replicateIndex == state.ReplicateIndex)
+            return;
+        _replicateIndex = state.ReplicateIndex;
+        if (!IsRunning)
+            SelectReplicateRow();
+    }
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, string.Join("|", state.Selection.Select(p => p.ToString())));
