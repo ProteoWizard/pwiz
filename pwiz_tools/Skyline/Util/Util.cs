@@ -24,8 +24,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Net;
-using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -347,8 +346,13 @@ namespace pwiz.Skyline.Util
         /// </summary>
         /// <typeparam name="TItem">Type of items in the array</typeparam>
         /// <param name="values">Array instance</param>
-        /// <param name="forward">True if the enumerator should be forward, False if reversed</param>
         /// <returns>The enumeration of the Array</returns>
+        public static IEnumerable<TItem> GetEnumerator<TItem>(this IList<TItem> values)
+        {
+            foreach (TItem value in values)
+                yield return value;
+        }
+
         public static IEnumerable<TItem> GetEnumerator<TItem>(this IList<TItem> values, bool forward)
         {
             if (forward)
@@ -732,6 +736,40 @@ namespace pwiz.Skyline.Util
         }
 
         /// <summary>
+        /// <see cref="Sort(double[], double[][])"/> over the first <paramref name="length"/> elements
+        /// of <paramref name="keys"/> and of the secondary arrays, which may be null, for arrays used
+        /// as buffers longer than their contents. Returns true if they were already sorted.
+        /// </summary>
+        public static bool Sort(double[] keys, int length, double[] secondary0, double[] secondary1)
+        {
+            // Same NaN caveat as the overload above.
+            if (keys == null || length < 2)
+                return true;
+            if (length > keys.Length || (secondary0 != null && length > secondary0.Length) ||
+                (secondary1 != null && length > secondary1.Length))
+                throw new ArgumentOutOfRangeException(nameof(length));
+            if (IsSorted(keys, length))
+                return true;
+            if (secondary0 == null)
+            {
+                secondary0 = secondary1;
+                secondary1 = null;
+            }
+            IntrosortDouble(keys, secondary0, secondary1, 0, length - 1);
+            return false;
+        }
+
+        private static bool IsSorted(double[] array, int length)
+        {
+            for (int i = 1; i < length; i++)
+            {
+                if (array[i - 1] > array[i])
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Returns true if <paramref name="array"/> is in non-decreasing order.
         /// </summary>
         public static bool IsSorted<TItem>(TItem[] array)
@@ -753,14 +791,7 @@ namespace pwiz.Skyline.Util
         /// </summary>
         public static bool IsSorted(double[] array)
         {
-            if (array == null || array.Length < 2)
-                return true;
-            for (int i = 1; i < array.Length; i++)
-            {
-                if (array[i - 1] > array[i])
-                    return false;
-            }
-            return true;
+            return array == null || IsSorted(array, array.Length);
         }
 
         private const int INSERTION_SORT_THRESHOLD = 16;
@@ -922,6 +953,111 @@ namespace pwiz.Skyline.Util
                     right = splitRight;
             }
             return list[elementIndex];
+        }
+
+        /// <summary>
+        /// Returns the index of the first value in a sorted span that is not less than the given value,
+        /// or the length of the span if every value is less. Comparison uses <see cref="float.CompareTo(float)"/>,
+        /// the same ordering as CollectionUtil.BinarySearch, which also returns this index for its first match.
+        /// </summary>
+        public static int LowerBound(ReadOnlySpan<float> sortedValues, float value)
+        {
+            int lo = 0, hi = sortedValues.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (sortedValues[mid].CompareTo(value) < 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>
+        /// Returns the index of the first value in a sorted span that is greater than the given value,
+        /// or the length of the span if none is. Comparison uses <see cref="float.CompareTo(float)"/>.
+        /// </summary>
+        public static int UpperBound(ReadOnlySpan<float> sortedValues, float value)
+        {
+            int lo = 0, hi = sortedValues.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (sortedValues[mid].CompareTo(value) <= 0)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
+
+        /// <summary>
+        /// Returns a value equal, by <see cref="float.CompareTo(float)"/>, to the one <see cref="QNthItem{TItem}"/>
+        /// would find at the element index among the values of a sorted span after one occurrence of each
+        /// excluded value is removed. Values comparing equal can differ only as -0 and 0, or as NaNs. Both spans must
+        /// be sorted by <see cref="float.CompareTo(float)"/>, and every excluded value must occur in the
+        /// sorted values at least as often as it is excluded. Taking O(log^2 n) time, this lets many
+        /// medians over most of the same values share a single sort.
+        /// </summary>
+        public static float NthItemExcluding(ReadOnlySpan<float> sortedValues, ReadOnlySpan<float> sortedExcluded,
+            int elementIndex)
+        {
+            int remainingCount = sortedValues.Length - sortedExcluded.Length;
+            if (elementIndex < 0 || remainingCount <= elementIndex)
+                throw new IndexOutOfRangeException($@"The element index {elementIndex} is outside the range of the {remainingCount} remaining values.");
+
+            // The number of remaining values not greater than the value at a position never decreases
+            // with the position, so search for the first position where it exceeds the element index.
+            int lo = 0, hi = sortedValues.Length - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                float value = sortedValues[mid];
+                int remainingNotGreater = UpperBound(sortedValues, value) - UpperBound(sortedExcluded, value);
+                if (remainingNotGreater > elementIndex)
+                    hi = mid;
+                else
+                    lo = mid + 1;
+            }
+            return sortedValues[lo];
+        }
+
+        /// <summary>
+        /// <see cref="QNthItem{TItem}"/> for a span, without the cost of indexing through an interface
+        /// </summary>
+        public static TItem QNthItemOfSpan<TItem>(Span<TItem> values, int elementIndex) where TItem : IComparable<TItem>
+        {
+            if (elementIndex < 0 || values.Length <= elementIndex)
+                throw new IndexOutOfRangeException($@"The element index {elementIndex} is outside the range of the {values.Length} element array.");
+
+            int left = 0;
+            int right = values.Length - 1;
+            while (left < right)
+            {
+                TItem value = values[elementIndex];
+                int splitLeft = left, splitRight = right;
+                // Left and right scan until the pointers cross
+                do
+                {
+                    while (values[splitLeft].CompareTo(value) < 0)
+                        splitLeft++;
+                    while (value.CompareTo(values[splitRight]) < 0)
+                        splitRight--;
+
+                    if (splitLeft <= splitRight)
+                    {
+                        (values[splitLeft], values[splitRight]) = (values[splitRight], values[splitLeft]);
+                        splitLeft++;
+                        splitRight--;
+                    }
+                } while (splitLeft <= splitRight);
+                if (splitRight < elementIndex)
+                    left = splitLeft;
+                if (elementIndex < splitLeft)
+                    right = splitRight;
+            }
+            return values[elementIndex];
         }
 
         private static void Split<TItem>(IList<TItem> list, TItem value, ref int left, ref int right) where TItem : IComparable<TItem>
@@ -1830,7 +1966,7 @@ namespace pwiz.Skyline.Util
         public static double? ParseNullableDouble(string s)
         {
             double d;
-            return double.TryParse(s, out d) ? d : (double?)null;
+            return double.TryParse(s, out d) ? d : null;
         }
 
         public static string NullableDoubleToString(double? d)
@@ -1894,45 +2030,23 @@ namespace pwiz.Skyline.Util
         /// from disk.
         /// Exception such as these should be displayed to the user with <see cref="Alerts.ReportErrorDlg"/>
         /// so that they can report them as bugs.
-        /// If you add anything to the list of exceptions, you will want to add it also to
-        /// the WrapAndThrow() function below.
         /// </summary>
         public static bool IsProgrammingDefect(Exception exception)
         {
-            // User-actionable exceptions with friendly messages
-            if (exception is InvalidDataException 
-                || exception is IOException 
-                || exception is OperationCanceledException
-                || exception is UnauthorizedAccessException
-                || exception is UserMessageException)  // Covers all custom user-facing exceptions
-            {
-                return false;
-            }
-
-            return true;  // Programming defects that should be reported
+            // Shared with Osprey, which draws the same line between user messages and defects
+            return CommonExceptionUtil.IsProgrammingDefect(exception);
         }
 
 
+        /// <summary>
+        /// Rethrows an exception which was caught on another thread (or otherwise stored for
+        /// later) without losing its type or its original stack trace.  Both matter: existing
+        /// code catches specific exception types, and the stack trace from the throw site is
+        /// what makes a reported error diagnosable.
+        /// </summary>
         public static void WrapAndThrowException(Exception x)
         {
-            // The thrown exception needs to be preserved to preserve
-            // the original stack trace from which it was thrown.  In some cases,
-            // its type must also be preserved, because existing code handles certain
-            // exception types.  If this case threw only TargetInvocationException,
-            // then more frequently the code would just have to have a blanket catch
-            // of the base exception type, which could hide coding errors.
-            if (x is InvalidDataException)
-                throw new InvalidDataException(x.Message, x);
-            if (x is IOException)
-                throw new IOException(x.Message, x);
-            if (x is OperationCanceledException)
-                throw new OperationCanceledException(x.Message, x);
-            if (x is UnauthorizedAccessException)
-                throw new UnauthorizedAccessException(x.Message, x);
-            if (x is UserMessageException)
-                throw new UserMessageException(x.Message, x);
-            Assume.IsTrue(IsProgrammingDefect(x));  // At least by IsProgrammingDefect's assessment it should be considered a defect
-            throw new TargetInvocationException(x.Message, x);
+            ExceptionDispatchInfo.Capture(x).Throw();
         }
 
         /// <summary>
@@ -2017,7 +2131,7 @@ namespace pwiz.Skyline.Util
         {
             try
             {
-                control.Invoke(new Action(() =>
+                control.Invoke(() =>
                 {
                     lock (_timers)
                     {
@@ -2033,7 +2147,7 @@ namespace pwiz.Skyline.Util
                         _timers[id] = new AlarmInfo {Timer = timer, Ticks = alarmTicks};
                         timer.Start();
                     }
-                }));
+                });
             }
             catch (InvalidOperationException)
             {
@@ -2049,25 +2163,6 @@ namespace pwiz.Skyline.Util
                 alarmInfo.Timer.Dispose();
             }
             action();
-        }
-    }
-
-    public static class SecurityProtocolInitializer
-    {
-        // Make sure we can negotiate with HTTPS servers that demand modern TLS levels
-        // The current recommendation from MSFT for future-proofing this https://docs.microsoft.com/en-us/dotnet/framework/network-programming/tls
-        // is don't specify TLS levels at all, let the OS decide. But we worry that this will mess up Win7 and Win8 installs, so we continue to specify explicitly.
-        public static void Initialize()
-        {
-            try
-            {
-                var Tls13 = (SecurityProtocolType)12288; // From decompiled SecurityProtocolType - compiler has no definition for some reason
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | Tls13;
-            }
-            catch (NotSupportedException)
-            {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12; // Probably an older Windows Server
-            }
         }
     }
 

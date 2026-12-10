@@ -181,6 +181,7 @@ namespace pwiz.Skyline.Controls.Graphs
         public double RetentionWindow { get; set; }
 
         public double[] RetentionMsMs { get; set; }
+        public string[] RetentionMsMsLabels { get; set; }
         public double[] MidasRetentionMsMs { get; set; }
         public double? SelectedRetentionMsMs { get; set; }
 
@@ -496,15 +497,17 @@ namespace pwiz.Skyline.Controls.Graphs
 
             if (RetentionMsMs != null)
             {
-                foreach (double retentionTime in RetentionMsMs)
+                for (int i = 0; i < RetentionMsMs.Length; i++)
                 {
+                    double retentionTime = RetentionMsMs[i];
                     Color color = COLOR_MSMSID_TIME;
                     if (SelectedRetentionMsMs.HasValue && Equals((float) retentionTime, (float) SelectedRetentionMsMs))
                     {
                         color = ColorScheme.ChromGraphItemSelected;
                     }
+                    string label = RetentionMsMsLabels?[i] ?? GraphsResources.ChromGraphItem_AddAnnotations_ID;
                     AddRetentionTimeAnnotation(graphPane, g, annotations, ptTop,
-                        GraphsResources.ChromGraphItem_AddAnnotations_ID, GraphObjType.ms_ms_id, color,
+                        label, GraphObjType.ms_ms_id, color,
                         ScaleRetentionTime(retentionTime));
                 }
             }
@@ -642,10 +645,13 @@ namespace pwiz.Skyline.Controls.Graphs
             string label = string.Format("{0}\n{1:F01}", title, retentionTime.DisplayTime);
             // ReSharper restore LocalizableElement
             FontSpec fontLabel = CreateFontSpec(color, _fontSpec.Size);
-            SizeF sizeLabel = fontLabel.MeasureString(g, label, graphPane.CalcScaleFactor());
+            float scaleFactor = graphPane.CalcScaleFactor();
+            SizeF sizeLabel = fontLabel.MeasureString(g, label, scaleFactor);
+            // Gaps are pixels at 96 DPI, scaled like the label they separate.
+            float labelGap = 15 * scaleFactor;
             PointF realTopPoint = ptTop;
-            ptTop = new PointF(0, ptTop.Y + sizeLabel.Height + 15);
-            float chartHeightWithLabel = graphPane.Chart.Rect.Height + sizeLabel.Height + 15;
+            ptTop = new PointF(0, ptTop.Y + sizeLabel.Height + labelGap);
+            float chartHeightWithLabel = graphPane.Chart.Rect.Height + sizeLabel.Height + labelGap;
             double intensityChartFraction = (ptTop.Y - realTopPoint.Y) / chartHeightWithLabel;
 
             LineObj stick = new LineObj(color, retentionTime.DisplayTime, intensityChartFraction, retentionTime.DisplayTime, 1)
@@ -658,7 +664,7 @@ namespace pwiz.Skyline.Controls.Graphs
                                 };
             annotations.Add(stick);
 
-            ptTop = new PointF(0, ptTop.Y - 5);
+            ptTop = new PointF(0, ptTop.Y - 5 * scaleFactor);
             intensityChartFraction = (ptTop.Y - realTopPoint.Y) / chartHeightWithLabel;
             TextObj text = new TextObj(label, retentionTime.DisplayTime, intensityChartFraction,
                                        CoordType.XScaleYChartFraction, AlignH.Center, AlignV.Bottom)

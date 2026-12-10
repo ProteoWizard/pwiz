@@ -27,6 +27,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 
@@ -47,36 +48,57 @@ namespace pwiz.Osprey.Scoring
     /// </summary>
     public class ScoringPipeline
     {
-        private readonly Action<string> _logInfo;
+        private readonly IOspreyLog _log;
         private readonly IScoringDiagnostics _diagnostics;   // nullable by contract; invoked null-conditionally
+        private readonly bool[] _computedFeatures;           // null computes every feature
 
-        public ScoringPipeline(Action<string> logInfo, IScoringDiagnostics diagnostics)
+        /// <summary>
+        /// A pipeline that scores through a <see cref="CoelutionScorer"/> computing the PIN features
+        /// <paramref name="computedFeatures"/> flags (see that constructor), or every feature when null.
+        /// </summary>
+        public ScoringPipeline(IOspreyLog log, IScoringDiagnostics diagnostics, bool[] computedFeatures = null)
         {
-            _logInfo = logInfo ?? (_ => { });
+            _log = log ?? OspreyLog.None;
             _diagnostics = diagnostics;
+            _computedFeatures = computedFeatures;
         }
 
 
         /// <summary>
         /// Run coelution scoring for all library entries across all isolation windows.
         /// For each window, finds candidate entries whose precursor falls in the window,
-        /// extracts fragment XICs, detects CWT peaks, and scores at each peak.
+        /// extracts fragment XICs, detects CWT peaks, and scores at each peak. Each
+        /// window's MS2 spectra come from <paramref name="spectraProvider"/> (resident
+        /// or streaming), already MS2-calibrated; <paramref name="ms2Calibration"/> is
+        /// still consulted here for the calibrated fragment tolerance (the provider
+        /// owns the per-spectrum m/z calibration).
+        ///
+        /// <para><paramref name="logSearchSettings"/> says whether this call reports the RT and
+        /// fragment tolerances under <c>--verbose</c>. A file re-scored in several passes shares
+        /// one calibration, so only its first pass reports them; otherwise the same three lines
+        /// repeat inside every file's block.</para>
+        ///
+        /// <para><paramref name="passLabel"/> is the whole progress heading of a labeled pass (a
+        /// resource, never an English fragment to be completed here), and indents its block.</para>
         /// </summary>
         public List<FdrEntry> RunCoelutionScoring(
             List<LibraryEntry> fullLibrary,
-            List<Spectrum> spectra,
+            IWindowSpectraProvider spectraProvider,
             List<MS1Spectrum> ms1Spectra,
             List<IsolationWindow> isolationWindows,
             RTCalibration rtCalibration,
             MzCalibrationResult ms2Calibration,
             MzCalibrationResult ms1Calibration,
             ScoringContext context,
-            string passLabel = null)
+            string passLabel = null,
+            bool logSearchSettings = true)
         {
+            // A labeled pass runs inside a per-file block that is indented under its heading.
+            string settingsIndent = passLabel == null ? string.Empty : @"  ";
             var config = context.Config;
             var allEntries = new List<FdrEntry>();
             var scorer = context.Resolution.CreateScorer();
-            int windowsProcessed = 0;
+            long candidatesProcessed = 0;
 
             // Pre-size the pool once per scoring run. Matters most for HRAM
             // where each scratch set carries four 100K-bin LOH arrays; Unit
@@ -86,67 +108,155 @@ namespace pwiz.Osprey.Scoring
             // never shrinks, so gen-2 keeps the arrays for the full run.
             context.EnsureXcorrScratchPool(scorer.BinConfig.NBins);
 
-            // Apply MS2 calibration to a LOCAL copy of the spectra
-            // list, mirroring Rust run_search at pipeline.rs:6750-6772
-            // which builds `calibrated_spectra` and then operates on
-            // it via `spectra_ref`. Do NOT mutate the input parameter
-            // -- the Stage 6 rescore loop calls RunCoelutionScoring
-            // multiple times per file (rescore + gap-fill CWT +
-            // gap-fill forced) sharing the same spectra list, and
-            // mutating in place applies the m/z offset cumulatively
-            // across calls (mz - mean -> mz - 2*mean -> mz - 3*mean),
-            // which produces wrong fragment matches in the second and
-            // third calls. Verified via per-entry XIC dump: scan 8
-            // for entry 10110 had Rust intensity = 0 (peak shifted
-            // out of tolerance after a single calibration) but C#
-            // intensity = 8873 (peak still in range because the
-            // accumulated calibration moved a different peak in).
-            List<Spectrum> calibratedSpectra;
-            if (ms2Calibration.Calibrated)
+            // MS2 calibration of each spectrum and the window grouping live in the
+            // IWindowSpectraProvider: StreamingWindowSpectraProvider loads one window's
+            // MS2 from the .spectra.bin index on demand and calibrates it in place, so
+            // only the windows being scored concurrently are resident -- both Stage 4
+            // and the Stage-6 rescore / gap-fill passes stream this way (the latter
+            // simply re-reads windows on each pass; there is no shared resident list to
+            // preserve, so nothing here mutates a caller's m/z).
+
+            ApplySearchSettings(rtCalibration, ms2Calibration, context, settingsIndent, logSearchSettings,
+                out double rtToleranceGlobal, out double rtSigmaGlobal);
+
+            // Per-entry search XIC diagnostic: log the intent once at start.
+            // The per-entry dump check happens inline in ScoreCandidate via
+            // the injected IScoringDiagnostics.ShouldDumpSearchXicFor(entry.Id).
+            var diagSearchIds = _diagnostics?.DiagSearchEntryIds;
+            if (diagSearchIds != null)
             {
-                calibratedSpectra = new List<Spectrum>(spectra.Count);
-                for (int si = 0; si < spectra.Count; si++)
-                {
-                    var s = spectra[si];
-                    double[] correctedMzs = new double[s.Mzs.Length];
-                    for (int mi = 0; mi < s.Mzs.Length; mi++)
-                        correctedMzs[mi] = MzCalibration.ApplyCalibration(s.Mzs[mi], ms2Calibration);
-                    calibratedSpectra.Add(new Spectrum
-                    {
-                        ScanNumber = s.ScanNumber,
-                        RetentionTime = s.RetentionTime,
-                        PrecursorMz = s.PrecursorMz,
-                        IsolationWindow = s.IsolationWindow,
-                        Mzs = correctedMzs,
-                        Intensities = s.Intensities
-                    });
-                }
-            }
-            else
-            {
-                // No calibration -> alias the input list (no copy).
-                calibratedSpectra = spectra;
+                _log.LogInfo(LogTag.BISECT, string.Format(
+                    @"OSPREY_DIAG_SEARCH_ENTRY_IDS: will dump {0} entries",
+                    diagSearchIds.Count));
             }
 
-            // Group spectra by isolation window center (rounded key) for efficient lookup
-            var spectraByWindowKey = new Dictionary<int, List<Spectrum>>();
-            foreach (var spectrum in calibratedSpectra)
+            // Per-window timings collected thread-safely for post-summary.
+            var windowTimings = new ConcurrentBag<WindowTiming>();
+
+            // Short-circuit gate for profiling / fast iteration. Caps the
+            // number of windows actually scored. Set OSPREY_MAX_SCORING_
+            // WINDOWS=2 to capture a few representative windows under
+            // dotTrace without paying the full ~15 min Astral wall-clock.
+            var windowsToScore = isolationWindows;
+            int maxWindows = OspreyEnvironment.MaxScoringWindows;
+            if (maxWindows > 0 && maxWindows < isolationWindows.Count)
             {
-                int key = (int)Math.Round(spectrum.IsolationWindow.Center * 10.0);
-                List<Spectrum> list;
-                if (!spectraByWindowKey.TryGetValue(key, out list))
-                {
-                    list = new List<Spectrum>();
-                    spectraByWindowKey[key] = list;
-                }
-                list.Add(spectrum);
+                windowsToScore = isolationWindows.Take(maxWindows).ToList();
+                _log.LogInfo(LogTag.BENCH, @"OSPREY_MAX_SCORING_WINDOWS={0} - capping {1} windows to first {0}",
+                    maxWindows, isolationWindows.Count);
             }
+
+            // Process each isolation window (parallelizable). Per-window
+            // results land in windowResults[wIdx] so the final flatten is
+            // deterministic in window order regardless of completion order.
+            // A naive AddRange-under-lock pattern interleaves rows in
+            // completion order, which leaves the row set identical but
+            // the row sequence (and hence the parquet bytes) different
+            // across same-input runs — breaking byte-level reproducibility
+            // gates like the Test-Snapshot.ps1 regression harness.
+            var windowResults = new List<FdrEntry>[windowsToScore.Count];
+            object lockObj = new object();
+
+            // Construct the per-window coelution scorer once. It captures the
+            // log sink + the scoring-diagnostics sink (null when OSPREY_DIAGNOSTICS is off; the
+            // scorer invokes it null-conditionally, so this is a no-op then).
+            var coelutionScorer = new CoelutionScorer(_diagnostics, _computedFeatures);
+
+            // Hand windows out largest first, one at a time. A window is the unit of
+            // parallel work, and Astral's busiest windows carry about twice the mean
+            // candidate count, so in m/z order the last few large windows ran alone
+            // while the other threads idled. Results still land by window index.
+            var scoringOrder = LargestWindowsFirst(windowsToScore, fullLibrary, out int[] windowWeights);
+            var swScoring = Stopwatch.StartNew();
+
+            // Progress counts library precursors, not windows: windows run largest first, so
+            // a window count advanced slowest at the start - on CHS at 2 threads per file the
+            // first 4% of windows took ~215 s.
+            long totalWeight = 0;
+            foreach (int weight in windowWeights)
+                totalWeight += weight;
+            ProgressReporter.Run(
+                passLabel ?? OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Scoring_isolation_windows,
+                totalWeight, progress =>
+            {
+                Parallel.ForEach(Partitioner.Create(scoringOrder, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = config.NThreads
+                },
+                wIdx =>
+                {
+                    var window = windowsToScore[wIdx];
+                    var swWindow = Stopwatch.StartNew();
+                    // Source this window's calibrated MS2 spectra by the same key
+                    // the grouping has always used. On the streaming path this is
+                    // where the window's peaks are read from disk; they fall out of
+                    // scope (and are collected) when this Parallel.For body returns.
+                    int windowKey = (int)Math.Round(window.Center * 10.0);
+                    var windowSpectra = spectraProvider.GetCalibratedWindow(windowKey);
+                    // When calibration failed, centre the window on the library/mzML RT
+                    // range mapping instead of the raw library RT. The tolerance above
+                    // is still FallbackRtTolerance -- the map predicts, it does not
+                    // narrow (issue #4401). Identity, hence a no-op, when the two RT
+                    // scales already agree.
+                    var windowEntries = coelutionScorer.ScoreWindow(
+                        window, fullLibrary, windowSpectra, ms1Spectra,
+                        rtCalibration ?? context.FallbackRtMap,
+                        ms1Calibration, rtToleranceGlobal, rtSigmaGlobal,
+                        scorer, context);
+                    swWindow.Stop();
+
+                    windowTimings.Add(new WindowTiming
+                    {
+                        CenterMz = window.Center,
+                        Seconds = swWindow.Elapsed.TotalSeconds,
+                        CandidateCount = windowEntries.Count
+                    });
+
+                    windowResults[wIdx] = windowEntries;
+
+                    lock (lockObj)
+                    {
+                        candidatesProcessed += windowWeights[wIdx];
+                        progress.Report(candidatesProcessed);
+                    }
+                });
+            }, passLabel == null ? string.Empty : @"  ", 2.0);
+            swScoring.Stop();
+
+            // Flatten in deterministic window-index order.
+            for (int wIdx = 0; wIdx < windowResults.Length; wIdx++)
+            {
+                if (windowResults[wIdx] != null)
+                    allEntries.AddRange(windowResults[wIdx]);
+            }
+
+
+            // Summarize per-window timings.
+            LogWindowTimingSummary(windowTimings, swScoring.Elapsed.TotalSeconds, config.NThreads);
+
+            return allEntries;
+        }
+
+        /// <summary>
+        /// Resolve the search settings <see cref="RunCoelutionScoring"/> scores with: the global RT
+        /// search half-width and RT-penalty sigma for <paramref name="rtCalibration"/>, the
+        /// library-RT-dependent half-width (<see cref="ScoringContext.LocalRtTolerance"/>), the
+        /// MS2-calibrated fragment tolerance (written to the context's config) and the
+        /// correlation-shape configuration (<see cref="ScoringContext.CorrelationConfig"/>).
+        /// Public so a caller reproducing one candidate's first-pass detection outside a full
+        /// scoring pass resolves the same settings the pass did.
+        /// </summary>
+        public void ApplySearchSettings(RTCalibration rtCalibration, MzCalibrationResult ms2Calibration,
+            ScoringContext context, string settingsIndent, bool logSearchSettings,
+            out double rtToleranceGlobal, out double rtSigmaGlobal)
+        {
+            bool logSettings = OspreyOutput.Verbose && logSearchSettings;
+            var config = context.Config;
 
             // Determine RT tolerance - global, matching Rust's run_search.
             // Rust computes one tolerance for ALL entries: 3 * MAD * 1.4826,
             // clamped to [min, max]. C# was using per-entry LocalTolerance
             // (interpolated residuals), which produces different scan ranges.
-            double rtToleranceGlobal;
             // Sigma for the Gaussian RT penalty applied during CWT peak
             // ranking inside ScoreCandidate. Rust pipeline.rs:6690 uses
             // UNCLAMPED 5*MAD*1.4826 with a 0.1 min floor (widened from 3x
@@ -155,7 +265,6 @@ namespace pwiz.Osprey.Scoring
             // 2db5f1c). The scan-window tolerance above remains at 3x and
             // is clamped to [MinRt, MaxRt]. Two separate values keep peak
             // ranking bit-identical to Rust regardless of config clamping.
-            double rtSigmaGlobal;
             if (rtCalibration != null)
             {
                 // Mirror Rust run_search at pipeline.rs:6776-6815: prefer
@@ -169,20 +278,46 @@ namespace pwiz.Osprey.Scoring
                 // best-peak picks per Stellar file.
                 double mad = context.OriginalRtMad ?? rtCalibration.Stats().MAD;
                 double robustSd = mad * 1.4826;
-                double rtToleranceMad = robustSd * 3.0;
-                rtToleranceGlobal = Math.Max(
-                    config.RtCalibration.MinRtTolerance,
-                    Math.Min(config.RtCalibration.MaxRtTolerance, rtToleranceMad));
+                // Shared definition of the final search-window half-width so the
+                // scoring path, the persisted calibration JSON, and the console
+                // calibration summary all report the same number (issue #4364).
+                // The floor widens for a calibration fitted from few points: a MAD
+                // measured from a thin set can be small by luck, and clamping it to
+                // the configured 0.5 min would pair a tight window with a fit that
+                // does not support one (issue #4401). No-op at n >= MinCalibrationPoints.
+                rtToleranceGlobal = RTCalibration.SearchWindowHalfWidth(
+                    mad, rtCalibration.Stats().NPoints,
+                    config.RtCalibration.MinRtTolerance, config.RtCalibration.MaxRtTolerance,
+                    config.RtCalibration.MinCalibrationPoints);
                 rtSigmaGlobal = Math.Max(robustSd * 5.0, 0.1);
-                if (OspreyOutput.Verbose) _logInfo(string.Format(
-                    "Coelution search RT tolerance: {0:F2} min (3*MAD*1.4826, MAD={1:F3}{2})",
-                    rtToleranceGlobal, mad,
-                    context.OriginalRtMad.HasValue ? " from .calibration.json" : " from cal stats"));
+                int? localRtNeighbors = config.Scoring.LocalRtToleranceNeighbors;
+                context.LocalRtTolerance = localRtNeighbors.HasValue
+                    ? LocalRtTolerance.Create(rtCalibration, localRtNeighbors.Value,
+                        rtToleranceGlobal, config.RtCalibration.MaxRtTolerance)
+                    : null;
+                // At default log level: the experiment changes what is searched.
+                if (context.LocalRtTolerance != null && logSearchSettings)
+                {
+                    _log.LogInfo(settingsIndent + string.Format(
+                        OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Local_RT_tolerance,
+                        localRtNeighbors.Value, context.LocalRtTolerance.MaxHalfWidth,
+                        context.LocalRtTolerance.FractionWidened));
+                }
+                if (logSettings)
+                {
+                    _log.LogInfo(settingsIndent + string.Format(
+                        OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Coelution_search_RT_tolerance___0__min__3_MAD_1_4826__MAD__1___2__,
+                        rtToleranceGlobal, mad,
+                        context.OriginalRtMad.HasValue
+                            ? string.Format(OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_from_the__0__file, CalibrationIO.EXT)
+                            : OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_from_the_calibration_statistics));
+                }
             }
             else
             {
                 rtToleranceGlobal = config.RtCalibration.FallbackRtTolerance;
                 rtSigmaGlobal = rtToleranceGlobal;
+                context.LocalRtTolerance = null;
             }
 
             // Apply MS2 calibration: calibrated fragment tolerance + m/z offset.
@@ -201,113 +336,60 @@ namespace pwiz.Osprey.Scoring
                     Tolerance = calTol,
                     Unit = calUnit
                 };
-                string unitStr = calUnit == ToleranceUnit.Ppm ? "ppm" : "Th";
-                if (OspreyOutput.Verbose) _logInfo(string.Format(
-                    "Coelution search using calibrated fragment tolerance: {0:F4} {1}",
-                    calTol, unitStr));
+                // At default log level: the search tolerance replaces the configured one, so a
+                // log that shows only the configured value misreports what was searched.
+                if (logSearchSettings)
+                {
+                    _log.LogInfo(settingsIndent + string.Format(
+                        OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Coelution_search_using_calibrated_fragment_tolerance___0___1_,
+                        calTol, calUnit.GetLocalizedString()));
+                }
 
-                // Use calibrated tolerance for all downstream scoring.
-                // (Spectra were already calibrated above into the local
-                // calibratedSpectra list before spectraByWindowKey was
-                // built, so no rebuild is needed here.)
+                // Use calibrated tolerance for all downstream scoring. (The
+                // provider already applied the per-spectrum m/z calibration, so
+                // only this fragment-tolerance value is set here.)
                 config.FragmentTolerance = searchFragTol;
 
-                if (OspreyOutput.Verbose) _logInfo(string.Format(
-                    "Applying MS2 calibration: mean error = {0:F4} {1} -> correcting by {2:+F4;-F4;0} {1}",
-                    ms2Calibration.Mean, ms2Calibration.Unit, -ms2Calibration.Mean));
-            }
-
-            // Per-entry search XIC diagnostic: log the intent once at start.
-            // The per-entry dump check happens inline in ScoreCandidate via
-            // the injected IScoringDiagnostics.ShouldDumpSearchXicFor(entry.Id).
-            var diagSearchIds = _diagnostics?.DiagSearchEntryIds;
-            if (diagSearchIds != null)
-            {
-                _logInfo(string.Format(
-                    "[BISECT] OSPREY_DIAG_SEARCH_ENTRY_IDS: will dump {0} entries",
-                    diagSearchIds.Count));
-            }
-
-            // Per-window timings collected thread-safely for post-summary.
-            var windowTimings = new ConcurrentBag<WindowTiming>();
-
-            // Short-circuit gate for profiling / fast iteration. Caps the
-            // number of windows actually scored. Set OSPREY_MAX_SCORING_
-            // WINDOWS=2 to capture a few representative windows under
-            // dotTrace without paying the full ~15 min Astral wall-clock.
-            var windowsToScore = isolationWindows;
-            int maxWindows = OspreyEnvironment.MaxScoringWindows;
-            if (maxWindows > 0 && maxWindows < isolationWindows.Count)
-            {
-                windowsToScore = isolationWindows.Take(maxWindows).ToList();
-                _logInfo(string.Format(
-                    "[BENCH] OSPREY_MAX_SCORING_WINDOWS={0} - capping {1} windows to first {0}",
-                    maxWindows, isolationWindows.Count));
-            }
-
-            // Process each isolation window (parallelizable). Per-window
-            // results land in windowResults[wIdx] so the final flatten is
-            // deterministic in window order regardless of completion order.
-            // A naive AddRange-under-lock pattern interleaves rows in
-            // completion order, which leaves the row set identical but
-            // the row sequence (and hence the parquet bytes) different
-            // across same-input runs — breaking byte-level reproducibility
-            // gates like the Test-Snapshot.ps1 regression harness.
-            var windowResults = new List<FdrEntry>[windowsToScore.Count];
-            object lockObj = new object();
-
-            // Construct the per-window coelution scorer once. It captures the
-            // log sink + the scoring-diagnostics sink (null when -d is off; the
-            // scorer invokes it null-conditionally, so this is a no-op then).
-            var coelutionScorer = new CoelutionScorer(_diagnostics);
-
-            using (var progress = new ProgressReporter(
-                string.Format("{0} isolation windows", passLabel ?? "Scoring"),
-                windowsToScore.Count, passLabel == null ? string.Empty : "  ", 2.0))
-            {
-                Parallel.For(0, windowsToScore.Count, new ParallelOptions
+                if (logSettings && ms2Calibration.HasOffsetCurve)
                 {
-                    MaxDegreeOfParallelism = config.NThreads
-                },
-                wIdx =>
+                    _log.LogInfo(settingsIndent + string.Format(
+                        OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Applying_MS2_calibration__m_z_dependent_offset__0__to__1___2__,
+                        ms2Calibration.OffsetCurve.Min(), ms2Calibration.OffsetCurve.Max(), MzCalibration.GetUnitText(ms2Calibration.Unit)));
+                }
+                else if (logSettings)
                 {
-                    var window = windowsToScore[wIdx];
-                    var swWindow = Stopwatch.StartNew();
-                    var windowEntries = coelutionScorer.ScoreWindow(
-                        window, fullLibrary, spectraByWindowKey, ms1Spectra,
-                        rtCalibration, ms1Calibration, rtToleranceGlobal, rtSigmaGlobal,
-                        scorer, context);
-                    swWindow.Stop();
-
-                    windowTimings.Add(new WindowTiming
-                    {
-                        CenterMz = window.Center,
-                        Seconds = swWindow.Elapsed.TotalSeconds,
-                        CandidateCount = windowEntries.Count
-                    });
-
-                    windowResults[wIdx] = windowEntries;
-
-                    lock (lockObj)
-                    {
-                        windowsProcessed++;
-                        progress.Report(windowsProcessed);
-                    }
-                });
+                    _log.LogInfo(settingsIndent + string.Format(
+                        OspreyScoringResources.ScoringPipeline_RunCoelutionScoring_Applying_MS2_calibration__mean_error____0___1_____correcting_by__2___1_,
+                        ms2Calibration.Mean, MzCalibration.GetUnitText(ms2Calibration.Unit), -ms2Calibration.Mean));
+                }
             }
 
-            // Flatten in deterministic window-index order.
-            for (int wIdx = 0; wIdx < windowResults.Length; wIdx++)
+            context.CorrelationConfig = CorrelationConfigFor(config, config.Scoring.CorrFragmentTolerancePpm);
+        }
+
+        /// <summary>
+        /// The configuration the correlation-shape features score with (see
+        /// <see cref="ScoringContext.CorrelationConfig"/>): a copy of the search
+        /// <paramref name="config"/> at max(search tolerance, <paramref name="corrTolerancePpm"/>) ppm.
+        /// Null when <paramref name="corrTolerancePpm"/> is null, the search tolerance is not in ppm,
+        /// or the setting is no wider than the search tolerance - the wider XICs would then be the
+        /// search XICs, so nothing is re-extracted.
+        /// </summary>
+        public static OspreyConfig CorrelationConfigFor(OspreyConfig config, double? corrTolerancePpm)
+        {
+            var searchTolerance = config.FragmentTolerance;
+            if (!corrTolerancePpm.HasValue || searchTolerance == null ||
+                searchTolerance.Unit != ToleranceUnit.Ppm || corrTolerancePpm.Value <= searchTolerance.Tolerance)
             {
-                if (windowResults[wIdx] != null)
-                    allEntries.AddRange(windowResults[wIdx]);
+                return null;
             }
-
-
-            // Summarize per-window timings.
-            LogWindowTimingSummary(windowTimings);
-
-            return allEntries;
+            var corrConfig = config.ShallowClone();
+            corrConfig.FragmentTolerance = new FragmentToleranceConfig
+            {
+                Tolerance = corrTolerancePpm.Value,
+                Unit = ToleranceUnit.Ppm
+            };
+            return corrConfig;
         }
 
 
@@ -323,7 +405,7 @@ namespace pwiz.Osprey.Scoring
         public List<FdrEntry> DeduplicateDoubleCounting(
             List<FdrEntry> entries,
             List<LibraryEntry> library,
-            IList<Spectrum> spectra,
+            IReadOnlyList<double> ms2Rts,
             MzCalibrationResult ms2Cal,
             List<IsolationWindow> isolationWindows,
             OspreyConfig config)
@@ -332,55 +414,8 @@ namespace pwiz.Osprey.Scoring
             if (originalCount == 0 || isolationWindows == null || isolationWindows.Count == 0)
                 return entries;
 
-            // Effective fragment tolerance: 3-sigma from MS2 calibration when
-            // calibrated, falling back to the configured value. Floors at
-            // 0.05 Da / 1 ppm so a tightly fit calibration cannot collapse
-            // the matcher to a sub-isotope window.
-            double fragTolValue;
-            ToleranceUnit fragTolUnit;
-            if (ms2Cal != null && ms2Cal.Calibrated)
-            {
-                double tol3sd = 3.0 * ms2Cal.SD;
-                fragTolUnit = string.Equals(ms2Cal.Unit, "Th", StringComparison.OrdinalIgnoreCase)
-                    ? ToleranceUnit.Mz : ToleranceUnit.Ppm;
-                double minTol = fragTolUnit == ToleranceUnit.Mz ? 0.05 : 1.0;
-                fragTolValue = Math.Max(tol3sd, minTol);
-            }
-            else
-            {
-                fragTolValue = config.FragmentTolerance.Tolerance;
-                fragTolUnit  = config.FragmentTolerance.Unit;
-            }
-
-            // RT neighborhood = 5 x median spectrum spacing.
-            double rtNeighborhood;
-            {
-                var sortedRts = new List<double>(spectra.Count);
-                foreach (var s in spectra) sortedRts.Add(s.RetentionTime);
-                sortedRts.Sort();
-                // Dedup adjacent identicals
-                int writeIdx = 0;
-                for (int i = 0; i < sortedRts.Count; i++)
-                {
-                    if (i == 0 || sortedRts[i] != sortedRts[i - 1])
-                    {
-                        sortedRts[writeIdx++] = sortedRts[i];
-                    }
-                }
-                if (writeIdx < sortedRts.Count) sortedRts.RemoveRange(writeIdx, sortedRts.Count - writeIdx);
-                if (sortedRts.Count < 2)
-                {
-                    rtNeighborhood = 0.25; // 5 * 0.05 fallback
-                }
-                else
-                {
-                    var intervals = new List<double>(sortedRts.Count - 1);
-                    for (int i = 1; i < sortedRts.Count; i++)
-                        intervals.Add(sortedRts[i] - sortedRts[i - 1]);
-                    intervals.Sort();
-                    rtNeighborhood = 5.0 * intervals[intervals.Count / 2];
-                }
-            }
+            DoubleCountingTolerance(ms2Cal, config, out double fragTolValue, out ToleranceUnit fragTolUnit);
+            double rtNeighborhood = DoubleCountingRtNeighborhood(ms2Rts);
 
             // Library lookup by EntryId (Id may not be array-index aligned).
             var libIdMap = new Dictionary<uint, int>(library.Count);
@@ -447,15 +482,8 @@ namespace pwiz.Osprey.Scoring
                 // Stable sort: apex_rt then base_id then entry_id (matches
                 // Rust's deterministic tiebreaker for the dedup pass).
                 Array.Sort(rtSorted, (a, b) => // Array.Sort OK: comparator's terminal key is the unique EntryId, so no ties
-                {
-                    int c = entries[a].ApexRt.CompareTo(entries[b].ApexRt);
-                    if (c != 0) return c;
-                    uint baseA = entries[a].EntryId & 0x7FFFFFFFu;
-                    uint baseB = entries[b].EntryId & 0x7FFFFFFFu;
-                    c = baseA.CompareTo(baseB);
-                    if (c != 0) return c;
-                    return entries[a].EntryId.CompareTo(entries[b].EntryId);
-                });
+                    CompareDoubleCountingOrder(entries[a].ApexRt, entries[a].EntryId,
+                        entries[b].ApexRt, entries[b].EntryId));
 
                 for (int iPos = 0; iPos < rtSorted.Length; iPos++)
                 {
@@ -475,14 +503,9 @@ namespace pwiz.Osprey.Scoring
                         if (!libIdMap.TryGetValue(entries[idxA].EntryId, out libIdxA)) continue;
                         if (!libIdMap.TryGetValue(entries[idxB].EntryId, out libIdxB)) continue;
 
-                        var fragsA = library[libIdxA].Fragments;
-                        var fragsB = library[libIdxB].Fragments;
-                        int overlap = FragmentOverlap.CountTopNFragmentOverlap(fragsA, fragsB, 6,
-                            fragTolValue, fragTolUnit);
-                        int minA = Math.Min(fragsA.Count, 6);
-                        int minB = Math.Min(fragsB.Count, 6);
-                        int threshold = (int)Math.Ceiling(Math.Min(minA, minB) * 0.5);
-                        if (overlap < threshold) continue;
+                        if (!SharesDoubleCountingFragments(library[libIdxA].Fragments,
+                                library[libIdxB].Fragments, fragTolValue, fragTolUnit))
+                            continue;
 
                         if (entries[idxA].CoelutionSum >= entries[idxB].CoelutionSum)
                         {
@@ -508,9 +531,8 @@ namespace pwiz.Osprey.Scoring
             int removedDecoys = removedCount - removedTargets;
             if (removedCount > 0)
             {
-                _logInfo(string.Format(
-                    "Double-counting deduplication: removed {0} entries " +
-                    "({1} targets, {2} decoys; {3} remaining)",
+                _log.LogInfo(string.Format(
+                    OspreyScoringResources.ScoringPipeline_DeduplicateDoubleCounting_Removed__0__precursor_candidate_peaks___1__targets___2__decoys__already_claimed_by_a_,
                     removedCount, removedTargets, removedDecoys,
                     originalCount - removedCount));
             }
@@ -521,6 +543,90 @@ namespace pwiz.Osprey.Scoring
             return kept;
         }
 
+
+        /// <summary>
+        /// The fragment tolerance the double-counting dedup matches library fragments with:
+        /// the search's calibrated tolerance (<see cref="MzCalibration.CalibratedTolerance"/>,
+        /// 3-sigma floored at 0.05 Th / 1 ppm when calibrated) and the configured tolerance
+        /// otherwise, including for a null calibration.
+        ///
+        /// <para>This used to be its own copy of that rule, differing only in matching the
+        /// unit "Th" case-insensitively. Calibration only ever records "ppm" or "Th"
+        /// (<c>MzCalibration</c> writes exactly those, and <c>.calibration.json</c> carries
+        /// what it wrote), and for those two the rules are the same arithmetic, so delegating
+        /// leaves the dedup's tolerance, and its output, unchanged.</para>
+        /// </summary>
+        public static void DoubleCountingTolerance(MzCalibrationResult ms2Cal, OspreyConfig config,
+            out double value, out ToleranceUnit unit)
+        {
+            MzCalibration.CalibratedTolerance(ms2Cal ?? MzCalibrationResult.Uncalibrated(),
+                config.FragmentTolerance.Tolerance, config.FragmentTolerance.Unit, out value, out unit);
+        }
+
+        /// <summary>
+        /// The apex-RT neighborhood within which the double-counting dedup compares two
+        /// entries: 5 x the median spacing between distinct MS2 retention times, or 0.25 min
+        /// when there are fewer than two.
+        /// </summary>
+        private static double DoubleCountingRtNeighborhood(IReadOnlyList<double> ms2Rts)
+        {
+            var sortedRts = new List<double>(ms2Rts.Count);
+            foreach (var rt in ms2Rts) sortedRts.Add(rt);
+            sortedRts.Sort(); // Array.Sort OK: single primitive (double) list, sorted only to dedup and take the median spacing; tie order is irrelevant
+            // Dedup adjacent identicals
+            int writeIdx = 0;
+            for (int i = 0; i < sortedRts.Count; i++)
+            {
+                if (i == 0 || sortedRts[i] != sortedRts[i - 1])
+                {
+                    sortedRts[writeIdx++] = sortedRts[i];
+                }
+            }
+            if (writeIdx < sortedRts.Count)
+                sortedRts.RemoveRange(writeIdx, sortedRts.Count - writeIdx);
+            if (sortedRts.Count < 2)
+                return 0.25; // 5 * 0.05 fallback
+            var intervals = new List<double>(sortedRts.Count - 1);
+            for (int i = 1; i < sortedRts.Count; i++)
+                intervals.Add(sortedRts[i] - sortedRts[i - 1]);
+            intervals.Sort(); // Array.Sort OK: single primitive (double) list, sorted only to take the median interval; tie order is irrelevant
+            return 5.0 * intervals[intervals.Count / 2];
+        }
+
+        /// <summary>
+        /// The double-counting dedup's order: apex RT, then base_id, then entry_id. The dedup
+        /// tests each pair with the entry that comes first in it as the first argument of
+        /// <see cref="SharesDoubleCountingFragments"/>, which is not symmetric.
+        /// </summary>
+        private static int CompareDoubleCountingOrder(double apexRtA, uint entryIdA, double apexRtB, uint entryIdB)
+        {
+            int c = apexRtA.CompareTo(apexRtB);
+            if (c != 0)
+                return c;
+            uint baseA = entryIdA & 0x7FFFFFFFu;
+            uint baseB = entryIdB & 0x7FFFFFFFu;
+            c = baseA.CompareTo(baseB);
+            if (c != 0)
+                return c;
+            return entryIdA.CompareTo(entryIdB);
+        }
+
+        /// <summary>
+        /// The double-counting collision test on two library spectra: at least half (rounded
+        /// up) of the FIRST list's top 6 fragments match the second's top 6 within the given
+        /// tolerance - a count of the first list's peaks, so the test is not symmetric - where
+        /// half is of the smaller top-6 list, rounded up.
+        /// </summary>
+        private static bool SharesDoubleCountingFragments(IReadOnlyList<LibraryFragment> fragsA,
+            IReadOnlyList<LibraryFragment> fragsB, double tolerance, ToleranceUnit unit)
+        {
+            int overlap = FragmentOverlap.CountTopNFragmentOverlap(fragsA, fragsB, 6,
+                tolerance, unit);
+            int minA = Math.Min(fragsA.Count, 6);
+            int minB = Math.Min(fragsB.Count, 6);
+            int threshold = (int)Math.Ceiling(Math.Min(minA, minB) * 0.5);
+            return overlap >= threshold;
+        }
 
         public List<FdrEntry> DeduplicatePairs(List<FdrEntry> entries)
         {
@@ -573,18 +679,63 @@ namespace pwiz.Osprey.Scoring
             // un-sorted order), so an unsorted dedup output cascades into
             // SVM working-set divergence and ~190-precursor / ~270-peptide
             // first-pass FDR drift on Stellar Single.
-            deduped.Sort((a, b) => a.EntryId.CompareTo(b.EntryId));
+            // Array.Sort OK: entries are deduplicated by pair so each EntryId is unique;
+            // the comparator never returns 0 and the unstable-sort tie path is unreachable.
+            deduped.Sort((a, b) => a.EntryId.CompareTo(b.EntryId)); // Array.Sort OK: (see above) EntryId is unique per deduped entry, so the comparator never ties
 
             int removed = entries.Count - deduped.Count;
             if (removed > 0)
             {
-                _logInfo(string.Format("Deduplicated: {0} -> {1} entries ({2} removed)",
+                _log.LogInfo(string.Format(OspreyScoringResources.ScoringPipeline_DeduplicatePairs_Deduplicated_precursor_candidates___0______1____2__removed_,
                     entries.Count, deduped.Count, removed));
             }
 
             return deduped;
         }
 
+
+        /// <summary>
+        /// Window indices ordered by candidate count, largest first, ties by index. The count is
+        /// the one <see cref="CoelutionScorer.ScoreWindow"/> scores: entries with fragments whose
+        /// precursor m/z the window contains. A stable sort keeps the order the same run to run.
+        /// <paramref name="windowWeights"/> receives each window's count plus one, the progress
+        /// weight, so a window with no candidates still counts and the total is never 0.
+        /// </summary>
+        private static int[] LargestWindowsFirst(List<IsolationWindow> windows, List<LibraryEntry> library,
+            out int[] windowWeights)
+        {
+            var precursorMzs = new List<double>(library.Count);
+            foreach (var entry in library)
+            {
+                if (entry.Fragments != null && entry.Fragments.Count > 0)
+                    precursorMzs.Add(entry.PrecursorMz);
+            }
+            precursorMzs.Sort(); // Array.Sort OK: primitive values counted by range, ties are indistinguishable
+
+            var counts = new int[windows.Count];
+            for (int i = 0; i < windows.Count; i++)
+                counts[i] = FirstAtOrAbove(precursorMzs, windows[i].UpperBound) - FirstAtOrAbove(precursorMzs, windows[i].LowerBound);
+            windowWeights = counts.Select(count => count + 1).ToArray();
+            return Enumerable.Range(0, windows.Count).OrderByDescending(i => counts[i]).ToArray();
+        }
+
+        /// <summary>
+        /// Index of the first value in ascending <paramref name="sorted"/> that is at least
+        /// <paramref name="value"/>, or its count when none is.
+        /// </summary>
+        private static int FirstAtOrAbove(List<double> sorted, double value)
+        {
+            int lo = 0, hi = sorted.Count;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (sorted[mid] < value)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            return lo;
+        }
 
         /// <summary>
         /// Per-window timing record for diagnostic summarization.
@@ -598,9 +749,11 @@ namespace pwiz.Osprey.Scoring
 
 
         /// <summary>
-        /// Log min/median/max per-window scoring times and the slowest window's candidate count.
+        /// Log min/median/max per-window scoring times and the slowest window's candidate count,
+        /// then how busy the threads were: the summed window time over the wall time the
+        /// threads had. What is missing from 100% is the tail where too few windows remain.
         /// </summary>
-        private void LogWindowTimingSummary(ConcurrentBag<WindowTiming> timings)
+        private void LogWindowTimingSummary(ConcurrentBag<WindowTiming> timings, double wallSeconds, int threads)
         {
             if (timings == null || timings.Count == 0)
                 return;
@@ -611,9 +764,15 @@ namespace pwiz.Osprey.Scoring
             double maxS = sorted[n - 1].Seconds;
             double medS = sorted[n / 2].Seconds;
             var slowest = sorted[n - 1];
-            _logInfo(string.Format(
-                "[TIMING] Per-window: min={0:F2}s, median={1:F2}s, max={2:F2}s (slowest m/z={3:F1} had {4} candidates)",
-                minS, medS, maxS, slowest.CenterMz, slowest.CandidateCount));
+            _log.LogInfo(LogTag.TIMING, @"Per-window: min={0:F2}s, median={1:F2}s, max={2:F2}s (slowest m/z={3:F1} had {4} candidates)",
+                minS, medS, maxS, slowest.CenterMz, slowest.CandidateCount);
+            double busySeconds = sorted.Sum(t => t.Seconds);
+            int lanes = Math.Max(1, Math.Min(threads, n));
+            if (wallSeconds > 0)
+            {
+                _log.LogInfo(LogTag.TIMING, @"Window threads busy: {0:F0}s of {1:F1}s x {2} ({3:P0})",
+                    busySeconds, wallSeconds, lanes, busySeconds / (wallSeconds * lanes));
+            }
         }
     }
 }

@@ -23,6 +23,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace pwiz.Osprey.Core
 {
@@ -41,9 +42,16 @@ namespace pwiz.Osprey.Core
 
         /// <summary>
         /// Number of decoys successfully paired with a target. Equals
-        /// <see cref="NPairedViaManifest"/> + <see cref="NPairedViaComposition"/>.
+        /// <see cref="NPairedViaTable"/> + <see cref="NPairedViaManifest"/> +
+        /// <see cref="NPairedViaComposition"/>.
         /// </summary>
         public int NPaired { get; set; }
+
+        /// <summary>
+        /// Of <see cref="NPaired"/>, how many a blib's own <c>DecoyPairs</c> table resolved;
+        /// the only mechanism a blib pairs by.
+        /// </summary>
+        public int NPairedViaTable { get; set; }
 
         /// <summary>
         /// Of <see cref="NPaired"/>, how many were resolved by the
@@ -103,6 +111,44 @@ namespace pwiz.Osprey.Core
     public static class LibraryDecoyPairing
     {
         /// <summary>
+        /// Find two decoys that share an entry_id, the pairing invariant every later stage
+        /// assumes: a decoy's id is its target's base id plus the decoy bit, so two decoys on one
+        /// id means one of them was paired to something that was not a target. Per-file
+        /// deduplication then keeps whichever scores better, one entry_id carries two peptides,
+        /// and first-pass FDR aborts hours later on the experiment-scope check. Returns EVERY
+        /// shared id, each as the library indices that share it in library order, so a report
+        /// can show the whole class of defect rather than one row at a time; empty when every
+        /// decoy id is unique.
+        /// </summary>
+        public static List<List<int>> FindSharedDecoyIds(IReadOnlyList<LibraryEntry> library)
+        {
+            // First index per id, and a list only once an id repeats: a library is millions of
+            // decoys and almost never has a collision, so a list per decoy would be hundreds of
+            // MB of garbage on every load.
+            var firstById = new Dictionary<uint, int>(library.Count / 2);
+            var groupById = new Dictionary<uint, List<int>>();
+            for (int i = 0; i < library.Count; i++)
+            {
+                var entry = library[i];
+                if (entry == null || !entry.IsDecoy)
+                    continue;
+                if (!firstById.TryGetValue(entry.Id, out int first))
+                {
+                    firstById.Add(entry.Id, i);
+                    continue;
+                }
+                if (!groupById.TryGetValue(entry.Id, out var group))
+                {
+                    group = new List<int> { first };
+                    groupById.Add(entry.Id, group);
+                }
+                group.Add(i);
+            }
+            // Ordered by first member, as the Rust implementation reports them.
+            return groupById.Values.OrderBy(group => group[0]).ToList();
+        }
+
+        /// <summary>
         /// Pair each un-paired decoy with a target sharing the same
         /// stripped protein accession, charge, and sorted-AA composition.
         /// Updates <paramref name="state"/> in place with new pairings;
@@ -158,7 +204,9 @@ namespace pwiz.Osprey.Core
                 if (list.Count > 1)
                 {
                     var lib = library;
-                    list.Sort((a, b) =>
+                    // Array.Sort OK: the secondary key is the unique library entry Id, so the
+                    // comparator never returns 0 and the unstable-sort tie path is unreachable.
+                    list.Sort((a, b) => // Array.Sort OK: (see above) secondary key is unique library entry Id, comparator never ties
                     {
                         int c = string.CompareOrdinal(lib[a].Sequence, lib[b].Sequence);
                         if (c != 0) return c;
@@ -175,7 +223,9 @@ namespace pwiz.Osprey.Core
                     !state.PairedDecoys.Contains(i))
                     decoyOrder.Add(i);
             }
-            decoyOrder.Sort((a, b) =>
+            // Array.Sort OK: the secondary key is the unique library entry Id, so the
+            // comparator never returns 0 and the unstable-sort tie path is unreachable.
+            decoyOrder.Sort((a, b) => // Array.Sort OK: (see above) secondary key is unique library entry Id, comparator never ties
             {
                 int c = string.CompareOrdinal(library[a].Sequence, library[b].Sequence);
                 if (c != 0) return c;
@@ -191,7 +241,7 @@ namespace pwiz.Osprey.Core
                 string aa = SortedAa(decoy.Sequence);
                 byte charge = decoy.Charge;
                 var accs = new List<string>(decoy.ProteinIds);
-                accs.Sort(StringComparer.Ordinal);
+                accs.Sort(StringComparer.Ordinal); // Array.Sort OK: only the sequence of distinct accession strings drives the first-match lookup below; equal accession strings are byte-identical so tie order is irrelevant
 
                 int matched = -1;
                 for (int a = 0; a < accs.Count && matched < 0; a++)

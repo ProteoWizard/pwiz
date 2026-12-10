@@ -18,7 +18,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -80,16 +79,16 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             ImportFastaControl = new ImportFastaControl(this, skylineWindow.SequenceTree, false);
             ImportFastaControl.IsDDASearch = true;
-            AddPageControl(ImportFastaControl, fastaPage, 2, 60);
+            WizardPages.AddPageControl(ImportFastaControl, fastaPage, 2, 60);
 
             NarrowWindowResults = new ImportResultsDIAControl(this);
-            AddPageControl(NarrowWindowResults, narrowWindowPage, 2, 60);
+            WizardPages.AddPageControl(NarrowWindowResults, narrowWindowPage, 2, 60);
 
             WideWindowResults = new ImportResultsDIAControl(this);
-            AddPageControl(WideWindowResults, wideWindowPage, 2, 60);
+            WizardPages.AddPageControl(WideWindowResults, wideWindowPage, 2, 60);
 
             SearchControl = new EncyclopeDiaSearchControl(this);
-            AddPageControl(SearchControl, runSearchPage, 2, 0);
+            WizardPages.AddPageControl(SearchControl, runSearchPage, 2, 0);
             SearchControl.SearchFinished += SearchControlSearchFinished;
 
             ceCombo.Items.AddRange(Enumerable.Range(EncyclopeDiaHelpers.FastaToKoinaInputCsvConfig.MinNCE,
@@ -160,13 +159,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public double? MinMz
         {
-            get => minMzCombo.Text.IsNullOrEmpty() ? null : (double?) Convert.ToDouble(minMzCombo.Text);
+            get => minMzCombo.Text.IsNullOrEmpty() ? null : Convert.ToDouble(minMzCombo.Text);
             set => minMzCombo.Text = value?.ToString(LocalizationHelper.CurrentCulture) ?? string.Empty;
         }
 
         public double? MaxMz
         {
-            get => maxMzCombo.Text.IsNullOrEmpty() ? null : (double?) Convert.ToDouble(maxMzCombo.Text);
+            get => maxMzCombo.Text.IsNullOrEmpty() ? null : Convert.ToDouble(maxMzCombo.Text);
             set => maxMzCombo.Text = value?.ToString(LocalizationHelper.CurrentCulture) ?? string.Empty;
         }
 
@@ -225,16 +224,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     EncyclopeDiaConfig,
                     SearchControl.EncyclopeDiaChromLibraryPath,
                     SearchControl.EncyclopeDiaQuantLibraryPath);
-        }
-
-        private static void AddPageControl<TControl>(TControl pageControl, TabPage tabPage, int border, int header)
-            where TControl : UserControl
-        {
-            pageControl.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            pageControl.Location = new Point(border, header);
-            pageControl.Width = tabPage.Width - border * 2;
-            pageControl.Height = tabPage.Height - header - border;
-            tabPage.Controls.Add(pageControl);
         }
 
         private readonly LibraryManager _libraryManager;
@@ -634,7 +623,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 status = status.NextSegment();
 
                 // hash Koina CSV input to generate blib filename (so if blib file already exists there's no need to go to Koina)
-                var hasher = new BlockHash(new MD5CryptoServiceProvider());
+                var hasher = new BlockHash(MD5.Create());
                 var hashBytes = hasher.HashFile(koinaCsvFilepath);
                 var hashString = string.Join("", hashBytes.Select(b => b.ToString(@"X")));
                 string modelSuffix = Properties.Settings.Default.KoinaIntensityModel + @"-" +
@@ -742,7 +731,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             if (!filesNotAlreadyDownloaded.Any())
                 return true;
 
-            Invoke(new Action(() =>
+            Invoke(() =>
             {
                 try
                 {
@@ -754,7 +743,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 {
                     MessageDlg.ShowWithException(Parent, x.Message, x);
                 }
-            }));
+            });
 
             return !SimpleFileDownloader.FilesNotAlreadyDownloaded(filesNotAlreadyDownloaded).Any();
         }

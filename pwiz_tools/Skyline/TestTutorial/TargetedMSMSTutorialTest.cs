@@ -49,6 +49,7 @@ using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
+using ZedGraph;
 
 
 namespace pwiz.SkylineTestTutorial
@@ -59,15 +60,13 @@ namespace pwiz.SkylineTestTutorial
     [TestClass]
     public class TargetedMsmsTutorialTest : AbstractFunctionalTestEx
     {
-        [TestMethod,
-         NoLeakTesting(TestExclusionReason.EXCESSIVE_TIME)] // Don't leak test this - it takes a long time to run even once
+        [TestMethod]
         public void TestTargetedMSMSTutorial()
         {
             DoTestTargetedMSMSTutorial(RefinementSettings.ConvertToSmallMoleculesMode.none);
         }
 
-        [TestMethod,
-         NoLeakTesting(TestExclusionReason.EXCESSIVE_TIME)] // Don't leak test this - it takes a long time to run even once
+        [TestMethod]
         // N.B. it's not clear to me that this test makes perfect sense right now, but implementing it
         // did uncover some issues with the new small molecule work so it is still worthwhile
         public void TestTargetedMSMSTutorialAsSmallMolecules()
@@ -75,8 +74,7 @@ namespace pwiz.SkylineTestTutorial
             DoTestTargetedMSMSTutorial(RefinementSettings.ConvertToSmallMoleculesMode.formulas);
         }
 
-        [TestMethod,
-         NoLeakTesting(TestExclusionReason.EXCESSIVE_TIME)] // Don't leak test this - it takes a long time to run even once 
+        [TestMethod]
         // N.B. it's not clear to me that this test makes perfect sense right now, but implementing it
         // did uncover some issues with the new small molecule work so it is still worthwhile
         public void TestTargetedMSMSTutorialAsSmallMoleculeMasses()
@@ -159,7 +157,7 @@ namespace pwiz.SkylineTestTutorial
 
             // p. 3 Select first peptide
             RunUI(() => SkylineWindow.SelectedPath = document.GetPathTo((int) SrmDocument.Level.Molecules, 0));
-            RunUI(() => SkylineWindow.Size = new Size(820, 554));
+            RunUI(() => SkylineWindow.Size = ScaledSize(SkylineWindow, 820, 554));
             RestoreViewOnScreen(3);
             PauseForScreenShot("Main window");
 
@@ -263,7 +261,7 @@ namespace pwiz.SkylineTestTutorial
             {
                 var messageDlg = ShowDialog<MessageDlg>(
                     () => exportMethodDlg.OkDialog(GetTestPath(@"Low Res\TargetedMSMS_BSA_Protea.meth")));
-                RunUI(() => messageDlg.Height = 210);
+                RunUI(() => messageDlg.Height = ScaledHeight(messageDlg, 210));
                 PauseForScreenShot<MessageDlg>("Error message (expected)");
 
                 OkDialog(messageDlg, messageDlg.OkDialog);
@@ -313,8 +311,8 @@ namespace pwiz.SkylineTestTutorial
                     var precursorMzCol = previewReportDlg.DataGridView.Columns[precursorIndex];
                     Assert.IsNotNull(precursorMzCol);
                     previewReportDlg.DataGridView.Sort(precursorMzCol, ListSortDirection.Ascending);
-                    previewReportDlg.Size = new Size(460, 330);
-                    previewReportDlg.Left = SkylineWindow.Right + 20;
+                    previewReportDlg.Size = ScaledSize(previewReportDlg, 460, 330);
+                    previewReportDlg.Left = SkylineWindow.Right + Scaled(20);
                 });
                 PauseForScreenShot<DocumentGridForm>("Preview New Report window");
 
@@ -469,7 +467,7 @@ namespace pwiz.SkylineTestTutorial
             // Add FASTA also skipped because filter for document peptides was chosen.
 
             WaitForClosedForm(importPeptideSearchDlg);
-            RunUI(() => allChromGraph.Left = SkylineWindow.Right + 20);
+            RunUI(() => allChromGraph.Left = SkylineWindow.Right + Scaled(20));
 
             if (!PauseForAllChromatogramsGraphScreenShot("Loading chromatograms window", 32, "00:00:01", 50f, 2.14e7f,
                 new Dictionary<string, int>
@@ -484,7 +482,8 @@ namespace pwiz.SkylineTestTutorial
             const int expectedMoleculeCount = 9;
             const int expectedTransitionGroupCount = 10; // Expect this many with results
             var expected20TransitionCount = AsSmallMoleculeMasses  ? 87 : 88; // Expect this many with results (note no library match possible for "as masses" version)
-            var expected80TransitionCount = AsSmallMoleculeMasses ? 88 : 87;
+            // Stray DRVYIHPF IDs no longer widen its extraction, and its precursor ion no longer coelutes in the narrower range
+            var expected80TransitionCount = AsSmallMoleculeMasses ? 88 : 86;
 
             // TODO: figure out why these assertions fail when taking screenshots. During screenshots, the expected / actual values:
             //      expected20TransitionCount = 88. Actual = 87
@@ -513,8 +512,8 @@ namespace pwiz.SkylineTestTutorial
             WaitForGraphs();
             RunUI(() =>
             {
-                SkylineWindow.Width = 1050;
-                SkylineWindow.Height += 15; // Account for Targets and Files tabs
+                SkylineWindow.Width = ScaledWidth(SkylineWindow, 1050);
+                SkylineWindow.Height += Scaled(15); // Account for Targets and Files tabs
             });
             RestoreViewOnScreen(20);
             PauseForScreenShot("Main window with data imported");
@@ -522,7 +521,7 @@ namespace pwiz.SkylineTestTutorial
             {
                 TestPropertySheet();
             }
-            RunUI(() => SkylineWindow.Height -= 15);    // Subsequent screenshots are graphs only
+            RunUI(() => SkylineWindow.Height -= Scaled(15));    // Subsequent screenshots are graphs only
 
             ValidatePeakRanks(1, 176, true);
             WaitForGraphs();
@@ -666,7 +665,7 @@ namespace pwiz.SkylineTestTutorial
 
             RunUI(() =>
             {
-                SkylineWindow.Size = new Size(970, 740);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 970, 740);
                 Settings.Default.ChromatogramFontSize = 14;
                 SkylineWindow.ShowGraphPeakArea(false);
             });
@@ -908,10 +907,10 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 // Resize and center window on screen
-                SkylineWindow.Size = windowSize;
+                SkylineWindow.Size = ScaledSize(SkylineWindow, windowSize.Width, windowSize.Height);
                 var screenRect = Screen.FromControl(SkylineWindow).WorkingArea;
-                SkylineWindow.Location = new Point(screenRect.X + screenRect.Width/2 - windowSize.Width/2,
-                    screenRect.Y + screenRect.Height/2 - windowSize.Height/2);
+                SkylineWindow.Location = new Point(screenRect.X + screenRect.Width/2 - SkylineWindow.Width/2,
+                    screenRect.Y + screenRect.Height/2 - SkylineWindow.Height/2);
             });
             RestoreViewOnScreen(31);
             RunUI(() =>
@@ -1006,7 +1005,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.ShowSplitChromatogramGraph(false);
                 SkylineWindow.ArrangeGraphsTabbed();
                 SkylineWindow.ActivateReplicate("6-BSA-500fmol");
-                SkylineWindow.Size = new Size(855, 545);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 855, 545);
                 SkylineWindow.ShowGraphPeakArea(false);
             });
             PauseForChromGraphScreenShot("Chromatogram graph metafile for 500 fmol", "6-BSA-500fmol");
@@ -1030,7 +1029,7 @@ namespace pwiz.SkylineTestTutorial
             {
                 SkylineWindow.ActivateReplicate("6-BSA-500fmol");
                 SkylineWindow.ShowGraphPeakArea(false);
-                SkylineWindow.Size = windowSize;
+                SkylineWindow.Size = ScaledSize(SkylineWindow, windowSize.Width, windowSize.Height);
                 SkylineWindow.FocusDocument();
             });
             PauseForScreenShot("Main window");
@@ -1150,6 +1149,7 @@ namespace pwiz.SkylineTestTutorial
             var expectedPropertiesDict = isSmallMolecules
                     ? new Dictionary<string, object>
                     {
+                        { "IdFileName", "klc_20100329v_Protea_Peptide_Curve_80fmol_uL_tech1.perc.xml" },
                         { "FileName", "klc_20100329v_Protea_Peptide_Curve_80fmol_uL_tech1.ms2" },
                         { "LibraryName", "BSA_Protea_label_free_meth3.converted_to_small_molecules" },
                         { "PrecursorMz", 523.7745.ToString( CultureInfo.CurrentCulture) },
@@ -1200,13 +1200,7 @@ namespace pwiz.SkylineTestTutorial
 
             var propertyGrid = graphExtension.PropertiesSheet;
             Assert.IsNotNull(propertyGrid);
-            SpectrumProperties currentProperties = null;
-            RunUI(() => currentProperties = propertyGrid.SelectedObject as SpectrumProperties);
-            Assert.IsNotNull(currentProperties);
-
-            // To write new json string for the expected property values into the output stream uncomment the next line
-            //Trace.Write(currentProperties.Serialize());
-            Assert.IsTrue(expectedProperties.IsSameAs(currentProperties));
+            WaitForPropertySheet(() => propertyGrid.SelectedObject, expectedProperties);
 
             // Checks the number of properties displayed is the expected number
             // Checks that the property sheet updates upon switching peptides
@@ -1264,6 +1258,7 @@ namespace pwiz.SkylineTestTutorial
 
             var expectedPropertiesDict = new Dictionary<string, object>
             {
+                { "IdFileName", "klc_20100329v_Protea_Peptide_Curve_20fmol_uL_tech1.perc.xml" },
                 { "FileName", "klc_20100329v_Protea_Peptide_Curve_20fmol_uL_tech1.ms2" },
                 { "PrecursorMz", 582.319 },
                 { "Charge", 2 },
@@ -1284,7 +1279,6 @@ namespace pwiz.SkylineTestTutorial
             else
             {
                 expectedPropertiesDict.Add("LibraryName", "BSA_Protea_label_free_meth3");
-                expectedPropertiesDict.Add("IdFileName", "klc_20100329v_Protea_Peptide_Curve_20fmol_uL_tech1.perc.xml");
                 expectedPropertiesDict.Add("SpecIdInFile", 7901);
             }
 
@@ -1302,16 +1296,7 @@ namespace pwiz.SkylineTestTutorial
             }); 
             WaitForConditionUI(() => msGraph.PropertiesVisible);
             WaitForGraphs();
-            SpectrumProperties currentProperties = null;
-            RunUI(() =>
-            {
-                currentProperties = msGraph.PropertiesSheet.SelectedObject as SpectrumProperties;
-            });
-                
-            Assert.IsNotNull(currentProperties);
-            // To write new json string for the expected property values into the output stream uncomment the next line
-            //Trace.Write(currentProperties.Serialize());
-            Assert.IsTrue(expectedProperties.IsSameAs(currentProperties));
+            var currentProperties = WaitForPropertySheet(() => msGraph.PropertiesSheet.SelectedObject, expectedProperties);
             Assert.IsTrue(propertiesButton.Checked);
             // make sure properties are updated when spectrum combo selection changes
             RunUI(() =>
@@ -1383,7 +1368,9 @@ namespace pwiz.SkylineTestTutorial
         {
             // Initializing localized expected values
             var asSmallMolecules = AsSmallMoleculesTestMode != RefinementSettings.ConvertToSmallMoleculesMode.none;
-            var mzObserved = (951.6229f).ToString(Formats.Mz, CultureInfo.CurrentCulture);
+            const float mzPeak = 951.6229f;
+            const float intensityPeak = 3814516;
+            var mzObserved = mzPeak.ToString(Formats.Mz, CultureInfo.CurrentCulture);
             var mzMatched = (951.4782f).ToString(Formats.Mz, CultureInfo.CurrentCulture);
             var massError = -152.1f;
             var massErrorString = string.Format(CultureInfo.CurrentCulture, Resources.GraphSpectrum_MassErrorFormat_ppm, (massError > 0 ? @"+" : string.Empty), massError);
@@ -1393,11 +1380,34 @@ namespace pwiz.SkylineTestTutorial
                              $"{GraphsResources.GraphSpectrum_ToolTip_Rank}\t1\n"+
                              $"{GraphsResources.GraphSpectrum_ToolTip_MatchedIons}\t{GraphsResources.ToolTipImplementation_RenderTip_Calculated_Mass}\n"+
                              $"{fragName}\t{mzMatched}  {massErrorString}";
+            // Hover points come from the y8 peak's data coordinates, since pixel positions change with DPI
+            Point labelPoint = Point.Empty, stickPoint = Point.Empty, abovePoint = Point.Empty;
+            RunUI(() =>
+            {
+                var pane = SkylineWindow.GraphSpectrum.ZedGraphControl.GraphPane;
+                var label = pane.GraphObjList.OfType<TextObj>().FirstOrDefault(t => Math.Abs(t.Location.X - mzPeak) < 0.001);
+                Assert.IsNotNull(label);
+                using (var g = SkylineWindow.GraphSpectrum.ZedGraphControl.CreateGraphics())
+                {
+                    var labelRect = pane.GetRectScreen(label, g);
+                    labelPoint = Point.Round(new PointF(labelRect.X + labelRect.Width / 2, labelRect.Y + labelRect.Height / 2));
+                }
+                // Above every neighboring stick, which can be less than a pixel away, so that only the
+                // y8 stick reaches the mouse whichever way its pixel position rounds
+                var neighborMax = pane.CurveList.OfType<StickItem>()
+                    .SelectMany(stick => Enumerable.Range(0, stick.NPts).Select(i => stick.Points[i]))
+                    .Where(pt => Math.Abs(pt.X - mzPeak) > 0.001 && Math.Abs(pt.X - mzPeak) < 10)
+                    .Select(pt => pt.Y).DefaultIfEmpty(0).Max();
+                Assert.IsTrue(neighborMax < intensityPeak);
+                stickPoint = Point.Round(pane.GeneralTransform(new PointF(mzPeak, (float) (intensityPeak + neighborMax) / 2), CoordType.AxisXYScale));
+                // Above the chart rectangle, where there are no peaks or labels
+                abovePoint = new Point(stickPoint.X, (int)(pane.Rect.Top + pane.Chart.Rect.Top) / 2);
+            });
             var testData = new Dictionary<Point, string>()
             {
-                {new Point(191, 95), testString},
-                {new Point(169, 175), testString},
-                {new Point(190, 5), null}, // No peak here
+                {labelPoint, testString},
+                {stickPoint, testString},
+                {abovePoint, null}, // No peak here
             };
 
             foreach (var testPoint in testData)

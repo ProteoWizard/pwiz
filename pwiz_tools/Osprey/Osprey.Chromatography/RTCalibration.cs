@@ -52,15 +52,16 @@ namespace pwiz.Osprey.Chromatography
         public double OutlierRetention { get; set; }
 
         /// <summary>
-        /// When true (default), residuals are recomputed from the current fit
-        /// each iteration, which is the classical Cleveland (1979) robust
-        /// LOESS algorithm. When false, robustness iterations reuse absolute
-        /// residuals from the initial fit throughout the loop (legacy
-        /// behavior). Default matches Rust calibration_ml.rs v26.3.1 and
-        /// later; override via OSPREY_LOESS_CLASSICAL_ROBUST=0 in both tools
-        /// together when validating against legacy behavior.
+        /// Fit a single global robust (Theil-Sen) line instead of a LOESS curve, and
+        /// report the calibration as <see cref="RTCalibrationMethod.Linear"/>.
+        /// LOESS bandwidth is a *fraction* of the points, so its local window
+        /// (<c>Bandwidth * n</c>) thins out as n falls; below ~100 points the
+        /// window no longer supports a locally varying fit and a line is the
+        /// better-conditioned estimator. <see cref="Bandwidth"/>,
+        /// <see cref="Degree"/> and <see cref="RobustnessIterations"/> are ignored
+        /// when this is set. See issue #4401.
         /// </summary>
-        public bool ClassicalRobustIterations { get; set; }
+        public bool LinearFit { get; set; }
 
         /// <summary>Create default configuration.</summary>
         public RTCalibratorConfig()
@@ -70,7 +71,7 @@ namespace pwiz.Osprey.Chromatography
             MinPoints = 20;
             RobustnessIterations = 2;
             OutlierRetention = 0.8;
-            ClassicalRobustIterations = true;
+            LinearFit = false;
         }
     }
 
@@ -99,16 +100,7 @@ namespace pwiz.Osprey.Chromatography
         /// <returns>A fitted RTCalibration for predicting measured RT from library RT.</returns>
         public RTCalibration Fit(double[] libraryRts, double[] measuredRts)
         {
-            if (libraryRts == null || measuredRts == null)
-                throw new ArgumentNullException(libraryRts == null ? "libraryRts" : "measuredRts");
-            if (libraryRts.Length != measuredRts.Length)
-                throw new ArgumentException(string.Format(
-                    "RT arrays must have same length: {0} vs {1}",
-                    libraryRts.Length, measuredRts.Length));
-            if (libraryRts.Length < _config.MinPoints)
-                throw new ArgumentException(string.Format(
-                    "Need at least {0} calibration points, got {1}",
-                    _config.MinPoints, libraryRts.Length));
+            RTCalibration.ValidateRtPairs(libraryRts, measuredRts, nameof(measuredRts), _config.MinPoints);
 
             // Sort by library RT (stable). Rust's slice::sort_by is stable; C#
             // Array.Sort with a Comparison<T> is introsort, which is UNSTABLE
@@ -136,10 +128,20 @@ namespace pwiz.Osprey.Chromatography
                 y[i] = measuredRts[order[i]];
             }
 
+            // A robust (Theil-Sen) line for point sets too thin to support a
+            // locally varying fit (see RTCalibratorConfig.LinearFit). The fitted
+            // values are evaluated at the same x, so every downstream consumer --
+            // Predict, InversePredict, the .calibration.json model params, resume
+            // and the HPC SecondPassFDR run - is identical to the LOESS path.
+            if (_config.LinearFit)
+            {
+                double[] linearFitted = FitRobustLine(x, y);
+                return BuildCalibration(x, y, linearFitted, RTCalibrationMethod.Linear);
+            }
+
             // Fit LOESS with robustness iterations
             LoessModel model = LoessRegression.Fit(x, y, _config.Bandwidth,
-                _config.Degree, _config.RobustnessIterations,
-                _config.ClassicalRobustIterations);
+                _config.Degree, _config.RobustnessIterations);
             double[] fitted = model.FittedY;
 
             // Outlier removal: remove worst fraction, refit
@@ -174,7 +176,17 @@ namespace pwiz.Osprey.Chromatography
                 }
             }
 
-            // Compute residuals and stats
+            return BuildCalibration(x, y, fitted, RTCalibrationMethod.LOESS);
+        }
+
+        /// <summary>
+        /// Compute residual statistics from the fitted values and wrap them in an
+        /// <see cref="RTCalibration"/>. Shared by the LOESS and linear paths.
+        /// </summary>
+        private static RTCalibration BuildCalibration(
+            double[] x, double[] y, double[] fitted, RTCalibrationMethod method)
+        {
+            int n = x.Length;
             double[] residuals = new double[n];
             double[] absResiduals = new double[n];
             for (int i = 0; i < n; i++)
@@ -184,7 +196,64 @@ namespace pwiz.Osprey.Chromatography
             }
             double residualSD = LoessRegression.StdDev(residuals);
 
-            return new RTCalibration(x, y, fitted, absResiduals, residualSD);
+            return new RTCalibration(x, y, fitted, absResiduals, residualSD, method);
+        }
+
+        /// <summary>
+        /// Theil-Sen robust line through (x, y), evaluated at each x: the slope is the
+        /// median of the pairwise slopes over all distinct-x pairs, and the intercept
+        /// the median of <c>y - slope*x</c>.
+        ///
+        /// The linear tier fits point sets of a few dozen peptides. Each one cleared
+        /// LDA + 1% FDR + S/N, but at that count the FDR estimate is granular, so one
+        /// or two false positives can survive -- and ordinary least squares lets a
+        /// single such point, if it sits at an RT extreme, lever the slope across the
+        /// whole gradient. Theil-Sen has a ~29% breakdown point, so it shrugs those
+        /// off. O(n^2) is trivial here (n &lt; ~100 gives under 5,000 pairs).
+        ///
+        /// A degenerate x (every library RT equal, so no distinct-x pair exists)
+        /// yields a horizontal line at median(y) rather than dividing by zero.
+        /// See issue #4401.
+        /// </summary>
+        private static double[] FitRobustLine(double[] x, double[] y)
+        {
+            int n = x.Length;
+            var slopes = new List<double>(n * (n - 1) / 2);
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = i + 1; j < n; j++)
+                {
+                    double dx = x[j] - x[i];
+                    if (dx != 0.0)
+                        slopes.Add((y[j] - y[i]) / dx);
+                }
+            }
+
+            double slope = slopes.Count > 0 ? Median(slopes) : 0.0;
+
+            var offsets = new List<double>(n);
+            for (int i = 0; i < n; i++)
+                offsets.Add(y[i] - slope * x[i]);
+            double intercept = Median(offsets);
+
+            double[] fitted = new double[n];
+            for (int i = 0; i < n; i++)
+                fitted[i] = intercept + slope * x[i];
+            return fitted;
+        }
+
+        /// <summary>
+        /// Median of the values, averaging the two central elements on an even count.
+        /// Sorts a copy, so the caller's list order is preserved.
+        /// </summary>
+        private static double Median(List<double> values)
+        {
+            var sorted = values.ToArray();
+            Array.Sort(sorted); // Array.Sort OK: single primitive array sorted for a median; equal values are interchangeable so tie order cannot change the result
+            int mid = sorted.Length / 2;
+            return sorted.Length % 2 == 0
+                ? (sorted[mid - 1] + sorted[mid]) / 2.0
+                : sorted[mid];
         }
     }
 
@@ -204,7 +273,7 @@ namespace pwiz.Osprey.Chromatography
 
         internal RTCalibration(double[] libraryRts, double[] measuredRts,
             double[] fittedValues, double[] absResiduals,
-            double residualSD)
+            double residualSD, RTCalibrationMethod method)
         {
             _libraryRts = libraryRts;
             _measuredRts = measuredRts;
@@ -212,7 +281,18 @@ namespace pwiz.Osprey.Chromatography
             _absResiduals = absResiduals;
             _residualSD = residualSD;
             _model = new LoessModel(libraryRts, fittedValues);
+            Method = method;
         }
+
+        /// <summary>
+        /// How the fitted values were produced. Prediction is knot interpolation in
+        /// every case, so this is reporting metadata (it reaches
+        /// <c>.calibration.json</c>'s <c>rt_calibration.method</c>), not behaviour.
+        /// A calibration rebuilt by <see cref="FromModelParams"/> reports
+        /// <see cref="RTCalibrationMethod.LOESS"/> because the saved model is just
+        /// the knots and no longer records how they were fitted.
+        /// </summary>
+        public RTCalibrationMethod Method { get; private set; }
 
         /// <summary>Library retention times (sorted).</summary>
         public double[] LibraryRts { get { return _libraryRts; } }
@@ -306,6 +386,74 @@ namespace pwiz.Osprey.Chromatography
             };
         }
 
+        /// <summary>
+        /// The final RT search-window half-width (minutes) actually used by the
+        /// main search for a given robust-spread MAD: <c>3 * MAD * 1.4826</c>
+        /// clamped to <c>[minTolerance, maxTolerance]</c>. This is the single
+        /// definition shared by the scoring path (<c>ScoringPipeline</c>), the
+        /// persisted calibration JSON (<c>RTCalibrationJson</c>), and the console
+        /// calibration summary, so all three report the same number. MAD*1.4826
+        /// approximates a robust SD; 3x covers ~99.7% of a normal spread.
+        /// </summary>
+        public static double SearchWindowHalfWidth(double mad, double minTolerance, double maxTolerance)
+        {
+            return Math.Max(minTolerance, Math.Min(maxTolerance, SearchWindowRaw(mad)));
+        }
+
+        /// <summary>
+        /// <see cref="SearchWindowHalfWidth(double,double,double)"/> with the floor
+        /// widened for a calibration fitted from few points, via
+        /// <see cref="EffectiveMinRtTolerance"/>.
+        /// </summary>
+        public static double SearchWindowHalfWidth(double mad, int nPoints,
+            double minTolerance, double maxTolerance, int minCalibrationPoints)
+        {
+            return SearchWindowHalfWidth(mad,
+                EffectiveMinRtTolerance(nPoints, minTolerance, maxTolerance, minCalibrationPoints),
+                maxTolerance);
+        }
+
+        /// <summary>
+        /// The minimum RT search-window half-width appropriate for a calibration
+        /// fitted from <paramref name="nPoints"/> points.
+        ///
+        /// The configured <c>MinRtTolerance</c> (0.5 min) is the floor that suits a
+        /// *well-estimated* MAD -- one measured from at least
+        /// <paramref name="minCalibrationPoints"/> confident peptides. The sampling
+        /// error of a scale estimate shrinks like <c>1/sqrt(n)</c>, so from a thin
+        /// point set the MAD can come out small by luck, and clamping to 0.5 min
+        /// would pair a tight window with a fit that does not deserve one. Widen the
+        /// floor by <c>sqrt(minCalibrationPoints / n)</c> to compensate: the fit
+        /// still tightens the window, but only as far as its own precision supports.
+        ///
+        /// Reduces exactly to <paramref name="minTolerance"/> at
+        /// <c>n &gt;= minCalibrationPoints</c>, so a healthy calibration is unaffected.
+        /// Never exceeds <paramref name="maxTolerance"/>. See issue #4401.
+        /// </summary>
+        public static double EffectiveMinRtTolerance(int nPoints, double minTolerance,
+            double maxTolerance, int minCalibrationPoints)
+        {
+            if (nPoints <= 0 || nPoints >= minCalibrationPoints)
+                return minTolerance;
+
+            double inflated = minTolerance * Math.Sqrt((double)minCalibrationPoints / nPoints);
+            return Math.Min(inflated, maxTolerance);
+        }
+
+        /// <summary>
+        /// The unclamped RT search tolerance (minutes) for a given robust-spread
+        /// MAD: <c>3 * MAD * 1.4826</c>, before the <c>[minTolerance, maxTolerance]</c>
+        /// clamp in <see cref="SearchWindowHalfWidth(double,double,double)"/> is
+        /// applied. Shared so the
+        /// console summary can report the computed tolerance alongside the clamped
+        /// one (e.g. when the fit is tighter than the floor).
+        /// </summary>
+        public static double SearchWindowRaw(double mad)
+        {
+            double robustSd = mad * 1.4826;
+            return robustSd * 3.0;
+        }
+
         /// <summary>Get the library RT range used for calibration.</summary>
         public void LibraryRtRange(out double min, out double max)
         {
@@ -327,17 +475,47 @@ namespace pwiz.Osprey.Chromatography
         }
 
         /// <summary>
+        /// The library-to-mzML RT mapping derived from the two RT *ranges*
+        /// (<c>slope * libraryRt + intercept</c>), as a predict-only calibration.
+        ///
+        /// This is what the search should centre its RT window on when calibration
+        /// fails. Without it the search falls back to the raw library RT -- fine when
+        /// the two RT scales already agree (the mapping is then the identity and this
+        /// changes nothing), but badly wrong when they do not, e.g. a Carafe library
+        /// whose Tr_recalibrated is in seconds against a minutes-keyed mzML.
+        ///
+        /// Carries no residuals, so it must not be used to derive a search tolerance
+        /// or reported as a successful calibration -- the caller keeps using the
+        /// fallback tolerance and records calibration_successful=false. Returns null
+        /// for a degenerate library RT range. See issue #4401.
+        /// </summary>
+        public static RTCalibration FromLinearMapping(
+            double libMinRt, double libMaxRt, double slope, double intercept)
+        {
+            // Reject non-finite bounds explicitly: `libMaxRt > libMinRt` alone would
+            // accept an infinite libMaxRt and build a degenerate map. Matches Rust's
+            // `!lib_min_rt.is_finite() || !lib_max_rt.is_finite()` guard.
+            if (double.IsNaN(libMinRt) || double.IsInfinity(libMinRt) ||
+                double.IsNaN(libMaxRt) || double.IsInfinity(libMaxRt) ||
+                libMaxRt <= libMinRt)
+            {
+                return null;
+            }
+
+            double[] libraryRts = { libMinRt, libMaxRt };
+            double[] fitted = { intercept + slope * libMinRt, intercept + slope * libMaxRt };
+            double[] absResiduals = { 0.0, 0.0 };
+            return new RTCalibration(libraryRts, fitted, fitted, absResiduals, 0.0,
+                RTCalibrationMethod.Linear);
+        }
+
+        /// <summary>
         /// Reconstruct an RTCalibration from saved model parameters.
         /// </summary>
         public static RTCalibration FromModelParams(double[] libraryRts, double[] fittedRts,
             double[] absResiduals, double residualSD)
         {
-            if (libraryRts == null || fittedRts == null)
-                throw new ArgumentNullException(libraryRts == null ? "libraryRts" : "fittedRts");
-            if (libraryRts.Length != fittedRts.Length)
-                throw new ArgumentException("libraryRts and fittedRts must have same length");
-            if (libraryRts.Length == 0)
-                throw new ArgumentException("Model params have no calibration points");
+            ValidateRtPairs(libraryRts, fittedRts, nameof(fittedRts), 1);
 
             // Handle backwards compatibility: if absResiduals not present, use uniform residualSD
             double[] residuals = absResiduals != null && absResiduals.Length == libraryRts.Length
@@ -345,7 +523,7 @@ namespace pwiz.Osprey.Chromatography
                 : CreateUniformArray(libraryRts.Length, residualSD);
 
             return new RTCalibration(libraryRts, fittedRts, fittedRts, residuals,
-                residualSD);
+                residualSD, RTCalibrationMethod.LOESS);
         }
 
         private double InterpolateAbsResidual(double libraryRt)
@@ -392,6 +570,30 @@ namespace pwiz.Osprey.Chromatography
                 arr[i] = value;
             return arr;
         }
+
+        /// <summary>
+        /// Argument checks shared by <see cref="RTCalibrator.Fit"/> and
+        /// <see cref="FromModelParams"/>: both arrays present, paired one to one, and at least
+        /// <paramref name="minPoints"/> long.
+        /// </summary>
+        internal static void ValidateRtPairs(double[] libraryRts, double[] pairedRts, string pairedName,
+            int minPoints)
+        {
+            if (libraryRts == null)
+                throw new ArgumentNullException(nameof(libraryRts));
+            if (pairedRts == null)
+                throw new ArgumentNullException(pairedName);
+            if (libraryRts.Length != pairedRts.Length)
+            {
+                throw new ArgumentException(string.Format(@"{0} and {1} must have the same length: {2} vs {3}",
+                    nameof(libraryRts), pairedName, libraryRts.Length, pairedRts.Length));
+            }
+            if (libraryRts.Length < minPoints)
+            {
+                throw new ArgumentException(string.Format(@"Need at least {0} calibration points, got {1}",
+                    minPoints, libraryRts.Length));
+            }
+        }
     }
 
     /// <summary>
@@ -423,6 +625,106 @@ namespace pwiz.Osprey.Chromatography
 
         /// <summary>Median absolute deviation (MAD) of residuals.</summary>
         public double MAD { get; set; }
+    }
+
+    /// <summary>
+    /// An RT search-window half-width that varies with library RT: never narrower than the global
+    /// half-width, and wider where the calibration points near that library RT scatter more than the
+    /// run as a whole (the OSPREY_LOCAL_RT_TOLERANCE experiment).
+    ///
+    /// <para>The case it is built for is a library whose RT predictor saturates at the gradient end:
+    /// many precursors pile up at nearly the same library RT but elute over minutes, so one global
+    /// half-width, sized by the run-wide MAD, cuts off a large share of them. At each calibration
+    /// point the half-width is <c>3 * 1.4826 * median |residual|</c> over the <c>neighbors</c>
+    /// points nearest in library RT - the global window's definition applied locally - clamped to
+    /// <c>[globalHalfWidth, maxHalfWidth]</c>, and interpolated linearly between points.</para>
+    /// </summary>
+    public class LocalRtTolerance
+    {
+        /// <summary>
+        /// The local half-widths at the points of <paramref name="calibration"/>, from the residuals
+        /// of the <paramref name="neighbors"/> points nearest each in library RT. Null when the
+        /// calibration has no points.
+        /// </summary>
+        public static LocalRtTolerance Create(RTCalibration calibration, int neighbors,
+            double globalHalfWidth, double maxHalfWidth)
+        {
+            var libraryRts = calibration.LibraryRts;
+            var absResiduals = calibration.AbsResiduals;
+            int n = libraryRts.Length;
+            if (n == 0 || absResiduals.Length != n || neighbors < 1)
+                return null;
+
+            int k = Math.Min(neighbors, n);
+            var halfWidths = new double[n];
+            var window = new double[k];
+            for (int i = 0; i < n; i++)
+            {
+                // The k points centred on i, shifted inward at either end of the library RT range.
+                int start = Math.Max(0, Math.Min(i - k / 2, n - k));
+                Array.Copy(absResiduals, start, window, 0, k);
+                double local = RTCalibration.SearchWindowRaw(LoessRegression.PercentileValue(window, 0.5));
+                halfWidths[i] = Math.Max(globalHalfWidth, Math.Min(maxHalfWidth, local));
+            }
+            return new LocalRtTolerance(libraryRts, halfWidths, globalHalfWidth);
+        }
+
+        private readonly double[] _libraryRts;
+        private readonly double[] _halfWidths;
+
+        private LocalRtTolerance(double[] libraryRts, double[] halfWidths, double globalHalfWidth)
+        {
+            _libraryRts = libraryRts;
+            _halfWidths = halfWidths;
+            GlobalHalfWidth = globalHalfWidth;
+            foreach (double w in halfWidths)
+                MaxHalfWidth = Math.Max(MaxHalfWidth, w);
+        }
+
+        /// <summary>The run-wide half-width, the floor of every local one.</summary>
+        public double GlobalHalfWidth { get; }
+
+        /// <summary>The widest local half-width at any calibration point.</summary>
+        public double MaxHalfWidth { get; }
+
+        /// <summary>The fraction of calibration points whose half-width is wider than the global one.</summary>
+        public double FractionWidened
+        {
+            get
+            {
+                int widened = 0;
+                foreach (double w in _halfWidths)
+                {
+                    if (w > GlobalHalfWidth)
+                        widened++;
+                }
+                return (double)widened / _halfWidths.Length;
+            }
+        }
+
+        /// <summary>
+        /// The half-width (minutes) to search a precursor of library RT <paramref name="libraryRt"/>
+        /// with: interpolated between the two nearest calibration points, and the end point's value
+        /// beyond either end.
+        /// </summary>
+        public double HalfWidth(double libraryRt)
+        {
+            int n = _libraryRts.Length;
+            int idx = Array.BinarySearch(_libraryRts, libraryRt);
+            if (idx < 0)
+                idx = ~idx;
+            if (idx == 0)
+                return _halfWidths[0];
+            if (idx >= n)
+                return _halfWidths[n - 1];
+
+            double x0 = _libraryRts[idx - 1];
+            double x1 = _libraryRts[idx];
+            if (x1 - x0 < 1e-12)
+                return Math.Max(_halfWidths[idx - 1], _halfWidths[idx]);
+            double t = (libraryRt - x0) / (x1 - x0);
+            return _halfWidths[idx - 1] + t * (_halfWidths[idx] - _halfWidths[idx - 1]);
+        }
     }
 
     /// <summary>

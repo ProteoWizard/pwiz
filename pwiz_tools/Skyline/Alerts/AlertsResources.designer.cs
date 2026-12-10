@@ -501,6 +501,78 @@ namespace pwiz.Skyline.Alerts {
                 return ResourceManager.GetString("MsFraggerDownloadDlg_Download_Downloading_MSFragger__0_", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading DIA-NN {0}.
+        /// </summary>
+        public static string DiannDownloadDlg_Downloading_DIA_NN__0_ {
+            get {
+                return ResourceManager.GetString("DiannDownloadDlg_Downloading_DIA_NN__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting DIA-NN installation files.
+        /// </summary>
+        public static string DiannDownloadDlg_Installing_DIA_NN {
+            get {
+                return ResourceManager.GetString("DiannDownloadDlg_Installing_DIA_NN", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to DIA-NN installation failed. The extractor did not produce a diann.exe file.
+        /// </summary>
+        public static string DiannDownloadDlg_Installation_failed {
+            get {
+                return ResourceManager.GetString("DiannDownloadDlg_Installation_failed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A different DIA-NN installation is already registered with Skyline:...
+        /// </summary>
+        public static string DiannDownloadDlg_Replace_existing_registration__0__with__1__ {
+            get {
+                return ResourceManager.GetString("DiannDownloadDlg_Replace_existing_registration__0__with__1__", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to academic license.
+        /// </summary>
+        public static string DiannDownloadDlg_academic_license {
+            get {
+                return ResourceManager.GetString("DiannDownloadDlg_academic_license", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Download.
+        /// </summary>
+        public static string EnsureDiannInstalled_Download {
+            get {
+                return ResourceManager.GetString("EnsureDiannInstalled_Download", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Use Existing.
+        /// </summary>
+        public static string EnsureDiannInstalled_Use_Existing {
+            get {
+                return ResourceManager.GetString("EnsureDiannInstalled_Use_Existing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to DIA-NN is already installed at:{newline}{newline}{0}{newline}{newline}Use this installation, or download DIA-NN {1} from GitHub?.
+        /// </summary>
+        public static string EnsureDiannInstalled_Use_existing_or_download__0____1__ {
+            get {
+                return ResourceManager.GetString("EnsureDiannInstalled_Use_existing_or_download__0____1__", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Contacting MS Fragger download server.
@@ -768,6 +840,33 @@ namespace pwiz.Skyline.Alerts {
         public static string UpgradeDlg_UpgradeDlg_No_update_was_found_ {
             get {
                 return ResourceManager.GetString("UpgradeDlg_UpgradeDlg_No_update_was_found_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} will close to install the upgrade, then start again..
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_ {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Click the Upgrade button to download and install it..
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_ {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Upgrade.
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller_Upgrade {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller_Upgrade", resourceCulture);
             }
         }
     }

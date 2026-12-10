@@ -18,7 +18,6 @@
  */
 
 using System.Collections.Generic;
-using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -42,8 +41,7 @@ namespace pwiz.SkylineTestTutorial
     [TestClass]
     public class SrmTutorialTest : AbstractFunctionalTestEx
     {
-        [TestMethod,
-         NoLeakTesting(TestExclusionReason.EXCESSIVE_TIME)] // Don't leak test this - it takes a long time to run even once    
+        [TestMethod]
         public void TestSrmTutorialLegacy()
         {
             //Set true to look at tutorial screenshots
@@ -72,7 +70,7 @@ namespace pwiz.SkylineTestTutorial
             var pepSettings = ShowDialog<PeptideSettingsUI>(SkylineWindow.ShowPeptideSettingsUI);
             RunUI(() =>
             {
-                SkylineWindow.Size = new Size(1600, 800);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1600, 800);
                 pepSettings.SelectedTab = PeptideSettingsUI.TABS.Digest;
                 pepSettings.ComboEnzymeSelected = "Trypsin [KR | P]";
                 pepSettings.MaxMissedCleavages = 0;

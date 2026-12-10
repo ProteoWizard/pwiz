@@ -31,6 +31,7 @@ using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using System.Linq;
 using System.Drawing;
+using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 
 namespace pwiz.Skyline.FileUI
@@ -61,10 +62,19 @@ namespace pwiz.Skyline.FileUI
             tbFilePath.Text = FileTimeEx.GetTimeStampedFileName(fileName);
             _anonymousServers = new List<Server>(servers.Where(server => !server.HasUserAccount()));
 
-            treeViewFolders.ImageList.Images.Add(Resources.Panorama);   // 24bpp
-            treeViewFolders.ImageList.Images.Add(Resources.LabKey);     // 8bpp
-            treeViewFolders.ImageList.Images.Add(Resources.ChromLib);   // 8bpp
-            treeViewFolders.ImageList.Images.Add(Resources.Folder);     // 32bpp
+            treeViewFolders.ImageList.Images.Add(nameof(Resources.Panorama), Resources.Panorama);   // 24bpp
+            treeViewFolders.ImageList.Images.Add(nameof(Resources.LabKey), Resources.LabKey);     // 8bpp
+            treeViewFolders.ImageList.Images.Add(nameof(Resources.ChromLib), Resources.ChromLib);   // 8bpp
+            treeViewFolders.ImageList.Images.Add(nameof(Resources.Folder), Resources.Folder);     // 32bpp
+            // Keyed by resource name so ScaleToDpi finds the IconBuilder files (DpiIcons.LoadKeyedIcon)
+            ImageListScaler.ScaleToDpi(this, treeViewFolders.ImageList);   // 16x16 icons are a 96-DPI design (issue #4599)
+
+            // The icon of the Upload to Panorama menu item and toolbar button that open this
+            // form, as Open From Panorama shows its menu item's icon
+            using (var publishImage = Resources.PanoramaPublish)
+            {
+                Icon = DpiUtil.CreateFormIcon(this, nameof(Resources.PanoramaPublish), publishImage, Color.Magenta);
+            }
 
             cbAnonymousServers.Visible = _anonymousServers.Count > 0;
         }
@@ -250,7 +260,7 @@ namespace pwiz.Skyline.FileUI
                     if (ex is NetworkRequestException || ex is PanoramaServerException)
                     {
                         var error = ex.Message;
-                        if (error != null && error.Contains(PanoramaClient.Properties.Resources
+                        if (error.Contains(PanoramaClient.Properties.Resources
                                 .UserState_GetErrorMessage_The_username_and_password_could_not_be_authenticated_with_the_panorama_server_))
                         {
                             error = TextUtil.LineSeparate(error, FileUIResources

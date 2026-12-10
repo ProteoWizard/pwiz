@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.7) <noreply .at. anthropic.com>
+ *                Claude Code (Claude Fable 5.1) <noreply .at. anthropic.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -24,6 +25,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using pwiz.CarafeSharp.Contracts;
 using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.IO
@@ -63,22 +65,15 @@ namespace pwiz.Osprey.IO
         /// authoritative source of protein info when present.
         /// </summary>
         public int NProteinsReplaced { get; set; }
-    }
 
-    /// <summary>
-    /// One of the four peptide kinds in an FDRBench manifest row.
-    /// Maps to Rust <c>osprey_io::pairing::PeptideKind</c>.
-    /// </summary>
-    public enum PeptideKind
-    {
-        /// <summary>Original target peptide from a real protein.</summary>
-        Target,
-        /// <summary>Decoy of a real-protein target (randomized sequence).</summary>
-        Decoy,
-        /// <summary>Entrapment target peptide (a synthetic target).</summary>
-        PTarget,
-        /// <summary>Decoy of an entrapment target.</summary>
-        PDecoy,
+        /// <summary>
+        /// Library indices of entries that are decoys (by the protein-prefix rule) whose
+        /// sequence the manifest lists as a target. Nothing legitimate produces this - Carafe
+        /// merging a decoy with an identical real target into one "decoy_"-prefixed row did -
+        /// so the library and its manifest disagree. They are left out of pairing, and the
+        /// loader refuses the library, listing every one.
+        /// </summary>
+        public List<int> DecoysListedAsTargets { get; } = new List<int>();
     }
 
     /// <summary>
@@ -107,6 +102,32 @@ namespace pwiz.Osprey.IO
         public bool IsEmpty { get { return _seqToInfo.Count == 0; } }
 
         /// <summary>
+        /// Enumerate the manifest's per-sequence classification (sequence -&gt;
+        /// target / decoy / p_target / p_decoy). Read-only view used by the
+        /// model-diagnostics report to classify each precursor by its
+        /// modified sequence; pairing/library-rewrite consumers use
+        /// <see cref="ApplyToLibrary"/> instead.
+        /// </summary>
+        public IEnumerable<KeyValuePair<string, PeptideKind>> Kinds()
+        {
+            foreach (var kv in _seqToInfo)
+                yield return new KeyValuePair<string, PeptideKind>(kv.Key, kv.Value.Kind);
+        }
+
+        /// <summary>
+        /// Enumerate the manifest's per-sequence <c>peptide_pair_index</c>
+        /// (sequence -&gt; pair index). Within a pair index the target and its
+        /// entrapment (p_target) share the value, which the model-diagnostics
+        /// paired-FDP estimator uses to compare an entrapment hit against its
+        /// paired target's score.
+        /// </summary>
+        public IEnumerable<KeyValuePair<string, uint>> PairIndices()
+        {
+            foreach (var kv in _seqToInfo)
+                yield return new KeyValuePair<string, uint>(kv.Key, kv.Value.PairIndex);
+        }
+
+        /// <summary>
         /// Parse a FDRBench-style pairing manifest from disk. Expected
         /// header (tab-separated, in any column order, but the three
         /// required columns must all be present):
@@ -121,93 +142,17 @@ namespace pwiz.Osprey.IO
         {
             if (string.IsNullOrEmpty(path))
                 throw new ArgumentException(@"path is required", nameof(path));
-            using (var reader = new StreamReader(path))
+            // The lenient read: a row the loader cannot use is skipped, as Rust 0c3a73e skips it
+            // (strict about a row truncated short of its proteins, for cross-impl parity). An
+            // empty `proteins` cell leaves the library's own protein_ids in place.
+            var map = new Dictionary<string, ManifestEntryInfo>(StringComparer.Ordinal);
+            foreach (var row in PairingManifest.Read(path, false, out _))
             {
-                string header = reader.ReadLine();
-                if (header == null)
-                    throw new InvalidDataException(@"FDRBench manifest is empty");
-                var cols = header.Split('\t');
-                int iSeq = -1, iType = -1, iPair = -1, iProteins = -1;
-                for (int i = 0; i < cols.Length; i++)
-                {
-                    if (cols[i] == @"sequence")
-                        iSeq = i;
-                    else if (cols[i] == @"peptide_type")
-                        iType = i;
-                    else if (cols[i] == @"peptide_pair_index")
-                        iPair = i;
-                    else if (cols[i] == @"proteins")
-                        iProteins = i;
-                }
-                if (iSeq < 0 || iType < 0 || iPair < 0)
-                {
-                    throw new InvalidDataException(string.Format(
-                        @"FDRBench manifest header missing required columns " +
-                        @"(need sequence, peptide_type, peptide_pair_index). Got: {0}",
-                        header));
-                }
-                // `proteins` is optional -- older manifests without it still
-                // parse fine; ApplyToLibrary simply won't replace
-                // protein_ids when this column is absent.
-                // When the proteins column IS present in the header, rows
-                // truncated to drop it are treated as malformed (skipped
-                // and counted in nSkipped). This matches Rust 0c3a73e
-                // `max_needed = i_proteins.unwrap_or(0).max(...)`:
-                // strict for cross-impl byte parity. The body's
-                // `iProteins < fields.Length` guard is belt-and-suspenders
-                // against the early skip, not a design intent for lenient
-                // parsing of short rows.
-                int maxNeeded = Math.Max(iSeq, Math.Max(iType, iPair));
-                if (iProteins >= 0 && iProteins > maxNeeded)
-                    maxNeeded = iProteins;
-                int minRequiredCols = maxNeeded + 1;
-                var map = new Dictionary<string, ManifestEntryInfo>(StringComparer.Ordinal);
-                int nSkipped = 0;
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    if (line.Length == 0)
-                        continue;
-                    var fields = line.Split('\t');
-                    if (fields.Length < minRequiredCols)
-                    {
-                        nSkipped++;
-                        continue;
-                    }
-                    if (!TryParsePeptideKind(fields[iType], out var kind))
-                    {
-                        nSkipped++;
-                        continue;
-                    }
-                    if (!uint.TryParse(fields[iPair],
-                        System.Globalization.NumberStyles.None,
-                        System.Globalization.CultureInfo.InvariantCulture,
-                        out uint pairIndex))
-                    {
-                        nSkipped++;
-                        continue;
-                    }
-                    // Parse the optional semicolon-separated proteins
-                    // column. Empty / "-" / single-dash -> empty list,
-                    // signalling "don't override library protein_ids."
-                    var proteins = new List<string>();
-                    if (iProteins >= 0 && iProteins < fields.Length)
-                    {
-                        string raw = fields[iProteins].Trim();
-                        if (raw.Length > 0 && raw != @"-")
-                        {
-                            foreach (var p in raw.Split(';'))
-                            {
-                                string pt = p.Trim();
-                                if (pt.Length > 0)
-                                    proteins.Add(pt);
-                            }
-                        }
-                    }
-                    map[fields[iSeq]] = new ManifestEntryInfo(kind, pairIndex, proteins);
-                }
-                return new DecoyPairingManifest(map);
+                // Indexed by sequence alone: a repeated sequence keeps its last row.
+                map[row.Sequence] = new ManifestEntryInfo(row.Kind.GetValueOrDefault(), (uint)row.PairIndex,
+                    new List<string>(row.Proteins));
             }
+            return new DecoyPairingManifest(map);
         }
 
         /// <summary>
@@ -235,7 +180,8 @@ namespace pwiz.Osprey.IO
         /// manifest's <c>peptide_type</c> column is taken as the source
         /// of truth.
         /// </summary>
-        public ManifestApplyStats ApplyToLibrary(IList<LibraryEntry> library, PairingState state)
+        public ManifestApplyStats ApplyToLibrary(IList<LibraryEntry> library, PairingState state,
+            Action<string> logInfo = null)
         {
             var stats = new ManifestApplyStats();
             if (library == null || library.Count == 0 || state == null)
@@ -262,13 +208,28 @@ namespace pwiz.Osprey.IO
                 var entry = library[idx];
                 if (entry == null)
                     continue;
+                if (!_seqToInfo.TryGetValue(entry.Sequence, out var info))
+                    continue;
+                // The manifest's kind is authoritative for the entrapment class too, and the
+                // only record of it for entrapment placed on a real target protein, whose
+                // accessions carry no marker. Flagged before the pairing skips below, which
+                // leave an already-paired entry's kind as it was.
+                if (PeptideKinds.IsEntrapment(info.Kind))
+                    entry.IsEntrapment = true;
                 if (entry.IsDecoy && state.PairedDecoys.Contains(idx))
                     continue;
                 if (!entry.IsDecoy && state.ClaimedTargets.Contains(idx))
                     continue;
-                if (!_seqToInfo.TryGetValue(entry.Sequence, out var info))
-                    continue;
                 bool isTargetSide = IsTargetSideOf(info.Kind);
+                // A decoy is never a pairing target, even where the manifest calls its
+                // sequence one (Carafe merges a decoy with an identical real target into one
+                // "decoy_"-prefixed row). Its id already carries the decoy bit, so a decoy
+                // paired to it would copy that id and two decoys would share an entry_id.
+                if (isTargetSide && entry.IsDecoy)
+                {
+                    stats.DecoysListedAsTargets.Add(idx);
+                    continue;
+                }
                 var key = new BucketKey(info.PairIndex, PartitionOf(info.Kind),
                     entry.Charge, isTargetSide);
                 if (!buckets.TryGetValue(key, out var list))
@@ -309,11 +270,20 @@ namespace pwiz.Osprey.IO
 
             // Replace library ProteinIds with the manifest's clean
             // accessions for every sequence the manifest covers and
-            // whose stored ProteinIds disagree.
+            // whose stored ProteinIds disagree. The manifest overrides
+            // nearly every entry of a library-decoy run (one source
+            // protein maps to many peptides), so materialize each
+            // replacement through a shared interner into a read-only
+            // array: a fresh List per entry would discard the loader's
+            // string interning for almost the whole resident library.
+            // Interning is identity-only, so output stays byte-identical.
             stats.NProteinsReplaced = proteinOverride.Count;
-            foreach (var kv in proteinOverride)
+            if (proteinOverride.Count > 0)
             {
-                library[kv.Key].ProteinIds = new List<string>(kv.Value);
+                var interner = new LibraryStringInterner();
+                foreach (var kv in proteinOverride)
+                    library[kv.Key].ProteinIds = interner.InternToArray(kv.Value);
+                interner.LogPairingManifestSummary(logInfo);
             }
 
             // Walk every target-side bucket; pair with the matching
@@ -325,7 +295,7 @@ namespace pwiz.Osprey.IO
                 if (k.IsTargetSide)
                     targetKeys.Add(k);
             }
-            targetKeys.Sort(BucketKeyOrderComparer.Instance);
+            targetKeys.Sort(BucketKeyOrderComparer.Instance); // Array.Sort OK: targetKeys are distinct bucket dictionary keys, so the comparer never ties
             foreach (var tKey in targetKeys)
             {
                 var dKey = new BucketKey(tKey.PairIndex, tKey.Partition,
@@ -335,14 +305,16 @@ namespace pwiz.Osprey.IO
                 var tIndices = buckets[tKey];
                 var tSorted = new List<int>(tIndices);
                 var dSorted = new List<int>(dIndices);
-                tSorted.Sort((a, b) =>
+                // Array.Sort OK (both sorts): the secondary key is the unique library entry Id,
+                // so the comparator never returns 0 and the unstable-sort tie path is unreachable.
+                tSorted.Sort((a, b) => // Array.Sort OK: (see above) secondary key is unique library entry Id, comparator never ties
                 {
                     int c = string.CompareOrdinal(library[a].Sequence, library[b].Sequence);
                     if (c != 0)
                         return c;
                     return library[a].Id.CompareTo(library[b].Id);
                 });
-                dSorted.Sort((a, b) =>
+                dSorted.Sort((a, b) => // Array.Sort OK: (see above) secondary key is unique library entry Id, comparator never ties
                 {
                     int c = string.CompareOrdinal(library[a].Sequence, library[b].Sequence);
                     if (c != 0)
@@ -374,35 +346,23 @@ namespace pwiz.Osprey.IO
             return stats;
         }
 
-        private static bool TryParsePeptideKind(string s, out PeptideKind kind)
-        {
-            switch (s)
-            {
-                case @"target":   kind = PeptideKind.Target;   return true;
-                case @"decoy":    kind = PeptideKind.Decoy;    return true;
-                case @"p_target": kind = PeptideKind.PTarget;  return true;
-                case @"p_decoy":  kind = PeptideKind.PDecoy;   return true;
-                default:          kind = PeptideKind.Target;   return false;
-            }
-        }
-
         // Which "side" of a pair this kind sits on (true = target-like).
         private static bool IsTargetSideOf(PeptideKind k)
         {
-            return k == PeptideKind.Target || k == PeptideKind.PTarget;
+            return !PeptideKinds.IsDecoySide(k);
         }
 
         // Partition: target<->decoy and p_target<->p_decoy are independent
         // pairings within the same peptide_pair_index.
         private static byte PartitionOf(PeptideKind k)
         {
-            return (byte)(k == PeptideKind.Target || k == PeptideKind.Decoy ? 0 : 1);
+            return (byte)(PeptideKinds.IsEntrapment(k) ? 1 : 0);
         }
 
         // Cheap ordinal equality on two protein-ID lists. Used to decide
         // whether the manifest's clean accessions would actually change
         // the library entry (skip the rewrite when they match).
-        private static bool ProteinListsEqual(IList<string> a, IList<string> b)
+        private static bool ProteinListsEqual(IReadOnlyList<string> a, IReadOnlyList<string> b)
         {
             if (a == null)
                 return b == null || b.Count == 0;

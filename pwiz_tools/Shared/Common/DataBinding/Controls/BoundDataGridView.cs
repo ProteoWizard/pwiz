@@ -130,6 +130,7 @@ namespace pwiz.Common.DataBinding.Controls
                         var column = _viewContext.CreateGridViewColumn(propertyDescriptor);
                         if (null != column)
                         {
+                            ScaleFormatWidth(column, propertyDescriptor);
                             newColumns.Add(column);
                             if (columnsToHide.Contains(propertyDescriptor.Name))
                             {
@@ -220,11 +221,36 @@ namespace pwiz.Common.DataBinding.Controls
             if (columnId != null)
             {
                 var columnFormat = _bindingListSource.ColumnFormats.GetFormat(columnId);
-                columnFormat = columnFormat.ChangeWidth(e.Column.Width);
+                columnFormat = columnFormat.ChangeWidth(ToLayoutWidth(e.Column.Width));
                 _bindingListSource.ColumnFormats.SetFormat(columnId, columnFormat);
             }
         }
 
+        /// <summary>
+        /// A width from a <see cref="FormatAttribute"/> is a 96-DPI design value that the view
+        /// context applied as raw pixels.
+        /// </summary>
+        private void ScaleFormatWidth(DataGridViewColumn column, PropertyDescriptor propertyDescriptor)
+        {
+            var format = (FormatAttribute) propertyDescriptor.Attributes[typeof(FormatAttribute)];
+            if (format != null && format.Width != 0)
+            {
+                column.Width = ToDeviceWidth(format.Width);
+            }
+        }
+        /// <summary>
+        /// View layouts store column widths in 96-DPI pixels, so a layout saved at one display
+        /// scale lays out the same at another. The grid works in device pixels (issue #4599).
+        /// </summary>
+        private int ToDeviceWidth(int layoutWidth)
+        {
+            return DpiScale.Scale(this, layoutWidth);
+        }
+
+        private int ToLayoutWidth(int deviceWidth)
+        {
+            return DpiScale.ToLogical(this, deviceWidth);
+        }
         protected void UpdateColumnFormats(bool restoreDefaultFormats)
         {
             var bindingListSource = DataSource as BindingListSource;
@@ -280,7 +306,7 @@ namespace pwiz.Common.DataBinding.Controls
                 }
                 if (columnFormat.Width.HasValue)
                 {
-                    column.Width = columnFormat.Width.Value;
+                    column.Width = ToDeviceWidth(columnFormat.Width.Value);
                 }
             }
         }
@@ -416,6 +442,21 @@ namespace pwiz.Common.DataBinding.Controls
         protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e)
         {
             base.OnCellFormatting(e);
+
+            // Emulate .NET Framework's round-trip ("R") number formatting on net8 so grid cells match the
+            // report export (DsvWriter) and the historical net472 output. Invariant-language grids format
+            // every double/float column with "R" (SkylineViewContext.InitializeColumn), and net8's native
+            // "R" prints fewer digits than net472's for some values.
+            if (!e.FormattingApplied && e.DesiredType == typeof(string))
+            {
+                var roundTrip = RoundTripFormat.FormatOrNull(e.Value, e.CellStyle.Format, e.CellStyle.FormatProvider);
+                if (roundTrip != null)
+                {
+                    e.Value = roundTrip;
+                    e.FormattingApplied = true;
+                }
+            }
+
             if (ReportColorScheme == null)
             {
                 return;
@@ -437,11 +478,7 @@ namespace pwiz.Common.DataBinding.Controls
             }
 
             var column = Columns[e.ColumnIndex];
-            if (column == null)
-            {
-                return;
-            }
-            var propertyDescriptor = reportResults.ItemProperties.FindByName(Columns[e.ColumnIndex].DataPropertyName);
+            var propertyDescriptor = reportResults.ItemProperties.FindByName(column.DataPropertyName);
             if (propertyDescriptor == null)
             {
                 return;
@@ -521,7 +558,7 @@ namespace pwiz.Common.DataBinding.Controls
                 var reportColorScheme = ReportColorScheme.FromClusteredResults(cancellationToken, reportResults);
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    CommonActionUtil.SafeBeginInvoke(this, () =>
+                    ControlUtil.SafeBeginInvoke(this, () =>
                     {
                         if (!cancellationToken.IsCancellationRequested)
                         {

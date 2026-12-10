@@ -22,11 +22,11 @@ namespace SkylineAiConnector
             this.labelDocument = new System.Windows.Forms.Label();
             this.buttonSetup = new System.Windows.Forms.Button();
             this.buttonClose = new System.Windows.Forms.Button();
-            this.checkClaudeDesktop = new System.Windows.Forms.CheckBox();
-            this.checkClaudeCode = new System.Windows.Forms.CheckBox();
+            this.checkClaude = new System.Windows.Forms.CheckBox();
             this.checkGeminiCli = new System.Windows.Forms.CheckBox();
             this.checkVSCode = new System.Windows.Forms.CheckBox();
             this.checkCursor = new System.Windows.Forms.CheckBox();
+            this.checkCodex = new System.Windows.Forms.CheckBox();
             this.checkAutoConnect = new System.Windows.Forms.CheckBox();
             this.labelSetupStatus = new System.Windows.Forms.Label();
             this.groupBoxSetup = new System.Windows.Forms.GroupBox();
@@ -94,34 +94,24 @@ namespace SkylineAiConnector
             this.buttonClose.Text = "Close";
             this.buttonClose.Click += new System.EventHandler(this.buttonClose_Click);
             //
-            // checkClaudeDesktop
+            // checkClaude
             //
-            this.checkClaudeDesktop.AutoSize = true;
-            this.checkClaudeDesktop.Location = new System.Drawing.Point(10, 24);
-            this.checkClaudeDesktop.Name = "checkClaudeDesktop";
-            this.checkClaudeDesktop.Size = new System.Drawing.Size(109, 19);
-            this.checkClaudeDesktop.TabIndex = 0;
-            this.checkClaudeDesktop.Text = "Claude &Desktop";
-            this.checkClaudeDesktop.CheckedChanged += new System.EventHandler(this.checkClaudeDesktop_CheckedChanged);
-            //
-            // checkClaudeCode
-            //
-            this.checkClaudeCode.AutoSize = true;
-            this.checkClaudeCode.Location = new System.Drawing.Point(10, 49);
-            this.checkClaudeCode.Name = "checkClaudeCode";
-            this.checkClaudeCode.Size = new System.Drawing.Size(94, 19);
-            this.checkClaudeCode.TabIndex = 1;
-            this.checkClaudeCode.Text = "Claude &Code";
-            this.checkClaudeCode.CheckedChanged += new System.EventHandler(this.checkClaudeCode_CheckedChanged);
+            this.checkClaude.AutoSize = true;
+            this.checkClaude.Location = new System.Drawing.Point(10, 24);
+            this.checkClaude.Name = "checkClaude";
+            this.checkClaude.Size = new System.Drawing.Size(63, 19);
+            this.checkClaude.TabIndex = 0;
+            this.checkClaude.Text = "&Claude";
+            this.checkClaude.CheckedChanged += new System.EventHandler(this.checkClaude_CheckedChanged);
             //
             // checkGeminiCli
             //
             this.checkGeminiCli.AutoSize = true;
             this.checkGeminiCli.Location = new System.Drawing.Point(10, 74);
             this.checkGeminiCli.Name = "checkGeminiCli";
-            this.checkGeminiCli.Size = new System.Drawing.Size(83, 19);
+            this.checkGeminiCli.Size = new System.Drawing.Size(130, 19);
             this.checkGeminiCli.TabIndex = 2;
-            this.checkGeminiCli.Text = "&Gemini CLI";
+            this.checkGeminiCli.Text = "&Gemini / Antigravity";
             this.checkGeminiCli.CheckedChanged += new System.EventHandler(this.checkGeminiCli_CheckedChanged);
             //
             // checkVSCode
@@ -144,6 +134,16 @@ namespace SkylineAiConnector
             this.checkCursor.Text = "C&ursor";
             this.checkCursor.CheckedChanged += new System.EventHandler(this.checkCursor_CheckedChanged);
             //
+            // checkCodex
+            //
+            this.checkCodex.AutoSize = true;
+            this.checkCodex.Location = new System.Drawing.Point(10, 49);
+            this.checkCodex.Name = "checkCodex";
+            this.checkCodex.Size = new System.Drawing.Size(62, 19);
+            this.checkCodex.TabIndex = 1;
+            this.checkCodex.Text = "Code&x (ChatGPT)";
+            this.checkCodex.CheckedChanged += new System.EventHandler(this.checkCodex_CheckedChanged);
+            //
             // labelSetupStatus
             //
             this.labelSetupStatus.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
@@ -159,8 +159,8 @@ namespace SkylineAiConnector
             this.groupBoxSetup.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
             | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.groupBoxSetup.Controls.Add(this.checkClaudeDesktop);
-            this.groupBoxSetup.Controls.Add(this.checkClaudeCode);
+            this.groupBoxSetup.Controls.Add(this.checkClaude);
+            this.groupBoxSetup.Controls.Add(this.checkCodex);
             this.groupBoxSetup.Controls.Add(this.checkGeminiCli);
             this.groupBoxSetup.Controls.Add(this.checkVSCode);
             this.groupBoxSetup.Controls.Add(this.checkCursor);
@@ -206,11 +206,11 @@ namespace SkylineAiConnector
         private System.Windows.Forms.Button buttonSetup;
         private System.Windows.Forms.Button buttonClose;
         private System.Windows.Forms.CheckBox checkAutoConnect;
-        private System.Windows.Forms.CheckBox checkClaudeDesktop;
-        private System.Windows.Forms.CheckBox checkClaudeCode;
+        private System.Windows.Forms.CheckBox checkClaude;
         private System.Windows.Forms.CheckBox checkGeminiCli;
         private System.Windows.Forms.CheckBox checkVSCode;
         private System.Windows.Forms.CheckBox checkCursor;
+        private System.Windows.Forms.CheckBox checkCodex;
         private System.Windows.Forms.Label labelSetupStatus;
         private System.Windows.Forms.GroupBox groupBoxSetup;
     }

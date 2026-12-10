@@ -24,6 +24,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 
@@ -44,11 +45,25 @@ namespace pwiz.Osprey.Scoring
     /// </summary>
     internal sealed class PeakDataExtractor
     {
-        private readonly IScoringDiagnostics _diagnostics;
+        // Signal prefilter rule: at least PREFILTER_MIN_PASS of PREFILTER_WINDOW
+        // consecutive scans must match 2 of the top 6 fragments.
+        private const int PREFILTER_WINDOW = 4;
+        private const int PREFILTER_MIN_PASS = 3;
 
-        public PeakDataExtractor(IScoringDiagnostics diagnostics)
+        private readonly IScoringDiagnostics _diagnostics;
+        private readonly bool _correlationCandidates;
+
+        /// <summary>
+        /// An extractor reporting to <paramref name="diagnostics"/> (nullable). Under
+        /// OSPREY_CORR_FRAGMENT_TOLERANCE, <paramref name="correlationCandidates"/> says whether a
+        /// computed correlation-shape feature reads the runner-up candidates by their coelution over
+        /// the wider-tolerance XICs (<see cref="ExtractedPeak.CorrelationRunnerUpPeaks"/>); when false
+        /// they are not scored, and on the override path not re-extracted.
+        /// </summary>
+        public PeakDataExtractor(IScoringDiagnostics diagnostics, bool correlationCandidates = true)
         {
             _diagnostics = diagnostics;
+            _correlationCandidates = correlationCandidates;
         }
 
         /// <summary>
@@ -71,6 +86,10 @@ namespace pwiz.Osprey.Scoring
             MzCalibrationResult ms1Calibration,
             ScoringContext context,
             OspreyPeakData peakData,
+            WindowPrefilter prefilter,
+            int prefilterIndex,
+            List<XicData> precomputedXics,
+            List<XicData> precomputedCorrXics,
             out ExtractedPeak extracted)
         {
             extracted = default;
@@ -79,71 +98,55 @@ namespace pwiz.Osprey.Scoring
             if (nScans < 5)
                 return false;
 
-            // Stage 6 boundary override (post-FDR re-scoring): when set,
-            // peak detection + the signal pre-filter are skipped and
-            // scoring uses the supplied (apex, start, end) RT triple.
-            // Mirrors the boundary_overrides path in run_search at
-            // osprey/crates/osprey/src/pipeline.rs:6453-6664.
-            (double Apex, double Start, double End)? overrideBounds = null;
-            if (context.BoundaryOverrides != null &&
-                context.BoundaryOverrides.TryGetValue(candidate.Id, out var bnd))
-            {
-                overrideBounds = bnd;
-            }
-
-            // Determine RT search window.
             // Use the global tolerance passed from RunCoelutionScoring (matches
-            // Rust's single rt_tolerance for all entries in run_search).
-            double expectedRt = rtCalibration != null
-                ? rtCalibration.Predict(candidate.RetentionTime)
-                : candidate.RetentionTime;
-            double rtTolerance = globalRtTolerance;
+            // Rust's single rt_tolerance for all entries in run_search), unless
+            // OSPREY_LOCAL_RT_TOLERANCE widens it for this library RT. The RT-penalty
+            // sigma then widens in proportion, so a peak at the far side of the wider
+            // window is not ranked out by a penalty sized for the narrow one.
+            double rtTolerance = CandidateRtTolerance(candidate, globalRtTolerance, context);
+            if (rtTolerance != globalRtTolerance)
+                rtSigma *= rtTolerance / globalRtTolerance;
+            (double Apex, double Start, double End)? overrideBounds;
+            double expectedRt;
+            int startScan, endScan;
+            if (prefilter != null && prefilter.Verdicts[prefilterIndex] != PrefilterVerdict.not_computed)
+            {
+                // The window scorer already resolved the scan range and ran the signal
+                // pre-filter below for every candidate at once (ComputePrefilterScanMajor),
+                // with the same result. A verdict means no boundary override and a range of
+                // at least 5 scans; nothing before this point has a side effect to repeat.
+                if (prefilter.Verdicts[prefilterIndex] == PrefilterVerdict.failed)
+                    return false;
+                overrideBounds = null;
+                expectedRt = prefilter.ExpectedRts[prefilterIndex];
+                startScan = prefilter.StartScans[prefilterIndex];
+                endScan = prefilter.EndScans[prefilterIndex];
+            }
+            else
+            {
+                if (!TryResolveScanRange(candidate, windowRts, rtCalibration, rtTolerance, context,
+                        out overrideBounds, out expectedRt, out startScan, out endScan))
+                {
+                    return false;
+                }
 
-            // Find scan range for XIC extraction. Extracted to FindScanRange
-            // (override-bounds vs normal-search filter shapes).
-            FindScanRange(overrideBounds, windowRts, nScans, expectedRt, rtTolerance,
-                out int startScan, out int endScan);
-
-            if (startScan < 0 || endScan < 0 || endScan - startScan + 1 < 5)
-                return false;
+                // Signal pre-filter: require at least 2 of top 6 fragments present
+                // in at least 3 of 4 consecutive scans. Matches Rust pipeline.rs:6032-6066.
+                // Skips noise-only candidates before the expensive XIC extraction.
+                // Skipped for boundary overrides - caller has already decided to
+                // score here.
+                if (config.PrefilterEnabled && !overrideBounds.HasValue &&
+                    !HasPrefilterSignal(candidate, windowSpectra, startScan, endScan, config.FragmentTolerance))
+                {
+                    return false;
+                }
+            }
 
             int rangeLen = endScan - startScan + 1;
 
-            // Signal pre-filter: require at least 2 of top 6 fragments present
-            // in at least 3 of 4 consecutive scans. Matches Rust pipeline.rs:6032-6066.
-            // Skips noise-only candidates before the expensive XIC extraction.
-            // Skipped for boundary overrides — caller has already decided to
-            // score here.
-            if (config.PrefilterEnabled && !overrideBounds.HasValue)
-            {
-                const int WIN = 4;
-                const int MIN_PASS = 3;
-                bool[] window = new bool[WIN];
-                int winSum = 0;
-                bool hasSignal = false;
-
-                for (int i = startScan; i <= endScan; i++)
-                {
-                    bool passes = FragmentMath.HasTopNFragmentMatch(
-                        candidate, windowSpectra[i].Mzs, config.FragmentTolerance);
-                    int slot = (i - startScan) % WIN;
-                    if (window[slot])
-                        winSum--;
-                    window[slot] = passes;
-                    if (passes)
-                        winSum++;
-                    if (i - startScan + 1 >= WIN && winSum >= MIN_PASS)
-                    {
-                        hasSignal = true;
-                        break;
-                    }
-                }
-                if (!hasSignal)
-                    return false;
-            }
-
-            // Extract fragment XICs within the RT range
-            var xics = TopFragmentExtractor.ExtractFragmentXics(
+            // Extract fragment XICs within the RT range, unless the window scorer already
+            // extracted them scan-major (ExtractXicsScanMajor) over this same range.
+            var xics = precomputedXics ?? TopFragmentExtractor.ExtractFragmentXics(
                 candidate, windowSpectra, windowRts, startScan, endScan, config);
 
             // Per-entry search XIC diagnostic. Fires for every scoring
@@ -214,7 +217,34 @@ namespace pwiz.Osprey.Scoring
 
             XICPeakBounds bestPeak = null;
             double bestRankScore = double.MinValue;
+            double bestCoelutionScore = 0.0;
             int bestPeakIdx = -1;
+
+            // Peak-pick model selection. The pure product form is the DEFAULT (Rust parity +
+            // committed golden); the learned resolution-keyed linear model is opt-in. Precedence:
+            //   1. OSPREY_PICK_LDA_MODEL (env json) -> that model (override for testing new models);
+            //   2. else OSPREY_PICK_LDA -> the hardcoded model for this resolution (Stellar for
+            //      unit, Astral for HRAM), via context.Resolution.HasMs1Features;
+            //   3. else (DEFAULT) -> null == the pure product pick
+            //      (coelution * rt_penalty * ln_intensity, no median-polish factor).
+            // The model + the per-candidate capture (OSPREY_PICK_DUMP_CANDIDATES) both consume the
+            // SAME four raw terms (coelution, ln_intensity, rt_penalty, median_polish); the
+            // per-candidate median-polish cosine is computed once below and reused by both.
+            // Capture is a first-pass-only concern: the override path builds a single synthetic
+            // peak (no CWT candidate set), so it is excluded here just as capturedPeaks below is.
+            PickLdaModel envModel = PickLdaModel.Current;
+            PickLdaModel pickModel;
+            if (envModel != null)
+                pickModel = envModel;                                              // (1) env override
+            else if (OspreyEnvironment.PickLda)
+                pickModel = PickLdaModel.ForResolution(context.Resolution.HasMs1Features); // (2) opt-in model
+            else
+                pickModel = null;                                                  // (3) default: legacy product pick
+            bool modelActive = pickModel != null;
+            bool doDump = context.PickDump != null && !overrideBounds.HasValue;
+            bool needMedianPolish = modelActive || doDump;
+            var dumpRows = doDump ? new List<PickCandidateDump.Row>(peaks.Count) : null;
+
             int diagNScored = 0; // peaks that pass apex-acceptance
             double twoSigmaSq = 2.0 * rtSigma * rtSigma;
             // Capture every scored peak with its raw coelution score
@@ -259,34 +289,29 @@ namespace pwiz.Osprey.Scoring
                     continue;
                 diagNScored++;
 
-                double sum = 0.0;
-                int count = 0;
-                for (int ii = 0; ii < xics.Count; ii++)
+                double rankScore = ScoreCandidatePeak(candidate, xics, refXicIntensities, p, rtResidual,
+                    twoSigmaSq, pickModel, needMedianPolish,
+                    out double coelutionScore, out double rtPenalty, out double intensityWeight, out double medianPolish);
+
+                // Per-candidate capture (OSPREY_PICK_DUMP_CANDIDATES). is_picked is filled in
+                // after the loop once the winning index is known. Records the EXACT raw terms
+                // above so a downstream trainer learns on what the model consumes.
+                if (dumpRows != null)
                 {
-                    for (int jj = ii + 1; jj < xics.Count; jj++)
+                    dumpRows.Add(new PickCandidateDump.Row
                     {
-                        double corr = ScoringMath.PearsonCorrelationInRange(
-                            xics[ii].Intensities, xics[jj].Intensities,
-                            p.StartIndex, p.EndIndex);
-                        if (!double.IsNaN(corr))
-                        {
-                            sum += corr;
-                            count++;
-                        }
-                    }
+                        BaseId = candidate.Id & 0x7FFFFFFFu,
+                        IsDecoy = (candidate.Id & 0x80000000u) != 0,
+                        CandIndex = pi,
+                        Coelution = coelutionScore,
+                        LnIntensity = intensityWeight,
+                        RtPenalty = rtPenalty,
+                        MedianPolish = medianPolish,
+                        ApexRt = peakApexRt,
+                        StartRt = windowRts[startScan + p.StartIndex],
+                        EndRt = windowRts[startScan + p.EndIndex],
+                    });
                 }
-                double coelutionScore = count > 0 ? sum / count : 0.0;
-
-                double rtPenalty = Math.Exp(-(rtResidual * rtResidual) / twoSigmaSq);
-
-                // Intensity tiebreaker (Rust pipeline.rs:6753-6758, added in
-                // v26.3.1 commit 4d0119d): log(1 + apex_intensity) breaks ties
-                // between main peak and shoulder without dominating the
-                // coelution ranking.
-                double apexIntensity = refXicIntensities[p.ApexIndex];
-                double intensityWeight = Math.Log(1.0 + apexIntensity);
-
-                double rankScore = coelutionScore * rtPenalty * intensityWeight;
 
                 // Tie-break via IEEE 754-2008 total order (matches Rust's
                 // f64::total_cmp used in run_search's scored_candidates
@@ -300,6 +325,7 @@ namespace pwiz.Osprey.Scoring
                 if (TotalOrder.Greater(rankScore, bestRankScore))
                 {
                     bestRankScore = rankScore;
+                    bestCoelutionScore = coelutionScore;
                     bestPeak = p;
                     bestPeakIdx = pi;
                 }
@@ -308,42 +334,73 @@ namespace pwiz.Osprey.Scoring
                     capturedPeaks.Add((p, coelutionScore, rankScore));
             }
 
+            // Candidate dump (OSPREY_PICK_DUMP_CANDIDATES): now that the winning peak index is
+            // known, mark the chosen candidate and hand this precursor's rows to the per-file
+            // thread-safe collector (flushed once, per input mzML, by the orchestrator).
+            if (dumpRows != null)
+            {
+                for (int r = 0; r < dumpRows.Count; r++)
+                    dumpRows[r].IsPicked = dumpRows[r].CandIndex == bestPeakIdx;
+                context.PickDump.AddRows(dumpRows);
+            }
+
             // Append peak boundaries to search XIC diagnostic dump
             if (_diagnostics?.ShouldDumpSearchXicFor(candidate.Id) ?? false)
             {
-                string peakDumpPath = "cs_search_xic_entry_" + candidate.Id + ".txt";
-                using (var dw = new StreamWriter(peakDumpPath, true))
+                string peakDumpPath = @"cs_search_xic_entry_" + candidate.Id + @".txt";
+                // A fresh SimpleFileSaver per call: "append" becomes read-existing,
+                // write-existing-plus-new-section, commit. DiagnosticFileLock.For is
+                // keyed by path and shared with OspreyFileDiagnostics.WriteSearchXicDump,
+                // which writes this SAME file earlier in one candidate's scoring - without
+                // a shared lock, two independent SimpleFileSaver commits to one path race
+                // silently instead of the OS-level open conflict a plain writer would have
+                // thrown. Gated to specific candidate ids via OSPREY_DUMP_SEARCH_XIC, so
+                // call volume and the re-read cost are both small.
+                lock (DiagnosticFileLock.For(peakDumpPath))
                 {
-                    dw.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "# CWT PEAKS: {0} candidates", peaks.Count));
-                    dw.WriteLine("peak\tidx\tstart\tapex\tend\tcorr_score");
-                    for (int pi = 0; pi < peaks.Count; pi++)
+                    string existing = File.Exists(peakDumpPath) ? File.ReadAllText(peakDumpPath) : null;
+                    using (var saver = new SimpleFileSaver(peakDumpPath))
                     {
-                        var p = peaks[pi];
-                        int pLen = p.EndIndex - p.StartIndex + 1;
-                        double corrScore = 0.0;
-                        if (pLen >= 3)
+                        using (var dw = new StreamWriter(saver.SafeName))
                         {
-                            double psum = 0.0; int pcnt = 0;
-                            for (int ii = 0; ii < xics.Count; ii++)
-                                for (int jj = ii + 1; jj < xics.Count; jj++)
+                            if (existing != null)
+                                dw.Write(existing);
+                            dw.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                @"# CWT PEAKS: {0} candidates", peaks.Count));
+                            dw.WriteLine(new[] { @"peak", @"idx", @"start", @"apex", @"end", @"corr_score" }.ToDsvLine(TextUtil.SEPARATOR_TSV));
+                            for (int pi = 0; pi < peaks.Count; pi++)
+                            {
+                                var p = peaks[pi];
+                                int pLen = p.EndIndex - p.StartIndex + 1;
+                                double corrScore = 0.0;
+                                if (pLen >= 3)
                                 {
-                                    double c = ScoringMath.PearsonCorrelationInRange(xics[ii].Intensities, xics[jj].Intensities,
-                                        p.StartIndex, p.EndIndex);
-                                    if (!double.IsNaN(c)) { psum += c; pcnt++; }
+                                    double psum = 0.0; int pcnt = 0;
+                                    for (int ii = 0; ii < xics.Count; ii++)
+                                        for (int jj = ii + 1; jj < xics.Count; jj++)
+                                        {
+                                            double c = ScoringMath.PearsonCorrelationInRange(xics[ii].Intensities, xics[jj].Intensities,
+                                                p.StartIndex, p.EndIndex);
+                                            if (!double.IsNaN(c)) { psum += c; pcnt++; }
+                                        }
+                                    corrScore = pcnt > 0 ? psum / pcnt : 0.0;
                                 }
-                            corrScore = pcnt > 0 ? psum / pcnt : 0.0;
+                                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                                dw.WriteLine(new[]
+                                {
+                                    @"peak", pi.ToString(inv), p.StartIndex.ToString(inv), p.ApexIndex.ToString(inv),
+                                    p.EndIndex.ToString(inv), corrScore.ToString(@"F10", inv)
+                                }.ToDsvLine(TextUtil.SEPARATOR_TSV));
+                            }
+                            dw.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                @"# BEST PEAK: idx={0} start={1} apex={2} end={3}",
+                                bestPeakIdx,
+                                bestPeak != null ? bestPeak.StartIndex : -1,
+                                bestPeak != null ? bestPeak.ApexIndex : -1,
+                                bestPeak != null ? bestPeak.EndIndex : -1));
                         }
-                        dw.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "peak\t{0}\t{1}\t{2}\t{3}\t{4:F10}",
-                            pi, p.StartIndex, p.ApexIndex, p.EndIndex, corrScore));
+                        saver.Commit();
                     }
-                    dw.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "# BEST PEAK: idx={0} start={1} apex={2} end={3}",
-                        bestPeakIdx,
-                        bestPeak != null ? bestPeak.StartIndex : -1,
-                        bestPeak != null ? bestPeak.ApexIndex : -1,
-                        bestPeak != null ? bestPeak.EndIndex : -1));
                 }
             }
 
@@ -358,66 +415,79 @@ namespace pwiz.Osprey.Scoring
                 return false;
             }
 
-            // For CWT-path entries (no override), Rust pipeline.rs:7406-7424
-            // RECOMPUTES the peak's apex_index / apex_intensity using
+            // RECOMPUTE the peak's apex_index / apex_intensity using
             // ref_xic[si..=ei] (the highest-total-intensity single
-            // fragment), discarding the apex_index that came out of
+            // fragment), as Rust pipeline.rs:7406-7424 does for CWT-path
+            // entries, discarding the apex_index that came out of
             // detect_cwt_consensus_peaks (which used ref_signal -- the
             // SUM of all fragment intensities). When a peak's max in
             // the summed signal sits at a different scan than the max
             // in the single ref_xic, leaving the consensus apex_index
             // in place produces divergent peak_apex / peak_sharpness
             // vs Rust on the reconciled .scores.parquet (~32k rows on
-            // Stellar before this fix). Override entries are excluded
-            // because Rust's override branch (pipeline.rs:7155-7223)
-            // uses the override-supplied apex_index directly without
-            // refining it -- match by skipping the recompute.
-            if (!overrideBounds.HasValue)
+            // Stellar before this fix).
+            //
+            // Override entries (reconciliation re-scoring) are refined the
+            // same way, deliberately unlike Rust's override branch
+            // (pipeline.rs:7155-7223), which keeps the scan nearest the
+            // consensus apex RT. That scan can carry no signal in the ref_xic
+            // while the rest of the peak does, giving peak_apex = 0 with a
+            // normal peak_area: a feature combination the first-pass model
+            // never trains on (a first-pass apex is the ref_xic max, so a zero
+            // apex there means a zero area). A model weighting peak_apex
+            // negatively scored such re-scored decoys near +14 and emptied the
+            // protein stratum of a library-decoy search (63 of 1,356 reported
+            // on the two-window Stellar subset).
+            int si = bestPeak.StartIndex;
+            int ei = bestPeak.EndIndex;
+            if (config.Scoring.RefXicByCorrelation)
             {
-                int si = bestPeak.StartIndex;
-                int ei = bestPeak.EndIndex;
-                int newApexIdx = si;
-                double newApexVal = refXicIntensities[si];
-                for (int i = si + 1; i <= ei; i++)
-                {
-                    // Use `>=` to match Rust's `max_by` last-on-tie.
-                    if (refXicIntensities[i] >= newApexVal)
-                    {
-                        newApexVal = refXicIntensities[i];
-                        newApexIdx = i;
-                    }
-                }
-                // Rust pipeline.rs:7433-7444 RECOMPUTES `peak.area` and
-                // `peak.signal_to_noise` from `ref_xic[si..=ei]` here, NOT
-                // preserving the original CWT detection's values. The
-                // original area/SNR came from the consensus signal's
-                // boundary (which can differ from the CWT apex's
-                // [start..end] in the ref_xic). Preserving them produces
-                // ~560 bounds_area / ~546 bounds_snr divergent rows on
-                // Stellar where the parquet reports the WRONG (consensus-
-                // boundary) area for the WINNING (ref_xic-boundary) peak.
-                // peak_area / peak_sharpness as PIN features already
-                // recompute correctly via the peak-shape calculators; this
-                // recompute keeps the parquet's bounds_area / bounds_snr
-                // consistent with that.
-                double[] refRtsAll = xics[refXicIdx].RetentionTimes;
-                double newArea = PeakDetector.TrapezoidalArea(
-                    refRtsAll, refXicIntensities, si, ei);
-                double newSnr = PeakDetector.ComputeSnr(
-                    refXicIntensities, newApexIdx, si, ei);
-                bestPeak = new XICPeakBounds
-                {
-                    ApexRt = refRtsAll[newApexIdx],
-                    ApexIntensity = newApexVal,
-                    ApexIndex = newApexIdx,
-                    StartRt = refRtsAll[si],
-                    EndRt = refRtsAll[ei],
-                    StartIndex = si,
-                    EndIndex = ei,
-                    Area = newArea,
-                    SignalToNoise = newSnr,
-                };
+                // OSPREY_REF_XIC=corr: the reference is the fragment that agrees best with the others
+                // inside the chosen peak, so an intense interfered fragment does not set the apex.
+                refXicIdx = ReferenceCorrelations.ChooseReference(xics, si, ei, refXicIdx);
+                refXicIntensities = xics[refXicIdx].Intensities;
             }
+            int newApexIdx = si;
+            double newApexVal = refXicIntensities[si];
+            for (int i = si + 1; i <= ei; i++)
+            {
+                // Use `>=` to match Rust's `max_by` last-on-tie.
+                if (refXicIntensities[i] >= newApexVal)
+                {
+                    newApexVal = refXicIntensities[i];
+                    newApexIdx = i;
+                }
+            }
+            // Rust pipeline.rs:7433-7444 RECOMPUTES `peak.area` and
+            // `peak.signal_to_noise` from `ref_xic[si..=ei]` here, NOT
+            // preserving the original CWT detection's values. The
+            // original area/SNR came from the consensus signal's
+            // boundary (which can differ from the CWT apex's
+            // [start..end] in the ref_xic). Preserving them produces
+            // ~560 bounds_area / ~546 bounds_snr divergent rows on
+            // Stellar where the parquet reports the WRONG (consensus-
+            // boundary) area for the WINNING (ref_xic-boundary) peak.
+            // peak_area / peak_sharpness as PIN features already
+            // recompute correctly via the peak-shape calculators; this
+            // recompute keeps the parquet's bounds_area / bounds_snr
+            // consistent with that.
+            double[] refRtsAll = xics[refXicIdx].RetentionTimes;
+            double newArea = PeakDetector.TrapezoidalArea(
+                refRtsAll, refXicIntensities, si, ei);
+            double newSnr = PeakDetector.ComputeSnr(
+                refXicIntensities, newApexIdx, si, ei);
+            bestPeak = new XICPeakBounds
+            {
+                ApexRt = refRtsAll[newApexIdx],
+                ApexIntensity = newApexVal,
+                ApexIndex = newApexIdx,
+                StartRt = refRtsAll[si],
+                EndRt = refRtsAll[ei],
+                StartIndex = si,
+                EndIndex = ei,
+                Area = newArea,
+                SignalToNoise = newSnr,
+            };
 
             int apexGlobalIdx = startScan + bestPeak.ApexIndex;
 
@@ -453,7 +523,7 @@ namespace pwiz.Osprey.Scoring
             if (context.Resolution.HasMs1Features)
             {
                 ProduceMs1Data(candidate, xics, bestPeak, startScan, windowRts,
-                    ms1Spectra, ms1Calibration,
+                    ms1Spectra, ms1Calibration, config.Scoring.RefXicByCorrelation,
                     out XicData ms1PrecursorXic, out XicData ms1ReferenceXic, out double[] apexEnvelope);
                 if (ms1PrecursorXic != null)
                     peakData.SetMs1(ms1PrecursorXic, ms1ReferenceXic, apexEnvelope);
@@ -470,9 +540,555 @@ namespace pwiz.Osprey.Scoring
                     diagNCwtPeaks, peaks.Count, diagNScored, true, xics);
             }
 
+            // The candidates the runner-up features compare the chosen peak with. A first-pass pick
+            // chose among capturedPeaks; a peak rescored at override bounds was chosen elsewhere, so
+            // it is compared with the candidates the first pass would have chosen among - when a
+            // runner-up feature is in use. Otherwise capturedPeaks is null here and the masked
+            // features report a lone candidate without the second detection.
+            // OSPREY_CORR_FRAGMENT_TOLERANCE: the correlation-shape features read the same fragments
+            // over the same scans re-extracted at the wider tolerance, and - when one that reads them
+            // is computed - compare the chosen peak with the same candidates by their coelution over
+            // those XICs. Taken from the window scorer's scan-major pass when it extracted them over
+            // this same range, otherwise extracted here once the peak is chosen; released with it.
+            var corrConfig = context.CorrelationConfig;
+            var corrXics = corrConfig != null
+                ? precomputedCorrXics ?? TopFragmentExtractor.ExtractFragmentXics(candidate, windowSpectra, windowRts,
+                    startScan, endScan, corrConfig)
+                : null;
+            var corrCandidateConfig = _correlationCandidates ? corrConfig : null;
+            List<(XICPeakBounds peak, double coelutionScore, double rankScore)> corrRunnerUpPeaks = null;
+            var runnerUpPeaks = overrideBounds.HasValue && context.OverrideRunnerUpCandidates
+                ? OverrideRunnerUpCandidates(candidate, windowSpectra, windowRts, expectedRt, rtTolerance,
+                    twoSigmaSq, pickModel, config, overrideBounds.Value, bestPeak, bestCoelutionScore, bestRankScore,
+                    corrCandidateConfig, corrXics, out corrRunnerUpPeaks)
+                : capturedPeaks;
+            if (corrCandidateConfig != null && !overrideBounds.HasValue)
+                corrRunnerUpPeaks = WithCoelutionOver(corrXics, capturedPeaks);
+
             extracted = new ExtractedPeak(
-                xics, refXicIdx, refXicIntensities, bestPeak, startScan, apexSpectrum, capturedPeaks);
+                xics, refXicIdx, refXicIntensities, bestPeak, startScan, apexSpectrum, capturedPeaks, runnerUpPeaks);
+            if (corrXics != null)
+                extracted.SetCorrelationXics(corrXics, corrRunnerUpPeaks);
             return true;
+        }
+
+        // The candidates with each one's coelution score replaced by the mean pairwise correlation of
+        // xics over its bounds, which must index the same scans; the pick (rank) scores are kept.
+        private static List<(XICPeakBounds peak, double coelutionScore, double rankScore)> WithCoelutionOver(
+            List<XicData> xics, List<(XICPeakBounds peak, double coelutionScore, double rankScore)> candidates)
+        {
+            var result = new List<(XICPeakBounds peak, double coelutionScore, double rankScore)>(candidates.Count);
+            foreach (var c in candidates)
+                result.Add((c.peak, MeanPairCorrelation(xics, c.peak.StartIndex, c.peak.EndIndex), c.rankScore));
+            return result;
+        }
+
+        /// <summary>
+        /// Scores one candidate peak for the pick: mean pairwise fragment coelution over the peak,
+        /// a Gaussian RT penalty, the log apex intensity of the reference XIC and (when
+        /// <paramref name="needMedianPolish"/>) the candidate's library cosine, combined by the
+        /// pick model or, without one, as the product coelution * rt_penalty * ln_intensity.
+        /// Returns the pick (rank) score.
+        /// </summary>
+        private static double ScoreCandidatePeak(LibraryEntry candidate, List<XicData> xics,
+            double[] refXicIntensities, XICPeakBounds p, double rtResidual, double twoSigmaSq,
+            PickLdaModel pickModel, bool needMedianPolish,
+            out double coelutionScore, out double rtPenalty, out double intensityWeight, out double medianPolish)
+        {
+            coelutionScore = MeanPairCorrelation(xics, p.StartIndex, p.EndIndex);
+
+            rtPenalty = Math.Exp(-(rtResidual * rtResidual) / twoSigmaSq);
+
+            // Intensity tiebreaker (Rust pipeline.rs:6753-6758, added in
+            // v26.3.1 commit 4d0119d): log(1 + apex_intensity) breaks ties
+            // between main peak and shoulder without dominating the
+            // coelution ranking.
+            double apexIntensity = refXicIntensities[p.ApexIndex];
+            intensityWeight = Math.Log(1.0 + apexIntensity);
+
+            // Per-candidate median-polish cosine (feature 15 computed per candidate, not
+            // only for the winner). Computed ONCE here and reused by the linear model and
+            // the candidate dump. Neutral 1.0 when neither is active, so it costs nothing on
+            // the legacy product path. Same value the dump records.
+            medianPolish = needMedianPolish
+                ? CandidateLibCosine(xics, candidate, p)
+                : 1.0;
+
+            if (pickModel != null)
+            {
+                // Learned linear pick model (OSPREY_PICK_LDA / OSPREY_PICK_LDA_MODEL): replace the
+                // product form with a standardized linear combination of the same four raw
+                // terms -- median_polish is a proper weighted feature here. The argmax +
+                // total-order tie-break are unchanged.
+                return pickModel.Score(coelutionScore, intensityWeight, rtPenalty, medianPolish);
+            }
+            // Default (product-form) pick: the pure product form, exactly
+            // coelution * rt_penalty * ln_intensity, with no median-polish factor. This is
+            // the default (the learned model is opt-in via OSPREY_PICK_LDA) and the Rust
+            // cross-impl-parity / regression-golden pick.
+            return coelutionScore * rtPenalty * intensityWeight;
+        }
+
+        /// <summary>
+        /// The runner-up candidates for a peak rescored at override bounds (reconciliation or
+        /// gap-fill): the chosen peak first, with the scores it was rescored with, then every
+        /// candidate the first-pass search would have chosen among - CWT detection over the
+        /// normal search window, the same apex acceptance and the same pick score - except those
+        /// whose apex falls inside the imposed bounds, which the chosen peak stands for. So the
+        /// runner-up features mean what they mean in the first pass, and a peak moved off a
+        /// stronger candidate shows a negative margin. Only the runner-up features read this;
+        /// the Stage 6 candidate list stays empty on this path.
+        /// </summary>
+        internal static List<(XICPeakBounds peak, double coelutionScore, double rankScore)> OverrideRunnerUpCandidates(
+            LibraryEntry candidate, List<Spectrum> windowSpectra, double[] windowRts, double expectedRt,
+            double rtTolerance, double twoSigmaSq, PickLdaModel pickModel, OspreyConfig config,
+            (double Apex, double Start, double End) bounds, XICPeakBounds chosen, double chosenCoelution,
+            double chosenRank, OspreyConfig corrConfig, List<XicData> chosenCorrXics,
+            out List<(XICPeakBounds peak, double coelutionScore, double rankScore)> corrResult)
+        {
+            // Chosen first: PeakCandidatesByproduct takes the first bounds match as the chosen
+            // peak, and these candidates index a different window, so one could match by chance.
+            var result = new List<(XICPeakBounds peak, double coelutionScore, double rankScore)>
+            {
+                (chosen, chosenCoelution, chosenRank)
+            };
+            // The same list with each coelution score over the correlation XICs (corrConfig), when set.
+            corrResult = corrConfig != null
+                ? new List<(XICPeakBounds peak, double coelutionScore, double rankScore)>
+                {
+                    (chosen, MeanPairCorrelation(chosenCorrXics, chosen.StartIndex, chosen.EndIndex), chosenRank)
+                }
+                : null;
+            FindScanRange(null, windowRts, windowRts.Length, expectedRt, rtTolerance,
+                out int startScan, out int endScan);
+            if (startScan < 0 || endScan - startScan + 1 < 5)
+                return result;
+            // The first pass's signal prefilter (TryExtract) gates detection on the top-6 fragments
+            // however many XICs are extracted. A window it would reject gave the first pass no
+            // candidates to choose among, so the imposed peak stands alone.
+            if (config.PrefilterEnabled &&
+                !HasPrefilterSignal(candidate, windowSpectra, startScan, endScan, config.FragmentTolerance))
+            {
+                return result;
+            }
+            var xics = TopFragmentExtractor.ExtractFragmentXics(candidate, windowSpectra, windowRts,
+                startScan, endScan, config);
+            if (xics.Count < 2)
+                return result;
+            var peaks = DetectCandidatePeaks(null, xics, out _);
+            if (peaks == null || peaks.Count == 0)
+                return result;
+            var corrXics = corrConfig != null
+                ? TopFragmentExtractor.ExtractFragmentXics(candidate, windowSpectra, windowRts, startScan, endScan, corrConfig)
+                : null;
+
+            int refXicIdx = 0;
+            double refXicBestTotal = -1.0;
+            for (int f = 0; f < xics.Count; f++)
+            {
+                double total = 0.0;
+                for (int i = 0; i < xics[f].Intensities.Length; i++)
+                    total += xics[f].Intensities[i];
+                if (total >= refXicBestTotal) { refXicBestTotal = total; refXicIdx = f; }
+            }
+            double[] refXicIntensities = xics[refXicIdx].Intensities;
+
+            foreach (var p in peaks)
+            {
+                if (p.EndIndex - p.StartIndex + 1 < 3)
+                    continue;
+                double apexRt = windowRts[startScan + p.ApexIndex];
+                double rtResidual = Math.Abs(apexRt - expectedRt);
+                if (rtResidual > rtTolerance || (apexRt >= bounds.Start && apexRt <= bounds.End))
+                    continue;
+                double rankScore = ScoreCandidatePeak(candidate, xics, refXicIntensities, p, rtResidual,
+                    twoSigmaSq, pickModel, pickModel != null, out double coelutionScore, out _, out _, out _);
+                result.Add((p, coelutionScore, rankScore));
+                if (corrXics != null)
+                    corrResult.Add((p, MeanPairCorrelation(corrXics, p.StartIndex, p.EndIndex), rankScore));
+            }
+            return result;
+        }
+
+        // Mean of the valid pairwise fragment correlations over [start, end], 0 when none: the pick's
+        // coelution score.
+        private static double MeanPairCorrelation(List<XicData> xics, int start, int end)
+        {
+            double sum = 0.0;
+            int count = 0;
+            for (int ii = 0; ii < xics.Count; ii++)
+            {
+                for (int jj = ii + 1; jj < xics.Count; jj++)
+                {
+                    double corr = ScoringMath.PearsonCorrelationInRange(
+                        xics[ii].Intensities, xics[jj].Intensities,
+                        start, end);
+                    if (!double.IsNaN(corr))
+                    {
+                        sum += corr;
+                        count++;
+                    }
+                }
+            }
+            return count > 0 ? sum / count : 0.0;
+        }
+
+        /// <summary>
+        /// Evaluate the signal prefilter <see cref="TryExtract"/> would run, for every candidate
+        /// of a window at once and scan-major: the outer loop walks the window's spectra in
+        /// order, the inner loop the candidates whose scan range covers that spectrum and that
+        /// have not yet passed or run out of range. Each candidate carries the same 4-scan ring
+        /// and count the candidate-major loop does, so its verdict is identical - the verdict
+        /// depends only on the candidate, its scan range and the spectra - while each spectrum's
+        /// arrays are touched once, while hot, instead of once per candidate.
+        /// <para>Returns one verdict per candidate, aligned with <paramref name="candidates"/>,
+        /// with each prefiltered candidate's expected RT and XIC scan range (start -1 for the
+        /// others), which TryExtract and <see cref="ExtractXicsScanMajor"/> then use instead of
+        /// resolving them again; null when the prefilter does not run at all. A candidate the
+        /// prefilter would not reach in <see cref="TryExtract"/> (boundary override, no or too
+        /// short a scan range) stays <see cref="PrefilterVerdict.not_computed"/>, so TryExtract
+        /// handles it as before.</para>
+        /// </summary>
+        public WindowPrefilter ComputePrefilterScanMajor(
+            List<LibraryEntry> candidates,
+            List<Spectrum> windowSpectra,
+            double[] windowRts,
+            RTCalibration rtCalibration,
+            double globalRtTolerance,
+            ScoringContext context)
+        {
+            var config = context.Config;
+            int nScans = windowSpectra.Count;
+            if (!config.PrefilterEnabled || nScans < 5)
+                return null;
+
+            int nCandidates = candidates.Count;
+            var prefilter = new WindowPrefilter(nCandidates);
+            var verdicts = prefilter.Verdicts;
+            var startScans = prefilter.StartScans;
+            var endScans = prefilter.EndScans;
+            // Each candidate's top-6 fragment m/z windows, computed once rather than per scan.
+            const int STRIDE = FragmentMath.TOP_N_WINDOW_VALUES;
+            var fragmentWindows = new double[nCandidates * STRIDE];
+            var fragmentWindowCounts = new int[nCandidates];
+            var fragmentTolerance = config.FragmentTolerance;
+            // Candidates entering at each scan, as a counting sort on start scan.
+            var enterOffsets = new int[nScans + 1];
+            for (int c = 0; c < nCandidates; c++)
+            {
+                startScans[c] = -1;
+                if (!TryResolveScanRange(candidates[c], windowRts, rtCalibration,
+                        CandidateRtTolerance(candidates[c], globalRtTolerance, context), context, out var overrideBounds, out double expectedRt, out int startScan, out int endScan) ||
+                    overrideBounds.HasValue)
+                {
+                    continue;
+                }
+                startScans[c] = startScan;
+                endScans[c] = endScan;
+                prefilter.ExpectedRts[c] = expectedRt;
+                fragmentWindowCounts[c] = FragmentMath.GetTopNFragmentWindows(candidates[c],
+                    fragmentTolerance, new Span<double>(fragmentWindows, c * STRIDE, STRIDE));
+                enterOffsets[startScan + 1]++;
+            }
+            for (int s = 0; s < nScans; s++)
+                enterOffsets[s + 1] += enterOffsets[s];
+            var entering = new int[enterOffsets[nScans]];
+            var fillPos = (int[])enterOffsets.Clone();
+            for (int c = 0; c < nCandidates; c++)
+            {
+                if (startScans[c] >= 0)
+                    entering[fillPos[startScans[c]]++] = c;
+            }
+
+            // Per candidate: bit i of ring is the match result for the scan at offset
+            // (k * PREFILTER_WINDOW + i) from its start; ringSums counts the set bits.
+            var ring = new byte[nCandidates];
+            var ringSums = new byte[nCandidates];
+            var active = new int[entering.Length];
+            int nActive = 0;
+            for (int s = 0; s < nScans; s++)
+            {
+                for (int e = enterOffsets[s]; e < enterOffsets[s + 1]; e++)
+                    active[nActive++] = entering[e];
+
+                var spectrum = windowSpectra[s];
+                int a = 0;
+                while (a < nActive)
+                {
+                    int c = active[a];
+                    bool passes = FragmentMath.HasTopNFragmentMatch(
+                        new ReadOnlySpan<double>(fragmentWindows, c * STRIDE, fragmentWindowCounts[c]),
+                        spectrum);
+                    int offset = s - startScans[c];
+                    int bit = 1 << (offset % PREFILTER_WINDOW);
+                    if ((ring[c] & bit) != 0)
+                        ringSums[c]--;
+                    if (passes)
+                    {
+                        ring[c] = (byte)(ring[c] | bit);
+                        ringSums[c]++;
+                    }
+                    else
+                    {
+                        ring[c] = (byte)(ring[c] & ~bit);
+                    }
+
+                    PrefilterVerdict verdict = PrefilterVerdict.not_computed;
+                    if (offset + 1 >= PREFILTER_WINDOW && ringSums[c] >= PREFILTER_MIN_PASS)
+                        verdict = PrefilterVerdict.passed;
+                    else if (s == endScans[c])
+                        verdict = PrefilterVerdict.failed;
+                    if (verdict == PrefilterVerdict.not_computed)
+                    {
+                        a++;
+                        continue;
+                    }
+                    // Finished: record it and swap the last active candidate into this slot.
+                    // Visiting order within a scan does not affect any candidate's verdict.
+                    verdicts[c] = verdict;
+                    active[a] = active[--nActive];
+                }
+            }
+            return prefilter;
+        }
+
+        /// <summary>
+        /// Extract the fragment XICs <see cref="TryExtract"/> would extract for the candidates in
+        /// [<paramref name="blockStart"/>, <paramref name="blockEnd"/>) that passed
+        /// <see cref="ComputePrefilterScanMajor"/>, scan-major: the outer loop walks the spectra
+        /// the block's scan ranges cover, the inner loop the candidates whose range covers that
+        /// spectrum, so each spectrum is probed for all of the block's fragments while its arrays
+        /// are in cache, instead of once per candidate. Each value comes from the same
+        /// <see cref="TopFragmentExtractor.FindClosestPeakInWindow(Spectrum, double, double, double)"/>
+        /// call over the same fragments, m/z windows and scan range as
+        /// <see cref="TopFragmentExtractor.ExtractFragmentXics"/>, so the XICs are identical.
+        /// <para>Returns one XIC list per block candidate (index c - blockStart), null for a
+        /// candidate that did not pass, which TryExtract then handles as before. The block bounds
+        /// how many candidates' XICs are alive at once.</para>
+        /// <para>With a <paramref name="corrConfig"/> (<see cref="ScoringContext.CorrelationConfig"/>),
+        /// the same pass also extracts the wider-tolerance XICs TryExtract would otherwise
+        /// re-extract candidate by candidate once a peak is chosen, into
+        /// <paramref name="blockCorrXics"/>; null without one. Probing each spectrum for both
+        /// windows while it is in cache is what makes the second set cheap.</para>
+        /// </summary>
+        public static List<XicData>[] ExtractXicsScanMajor(
+            List<LibraryEntry> candidates,
+            int blockStart,
+            int blockEnd,
+            WindowPrefilter prefilter,
+            List<Spectrum> windowSpectra,
+            double[] windowRts,
+            OspreyConfig config,
+            OspreyConfig corrConfig,
+            out List<XicData>[] blockCorrXics)
+        {
+            var verdicts = prefilter.Verdicts;
+            var startScans = prefilter.StartScans;
+            var endScans = prefilter.EndScans;
+            int blockSize = blockEnd - blockStart;
+            var blockXics = new List<XicData>[blockSize];
+            // One target per (passing candidate, top fragment): its m/z window and XIC array,
+            // at slot b * MAX_FRAGS + t for block candidate b and its t-th top fragment.
+            int MAX_FRAGS = config.Scoring.XicFragments;
+            var targetMzs = new double[blockSize * MAX_FRAGS];
+            var targetLowers = new double[blockSize * MAX_FRAGS];
+            var targetUppers = new double[blockSize * MAX_FRAGS];
+            var targetIntensities = new double[blockSize * MAX_FRAGS][];
+            var targetCounts = new int[blockSize];
+            var fragmentTolerance = config.FragmentTolerance;
+            // The wider-tolerance targets, at the same slots: same fragments, same scans.
+            blockCorrXics = corrConfig != null ? new List<XicData>[blockSize] : null;
+            var corrLowers = corrConfig != null ? new double[blockSize * MAX_FRAGS] : null;
+            var corrUppers = corrConfig != null ? new double[blockSize * MAX_FRAGS] : null;
+            var corrIntensities = corrConfig != null ? new double[blockSize * MAX_FRAGS][] : null;
+            int firstScan = int.MaxValue;
+            int lastScan = -1;
+            int nPassing = 0;
+            for (int b = 0; b < blockSize; b++)
+            {
+                int c = blockStart + b;
+                if (verdicts[c] != PrefilterVerdict.passed)
+                    continue;
+                // The same XICs and m/z windows ExtractFragmentXics sets up; a candidate without
+                // fragments gets none, as there.
+                var xics = TopFragmentExtractor.CreateFragmentXics(candidates[c], windowRts,
+                    startScans[c], endScans[c], fragmentTolerance, MAX_FRAGS,
+                    new Span<double>(targetMzs, b * MAX_FRAGS, MAX_FRAGS),
+                    new Span<double>(targetLowers, b * MAX_FRAGS, MAX_FRAGS),
+                    new Span<double>(targetUppers, b * MAX_FRAGS, MAX_FRAGS));
+                for (int t = 0; t < xics.Count; t++)
+                    targetIntensities[b * MAX_FRAGS + t] = xics[t].Intensities;
+                targetCounts[b] = xics.Count;
+                blockXics[b] = xics;
+                if (corrConfig != null)
+                {
+                    var corrXics = TopFragmentExtractor.CreateFragmentXics(candidates[c], windowRts,
+                        startScans[c], endScans[c], corrConfig.FragmentTolerance, MAX_FRAGS,
+                        new Span<double>(targetMzs, b * MAX_FRAGS, MAX_FRAGS),
+                        new Span<double>(corrLowers, b * MAX_FRAGS, MAX_FRAGS),
+                        new Span<double>(corrUppers, b * MAX_FRAGS, MAX_FRAGS));
+                    for (int t = 0; t < corrXics.Count; t++)
+                        corrIntensities[b * MAX_FRAGS + t] = corrXics[t].Intensities;
+                    blockCorrXics[b] = corrXics;
+                }
+                firstScan = Math.Min(firstScan, startScans[c]);
+                lastScan = Math.Max(lastScan, endScans[c]);
+                nPassing++;
+            }
+            if (nPassing == 0)
+                return blockXics;
+
+            // Block candidates entering at each scan, as a counting sort on start scan.
+            int span = lastScan - firstScan + 1;
+            var enterOffsets = new int[span + 1];
+            for (int b = 0; b < blockSize; b++)
+            {
+                if (blockXics[b] != null)
+                    enterOffsets[startScans[blockStart + b] - firstScan + 1]++;
+            }
+            for (int s = 0; s < span; s++)
+                enterOffsets[s + 1] += enterOffsets[s];
+            var entering = new int[nPassing];
+            var fillPos = (int[])enterOffsets.Clone();
+            for (int b = 0; b < blockSize; b++)
+            {
+                if (blockXics[b] != null)
+                    entering[fillPos[startScans[blockStart + b] - firstScan]++] = b;
+            }
+
+            var active = new int[nPassing];
+            int nActive = 0;
+            for (int s = firstScan; s <= lastScan; s++)
+            {
+                for (int e = enterOffsets[s - firstScan]; e < enterOffsets[s - firstScan + 1]; e++)
+                    active[nActive++] = entering[e];
+
+                var spectrum = windowSpectra[s];
+                var spectrumIntensities = spectrum.Intensities;
+                int a = 0;
+                while (a < nActive)
+                {
+                    int b = active[a];
+                    int c = blockStart + b;
+                    int offset = s - startScans[c];
+                    int targetEnd = b * MAX_FRAGS + targetCounts[b];
+                    if (corrIntensities == null)
+                    {
+                        for (int target = b * MAX_FRAGS; target < targetEnd; target++)
+                        {
+                            int best = TopFragmentExtractor.FindClosestPeakInWindow(spectrum,
+                                targetMzs[target], targetLowers[target], targetUppers[target]);
+                            if (best >= 0)
+                                targetIntensities[target][offset] = spectrumIntensities[best];
+                        }
+                    }
+                    else
+                    {
+                        for (int target = b * MAX_FRAGS; target < targetEnd; target++)
+                        {
+                            int best = TopFragmentExtractor.FindClosestPeakInWindows(spectrum, targetMzs[target],
+                                targetLowers[target], targetUppers[target], corrLowers[target], corrUppers[target],
+                                out int corrBest);
+                            if (best >= 0)
+                                targetIntensities[target][offset] = spectrumIntensities[best];
+                            if (corrBest >= 0)
+                                corrIntensities[target][offset] = spectrumIntensities[corrBest];
+                        }
+                    }
+                    // Past its range: swap the last active candidate into this slot.
+                    if (s == endScans[c])
+                        active[a] = active[--nActive];
+                    else
+                        a++;
+                }
+            }
+            return blockXics;
+        }
+
+        /// <summary>
+        /// The RT search half-width for <paramref name="candidate"/>: the global one, or the
+        /// library-RT-dependent one when <see cref="ScoringContext.LocalRtTolerance"/> is set
+        /// (OSPREY_LOCAL_RT_TOLERANCE). <see cref="TryExtract"/> and
+        /// <see cref="ComputePrefilterScanMajor"/> both resolve it here, so the prefilter's scan
+        /// range and the extraction's apex window agree.
+        /// </summary>
+        internal static double CandidateRtTolerance(LibraryEntry candidate, double globalRtTolerance,
+            ScoringContext context)
+        {
+            var local = context.LocalRtTolerance;
+            return local != null ? local.HalfWidth(candidate.RetentionTime) : globalRtTolerance;
+        }
+
+        /// <summary>
+        /// The candidate's boundary override (Stage 6 re-scoring), expected RT and XIC scan
+        /// range, as both <see cref="TryExtract"/> and <see cref="ComputePrefilterScanMajor"/>
+        /// see them. Returns false when no range of at least 5 scans exists, where TryExtract
+        /// drops the candidate.
+        /// </summary>
+        internal static bool TryResolveScanRange(
+            LibraryEntry candidate,
+            double[] windowRts,
+            RTCalibration rtCalibration,
+            double rtTolerance,
+            ScoringContext context,
+            out (double Apex, double Start, double End)? overrideBounds,
+            out double expectedRt,
+            out int startScan,
+            out int endScan)
+        {
+            // Stage 6 boundary override (post-FDR re-scoring): when set,
+            // peak detection + the signal pre-filter are skipped and
+            // scoring uses the supplied (apex, start, end) RT triple.
+            // Mirrors the boundary_overrides path in run_search at
+            // osprey/crates/osprey/src/pipeline.rs:6453-6664.
+            overrideBounds = null;
+            if (context.BoundaryOverrides != null &&
+                context.BoundaryOverrides.TryGetValue(candidate.Id, out var bnd))
+            {
+                overrideBounds = bnd;
+            }
+
+            // Determine RT search window.
+            expectedRt = rtCalibration != null
+                ? rtCalibration.Predict(candidate.RetentionTime)
+                : candidate.RetentionTime;
+
+            // Find scan range for XIC extraction. Extracted to FindScanRange
+            // (override-bounds vs normal-search filter shapes).
+            FindScanRange(overrideBounds, windowRts, windowRts.Length, expectedRt, rtTolerance,
+                out startScan, out endScan);
+
+            return startScan >= 0 && endScan >= 0 && endScan - startScan + 1 >= 5;
+        }
+
+        /// <summary>
+        /// The candidate-major signal prefilter: walk the candidate's scan range in order and
+        /// pass as soon as some <see cref="PREFILTER_WINDOW"/> consecutive scans hold at least
+        /// <see cref="PREFILTER_MIN_PASS"/> top-6 fragment matches.
+        /// </summary>
+        internal static bool HasPrefilterSignal(
+            LibraryEntry candidate,
+            List<Spectrum> windowSpectra,
+            int startScan,
+            int endScan,
+            FragmentToleranceConfig fragmentTolerance)
+        {
+            bool[] window = new bool[PREFILTER_WINDOW];
+            int winSum = 0;
+            for (int i = startScan; i <= endScan; i++)
+            {
+                bool passes = FragmentMath.HasTopNFragmentMatch(
+                    candidate, windowSpectra[i], fragmentTolerance);
+                int slot = (i - startScan) % PREFILTER_WINDOW;
+                if (window[slot])
+                    winSum--;
+                window[slot] = passes;
+                if (passes)
+                    winSum++;
+                if (i - startScan + 1 >= PREFILTER_WINDOW && winSum >= PREFILTER_MIN_PASS)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -526,6 +1142,31 @@ namespace pwiz.Osprey.Scoring
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Library spectral-match term for ONE candidate window: the median-polish cosine of the
+        /// cropped peak XICs against the theoretical library fragments -- feature 15 computed per
+        /// candidate rather than only for the winner. This is the <c>median_polish</c> term the
+        /// learned pick model weights and the OSPREY_PICK_DUMP_CANDIDATES capture records. Crop +
+        /// fit mirror <see cref="CoelutionScorer"/>'s best-peak median-polish publish exactly, so
+        /// for the chosen peak this equals the reported median_polish_cosine. Neutral (1.0) when
+        /// the window is too short, the fit does not converge, or the cosine is NaN/&lt;=0.
+        /// Mirrors skyline-osprey-tool OspreyFeatureScorer.WindowTerms.
+        /// </summary>
+        private static double CandidateLibCosine(List<XicData> xics, LibraryEntry candidate, XICPeakBounds p)
+        {
+            int peakLen = p.EndIndex - p.StartIndex + 1;
+            if (peakLen < 3 || xics.Count == 0)
+                return 1.0;
+
+            // The fit over the peak's scans, in place: the pick fits every candidate peak.
+            if (!TukeyMedianPolish.TryLibCosineOverScans(xics, p.StartIndex, peakLen, candidate.Fragments,
+                    TukeyMedianPolish.SCORING_MAX_ITERATIONS, TukeyMedianPolish.SCORING_TOLERANCE, out double lc))
+            {
+                return 1.0;
+            }
+            return !double.IsNaN(lc) && lc > 0.0 ? lc : 1.0;
         }
 
         /// <summary>
@@ -697,7 +1338,7 @@ namespace pwiz.Osprey.Scoring
         private static void ProduceMs1Data(
             LibraryEntry candidate, List<XicData> xics, XICPeakBounds peak,
             int startScan, double[] windowRts,
-            List<MS1Spectrum> ms1Spectra, MzCalibrationResult ms1Calibration,
+            List<MS1Spectrum> ms1Spectra, MzCalibrationResult ms1Calibration, bool refXicByCorrelation,
             out XicData precursorXic, out XicData referenceXic, out double[] apexEnvelope)
         {
             precursorXic = null;
@@ -727,6 +1368,8 @@ namespace pwiz.Osprey.Scoring
                     total += inten[k];
                 if (total >= bestTotal) { bestTotal = total; refXicIdx = f; }
             }
+            if (refXicByCorrelation)
+                refXicIdx = ReferenceCorrelations.ChooseReference(xics, start, end, refXicIdx);
 
             // MS1 calibration: reverse-calibrate search m/z and use calibrated tolerance.
             // Matches Rust pipeline.rs:5363-5370 (reverse_calibrate_mz + calibrated_tolerance_ppm).
@@ -738,7 +1381,7 @@ namespace pwiz.Osprey.Scoring
                 // calibrated_tolerance_ppm: max(3*SD, 1.0) ppm
                 ms1TolPpm = Math.Max(3.0 * ms1Calibration.SD, 1.0);
                 // reverse_calibrate_mz: observed ~ theoretical + offset
-                if (ms1Calibration.Unit == "Th")
+                if (ms1Calibration.Unit == MzCalibration.UNIT_TH)
                     searchMz = candidate.PrecursorMz + ms1Calibration.Mean;
                 else
                     searchMz = candidate.PrecursorMz * (1.0 + ms1Calibration.Mean / 1e6);
@@ -792,6 +1435,80 @@ namespace pwiz.Osprey.Scoring
     }
 
     /// <summary>
+    /// A candidate's signal-prefilter verdict when
+    /// <see cref="PeakDataExtractor.ComputePrefilterScanMajor"/> evaluated it ahead of
+    /// <see cref="PeakDataExtractor.TryExtract"/>; <see cref="not_computed"/> leaves TryExtract
+    /// to evaluate it itself.
+    /// </summary>
+    internal enum PrefilterVerdict : byte
+    {
+        not_computed,
+        passed,
+        failed
+    }
+
+    /// <summary>
+    /// What <see cref="PeakDataExtractor.ComputePrefilterScanMajor"/> resolved for each candidate
+    /// of a window, aligned with its candidate list: the prefilter verdict and, for a prefiltered
+    /// candidate, its expected RT and XIC scan range (start -1 for the others). TryExtract and
+    /// <see cref="PeakDataExtractor.ExtractXicsScanMajor"/> use these rather than resolving the
+    /// range again, so each candidate's range is resolved once.
+    /// </summary>
+    internal sealed class WindowPrefilter
+    {
+        public WindowPrefilter(int nCandidates)
+        {
+            Verdicts = new PrefilterVerdict[nCandidates];
+            StartScans = new int[nCandidates];
+            EndScans = new int[nCandidates];
+            ExpectedRts = new double[nCandidates];
+        }
+
+        public PrefilterVerdict[] Verdicts { get; }
+        public int[] StartScans { get; }
+        public int[] EndScans { get; }
+        public double[] ExpectedRts { get; }
+
+        /// <summary>
+        /// The end (exclusive) of the block of consecutive candidates starting at
+        /// <paramref name="blockStart"/> whose XICs <see cref="PeakDataExtractor.ExtractXicsScanMajor"/>
+        /// extracts at once: at most <paramref name="maxCandidates"/> candidates, and no more
+        /// than fit in <paramref name="maxBytes"/> of XICs, but always at least one candidate.
+        /// The candidate count alone does not bound memory, since a wide RT tolerance (a failed
+        /// calibration's fallback) makes every scan range, and so every XIC, several times longer.
+        /// </summary>
+        public int NextXicBlockEnd(int blockStart, int maxCandidates, long maxBytes, int xicFragments)
+        {
+            int nCandidates = Verdicts.Length;
+            int blockLimit = (int)Math.Min(nCandidates, (long)blockStart + maxCandidates);
+            int blockEnd = blockStart;
+            long blockBytes = 0;
+            while (blockEnd < blockLimit)
+            {
+                long bytes = XicBytes(blockEnd, xicFragments);
+                if (blockEnd > blockStart && blockBytes + bytes > maxBytes)
+                    break;
+                blockBytes += bytes;
+                blockEnd++;
+            }
+            return blockEnd;
+        }
+
+        /// <summary>
+        /// An upper bound on the bytes of candidate <paramref name="c"/>'s XICs: one intensity
+        /// array per top fragment plus the shared RT array, over its scan range; 0 for a
+        /// candidate that did not pass, which gets none.
+        /// </summary>
+        private long XicBytes(int c, int xicFragments)
+        {
+            if (Verdicts[c] != PrefilterVerdict.passed)
+                return 0;
+            long rangeLen = EndScans[c] - StartScans[c] + 1;
+            return (xicFragments + 1) * rangeLen * sizeof(double);
+        }
+    }
+
+    /// <summary>
     /// The side artifacts a successful <see cref="PeakDataExtractor.TryExtract"/>
     /// hands back to the scorer: the extracted XICs, the reference-XIC selection,
     /// the winning peak, the window start offset, the apex spectrum, and the
@@ -809,11 +1526,34 @@ namespace pwiz.Osprey.Scoring
         public Spectrum ApexSpectrum { get; }
         public List<(XICPeakBounds peak, double coelutionScore, double rankScore)> CapturedPeaks { get; }
 
+        /// <summary>
+        /// The candidates the runner-up features compare <see cref="BestPeak"/> with:
+        /// <see cref="CapturedPeaks"/> for a first-pass pick, and for a peak rescored at
+        /// override bounds the candidates the first pass would have chosen among.
+        /// </summary>
+        public List<(XICPeakBounds peak, double coelutionScore, double rankScore)> RunnerUpPeaks { get; }
+
+        /// <summary>
+        /// The same fragments' XICs over the same scans at the wider correlation tolerance
+        /// (<see cref="ScoringContext.CorrelationConfig"/>), which the correlation-shape features
+        /// score; null when that tolerance is off, and those features then score <see cref="Xics"/>.
+        /// </summary>
+        public List<XicData> CorrelationXics { get; private set; }
+
+        /// <summary>
+        /// <see cref="RunnerUpPeaks"/> with each coelution score taken over the correlation XICs
+        /// (the pick scores unchanged); null when <see cref="CorrelationXics"/> or <see cref="RunnerUpPeaks"/>
+        /// is, or when no computed feature reads it.
+        /// </summary>
+        public List<(XICPeakBounds peak, double coelutionScore, double rankScore)> CorrelationRunnerUpPeaks { get; private set; }
+
         public ExtractedPeak(
             List<XicData> xics, int refXicIdx, double[] refXicIntensities,
             XICPeakBounds bestPeak, int startScan, Spectrum apexSpectrum,
-            List<(XICPeakBounds peak, double coelutionScore, double rankScore)> capturedPeaks)
+            List<(XICPeakBounds peak, double coelutionScore, double rankScore)> capturedPeaks,
+            List<(XICPeakBounds peak, double coelutionScore, double rankScore)> runnerUpPeaks)
         {
+            RunnerUpPeaks = runnerUpPeaks;
             Xics = xics;
             RefXicIdx = refXicIdx;
             RefXicIntensities = refXicIntensities;
@@ -821,6 +1561,13 @@ namespace pwiz.Osprey.Scoring
             StartScan = startScan;
             ApexSpectrum = apexSpectrum;
             CapturedPeaks = capturedPeaks;
+        }
+
+        public void SetCorrelationXics(List<XicData> correlationXics,
+            List<(XICPeakBounds peak, double coelutionScore, double rankScore)> correlationRunnerUpPeaks)
+        {
+            CorrelationXics = correlationXics;
+            CorrelationRunnerUpPeaks = correlationRunnerUpPeaks;
         }
     }
 }

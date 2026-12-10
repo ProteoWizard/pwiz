@@ -87,14 +87,58 @@ namespace pwiz.Osprey.Chromatography
         /// <summary>Number of observations.</summary>
         public int Count { get; set; }
 
-        /// <summary>Unit string ("ppm" or "Th").</summary>
+        /// <summary>
+        /// Unit token as the calibration file stores it: <see cref="MzCalibration.UNIT_PPM"/> or
+        /// <see cref="MzCalibration.UNIT_TH"/>. Show it to a user through
+        /// <see cref="MzCalibration.GetUnitText"/>.
+        /// </summary>
         public string Unit { get; set; }
 
-        /// <summary>Adjusted tolerance: |mean| + 3*SD.</summary>
+        /// <summary>
+        /// Adjusted tolerance: |mean| + 3*SD; 3*SD for a calibration with an
+        /// <see cref="OffsetCurve"/>, since the curve itself is subtracted.
+        /// </summary>
         public double? AdjustedTolerance { get; set; }
 
         /// <summary>Whether calibration was successfully performed.</summary>
         public bool Calibrated { get; set; }
+
+        /// <summary>
+        /// The m/z values <see cref="OffsetCurve"/> is given at, ascending; null when the calibration is
+        /// the single <see cref="Mean"/> (<see cref="Ms2OffsetCurve"/>).
+        /// </summary>
+        public double[] OffsetCurveMz { get; set; }
+
+        /// <summary>The m/z-dependent offset (observed - theoretical) at each of <see cref="OffsetCurveMz"/>.</summary>
+        public double[] OffsetCurve { get; set; }
+
+        /// <summary>Whether the calibration is an m/z-dependent curve rather than one mean.</summary>
+        public bool HasOffsetCurve
+        {
+            get { return OffsetCurveMz != null && OffsetCurve != null && OffsetCurveMz.Length > 0; }
+        }
+
+        /// <summary>
+        /// The offset at <paramref name="mz"/>: the curve interpolated linearly between its points, held
+        /// at its end values outside them; <see cref="Mean"/> without a curve.
+        /// </summary>
+        public double OffsetAt(double mz)
+        {
+            if (!HasOffsetCurve)
+                return Mean;
+            var x = OffsetCurveMz;
+            if (mz <= x[0])
+                return OffsetCurve[0];
+            int last = x.Length - 1;
+            if (mz >= x[last])
+                return OffsetCurve[last];
+            int hi = Array.BinarySearch(x, mz);
+            if (hi >= 0)
+                return OffsetCurve[hi];
+            hi = ~hi;
+            double t = (mz - x[hi - 1]) / (x[hi] - x[hi - 1]);
+            return OffsetCurve[hi - 1] + t * (OffsetCurve[hi] - OffsetCurve[hi - 1]);
+        }
 
         /// <summary>Create uncalibrated result.</summary>
         public static MzCalibrationResult Uncalibrated()
@@ -105,7 +149,7 @@ namespace pwiz.Osprey.Chromatography
                 Median = 0.0,
                 SD = 0.0,
                 Count = 0,
-                Unit = "ppm",
+                Unit = @"ppm",
                 AdjustedTolerance = null,
                 Calibrated = false
             };
@@ -127,6 +171,34 @@ namespace pwiz.Osprey.Chromatography
     public static class MzCalibration
     {
         /// <summary>
+        /// Unit tokens written to and read from the calibration file, matching the Rust original
+        /// ("Th" is its name for absolute m/z). File text, never shown to a user: see
+        /// <see cref="GetUnitText"/>.
+        /// </summary>
+        public const string UNIT_PPM = @"ppm";
+        public const string UNIT_TH = @"Th";
+
+        /// <summary>The calibration-file token for <paramref name="unit"/>.</summary>
+        public static string GetUnitToken(ToleranceUnit unit)
+        {
+            return unit == ToleranceUnit.Ppm ? UNIT_PPM : UNIT_TH;
+        }
+
+        /// <summary>The unit a calibration-file token names; anything but "Th" is ppm.</summary>
+        public static ToleranceUnit ParseUnit(string unitToken)
+        {
+            return unitToken == UNIT_TH ? ToleranceUnit.Mz : ToleranceUnit.Ppm;
+        }
+
+        /// <summary>
+        /// A calibration-file unit token as a user sees it ("ppm" or "m/z").
+        /// </summary>
+        public static string GetUnitText(string unitToken)
+        {
+            return ParseUnit(unitToken).GetLocalizedString();
+        }
+
+        /// <summary>
         /// Calculate m/z calibration parameters from QC data.
         /// </summary>
         /// <param name="qcData">QC data with error measurements.</param>
@@ -141,19 +213,20 @@ namespace pwiz.Osprey.Chromatography
 
         /// <summary>
         /// Apply m/z calibration to correct an observed m/z value.
-        /// For PPM: corrected = observed - observed * mean / 1e6.
-        /// For Th: corrected = observed - mean.
+        /// For PPM: corrected = observed - observed * offset / 1e6; for absolute m/z: corrected =
+        /// observed - offset. The offset is the curve's at the observed m/z when there is one
+        /// (<see cref="MzCalibrationResult.OffsetAt"/>), else the mean.
         /// </summary>
         public static double ApplyCalibration(double observedMz, MzCalibrationResult calibration)
         {
             if (!calibration.Calibrated)
                 return observedMz;
 
-            if (calibration.Unit == "Th")
-                return observedMz - calibration.Mean;
+            if (calibration.Unit == UNIT_TH)
+                return observedMz - calibration.OffsetAt(observedMz);
 
             // PPM correction
-            double correctionDa = observedMz * calibration.Mean / 1e6;
+            double correctionDa = observedMz * calibration.OffsetAt(observedMz) / 1e6;
             return observedMz - correctionDa;
         }
 
@@ -183,7 +256,7 @@ namespace pwiz.Osprey.Chromatography
 
         /// <summary>
         /// Get calibrated tolerance (unit-aware).
-        /// Returns 3*SD in the appropriate unit (ppm or Th).
+        /// Returns 3*SD in the appropriate unit (ppm or m/z).
         /// </summary>
         /// <param name="calibration">Calibration parameters.</param>
         /// <param name="baseTolerance">Default tolerance if not calibrated.</param>
@@ -197,7 +270,7 @@ namespace pwiz.Osprey.Chromatography
             if (calibration.Calibrated)
             {
                 double tolerance3SD = 3.0 * calibration.SD;
-                ToleranceUnit unit = calibration.Unit == "Th" ? ToleranceUnit.Mz : ToleranceUnit.Ppm;
+                ToleranceUnit unit = ParseUnit(calibration.Unit);
                 double minTolerance = unit == ToleranceUnit.Mz ? 0.05 : 1.0;
 
                 toleranceValue = Math.Max(tolerance3SD, minTolerance);
@@ -232,14 +305,13 @@ namespace pwiz.Osprey.Chromatography
         /// </summary>
         public static MzCalibrationResult CalculateSingleLevel(double[] errors, string unitStr)
         {
-            ToleranceUnit unit = unitStr == "Th" ? ToleranceUnit.Mz : ToleranceUnit.Ppm;
-            return CalculateSingleCalibration(errors, unit);
+            return CalculateSingleCalibration(errors, ParseUnit(unitStr));
         }
 
         private static MzCalibrationResult CalculateSingleCalibration(double[] errors,
             ToleranceUnit unit)
         {
-            string unitStr = unit == ToleranceUnit.Ppm ? "ppm" : "Th";
+            string unitStr = GetUnitToken(unit);
 
             if (errors == null || errors.Length == 0)
             {

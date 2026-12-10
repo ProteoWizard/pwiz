@@ -255,7 +255,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void GraphSummary_KeyDown(object sender, KeyEventArgs e)
         {
-            if (GraphPanes.First().HandleKeyDownEvent(sender, e))
+            // No pane exists until the controller's first UpdateGraph call
+            if (GraphPanes.FirstOrDefault()?.HandleKeyDownEvent(sender, e) == true)
                 return;
 
             if (_controller.HandleKeyDownEvent(sender, e))
@@ -319,7 +320,7 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             UpdateGraph(selectionChanged);
             // Set title with awareness of UI mode (may translate "peptide" to "molecule" etc)
-            Text = Helpers.PeptideToMoleculeTextMapper.Translate(Controller.Text + @" - " + Type.CustomToString(), _documentContainer.Document.DocumentType);
+            Text = Helpers.PeptideToMoleculeTextMapper.Translate(Controller.Text + @" - " + Type.CustomToString(Controller), _documentContainer.Document.DocumentType);
         }
 
         private bool SplitterDistanceValid(double distance)
@@ -446,11 +447,12 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
 
-        protected override void OnClosed(EventArgs e)
+        protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _documentContainer.UnlistenUI(OnDocumentUIChanged);
             foreach (var summaryGraphPane in GraphPanes)
                 summaryGraphPane.OnClose(e);
+            base.OnFormClosed(e);
         }
 
         private void GraphSummary_Resize(object sender, EventArgs e)

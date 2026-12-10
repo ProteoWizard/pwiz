@@ -1,5 +1,6 @@
 /*
  * Original author: Matt Chambers <matt.chambers42 .at. gmail.com >
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2021 University of Washington - Seattle, WA
  * 
@@ -29,6 +30,7 @@ using Newtonsoft.Json;
 using pwiz.Common.Chemistry;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
+using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
@@ -43,6 +45,7 @@ using pwiz.Skyline.FileUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Properties;
@@ -94,6 +97,9 @@ namespace TestPerf
             public int? MinPeptidesPerProtein;
             public bool RemoveDuplicates;
             public PointF ChromatogramClickPoint;
+            // Peptide to select for the manual-review chromatogram click and screenshots.
+            // Instrument-specific because the search results differ between instruments.
+            public string ExemplarPeptide;
 
             public string FastaPathForSearch => "DDA_search\\nodecoys_3mixed_human_yeast_ecoli_20140403_iRT.fasta";
             public string FastaPath =>
@@ -145,6 +151,7 @@ namespace TestPerf
             {
                 KeepPrecursors = false,
                 ChromatogramClickPoint = new PointF(23.02F, 150.0F),
+                ExemplarPeptide = "TDINQALNR",
             };
 
             TestTtofData();
@@ -164,6 +171,7 @@ namespace TestPerf
                 MinPeptidesPerProtein = 2,
                 RemoveDuplicates = true,
                 ChromatogramClickPoint = new PointF(23.02F, 150.0F),
+                ExemplarPeptide = "TDINQALNR",
             };
 
             if (!IsCoverShotMode)
@@ -204,7 +212,9 @@ namespace TestPerf
             {
                 KeepPrecursors = false,
                 IrtFilterText = "standard",
-                ChromatogramClickPoint = new PointF(18.13f, 5.51e5f),
+                // AIDLIDEAASSIR (CLPB_ECOLI); TDINQALNR is no longer a net8 target here.
+                ChromatogramClickPoint = new PointF(48.14f, 2.0e6f),
+                ExemplarPeptide = "AIDLIDEAASSIR",
             };
 
             if (!IsCoverShotMode)
@@ -224,7 +234,8 @@ namespace TestPerf
                 IrtFilterText = "iRT",
                 MinPeptidesPerProtein = 2,
                 RemoveDuplicates = true,
-                ChromatogramClickPoint = new PointF(18.13f, 5.51e5f),
+                ChromatogramClickPoint = new PointF(48.14f, 2.0e6f),
+                ExemplarPeptide = "AIDLIDEAASSIR",
             };
 
             if (!IsCoverShotMode)
@@ -322,6 +333,32 @@ namespace TestPerf
 
         protected override void DoTest()
         {
+            try
+            {
+                DoTutorialSteps();
+            }
+            finally
+            {
+                // Cleanup output files in persistent dir, even when the test fails: the DIA-SWATH tutorial
+                // tests share this dir and select every .mzML in it, so leftover -diaumpire.mzML files fail them.
+                // (in IsRecordMode, keep these files around so that repeated tests on each language run faster)
+                if (!IsRecordMode)
+                    DeleteSearchOutputFiles(GetTestPath("DIA\\"), GetTestPath("DDA_search\\"));
+            }
+        }
+
+        protected override void CleanupPersistentDir()
+        {
+            // A run killed before the finally block in DoTest (e.g. by the nightly time limit during a hang)
+            // leaves its search outputs in the persistent dir. Delete them before the framework records the
+            // dir's contents; otherwise the cleanup at the end of this run deletes files recorded as original,
+            // and the persistent dir check fails the test.
+            if (!IsRecordMode)
+                DeleteSearchOutputFiles(GetTestPath("DIA\\"), GetTestPath("DDA_search\\"));
+        }
+
+        private void DoTutorialSteps()
+        {
             Assert.IsNotNull(_expectedValues);
 
             // Clean-up before running the test
@@ -344,17 +381,6 @@ namespace TestPerf
             // Add the test xml file to the search files list and try to 
             // build the document library.
             string diaDir = GetTestPath("DIA\\");
-
-            // when in regular test mode, delete -diaumpire files so they get regenerated instead of reused
-            // (in IsRecordMode, keep these files around so that repeated tests on each language run faster)
-            /* TODO: how can this code work if we aren't running DiaUmpire in the persistent directory? */
-            if (!IsRecordMode)
-            {
-                var diaumpireFiles = Directory.GetFiles(diaDir, "*-diaumpire.*");
-                var filesToRegenerate = diaumpireFiles.Skip(1); // regenerate all but 1 file in order to test file reusability
-                foreach (var file in filesToRegenerate)
-                    FileEx.SafeDelete(file);
-            }
 
             string[] searchFiles = DiaFiles.Select(p => Path.Combine(diaDir, p)).Take(_analysisValues.IsWholeProteome ? DiaFiles.Length : 2).ToArray();
             foreach (var searchFile in searchFiles)
@@ -541,9 +567,17 @@ namespace TestPerf
 
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
                               ImportPeptideSearchDlg.Pages.dda_search_settings_page);
+                // Search with MSFragger instead of the tutorial's MSAmanda, whose parallel ordering
+                // drives a +/-2 per-machine drift in the library count. Not Comet either: crux.exe
+                // writes Comet's Percolator features with the OS C runtime's printf, which rounds
+                // exact ties differently before Windows 10 2004 (build 19041), so the count differed
+                // on Windows Server 2019. MSFragger (Java) and Skyline's pin rewrite (.NET) format
+                // those features the same on every OS.
+                importPeptideSearchDlg.SearchSettingsControl.SelectedSearchEngine = SearchEngine.MSFragger;
                 importPeptideSearchDlg.SearchSettingsControl.PrecursorTolerance = _instrumentValues.PrecursorTolerance;
                 importPeptideSearchDlg.SearchSettingsControl.FragmentTolerance = _instrumentValues.FragmentTolerance;
-                importPeptideSearchDlg.SearchSettingsControl.FragmentIons = "b, y";
+                importPeptideSearchDlg.SearchSettingsControl.FragmentIons = "b,y";
+                importPeptideSearchDlg.SearchSettingsControl.SetAdditionalSetting("check_spectral_files", "0");
                 importPeptideSearchDlg.SearchSettingsControl.CutoffScore = 0.05;
                 Assert.AreEqual(PropertyNames.CutoffScore_PERCOLATOR_QVALUE, importPeptideSearchDlg.SearchSettingsControl.CutoffLabel);
                 Assert.AreEqual(0.05, importPeptideSearchDlg.SearchSettingsControl.CutoffScore);
@@ -564,17 +598,37 @@ namespace TestPerf
             if (IsCoverShotMode)
             {
                 // Resize the form before running or the output will not appear scrolled to the end
-                RunUI(() => importPeptideSearchDlg.Size = new Size(404, 578));  // minimum height
+                RunUI(() => importPeptideSearchDlg.Size = ScaledSize(importPeptideSearchDlg, 404, 578));  // minimum height
             }
 
             RunUI(() =>
             {
-                // Run the search
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
                 importPeptideSearchDlg.SearchControl.SearchFinished += (success) => searchSucceeded = success;
                 importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
             });
+
+            // Run the search. Click asynchronously so the test thread stays free to accept the
+            // MSFragger license and the Java/Crux download prompt when the tools are not yet installed.
+            bool hasMissingDependencies = !SearchSettingsControl.HasRequiredFilesDownloaded(SearchEngine.MSFragger);
+            SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
+            if (hasMissingDependencies)
+            {
+                var msfraggerDownloaderDlg = TryWaitForOpenForm<MsFraggerDownloadDlg>(2000);
+                if (msfraggerDownloaderDlg != null)
+                {
+                    RunUI(() => msfraggerDownloaderDlg.SetValues("Matt (testing download from Skyline)", "Chambers", "chambem2@uw.edu", "UW"));
+                    OkDialog(msfraggerDownloaderDlg, msfraggerDownloaderDlg.ClickAccept);
+                }
+
+                var downloaderDlg = TryWaitForOpenForm<MultiButtonMsgDlg>(2000);
+                if (downloaderDlg != null)
+                {
+                    OkDialog(downloaderDlg, downloaderDlg.ClickYes);
+                    var waitDlg = WaitForOpenForm<LongWaitDlg>();
+                    WaitForClosedForm(waitDlg);
+                }
+            }
 
             try
             {
@@ -678,7 +732,6 @@ namespace TestPerf
                         { "collinsb_I180316_002", 41 }
                     }))
             {
-                CleanUpPersistentDir(diaDir);
                 return;
             }
             WaitForDocumentChangeLoaded(doc, 15 * 60 * 1000); // 15 minutes
@@ -712,7 +765,7 @@ namespace TestPerf
                 Rectangle rectFrame = Rectangle.Empty;
                 RunUI(() =>
                 {
-                    SkylineWindow.Size = new Size(900, 900);
+                    SkylineWindow.Size = ScaledSize(SkylineWindow, 900, 900);
                     SkylineWindow.ForceOnScreen();  // Avoid this shifting the window under the floating window later
                 });
                 Thread.Sleep(200);  // Give layout time to adjust
@@ -723,7 +776,7 @@ namespace TestPerf
                     var rtGraphFrame = FindFloatingWindow(SkylineWindow.GraphRetentionTime);
                     var chromTopLeft = chromPane1.PointToScreen(new Point(0, 0));
                     var chromTopRight = chromPane2.PointToScreen(new Point(chromPane2.Width, 0));
-                    rtGraphFrame.Location = chromPane1.PointToScreen(new Point(((chromTopRight.X - chromTopLeft.X) - rtGraphFrame.Width) / 2, 50));
+                    rtGraphFrame.Location = chromPane1.PointToScreen(new Point(((chromTopRight.X - chromTopLeft.X) - rtGraphFrame.Width) / 2, Scaled(50)));
                     rectFrame = rtGraphFrame.Bounds;
                     rtGraphFrame.Activate();    // TODO: Want the graph activated but a screenshot of screen
                 });
@@ -747,21 +800,36 @@ namespace TestPerf
 
                 SkylineWindow.ShowPeakAreaReplicateComparison();
                 SkylineWindow.ShowRTReplicateGraph();
-                SkylineWindow.Size = new Size(1226, 900);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1226, 900);
             });
             RestoreViewOnScreenNoSelChange(18);
             WaitForGraphs();
             RunUIForScreenShot(() => SkylineWindow.SequenceTree.TopNode = SkylineWindow.SequenceTree.SelectedNode);
             PauseForScreenShot("Manual review window layout with protein selected");
 
-            FindNode("TDINQALNR");
+            FindNode(_analysisValues.ExemplarPeptide);
             WaitForGraphs();
             PauseForScreenShot("Manual review window layout with peptide selected");
 
             FindNode("_HUMAN");
             WaitForGraphs();
-            FindNode("TDINQALNR");
-            RunUI(SkylineWindow.AutoZoomBestPeak);
+            FindNode(_analysisValues.ExemplarPeptide);
+            // Select a single precursor and show individual transitions. With a multi-precursor peptide
+            // selected the chromatogram graph shows only one per-precursor total curve (even in "all"
+            // mode); totals carry no full-scan info, so the tracking dot the click below needs never
+            // appears. Drilling into one precursor shows its individual transition curves - each tied to a
+            // scan - which enables the tracking dot. (A single-precursor peptide already shows these, so
+            // this is a no-op there.) The transition-display mode is also a persisted setting that can
+            // otherwise leak in as "total" from an earlier test, so force it to "all".
+            RunUI(() =>
+            {
+                var pepPath = SkylineWindow.SelectedPath;
+                var nodePep = SkylineWindow.Document.FindNode(pepPath) as PeptideDocNode;
+                if (nodePep != null && nodePep.TransitionGroupCount > 0)
+                    SkylineWindow.SelectedPath = new IdentityPath(pepPath, nodePep.TransitionGroups.First().Id);
+                SkylineWindow.ShowAllTransitions();
+                SkylineWindow.AutoZoomBestPeak();
+            });
             WaitForGraphs();
             PauseForChromGraphScreenShot("Snip just one chromatogram pane", "1_SW-A");
 
@@ -842,17 +910,10 @@ namespace TestPerf
                 RunUI(() =>
                 {
                     var fcFloatingWindow = fcGrid.Parent.Parent;
-                    fcFloatingWindow.Left = SkylineWindow.Left + 8;
-                    fcFloatingWindow.Top = SkylineWindow.Bottom - fcFloatingWindow.Height - 8;
+                    fcFloatingWindow.Left = SkylineWindow.Left + Scaled(8);
+                    fcFloatingWindow.Top = SkylineWindow.Bottom - fcFloatingWindow.Height - Scaled(8);
                 });*/
                 TakeCoverShot();
-            }
-
-            // Cleanup output files in persistent dir
-            // (in IsRecordMode, keep these files around so that repeated tests on each language run faster)
-            if (!IsRecordMode)
-            {
-                CleanUpPersistentDir(diaDir);
             }
 
             if (IsRecordMode)
@@ -868,21 +929,31 @@ namespace TestPerf
             }
         }
 
-        private static void CleanUpPersistentDir(string diaDir)
+        private static void DeleteSearchOutputFiles(string diaDir, string ddaSearchDir)
         {
-            foreach (var file in Directory.GetFiles(diaDir, "*-diaumpire.*"))
-                FileEx.SafeDelete(file);
-        }
-
-        private static Bitmap ClipDockingRect(Bitmap bmp, Rectangle rectFrame)
-        {
-            const int hBorder = 20;
-            const int topBorder = 100;
-            const int bottomBorder = 10;
-            var rectClip = new Rectangle(rectFrame.X - hBorder, rectFrame.Y - topBorder, rectFrame.Width + hBorder * 2,
-                rectFrame.Height + topBorder + bottomBorder);
-            bmp = ClipBitmap(bmp, rectClip);
-            return bmp;
+            // Remove every search-generated file so the persistent dir returns to its downloaded
+            // state (the framework fails the test if the persistent dir is left modified).
+            // "*-diaumpire*" catches the pseudo-spectra plus all per-file MSFragger and Percolator
+            // outputs (.pepXML, .pin, fixed.pin); the remaining globs catch the fixed-name
+            // intermediates left when the search keeps or fails to delete them.
+            // Either dir may be gone: the framework calls CleanupPersistentDir again after a passing
+            // test, and on a CI VM the first cleanup deletes the persistent dir.
+            if (Directory.Exists(diaDir))
+            {
+                foreach (var pattern in new[] { "*-diaumpire*", "msfragger.params", "crux.*" })
+                {
+                    foreach (var file in Directory.GetFiles(diaDir, pattern))
+                        FileEx.SafeDelete(file);
+                }
+                DirectoryEx.SafeDelete(Path.Combine(diaDir, "crux-output"));
+            }
+            // MSFragger writes a decoy database and its .pepindex files next to the search FASTA,
+            // which has no decoys of its own
+            if (Directory.Exists(ddaSearchDir))
+            {
+                foreach (var file in Directory.GetFiles(ddaSearchDir, "decoy_*"))
+                    FileEx.SafeDelete(file);
+            }
         }
 
         private void PrintAnalysisSettingsAndResultSummary(IDictionary<string, object> diaUmpireParameters, SearchSettingsControl.DdaSearchSettings searchSettings, AnalysisValues analysisValues)

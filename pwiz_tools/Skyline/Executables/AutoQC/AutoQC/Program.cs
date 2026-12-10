@@ -1,6 +1,7 @@
 /*
  * Original author: Vagisha Sharma <vsharma .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  * Copyright 2015 University of Washington - Seattle, WA
  * 
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,19 +20,14 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Configuration;
-using System.Deployment.Application;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
-using log4net;
-using log4net.Appender;
 using log4net.Config;
-using log4net.Repository.Hierarchy;
 using pwiz.Common;
 using SharedBatch;
 using Resources = AutoQC.Properties.Resources;
@@ -105,8 +101,6 @@ namespace AutoQC
                     return;
                 }
 
-                InitializeSecurityProtocol();
-
                 // Initialize log4net -- global application logging
                 XmlConfigurator.Configure();
 
@@ -119,8 +113,13 @@ namespace AutoQC
                         ConfigurationManager.OpenExeConfiguration(ConfigurationUserLevel.PerUserRoamingAndLocal);
                     configFile = config.FilePath;
                     ProgramLog.Info(string.Format("user.config path: {0}", configFile));
-                    if (!InitSkylineSettings()) return;
+                    // Upgrade before InitSkylineSettings(), because Upgrade() copies the previous version's Skyline
+                    // installation settings over the ones InitSkylineSettings() finds. MigrateConfigsIfRequired() comes
+                    // after, because converting configurations saved by an older AutoQC needs the installations found.
                     UpgradeSettingsIfRequired();
+                    if (!InitSkylineSettings())
+                        return;
+                    MigrateConfigsIfRequired();
                 }
                 catch (Exception e)
                 {
@@ -221,6 +220,10 @@ namespace AutoQC
                 Settings.Default.Save();
                 Settings.Default.Reload();
             }
+        }
+
+        private static void MigrateConfigsIfRequired()
+        {
             GetCurrentAndLastInstalledVersions();
             Settings.Default.UpdateIfNecessary(_install.BareVersion, ConfigMigrationRequired());
         }
@@ -278,17 +281,26 @@ namespace AutoQC
             {
                 if (SkylineInstallations.HasSkyline)
                 {
-                    ProgramLog.Info(string.Format("Found SkylineRunner at: {0}.", SharedBatch.Properties.Settings.Default.SkylineRunnerPath));
+                    ProgramLog.Info(string.Format("The Skyline option uses: {0}.", new SkylineSettings(SkylineType.Skyline, null).CmdPath));
                 }
                 if (SkylineInstallations.HasSkylineDaily)
                 {
-                    ProgramLog.Info(string.Format("Found SkylineDailyRunner at: {0}.", SharedBatch.Properties.Settings.Default.SkylineDailyRunnerPath));
+                    ProgramLog.Info(string.Format("The Skyline-daily option uses: {0}.", new SkylineSettings(SkylineType.SkylineDaily, null).CmdPath));
                 }
+                LogCustomSkylineCmd();
                 // Save the Skyline settings otherwise, in a new installation of AutoQC Loader, "Skyline" and "Skyline Daily" options
                 // are disabled in the "Skyline" tab.
                 SharedBatch.Properties.Settings.Default.Save();
                 return true;
             }
+
+            // FindSkylineForm is modal and there is no one to answer it under a functional test,
+            // so on a machine with no Skyline installation the whole test run hangs here instead
+            // of failing. Carry on without the settings: TestUtils.GetTestSkylineSettings already
+            // returns null when nothing is installed, so a test that needs a real Skyline path
+            // fails with a message rather than never finishing.
+            if (FunctionalTest)
+                return true;
 
             var skylineForm = new FindSkylineForm(AppName, Icon());
             Application.Run(skylineForm);
@@ -299,19 +311,33 @@ namespace AutoQC
                     string.Format(Resources.Program_InitSkylineSettings_Please_install_Skyline_to_run__0__, AppName), AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return false;
             }
-            
+
+            LogCustomSkylineCmd();
+            // Save the folder the user selected, so the dialog is not shown again at the next start.
+            SharedBatch.Properties.Settings.Default.Save();
             return true;
         }
+
+        private static void LogCustomSkylineCmd()
+        {
+            // Each configuration that uses the option stores its own folder. This is the default the configuration form shows.
+            var customCmdPath = SharedBatch.Properties.Settings.Default.SkylineCustomCmdPath;
+            if (!string.IsNullOrEmpty(customCmdPath))
+            {
+                ProgramLog.Info(string.Format("The saved default for the Skyline installation directory option is: {0}.", customCmdPath));
+            }
+        }
+
+        // ClickOnce (System.Deployment) is net472-only; on net8 the app is never network-deployed.
+        private static bool IsNetworkDeployed =>
+            false;
 
         private static string GetFirstArg(string[] args)
         {
             string arg;
-            if (ApplicationDeployment.IsNetworkDeployed)
+            if (IsNetworkDeployed)
             {
-                var activationData = AppDomain.CurrentDomain.SetupInformation.ActivationArguments.ActivationData;
-                arg = activationData != null && activationData.Length > 0
-                    ? activationData[0]
-                    : string.Empty;
+                arg = string.Empty;
             }
             else
             {
@@ -343,7 +369,7 @@ namespace AutoQC
                 var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
                 var configFileIconPath = Path.Combine(baseDirectory, "AutoQC_configs.ico");
 
-                if (ApplicationDeployment.IsNetworkDeployed)
+                if (IsNetworkDeployed)
                 {
                     FileUtil.AddFileTypeClickOnce(TextUtil.EXT_QCFG, "AutoQC.Configuration.0",
                         Resources.Program_AddFileTypesToRegistry_AutoQC_Configuration_File,
@@ -362,7 +388,7 @@ namespace AutoQC
         {
             if (!Settings.Default.KeepAutoQcRunning) return;
 
-            if (ApplicationDeployment.IsNetworkDeployed)
+            if (IsNetworkDeployed)
             {
                 if (!string.IsNullOrEmpty(_install.Version) && !_install.BareVersion.Equals(_lastInstalledVersion))
                 {
@@ -379,19 +405,6 @@ namespace AutoQC
             }
         }
 
-        public static string GetProgramLogFilePath()
-        {
-            var repository = ((Hierarchy) LogManager.GetRepository());
-            FileAppender rootAppender = null;
-            if (repository != null)
-            {
-                rootAppender = repository.Root.Appenders.OfType<FileAppender>()
-                    .FirstOrDefault();
-            }
-
-            return rootAppender != null ? rootAppender.File : string.Empty;
-        }
-
         public static string Version()
         {
             return $"{AppName} {_install.BareVersion}";
@@ -404,12 +417,6 @@ namespace AutoQC
             var baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
             var iconPath = Path.Combine(baseDirectory, "AutoQC_release.ico");
             return  System.Drawing.Icon.ExtractAssociatedIcon(iconPath);
-        }
-
-        private static void InitializeSecurityProtocol()
-        {
-            // Make sure we can negotiate with HTTPS servers that demand TLS 1.2 (default in dotNet 4.6, but has to be turned on in 4.5)
-            ServicePointManager.SecurityProtocol |= (SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12);  
         }
 
         public static void AddTestException(Exception exception)
@@ -479,11 +486,6 @@ namespace AutoQC
         public static Install FromAssembly()
         {
             string productVersion = null;
-            if (ApplicationDeployment.IsNetworkDeployed)
-            {
-                productVersion = ApplicationDeployment.CurrentDeployment.CurrentVersion.ToString();
-            }
-            else
             {
                 try
                 {

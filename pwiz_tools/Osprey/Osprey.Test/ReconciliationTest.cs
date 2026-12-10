@@ -27,6 +27,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
@@ -160,6 +161,50 @@ namespace pwiz.Osprey.Test
         }
 
         [TestMethod]
+        public void TestComputeLibraryDecoyPairedByBaseId()
+        {
+            // A library-supplied decoy (Carafe / FDRBench manifest) carries NO
+            // "DECOY_" prefix on its modified sequence but shares the target's
+            // base_id (entry_id & 0x7FFFFFFF, high bit set). ConsensusRts must
+            // pair it by base_id, not by prefix-stripping, so it lands in the
+            // consensus set -- otherwise its boundaries never get reconciled and
+            // second-pass FDR is biased optimistic (osprey 0abe0ff). Companion to
+            // TestComputePairedDecoyIncludedWhenTargetQualifies, which uses a
+            // prefixed Osprey-generated decoy; this test fails under prefix-strip.
+            var cal = IdentityCalibration();
+            var cals = new Dictionary<string, RTCalibration>
+            {
+                { @"f1", cal }, { @"f2", cal }, { @"f3", cal }
+            };
+
+            const uint baseId = 7u;
+            var target1 = MakeEntry(@"PEPTIDEK", apexRt: 10.0, score: 3.0,
+                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+            var target2 = MakeEntry(@"PEPTIDEK", apexRt: 10.1, score: 3.0,
+                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+            // Library decoy: no DECOY_ prefix, high bit set, same base_id as target.
+            var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 15.0, score: -1.0,
+                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+
+            var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
+            {
+                Pair(@"f1", new[] { target1 }),
+                Pair(@"f2", new[] { target2 }),
+                Pair(@"f3", new[] { libraryDecoy }),
+            };
+
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+
+            Assert.AreEqual(2, consensus.Count,
+                @"target + its no-prefix library decoy (paired by base_id) should both be in consensus");
+            Assert.IsFalse(consensus[0].IsDecoy);
+            Assert.AreEqual(@"PEPTIDEK", consensus[0].ModifiedSequence);
+            Assert.IsTrue(consensus[1].IsDecoy);
+            Assert.AreEqual(@"EDITPEPK", consensus[1].ModifiedSequence,
+                @"library decoy with no DECOY_ prefix must be paired by base_id and included");
+        }
+
+        [TestMethod]
         public void TestComputeRejectsLowPrecursorQvalueDespiteProteinRescue()
         {
             // Mirrors Rust test_consensus_rejects_low_precursor_q_despite_protein_rescue.
@@ -185,7 +230,7 @@ namespace pwiz.Osprey.Test
                 Score = 3.0,
                 RunPrecursorQvalue = 0.20,  // fails hard gate
                 RunPeptideQvalue = 0.02,    // fails peptide too
-                RunProteinQvalue = 0.001,   // would rescue if allowed
+                ExperimentProteinQvalue = 0.001,   // would rescue if allowed
                 ModifiedSequence = @"PEPTIDE1",
             };
             var goodTarget = PassingTarget(@"PEPTIDE2", apexRt: 20.0, score: 3.0);
@@ -226,7 +271,7 @@ namespace pwiz.Osprey.Test
                 Score = 3.0,
                 RunPrecursorQvalue = 0.005, // passes hard gate
                 RunPeptideQvalue = 0.05,    // fails borderline
-                RunProteinQvalue = 0.005,   // rescues
+                ExperimentProteinQvalue = 0.005,   // rescues
                 ModifiedSequence = @"PEPTIDE1",
             };
 
@@ -741,6 +786,215 @@ namespace pwiz.Osprey.Test
                 actions[(@"f1", 1)], typeof(ReconcileAction.ForcedIntegration));
         }
 
+        /// <summary>
+        /// A planner told not to reconcile decoys (the transfer second pass, which carries every
+        /// decoy's first-pass values forward) moves a misplaced target but leaves its misplaced
+        /// paired decoy where the first pass put it; the default planner moves both.
+        /// </summary>
+        [TestMethod]
+        public void TestPlanLeavesDecoysWhenNotReconcilingThem()
+        {
+            var cal = IdentityCalibration();
+            var cals = new Dictionary<string, RTCalibration> { { @"f1", cal } };
+            var consensus = new[]
+            {
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"PEPTIDE1", IsDecoy = false,
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"DECOY_PEPTIDE1", IsDecoy = true,
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+            };
+            var entries = new[]
+            {
+                MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 3.0, isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
+                MakeEntry(@"DECOY_PEPTIDE1", apexRt: 25.0, score: -1.0, isDecoy: true, precursorQ: 1.0, peptideQ: 1.0),
+            };
+            var passing = new HashSet<(uint, byte)>();
+            ReconciliationPlanner.CollectPassingBaseIds(entries, 0.01, passing);
+
+            foreach (bool reconcileDecoys in new[] { true, false })
+            {
+                var planner = new ReconciliationPlanner.FilePlanner(consensus, passing, cals, cals, reconcileDecoys);
+                var fileActions = new List<KeyValuePair<int, ReconcileAction>>();
+                planner.PlanFile(@"f1", entries, null, fileActions);
+                var moved = fileActions.Select(a => a.Key).ToArray();
+                if (reconcileDecoys)
+                    CollectionAssert.AreEqual(new[] { 0, 1 }, moved);
+                else
+                    CollectionAssert.AreEqual(new[] { 0 }, moved);
+            }
+        }
+
+        /// <summary>
+        /// The transfer reconciliation set is the blib's reported precursors from first-pass
+        /// experiment q-values: a precursor passing only at run level in some run is left out
+        /// (the any-level rule admitted it), a failing charge of a passing peptide is left out
+        /// when another charge passes, a peptide with no passing charge keeps its best one,
+        /// decoys never enter, and each precursor maps to its base id for decoy pairing.
+        /// </summary>
+        [TestMethod]
+        public void TestExperimentOutputSetIsTheBlibGate()
+        {
+            FdrEntry Target(string peptide, byte charge, uint entryId, double expPrecursorQ, double expPeptideQ,
+                double runQ = 1.0, bool isDecoy = false)
+            {
+                return new FdrEntry
+                {
+                    EntryId = isDecoy ? entryId | 0x80000000u : entryId,
+                    IsDecoy = isDecoy,
+                    Charge = charge,
+                    ModifiedSequence = peptide,
+                    RunPrecursorQvalue = runQ,
+                    RunPeptideQvalue = runQ,
+                    ExperimentPrecursorQvalue = expPrecursorQ,
+                    ExperimentPeptideQvalue = expPeptideQ,
+                };
+            }
+
+            var run1 = new[]
+            {
+                Target(@"PEPA", 2, 1, 0.005, 0.005),
+                Target(@"PEPA", 3, 2, 0.02, 0.005),
+                Target(@"PEPB", 2, 3, 0.03, 0.008),
+                Target(@"PEPC", 2, 5, 0.5, 0.5, runQ: 0.0),
+                Target(@"DECOYA", 2, 1, 0.0, 0.0, isDecoy: true),
+            };
+            var run2 = new[]
+            {
+                Target(@"PEPB", 3, 4, 0.02, 0.008),
+                Target(@"PEPD", 2, 6, 0.004, 0.02),
+            };
+
+            var set = new ExperimentOutputSet(FdrLevel.Peptide, 0.01);
+            set.AddFile(run1);
+            set.AddFile(run2);
+            set.Finish(out var precursors, out var baseIds);
+
+            CollectionAssert.AreEquivalent(new[] { (@"PEPA", (byte)2), (@"PEPB", (byte)3) }, precursors.ToArray());
+            CollectionAssert.AreEquivalent(new[] { (1u, (byte)2), (4u, (byte)3) }, baseIds.ToArray());
+
+            // The old rule admits the run-level passer PEPC and every passing peptide's charges.
+            var anyLevel = new HashSet<(string ModifiedSequence, byte Charge)>();
+            GapFillTargetIdentifier.CollectPassingPrecursors(run1, 0.01, anyLevel);
+            Assert.IsTrue(anyLevel.Contains((@"PEPC", 2)));
+            Assert.IsFalse(precursors.Contains((@"PEPC", 2)));
+        }
+
+        [TestMethod]
+        public void TestPlanLibraryDecoyReconciledByBaseId()
+        {
+            // Library-supplied decoy (Carafe / FDRBench manifest): its modified
+            // sequence is a raw scrambled sequence with NO "DECOY_" prefix, but
+            // it shares the passing target's base_id (EntryId & 0x7FFFFFFF, with
+            // the decoy's high bit set). The planner must pair it by base_id, not
+            // by stripping a DECOY_ prefix from the modseq -- the pre-fix prefix
+            // strip skipped such decoys entirely (0 actions), leaving second-pass
+            // FDR trained on asymmetric target/decoy pools. Mirrors Rust
+            // test_plan_reconciliation_includes_library_decoy_via_base_id.
+            var cal = IdentityCalibration();
+            var cals = new Dictionary<string, RTCalibration> { { @"f1", cal } };
+
+            const uint baseId = 7u;
+
+            var consensus = new[]
+            {
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"PEPTIDEK", IsDecoy = false,
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"EDITPEPK", IsDecoy = true, // no DECOY_ prefix
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+            };
+
+            var target = MakeEntry(@"PEPTIDEK", apexRt: 10.0, score: 3.0,
+                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+            var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 25.0, score: -1.0,
+                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+
+            var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
+            {
+                Pair(@"f1", new[] { target, libraryDecoy }),
+            };
+
+            var actions = ReconciliationPlanner.Plan(
+                consensus, perFile,
+                new Dictionary<string, IReadOnlyList<IReadOnlyList<CwtCandidate>>>(),
+                cals, cals, experimentFdr: 0.01);
+
+            // Target at 10.0 is already at consensus -> Keep (absent). The library
+            // decoy at 25.0 is far off consensus 10.0 and, paired to the passing
+            // target by base_id, must be reconciled (ForcedIntegration, no CWT).
+            Assert.AreEqual(1, actions.Count);
+            Assert.IsTrue(actions.ContainsKey((@"f1", 1)));
+            Assert.IsInstanceOfType(
+                actions[(@"f1", 1)], typeof(ReconcileAction.ForcedIntegration));
+        }
+
+        [TestMethod]
+        public void TestPlanLibraryDecoyNotReconciledWhenTargetFails()
+        {
+            // Negative companion to TestPlanLibraryDecoyReconciledByBaseId: a
+            // decoy is reconciled only when its PAIRED TARGET passed experiment
+            // FDR. Here the target fails (high q-values), so its base_id is not
+            // in the passing set and the library decoy -- though it shares that
+            // base_id and sits far off consensus RT -- must NOT be reconciled.
+            // Guards the base_id passing-set gate against a naive "reconcile
+            // every decoy" change.
+            var cal = IdentityCalibration();
+            var cals = new Dictionary<string, RTCalibration> { { @"f1", cal } };
+
+            const uint baseId = 9u;
+            var consensus = new[]
+            {
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"PEPTIDEK", IsDecoy = false,
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"EDITPEPK", IsDecoy = true,
+                    ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.6,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+            };
+
+            // Target FAILS experiment-FDR (high q-values); its library decoy is
+            // off consensus RT but must stay unreconciled.
+            var failingTarget = MakeEntry(@"PEPTIDEK", apexRt: 20.0, score: 0.5,
+                isDecoy: false, precursorQ: 0.9, peptideQ: 0.9, entryId: baseId);
+            var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 25.0, score: -1.0,
+                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+
+            var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
+            {
+                Pair(@"f1", new[] { failingTarget, libraryDecoy }),
+            };
+
+            var actions = ReconciliationPlanner.Plan(
+                consensus, perFile,
+                new Dictionary<string, IReadOnlyList<IReadOnlyList<CwtCandidate>>>(),
+                cals, cals, experimentFdr: 0.01);
+
+            // Target failed FDR -> passing set is empty -> neither the target nor
+            // its paired decoy is reconciled.
+            Assert.AreEqual(0, actions.Count);
+        }
+
         [TestMethod]
         public void TestPlanNonConsensusPeptideSkipped()
         {
@@ -882,6 +1136,33 @@ namespace pwiz.Osprey.Test
             var cal = CalibrationRefit.Refit(consensus, entries, consensusFdr: 0.01);
             Assert.IsNotNull(cal);
             Assert.IsTrue(Math.Abs(cal.Predict(10.0) - 10.0) < 1.0);
+        }
+
+        [TestMethod]
+        public void TestRefitFollowsGradientEndAtConfiguredBandwidth()
+        {
+            // 200 consensus points, measured RT tracking library RT until the last 20, where the
+            // gradient end bends to slope 3. The first pass needed a narrow span for such a bend;
+            // the refit must use the span it is given, not a fixed 0.3 that smooths the bend away.
+            const int n = 200, bend = 180;
+            var consensus = MakeConsensus(n);
+            var entries = MakeRefitEntries(n, measuredOffset: 0.0);
+            for (int i = bend; i < n; i++)
+                entries[i].ApexRt = i + 2.0 * (i - bend);
+            double truth = (n - 1) + 2.0 * (n - 1 - bend);
+
+            var narrow = CalibrationRefit.Refit(consensus, entries, consensusFdr: 0.01, bandwidth: 0.1);
+            var wide = CalibrationRefit.Refit(consensus, entries, consensusFdr: 0.01, bandwidth: 0.3);
+            var unspecified = CalibrationRefit.Refit(consensus, entries, consensusFdr: 0.01);
+            Assert.IsNotNull(narrow);
+            Assert.IsNotNull(wide);
+            double errNarrow = Math.Abs(narrow.Predict(n - 1) - truth);
+            double errWide = Math.Abs(wide.Predict(n - 1) - truth);
+            Assert.IsTrue(errNarrow < 0.5, string.Format(@"span 0.1 misses the gradient end by {0}", errNarrow));
+            Assert.IsTrue(errWide > 4 * errNarrow, string.Format(@"span 0.3 error {0} vs span 0.1 error {1}", errWide, errNarrow));
+            // Unspecified keeps the historical span, so a run that does not set the bandwidth is unchanged
+            for (int i = 0; i < n; i += 7)
+                Assert.AreEqual(wide.Predict(i), unspecified.Predict(i));
         }
 
         #endregion
@@ -1101,11 +1382,11 @@ namespace pwiz.Osprey.Test
 
         private static FdrEntry MakeEntry(
             string modifiedSequence, double apexRt, double score,
-            bool isDecoy, double precursorQ, double peptideQ)
+            bool isDecoy, double precursorQ, double peptideQ, uint entryId = 1)
         {
             return new FdrEntry
             {
-                EntryId = 1,
+                EntryId = entryId,
                 IsDecoy = isDecoy,
                 Charge = 2,
                 ApexRt = apexRt,
@@ -1115,7 +1396,7 @@ namespace pwiz.Osprey.Test
                 Score = score,
                 RunPrecursorQvalue = precursorQ,
                 RunPeptideQvalue = peptideQ,
-                RunProteinQvalue = 1.0,
+                ExperimentProteinQvalue = 1.0,
                 ModifiedSequence = modifiedSequence,
             };
         }

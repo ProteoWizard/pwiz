@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util;
@@ -116,7 +117,7 @@ namespace pwiz.Skyline.Model.Results
 
         public int Count { get { return Intensities.Count; } }
 
-        public int? MassErrorsCount { get { return MassErrors == null ? (int?)null : MassErrors.Count; } }
+        public int? MassErrorsCount { get { return MassErrors == null ? null : MassErrors.Count; } }
 
         /// <summary>
         /// Get a chromatogram with properly sorted time values.
@@ -500,6 +501,147 @@ namespace pwiz.Skyline.Model.Results
     }
 
     /// <summary>
+    /// Shares a memory budget for the write buffers of chromatogram spill files among all the imports
+    /// running in this process. Spilled blocks are tiny, so the buffer sets the size of each disk write,
+    /// and larger writes make a hard drive much faster. But every spill file of an import keeps its buffer
+    /// until the import ends, so an import reserves buffers for all its spill files before writing any,
+    /// as large as fit its share of the budget and what remains of it, and never smaller than 64 KB.
+    /// </summary>
+    public static class SpillBufferBudget
+    {
+        /// <summary>
+        /// The buffer size spill files get even when the budget is spent
+        /// </summary>
+        public const int MIN_BUFFER_SIZE = ushort.MaxValue;
+        /// <summary>
+        /// Larger buffers gain little more on a hard drive
+        /// </summary>
+        public const int MAX_BUFFER_SIZE = 1024 * 1024;
+        /// <summary>
+        /// The share of free physical memory that the spill buffers of all imports together may take
+        /// </summary>
+        public const double FREE_MEMORY_FRACTION = 0.05;
+
+        private static readonly object _lock = new object();
+        private static long _reservedBytes;
+        private static int _concurrentImports = 1;
+        private static int _importProcesses = 1;
+
+        /// <summary>
+        /// The number of processes importing at once, each with a budget of its own, as the child processes
+        /// of a multi-process import are. The budget of each process is its equal share of the total.
+        /// </summary>
+        public static int ImportProcesses
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _importProcesses;
+                }
+            }
+            set
+            {
+                lock (_lock)
+                {
+                    _importProcesses = Math.Max(1, value);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The number of imports expected to run at once, each of which gets an equal share of the budget,
+        /// so that the import that reserves last is not left with the smallest buffers and finishes last.
+        /// </summary>
+        public static int ConcurrentImports
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _concurrentImports;
+                }
+            }
+            set
+            {
+                lock (_lock)
+                {
+                    _concurrentImports = Math.Max(1, value);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The memory currently reserved for spill buffers by imports in this process
+        /// </summary>
+        public static long ReservedBytes
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _reservedBytes;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reserves buffers for the given number of spill files from the budget, returning the buffer size
+        /// to use for each, which must be passed back to <see cref="Release"/> when the import ends.
+        /// </summary>
+        public static int Reserve(int spillFileCount)
+        {
+            return Reserve(spillFileCount, MemoryInfo.AvailableBytes);
+        }
+
+        /// <summary>
+        /// <see cref="Reserve(int)"/> for a given amount of free physical memory
+        /// </summary>
+        public static int Reserve(int spillFileCount, long availableMemoryBytes)
+        {
+            lock (_lock)
+            {
+                long budgetBytes = GetBudgetBytes(availableMemoryBytes, _importProcesses, _concurrentImports, _reservedBytes);
+                int bufferSize = ChooseBufferSize(spillFileCount, budgetBytes);
+                _reservedBytes += (long) bufferSize * spillFileCount;
+                return bufferSize;
+            }
+        }
+
+        /// <summary>
+        /// Returns the memory one import may reserve: its equal share of its process's budget, or what remains
+        /// of that budget if that is less.
+        /// </summary>
+        public static long GetBudgetBytes(long availableMemoryBytes, int importProcesses, int concurrentImports, long reservedBytes)
+        {
+            long totalBudgetBytes = (long) (availableMemoryBytes * FREE_MEMORY_FRACTION) / Math.Max(1, importProcesses);
+            return Math.Min(totalBudgetBytes / Math.Max(1, concurrentImports), totalBudgetBytes - reservedBytes);
+        }
+
+        public static void Release(int spillFileCount, int bufferSize)
+        {
+            lock (_lock)
+            {
+                _reservedBytes -= (long) bufferSize * spillFileCount;
+            }
+        }
+
+        /// <summary>
+        /// Returns the largest buffer size, halving from <see cref="MAX_BUFFER_SIZE"/> down to 128 KB, whose
+        /// cost for every spill file fits the budget, or else <see cref="MIN_BUFFER_SIZE"/>.
+        /// </summary>
+        public static int ChooseBufferSize(int spillFileCount, long budgetBytes)
+        {
+            for (int size = MAX_BUFFER_SIZE; size >= 2 * MIN_BUFFER_SIZE; size /= 2)
+            {
+                if ((long) size * spillFileCount <= budgetBytes)
+                    return size;
+            }
+            return MIN_BUFFER_SIZE;
+        }
+    }
+
+    /// <summary>
     /// Keep track of groups of chromatograms that the reader wants to read together.
     /// These are kept together in spill files that are written to disk and then
     /// read back into memory in one big gulp.
@@ -517,6 +659,9 @@ namespace pwiz.Skyline.Model.Results
         private readonly int _cycleCount;
         private readonly string _cachePath;
         private readonly SpillFile[] _spillFiles;
+        private readonly int _spillFileCount;
+        private readonly int _spillBufferSize;
+        private int _isSpillBufferReleased; // 0 or 1, set with Interlocked so only one Dispose releases
         private readonly int[] _idToGroupId;
         private SpillFile _cachedSpillFile;
         private byte[] _bytesFromSpillFile;
@@ -556,21 +701,29 @@ namespace pwiz.Skyline.Model.Results
             long estimateSpillFileSize = 0;
             SpillFile spillFile = new SpillFile();
             _spillFiles = new SpillFile[chromatogramRequestOrder.Count];
+            int spillFileCount = _spillFiles.Length > 0 ? 1 : 0;
             for (int groupId = 0; groupId < _spillFiles.Length; groupId++)
             {
                 long maxGroupSize = GetMaxSize(groupId);
                 long estimateGroupSize = EstimateGroupSize(groupId);
                 maxSpillFileSize += maxGroupSize;
                 estimateSpillFileSize += estimateGroupSize;
-                if (maxSpillFileSize > MAX_SPILL_FILE_SIZE || estimateSpillFileSize > TARGET_SPILL_FILE_SIZE)
+                // A spill file holds at least one group, however large
+                if (groupId > 0 &&
+                    (maxSpillFileSize > MAX_SPILL_FILE_SIZE || estimateSpillFileSize > TARGET_SPILL_FILE_SIZE))
                 {
                     spillFile = new SpillFile();
+                    spillFileCount++;
                     maxSpillFileSize = maxGroupSize;
                     estimateSpillFileSize = estimateGroupSize;
                 }
                 _spillFiles[groupId] = spillFile;
                 spillFile.MaxTime = Math.Max(spillFile.MaxTime, GetMaxTime(groupId));
             }
+
+            // Every spill file keeps its write buffer until this import ends, so reserve them all now
+            _spillFileCount = spillFileCount;
+            _spillBufferSize = SpillBufferBudget.Reserve(_spillFileCount);
         }
 
         /// <summary>
@@ -583,18 +736,27 @@ namespace pwiz.Skyline.Model.Results
         {
             if (_spillFiles != null)
             {
-                string cachePath = null;
-                for (int i = 0; i < _spillFiles.Length; i++)
+                try
                 {
-                    if (_spillFiles[i].FileName != null)
+                    string cachePath = null;
+                    for (int i = 0; i < _spillFiles.Length; i++)
                     {
-                        cachePath = _spillFiles[i].FileName;
+                        if (_spillFiles[i].FileName != null)
+                        {
+                            cachePath = _spillFiles[i].FileName;
+                        }
+                        _spillFiles[i].CloseStream();
                     }
-                    _spillFiles[i].CloseStream();
-                }
 
-                if (cachePath != null)
-                    DirectoryEx.SafeDelete(Path.GetDirectoryName(cachePath));
+                    if (cachePath != null)
+                        DirectoryEx.SafeDelete(Path.GetDirectoryName(cachePath));
+                }
+                finally
+                {
+                    // Dispose can run on the import thread and on a cancelling thread at once
+                    if (Interlocked.Exchange(ref _isSpillBufferReleased, 1) == 0)
+                        SpillBufferBudget.Release(_spillFileCount, _spillBufferSize);
+                }
             }
         }
 
@@ -628,7 +790,7 @@ namespace pwiz.Skyline.Model.Results
         public Stream GetFileStream(int chromIndex)
         {
             int groupIndex = GetGroupIndex(chromIndex);
-            return _spillFiles[groupIndex].CreateFileStream(_cachePath, groupIndex);
+            return _spillFiles[groupIndex].CreateFileStream(_cachePath, groupIndex, _spillBufferSize);
         }
 
         /// <summary>
@@ -741,8 +903,8 @@ namespace pwiz.Skyline.Model.Results
             private FileStream _fileStream;
             public BufferedStream Stream { get; private set; }
             public float MaxTime { get; set; }
-            
-            public BufferedStream CreateFileStream(string cachePath, int groupIndex)
+
+            public BufferedStream CreateFileStream(string cachePath, int groupIndex, int bufferSize)
             {
                 if (Stream == null)
                 {
@@ -756,7 +918,7 @@ namespace pwiz.Skyline.Model.Results
                         // never tries to FlushWrite in its finalizer (errors thrown in finalizers can kill Skyline)
                         _fileStream = File.Create(fileName, 1, FileOptions.DeleteOnClose);
                         // Wrap the FileStream in a BufferedStream. BufferedStream does not have a finalizer
-                        Stream = new BufferedStream(_fileStream, ushort.MaxValue);
+                        Stream = new BufferedStream(_fileStream, bufferSize);
                         FileName = fileName;
                     },
                     2, 100);
