@@ -745,9 +745,6 @@
   <data name="SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_" xml:space="preserve">
     <value>不支持在 ZIP 文件中的文档。</value>
   </data>
-  <data name="SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_" xml:space="preserve">
-    <value>待打开文件的路径太长。</value>
-  </data>
   <data name="SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__" xml:space="preserve">
     <value>首先解压缩文件 {0}，之后打开提取的文件 {1}。</value>
   </data>

@@ -115,6 +115,28 @@ namespace pwiz.SkylineTestFunctional
     }
 
     /// <summary>
+    /// Tests that an --opendoc argument Path.GetFullPath rejects reports an error instead of throwing.
+    /// </summary>
+    [TestClass]
+    public class OpenDocInvalidPathTest : AbstractFunctionalTest
+    {
+        [TestMethod]
+        public void TestOpenDocInvalidPath()
+        {
+            RunFunctionalTest();
+        }
+
+        protected override string[] LaunchArgs => new[] { @"--opendoc", "Invalid\0Path.sky" };
+
+        protected override void DoTest()
+        {
+            var errorDlg = WaitForOpenForm<MessageDlg>();
+            OkDialog(errorDlg, errorDlg.OkDialog);
+            RunUI(() => Assert.IsNull(SkylineWindow.DocumentFilePath));
+        }
+    }
+
+    /// <summary>
     /// Tests that recent file panel is populated and that the recent file action works correctly.
     /// </summary>
     [TestClass]

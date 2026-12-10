@@ -315,8 +315,6 @@ namespace pwiz.Skyline
         {
             base.OnShown(e);
 
-            if (!string.IsNullOrEmpty(_fileToOpen))
-                _fileToOpen = Path.GetFullPath(_fileToOpen);
             if (HasFileToOpen())
                 OpenDocumentFilePath(_fileToOpen);
             _fileToOpen = null;
@@ -340,11 +338,12 @@ namespace pwiz.Skyline
             string parentDir;
             try
             {
+                _fileToOpen = Path.GetFullPath(_fileToOpen);
                 parentDir = Path.GetDirectoryName(_fileToOpen);
             }
-            catch (PathTooLongException e)
+            catch (Exception e)
             {
-                MessageDlg.ShowWithException(this, TextUtil.LineSeparate(SkylineResources.SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_, _fileToOpen), e);
+                MessageDlg.ShowWithException(this, string.Format(SkylineResources.SkylineWindow_OpenFile_Failure_opening__0__, _fileToOpen), e);
                 return false;
             }
             // If the parent directory ends with .zip and lives in AppData\Local\Temp
