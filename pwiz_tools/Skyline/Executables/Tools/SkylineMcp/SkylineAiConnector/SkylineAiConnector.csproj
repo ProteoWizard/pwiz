@@ -142,6 +142,12 @@
     <ZipDirectory SourceDirectory="$(_ToolZipDir)" DestinationFile="$(_ToolZipPath)" />
 
     <Message Importance="high" Text="Tool ZIP created: $(_ToolZipPath)" />
+
+    <!-- SkylineMcpTest checks the committed Tool Store ZIP against EXPECTED_ZIP_VERSION, so
+         set it to the version just stamped. Written only when it changes, so that an unchanged
+         version does not make TestFunctional rebuild. \x22 is the double quote. -->
+    <Exec Condition="'$(ConnectorDotNet)' == '10'"
+          Command="powershell -NoProfile -Command &quot;$p='$(MSBuildProjectDirectory)\..\..\..\..\TestFunctional\SkylineMcpTest.cs'; $t=[IO.File]::ReadAllText($p); $n=[regex]::Replace($t,'(EXPECTED_ZIP_VERSION = \x22)[^\x22]*','${1}$(SkylineNumericVersion)'); if ($n -ne $t) { [IO.File]::WriteAllText($p,$n); Write-Host 'Set EXPECTED_ZIP_VERSION in SkylineMcpTest.cs to $(SkylineNumericVersion)' }&quot;" />
   </Target>
 
 </Project>
