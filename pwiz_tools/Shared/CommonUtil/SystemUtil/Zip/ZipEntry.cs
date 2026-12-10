@@ -31,7 +31,14 @@ namespace pwiz.Common.SystemUtil.Zip
     /// compressed. Reads nothing itself; the caller fetches the ranges it names, however it
     /// reads the zip (from disk, or with HTTP Range requests).
     /// </summary>
-    public sealed class ZipEntry
+    /// <param name="Name">The path in the zip, such as "MyDocument.sky".</param>
+    /// <param name="CompressionMethod"><see cref="COMPRESSION_STORED"/> or
+    /// <see cref="COMPRESSION_DEFLATED"/>; others cannot be decompressed.</param>
+    /// <param name="CompressedSize">The length of the entry's data in the zip.</param>
+    /// <param name="UncompressedSize">The length of the entry's contents.</param>
+    /// <param name="LocalHeaderOffset">Where in the zip the entry's local header starts.</param>
+    public sealed record ZipEntry(string Name, int CompressionMethod, long CompressedSize, long UncompressedSize,
+        long LocalHeaderOffset)
     {
         public const int COMPRESSION_STORED = 0;
         public const int COMPRESSION_DEFLATED = 8;
@@ -44,26 +51,6 @@ namespace pwiz.Common.SystemUtil.Zip
 
         private const uint LOCAL_HEADER_SIGNATURE = 0x04034b50;
         private const int LOCAL_HEADER_LENGTH = 30;
-
-        public ZipEntry(string name, int compressionMethod, long compressedSize, long uncompressedSize, long localHeaderOffset)
-        {
-            Name = name;
-            CompressionMethod = compressionMethod;
-            CompressedSize = compressedSize;
-            UncompressedSize = uncompressedSize;
-            LocalHeaderOffset = localHeaderOffset;
-        }
-
-        /// <summary>The path in the zip, such as "MyDocument.sky".</summary>
-        public string Name { get; }
-
-        /// <summary><see cref="COMPRESSION_STORED"/> or <see cref="COMPRESSION_DEFLATED"/>; others
-        /// cannot be decompressed.</summary>
-        public int CompressionMethod { get; }
-
-        public long CompressedSize { get; }
-        public long UncompressedSize { get; }
-        public long LocalHeaderOffset { get; }
 
         /// <summary>
         /// The range to read for <see cref="GetDataRange"/>: the local header, and as much of the
