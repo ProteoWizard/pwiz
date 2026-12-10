@@ -84,7 +84,7 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         /// </summary>
         public int UnacceptablePickedPeakCount
         {
-            get { return GetReplicatePeaks().Count(peak => peak.AutomaticIsImputed); }
+            get { return GetReplicatePeaks().Count(peak => peak.PickedPeak != null && peak.AutomaticIsImputed); }
         }
 
         public IList<ReplicatePeakImputation> GetReplicatePeaks()

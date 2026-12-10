@@ -205,11 +205,13 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
                 return PeakImputationStatus.missing;
             }
 
-            if (pickedPeak == null || SamePeakBounds(currentPeak, pickedPeak.PeakBounds))
+            if (pickedPeak != null && SamePeakBounds(currentPeak, pickedPeak.PeakBounds))
             {
                 return PeakImputationStatus.picked;
             }
 
+            // Without a picked peak, for example because no peak passed the q value cutoff when
+            // reintegrating, a peak came from imputation or from the user
             return setByUser ? PeakImputationStatus.user_set : PeakImputationStatus.imputed;
         }
 

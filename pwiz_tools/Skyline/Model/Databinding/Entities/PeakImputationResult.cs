@@ -93,11 +93,19 @@ namespace pwiz.Skyline.Model.Databinding.Entities
         }
 
         /// <summary>
-        /// True if the picked peak is close enough to the imputed peak that automatic imputation keeps it.
+        /// True if the picked peak is close enough to the imputed peak that automatic imputation keeps it,
+        /// or null if there is no picked peak.
         /// </summary>
-        public bool PickedPeakAcceptable
+        public bool? PickedPeakAcceptable
         {
-            get { return _replicatePeak.PickedPeakAcceptable; }
+            get
+            {
+                if (_replicatePeak.PickedPeak == null)
+                {
+                    return null;
+                }
+                return _replicatePeak.PickedPeakAcceptable;
+            }
         }
 
         [ChildDisplayName("Current{0}")]
