@@ -84,6 +84,7 @@ namespace pwiz.SkylineTestPortable
         private const string MAIN_WINDOW = "SkylineWindow";
         private const int STATUS_COUNTS_WIDTH = 256, STATUS_COUNTS_HEIGHT = 23;
         private const int MAXIMIZED_WIDTH = 1906, MAXIMIZED_HEIGHT = 1025;
+        private const int DOCKING_WIDTH = 1500, DOCKING_HEIGHT = 1000;
         private const int TARGETS_CLIP_WIDTH = 288, TARGETS_CLIP_HEIGHT = 60;
         // The second checked list in Document Settings, on the Group Comparisons tab
         private const string GROUP_COMPARISON_LIST = "CheckedListBox";
@@ -138,8 +139,8 @@ namespace pwiz.SkylineTestPortable
         // The whole window, maximized, with the graphs the tutorial has arranged showing the first peptide
         private void ShowMainWindow()
         {
-            ShowPeakAreaReplicateComparison();
-            ShowRetentionTimes();
+            var peakAreas = ShowPeakAreaReplicateComparison();
+            var retentionTimes = ShowRetentionTimes();
             SelectPeptide(0);
             if (UiName != UI_WINFORMS)
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
@@ -155,6 +156,15 @@ namespace pwiz.SkylineTestPortable
             {
                 var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith(MAIN_WINDOW));
                 TakeScreenshot(mainWindow, 8, MAXIMIZED_WIDTH, MAXIMIZED_HEIGHT);
+            }
+            if (IsTakingScreenshots)
+            {
+                // The summary graphs along the bottom of the window, as the tutorial docks them
+                var window = App.OpenWindows.First(w => w.FormId.StartsWith(MAIN_WINDOW));
+                Completed(retentionTimes.DockAtEdge("Bottom"));
+                TakeScreenshot(window, 4, DOCKING_WIDTH, DOCKING_HEIGHT);
+                Completed(peakAreas.DockBeside(retentionTimes.FormId, "Right"));
+                TakeScreenshot(window, 5, DOCKING_WIDTH, DOCKING_HEIGHT);
             }
         }
 

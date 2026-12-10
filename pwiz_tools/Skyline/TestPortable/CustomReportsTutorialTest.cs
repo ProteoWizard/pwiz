@@ -52,6 +52,7 @@ namespace pwiz.SkylineTestPortable
         private const int VIEW_EDITOR_WIDTH = 624, VIEW_EDITOR_HEIGHT = 449, VIEW_EDITOR_TALL = 593, VIEW_EDITOR_TALLER = 620;
         private const int PREVIEW_WIDTH = 774, PREVIEW_HEIGHT = 413;
         private const int GRID_WIDTH = 734, GRID_HEIGHT = 332, AREA_WIDTH = 584, AREA_HEIGHT = 432;
+        private const int LAYOUT_WIDTH = 1100, LAYOUT_HEIGHT = 700;
         private const int RESULTS_GRID_WIDTH = 524, RESULTS_GRID_HEIGHT = 164, MAIN_WIDTH = 736, MAIN_HEIGHT = 546;
 
         [TestMethod]
@@ -318,6 +319,15 @@ namespace pwiz.SkylineTestPortable
             App.SelectedPath = precursorPath;
             var resultsGrid = FindWindow("LiveResultsGrid");
             int noteColumn = Array.IndexOf(Header(resultsGrid), ColumnCaptions.PrecursorReplicateNote);
+            if (IsTakingScreenshots)
+            {
+                var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith("SkylineWindow"));
+                TakeScreenshot(mainWindow, 22, LAYOUT_WIDTH, LAYOUT_HEIGHT);
+                Completed(resultsGrid.DockAtEdge("Bottom"));
+                Completed(FindWindow("GraphSummary").DockAtEdge("Right"));
+                Header(resultsGrid);
+                TakeScreenshot(mainWindow, 23, LAYOUT_WIDTH, LAYOUT_HEIGHT);
+            }
             Assert.AreNotEqual(-1, noteColumn, TabSeparate(Header(resultsGrid)));
             Completed(resultsGrid.SetCurrentCellAddress(null, noteColumn, 0));
             Completed(resultsGrid.SetGridText(null, LOW_SIGNAL));

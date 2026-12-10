@@ -549,6 +549,33 @@ internal sealed class UiWindows
             }
         }
 
+        public ActionResult DockAtEdge(string edge)
+        {
+            return _windows.Gesture(() => _windows._mainWindow.DockAtEdge(Panel(FormId), Side(edge)));
+        }
+
+        public ActionResult DockBeside(string otherFormId, string side)
+        {
+            return _windows.Gesture(() => _windows._mainWindow.DockBeside(Panel(FormId), Panel(otherFormId), Side(side)));
+        }
+
+        private Dock.Model.Core.IDockable Panel(string formId)
+        {
+            return new OpenForms(_windows._mainWindow).FindDockable(formId)
+                   ?? throw new ArgumentException(@"The form " + formId + @" is not a panel of the main window.");
+        }
+
+        private static Dock.Model.Core.DockOperation Side(string side)
+        {
+            if (Enum.TryParse(side, out Dock.Model.Core.DockOperation operation) &&
+                operation is Dock.Model.Core.DockOperation.Left or Dock.Model.Core.DockOperation.Right
+                    or Dock.Model.Core.DockOperation.Top or Dock.Model.Core.DockOperation.Bottom)
+            {
+                return operation;
+            }
+            throw new ArgumentException(side + @" is not a side to dock at. The sides are Left, Right, Top and Bottom.");
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             return _windows.Gesture(() =>

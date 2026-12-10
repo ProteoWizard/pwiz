@@ -65,6 +65,18 @@ namespace pwiz.Skyline.Ui
         byte[] GetControlImage(string controlId);
 
         /// <summary>
+        /// Docks the panel along an edge of the main window, Left, Right, Top or Bottom, in a pane of its own, as
+        /// a user does who drags the panel's caption to that edge.
+        /// </summary>
+        ActionResult DockAtEdge(string edge);
+
+        /// <summary>
+        /// Docks the panel in a pane of its own at a side, Left, Right, Top or Bottom, of the pane that shows another
+        /// panel, sharing that pane's space with it, as a user does who drags the panel's caption onto that pane.
+        /// </summary>
+        ActionResult DockBeside(string otherFormId, string side);
+
+        /// <summary>
         /// Zooms the window's graph to show retention times, or whatever its X axis shows, from <paramref name="xMin"/>
         /// to <paramref name="xMax"/>, as a user dragging across it does.
         /// </summary>

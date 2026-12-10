@@ -1082,6 +1082,51 @@ internal sealed class MainWindow : Window
         return arrange;
     }
 
+    // The share of the window a panel docked at an edge of it takes
+    private const double EDGE_PROPORTION = 0.3;
+
+    /// <summary>
+    /// Moves a panel to a pane of its own along an edge of the window, beside everything else the window shows,
+    /// as dragging the panel's tab to the docking indicator of that edge does. UI thread only.
+    /// </summary>
+    public void DockAtEdge(IDockable dockable, DockOperation edge)
+    {
+        // The rest keeps most of the window
+        if (_dockLayout.VisibleDockables?.FirstOrDefault() is IDock all)
+            DockAtSide(dockable, all, edge, EDGE_PROPORTION);
+    }
+
+    /// <summary>
+    /// Moves a panel to a pane of its own at a side of the pane that shows another panel, the two sharing the
+    /// space evenly, as dragging the panel's tab to a docking indicator of that pane does. UI thread only.
+    /// </summary>
+    public void DockBeside(IDockable dockable, IDockable other, DockOperation side)
+    {
+        if (!ReferenceEquals(dockable, other) && other.Owner is IDock otherPane)
+            DockAtSide(dockable, otherPane, side, 0.5);
+    }
+
+    private void DockAtSide(IDockable dockable, IDock beside, DockOperation side, double proportion)
+    {
+        _factory.RemoveDockable(dockable, true);
+        var pane = new DocumentDock
+        {
+            Id = "Docked" + dockable.Id,
+            CanCreateDocument = false,
+            VisibleDockables = _factory.CreateList(dockable),
+            ActiveDockable = dockable,
+        };
+        double share = double.IsNaN(beside.Proportion) ? 1 : beside.Proportion;
+        _factory.SplitToDock(beside, pane, side);
+        // The two together take the place of the one, whose share of its own surroundings the split has
+        if (beside.Owner is IDock split)
+            split.Proportion = share;
+        beside.Proportion = 1 - proportion;
+        pane.Proportion = proportion;
+        _factory.SetActiveDockable(dockable);
+        _factory.SetFocusedDockable(pane, dockable);
+    }
+
     /// <summary>The part of the layout between the Targets and Properties panes, where the graphs and grids open.</summary>
     private IDockable GraphArea => _layout.VisibleDockables!.First(dockable => dockable is not IToolDock && dockable is not IProportionalDockSplitter);
 

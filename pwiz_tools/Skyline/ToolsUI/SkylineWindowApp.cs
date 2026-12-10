@@ -217,6 +217,16 @@ namespace pwiz.Skyline.ToolsUI
             throw new NotSupportedException(@"A WinForms window is captured whole.");
         }
 
+        public ActionResult DockAtEdge(string edge)
+        {
+            throw new NotSupportedException(@"A WinForms panel is docked by restoring a layout.");
+        }
+
+        public ActionResult DockBeside(string otherFormId, string side)
+        {
+            throw new NotSupportedException(@"A WinForms panel is docked by restoring a layout.");
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             var form = (StandaloneForm) Resolve();
