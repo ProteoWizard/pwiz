@@ -47,6 +47,10 @@ namespace SkylineAiConnector
             InitializeComponent();
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
+            ConnectorSandbox.ReadArguments(args);
+            if (ConnectorSandbox.IsActive)
+                Text += " - " + ConnectorSandbox.McpServerName;
+
             _versionFormat = labelVersion.Text;
             _documentFormat = labelDocument.Text;
             _setupButtonExpandText = buttonSetup.Text;

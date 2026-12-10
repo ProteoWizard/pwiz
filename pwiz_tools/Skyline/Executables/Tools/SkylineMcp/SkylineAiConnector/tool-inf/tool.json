@@ -19,6 +19,13 @@
       "command": "net10\\SkylineAiConnector.exe",
       "arguments": "$(SkylineConnection)",
       "platforms": [ "windows", "macos", "linux" ]
+    },
+    {
+      "title": "AI Connector (Sandbox)",
+      "command": "net10\\SkylineAiConnector.exe",
+      "arguments": "$(SkylineConnection) --sandbox",
+      "platforms": [ "windows", "macos", "linux" ],
+      "hidden": true
     }
   ]
 }

@@ -79,6 +79,7 @@ namespace pwiz.Skyline.Model.Tools
             : this(t.Title, t.Command, t.Arguments, t.InitialDirectory, t.OutputToImmediateWindow, t.ReportTitle, t.ArgsCollectorDllPath, t.ArgsCollectorClassName, t.ToolDirPath, t.Annotations, t.PackageVersion, t.PackageIdentifier, t.PackageName, t.UpdateAvailable )
         {
             TitleTranslations = t.TitleTranslations;
+            Hidden = t.Hidden;
         }
 
         public ToolDescription(string title, string command, string reportTitle)
@@ -141,6 +142,12 @@ namespace pwiz.Skyline.Model.Tools
         /// The English <see cref="Title"/> stays the tool's key.
         /// </summary>
         public Dictionary<string, string> TitleTranslations { get; set; }
+
+        /// <summary>
+        /// Shown on the Tools menu only while Shift is held as the menu opens, like Help > Submit
+        /// Error Report: a menu item from a tool.json for developers and testers, not for every user.
+        /// </summary>
+        public bool Hidden { get; set; }
 
         /// <summary>
         /// The text of the tool's menu item in the current user interface language.
@@ -278,7 +285,8 @@ namespace pwiz.Skyline.Model.Tools
             package_identifier,
             package_name,
             update_available,
-            title_translations
+            title_translations,
+            hidden
         }
         
         private enum EL
@@ -316,6 +324,7 @@ namespace pwiz.Skyline.Model.Tools
             PackageName = reader.GetAttribute(ATTR.package_name) ?? string.Empty;
             UpdateAvailable = reader.GetBoolAttribute(ATTR.update_available);
             TitleTranslations = DeserializeTitleTranslations(reader.GetAttribute(ATTR.title_translations));
+            Hidden = reader.GetBoolAttribute(ATTR.hidden);
             Annotations = new List<AnnotationDef>();
             if (!reader.IsEmptyElement)
             {
@@ -350,6 +359,8 @@ namespace pwiz.Skyline.Model.Tools
             // ignores attributes it does not know but fails on child elements.
             if (TitleTranslations != null && TitleTranslations.Count > 0)
                 writer.WriteAttribute(ATTR.title_translations, JsonConvert.SerializeObject(TitleTranslations));
+            // Written only when true. An older Skyline ignores it and shows the item.
+            writer.WriteAttribute(ATTR.hidden, Hidden);
             writer.WriteElementList(EL.annotation, Annotations ?? new List<AnnotationDef>());
         }
 
@@ -401,6 +412,7 @@ namespace pwiz.Skyline.Model.Tools
                     Equals(PackageVersion, tool.PackageVersion) &&
                     Equals(PackageIdentifier, tool.PackageIdentifier) &&
                     Equals(PackageName, tool.PackageName) &&
+                    Equals(Hidden, tool.Hidden) &&
                     TitleTranslationsEqual(TitleTranslations, tool.TitleTranslations);
         }
 
@@ -436,6 +448,7 @@ namespace pwiz.Skyline.Model.Tools
             hashCode.Add(PackageVersion);
             hashCode.Add(PackageIdentifier);
             hashCode.Add(PackageName);
+            hashCode.Add(Hidden);
             hashCode.Add(TitleTranslations?.Count ?? 0);
             return hashCode.ToHashCode();
         }

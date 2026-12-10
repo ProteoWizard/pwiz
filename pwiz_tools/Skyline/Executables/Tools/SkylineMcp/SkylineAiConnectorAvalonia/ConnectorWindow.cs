@@ -57,7 +57,8 @@ namespace SkylineAiConnector
 
         public ConnectorWindow(string[] args)
         {
-            Title = "AI Connector";
+            ConnectorSandbox.ReadArguments(args);
+            Title = ConnectorSandbox.IsActive ? "AI Connector - " + ConnectorSandbox.McpServerName : "AI Connector";
             Width = 480;
             SizeToContent = SizeToContent.Height;
             CanResize = false;

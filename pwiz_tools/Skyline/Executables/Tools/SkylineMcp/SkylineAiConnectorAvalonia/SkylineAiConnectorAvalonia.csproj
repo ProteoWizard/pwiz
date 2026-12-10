@@ -36,6 +36,7 @@
   <ItemGroup>
     <Compile Include="..\SkylineAiConnector\ChatAppRegistry.cs" Link="ChatAppRegistry.cs" />
     <Compile Include="..\SkylineAiConnector\ConnectionInfo.cs" Link="ConnectionInfo.cs" />
+    <Compile Include="..\SkylineAiConnector\ConnectorSandbox.cs" Link="ConnectorSandbox.cs" />
     <Compile Include="..\SkylineAiConnector\ConnectorSession.cs" Link="ConnectorSession.cs" />
     <Compile Include="..\SkylineAiConnector\McpServerDeployer.cs" Link="McpServerDeployer.cs" />
     <AvaloniaResource Include="..\SkylineAiConnector\SkylineAiConnector.ico" Link="SkylineAiConnector.ico" />

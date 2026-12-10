@@ -224,13 +224,18 @@ namespace SkylineAiConnector
             SkylineVersion = new Version(version.Major, version.Minor, version.Build, version.Revision);
         }
 
+        /// <summary>
+        /// Kill the running SkylineMcpServer processes started from the folder this connector deploys
+        /// to, so that their files can be overwritten. Servers deployed elsewhere, by a sandbox or by
+        /// the connector a sandbox runs beside, keep running.
+        /// </summary>
         private static void StopMcpServerProcesses()
         {
             foreach (var process in Process.GetProcessesByName(McpServerDeployer.MCP_SERVER_NAME))
             {
                 try
                 {
-                    if (!process.HasExited)
+                    if (!process.HasExited && IsDeployedServer(process))
                         process.Kill();
                     process.WaitForExit(3000);
                 }
@@ -245,6 +250,14 @@ namespace SkylineAiConnector
             }
             // Brief wait for file handles to release
             Thread.Sleep(500);
+        }
+
+        private static bool IsDeployedServer(Process process)
+        {
+            string exePath = process.MainModule?.FileName;
+            return exePath != null &&
+                   string.Equals(Path.GetFullPath(exePath), Path.GetFullPath(McpServerDeployer.DeployedServerPath),
+                       StringComparison.OrdinalIgnoreCase);
         }
     }
 }

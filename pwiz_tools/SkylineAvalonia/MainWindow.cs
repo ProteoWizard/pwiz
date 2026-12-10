@@ -106,6 +106,7 @@ internal sealed class MainWindow : Window
     private readonly MenuItem _chromatogramItem = new() { Header = "C_hromatogram", IsEnabled = false };
     private readonly MenuItem _chromatogramsMenu = new() { Header = "Chr_omatograms", IsEnabled = false };
     private bool _arrangingGraphs;
+    private bool _shiftHeld;
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
@@ -294,6 +295,15 @@ internal sealed class MainWindow : Window
             StepReplicate(e.Key == Key.Up ? -1 : 1);
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Whether Shift is held, which Avalonia gives only with an event: the Tools menu shows the tools a
+        // tool.json hides while it is, as SkylineWindow.PopulateToolsMenu reads ModifierKeys
+        AddHandler(KeyDownEvent, (_, e) => _shiftHeld = e.Key is Key.LeftShift or Key.RightShift || e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+                   Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+        AddHandler(KeyUpEvent, (_, e) => _shiftHeld = e.Key is not (Key.LeftShift or Key.RightShift) && e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+                   Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+        AddHandler(PointerPressedEvent, (_, e) => _shiftHeld = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+                   Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+        Deactivated += (_, _) => _shiftHeld = false;
 
         // The JSON pipe external tools and the AI Connector talk to. Skyline names it, and the pipe of
         // its older tool service, after this GUID, which tools get as $(SkylineConnection).
@@ -796,14 +806,14 @@ internal sealed class MainWindow : Window
     private MenuItem CreateToolsMenu()
     {
         _toolsMenu.Items.Add(new MenuItem());   // Lets the menu open; replaced on opening
-        _toolsMenu.SubmenuOpened += (_, _) => FillToolsMenu();
+        _toolsMenu.SubmenuOpened += (_, _) => FillToolsMenu(_shiftHeld);
         return _toolsMenu;
     }
 
-    private void FillToolsMenu()
+    private void FillToolsMenu(bool showHiddenTools)
     {
         _toolsMenu.Items.Clear();
-        foreach (var tool in Settings.Default.ToolList)
+        foreach (var tool in Settings.Default.ToolList.Where(tool => showHiddenTools || !tool.Hidden))
         {
             var item = new MenuItem { Header = tool.DisplayTitle };
             var toolDescription = tool;

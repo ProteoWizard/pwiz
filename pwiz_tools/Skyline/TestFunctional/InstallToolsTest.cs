@@ -90,6 +90,8 @@ namespace pwiz.SkylineTestFunctional
 
                 TestToolManifest();
 
+                TestHiddenToolManifestItem();
+
                 TestInvalidToolManifest();
 
                 ClearAllTools();
@@ -508,6 +510,51 @@ namespace pwiz.SkylineTestFunctional
                     ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
                 string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
                     manifest.Name.Text, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
+        }
+
+        /// <summary>
+        /// A tool.json menu item marked hidden is installed, kept through saving the settings, and
+        /// shown on the Tools menu only when Shift is held as it opens.
+        /// </summary>
+        private void TestHiddenToolManifestItem()
+        {
+            var manifest = new ToolManifest
+            {
+                Identifier = "HiddenToolManifestTest",
+                Version = "1.0",
+                Name = new LocalizedText("HiddenToolManifestTest"),
+                MenuItems =
+                {
+                    NewManifestMenuItem("Shown", null, null),
+                    NewManifestMenuItem("Hidden", null, null)
+                }
+            };
+            manifest.MenuItems[1].Hidden = true;
+            string toolPath = TestFilesDir.GetTestPath("HiddenToolManifestTest");
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = HiddenToolManifestTest", "Version = 1.0", "Identifier = HiddenToolManifestTest");
+
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            AssertEx.AreEqual("Shown, Hidden", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+            var hiddenTool = retval.ValidToolsFound[1];
+            Assert.IsFalse(retval.ValidToolsFound[0].Hidden);
+            Assert.IsTrue(hiddenTool.Hidden);
+            AssertEx.Serializable(hiddenTool, (expected, actual) => Assert.IsTrue(actual.Hidden),
+                checkAgainstSkylineSchema: false);
+
+            RunUI(() =>
+            {
+                SkylineWindow.PopulateToolsMenu(false);
+                Assert.AreEqual("Shown", SkylineWindow.GetToolText(0));
+                Assert.IsNull(SkylineWindow.GetToolMenuItem(1));
+                SkylineWindow.PopulateToolsMenu(true);
+                Assert.AreEqual("Shown", SkylineWindow.GetToolText(0));
+                Assert.AreEqual("Hidden", SkylineWindow.GetToolText(1));
+            });
+            Settings.Default.ToolList = Settings.Default.ToolList.ChangeClear();
+            RunUI(() => SkylineWindow.PopulateToolsMenu(false));
         }
 
         private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion,
