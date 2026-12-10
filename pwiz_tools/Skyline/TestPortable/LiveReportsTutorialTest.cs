@@ -198,6 +198,15 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(AnnotationDef.AnnotationType.text, subjectId.Type);
             Assert.IsTrue(subjectId.AnnotationTargets.Contains(AnnotationDef.AnnotationTarget.replicate));
             CollectionAssert.Contains(Header(DocumentGrid), "Cohort");
+            if (IsTakingScreenshots)
+            {
+                // A click on a Cohort cell shows the values the annotation allows
+                int cohortColumn = Array.IndexOf(Header(DocumentGrid), "Cohort");
+                Completed(DocumentGrid.SetCurrentCellAddress(null, cohortColumn, 0));
+                TakeScreenshot(DocumentGrid, 16, GRID_WIDTH, GRID_HEIGHT);
+                Completed(DocumentGrid.SetCurrentCellAddress(null, cohortColumn, 1));
+                Completed(DocumentGrid.SetCurrentCellAddress(null, cohortColumn - 1, 0));
+            }
         }
 
         private void DefineRules()

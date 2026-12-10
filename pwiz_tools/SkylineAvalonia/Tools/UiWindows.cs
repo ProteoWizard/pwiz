@@ -427,14 +427,27 @@ internal sealed class UiWindows
 
         public byte[] GetImage()
         {
-            WaitForRows();
-            return _windows.OnUiThread(() => _windows.FormPng(FormId));
+            return Image(null);
         }
 
         public byte[] GetImage(int width, int height)
         {
+            return Image(new Size(width, height));
+        }
+
+        // The form with the lists of its open drop-downs over it, as a cell of a grid shows one when clicked
+        private byte[] Image(Size? size)
+        {
             WaitForRows();
-            return _windows.OnUiThread(() => _windows.FormPng(FormId, new Size(width, height)));
+            _windows.WaitForUiIdle();
+            var open = _windows.OnUiThread(() => _windows.FindFormControl(FormId).GetVisualDescendants().OfType<ComboBox>()
+                .Where(comboBox => comboBox.IsDropDownOpen).ToList());
+            if (open.Count == 0)
+                return _windows.OnUiThread(() => _windows.FormPng(FormId, size));
+            var lists = open.Select(comboBox => WaitForMenu(
+                () => comboBox.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>().FirstOrDefault()?.Child,
+                @"A drop-down list of the form " + FormId + @" did not open.")).ToList();
+            return _windows.OnUiThread(() => _windows.FormPngWithPopups(FormId, lists, size));
         }
 
         public byte[] GetControlImage(string controlId)

@@ -703,11 +703,16 @@ internal class ReportGridView : UserControl
         // A grid the user adds rows to has a new row after the rows, where a paste adds them
         CheckCell(column, row, _shownColumns.Count, _shown.Count + (CanAddRows ? 1 : 0));
         CurrentCell = (column, row);
+        // A click on another cell ends a change under way in one, without making it
+        if (_editHost != null)
+            EndEdit(_editHost);
         if (row == _shown.Count)
             return;
         _table.SelectedIndex = row;
         _table.ScrollIntoView(row);
         ClickCell(_shown[row], _shownColumns[column]);
+        // A click on a cell that offers a list of values shows the list
+        _shown[row].DropDowns[_shownColumns[column]]?.Invoke();
     }
 
     /// <summary>
@@ -1122,7 +1127,22 @@ internal class ReportGridView : UserControl
                         cell.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
                         cell.Tapped += (_, _) => ClickCell(row, column);
                     }
-                    return cell;
+                    if (row == null || descriptor.IsReadOnly)
+                        return cell;
+                    // A cell the user can change: a click on one that offers a list of values shows the list, and
+                    // a double click on any other lets the user type
+                    var host = new Panel { Background = Brushes.Transparent, Children = { cell } };
+                    var values = DropDownValues(descriptor);
+                    if (values != null)
+                    {
+                        row.DropDowns[column] = () => BeginEdit(row, shownColumn, host, values);
+                        host.Tapped += (_, _) => BeginEdit(row, shownColumn, host, values);
+                    }
+                    else
+                    {
+                        host.DoubleTapped += (_, _) => BeginEdit(row, shownColumn, host, null);
+                    }
+                    return host;
                 }),
             });
         }
@@ -1169,6 +1189,106 @@ internal class ReportGridView : UserControl
             Child = checkBox,
         };
     }
+
+    /// <summary>
+    /// The values a cell of a column offers in a drop-down list, as Skyline's grid offers the values of an
+    /// annotation that has a list of them, after an empty one; null for a column whose cells the user types into.
+    /// </summary>
+    private IReadOnlyList<string>? DropDownValues(PropertyDescriptor descriptor)
+    {
+        var reflected = (descriptor as ColumnPropertyDescriptor)?.DisplayColumn.ColumnDescriptor?.ReflectedPropertyDescriptor;
+        var annotationDef = (reflected as AnnotationPropertyDescriptor)?.AnnotationDef ?? (reflected as ListColumnPropertyDescriptor)?.AnnotationDef;
+        if (annotationDef == null || annotationDef.Type != pwiz.Skyline.Model.DocSettings.AnnotationDef.AnnotationType.value_list)
+            return null;
+        // The values the document gives the annotation now
+        annotationDef = (DataSchema as SkylineDataSchema)?.Document.Settings.DataSettings.AnnotationDefs
+                        .FirstOrDefault(def => def.Name == annotationDef.Name) ?? annotationDef;
+        return new[] { string.Empty }.Concat(annotationDef.Items).ToList();
+    }
+
+    /// <summary>
+    /// Lets the user change a cell where it shows: with a drop-down list of <paramref name="values"/>, open, or,
+    /// when there are none, a box to type in, which Enter or leaving the box commits and Escape abandons. The new
+    /// value changes the document as a paste into the cell does.
+    /// </summary>
+    private void BeginEdit(ReportRow row, int shownColumn, Panel host, IReadOnlyList<string>? values)
+    {
+        int rowIndex = _shown.IndexOf(row);
+        if (IsRunning || rowIndex < 0 || host.Children.Count > 1)
+            return;
+        if (_editHost != null)
+            EndEdit(_editHost);
+        _editHost = host;
+        string text = Text(row, _shownColumns[shownColumn]);
+        void Commit(string? newText)
+        {
+            EndEdit(host);
+            if (newText == null || newText == text)
+                return;
+            try
+            {
+                CurrentCell = (shownColumn, rowIndex);
+                Paste(newText);
+            }
+            catch (Exception e)
+            {
+                if (OwnerWindow is { } owner)
+                    _ = MessageDialog.ShowAsync(owner, e.Message, @"Skyline");
+            }
+        }
+        if (values != null)
+        {
+            var comboBox = new ComboBox
+            {
+                ItemsSource = values,
+                SelectedItem = values.Contains(text) ? text : null,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                MinHeight = 0,
+                Padding = new Thickness(3, 0),
+            };
+            // After the list has closed, so the box is not taken away while it handles the choice
+            comboBox.SelectionChanged += (_, _) => Dispatcher.UIThread.Post(() => Commit(comboBox.SelectedItem as string));
+            comboBox.DropDownClosed += (_, _) => Dispatcher.UIThread.Post(() => EndEdit(host));
+            host.Children.Add(comboBox);
+            Dispatcher.UIThread.Post(() => comboBox.IsDropDownOpen = host.Children.Contains(comboBox));
+        }
+        else
+        {
+            var textBox = new TextBox { Text = text, MinHeight = 0, Padding = new Thickness(2, 0) };
+            textBox.KeyDown += (_, e) =>
+            {
+                if (e.Key == Avalonia.Input.Key.Enter)
+                {
+                    Commit(textBox.Text ?? string.Empty);
+                    e.Handled = true;
+                }
+                else if (e.Key == Avalonia.Input.Key.Escape)
+                {
+                    EndEdit(host);
+                    e.Handled = true;
+                }
+            };
+            textBox.LostFocus += (_, _) =>
+            {
+                if (host.Children.Contains(textBox))
+                    Commit(textBox.Text ?? string.Empty);
+            };
+            host.Children.Add(textBox);
+            textBox.Focus();
+            textBox.SelectAll();
+        }
+    }
+
+    private void EndEdit(Panel host)
+    {
+        while (host.Children.Count > 1)
+            host.Children.RemoveAt(host.Children.Count - 1);
+        if (ReferenceEquals(host, _editHost))
+            _editHost = null;
+    }
+
+    // The cell being changed, if one is
+    private Panel? _editHost;
 
     // The most rows whose text a column is sized to, and the widest a column is made
     private const int SIZING_ROWS = 50;
@@ -1235,10 +1355,13 @@ internal class ReportGridView : UserControl
         {
             Item = item;
             Cells = new string?[columnCount];
+            DropDowns = new Action?[columnCount];
         }
 
         public RowItem Item { get; }
         public string?[] Cells { get; }
+        /// <summary>For each column whose cell offers a list of values, once the cell shows, what opens the list.</summary>
+        public Action?[] DropDowns { get; }
     }
 
     /// <summary>A report's query with the grid's transforms, as a grid's BindingListSource runs it, on the calling thread.</summary>
