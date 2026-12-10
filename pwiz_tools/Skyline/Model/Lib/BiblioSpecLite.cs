@@ -1,6 +1,7 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2009 University of Washington - Seattle, WA
  * 
@@ -1895,7 +1896,10 @@ namespace pwiz.Skyline.Model.Lib
             return ChangeProp(ImClone((BiblioSpecLiteLibrary)ChangeName(newSpec.Name)), im =>
             {
                 im.FilePath = newSpec.FilePath;
-                _sqliteConnection = new PooledSqliteConnection(connectionPool, newSpec.FilePath);
+                im._sqliteConnection = new PooledSqliteConnection(connectionPool, im.FilePath);
+                im._sqliteConnectionRedundant = _sqliteConnectionRedundant == null
+                    ? null
+                    : new PooledSqliteConnection(connectionPool, im.FilePathRedundant);
             });
         }
     }
