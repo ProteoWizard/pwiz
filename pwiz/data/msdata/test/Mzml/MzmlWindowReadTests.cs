@@ -7,22 +7,26 @@ using Pwiz.Data.MsData.Spectra;
 namespace Pwiz.Data.MsData.Tests.Mzml;
 
 /// <summary>
-/// The lazy mzML list serves a caller walking forward from a window: the bytes of a run of
-/// spectra read in one forward read, parsed from memory - one at a time on one thread, the
-/// whole window at once on several. These tests hold that to the one thing it must do:
-/// return exactly what parsing the file without it returns.
+/// The lazy mzML list serves a caller walking forward from windows: the bytes of a run of
+/// spectra read in one forward read and parsed from memory - by the caller as each is asked
+/// for on one thread, by worker threads ahead of the caller on several. These tests hold that
+/// to the one thing it must do: return exactly what parsing the file without it returns.
 ///
 /// The reference is the EAGER parse (<c>new MzmlReader().Read(stream)</c>), which walks the
-/// whole document with one XmlReader and shares none of the window, the index or the
-/// threading. Comparing one thread against eight would not do: both read from the window, so
+/// whole document with one XmlReader and shares none of the windows, the index or the
+/// threading. Comparing one thread against eight would not do: both read from windows, so
 /// a fault in the slicing would be in both and they would agree.
 /// </summary>
 [TestClass]
 public class MzmlWindowReadTests
 {
-    // More than two windows of 64, and not a multiple of 64, so the walk crosses window
-    // boundaries and ends on a short window that includes the file's last spectrum.
+    // More than two windows of 64 (one thread) and nine of 16 (several), and a multiple of
+    // neither, so the walk crosses window boundaries and ends on a short window that includes
+    // the file's last spectrum.
     private const int SpectrumCount = 150;
+
+    // The workers start on the third forward read in a row.
+    private const int ReadsBeforeParseAhead = 2;
 
     [TestMethod]
     public void Window_ForwardWalkMatchesEagerParse()
@@ -41,10 +45,15 @@ public class MzmlWindowReadTests
                 for (int i = 0; i < list.Count; i++)
                     AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), $"threads {threads}");
 
-                // 150 spectra are three windows. Fewer means the walk left the window for
-                // the original path, and the comparison above proved nothing about it.
-                Assert.AreEqual(3, list.WindowsLoaded, $"threads {threads}: windows loaded");
+                // On one thread 150 spectra are three windows of 64; on several, the 148 the
+                // workers are started for are ten of 16. Fewer means the walk left the windows
+                // for the original path, and the comparison above proved nothing about them.
+                int windows = threads == 1 ? 3 : (SpectrumCount - ReadsBeforeParseAhead + 15) / 16;
+                Assert.AreEqual(windows, list.WindowsLoaded, $"threads {threads}: windows loaded");
                 Assert.IsFalse(list.WindowUnusable, $"threads {threads}: the window was abandoned");
+                // Workers that reach the end of the spectra exit; they do not wait for Dispose.
+                Assert.IsTrue(SpinWait.SpinUntil(() => !list.ParsingAhead, TimeSpan.FromSeconds(10)),
+                    $"threads {threads}: workers still running after the last spectrum");
             }
         }
         finally
@@ -96,6 +105,86 @@ public class MzmlWindowReadTests
     }
 
     /// <summary>
+    /// What callers other than a plain forward walk do must leave the results right and the
+    /// workers in step: looking at each spectrum's metadata before asking for its peaks,
+    /// skipping the spectra they do not want, asking for one twice, and going back.
+    /// </summary>
+    [TestMethod]
+    public void ParseAhead_FollowsAWalkThatSkipsAndStopsWhenTheCallerLeavesIt()
+    {
+        string path = WriteFixture();
+        try
+        {
+            var expected = ReadEager(path);
+            using var msd = new MSData();
+            // Two workers stay within 64 spectra of the caller, so partway through this file
+            // they are still running, which is what the checks below need.
+            var list = OpenLazy(path, msd, threads: 2);
+
+            // A caller that wants MS2 peaks only: metadata for every spectrum, peaks for most.
+            const int firstLeg = 40;
+            for (int i = 0; i < firstLeg; i++)
+            {
+                var head = list.GetSpectrum(i, getBinaryData: false);
+                if (head.Params.CvParamValueOrDefault(CVID.MS_ms_level, 0) != 2)
+                    continue;
+                AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "MS2 only");
+            }
+            Assert.IsTrue(list.ParsingAhead, "the workers did not follow a walk that skips MS1 spectra");
+            int windowsForFirstLeg = list.WindowsLoaded;
+            Assert.IsTrue(windowsForFirstLeg >= 2, $"only {windowsForFirstLeg} windows for {firstLeg} spectra");
+
+            // The same spectrum again: a fresh object, as a second read has always returned.
+            var once = list.GetSpectrum(firstLeg + 1, getBinaryData: true);
+            var twice = list.GetSpectrum(firstLeg + 1, getBinaryData: true);
+            Assert.AreNotSame(once, twice);
+            AssertSame(expected[firstLeg + 1], Snapshot(once), "first read");
+            AssertSame(expected[firstLeg + 1], Snapshot(twice), "second read");
+            Assert.IsTrue(list.ParsingAhead, "a repeated read stopped the workers");
+
+            // Going back leaves the walk: the workers stop.
+            AssertSame(expected[5], Snapshot(list.GetSpectrum(5, getBinaryData: true)), "back");
+            Assert.IsFalse(list.ParsingAhead, "the workers kept running after the caller went back");
+
+            // And a new forward walk from there starts them again.
+            for (int i = 6; i < list.Count; i++)
+                AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "second walk");
+            Assert.IsTrue(list.WindowsLoaded >= windowsForFirstLeg + 8, "the workers did not restart for the second walk");
+            Assert.IsFalse(list.WindowUnusable);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Disposing in the middle of a walk stops the workers and closes both handles: the file
+    /// can be deleted straight away.
+    /// </summary>
+    [TestMethod]
+    public void ParseAhead_DisposeMidWalkReleasesTheFile()
+    {
+        string path = WriteFixture();
+        try
+        {
+            using (var msd = new MSData())
+            {
+                var list = OpenLazy(path, msd, threads: 2);
+                for (int i = 0; i < 20; i++)
+                    list.GetSpectrum(i, getBinaryData: true);
+                Assert.IsTrue(list.ParsingAhead);
+            }
+            File.Delete(path);
+            Assert.IsFalse(File.Exists(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
     /// The index says where a spectrum starts, and a slice ends where the next one starts. An
     /// index whose offsets land a few bytes early - inside the previous spectrum's closing tag -
     /// still works on the original path, which reads on through the stream, but leaves each
@@ -131,12 +220,21 @@ public class MzmlWindowReadTests
                 using var list = new SpectrumList_Mzml(
                     openStream: () => File.OpenRead(path), ownedResource: null, context: context,
                     ids: index.Value.SpectrumIds, offsets: early, dp: null, source: path,
-                    decodeThreads: threads, endOfSpectrumList: index.Value.EndOfSpectrumListByteOffset);
+                    decodeThreads: threads, openSequentialStream: () => File.OpenRead(path),
+                    endOfSpectrumList: index.Value.EndOfSpectrumListByteOffset);
 
                 for (int i = 0; i < list.Count; i++)
                     AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), $"early offsets, threads {threads}");
                 Assert.IsTrue(list.WindowUnusable, $"threads {threads}: short slices went unnoticed");
-                Assert.AreEqual(1, list.WindowsLoaded, $"threads {threads}: the window was tried again after it failed");
+                Assert.IsFalse(list.ParsingAhead, $"threads {threads}: workers left running");
+                // One window on one thread. Workers may have read several before the first bad
+                // slice was asked for, but none after.
+                Assert.IsTrue(threads == 1 ? list.WindowsLoaded == 1 : list.WindowsLoaded >= 1,
+                    $"threads {threads}: {list.WindowsLoaded} windows read");
+                int windows = list.WindowsLoaded;
+                for (int i = 0; i < list.Count; i++)
+                    AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), $"early offsets again, threads {threads}");
+                Assert.AreEqual(windows, list.WindowsLoaded, $"threads {threads}: windows were tried again after they failed");
             }
         }
         finally

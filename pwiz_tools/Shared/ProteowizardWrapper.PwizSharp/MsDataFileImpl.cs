@@ -231,12 +231,12 @@ namespace pwiz.ProteowizardWrapper
                     IncludeIsolationArrays = false, // For Bruker TIMS data, don't pass the isolation arrays (we infer from WindowGroup and IM)
                     PassEntireDiaPasefFrame = passEntireDiaPasefFrame && combineIonMobilitySpectra && path.EndsWith(@".d"), // For Bruker TIMS data, pass the entire frame at once if we have window group table (ie not mzML)
                     GlobalChromatogramsAreMs1Only = true,
-                    // Only the mzML reader honours this. 1 keeps the original inline decode;
-                    // above that, a batch of spectra is parsed with decoding deferred and the
-                    // decodes run on the thread pool. Left to the caller because the right
-                    // value depends on what ELSE the host is already parallelising: a caller
-                    // reading several files at once should leave it at 1, while one that reads
-                    // a file at a time wants it near the core count.
+                    // Only the mzML reader honours this. 1 parses each spectrum on the calling
+                    // thread; above that, that many worker threads read and parse ahead of a
+                    // caller walking forward. Left to the caller because the right value
+                    // depends on what ELSE the host is already parallelising: a caller reading
+                    // several files at once should leave it at 1, while one that reads a file
+                    // at a time wants about 8 (see ReaderConfig.MzmlDecodeThreads).
                     MzmlDecodeThreads = mzmlDecodeThreads
                 };
                 _lockmassParameters = lockmassParameters;

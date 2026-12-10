@@ -201,9 +201,10 @@ public sealed class ReaderConfig
     public bool VerifyNonEmptySpectraAtIndex { get; set; }
 
     /// <summary>
-    /// Threads used to parse and decode mzML spectra. 1 (the default) parses each spectrum on
-    /// the read thread; higher values parse and decode a window of 64 spectra at once on that
-    /// many threads when the caller is walking forward.
+    /// Threads the indexed mzML reader uses to parse ahead of a caller walking the spectra
+    /// forward. 1 (the default) parses each spectrum on the calling thread as it is asked for;
+    /// higher values start that many worker threads, which read and parse the spectra ahead of
+    /// the caller.
     /// </summary>
     /// <remarks>
     /// Off by default because the host, not this library, knows what else is already running.
@@ -218,30 +219,35 @@ public sealed class ReaderConfig
     ///     its own parallelism.
     ///   </item>
     ///   <item>
-    ///     A host that reads one file at a time should set it, but modestly. Measured on a
-    ///     3.85 GB Astral mzML already in the operating system's cache, read through Osprey:
-    ///     1 thread 22 s, 2 threads 15.5 s, 4 threads 11.7 s, 8 threads 9.7 s, 16 threads
-    ///     9.2 s. Read cold from a hard drive the same file takes 22 s at 1 thread and 18 s at
-    ///     8, where the disk is the limit. 8 is a reasonable default; core count buys little.
+    ///     A host that reads one file at a time should set it. Measured on a 3.85 GB Astral
+    ///     mzML (163,594 spectra) already in the operating system's cache, walking every
+    ///     spectrum with its peaks and nothing else: 1 thread 15.6 s, 2 threads 9.2 s,
+    ///     4 threads 5.7 s, 8 threads 4.3 s, 16 threads 4.4 s. Read cold from a hard drive the
+    ///     same file takes 19 s at 1 thread and 18 s at 8, where the disk is the limit. 8 is a
+    ///     reasonable setting; more buys nothing.
     ///   </item>
     /// </list>
     /// <para>
     /// Whatever this is set to, a caller walking indices FORWARD and asking for peaks is served
-    /// from a window: the bytes of the next 64 spectra, read from the file in one forward read
-    /// through a handle opened for sequential access. At 1 each spectrum is parsed from the
-    /// window as it is asked for, so nothing but the encoded bytes is held; above 1 the whole
-    /// window is parsed and decoded on that many threads, one spectrum per work item, and 64
-    /// decoded spectra are held. Anything else - reading backward, by permutation, strided,
-    /// metadata only, or metadata-then-peaks for the same index - takes the original
-    /// seek-and-parse path and pays nothing.
+    /// from windows: the bytes of a run of consecutive spectra, read from the file in one
+    /// forward read through a handle opened for sequential access. At 1 the window is 64
+    /// spectra and each is parsed from it as it is asked for, so nothing but the encoded bytes
+    /// is held. Above 1, each worker in turn reads a window of 16 spectra and parses it while
+    /// the next worker reads the one after; the workers keep within a few hundred spectra (and
+    /// 32 MB of encoded bytes) of the caller, and that many decoded spectra are held. They
+    /// start on the third forward read in a row, follow a caller that skips spectra or reads a
+    /// spectrum's metadata before its peaks, and stop when the caller goes back or jumps away,
+    /// when the list is disposed, at the end of the spectra, or after five seconds without a
+    /// read. Anything else - reading backward, by permutation, strided or metadata only -
+    /// takes the original seek-and-parse path and pays nothing.
     /// </para>
     /// <para>
     /// No reader is ever asked for spectra concurrently by this: the list still serves one
-    /// caller at a time and the parallelism is inside one call. So it composes with a host's
-    /// per-file parallelism rather than contending with it for thread-safety. It is honoured
-    /// by the mzML reader alone, in the same way <see cref="VerifyNonEmptySpectraAtIndex"/> is
-    /// read by one reader; mzMLb, whose arrays live in HDF5, always reads one spectrum at a
-    /// time. Values below 1 are treated as 1, and the count is clamped to the processor count.
+    /// caller at a time. So it composes with a host's per-file parallelism rather than
+    /// contending with it for thread-safety. It is honoured by the mzML reader alone, in the
+    /// same way <see cref="VerifyNonEmptySpectraAtIndex"/> is read by one reader; mzMLb, whose
+    /// arrays live in HDF5, always reads one spectrum at a time. Values below 1 are treated as
+    /// 1, and the count is clamped to the processor count.
     /// </para>
     /// </remarks>
     public int MzmlDecodeThreads { get; set; } = 1;

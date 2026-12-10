@@ -739,9 +739,29 @@ public sealed class MzmlReader
         List<IntegerDataArray> integerArrays,
         bool skipBinaryData)
     {
+        // The base64 text is read into a pooled buffer rather than a string (see
+        // MzmlXml.ReadElementChars) and handed back here whichever way the read ends.
+        char[]? base64 = null;
+        try
+        {
+            ReadBinaryDataArray(r, doubleArrays, integerArrays, skipBinaryData, ref base64);
+        }
+        finally
+        {
+            if (base64 is not null)
+                System.Buffers.ArrayPool<char>.Shared.Return(base64);
+        }
+    }
+
+    private void ReadBinaryDataArray(XmlReader r,
+        List<BinaryDataArray> doubleArrays,
+        List<IntegerDataArray> integerArrays,
+        bool skipBinaryData,
+        ref char[]? base64)
+    {
         // Parse cvParams first (keep them on a temp ParamContainer) so we can decide int vs double.
         var tempParams = new ParamContainer();
-        string? base64 = null;
+        int base64Length = 0;
         string? dpRef = XmlIdEncoding.Decode(r.GetAttribute("dataProcessingRef") ?? string.Empty);
         DataProcessing? dp = null;
         if (dpRef is not null) _dpById.TryGetValue(dpRef, out dp);
@@ -762,7 +782,15 @@ public sealed class MzmlReader
             {
                 if (r.LocalName == "binary" && r.NodeType == XmlNodeType.Element)
                 {
-                    if (skipBinaryData) MzmlXml.SkipElement(r); else base64 = r.ReadElementContentAsString();
+                    if (skipBinaryData)
+                        MzmlXml.SkipElement(r);
+                    else
+                    {
+                        if (base64 is not null)
+                            System.Buffers.ArrayPool<char>.Shared.Return(base64);
+                        base64 = null;
+                        base64 = MzmlXml.ReadElementChars(r, encodedLengthAttr, out base64Length);
+                    }
                 }
                 else r.Read();
             }
@@ -848,17 +876,17 @@ public sealed class MzmlReader
         {
             var arr = new IntegerDataArray { DataProcessing = dp };
             CopyParams(tempParams, arr);
-            if (!skipBinaryData && base64 is not null && base64.Length > 0)
-                arr.Data.AddRange(new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64));
+            if (!skipBinaryData && base64 is not null && base64Length > 0)
+                arr.Data.AddRange(new BinaryDataEncoder(encoderConfig).DecodeIntegers(base64.AsSpan(0, base64Length)));
             integerArrays.Add(arr);
         }
         else
         {
             var arr = new BinaryDataArray { DataProcessing = dp };
             CopyParams(tempParams, arr);
-            if (!skipBinaryData && base64 is not null && base64.Length > 0)
+            if (!skipBinaryData && base64 is not null && base64Length > 0)
             {
-                var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64);
+                var decoded = new BinaryDataEncoder(encoderConfig).DecodeDoubles(base64.AsSpan(0, base64Length));
                 arr.Data.Attach(decoded, decoded.Length);
             }
             doubleArrays.Add(arr);

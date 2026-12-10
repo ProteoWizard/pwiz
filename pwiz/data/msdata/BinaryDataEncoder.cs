@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using Pwiz.Data.Common.Cv;
 
 namespace Pwiz.Data.MsData.Encoding;
@@ -367,11 +368,48 @@ public sealed class BinaryDataEncoder
     }
 
     /// <summary>Decodes a base64 character slice. Useful for streaming readers that want to avoid a string copy.</summary>
+    /// <remarks>
+    /// This is the mzML reader's path, once per array per spectrum, so for the common encodings
+    /// (no numpress; uncompressed or zlib) the intermediate buffers are rented rather than
+    /// allocated: the only array made is the one returned.
+    /// </remarks>
     public double[] DecodeDoubles(ReadOnlySpan<char> encoded)
     {
-        byte[] bytes = FromBase64(encoded);
-        return DecodeDoublesFromBytes(bytes);
+        byte[] bytes = ArrayPool<byte>.Shared.Rent(MaxBase64DecodedLength(encoded.Length));
+        try
+        {
+            if (!Convert.TryFromBase64Chars(encoded, bytes, out int length))
+                throw new FormatException("Input is not valid base64.");
+
+            if (_config.Numpress == BinaryNumpress.None)
+            {
+                if (_config.Compression == BinaryCompression.None)
+                    return ReadDoubles(bytes.AsSpan(0, length));
+                if (_config.Compression == BinaryCompression.Zlib)
+                {
+                    byte[] raw = ZlibDecompressPooled(bytes, length, out int rawLength);
+                    try
+                    {
+                        return ReadDoubles(raw.AsSpan(0, rawLength));
+                    }
+                    finally
+                    {
+                        ArrayPool<byte>.Shared.Return(raw);
+                    }
+                }
+            }
+            return DecodeDoublesFromBytes(bytes.AsSpan(0, length).ToArray());
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(bytes);
+        }
     }
+
+    private double[] ReadDoubles(ReadOnlySpan<byte> bytes) =>
+        _config.Precision == BinaryPrecision.Bits64
+            ? ReadDoubles64(bytes, StoredByteOrder)
+            : ReadDoubles32(bytes, StoredByteOrder);
 
     /// <summary>Decodes raw (post-zlib, post-numpress-payload) bytes into a doubles array.
     /// Counterpart to <see cref="EncodeToBytes"/>; used by mzMLb where the encoded bytes come
@@ -389,9 +427,7 @@ public sealed class BinaryDataEncoder
 
         return _config.Numpress switch
         {
-            BinaryNumpress.None => _config.Precision == BinaryPrecision.Bits64
-                ? ReadDoubles64(bytes, StoredByteOrder)
-                : ReadDoubles32(bytes, StoredByteOrder),
+            BinaryNumpress.None => ReadDoubles(bytes),
             BinaryNumpress.Linear => MsNumpress.DecodeLinear(bytes),
             BinaryNumpress.Pic => MsNumpress.DecodePic(bytes),
             BinaryNumpress.Slof => MsNumpress.DecodeSlof(bytes),
@@ -432,7 +468,14 @@ public sealed class BinaryDataEncoder
     public long[] DecodeIntegers(string encoded)
     {
         ArgumentNullException.ThrowIfNull(encoded);
-        byte[] bytes = Convert.FromBase64String(encoded);
+        return DecodeIntegersFromBytes(Convert.FromBase64String(encoded));
+    }
+
+    /// <summary>Decodes a base64 character slice as <see cref="DecodeIntegers(string)"/> does.</summary>
+    public long[] DecodeIntegers(ReadOnlySpan<char> encoded) => DecodeIntegersFromBytes(FromBase64(encoded));
+
+    private long[] DecodeIntegersFromBytes(byte[] bytes)
+    {
         if (_config.Numpress != BinaryNumpress.None)
             throw new NotImplementedException("Numpress decoding of integer arrays is not defined.");
         if (_config.Precision == BinaryPrecision.Bits32)
@@ -513,14 +556,18 @@ public sealed class BinaryDataEncoder
         return buf;
     }
 
-    private static double[] ReadDoubles64(byte[] bytes, BinaryByteOrder order)
+    private static double[] ReadDoubles64(ReadOnlySpan<byte> span, BinaryByteOrder order)
     {
-        if (bytes.Length % 8 != 0)
-            throw new InvalidDataException($"Byte count {bytes.Length} is not a multiple of 8 (expected 64-bit doubles).");
-        int count = bytes.Length / 8;
+        if (span.Length % 8 != 0)
+            throw new InvalidDataException($"Byte count {span.Length} is not a multiple of 8 (expected 64-bit doubles).");
+        int count = span.Length / 8;
         var result = new double[count];
-        var span = bytes.AsSpan();
-        if (order == BinaryByteOrder.LittleEndian)
+        if (order == BinaryByteOrder.LittleEndian && BitConverter.IsLittleEndian)
+        {
+            // The stored bytes are the array's own representation: one block copy.
+            span.CopyTo(MemoryMarshal.AsBytes(result.AsSpan()));
+        }
+        else if (order == BinaryByteOrder.LittleEndian)
         {
             for (int i = 0; i < count; i++)
                 result[i] = BinaryPrimitives.ReadDoubleLittleEndian(span.Slice(i * 8, 8));
@@ -533,13 +580,12 @@ public sealed class BinaryDataEncoder
         return result;
     }
 
-    private static double[] ReadDoubles32(byte[] bytes, BinaryByteOrder order)
+    private static double[] ReadDoubles32(ReadOnlySpan<byte> span, BinaryByteOrder order)
     {
-        if (bytes.Length % 4 != 0)
-            throw new InvalidDataException($"Byte count {bytes.Length} is not a multiple of 4 (expected 32-bit floats).");
-        int count = bytes.Length / 4;
+        if (span.Length % 4 != 0)
+            throw new InvalidDataException($"Byte count {span.Length} is not a multiple of 4 (expected 32-bit floats).");
+        int count = span.Length / 4;
         var result = new double[count];
-        var span = bytes.AsSpan();
         if (order == BinaryByteOrder.LittleEndian)
         {
             for (int i = 0; i < count; i++)
@@ -616,13 +662,51 @@ public sealed class BinaryDataEncoder
         return output.ToArray();
     }
 
+    /// <summary>Inflates the first <paramref name="length"/> bytes of
+    /// <paramref name="compressed"/> into a buffer rented from <see cref="ArrayPool{T}.Shared"/>,
+    /// which the caller returns. The first <paramref name="rawLength"/> bytes of it are the
+    /// data.</summary>
+    private static byte[] ZlibDecompressPooled(byte[] compressed, int length, out int rawLength)
+    {
+        using var input = new MemoryStream(compressed, 0, length, writable: false);
+        using var z = new ZLibStream(input, CompressionMode.Decompress);
+        byte[] output = ArrayPool<byte>.Shared.Rent(Math.Max(4096, length * 4));
+        int total = 0;
+        try
+        {
+            while (true)
+            {
+                if (total == output.Length)
+                {
+                    byte[] bigger = ArrayPool<byte>.Shared.Rent(output.Length * 2);
+                    Buffer.BlockCopy(output, 0, bigger, 0, total);
+                    ArrayPool<byte>.Shared.Return(output);
+                    output = bigger;
+                }
+                int n = z.Read(output, total, output.Length - total);
+                if (n == 0)
+                    break;
+                total += n;
+            }
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(output);
+            throw;
+        }
+        rawLength = total;
+        return output;
+    }
+
     // ---------- base64 from char span ----------
+
+    private static int MaxBase64DecodedLength(int chars) => (int)((long)chars * 3 / 4) + 4;
 
     private static byte[] FromBase64(ReadOnlySpan<char> encoded)
     {
         // System.Convert doesn't expose a ReadOnlySpan<char> overload that allocates;
         // we use the TryFromBase64Chars API with a pooled buffer.
-        int maxLen = (encoded.Length * 3) / 4 + 4;
+        int maxLen = MaxBase64DecodedLength(encoded.Length);
         byte[] rented = ArrayPool<byte>.Shared.Rent(maxLen);
         try
         {
