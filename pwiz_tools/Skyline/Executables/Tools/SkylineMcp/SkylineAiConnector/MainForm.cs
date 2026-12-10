@@ -53,11 +53,9 @@ namespace SkylineAiConnector
 
         private bool _autoConnectEnabled;
 
-        // How long to wait for the JSON pipe, which takes one client at a time and so is busy while the
-        // MCP server is in a call
-        private const int CONNECT_TIMEOUT_MILLIS = 5000;
-        // Short for the document path poll on the UI thread, which tries again two seconds later
-        private const int POLL_CONNECT_TIMEOUT_MILLIS = 200;
+        // The JSON pipe takes one client at a time and so is busy while the MCP server is in a call, which
+        // can last minutes. Every call is on the UI thread, so it waits only briefly and then uses the legacy pipe.
+        private const int CONNECT_TIMEOUT_MILLIS = 200;
 
         private int _skylineProcessId;
         private string _jsonPipeName;
@@ -282,8 +280,7 @@ namespace SkylineAiConnector
                 // The JSON service gives the path with forward slashes
                 string path = CallSkyline(nameof(IJsonToolService.GetDocumentPath),
                     client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
-                    () => (string)_remoteClient.RemoteCallName("GetDocumentPath", []),
-                    POLL_CONNECT_TIMEOUT_MILLIS);
+                    () => (string)_remoteClient.RemoteCallName("GetDocumentPath", []));
                 labelDocument.Text = string.Format(_documentFormat, path ?? "(unsaved)");
                 labelDocument.Visible = true;
             }
@@ -625,7 +622,7 @@ namespace SkylineAiConnector
         {
             try
             {
-                using var client = SkylineJsonToolClient.Connect(_jsonPipeName);
+                using var client = SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
                 return int.Parse(client.GetProcessId(), CultureInfo.InvariantCulture);
             }
             catch (Exception ex) when (ex is TimeoutException || ex is IOException)
@@ -655,16 +652,26 @@ namespace SkylineAiConnector
 
         /// <summary>
         /// Calls <paramref name="method"/> on Skyline's <see cref="IJsonToolService"/> when the Skyline has it,
-        /// and otherwise on its legacy <see cref="IToolService"/>. The legacy calls go once no supported
-        /// Skyline needs them (after Skyline 27.1).
+        /// and otherwise, or while the JSON pipe is busy, on its legacy <see cref="IToolService"/>. The legacy
+        /// calls go once no supported Skyline needs them (after Skyline 27.1).
         /// </summary>
-        private T CallSkyline<T>(string method, Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy,
-            int connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS)
+        private T CallSkyline<T>(string method, Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy)
         {
             if (!_jsonToolServiceMethods.Contains(method))
                 return callLegacy();
-            using var client = SkylineJsonToolClient.Connect(_jsonPipeName, connectTimeoutMillis);
-            return callJson(client);
+            SkylineJsonToolClient client;
+            try
+            {
+                client = SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
+            }
+            catch (TimeoutException)
+            {
+                return callLegacy();
+            }
+            using (client)
+            {
+                return callJson(client);
+            }
         }
 
         private string StartMcpConnection(string alwaysAtStartup)

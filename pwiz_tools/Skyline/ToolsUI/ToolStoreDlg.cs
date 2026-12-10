@@ -491,8 +491,6 @@ namespace pwiz.Skyline.ToolsUI
             using (var request = new HttpRequestMessage(HttpMethod.Head, downloadUri))
             using (var response = httpClient.SendRequest(request))
             {
-                if (!response.IsSuccessStatusCode)
-                    return null;
                 zipName = GetContentDispositionFileName(response);
             }
             if (string.IsNullOrEmpty(zipName))

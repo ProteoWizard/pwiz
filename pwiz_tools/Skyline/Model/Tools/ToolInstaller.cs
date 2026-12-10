@@ -528,7 +528,8 @@ namespace pwiz.Skyline.Model.Tools
         {
             public ToolInfo(ToolManifest manifest)
             {
-                PackageVersion = manifest.Version;
+                // Empty when not a version, as ToolInfProperties.Version gives it, since reinstalling compares versions
+                PackageVersion = Version.TryParse(manifest.Version, out _) ? manifest.Version : string.Empty;
                 PackageName = manifest.Name.Text;
                 PackageIdentifier = manifest.Identifier;
             }

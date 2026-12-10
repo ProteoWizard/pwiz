@@ -373,7 +373,8 @@ namespace pwiz.Skyline.Model.Tools
                 }
                 if (string.Equals(property.Name, LocalizedText.DEFAULT_LANGUAGE, StringComparison.OrdinalIgnoreCase))
                     localizedText.Text = (string) property.Value;
-                else
+                // A blank translation falls back to English, as it does in the saved tool settings
+                else if (!string.IsNullOrWhiteSpace((string) property.Value))
                     localizedText.Translations[property.Name] = (string) property.Value;
             }
             if (localizedText.Text == null)

@@ -151,6 +151,10 @@ namespace pwiz.Common.SystemUtil.Zip
                 if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i)) != END_OF_CENTRAL_DIRECTORY_SIGNATURE)
                     continue;
                 var record = bytes.AsSpan(i);
+                // The signature bytes inside the zip comment, not a record, when its comment would run past the end
+                int commentLength = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(20));
+                if (i + END_OF_CENTRAL_DIRECTORY_LENGTH + commentLength > bytes.Length)
+                    continue;
                 _endOfCentralDirectory = tail.Key + i;
                 _entryCount = BinaryPrimitives.ReadUInt16LittleEndian(record.Slice(10));
                 long length = BinaryPrimitives.ReadUInt32LittleEndian(record.Slice(12));
