@@ -48,7 +48,6 @@ namespace pwiz.Osprey.Core
         public const string PROTEIN_BONUS = @"protein-bonus";
         public const string VALUE_ON = @"on";
         public const string VALUE_OFF = @"off";
-        public const string VALUE_AUTO = @"auto";
         public const string FEATURE_SET = @"feature-set";
         public const string DECOY_PAIRING_MANIFEST = @"decoy-pairing-manifest";
         public const string TASK = @"task";

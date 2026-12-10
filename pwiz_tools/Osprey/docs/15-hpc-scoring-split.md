@@ -84,13 +84,13 @@ The exact per-stage membership per mode is pinned by `PipelineMembershipTest.Tes
 
 - `<stem>.scores.parquet` — the per-file PIN-feature / fragment / CWT-candidate cache (`ParquetScoreCache.GetScoresPath`).
 - `<stem>.calibration.json` — RT + MS1/MS2 mass calibration (`CalibrationIO.CalibrationPathForInput`).
-- `<stem>.spectra.bin` — the decoded-spectrum cache. No *join* reads it, but Stage 6 rescore does, and it is what lets a search run at all once the input has been deleted (see 14-intermediate-files.md).
+- `<stem>.spectra.bin` — the decoded-spectrum cache, with `--spectra-cache on` only (the default, `off`, writes none, and Stage 6 reads the data file again). No *join* reads it, but Stage 6 rescore does, and it is what lets a search run at all once the input has been deleted (see 14-intermediate-files.md).
 
 The parquet footer is stamped once against the unmutated outer config (`:226-232`) with `osprey.version`, `osprey.search_hash`, `osprey.library_hash`, and `osprey.reconciled = "false"`, plus the `osprey.validity` stamp that resume reads (14-intermediate-files.md section 8). Under `--task PerFileScoring` (a per-file worker is the selection) the task stops after writing the parquets and returns false with `ExitCode = 0` (`FinalizeAndCheck`, `:649-658`) - Stage 5+ is skipped, no blib is written. `--output` is accepted but not used (`PerFileScoringTask.DescribeOutput` names the real per-file parquet output in the startup echo instead of warning).
 
 Under `--task PerFileScoring` the task is included because it is the selection (`OspreyConfig.Includes`), and nothing before it is skipped because nothing precedes it: `ScoringTaskShared.StartsAfterPerFileScoring` is false. The cross `ValidateArgs` used to reject here - `--task PerFileScoring --input-scores` - cannot be typed any more, which is the point of retiring the second seam rather than teaching a third predicate about it.
 
-`ProcessFile` always writes the parquet regardless of task, matching Rust's end-to-end behavior (every later stage reads it). Stage 6 planning also reads the run's `.spectra.bin`, from which it computes the CWT candidates of the rows it would move (#5024).
+`ProcessFile` always writes the parquet regardless of task, matching Rust's end-to-end behavior (every later stage reads it). Stage 6 planning also reads the run's spectra (its `.spectra.bin`, or the data file), from which it computes the CWT candidates of the rows it would move (#5024).
 
 ## Stage 5 — First-pass FDR (`--task FirstPassFDR`)
 
@@ -113,7 +113,7 @@ Under `--task FirstPassFDR` (`config.StopAfterStage5`), `PlanStage6` writes both
 
 `PerFileRescoreTask` (`Osprey.Tasks/PerFileRescoreTask.cs`). Consumes the Stage 5 boundary (each run's `.1st-pass.fdr_scores.bin`, the consensus file and the retained base_id summary) + the per-file parquet. It first plans each run: `CreateRunPlanner` builds one `RunReconciliationPlanner` per task from `<blib-stem>.1st-pass.consensus.json`, and inside each run's hydrate (`RescoreHydration.HydrateOneRun`, through its `planRun` callback) `PlanAndWriteRun` refits the run's calibration, plans its actions and gap-fill targets, and saves the plan as `<stem>.reconciliation.json` under this task's stamp, before the rescore. It then re-scores each file against the consensus + reconciliation boundaries, runs the gap-fill two-pass, and writes a **reconciled** parquet. `Run` reads the post-FirstPassFDR buffer (`ctx.Get<CompactedEntries>()`; demanding it materializes `FirstPassFdrTask`), self-gates on planning state (`didPlan`, or the per-run plan made in the run's own hydrate, and no 2nd-pass sidecar already present), then calls `ExecuteRescore`.
 
-`ExecuteRescore` runs the per-file loop `RescoreOneFile` (`:644-813`), which for each file with work: builds `boundary_overrides` keyed by entry_id + the subset library, streams spectra from `.spectra.bin` (`LoadSpectraForRescore`; there is **no** mzML fallback — an absent, stale or wrong-version cache is fatal here, except that a run the search writes no cache for - any run with `--spectra-cache off`, a vendor-format run with the default `--spectra-cache auto` - reads its source again when the source is present, so a rescore node given neither that run's source nor a cache staged by `--task SpectraCache` fails here) and reloads mass calibrations, picks the refined RT calibration (falling back to first-pass), re-scores via `ScoringPipeline.RunCoelutionScoring`, overlays the rescored entries in place, runs gap-fill, and writes the reconciled parquet. Rescore runs the files **in parallel** under its own resolved count, `RunPlan.RescoringFileParallelism` (`--parallel-files-rescoring`, else `--parallel-files`).
+`ExecuteRescore` runs the per-file loop `RescoreOneFile` (`:644-813`), which for each file with work: builds `boundary_overrides` keyed by entry_id + the subset library, loads the run's spectra (`LoadSpectraForRescore`): streamed from `.spectra.bin` when the run has one, and otherwise, with the default `--spectra-cache off`, read again from the data file. A rescore node therefore needs the run's data file or a `.spectra.bin` (from a `--task PerFileScoring` node run with `--spectra-cache on`, or from `--task SpectraCache`); with neither - or, under `--spectra-cache on`, with an absent, stale or wrong-version cache, for which there is **no** mzML fallback - it fails here with the cache error. It then reloads mass calibrations, picks the refined RT calibration (falling back to first-pass), re-scores via `ScoringPipeline.RunCoelutionScoring`, overlays the rescored entries in place, runs gap-fill, and writes the reconciled parquet. Rescore runs the files **in parallel** under its own resolved count, `RunPlan.RescoringFileParallelism` (`--parallel-files-rescoring`, else `--parallel-files`).
 
 Reconciled output goes to a **separate** `<stem>.scores-reconciled.parquet` sibling, leaving the Stage 4 `<stem>.scores.parquet` intact (`ParquetScoreCache.GetReconciledScoresPath`; `WriteReconciledAndStamp`, `:944-987`). Its footer carries `osprey.reconciled = "true"` plus `osprey.reconciliation_hash` (`Osprey.Tasks/ReconciledParquetWriter.cs:198-205`). This differs from the Rust doc, which says Stage 6 "rewrites each `<stem>.scores.parquet`" in place (see Divergences).
 
@@ -182,8 +182,10 @@ for every run).
 
 Per-run notes worth keeping alongside the contract:
 
-- `<stem>.spectra.bin` is **mandatory** for the Stage 6 rescore - streamed per window, with no
-  mzML fallback - and is the only spectrum source once the input has been deleted.
+- The Stage 6 rescore needs the run's spectra: `<stem>.spectra.bin`, streamed per window, where
+  the run has one, else the data file, read again (the default, `--spectra-cache off`, writes
+  no cache). A node with neither fails. The cache is the only spectrum source once the input
+  has been deleted.
 - `<stem>.1st-pass.fdr_scores.bin` is mandatory for a Stage 6 worker, as is the analysis-wide
   `<blib-stem>.1st-pass.consensus.json`. The worker writes `<stem>.reconciliation.json` itself
   (the run's plan, under the stamp of its reconciled parquet); it is not shipped to the rescore

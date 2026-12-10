@@ -474,18 +474,29 @@ namespace pwiz.Osprey.Core
         public static double RescoreReadAhead { get; set; } = ParseDoubleOrNull(ENV_RESCORE_READ_AHEAD) ?? 1;
 
         private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin are read at once. Two files read at once from one " +
-            @"spinning disk each took about three times as long as one; raise it for several file lanes on fast storage.")
-            { DefaultValue = @"1" };
+            @"How many input files without a .spectra.bin are read at once. Unset, 2 for mzML inputs and 1 for " +
+            @"any other format: two vendor files read at once from one spinning disk each took about three " +
+            @"times as long as one.")
+            { DefaultValue = @"2 for mzML, else 1" };
 
         /// <summary>
         /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
-        /// its own thread. The default is 1 because two Thermo files read at once from one spinning
-        /// disk each took about 90 s against about 27 s for one read alone, so the second thread
-        /// lost more than it gained. Raise it for several file lanes on fast storage, where reads
-        /// do not compete for one disk head.
+        /// its own thread; null for the default by format (<see cref="ReadThreadsFor"/>).
         /// </summary>
-        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 1;
+        public static int? ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS);
+
+        /// <summary>
+        /// <see cref="ReadThreads"/>, or its default by input format when unset. A vendor file is
+        /// read by one thread because two Thermo files read at once from one spinning disk each took
+        /// about 90 s against about 27 s for one read alone, so the second thread lost more than it
+        /// gained (8 SEA-AD files, one lane: 42.5 min with one reader, 45.7 with two). An mzML is read
+        /// by two because its read is bound by the single-threaded XML parse, not the disk (the same
+        /// files as mzML: 44.2 min with one reader, 40.3 with two).
+        /// </summary>
+        public static int ReadThreadsFor(bool mzml)
+        {
+            return Math.Max(1, ReadThreads ?? (mzml ? 2 : 1));
+        }
 
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
@@ -493,10 +504,10 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DescribeWindowReads()
         {
-            string readAhead = ReadAhead != 0 || ReadThreads != 1
+            string readAhead = ReadAhead != 0 || ReadThreads.HasValue
                 ? string.Format(CultureInfo.InvariantCulture,
                     @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
-                    ReadAhead, ReadThreads)
+                    ReadAhead, ReadThreads.HasValue ? ReadThreads.Value.ToString(CultureInfo.InvariantCulture) : @"default")
                 : string.Empty;
             if (SerialWindowReads && !SerialReadsProcessWide && readAhead.Length == 0)
                 return null;

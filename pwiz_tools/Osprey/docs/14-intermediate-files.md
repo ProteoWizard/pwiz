@@ -26,7 +26,7 @@ experiment-wide. There is no third scope: experiment-wide content is written onc
 | File pattern | Scope | Format | C# writer/reader | Purpose |
 |---|---|---|---|---|
 | `<stem>.calibration.json` | run | JSON (Newtonsoft) | `Osprey.Chromatography/CalibrationIO.cs` | RT + MS1/MS2 mass calibration parameters, and `model_diagnostics`: the run's row of the report's calibration view (`CalFileRow`) and mass unit, written by `ModelDiagnosticsReport.CalibrationDiagnosticsToJson` on every calibrated run, with or without `--model-diagnostics`, because only Stage 3 holds the calibration matches it is binned from (00, P16). Opaque to `Osprey.Chromatography`, which cannot see the row type |
-| `<stem>.spectra.bin` | run | Custom binary v4 | `Osprey.IO/SpectraCache.cs` | Decoded MS1/MS2 spectra for fast reload - and the only copy once the source is deleted. Not written with `--spectra-cache off`, nor for a vendor-format input with the default `--spectra-cache auto` (which writes it for an mzML input only); `--task SpectraCache` always writes it |
+| `<stem>.spectra.bin` | run | Custom binary v4 | `Osprey.IO/SpectraCache.cs` | Decoded MS1/MS2 spectra for fast reload - and the only copy once the source is deleted. Written by a search only with `--spectra-cache on` (the default is `off`); `--task SpectraCache` always writes it |
 | `<stem>.demux.spectra.bin` | run | Custom binary v4, own magic + descriptor | `Osprey.IO/SpectraCache.cs`, `Osprey.Tasks/DemuxCache.cs` | `--demux auto` on a multiplexed run only: the demultiplexed spectra the search reads in place of `.spectra.bin`, built from the source (section 2, [23-demultiplexing](23-demultiplexing.md)) |
 | `<stem>.scores.parquet`, stub | run | Apache Parquet (ZSTD), footer `osprey.feature_columns=stub` | `Osprey.IO/ParquetScoreCache.cs` | The run's only first-pass scores file, written by `PerFileScoring` after the run's own model is trained: boundary scalars, `fragment_coelution_sum` and the run's own first-pass scores, no identity or other feature columns. It holds the run's first-pass records; no `.1st-pass.fdr_scores.bin` is written beside it (section 3, "The stub scores parquet") |
 | `<stem>.features.parquet` | run | Apache Parquet (ZSTD) | `Osprey.IO/ParquetScoreCache.cs` | `--keep-scores-parquet` (or `--training-export`, which implies it) only: the features checkpoint, the full scores layout taken before the run's own model is trained (section 3) |
@@ -180,8 +180,10 @@ See [04-calibration.md](04-calibration.md#ms2-mz-offset-curve-ms2offsetcurvecs).
 **C# source**: `Osprey.IO/SpectraCache.cs`. Path: `SpectraCache.GetCachePath` (`SpectraCache.cs:210`)
 = `<stem>.spectra.bin` in `ArtifactPaths.ResolveCacheDir(inputFile)`.
 
-A raw little-endian dump of decoded MS1 and MS2 spectra, written after the first parse and
-reloaded during Stage 6 reconciliation re-scoring to avoid re-parsing mzML.
+A raw little-endian dump of decoded MS1 and MS2 spectra, written after the first parse (with
+`--spectra-cache on`, or by `--task SpectraCache`) and reloaded during Stage 6 reconciliation
+re-scoring to avoid re-parsing mzML. With the default `--spectra-cache off` none is written,
+and scoring and the re-score each read the data file.
 
 ### Header and format (VERSION 4)
 
@@ -213,7 +215,7 @@ fingerprint for the same file and can share one cache.
 
 ### Version-bump invalidation
 
-`TryReadHeader` rejects a cache — the caller then re-parses and rewrites — on wrong magic,
+`TryReadHeader` rejects a cache — the caller then re-parses and, with `--spectra-cache on`, rewrites — on wrong magic,
 `version != VERSION`, the unmeasurable-source sentinel, or a fingerprint that no longer matches
 the source. The version constant records its own history: v1→v2 (2026-05-09) sorts
 non-monotonic centroids before caching; v2→v3 (2026-06-09) added the source fingerprint;
@@ -933,7 +935,8 @@ name (it checks names only - not types, and not a documented column the writer l
 Every intermediate file except the spectra cache is safe to delete and is recreated on the next
 run:
 
-- `<stem>.spectra.bin` — recreated by re-parsing the source, **and only then**. On a cohort
+- `<stem>.spectra.bin` — recreated (with `--spectra-cache on`, or by `--task SpectraCache`)
+  by re-parsing the source, **and only then**. On a cohort
   whose sources were deleted after staging (the supported way to halve a large cohort's disk),
   this file is not an intermediate at all — it is the data, and deleting it loses the run.
   Prune caches only where the source is still on disk.

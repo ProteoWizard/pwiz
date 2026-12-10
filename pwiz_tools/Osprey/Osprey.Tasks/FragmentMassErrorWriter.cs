@@ -230,13 +230,16 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// Whether this node holds what measuring <paramref name="input"/>'s summary reads besides
-        /// the first-pass artifacts: its calibration and a spectra cache. A node shipped only the
+        /// the first-pass artifacts: its calibration and its spectra - a spectra cache or, in a
+        /// run that writes none, the data file, which is what
+        /// <see cref="ScoringTaskShared.LoadSpectraForRescore"/> then reads. A node shipped only the
         /// summaries (one rendering the report) has neither, and keeps the summary it was given.
         /// </summary>
-        public static bool CanMeasure(string input)
+        public static bool CanMeasure(string input, OspreyConfig config)
         {
             return File.Exists(CalibrationIO.CalibrationPathForInput(input, ArtifactPaths.ResolveOutputDir(input))) &&
-                   (File.Exists(SpectraCache.GetCachePath(input)) || File.Exists(SpectraCache.GetDemuxCachePath(input)));
+                   (File.Exists(SpectraCache.GetCachePath(input)) || File.Exists(SpectraCache.GetDemuxCachePath(input)) ||
+                    (!config.SpectraCache && (File.Exists(input) || Directory.Exists(input))));
         }
 
         /// <summary>

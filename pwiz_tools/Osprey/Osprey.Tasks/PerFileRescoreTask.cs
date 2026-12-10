@@ -586,7 +586,7 @@ namespace pwiz.Osprey.Tasks
                 string runKey = OutputValidityKey(ctx, key, output);
                 if (_fragmentMassErrorErrors.ContainsKey(input) || PerFileResumeDriver.IsCurrent(output, Name, runKey))
                     continue;
-                if (!FragmentMassErrorWriter.CanMeasure(input))
+                if (!FragmentMassErrorWriter.CanMeasure(input, config))
                 {
                     notMeasurable.Add(Path.GetFileNameWithoutExtension(input));
                     continue;
@@ -1183,7 +1183,7 @@ namespace pwiz.Osprey.Tasks
             // parallel body so the actionable message survives (see RescoreOneFileStreamed).
             var loadErrors = new string[nTotalFiles];
 
-            // Read the files the run writes no spectra cache for ahead of the lanes that rescore them.
+            // Unless the run writes spectra caches, read the files ahead of the lanes that rescore them.
             var prefetchInputs = new List<string>(nTotalFiles);
             foreach (var perFile in perFileEntries)
             {

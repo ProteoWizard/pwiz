@@ -122,32 +122,9 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Whether this run writes a spectra cache for <paramref name="inputFile"/> the first time it
-        /// reads it, and so expects one where a later stage needs the file's spectra
-        /// (<c>--spectra-cache</c>): every input with <c>on</c>, none with <c>off</c>, and with
-        /// <c>auto</c> an mzML input only. Parsing an mzML takes far longer than reading its cache,
-        /// while a vendor file reads about as fast as its cache, so writing one only costs the write
-        /// and the disk. The one answer every stage asks, so scoring and the re-score cannot disagree
-        /// about a file. It does not cover <c>--task SpectraCache</c>, which always writes, a
-        /// demultiplexed run, which keeps its own cache, or a cache that already exists, which is read.
-        /// </summary>
-        internal static bool WritesSpectraCache(OspreyConfig config, string inputFile)
-        {
-            switch (config.SpectraCacheMode)
-            {
-                case SpectraCacheMode.on:
-                    return true;
-                case SpectraCacheMode.off:
-                    return false;
-                default:
-                    return SpectrumFileReader.IsMzml(inputFile);
-            }
-        }
-
-        /// <summary>
-        /// Starts a reader that reads those of a per-file stage's <paramref name="inputs"/> that the
-        /// run writes no spectra cache for (<see cref="WritesSpectraCache"/>) and that have none
-        /// ahead of its <paramref name="lanes"/>; a no-op when there is no such input. Pair with <see cref="EndPrefetch"/> in a
+        /// Unless the run writes spectra caches (<c>--spectra-cache on</c>), starts a reader that reads
+        /// those of a per-file stage's <paramref name="inputs"/> that have no spectra cache ahead of
+        /// its <paramref name="lanes"/>; a no-op when every input has one. Pair with <see cref="EndPrefetch"/> in a
         /// finally, and release each file with <see cref="ReleasePrefetched"/> when its lane is done
         /// with it. Writing the cache from the read-ahead spectra was measured and not kept: at 82
         /// SEA-AD Astral files on a spinning disk the writes slowed the reads beside them, and scoring
@@ -160,13 +137,11 @@ namespace pwiz.Osprey.Tasks
         {
             // A multiplexed run is read demultiplexed into its own cache by the stage's own read
             // (DemuxCache), so under --demux the reader would only read it a second time.
-            if (ctx.Config.DemuxMode != DemuxMode.off)
+            if (ctx.Config.SpectraCache || ctx.Config.DemuxMode != DemuxMode.off)
                 return;
-            // An input the run writes a cache for is read where it is needed, and cached there. A
-            // cache that exists is read where it is needed too, as before, and one found stale there
-            // is rebuilt there.
-            var uncached = inputs.Where(inputFile => !WritesSpectraCache(ctx.Config, inputFile) &&
-                                                     !File.Exists(SpectraCache.GetCachePath(inputFile)) &&
+            // A cache that exists is read where it is needed, and one found stale there is read from
+            // its source there.
+            var uncached = inputs.Where(inputFile => !File.Exists(SpectraCache.GetCachePath(inputFile)) &&
                                                      !File.Exists(SpectraCache.GetDemuxCachePath(inputFile))).ToList();
             if (uncached.Count == 0)
                 return;
@@ -200,8 +175,8 @@ namespace pwiz.Osprey.Tasks
         /// full resident load survives only in Stage-6 rescore
         /// (<see cref="LoadSpectraForRescore"/>, a separate follow-up).
         ///
-        /// For an input the run writes no cache for (<see cref="WritesSpectraCache"/>) a miss writes
-        /// nothing and scores from the spectra read: those
+        /// Unless the run writes spectra caches (<c>--spectra-cache on</c>) a miss writes nothing and
+        /// scores from the spectra read: those
         /// the stage's <see cref="SpectraPrefetcher"/> read ahead, or this method's own read.
         ///
         /// Shared here rather than owned by <see cref="PerFileScoringTask"/> because
@@ -221,8 +196,8 @@ namespace pwiz.Osprey.Tasks
             if (demuxHit != null)
                 return demuxHit;
 
-            // No cache written for this input: the spectra the stage's reader read ahead, when it read
-            // this file.
+            // The run writes no cache: the spectra the stage's reader read ahead, when it read this
+            // file.
             var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, true, out unsortedCount);
             if (prefetched != null)
                 return prefetched;
@@ -314,9 +289,9 @@ namespace pwiz.Osprey.Tasks
                     Path.GetFileName(inputFile), OspreyArgNames.Text(OspreyArgNames.DEMUX)));
             }
 
-            // No cache written for this input: score from the spectra just read - except for
+            // The run writes no cache: score from the spectra just read - except for
             // --task SpectraCache, whose only output the cache is.
-            if (!WritesSpectraCache(ctx.Config, inputFile) && !alwaysWriteCache && scheme == null)
+            if (!ctx.Config.SpectraCache && !alwaysWriteCache && scheme == null)
                 return SpectraWindowIndex.FromSpectra(mzmlResult.Ms2Spectra, mzmlResult.Ms1Spectra);
 
             try
@@ -394,16 +369,16 @@ namespace pwiz.Osprey.Tasks
             if (demuxIndex != null)
                 return demuxIndex;
 
-            // No cache written for this input: read the source again in full rather than a cache that
-            // was never written.
+            // The run writes no cache: read the source again in full rather than a cache that was
+            // never written.
             var prefetched = ctx.RunPlan.Prefetcher?.Take(inputFile, loadMs1, out _);
             if (prefetched != null)
                 return prefetched;
             string cachePath = SpectraCache.GetCachePath(inputFile);
             // With no source here to read (a worker shipped only the cache), the cache is the one
-            // way to the spectra, so its absence or rejection is reported below as it is for an
-            // input the run does write a cache for.
-            if (!WritesSpectraCache(ctx.Config, inputFile) && (File.Exists(inputFile) || Directory.Exists(inputFile)))
+            // way to the spectra, so its absence or rejection is reported below as it is for a
+            // run that writes its caches.
+            if (!ctx.Config.SpectraCache && (File.Exists(inputFile) || Directory.Exists(inputFile)))
             {
                 // A cache that exists is read here as in scoring; one scoring found stale it did not
                 // rewrite, so that one is passed over for the source too.
@@ -419,9 +394,16 @@ namespace pwiz.Osprey.Tasks
                         cached = null;
                     }
                 }
+                // Either way this is the run as acquired: right for a run that is not multiplexed,
+                // wrong for one that Stages 1-4 searched demultiplexed, whose own cache is missing.
                 if (cached != null)
+                {
+                    DemuxCache.ThrowIfDemuxCacheMissing(inputFile, cached, ctx);
                     return cached;
+                }
                 var spectra = SpectrumFileReader.LoadAllSpectra(inputFile);
+                if (ctx.Config.DemuxMode != DemuxMode.off && spectra.MultiplexedSchemeNotDemultiplexed != null)
+                    throw DemuxCache.DemuxCacheMissing(inputFile);
                 return SpectraWindowIndex.FromSpectra(spectra.Ms2Spectra, spectra.Ms1Spectra, loadMs1);
             }
 

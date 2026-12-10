@@ -928,6 +928,11 @@ function Invoke-OspreyRun {
     # warm and resume legs share one work dir and one command, so all three carry it; the HPC
     # chain does not, as a cohort run would not.
     $cliArgs += '--keep-scores-parquet'
+    # The spectra caches are not written by default. These legs write them because the resume
+    # legs and HPC phase 1 run from the caches with no data file (see Invoke-HpcChain). That a
+    # run writing no cache gives the same library is SubsetPipelineTest's to show
+    # (TestSubsetOptionVariants), not a leg here.
+    $cliArgs += @('--spectra-cache', 'on')
     $cliArgs += $memStampArgs
     if ($FdrBench) { $cliArgs += @('--fdrbench', 'bench.tsv', '--fdrbench-pass', 'both') }
     if ($DumpProteinFdr) { $env:OSPREY_DUMP_STAGE7_PROTEIN_FDR = '1' }

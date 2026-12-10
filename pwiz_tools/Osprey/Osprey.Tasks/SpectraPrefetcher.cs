@@ -35,16 +35,17 @@ namespace pwiz.Osprey.Tasks
     /// Reads a per-file stage's input files that have no spectra cache in full, in input order,
     /// ahead of the lanes that score them, so a file's read overlaps the scoring of the files before
     /// it. A forward read completes no isolation window until it reaches the end of the file, so the
-    /// overlap is across files, never within one. Used for the inputs a run writes no spectra cache
-    /// for (<c>--spectra-cache off</c>, and vendor-format inputs under the default <c>auto</c>),
-    /// where the second-pass re-score reads each file again.
+    /// overlap is across files, never within one. Used unless the run writes spectra caches
+    /// (<c>--spectra-cache off</c>, the default), where the second-pass re-score reads each file
+    /// again.
     ///
-    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreads"/> threads at
+    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreadsFor"/> threads at
     /// above-normal priority: one decode thread competing with every scoring thread fell behind
     /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).
-    /// The default is nonetheless one thread: two files read at once from one spinning disk each
-    /// took about 90 s against about 27 s for one, which cost more than the second thread gained.
-    /// More threads suit several file lanes on fast storage.</para>
+    /// The default for a vendor format is nonetheless one thread: two Thermo files read at once
+    /// from one spinning disk each took about 90 s against about 27 s for one, which cost more than
+    /// the second thread gained. An mzML read is bound by its single-threaded XML parse, not the
+    /// disk, so mzML inputs default to two.</para>
     ///
     /// <para>Memory is bounded by a byte budget over every file's resident peaks: (lanes +
     /// <see cref="OspreyEnvironment.ReadAhead"/>) times the first file's, which is unknown
@@ -67,6 +68,7 @@ namespace pwiz.Osprey.Tasks
     internal sealed class SpectraPrefetcher : IDisposable
     {
         private readonly List<string> _inputs;
+        private readonly int _readThreads;
         private readonly double _budgetFiles;
         private readonly PipelineContext _ctx;
         private readonly SpectrumListDemux.Params _demultiplex;
@@ -93,6 +95,8 @@ namespace pwiz.Osprey.Tasks
             PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
+            // By the first input's format: a run's inputs are of one format in practice.
+            _readThreads = OspreyEnvironment.ReadThreadsFor(_inputs.Count > 0 && SpectrumFileReader.IsMzml(_inputs[0]));
             _demultiplex = demultiplex;
             _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;
@@ -122,7 +126,7 @@ namespace pwiz.Osprey.Tasks
                 if (_worker == null && !_disposed)
                 {
                     _worker = new QueueWorker<PrefetchedFile>(ReadNext, Publish);
-                    _worker.RunAsync(1, @"Spectra handoff", Math.Max(1, OspreyEnvironment.ReadThreads), @"Spectra read");
+                    _worker.RunAsync(1, @"Spectra handoff", _readThreads, @"Spectra read");
                 }
                 while (true)
                 {

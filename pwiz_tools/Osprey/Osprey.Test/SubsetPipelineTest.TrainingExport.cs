@@ -146,7 +146,9 @@ namespace pwiz.Osprey.Test
         {
             const string straightName = @"export-straight";
             string straightDir = CreateDir(straightName);
-            RunAnalysis(straightDir, DataInputs(), Verifier(false), ExportArgs());
+            // With the spectra caches written, which the node below without its data file rescores from.
+            RunAnalysis(straightDir, DataInputs(), Verifier(false), ExportArgs()
+                .Concat(new[] { OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON }).ToArray());
             var straight = AssertExports(straightDir, RUN_NAMES, RUN_Q_PASS_FIRST);
 
             string run = RUN_NAMES[0];

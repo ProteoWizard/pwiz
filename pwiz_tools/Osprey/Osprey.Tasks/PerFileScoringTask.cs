@@ -415,8 +415,8 @@ namespace pwiz.Osprey.Tasks
             // process pays once however many files it scores. A no-op without a profiler.
             ProfilerHooks.StartMeasure();
             var swAllFiles = Stopwatch.StartNew();
-            // Read the files the run writes no spectra cache for, and that have none, ahead of the
-            // lanes that score them.
+            // Unless the run writes spectra caches, read the files that have none ahead of the lanes
+            // that score them.
             ScoringTaskShared.StartPrefetch(config.InputFiles, effectiveParallelism, ctx);
             try
             {

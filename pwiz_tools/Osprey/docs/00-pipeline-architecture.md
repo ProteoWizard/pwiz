@@ -220,7 +220,8 @@ does not:
   no `--library` and publishes no byproducts - caching depends only on the input file.
   It exists because staging a cohort would otherwise mean running all of Stages 1-4 and
   paying for calibration, scoring and a parquet write that staging does not need. The
-  caches it writes are byte-for-byte what a full run would have written.
+  caches it writes are byte-for-byte what a full run with `--spectra-cache on` would have
+  written.
 - **`--task ModelDiagnostics`** renders the `--model-diagnostics` HTML from a completed
   analysis's own diagnostics products. It **processes nothing**: no pool is constructed,
   no Percolator runs, and no artifact but the page is written. It exists so that judging
@@ -340,7 +341,7 @@ This is the shape every fan-out task has, and the reason batch size is free. Tak
         load   r.scores.parquet               |
         load   r.1st-pass.model.json          |
         load   r.calibration.json             |  O(entries in r)
-        load   r.spectra.bin (windowed)       |
+        load   r.spectra.bin, or r's data file|
               ---- plan r ----                |  (CWT candidates of the rows it
         write  r.reconciliation.json          |   would move, from r's windows)
               ---- rescore r ----             |
@@ -356,6 +357,12 @@ Read the last line carefully: **k does not appear, and neither does N**. That id
 is the contract. A node handed one run and a node handed a hundred have the same peak,
 so the orchestrator may batch however it likes, and a cohort that fits at 3 runs fits
 at 500.
+
+A run's spectra come from its `.spectra.bin`, streamed a window at a time, when one exists.
+With the default `--spectra-cache off` and no cache on disk they are read from the data file
+in full, and the re-score's reader may hold one more file's spectra ahead of the lane
+(`OSPREY_RESCORE_READ_AHEAD`, default 1). That is a fixed number of runs' spectra, so k and N
+still do not appear.
 
 The identity holds only while both halves hold: the baseline must be bounded by the
 library rather than the cohort, and the per-run working set must actually be freed at
@@ -838,7 +845,8 @@ a phase's memory.
 
 The export is built so that it has no such source. Written in flight, it still reads the
 reconciled parquet and the q-value sidecar back from disk. The spectra and calibration it uses
-are the contents of that run's `.spectra.bin` and `.calibration.json`. So the export-only arm,
+are the contents of that run's `.spectra.bin` (or, with no cache, its data file read again)
+and `.calibration.json`. So the export-only arm,
 writing later from those artifacts, writes the same file. P16's two-part test applies
 unchanged for the export-only arm: it must re-score nothing, and its parquet must be
 byte-identical to the one written with the flag up front. The flag added to an analysis that
@@ -887,7 +895,7 @@ node running that task needs a copy, whatever batch it was handed.
 | File | Scope / kind | Written by | Read by | Relay |
 |---|---|---|---|---|
 | `<library-leaf>.blib` (derived library; a `.tsv` source only) | experiment cache | library load, any task | all tasks | ship it, or rebuild locally - it is the finished library in the transfer format, validated by its own `osprey.library_hash` row (P18: a `.libcache` left by the reload cache it replaced is deleted, never read) |
-| `<stem>.spectra.bin` | per-run cache | `PerFileScoring` (Stage 2) where `--spectra-cache` writes one (by default an mzML input only), or `--task SpectraCache` (always) | `PerFileScoring`, `PerFileRescoring` | with the run |
+| `<stem>.spectra.bin` | per-run cache | `PerFileScoring` (Stage 2) with `--spectra-cache on` only (the default, `off`, writes none), or `--task SpectraCache` (always) | `PerFileScoring`, `PerFileRescoring`, when it exists; otherwise each reads the data file | with the run, where one was written; otherwise the run's data file |
 | `<stem>.demux.spectra.bin` | per-run cache, `--demux auto` on a multiplexed run only | `PerFileScoring` (Stage 2), or `--task SpectraCache`, read demultiplexed from the source | `PerFileScoring`, `PerFileRescoring`, which search it in place of `.spectra.bin` | with the run; it alone suffices while its descriptor matches, and it can be rebuilt only from the source, so keep the source to absorb a demux settings change |
 | `<stem>.calibration.json` | per-run product | `PerFileScoring` (Stage 3) | `PerFileScoring`, `FirstPassFDR`, `PerFileRescoring` | with the run, to every leg before `SecondPassFDR` |
 | `<stem>.scores.parquet`, stub | per-run product: scalar columns, `fragment_coelution_sum` and the run's own calibrated `score`, `run_precursor_q`, `run_peptide_q` and (`--protein-boost best`) `protein_best`, no identity or other feature columns; footer `osprey.feature_columns=stub`; stamped with the model key. The run's only first-pass scores file: its first-pass records, read by `FdrScoresSidecar.ReadRecords` / `TryRead` / `Pass1Available` | `PerFileScoring` (Stage 4, after the run's own model is trained) | `FirstPassFDR` (the reduce, which refuses a run without it); `PerFileRescoring` | with the run |
@@ -1227,20 +1235,22 @@ Four things hold at every boundary and are not repeated in each list:
 - **The library, and the `--decoy-pairing-manifest` if the search used one**, go to every
   node of every task. The manifest's path must match the one the search hash was computed
   from, or every artifact on that node invalidates.
-- **A fan-out node gets `<stem>.spectra.bin` and no data file at all.** Osprey tolerates
+- **A fan-out node shipped `<stem>.spectra.bin` gets no data file at all.** Osprey tolerates
   an absent source once the cache exists - the source fingerprint check treats "absent" as
   the documented resume case - so shipping the real mzML would move gigabytes per run to a
   worker that will not read them. Do **not** substitute a 0-byte stub: an empty file makes
   the mzML path reachable, so a cache that is rejected for any reason (version bump,
   truncated footer) is silently replaced by parsing an empty file, and the run finishes
   success-shaped with zero spectra. With the file simply absent, a rejected cache fails
-  loudly. With the default `--spectra-cache auto`, `PerFileScoring` writes the cache for
-  an mzML input only, so for vendor-format inputs the cache a fan-out node is shipped
-  comes from `--task SpectraCache` (or from scoring with `--spectra-cache on`); without
-  one, the `PerFileRescoring` node needs the data file itself.
+  loudly. A search writes no `.spectra.bin` by default (`--spectra-cache off`), so the cache
+  a fan-out node is shipped comes from `--task SpectraCache`, or from a `PerFileScoring`
+  node run with `--spectra-cache on`. Without one, the node needs the data file itself -
+  a `PerFileRescoring` node as well as a `PerFileScoring` one - and a `PerFileRescoring`
+  node given neither fails with the cache error.
 - **Pass `--cache-dir` on any `--task` leg whose `--output-dir` differs from the data
   directory.** Such a leg has no raw input path to resolve `.spectra.bin` from, so without
-  it the cache is not found and the run rebuilds it.
+  it the cache is not found and the run fails for want of it (or, where the data file is
+  there, reads that again).
 
 - **There are no stamp files to ship.** Every artifact carries its validity stamp inside
   itself, which is how the receiving node learns who produced the file and whether it may
@@ -1270,7 +1280,7 @@ planned from, and it is read on this leg as well as the rescore. It is read behi
 `File.Exists`: leaving it out produces no error, just a different consensus.
 
 `<stem>.spectra.bin` does not need to travel - the join reads parquets, not spectra. Leave
-the caches on the scoring nodes unless the raw data was deleted after staging, in which
+any caches on the scoring nodes unless the raw data was deleted after staging, in which
 case they are the data and must be preserved.
 
 ### Boundary 2 -> 3: `FirstPassFDR` to `PerFileRescoring`
@@ -1284,7 +1294,8 @@ Per run, for each run in the node's batch:
 - `<stem>.features.parquet`, with feature writing on (`--keep-scores-parquet`, or
   `--training-export`) only - read for the unmoved rows of `<stem>.features-reconciled.parquet`
 - `<stem>.calibration.json`
-- `<stem>.spectra.bin`, with no data file beside it - read by planning as well as the
+- `<stem>.spectra.bin`, with no data file beside it, or the run's data file where no cache
+  was written (the default, `--spectra-cache off`) - read by planning as well as the
   rescore: the CWT peak candidates a run's plan re-picks from are not stored in the scores
   parquet but computed from the run's spectra, with its first-pass calibration, for the rows
   the plan would move (#5024)
