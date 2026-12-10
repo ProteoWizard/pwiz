@@ -159,13 +159,32 @@ namespace pwiz.SkylineTestPortable
             SaveScreenshot(number, size.HasValue ? window.GetImage(size.Value.Width, size.Value.Height) : window.GetImage());
         }
 
+        private const int COVER_WIDTH = 1200, COVER_HEIGHT = 800;
+
+        /// <summary>
+        /// In Auto-Screenshot mode, saves the main window, laid out at the size of a tutorial's cover, as the
+        /// tutorial's cover.png.
+        /// </summary>
+        protected void TakeCoverScreenshot()
+        {
+            if (!IsTakingScreenshots)
+                return;
+            var mainWindow = App.OpenWindows.First(window => window.FormId.StartsWith(@"SkylineWindow"));
+            SaveImage(@"cover.png", mainWindow.GetImage(COVER_WIDTH, COVER_HEIGHT));
+        }
+
         private void SaveScreenshot(int number, byte[] png)
+        {
+            SaveImage(@"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png", png);
+        }
+
+        private void SaveImage(string fileName, byte[] png)
         {
             Assert.IsNotNull(TutorialName, @"Set TutorialName to take screenshots");
             string folder = Path.GetFullPath(TestContext.GetProjectDirectory(Path.Combine(@"..", AVALONIA_PROJECT_FOLDER,
                 @"Documentation", @"Tutorials", TutorialName, GetFolderNameForLanguage(CultureInfo.CurrentCulture))));
             Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, @"s-" + number.ToString(@"D2", CultureInfo.InvariantCulture) + @".png"), png);
+            File.WriteAllBytes(Path.Combine(folder, fileName), png);
         }
 
         protected IUiWindow FindWindow(string typeName)

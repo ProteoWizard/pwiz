@@ -134,6 +134,12 @@ namespace pwiz.SkylineTestPortable
             CompareGroups();
             ChangeComparisonSettings();
             DeletePeptides();
+            if (IsTakingScreenshots)
+            {
+                SelectPeptide(0);
+                ShowRetentionTimes();
+                TakeCoverScreenshot();
+            }
         }
 
         // The whole window, maximized, with the graphs the tutorial has arranged showing the first peptide

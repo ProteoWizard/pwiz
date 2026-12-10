@@ -327,6 +327,7 @@ namespace pwiz.SkylineTestPortable
                 Completed(FindWindow("GraphSummary").DockAtEdge("Right"));
                 Header(resultsGrid);
                 TakeScreenshot(mainWindow, 23, LAYOUT_WIDTH, LAYOUT_HEIGHT);
+                TakeCoverScreenshot();
             }
             Assert.AreNotEqual(-1, noteColumn, TabSeparate(Header(resultsGrid)));
             Completed(resultsGrid.SetCurrentCellAddress(null, noteColumn, 0));

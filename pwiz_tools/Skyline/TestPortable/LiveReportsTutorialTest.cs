@@ -109,6 +109,7 @@ namespace pwiz.SkylineTestPortable
             CompareGroups();
             SaveReportsInDocument();
             ShowAuditLogSummary();
+            TakeCover();
             ShowExportReport();
             CloseWindows();
         }
@@ -596,6 +597,20 @@ namespace pwiz.SkylineTestPortable
             Assert.IsTrue(auditLog.FormId.EndsWith(": " + AuditLogStrings.AuditLogForm_MakeAuditLogForm_Summary), auditLog.FormId);
             Assert.AreNotEqual(0, Rows(auditLog).Length);
             TakeScreenshot(auditLog, 69, AUDIT_LOG_WIDTH, AUDIT_LOG_HEIGHT);
+        }
+
+        // The heat map between the list under the Targets and the group comparison over the audit log
+        private void TakeCover()
+        {
+            if (!IsTakingScreenshots)
+                return;
+            var groupComparison = FindWindow("FoldChangeGrid");
+            Completed(groupComparison.DockAtEdge("Right"));
+            Completed(FindWindow("AuditLogForm").DockBeside(groupComparison.FormId, "Bottom"));
+            Completed(FindWindow("ListGridForm").DockBeside(FindWindow("SequenceTreeForm").FormId, "Bottom"));
+            Rows(FindWindow("AuditLogForm"));
+            Rows(FindWindow("FoldChangeGrid"));
+            TakeCoverScreenshot();
         }
 
         private void ShowExportReport()
