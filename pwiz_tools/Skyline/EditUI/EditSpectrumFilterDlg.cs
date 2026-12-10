@@ -28,6 +28,7 @@ using pwiz.Common.DataBinding.Filtering;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model.Results.Spectra;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.EditUI
 {
@@ -54,9 +55,24 @@ namespace pwiz.Skyline.EditUI
             FilterOperations.OP_IS_BLANK, FilterOperations.OP_IS_NOT_BLANK
         };
 
+        /// <summary>
+        /// The CV terms the short property list offers when nothing is known about the document's data
+        /// (no results imported, or the files could not be read). Nearly every mzML written by msconvert
+        /// carries these, so a new document still offers useful CV terms without the whole ontology.
+        /// </summary>
+        private static readonly ISet<string> COMMON_CV_ACCESSIONS = new HashSet<string>
+        {
+            @"MS:1000504", // base peak m/z
+            @"MS:1000505", // base peak intensity
+            @"MS:1000512", // filter string
+            @"MS:1000527", // highest observed m/z
+            @"MS:1000528", // lowest observed m/z
+        };
+
         private IList<SpectrumClassColumn> _extraColumns;
         private SpectrumColumnScanner.Availability _columnAvailability = SpectrumColumnScanner.Availability.UNKNOWN;
         private Font _unanswerableFont;
+        private string _lastPropertySelection;
         private bool _updating;
 
         public EditSpectrumFilterDlg(ColumnDescriptor rootColumn, FilterPages filterPages)
@@ -537,13 +553,28 @@ namespace pwiz.Skyline.EditUI
                 }
             }
 
+            if (e.Control is ComboBox editingComboBox)
+            {
+                // The grid reuses one editing control across cells, and across both combo box columns, so
+                // the property list's handlers are always removed first: they must neither accumulate a
+                // copy per edit nor follow the control into the operation column.
+                editingComboBox.DropDownClosed -= propertyComboBox_DropDownClosed;
+                editingComboBox.SelectedIndexChanged -= propertyComboBox_SelectedIndexChanged;
+            }
+
             if (columnIndex == propertyColumn.Index && e.Control is ComboBox comboBox)
             {
                 comboBox.DrawMode = DrawMode.OwnerDrawFixed;
-                // The grid reuses one editing control across cells, so the handler is removed before it is
-                // added rather than accumulating a copy per edit.
                 comboBox.DrawItem -= propertyComboBox_DrawItem;
                 comboBox.DrawItem += propertyComboBox_DrawItem;
+                // The grid's new-row line has no Row behind it yet, and is where a property is most often
+                // first chosen, so it gets the same list with nothing selected.
+                _lastPropertySelection = rowIndex >= 0 && rowIndex < _rowBindingList.Count
+                    ? _rowBindingList[rowIndex].Property
+                    : null;
+                PopulatePropertyItems(comboBox, _lastPropertySelection);
+                comboBox.DropDownClosed += propertyComboBox_DropDownClosed;
+                comboBox.SelectedIndexChanged += propertyComboBox_SelectedIndexChanged;
             }
 
             if (columnIndex == operationColumn.Index && e.Control is ComboBox operationComboBox &&
@@ -578,6 +609,136 @@ namespace pwiz.Skyline.EditUI
             }
             comboBox.Items.Clear();
             comboBox.Items.AddRange(displayNames.Cast<object>().ToArray());
+        }
+
+        /// <summary>
+        /// Whether the property list offers every column, or only the common ones (see
+        /// <see cref="GetPropertyDropdownItems"/>). Remembered across sessions, the same way the
+        /// modifications list remembers its choice, so someone who wants the whole ontology chooses it
+        /// once.
+        /// </summary>
+        public bool PropertiesShowAll
+        {
+            get { return Settings.Default.SpectrumFilterPropertiesShowAll; }
+            set { Settings.Default.SpectrumFilterPropertiesShowAll = value; }
+        }
+
+        /// <summary>
+        /// The items the property list offers while a cell with <paramref name="currentProperty"/> is
+        /// being edited. The full list is the interpreted properties followed by the whole CV catalog,
+        /// several hundred terms, nearly all absent from any given data. So by default it is cut to the
+        /// common columns, and its first item switches between that and everything:
+        ///
+        ///   - every interpreted property, which are few and familiar
+        ///   - the CV terms this document's data was found to carry
+        ///   - when nothing is known about the data, a few terms nearly every file carries
+        ///   - any column a criterion on this page already uses, so a saved filter is never hidden
+        ///
+        /// The switch is left out when there is nothing to hide. Only the list offered while editing is
+        /// narrowed, never <see cref="propertyColumn"/>'s own items, so every row's value stays valid.
+        /// </summary>
+        public IList<string> GetPropertyDropdownItems(string currentProperty)
+        {
+            var captions = new List<string>();
+            var showAll = PropertiesShowAll;
+            foreach (string caption in propertyColumn.Items)
+            {
+                if (showAll || IsCommonCaption(caption) || caption == currentProperty ||
+                    _rowList.Any(row => row.Property == caption))
+                {
+                    captions.Add(caption);
+                }
+            }
+            if (showAll || captions.Count < propertyColumn.Items.Count)
+            {
+                captions.Insert(0, GetPropertyListToggleText());
+            }
+            return captions;
+        }
+
+        /// <summary>
+        /// Flips between the common and the full property list, as choosing the list's first item does.
+        /// </summary>
+        public void TogglePropertiesShowAll()
+        {
+            PropertiesShowAll = !PropertiesShowAll;
+        }
+
+        private string GetPropertyListToggleText()
+        {
+            return PropertiesShowAll
+                ? EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_common
+                : EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all;
+        }
+
+        private bool IsCommonCaption(string caption)
+        {
+            if (!_propertyColumns.TryGetValue(caption, out var filterColumn) ||
+                !SpectrumClassColumn.IsCvParamColumn(filterColumn.SpectrumColumn))
+            {
+                return true;
+            }
+            switch (GetCaptionStanding(caption))
+            {
+                case SpectrumColumnScanner.Standing.answerable:
+                    return true;
+                case SpectrumColumnScanner.Standing.unanswerable:
+                    return false;
+                default:
+                    return COMMON_CV_ACCESSIONS.Contains(SpectrumClassColumn.GetCvAccession(filterColumn.SpectrumColumn));
+            }
+        }
+
+        private void PopulatePropertyItems(ComboBox comboBox, string selectedProperty)
+        {
+            comboBox.Items.Clear();
+            comboBox.Items.AddRange(GetPropertyDropdownItems(selectedProperty).Cast<object>().ToArray());
+            comboBox.SelectedIndex = selectedProperty == null ? -1 : comboBox.Items.IndexOf(selectedProperty);
+        }
+
+        private bool IsPropertyListToggle(object item)
+        {
+            return item is string text && text == GetPropertyListToggleText();
+        }
+
+        /// <summary>
+        /// Choosing the switch flips the list and reopens it, with the previous choice still selected, so
+        /// the switch itself never becomes the cell's value.
+        /// </summary>
+        private void propertyComboBox_DropDownClosed(object sender, EventArgs e)
+        {
+            var comboBox = (ComboBox) sender;
+            if (!IsPropertyListToggle(comboBox.SelectedItem))
+            {
+                return;
+            }
+            TogglePropertiesShowAll();
+            PopulatePropertyItems(comboBox, _lastPropertySelection);
+            comboBox.DroppedDown = true;
+        }
+
+        /// <summary>
+        /// Keyboard navigation can land on the switch with the list closed, where there is no closing of
+        /// the list to act on, so the selection steps off it, as the modifications list does: back to the
+        /// previous choice, or to the first property when there was none, so arrowing down from an empty
+        /// cell still reaches the list.
+        /// </summary>
+        private void propertyComboBox_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            var comboBox = (ComboBox) sender;
+            if (!IsPropertyListToggle(comboBox.SelectedItem))
+            {
+                if (comboBox.SelectedItem is string caption)
+                {
+                    _lastPropertySelection = caption;
+                }
+                return;
+            }
+            if (!comboBox.DroppedDown)
+            {
+                var previousIndex = _lastPropertySelection == null ? -1 : comboBox.Items.IndexOf(_lastPropertySelection);
+                comboBox.SelectedIndex = previousIndex > 0 ? previousIndex : comboBox.Items.Count > 1 ? 1 : -1;
+            }
         }
 
         private void tabClauses_SelectedIndexChanged(object sender, EventArgs e)

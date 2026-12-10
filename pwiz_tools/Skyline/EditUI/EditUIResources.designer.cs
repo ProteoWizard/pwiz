@@ -651,6 +651,15 @@ namespace pwiz.Skyline.EditUI {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The Property list starts with the common properties: Skyline&apos;s own spectrum properties, plus the PSI-MS CV terms found in this document&apos;s imported results....
+        /// </summary>
+        public static string SpectrumFilterStylingHelpDlg_Common_or_all__0__1_ {
+            get {
+                return ResourceManager.GetString("SpectrumFilterStylingHelpDlg_Common_or_all__0__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Spectrum Filters.
         /// </summary>
         public static string SpectrumFilterStylingHelpDlg_Title_Property_styling {
@@ -748,7 +757,25 @@ namespace pwiz.Skyline.EditUI {
                 return ResourceManager.GetString("EditSpectrumFilterDlg_GetFilterTabNames_Criteria__0_", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show all....
+        /// </summary>
+        public static string EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all {
+            get {
+                return ResourceManager.GetString("EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Show common....
+        /// </summary>
+        public static string EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_common {
+            get {
+                return ResourceManager.GetString("EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_common", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to New Alternative.
         /// </summary>

@@ -16,6 +16,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -65,6 +66,8 @@ namespace pwiz.SkylineTestFunctional
                 TestFilesDir.GetTestPath("NoCvFilter.sky"));
 
             var precursorPath = SkylineWindow.Document.GetPathTo((int)SrmDocument.Level.TransitionGroups, 0);
+
+            VerifyPropertyListBeforeImport();
 
             // The Thermo filter string (MS:1000512) carries the FAIMS compensation voltage as text
             // ("cv=-50.00" / "cv=-70.00"), so two "contains" filters on it partition the MS1 spectra the
@@ -126,6 +129,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(unfilteredPoints, Points(filterAbsent));
 
             VerifyEditorOffersCvColumns();
+            VerifyPropertyListShowsCommonOrAll();
             VerifyEditorPreservesUnofferedCvClause();
             VerifyEditorAcceptsStringOperatorOnNumericCvColumn();
             VerifyCvFilterReconstructsFriendlyName();
@@ -133,6 +137,93 @@ namespace pwiz.SkylineTestFunctional
             VerifyAutoCompleteOffersStoredCvValues();
             VerifyScannerReadsCvTermsWithoutCapture();
             VerifyStylingHelpOpens();
+        }
+
+        /// <summary>
+        /// With no results, nothing is known about which CV terms the data carries, so the short property
+        /// list offers the few terms nearly every file has, not the whole catalog.
+        /// </summary>
+        private void VerifyPropertyListBeforeImport()
+        {
+            RunUI(() => SkylineWindow.SelectedPath =
+                SkylineWindow.Document.GetPathTo((int)SrmDocument.Level.TransitionGroups, 0));
+            var dlg = ShowDialog<EditSpectrumFilterDlg>(SkylineWindow.EditMenu.EditSpectrumFilter);
+            RunUI(() =>
+            {
+                dlg.PropertiesShowAll = false;
+                var common = dlg.GetPropertyDropdownItems(null);
+                AssertEx.AreEqual(EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all, common[0]);
+                AssertListContains(common, CatalogCaption(@"MS:1000505"));
+                AssertListContains(common, CatalogCaption(@"MS:1000512"));
+                Assert.IsFalse(common.Contains(CatalogCaption(@"MS:1000497")),
+                    @"zoom scan is not among the terms offered before anything is known about the data");
+            });
+            OkDialog(dlg, dlg.Close);
+        }
+
+        /// <summary>
+        /// The property list starts short - the interpreted properties and the CV terms this data carries
+        /// - and its first item switches to the whole catalog and back. A term absent from the data but
+        /// already used by a criterion stays in the short list, so a saved filter is never hidden.
+        /// </summary>
+        private void VerifyPropertyListShowsCommonOrAll()
+        {
+            var zoomScanCaption = CatalogCaption(@"MS:1000497");
+            RunUI(() => SkylineWindow.SelectedPath =
+                SkylineWindow.Document.GetPathTo((int)SrmDocument.Level.TransitionGroups, 0));
+            var dlg = ShowDialog<EditSpectrumFilterDlg>(SkylineWindow.EditMenu.EditSpectrumFilter);
+            RunUI(() =>
+            {
+                dlg.PropertiesShowAll = false;
+                var common = dlg.GetPropertyDropdownItems(null);
+                AssertEx.AreEqual(EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all, common[0]);
+                AssertListContains(common, SpectrumClassColumn.MsLevel.GetLocalizedColumnName(CultureInfo.CurrentCulture));
+                AssertListContains(common, CatalogCaption(@"MS:1000505"));
+                AssertListContains(common, FilterStringColumn().GetLocalizedColumnName(CultureInfo.CurrentCulture));
+                Assert.IsFalse(common.Contains(zoomScanCaption), @"zoom scan is absent from this data");
+
+                dlg.TogglePropertiesShowAll();
+                Assert.IsTrue(Settings.Default.SpectrumFilterPropertiesShowAll, @"the choice is not remembered");
+                var all = dlg.GetPropertyDropdownItems(null);
+                AssertEx.AreEqual(EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_common, all[0]);
+                AssertListContains(all, zoomScanCaption);
+                Assert.IsTrue(all.Count > 2 * common.Count,
+                    string.Format(@"the full list ({0}) should be far longer than the common one ({1})", all.Count, common.Count));
+                dlg.TogglePropertiesShowAll();
+
+                // A criterion on the absent term keeps it offered in the short list.
+                var row = dlg.RowBindingList.AddNew();
+                Assert.IsNotNull(row);
+                row.Property = zoomScanCaption;
+                row.SetOperation(FilterOperations.OP_IS_BLANK);
+                AssertListContains(dlg.GetPropertyDropdownItems(null), zoomScanCaption);
+
+                // The list the cell actually offers while editing is the short one, switch first.
+                var grid = (DataGridView)dlg.Controls.Find(@"dataGridViewEx1", true).Single();
+                grid.CurrentCell = grid.Rows[dlg.RowBindingList.IndexOf(row)].Cells[0];
+                Assert.IsTrue(grid.BeginEdit(true));
+                var comboBox = (ComboBox)grid.EditingControl;
+                var offered = comboBox.Items.Cast<string>().ToList();
+                AssertEx.AreEqual(dlg.GetPropertyDropdownItems(zoomScanCaption).Count, offered.Count);
+                AssertEx.AreEqual(EditUIResources.EditSpectrumFilterDlg_GetPropertyDropdownItems_Show_all, offered[0]);
+                AssertEx.AreEqual(zoomScanCaption, comboBox.SelectedItem);
+                grid.CancelEdit();
+                grid.EndEdit();
+            });
+            OkDialog(dlg, dlg.Close);
+        }
+
+        private static void AssertListContains(IList<string> items, string expected)
+        {
+            Assert.IsTrue(items.Contains(expected),
+                string.Format(@"{0} not offered among: {1}", expected, string.Join(@"; ", items)));
+        }
+
+        private static string CatalogCaption(string accession)
+        {
+            return SpectrumClassColumn.GetCvColumnCatalog()
+                .First(column => SpectrumClassColumn.GetCvAccession(column) == accession)
+                .GetLocalizedColumnName(CultureInfo.CurrentCulture);
         }
 
         /// <summary>
