@@ -457,9 +457,13 @@ namespace pwiz.Skyline.ToolsUI
 
     public class WebToolStoreClient : IToolStoreClient
     {
-        public static readonly Uri TOOL_STORE_URI = new Uri(@"https://skyline.ms");
-        // For debugging with a local LabKey server:
-        // public static readonly Uri TOOL_STORE_URI = new Uri(@"http://localhost:8080");
+        /// <summary>
+        /// The server the Tool Store is on, from the ToolStoreUrl setting. Released Skylines can be
+        /// pointed at a new address by editing their .config file, and a test or a developer can
+        /// point one at another server, such as a local LabKey server, without changing the code.
+        /// </summary>
+        public static Uri ToolStoreUri => new Uri(Settings.Default.ToolStoreUrl);
+
         protected const string GET_TOOLS_URL = "/skyts/home/getToolsApi.view";
         protected const string DOWNLOAD_TOOL_URL = "/skyts/home/downloadTool.view";
         public const string TOOL_DETAILS_URL = "/skyts/home/details.view";
@@ -491,12 +495,12 @@ namespace pwiz.Skyline.ToolsUI
             if (!string.IsNullOrEmpty(downloadUrl))
             {
                 // Use server-provided download URL (correct container path)
-                downloadUri = new Uri(TOOL_STORE_URI, downloadUrl);
+                downloadUri = new Uri(ToolStoreUri, downloadUrl);
             }
             else
             {
                 // Fall back to constructing URL from LSID
-                var uri = new UriBuilder(TOOL_STORE_URI)
+                var uri = new UriBuilder(ToolStoreUri)
                 {
                     Path = DOWNLOAD_TOOL_URL,
                     Query = @"lsid=" + Uri.EscapeDataString(packageIdentifier)
@@ -526,7 +530,7 @@ namespace pwiz.Skyline.ToolsUI
         protected string GetToolsJson()
         {
             using var httpClient = new HttpClientWithProgress(new SilentProgressMonitor());
-            return httpClient.DownloadString(TOOL_STORE_URI + GET_TOOLS_URL);
+            return httpClient.DownloadString(ToolStoreUri + GET_TOOLS_URL);
         }
 
         public ToolManifest GetToolManifest(ToolStoreItem tool)
@@ -557,7 +561,7 @@ namespace pwiz.Skyline.ToolsUI
             string folderPath = iconUrl.Substring(filesPrefix.Length, iconUrl.Length - filesPrefix.Length - iconSuffix.Length);
 
             // noSaveCookie keeps the request out of the tool's download count
-            var downloadUri = new Uri(TOOL_STORE_URI, tool.DownloadUrl + (tool.DownloadUrl.Contains(@"?") ? @"&" : @"?") + @"noSaveCookie=1");
+            var downloadUri = new Uri(ToolStoreUri, tool.DownloadUrl + (tool.DownloadUrl.Contains(@"?") ? @"&" : @"?") + @"noSaveCookie=1");
             string zipName;
             using (var request = new HttpRequestMessage(HttpMethod.Head, downloadUri))
             using (var response = httpClient.SendRequest(request))
@@ -570,7 +574,7 @@ namespace pwiz.Skyline.ToolsUI
             // Unescaped first, in case the server sends the icon address already escaped
             var segments = folderPath.Split('/').Select(segment => Uri.EscapeDataString(Uri.UnescapeDataString(segment)));
             string path = @"/_webdav/" + string.Join(@"/", segments) + @"/%40files/" + Uri.EscapeDataString(zipName);
-            return new Uri(TOOL_STORE_URI, path);
+            return new Uri(ToolStoreUri, path);
         }
 
         /// <summary>
@@ -702,7 +706,7 @@ namespace pwiz.Skyline.ToolsUI
             if (iconUrl != null)
             {
                 IconDownloading = true;
-                var iconUri = new Uri(WebToolStoreClient.TOOL_STORE_URI + iconUrl);
+                var iconUri = new Uri(WebToolStoreClient.ToolStoreUri + iconUrl);
                 
                 // Download icon asynchronously on background thread
                 ActionUtil.RunAsync(() =>
@@ -731,7 +735,7 @@ namespace pwiz.Skyline.ToolsUI
             Installed = ToolStoreUtil.IsInstalled(identifier);
             IsMostRecentVersion = ToolStoreUtil.IsMostRecentVersion(identifier, version);
             DownloadUrl = downloadUrl;
-            UriBuilder uri = new UriBuilder(WebToolStoreClient.TOOL_STORE_URI)
+            UriBuilder uri = new UriBuilder(WebToolStoreClient.ToolStoreUri)
                 {
                     Path = WebToolStoreClient.TOOL_DETAILS_URL,
                     Query = @"name=" + Uri.EscapeDataString(name)

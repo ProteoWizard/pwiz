@@ -3824,5 +3824,17 @@ namespace pwiz.Skyline.Properties {
                 this["CheckedForSettingsToImport"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("https://skyline.ms")]
+        public string ToolStoreUrl {
+            get {
+                return ((string)(this["ToolStoreUrl"]));
+            }
+            set {
+                this["ToolStoreUrl"] = value;
+            }
+        }
     }
 }

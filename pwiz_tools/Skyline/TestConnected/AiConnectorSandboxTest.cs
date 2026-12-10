@@ -62,6 +62,10 @@ namespace pwiz.SkylineTestConnected
         {
             VerifySandbox(TestContext.GetProjectDirectory(
                 @"Executables\Tools\SkylineMcp\SkylineAiConnector\SkylineAiConnector.zip"));
+
+            // The Avalonia connector from Skyline/work/20261206_maui_msconvertgui_seems, built once
+            // and left to drift from this Skyline: the same zip layout, with a different window
+            VerifySandbox(TestContext.GetProjectDirectory(@"TestConnected\SkylineAiConnector-Avalonia.zip"));
         }
 
         private void VerifySandbox(string zipPath)

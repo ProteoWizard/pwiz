@@ -285,7 +285,10 @@ namespace pwiz.Skyline.ToolsUI
                                 break;
 
                             var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson);
+                            // Compact JSON and a newline, in one write. A client reading in message mode gets
+                            // one message and ignores the newline as whitespace. A client reading in byte mode,
+                            // as one on macOS or Linux must, knows the response ended at the newline.
+                            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
                             pipe.Write(responseBytes, 0, responseBytes.Length);
                             pipe.Flush();
                             pipe.WaitForPipeDrain();

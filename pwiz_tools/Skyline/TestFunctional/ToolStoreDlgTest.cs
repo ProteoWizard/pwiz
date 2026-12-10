@@ -550,7 +550,7 @@ namespace pwiz.SkylineTestFunctional
                 throw new ToolExecutionException(ToolsUIResources.TestToolStoreClient_GetToolZipFile_Cannot_find_a_file_with_that_identifier_);
 
             // Use HttpClientTestHelper to mock the download and call the real production code
-            var uri = new UriBuilder(WebToolStoreClient.TOOL_STORE_URI)
+            var uri = new UriBuilder(WebToolStoreClient.ToolStoreUri)
             {
                 Path = "/skyts/home/downloadTool.view",
                 Query = @"lsid=" + Uri.EscapeDataString(packageIdentifier)
