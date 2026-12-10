@@ -418,12 +418,6 @@
   <data name="ImportTransitionListColumnSelectDlg_CheckForErrors_Checking_for_errors___" xml:space="preserve">
     <value>正在检查错误…</value>
   </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
-    <value>分子式和/或母离子质荷比</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
-    <value>母离子加合物和/或母离子电荷</value>
-  </data>
   <data name="ImportTransitionListColumnSelectDlg_DisplayData_Column__0_" xml:space="preserve">
     <value>列 {0}</value>
   </data>
@@ -435,15 +429,6 @@
   </data>
   <data name="ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns" xml:space="preserve">
     <value>导入分析库：识别列</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT" xml:space="preserve">
-    <value>iRT</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
-    <value>库强度</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
-    <value>蛋白质描述</value>
   </data>
   <data name="ImportTransitionListColumnSelectDlg_ResolveMatchedProteins_Associate_Proteins" xml:space="preserve">
     <value>关联蛋白质</value>

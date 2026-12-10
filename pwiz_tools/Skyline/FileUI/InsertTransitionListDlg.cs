@@ -47,6 +47,9 @@ namespace pwiz.Skyline.FileUI
 
             // Don't show the blinking cursor
             textBox1.GotFocus += textBox1_HideCaret;  
+
+            // Text that arrives any other way than by Ctrl+V, as from the box's own Paste command, is taken too
+            textBox1.TextChanged += textBox1_TextChanged;
         }
 
         public string TransitionListText
@@ -71,6 +74,12 @@ namespace pwiz.Skyline.FileUI
                 textBox1.Paste(); // Copy the clipboard contents to the textbox
                 DialogResult = DialogResult.OK;
             }
+        }
+
+        private void textBox1_TextChanged(object sender, EventArgs e)
+        {
+            if (textBox1.TextLength > 0)
+                DialogResult = DialogResult.OK;
         }
 
         private void textBox1_HideCaret(object sender, EventArgs e)

@@ -418,12 +418,6 @@ Would you like to remove some or all of this suffix to shorten the names used in
   <data name="ImportTransitionListColumnSelectDlg_CheckForErrors_Checking_for_errors___" xml:space="preserve">
     <value>Checking for errors...</value>
   </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
-    <value>Molecular Formula and/or Precursor m/z</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
-    <value>Precursor Adduct and/or Precursor Charge</value>
-  </data>
   <data name="ImportTransitionListColumnSelectDlg_DisplayData_Column__0_" xml:space="preserve">
     <value>Column {0}</value>
   </data>
@@ -435,15 +429,6 @@ Would you like to remove some or all of this suffix to shorten the names used in
   </data>
   <data name="ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns" xml:space="preserve">
     <value>Import Assay Library: Identify Columns</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT" xml:space="preserve">
-    <value>iRT</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
-    <value>Library Intensity</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
-    <value>Protein Description</value>
   </data>
   <data name="ImportTransitionListColumnSelectDlg_ResolveMatchedProteins_Associate_Proteins" xml:space="preserve">
     <value>Associate Proteins</value>
@@ -737,9 +722,6 @@ Reason: </value>
   </data>
   <data name="ExportMethodDlg_OkDialog_There_is_no_valid_account_for_this_template_that_would_support_method_development_" xml:space="preserve">
     <value>There is no valid account for this template that would support method development.</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter" xml:space="preserve">
-    <value>Spectrum Filter</value>
   </data>
   <data name="WatersConnectSaveMethodFileDialog_CreateNewFolder_Creating_folder" xml:space="preserve">
     <value>Creating folder</value>

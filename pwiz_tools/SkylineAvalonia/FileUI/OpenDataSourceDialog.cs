@@ -39,9 +39,9 @@ internal sealed class OpenDataSourceDialog : Window
 {
     public const string TITLE_IMPORT_RESULTS_FILES = "Import Results Files";
 
-    private readonly TextBox _lookIn = new() { MinWidth = 420, IsReadOnly = true };
+    private readonly TextBox _lookIn = new() { MinWidth = 420, MaxWidth = 480, IsReadOnly = true };
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple, Height = 300, MinWidth = 520 };
-    private readonly TextBox _sourceName = new() { MinWidth = 420 };
+    private readonly TextBox _sourceName = new() { MinWidth = 420, MaxWidth = 480 };
     private readonly ComboBox _sourceType = new() { MinWidth = 420 };
     private readonly List<SourceEntry> _entries = new();
     private string _folder;

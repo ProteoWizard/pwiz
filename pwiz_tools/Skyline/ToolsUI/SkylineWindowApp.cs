@@ -56,7 +56,11 @@ namespace pwiz.Skyline.ToolsUI
 
         public string DocumentFilePath => JsonUiService.GetDocumentPath();
 
-        public SrmDocument.DOCUMENT_TYPE ModeUI => JsonUiService.InvokeOnUiThread(() => Window.ModeUI);
+        public SrmDocument.DOCUMENT_TYPE ModeUI
+        {
+            get => JsonUiService.InvokeOnUiThread(() => Window.ModeUI);
+            set => JsonUiService.InvokeOnUiThread(() => Window.SetUIMode(value));
+        }
 
         public bool Dirty => JsonUiService.InvokeOnUiThread(() => Window.Dirty);
 

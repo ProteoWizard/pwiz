@@ -108,65 +108,8 @@ namespace pwiz.Skyline.FileUI
 
         public static List<HeaderDocType> GetKnownHeaderTypes(bool isAssayLibraryImport)
         {
-            var explicitVsLibraryColumnHeaders = GetExplicitVsLibraryColumnHeaders();
-
-            HeaderDocType CreateKnownHeaderDocType(string hdr, SrmDocument.DOCUMENT_TYPE mode)
-            {
-                if (isAssayLibraryImport && explicitVsLibraryColumnHeaders.TryGetValue(hdr, out var hdrNonExplicit))
-                {
-                    return new HeaderDocType(hdrNonExplicit, mode);
-                }
-                return new HeaderDocType(hdr, mode);
-            }
-
-            return new List<HeaderDocType>
-            {
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Ignore_Column,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_List_Name,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy,SrmDocument.DOCUMENT_TYPE.proteomic),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_headerList_Molecular_Formula,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Precursor_Adduct,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Formula,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Adduct,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Charge,SrmDocument.DOCUMENT_TYPE.small_molecules), // This is a derived value for peptides
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name,SrmDocument.DOCUMENT_TYPE.proteomic), // e.g. y7 etc
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Name,SrmDocument.DOCUMENT_TYPE.small_molecules), // Could be anything
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Product_Neutral_Loss,SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Energy,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Explicit_Declustering_Potential,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_S_Lens, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Cone_Voltage, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage,SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_Note, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_PrecursorNote, SrmDocument.DOCUMENT_TYPE.mixed),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_MoleculeNote, SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(Resources.PasteDlg_UpdateMoleculeType_MoleculeListNote, SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"InChiKey", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"CAS", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"HMDB", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"InChi", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"SMILES", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(@"KEGG", SrmDocument.DOCUMENT_TYPE.small_molecules),
-                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, SrmDocument.DOCUMENT_TYPE.mixed)
-            };
+            return TransitionListColumnType.GetKnownHeaderTypes(isAssayLibraryImport)
+                .Select(header => new HeaderDocType(header.Name, header.DocType)).ToList();
         }
 
         public static List<HeaderDocType> GetKnownHeaderTypesInvariant(bool isAssayLibraryImport)
@@ -582,16 +525,16 @@ namespace pwiz.Skyline.FileUI
             // Set the combo boxes using the detected columns first. They will be changed if the saved column positions are determined to be correct
             _considered = new HashSet<string>(){Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Ignore_Column };
             SetComboBoxText(columns.DecoyColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy);
-            SetComboBoxText(columns.IrtColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
+            SetComboBoxText(columns.IrtColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
             SetComboBoxText(columns.LabelTypeColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type);
-            SetComboBoxText(columns.LibraryColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
-            SetComboBoxText(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
+            SetComboBoxText(columns.LibraryColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
+            SetComboBoxText(columns.SpectrumFilterColumn, ModelResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetComboBoxText(columns.MoleculeNameColumn, Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name);
             SetComboBoxText(columns.PeptideColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence);
             SetComboBoxText(columns.PrecursorColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z);
             SetComboBoxText(columns.ProductColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z);
             SetComboBoxText(columns.ProteinColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name);
-            SetComboBoxText(columns.ProteinDescriptionColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description);
+            SetComboBoxText(columns.ProteinDescriptionColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description);
             SetComboBoxText(columns.FragmentNameColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name);
             SetComboBoxText(columns.ProductChargeColumn, Resources.PasteDlg_UpdateMoleculeType_Product_Charge);
             SetComboBoxText(columns.MoleculeListNameColumn, Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_List_Name);
@@ -623,7 +566,7 @@ namespace pwiz.Skyline.FileUI
             SetComboBoxText(columns.PrecursorChargeColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge);
             SetComboBoxText(columns.NoteColumn, Resources.PasteDlg_UpdateMoleculeType_Note);
             SetComboBoxText(columns.PrecursorNoteColumn, Resources.PasteDlg_UpdateMoleculeType_PrecursorNote);
-            SetComboBoxText(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
+            SetComboBoxText(columns.SpectrumFilterColumn, ModelResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetComboBoxText(columns.MoleculeNoteColumn, Resources.PasteDlg_UpdateMoleculeType_MoleculeNote);
             SetComboBoxText(columns.MoleculeListNoteColumn, Resources.PasteDlg_UpdateMoleculeType_MoleculeListNote);
 
@@ -663,18 +606,7 @@ namespace pwiz.Skyline.FileUI
         private readonly Dictionary<string, string> _explicitVsLibraryColumnHeaders;
         private static Dictionary<string, string> GetExplicitVsLibraryColumnHeaders()
         {
-            return new Dictionary<string, string>
-            {
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time_Window, Resources.PasteDlg_UpdateMoleculeType_Retention_Time_Window },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Retention_Time, Resources.PasteDlg_UpdateMoleculeType_Retention_Time },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_, Resources.PasteDlg_UpdateMoleculeType_Collision_Cross_Section__sq_A_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_High_Energy_Offset, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_High_Energy_Offset },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage, Resources.PasteDlg_UpdateMoleculeType_Compensation_Voltage },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__1_K0_, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__1_K0_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility__msec_, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility__msec_ },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility_Units, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility_Units },
-                { Resources.PasteDlg_UpdateMoleculeType_Explicit_Ion_Mobility, Resources.PasteDlg_UpdateMoleculeType_Ion_Mobility }
-            };
+            return TransitionListColumnType.GetExplicitVsLibraryColumnHeaders();
         }
 
         // Applies the saved column positions if they seem to be correct
@@ -769,21 +701,7 @@ namespace pwiz.Skyline.FileUI
 
         public static string ColumnNameInvariant(string local)
         {
-            foreach (var isAssayLibraryImport in new []{true, false})
-            {
-                var headerTypesInvariant = GetKnownHeaderTypesInvariant(isAssayLibraryImport);
-                var headerTypes = GetKnownHeaderTypes(isAssayLibraryImport);
-                var index = headerTypes.IndexOf(s => s.Name.Equals(local));
-                if (index < 0)
-                {
-                    index = headerTypesInvariant.IndexOf(s => s.Name.Equals(local));
-                }
-                if (index >= 0)
-                {
-                    return headerTypesInvariant[index].Name;
-                }
-            }
-            return null;
+            return TransitionListColumnType.ColumnNameInvariant(local);
         }
         
         public string[] SupportedColumnTypes => ComboBoxes[1].Items.Select(item=> item.ToString()).ToArray(); // Using 1th as 0th is sometimes generated with a restricted list as AssociateProteins
@@ -1077,10 +995,10 @@ namespace pwiz.Skyline.FileUI
             }
 
             if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy, nameof(columns.DecoyColumn))) {}
-            else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT, nameof(columns.IrtColumn))) {}
+            else if (SetColumn(ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT, nameof(columns.IrtColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type, nameof(columns.LabelTypeColumn))) {}
-            else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity, nameof(columns.LibraryColumn))) {}
-            else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, nameof(columns.SpectrumFilterColumn))) {}
+            else if (SetColumn(ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity, nameof(columns.LibraryColumn))) {}
+            else if (SetColumn(ModelResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, nameof(columns.SpectrumFilterColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name, nameof(columns.MoleculeNameColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z, nameof(columns.PrecursorColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z, nameof(columns.ProductColumn), columns.ProductMzColumns)) {}
@@ -1098,7 +1016,7 @@ namespace pwiz.Skyline.FileUI
             else if (SetIonMobilityColumns()) {} // Ion mobility column interactions are somewhat complex
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Explicit_Declustering_Potential, nameof(columns.ExplicitDeclusteringPotentialColumn))) {}
             else if (SetColumn(Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_, nameof(columns.ExplicitCollisionCrossSectionColumn))) {}
-            else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description, nameof(columns.ProteinDescriptionColumn))) {}
+            else if (SetColumn(ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description, nameof(columns.ProteinDescriptionColumn))) {}
             else if (SetColumn(Resources.PasteDlg_UpdateMoleculeType_Precursor_Adduct, nameof(columns.PrecursorAdductColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge, nameof(columns.PrecursorChargeColumn))) {}
             else if (SetColumn(Resources.PasteDlg_UpdateMoleculeType_Product_Name, nameof(columns.ProductNameColumn), columns.ProductNameColumns)) {}
@@ -1230,12 +1148,12 @@ namespace pwiz.Skyline.FileUI
             var columns = Importer.RowReader.Indices;
             if (columns.PrecursorAdductColumn == -1 && columns.PrecursorChargeColumn == -1)
             {
-                MissingEssentialColumns.Add(FileUIResources.ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge);
+                MissingEssentialColumns.Add(ModelResources.ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge);
             }
 
             if (columns.MolecularFormulaColumn == -1 && columns.PrecursorColumn == -1)
             {
-                MissingEssentialColumns.Add(FileUIResources.ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z);
+                MissingEssentialColumns.Add(ModelResources.ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z);
             }
         }
 
@@ -1286,9 +1204,9 @@ namespace pwiz.Skyline.FileUI
             
             // Set Peptide only columns
             SetBoxesForMode(columns.DecoyColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy);
-            SetBoxesForMode(columns.IrtColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
-            SetBoxesForMode(columns.LibraryColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
-            SetBoxesForMode(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
+            SetBoxesForMode(columns.IrtColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
+            SetBoxesForMode(columns.LibraryColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
+            SetBoxesForMode(columns.SpectrumFilterColumn, ModelResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetBoxesForMode(columns.PeptideColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence);
             SetBoxesForMode(columns.ProteinColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name);
             SetBoxesForMode(columns.FragmentNameColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name);
@@ -1328,7 +1246,7 @@ namespace pwiz.Skyline.FileUI
             SetBoxesForMode(columns.ExplicitCompensationVoltageColumn, Resources.PasteDlg_UpdateMoleculeType_Explicit_Compensation_Voltage);
             SetBoxesForMode(columns.ExplicitDeclusteringPotentialColumn, Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Explicit_Declustering_Potential);
             SetBoxesForMode(columns.ExplicitCollisionCrossSectionColumn, Resources.PasteDlg_UpdateMoleculeType_Explicit_Collision_Cross_Section__sq_A_);
-            SetBoxesForMode(columns.ProteinDescriptionColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description);
+            SetBoxesForMode(columns.ProteinDescriptionColumn, ModelResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description);
             if (radioPeptide.Checked)
             {
                 // Set the column headers to what they were last time we were in peptide mode

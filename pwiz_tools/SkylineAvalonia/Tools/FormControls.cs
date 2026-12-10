@@ -282,6 +282,9 @@ internal sealed class FormControls
                 selected.Clear();
                 foreach (var item in items)
                     selected.Add(item);
+                // The first of them shows, as when a user selects from the top down
+                if (items.Count > 0)
+                    listBox.ScrollIntoView(items[0]!);
                 break;
             case NumericUpDown numeric:
                 numeric.Value = decimal.Parse(value, CultureInfo.CurrentCulture);

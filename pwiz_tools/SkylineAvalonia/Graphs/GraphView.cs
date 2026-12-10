@@ -39,6 +39,8 @@ internal abstract class GraphView : PlotView, ILiveReport
     // Room under the axis per character of the longest replicate name, which stands on end
     private const int TICK_LABEL_CHAR_WIDTH = 7;
     private const int TICK_LABEL_PADDING = 12;
+    // A replicate name longer than this is shortened on the axis when it shares parts with the others
+    private const int LONG_NAME_LENGTH = 12;
     private const int TICK_LABEL_HEIGHT = 24;
     // Room under the names for the axis title
     private const int AXIS_TITLE_HEIGHT = 22;
@@ -444,7 +446,8 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     /// <summary>
     /// Labels the bottom axis with one replicate name per whole number, standing on end, or one
-    /// group name, when the replicates are grouped.
+    /// group name, when the replicates are grouped. As Skyline does to save room, long names lose the parts
+    /// they all share.
     /// </summary>
     /// <param name="plot">The plot to label</param>
     /// <param name="names">The names along the axis, the leading ones first</param>
@@ -457,7 +460,12 @@ internal abstract class GraphView : PlotView, ILiveReport
             : grouping.ReplicateIndexes.Select(indexes => indexes.Last());
         _replicatesAtPositions = Enumerable.Repeat(-1, leading).Concat(replicates).ToList();
         _targetPaths = Array.Empty<IdentityPath>();
-        SetNameTicks(plot, names, grouping?.AxisTitle ?? "Replicate");
+        var labels = names.ToArray();
+        while (labels.Skip(leading).Any(label => label.Length > LONG_NAME_LENGTH) &&
+               pwiz.Skyline.Util.Helpers.RemoveRepeatedLabelText(labels, leading))
+        {
+        }
+        SetNameTicks(plot, labels, grouping?.AxisTitle ?? "Replicate");
     }
 
     /// <summary>Labels the bottom axis with one target per whole number, its label standing on end.</summary>

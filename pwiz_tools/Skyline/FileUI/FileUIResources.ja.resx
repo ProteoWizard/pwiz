@@ -416,12 +416,6 @@
   <data name="ImportTransitionListColumnSelectDlg_CheckForErrors_Checking_for_errors___" xml:space="preserve">
     <value>エラーを確認しています...</value>
   </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
-    <value>分子式やプリカーサーm/z</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
-    <value>プリカーサー付加物やプリカーサー電荷</value>
-  </data>
   <data name="ImportTransitionListColumnSelectDlg_DisplayData_Column__0_" xml:space="preserve">
     <value>列 {0}</value>
   </data>
@@ -433,15 +427,6 @@
   </data>
   <data name="ImportTransitionListColumnSelectDlg_Import_Assay_Library__Identify_Columns" xml:space="preserve">
     <value>アッセイライブラリをインポート： 列を特定</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT" xml:space="preserve">
-    <value>iRT</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
-    <value>ライブラリ強度</value>
-  </data>
-  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
-    <value>タンパク質の説明</value>
   </data>
   <data name="ImportTransitionListColumnSelectDlg_ResolveMatchedProteins_Associate_Proteins" xml:space="preserve">
     <value>タンパク質の関連付け</value>

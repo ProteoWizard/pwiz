@@ -40,8 +40,11 @@ namespace pwiz.Skyline.Ui
         /// <summary>The file of the open document, or null for a new one never saved.</summary>
         string DocumentFilePath { get; }
 
-        /// <summary>The UI mode the window shows the document in.</summary>
-        SrmDocument.DOCUMENT_TYPE ModeUI { get; }
+        /// <summary>
+        /// The UI mode the window shows the document in: for proteomics, for molecules, or for both. Setting it
+        /// chooses the mode as a user does with the window's mode control.
+        /// </summary>
+        SrmDocument.DOCUMENT_TYPE ModeUI { get; set; }
 
         /// <summary>True when the document has changes since it was opened or saved.</summary>
         bool Dirty { get; }

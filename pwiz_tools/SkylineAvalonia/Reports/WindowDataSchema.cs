@@ -68,7 +68,7 @@ internal sealed class MainDocumentWindow : ISkylineDocumentWindow
         _mainWindow = mainWindow;
     }
 
-    public SrmDocument.DOCUMENT_TYPE ModeUI => _mainWindow.Document?.DocumentType ?? SrmDocument.DOCUMENT_TYPE.proteomic;
+    public SrmDocument.DOCUMENT_TYPE ModeUI => _mainWindow.ModeUI;
 
     public string? DocumentFilePath => _mainWindow.DocumentFilePath;
 

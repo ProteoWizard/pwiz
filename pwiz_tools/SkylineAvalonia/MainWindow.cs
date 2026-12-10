@@ -81,6 +81,16 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
     private readonly TextBlock _counts = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
     private readonly ComboBox _replicates = new() { MinWidth = 180, IsEnabled = false };
+    // The interfaces Skyline's mode button offers, in its order
+    private static readonly (SrmDocument.DOCUMENT_TYPE Mode, string Text)[] UI_MODES =
+    {
+        (SrmDocument.DOCUMENT_TYPE.proteomic, "Proteomics interface"),
+        (SrmDocument.DOCUMENT_TYPE.small_molecules, "Molecule interface"),
+        (SrmDocument.DOCUMENT_TYPE.mixed, "Mixed interface"),
+    };
+    private readonly ComboBox _modeChooser = new() { MinWidth = 160, VerticalAlignment = VerticalAlignment.Center };
+    private SrmDocument.DOCUMENT_TYPE _modeUI = SrmDocument.DOCUMENT_TYPE.proteomic;
+    private bool _settingModeUI;
     private readonly MenuItem _groupComparisonsMenu = new() { Header = "_Group Comparisons" };
     private readonly MenuItem _listsMenu = new() { Header = "_Lists" };
     private readonly Factory _factory = new();
@@ -187,9 +197,27 @@ internal sealed class MainWindow : Window
         };
 
         // The replicate chooser of Skyline's main toolbar: the replicate the grids show.
-        var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(6, 3) };
-        toolbar.Children.Add(new TextBlock { Text = "Replicate:", VerticalAlignment = VerticalAlignment.Center });
-        toolbar.Children.Add(_replicates);
+        var replicate = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        replicate.Children.Add(new TextBlock { Text = "Replicate:", VerticalAlignment = VerticalAlignment.Center });
+        replicate.Children.Add(_replicates);
+        // The interface chooser at the right end of Skyline's main toolbar
+        _modeChooser.ItemsSource = UI_MODES.Select(mode => mode.Text).ToList();
+        ToolTip.SetTip(_modeChooser, "User interface");
+        if (Enum.TryParse(Settings.Default.UIMode, out SrmDocument.DOCUMENT_TYPE defaultModeUI) &&
+            UI_MODES.Any(mode => mode.Mode == defaultModeUI))
+        {
+            _modeUI = defaultModeUI;
+        }
+        ShowModeUI();
+        _modeChooser.SelectionChanged += (_, _) =>
+        {
+            if (!_settingModeUI && _modeChooser.SelectedIndex >= 0)
+                SetModeUI(UI_MODES[_modeChooser.SelectedIndex].Mode);
+        };
+        var toolbar = new DockPanel { Margin = new Thickness(6, 3), LastChildFill = false };
+        DockPanel.SetDock(_modeChooser, PanelDock.Right);
+        toolbar.Children.Add(_modeChooser);
+        toolbar.Children.Add(replicate);
 
         var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
         DockPanel.SetDock(_counts, PanelDock.Right);
@@ -289,6 +317,66 @@ internal sealed class MainWindow : Window
             SetState(_state with { Selection = nodes.Select(node => node.Path).ToList() });
     }
 
+    /// <summary>
+    /// The interface the window shows: for proteomics, for molecules, or for both. It is the one chosen in the
+    /// toolbar, until a document is shown that the interface chosen is not for. UI thread only.
+    /// </summary>
+    public SrmDocument.DOCUMENT_TYPE ModeUI => _modeUI;
+
+    /// <summary>
+    /// Chooses the interface, as Skyline's mode button does, and keeps the choice for the next session. An
+    /// interface the open document is not for, as the proteomics one for a document with molecules, is refused
+    /// with a message. UI thread only.
+    /// </summary>
+    public void SetModeUI(SrmDocument.DOCUMENT_TYPE mode)
+    {
+        if (UI_MODES.All(uiMode => uiMode.Mode != mode))
+            throw new ArgumentException("The interface is proteomic, small_molecules or mixed.");
+        string? refusal = mode == SrmDocument.DOCUMENT_TYPE.small_molecules && Document is { HasPeptides: true }
+            ? UtilResources.ModeUIAwareFormHelper_EnableNeededButtonsForModeUI_Cannot_switch_to_molecule_interface_because_the_current_document_contains_proteomics_data_
+            : mode == SrmDocument.DOCUMENT_TYPE.proteomic && Document is { HasSmallMolecules: true }
+                ? UtilResources.ModeUIAwareFormHelper_EnableNeededButtonsForModeUI_Cannot_switch_to_proteomics_interface_because_the_current_document_contains_small_molecules_data_
+                : null;
+        if (refusal != null)
+        {
+            ShowModeUI();
+            _ = MessageDialog.ShowAsync(this, refusal, AppName);
+            return;
+        }
+        _modeUI = mode;
+        Settings.Default.UIMode = mode.ToString();
+        ShowModeUI();
+        if (_state != null)
+            SetState(_state);
+    }
+
+    private void ShowModeUI()
+    {
+        _settingModeUI = true;
+        try
+        {
+            _modeChooser.SelectedIndex = Array.FindIndex(UI_MODES, mode => mode.Mode == _modeUI);
+        }
+        finally
+        {
+            _settingModeUI = false;
+        }
+    }
+
+    // As SkylineWindow: a document with targets the interface is not for changes the interface, to the kind of
+    // the document when it is opened, or when the interface is for one kind only
+    private void UpdateModeUI(SrmDocument document, bool opening)
+    {
+        var documentType = document.DocumentType;
+        if (_modeUI == documentType || documentType == SrmDocument.DOCUMENT_TYPE.none ||
+            _modeUI == SrmDocument.DOCUMENT_TYPE.mixed && !opening)
+        {
+            return;
+        }
+        _modeUI = documentType;
+        ShowModeUI();
+    }
+
     /// <summary>Chooses the replicate in the toolbar, which the grids follow. UI thread only.</summary>
     public void SelectReplicate(int index)
     {
@@ -337,6 +425,12 @@ internal sealed class MainWindow : Window
         var delete = new MenuItem { Header = "_Delete", InputGesture = new KeyGesture(Key.Delete) };
         delete.Click += (_, _) => DeleteSelectedTargets();
         edit.Items.Add(delete);
+        edit.Items.Add(new Separator());
+        var insert = new MenuItem { Header = "_Insert" };
+        var insertTransitionList = new MenuItem { Header = "_Transition List..." };
+        insertTransitionList.Click += (_, _) => ShowInsertTransitionListDlg();
+        insert.Items.Add(insertTransitionList);
+        edit.Items.Add(insert);
         edit.Items.Add(new Separator());
         // As Skyline's: Ctrl+A selects all in a text box that has the focus, the menu item every node in the tree
         edit.Items.Add(CommandItem("Select _All", null, () => _tree.SelectAll()));
@@ -647,6 +741,87 @@ internal sealed class MainWindow : Window
             ModifyDocument(description, ResultsImport.AddResults(current, documentPath, namedResults, ExportOptimize.NONE, false));
             // As the toolbar's replicate choice, which the grids and graphs follow
             _replicates.SelectedItem = namedResults[0].Key;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Edit > Insert > Transition List, as Skyline's: waits for a transition list to be pasted, then imports it
+    /// as <see cref="ImportMassList"/> does.
+    /// </summary>
+    private void ShowInsertTransitionListDlg()
+    {
+        if (Document == null)
+            CreateNewDocument();
+        new FileUI.InsertTransitionListDlg().ShowDialog<string?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } transitionListText)
+                return;
+            // As long as it has columns the text is taken for a transition list
+            if (!MassListImporter.IsColumnar(transitionListText, out var formatProvider, out char separator, out _))
+            {
+                _ = MessageDialog.ShowAsync(this, pwiz.Skyline.Properties.Resources.SkylineWindow_importMassListMenuItem_Click_Data_columns_not_found_in_first_line, AppName);
+                return;
+            }
+            ImportMassList(new MassListInputs(transitionListText, formatProvider, separator), "Paste transition list");
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ImportMassList: shows the transition list in an
+    /// <see cref="FileUI.ImportTransitionListColumnSelectDlg"/> for the user to say what its columns mean, and
+    /// on OK adds its targets to the document after the selected one, as one change, and selects the first
+    /// added. Skyline's offers to make an iRT calculator or a spectral library of the list's values, and to
+    /// pick the transitions of new molecules by the document's settings, are not here yet.
+    /// </summary>
+    private void ImportMassList(MassListInputs inputs, string description)
+    {
+        if (Document is not { } docCurrent)
+            return;
+        var insertPath = _tree.SelectedNode?.Path;
+        MassListImporter? importer;
+        try
+        {
+            importer = docCurrent.PreImportMassList(inputs, null, true, SrmDocument.DOCUMENT_TYPE.none, true, ModeUI);
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(this, e.Message, AppName);
+            return;
+        }
+        if (importer == null)
+            return;
+        var dlg = new FileUI.ImportTransitionListColumnSelectDlg(importer, docCurrent, insertPath);
+        dlg.ShowDialog<FileUI.TransitionListImport?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } import || ReferenceEquals(import.Document, docCurrent))
+                return;
+            if (!ReferenceEquals(Document, docCurrent))
+            {
+                _ = MessageDialog.ShowAsync(this, "The document changed while the transition list was being imported. Try again.", AppName);
+                return;
+            }
+            _documentWindow.ModifyDocument(description, _ => import.Document, docPair =>
+            {
+                var extraInfo = new[]
+                {
+                    string.Format(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added,
+                        docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount),
+                    string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_,
+                        TextUtil.ToCsvLine(import.ColumnTypes.Select(columnType => "'" + columnType + "'"))),
+                    import.ListText,
+                };
+                return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
+                    new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType),
+                    TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info))));
+            });
+            // The lists added show their molecules
+            foreach (var group in import.Document.MoleculeGroups)
+            {
+                if (group.Children.Count > 0 && docCurrent.FindNodeIndex(group.Id) < 0)
+                    _tree.Reveal(new IdentityPath(group.Id, group.Children[0].Id));
+            }
+            if (import.SelectPath != null)
+                Select(new[] { import.SelectPath });
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -1421,6 +1596,7 @@ internal sealed class MainWindow : Window
         container.ChromatogramManager.SupportAllGraphs = true;
         container.ProgressMonitor = new ImportProgressMonitor(this, container);
         var document = container.Document;
+        UpdateModeUI(document, path != null);
         _history.Clear();
         _savedRevisionIndex = document.UserRevisionIndex;
         _tree.Roots = nodes;
@@ -1436,6 +1612,7 @@ internal sealed class MainWindow : Window
     /// </summary>
     private void ShowChangedDocument(SrmDocument document, string? path)
     {
+        UpdateModeUI(document, false);
         _tree.ReplaceRoots(TargetNode.ForDocument(document));
         ShowProperties(_tree.SelectedNode);
         SetReplicates(document, _replicates.SelectedItem as string);
@@ -1466,7 +1643,7 @@ internal sealed class MainWindow : Window
         int[]? positions = selected != null && !selected.IsRoot && document.FindNode(selected) != null
             ? document.GetNodePositions(selected)
             : null;
-        bool proteomic = document.DocumentType == SrmDocument.DOCUMENT_TYPE.proteomic;
+        bool proteomic = _modeUI == SrmDocument.DOCUMENT_TYPE.proteomic;
         var levels = new[]
         {
             (SrmDocument.Level.MoleculeGroups, proteomic ? "prot" : "list"),

@@ -77,7 +77,11 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
 
     public string? DocumentFilePath => OnUiThread(() => _mainWindow.DocumentFilePath);
 
-    public SrmDocument.DOCUMENT_TYPE ModeUI => OnUiThread(() => _mainWindow.DocumentWindow.ModeUI);
+    public SrmDocument.DOCUMENT_TYPE ModeUI
+    {
+        get => OnUiThread(() => _mainWindow.ModeUI);
+        set => OnUiThread(() => _mainWindow.SetModeUI(value));
+    }
 
     public bool Dirty => OnUiThread(() => _mainWindow.Dirty);
 

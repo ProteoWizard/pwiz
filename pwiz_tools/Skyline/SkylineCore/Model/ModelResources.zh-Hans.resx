@@ -379,8 +379,23 @@
   <data name="ImportFastaControl_ImportFasta_iRT_standards" xml:space="preserve">
     <value>iRT 标准</value>
   </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Molecular_Formula_and_or_Precursor_m_z" xml:space="preserve">
+    <value>分子式和/或母离子质荷比</value>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_CheckMoleculeColumns_Precursor_Adduct_and_or_Precursor_Charge" xml:space="preserve">
+    <value>母离子加合物和/或母离子电荷</value>
+  </data>
   <data name="ImportTransitionListColumnSelectDlg_ComboChanged_Declustering_Potential" xml:space="preserve">
     <value>去簇电压</value>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT" xml:space="preserve">
+    <value>iRT</value>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity" xml:space="preserve">
+    <value>库强度</value>
+  </data>
+  <data name="ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Description" xml:space="preserve">
+    <value>蛋白质描述</value>
   </data>
   <data name="IonTypeExtension_LOCALIZED_VALUES_custom" xml:space="preserve">
     <value>自定义</value>
