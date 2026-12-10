@@ -13,6 +13,9 @@
          matches types by assembly name, so it needs this assembly and cannot compile the
          sources into its own. -->
     <TargetFrameworks>net10.0-windows;net472</TargetFrameworks>
+    <!-- An AI Connector built for testing on .NET 9 (-p:ConnectorDotNet=9, which reaches this
+         reference as a global property) cannot use the .NET 10 assembly -->
+    <TargetFrameworks Condition="'$(ConnectorDotNet)' != '' and '$(ConnectorDotNet)' &lt; '10'">$(TargetFrameworks);net$(ConnectorDotNet).0-windows</TargetFrameworks>
     <Platforms>AnyCPU;x64;x86</Platforms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

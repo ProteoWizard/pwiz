@@ -554,6 +554,16 @@ namespace pwiz.Skyline.Model.Tools
             return Path.Combine(skylineDirPath, Program.UnitTest ? $@"{tools}_{LimitDirectoryNameLength()}" : $@"{tools}");
         }
 
+        /// <summary>
+        /// The folder of what installed tools share and Skyline downloads for them from a source it
+        /// trusts, such as a .NET runtime, one subfolder for each kind. Beside the Tools folder,
+        /// where it is no tool's own folder.
+        /// </summary>
+        public static string GetSharedToolFilesDirectory()
+        {
+            return GetToolsDirectory() + @"Shared";
+        }
+
         public static string GetToolsDirectoryBasis()
         {
             return (Program.UnitTest && !Program.DoNotTestUnicodeHandling) ? @"Tööls" : @"Tools"; // Helps catch Unicode path issues on Windows

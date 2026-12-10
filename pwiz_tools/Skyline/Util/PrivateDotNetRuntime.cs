@@ -19,12 +19,7 @@
  */
 
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace pwiz.Skyline.Util
 {
@@ -54,55 +49,5 @@ namespace pwiz.Skyline.Util
         /// The dotnet folder Skyline runs on, or null when it runs on the machine's runtime.
         /// </summary>
         public string Folder { get; set; }
-
-        /// <summary>
-        /// Lets a .NET program Skyline starts, such as an external tool like the AI Connector, run
-        /// on this runtime, where it would otherwise look only for one installed on the machine.
-        /// Only when the program needs nothing this runtime lacks, judged by its
-        /// runtimeconfig.json: pointed at this folder, it looks nowhere else, so a tool built for
-        /// another .NET version that runs on the machine's runtime today would stop running.
-        /// </summary>
-        public void ShareWith(ProcessStartInfo startInfo)
-        {
-            if (Folder == null || startInfo.UseShellExecute || !Path.IsPathRooted(startInfo.FileName))
-                return;
-            string runtimeConfigPath = Path.ChangeExtension(startInfo.FileName, @".runtimeconfig.json");
-            if (!File.Exists(runtimeConfigPath))
-                return;
-            var frameworks = new List<JToken>();
-            try
-            {
-                if (JObject.Parse(File.ReadAllText(runtimeConfigPath))[@"runtimeOptions"] is JObject options)
-                {
-                    if (options[@"framework"] is JObject framework)
-                        frameworks.Add(framework);
-                    if (options[@"frameworks"] is JArray frameworkArray)
-                        frameworks.AddRange(frameworkArray);
-                }
-            }
-            catch (Exception x) when (x is IOException || x is JsonException)
-            {
-                return;
-            }
-            if (frameworks.Count > 0 && frameworks.All(HasFramework))
-                startInfo.Environment[DOTNET_ROOT] = Folder;
-        }
-
-        /// <summary>
-        /// Whether a version of the framework is here that the program would run on by default:
-        /// the same major version, and no older than the one it was built for.
-        /// </summary>
-        private bool HasFramework(JToken framework)
-        {
-            string name = (string) framework[@"name"];
-            if (string.IsNullOrEmpty(name) || !Version.TryParse((string) framework[@"version"], out var required))
-                return false;
-            string frameworkFolder = Path.Combine(Folder, @"shared", name);
-            if (!Directory.Exists(frameworkFolder))
-                return false;
-            return Directory.EnumerateDirectories(frameworkFolder).Any(versionFolder =>
-                Version.TryParse(Path.GetFileName(versionFolder), out var version) &&
-                version.Major == required.Major && version >= required);
-        }
     }
 }

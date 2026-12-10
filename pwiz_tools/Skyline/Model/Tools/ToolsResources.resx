@@ -172,6 +172,15 @@
   <data name="ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__" xml:space="preserve">
     <value>The tool {0} has no Tools menu items for {1} version {2}.</value>
   </data>
+  <data name="ToolDotNetRuntimes_Download_Downloading__NET__0__runtime" xml:space="preserve">
+    <value>Downloading .NET {0} runtime</value>
+  </data>
+  <data name="ToolDotNetRuntimes_Download_Microsoft_offers_no_download_of__0___1__for__2__" xml:space="preserve">
+    <value>Microsoft offers no download of {0} {1} for {2}.</value>
+  </data>
+  <data name="ToolDotNetRuntimes_DownloadAndExtract_The_file__0__does_not_match_the_hash_Microsoft_publishes_for_it_" xml:space="preserve">
+    <value>The file {0} does not match the hash Microsoft publishes for it.</value>
+  </data>
   <data name="ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_" xml:space="preserve">
     <value>Tool Uses R and specifies Packages without an {0} file in the tool-inf directory.</value>
   </data>

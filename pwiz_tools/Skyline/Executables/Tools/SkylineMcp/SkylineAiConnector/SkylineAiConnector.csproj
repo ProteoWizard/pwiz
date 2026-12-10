@@ -8,7 +8,13 @@
          the MCP server is native code. Newer Skylines read tool.json and launch the .NET 10 exe in
          the ZIP's net10 folder, on the runtime Skyline runs on. The .NET Framework exe goes once
          no supported Skyline needs it (after Skyline 27.1). -->
-    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
+    <!-- The .NET version of the modern exe. The Tool Store build is .NET 10, the version Skyline
+         runs on. To test how Skyline gives a tool a runtime it does not run on, build another:
+         -p:ConnectorDotNet=9 makes bin\<Config>\SkylineAiConnector-net9.zip, whose tool.json
+         points at net9\. .NET 11 also needs the .NET 11 SDK. -->
+    <ConnectorDotNet Condition="'$(ConnectorDotNet)' == ''">10</ConnectorDotNet>
+    <ConnectorTargetFramework>net$(ConnectorDotNet).0-windows</ConnectorTargetFramework>
+    <TargetFrameworks>net472;$(ConnectorTargetFramework)</TargetFrameworks>
     <RootNamespace>SkylineAiConnector</RootNamespace>
     <AssemblyName>SkylineAiConnector</AssemblyName>
     <LangVersion>latest</LangVersion>
@@ -26,7 +32,7 @@
     <ApplicationIcon>SkylineAiConnector.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows'">
+  <PropertyGroup Condition="'$(TargetFramework)' == '$(ConnectorTargetFramework)'">
     <UseWindowsForms>true</UseWindowsForms>
     <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
   </PropertyGroup>
@@ -80,8 +86,11 @@
     <PropertyGroup>
       <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineMcp\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\SkylineAiConnector.zip</_ToolZipPath>
+      <!-- A test build for another .NET goes beside the build output, not over the Tool Store ZIP -->
+      <_ToolZipPath Condition="'$(ConnectorDotNet)' != '10'">$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineAiConnector-net$(ConnectorDotNet).zip</_ToolZipPath>
       <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
-      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net10.0-windows\</_Net10BinDir>
+      <_NetBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(ConnectorTargetFramework)\</_NetBinDir>
+      <_NetFolder>net$(ConnectorDotNet)</_NetFolder>
       <_McpServerBinDir>$(MSBuildProjectDirectory)\..\SkylineMcpServer\bin\$(Configuration)\net10.0-windows\win-x64\publish\</_McpServerBinDir>
     </PropertyGroup>
 
@@ -89,7 +98,7 @@
     <RemoveDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)" />
     <MakeDir Directories="$(_ToolZipDir)tool-inf\" />
-    <MakeDir Directories="$(_ToolZipDir)net10\" />
+    <MakeDir Directories="$(_ToolZipDir)$(_NetFolder)\" />
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
 
     <!-- The .NET Framework connector (exe + all dependencies) at the root, where
@@ -100,13 +109,13 @@
     </ItemGroup>
     <Copy SourceFiles="@(NetFrameworkConnectorFiles)" DestinationFolder="$(_ToolZipDir)" />
 
-    <!-- The .NET 10 connector in net10\, where tool.json points. *.json is the
+    <!-- The .NET connector in net10\ (or net9\ ...), where tool.json points. *.json is the
          runtimeconfig.json and deps.json the exe needs to launch, and that Skyline reads to
-         decide whether to share its own runtime with it. -->
+         decide which runtime to start it on. -->
     <ItemGroup>
-      <Net10ConnectorFiles Include="$(_Net10BinDir)*.exe;$(_Net10BinDir)*.dll;$(_Net10BinDir)*.json" />
+      <NetConnectorFiles Include="$(_NetBinDir)*.exe;$(_NetBinDir)*.dll;$(_NetBinDir)*.json" />
     </ItemGroup>
-    <Copy SourceFiles="@(Net10ConnectorFiles)" DestinationFolder="$(_ToolZipDir)net10\" />
+    <Copy SourceFiles="@(NetConnectorFiles)" DestinationFolder="$(_ToolZipDir)$(_NetFolder)\" />
 
     <!-- Copy tool-inf (recursive to include docs/ subdirectory) -->
     <ItemGroup>
@@ -118,7 +127,7 @@
          info.properties and tool.json, replacing the ${version} placeholder. tool.json is
          UTF-8, which Get-Content and Set-Content would read and write in the ANSI code page. -->
     <Exec Command="powershell -NoProfile -Command &quot;(Get-Content '$(_ToolZipDir)tool-inf\info.properties') -replace '\$\{version\}','$(SkylineNumericVersion)' | Set-Content '$(_ToolZipDir)tool-inf\info.properties'&quot;" />
-    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllText('$(_ToolZipDir)tool-inf\tool.json', [IO.File]::ReadAllText('$(_ToolZipDir)tool-inf\tool.json').Replace('${version}','$(SkylineNumericVersion)'))&quot;" />
+    <Exec Command="powershell -NoProfile -Command &quot;[IO.File]::WriteAllText('$(_ToolZipDir)tool-inf\tool.json', [IO.File]::ReadAllText('$(_ToolZipDir)tool-inf\tool.json').Replace('${version}','$(SkylineNumericVersion)').Replace('net10\\','$(_NetFolder)\\'))&quot;" />
 
     <!-- Copy MCP server output: the native SkylineMcpServer.exe and the SkylineRunner executables
          it ships beside it (no .pdb) -->
