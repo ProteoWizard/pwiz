@@ -334,9 +334,10 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public static RawTimeIntensities FromSkyd(Skyd.SkydChromatogramGroup chromatograms)
         {
-            // Chromatograms that share a time list share one times array; wrap each array once, so that
-            // they also share one copy as TimeIntensities stores its times
+            // Chromatograms that share a time list or scan id list share one array; wrap each array once,
+            // because TimeIntensities copies an array it is given
             var sharedTimes = new Dictionary<float[], ArrayImmutableList<float>>();
+            var sharedScanIds = new Dictionary<int[], ImmutableList<int>>();
             var timeIntensitiesList = new List<TimeIntensities>();
             foreach (var chromatogram in chromatograms.Chromatograms)
             {
@@ -345,8 +346,14 @@ namespace pwiz.Skyline.Model.Results
                     times = ArrayImmutableList<float>.ValueOf(chromatogram.Times);
                     sharedTimes.Add(chromatogram.Times, times);
                 }
+                ImmutableList<int> scanIds = null;
+                if (chromatogram.ScanIds != null && !sharedScanIds.TryGetValue(chromatogram.ScanIds, out scanIds))
+                {
+                    scanIds = ImmutableList.ValueOf(chromatogram.ScanIds);
+                    sharedScanIds.Add(chromatogram.ScanIds, scanIds);
+                }
                 timeIntensitiesList.Add(new TimeIntensities(times, chromatogram.Intensities,
-                    chromatogram.MassErrors, chromatogram.ScanIds));
+                    chromatogram.MassErrors, scanIds));
             }
             InterpolationParams interpolationParams = null;
             if (chromatograms.InterpolatedNumPoints != 0)
