@@ -104,16 +104,6 @@ namespace pwiz.SkylineTestPortable
             App.SaveDocument(GetTestPath("Amino Acid Metabolism.sky"));
         }
 
-        // The form a gesture leads to when it closes its own form: the gesture may be over before the next form shows
-        private IUiWindow OpenedNext(ActionResult result, string typeName)
-        {
-            if (!result.Completed)
-                return Opened(result, typeName);
-            WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith(typeName + ":")),
-                message: @"Expecting " + typeName + @" to open");
-            return FindWindow(typeName);
-        }
-
         // The drop-down list of the tenth column, which Avalonia Skyline names by the column's header, "Label"
         private string LABEL_COLUMN_TYPE
         {

@@ -406,6 +406,9 @@ internal sealed class MainWindow : Window
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
         var export = new MenuItem { Header = "_Export" };
+        var exportTransitionList = new MenuItem { Header = "_Transition List..." };
+        exportTransitionList.Click += (_, _) => ShowExportTransitionListDlg();
+        export.Items.Add(exportTransitionList);
         export.Items.Add(exportReport);
         file.Items.Add(export);
         file.Items.Add(new Separator());
@@ -427,6 +430,9 @@ internal sealed class MainWindow : Window
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
         var insert = new MenuItem { Header = "_Insert" };
+        var insertPeptides = new MenuItem { Header = "_Peptides..." };
+        insertPeptides.Click += (_, _) => ShowPastePeptidesDlg();
+        insert.Items.Add(insertPeptides);
         var insertTransitionList = new MenuItem { Header = "_Transition List..." };
         insertTransitionList.Click += (_, _) => ShowInsertTransitionListDlg();
         insert.Items.Add(insertTransitionList);
@@ -491,6 +497,9 @@ internal sealed class MainWindow : Window
         documentSettings.Click += (_, _) => ShowDocumentSettingsDialog();
         var settings = new MenuItem { Header = "_Settings" };
         settings.Items.Add(peptideSettings);
+        var transitionSettings = new MenuItem { Header = "_Transition Settings..." };
+        transitionSettings.Click += (_, _) => ShowTransitionSettingsUI();
+        settings.Items.Add(transitionSettings);
         settings.Items.Add(documentSettings);
         settings.Items.Add(new Separator());
         var integrateAll = new MenuItem { Header = "I_ntegrate All", ToggleType = MenuItemToggleType.CheckBox };
@@ -548,6 +557,87 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    /// Settings > Transition Settings, as SkylineWindow.ShowTransitionSettingsUI: on OK the document takes the
+    /// settings chosen, logged as Skyline logs a change of its settings.
+    /// </summary>
+    private void ShowTransitionSettingsUI()
+    {
+        if (Document is not { } document)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        var dlg = new SettingsUI.TransitionSettingsUI(document);
+        dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.TransitionSettings?>(this).ContinueWith(task =>
+        {
+            var transitionSettings = task.Result;
+            if (transitionSettings == null || Document == null)
+                return;
+            try
+            {
+                _documentWindow.ModifyDocument("Changing transition settings",
+                    doc => SettingsUI.TransitionSettingsUI.ChangeDocument(doc, transitionSettings),
+                    pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _status.Text = "Failed to change the transition settings: " + e.Message;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Edit > Insert > Peptides, as SkylineWindow.ShowPastePeptidesDlg: on Insert the peptides listed go into
+    /// the document, as one change, and the protein or peptide list they went into is selected.
+    /// </summary>
+    private void ShowPastePeptidesDlg()
+    {
+        if (Document == null)
+            CreateNewDocument();
+        if (Document is not { } document)
+            return;
+        var selectedPath = _documentWindow.SelectedPath;
+        var dlg = new EditUI.PasteDlg(document, selectedPath);
+        dlg.ShowDialog<PeptideListInserter?>(this).ContinueWith(task =>
+        {
+            var inserter = task.Result;
+            if (inserter == null || Document == null)
+                return;
+            var gridText = dlg.GridText;
+            var sequences = inserter.Sequences.ToList();
+            try
+            {
+                _documentWindow.ModifyDocument("Insert peptide list",
+                    doc => inserter.AddPeptides(doc, false, ref selectedPath) ??
+                           throw new InvalidOperationException("The peptides could not be added to the document."),
+                    docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                        pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptide,
+                        pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptides,
+                        docPair.NewDocumentType, sequences, sequences.Count).ChangeExtraInfo(gridText));
+                if (selectedPath != null)
+                    _documentWindow.SelectedPath = selectedPath;
+            }
+            catch (Exception e)
+            {
+                _status.Text = "Failed to insert the peptides: " + e.Message;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// File > Export > Transition List, as SkylineWindow.ShowExportMethodDialog for a transition list.
+    /// </summary>
+    private void ShowExportTransitionListDlg()
+    {
+        if (Document is not { } document || document.MoleculeTransitionCount == 0)
+        {
+            _ = MessageDialog.ShowAsync(this, "The document must contain targets for which to export a method.", AppName);
+            return;
+        }
+        _ = new FileUI.ExportMethodDlg(this, document).ShowDialog<bool>(this);
+    }
+
+    /// <summary>
     /// Settings > Peptide Settings, as SkylineWindow.ShowPeptideSettingsUI: on OK the document takes the
     /// settings chosen, logged as Skyline logs a change of its settings.
     /// </summary>
@@ -559,15 +649,15 @@ internal sealed class MainWindow : Window
             return;
         }
         var dlg = new SettingsUI.PeptideSettingsUI(document);
-        dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.QuantificationSettings?>(this).ContinueWith(task =>
+        dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
-            var quantification = task.Result;
-            if (quantification == null || Document == null)
+            var peptideSettings = task.Result;
+            if (peptideSettings == null || Document == null)
                 return;
             try
             {
                 _documentWindow.ModifyDocument("Changing peptide settings",
-                    doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, quantification),
+                    doc => SettingsUI.PeptideSettingsUI.ChangeDocument(doc, peptideSettings),
                     pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
             }
             catch (Exception e)

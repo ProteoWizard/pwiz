@@ -54,6 +54,25 @@ namespace pwiz.SkylineTestPortable
             return Encode(width, height, pixels);
         }
 
+        /// <summary>The images top to bottom, left aligned, on white where one is narrower than another.</summary>
+        public static byte[] Stacked(IList<byte[]> pngs)
+        {
+            var images = pngs.Select(Decode).ToList();
+            int width = images.Max(image => image.Width);
+            int height = images.Sum(image => image.Height);
+            var pixels = new byte[width * height * 4];
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = 255;
+            int top = 0;
+            foreach (var image in images)
+            {
+                for (int y = 0; y < image.Height; y++)
+                    Array.Copy(image.Pixels, y * image.Width * 4, pixels, (top + y) * width * 4, image.Width * 4);
+                top += image.Height;
+            }
+            return Encode(width, height, pixels);
+        }
+
         /// <summary>
         /// The part of the image <paramref name="width"/> by <paramref name="height"/> pixels at its bottom right
         /// corner, as a screenshot clips a status bar's end; the whole image where it is smaller.

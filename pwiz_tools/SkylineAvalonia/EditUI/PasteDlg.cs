@@ -1,0 +1,159 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5.2) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model;
+using pwiz.SkylineAvalonia.Controls;
+
+namespace pwiz.SkylineAvalonia.EditUI;
+
+/// <summary>
+/// Takes a list of peptides to add to the document, as the Peptide List tab of Skyline's PasteDlg (Insert):
+/// a grid of peptide sequences, which may have modifications, each with the name of the protein or peptide
+/// list it goes into, which may be empty. The list can be typed or pasted. Check for Errors says whether the
+/// list can be added. Insert closes the dialog with the list, as a <see cref="PeptideListInserter"/>, when it
+/// can be added to the document; Cancel gives null.
+/// </summary>
+internal sealed class PasteDlg : Window
+{
+    private const int COLUMN_SEQUENCE = 0;
+    private const int COLUMN_PROTEIN = 1;
+
+    private readonly SrmDocument _document;
+    private readonly IdentityPath? _selectedPath;
+    private readonly EditableGrid _grid;
+
+    public PasteDlg(SrmDocument document, IdentityPath? selectedPath)
+    {
+        _document = document;
+        _selectedPath = selectedPath;
+        Title = "Insert";
+        Width = 560;
+        Height = 420;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+
+        _grid = new EditableGrid(new[]
+        {
+            new EditableGridColumn("Peptide Sequence"),
+            new EditableGridColumn("Protein Name"),
+        });
+
+        var insert = new Button { Content = "Insert", IsDefault = true, MinWidth = 80 };
+        insert.Click += (_, _) => OkDialog();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        cancel.Click += (_, _) => Close(null);
+        var validate = new Button { Content = "Check for Errors", MinWidth = 80 };
+        validate.Click += (_, _) => CheckForErrors();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
+        buttons.Children.Add(validate);
+        buttons.Children.Add(insert);
+        buttons.Children.Add(cancel);
+
+        var title = new TextBlock { Text = "Peptide List", Margin = new Thickness(8, 8, 8, 4) };
+        var panel = new DockPanel();
+        DockPanel.SetDock(buttons, PanelDock.Bottom);
+        DockPanel.SetDock(title, PanelDock.Top);
+        panel.Children.Add(buttons);
+        panel.Children.Add(title);
+        _grid.Margin = new Thickness(8, 0, 8, 0);
+        panel.Children.Add(_grid);
+        Content = panel;
+    }
+
+    /// <summary>The rows of the grid as text, as it would be copied.</summary>
+    public string GridText => _grid.GetText();
+
+    /// <summary>The list as it is in the grid.</summary>
+    private PeptideListInserter CreateInserter()
+    {
+        return new PeptideListInserter(_grid.Rows.Select(row => new KeyValuePair<string, string>(
+            row.Count > COLUMN_SEQUENCE ? row[COLUMN_SEQUENCE].Trim() : string.Empty,
+            row.Count > COLUMN_PROTEIN ? row[COLUMN_PROTEIN].Trim() : string.Empty)));
+    }
+
+    /// <summary>
+    /// True if the list can be added to the document. If not, says why and makes the cell at fault the
+    /// current one.
+    /// </summary>
+    private bool Validate(PeptideListInserter inserter)
+    {
+        var selectedPath = _selectedPath;
+        if (inserter.AddPeptides(_document, true, ref selectedPath) != null)
+            return true;
+        if (inserter.ErrorRow >= 0)
+            _grid.SetCurrentCell(COLUMN_SEQUENCE, inserter.ErrorRow);
+        _grid.Focus();
+        _ = MessageDialog.ShowAsync(this, ErrorText(inserter), MainWindow.AppName);
+        return false;
+    }
+
+    private static string ErrorText(PeptideListInserter inserter)
+    {
+        switch (inserter.Error)
+        {
+            case PeptideListInserter.ErrorType.blank_sequence:
+                return "The peptide sequence cannot be blank.";
+            case PeptideListInserter.ErrorType.invalid_characters:
+                return "This peptide sequence contains invalid characters.";
+            case PeptideListInserter.ErrorType.unsupported_crosslink:
+                return "The structure of this crosslinked peptide is not supported by Skyline";
+            case PeptideListInserter.ErrorType.not_in_protein:
+                return "This peptide sequence was not found in the protein sequence";
+            case PeptideListInserter.ErrorType.uninterpretable_modifications:
+                return "Unable to interpret peptide modifications";
+            default:
+                return inserter.ErrorMessage ?? string.Empty;
+        }
+    }
+
+    private void CheckForErrors()
+    {
+        if (Validate(CreateInserter()))
+            _ = MessageDialog.ShowAsync(this, "No errors", MainWindow.AppName);
+    }
+
+    /// <summary>
+    /// As PasteDlg.OkDialog for a peptide list: closes with the list if it can be added, after asking
+    /// whether to use the Unimod definitions of the modifications that only Unimod has.
+    /// </summary>
+    private void OkDialog()
+    {
+        var inserter = CreateInserter();
+        if (!Validate(inserter))
+            return;
+        if (string.IsNullOrEmpty(inserter.FoundMatches))
+        {
+            Close(inserter);
+            return;
+        }
+        var message = string.Join(Environment.NewLine,
+            "Would you like to use the Unimod definitions for the following modifications?",
+            string.Empty, inserter.FoundMatches);
+        MessageDialog.ShowAsync(this, message, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+        {
+            if (task.Result == MessageResult.Ok)
+                Close(inserter);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+}

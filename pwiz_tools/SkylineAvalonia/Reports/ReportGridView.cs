@@ -36,6 +36,7 @@ using pwiz.Common.DataBinding.Layout;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
+using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
@@ -979,6 +980,13 @@ internal class ReportGridView : UserControl, IScrollToCurrent
         var type = Nullable.GetUnderlyingType(descriptor.PropertyType) ?? descriptor.PropertyType;
         try
         {
+            // A sample type is read as the cell shows it, as "Standard", or by its name, as an import of properties does
+            if (type == typeof(SampleType))
+            {
+                return SampleType.ListSampleTypes().FirstOrDefault(sampleType => string.Equals(sampleType.ToString(), text, StringComparison.CurrentCultureIgnoreCase))
+                       ?? SampleType.FromName(text)
+                       ?? throw new FormatException(@"Not a sample type");
+            }
             if (descriptor is ColumnPropertyDescriptor { DisplayColumn.ColumnDescriptor: { } column } &&
                 new TextColumnWrapper(column).Formatter is { } formatter)
             {
@@ -1312,12 +1320,15 @@ internal class ReportGridView : UserControl, IScrollToCurrent
     }
 
     /// <summary>
-    /// The values a cell of a column offers in a drop-down list, as Skyline's grid offers the values of an
-    /// annotation that has a list of them, after an empty one; null for a column whose cells the user types into.
+    /// The values a cell of a column offers in a drop-down list, as Skyline's grid offers the sample types, and
+    /// the values of an annotation that has a list of them, after an empty one; null for a column whose cells
+    /// the user types into.
     /// </summary>
     private IReadOnlyList<string>? DropDownValues(PropertyDescriptor descriptor)
     {
         var reflected = (descriptor as ColumnPropertyDescriptor)?.DisplayColumn.ColumnDescriptor?.ReflectedPropertyDescriptor;
+        if (descriptor.PropertyType == typeof(SampleType))
+            return SampleType.ListSampleTypes().Select(sampleType => sampleType.ToString()).ToList();
         var annotationDef = (reflected as AnnotationPropertyDescriptor)?.AnnotationDef ?? (reflected as ListColumnPropertyDescriptor)?.AnnotationDef;
         if (annotationDef == null || annotationDef.Type != pwiz.Skyline.Model.DocSettings.AnnotationDef.AnnotationType.value_list)
             return null;

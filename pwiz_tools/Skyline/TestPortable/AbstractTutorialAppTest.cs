@@ -96,6 +96,34 @@ namespace pwiz.SkylineTestPortable
         }
 
         /// <summary>
+        /// As <see cref="TakeScreenshot{T}(IList{T}, Func{T, IUiWindow}, int, int, int)"/> for windows WinForms Skyline
+        /// tiles in <paramref name="rowCount"/> rows: the windows fill the rows in order, each row with its share
+        /// of them and of <paramref name="height"/>.
+        /// </summary>
+        protected void TakeScreenshot<T>(IList<T> items, Func<T, IUiWindow> showWindow, int number, int width, int height, int rowCount)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            int perRow = (items.Count + rowCount - 1) / rowCount;
+            var rows = new List<byte[]>();
+            for (int row = 0; row * perRow < items.Count; row++)
+            {
+                var rowItems = items.Skip(row * perRow).Take(perRow).ToList();
+                int rowHeight = height * (row + 1) / rowCount - height * row / rowCount;
+                int left = 0;
+                var images = new List<byte[]>();
+                for (int i = 0; i < rowItems.Count; i++)
+                {
+                    int right = width * (i + 1) / perRow;
+                    images.Add(showWindow(rowItems[i]).GetImage(right - left, rowHeight));
+                    left = right;
+                }
+                rows.Add(PngComposer.SideBySide(images));
+            }
+            SaveScreenshot(number, PngComposer.Stacked(rows));
+        }
+
+        /// <summary>
         /// As <see cref="TakeScreenshot(IUiWindow, int, int, int)"/>, with the drop-down menu of
         /// <paramref name="control"/> open over the window and the item at <paramref name="menuPath"/> under the
         /// mouse, as a tutorial shows a menu it tells the reader to open. A width of 0 leaves the window the size it
@@ -200,6 +228,18 @@ namespace pwiz.SkylineTestPortable
             Assert.IsFalse(result.Completed, @"Expecting {0} to open: {1}", typeName, result.Message);
             Assert.IsTrue(result.FormId.StartsWith(typeName), result.FormId);
             return App.GetWindow(result.FormId);
+        }
+
+        /// <summary>
+        /// The form a gesture leads to when it closes its own form: the gesture may be over before the next form shows.
+        /// </summary>
+        protected IUiWindow OpenedNext(ActionResult result, string typeName)
+        {
+            if (!result.Completed)
+                return Opened(result, typeName);
+            WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith(typeName + ":")),
+                message: @"Expecting " + typeName + @" to open");
+            return FindWindow(typeName);
         }
 
         /// <summary>
