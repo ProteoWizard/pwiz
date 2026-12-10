@@ -100,6 +100,12 @@ internal sealed class MainWindow : Window
     private readonly DockControl _dockControl;
     private readonly Document _summaryDocument;
     private readonly Dictionary<string, (Document Dockable, ILiveReport View)> _liveReports = new();
+    private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
+    // As SkylineWindow._listGraphChrom: the open chromatogram graphs, one to a replicate, the most recently shown last
+    private readonly List<Document> _chromatogramGraphs = new();
+    private readonly MenuItem _chromatogramItem = new() { Header = "C_hromatogram", IsEnabled = false };
+    private readonly MenuItem _chromatogramsMenu = new() { Header = "Chr_omatograms", IsEnabled = false };
+    private bool _arrangingGraphs;
     // Read by the JSON tool service on its own thread; replaced, never changed, on the UI thread
     private volatile LiveReportState? _state;
     private ResultsMemoryDocumentContainer? _documentContainer;
@@ -146,7 +152,11 @@ internal sealed class MainWindow : Window
         _replicates.SelectionChanged += (_, _) =>
         {
             if (!_settingReplicates && _state != null && _replicates.SelectedIndex >= 0)
+            {
                 SetState(_state with { ReplicateIndex = _replicates.SelectedIndex });
+                if (_replicates.SelectedItem is string replicate)
+                    ShowChromatogramGraphOf(replicate);
+            }
         };
 
         var factory = _factory;
@@ -196,6 +206,19 @@ internal sealed class MainWindow : Window
                 _liveReports.Remove(entry.Key);
                 // A graph of a grid's rows stops following the grid
                 (entry.Value.View as IDisposable)?.Dispose();
+            }
+            if (e.Dockable is Document document)
+                _chromatogramGraphs.Remove(document);
+        };
+        // As SkylineWindow.ActiveDocumentChanged: a chromatogram graph brought forward chooses its replicate
+        factory.FocusedDockableChanged += (_, e) =>
+        {
+            if (!_arrangingGraphs && e.Dockable is Document graph && _chromatogramGraphs.Contains(graph))
+            {
+                MoveToMostRecent(graph);
+                int index = (_replicates.ItemsSource as IList<string>)?.IndexOf(graph.Title) ?? -1;
+                if (index >= 0)
+                    SelectReplicate(index);
             }
         };
 
@@ -262,15 +285,13 @@ internal sealed class MainWindow : Window
                 e.Handled = true;
             }
         };
-        // Ctrl+Up and Ctrl+Down show the replicate before and after the one shown, as in SkylineWindow, before the
-        // control with the keyboard scrolls for them
+        // Ctrl+Up and Ctrl+Down, View > Chromatograms > Previous and Next Replicate, show the replicate before and
+        // after the one shown, as in SkylineWindow, before the control with the keyboard scrolls for them
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.KeyModifiers != COMMAND_KEY || e.Key != Key.Up && e.Key != Key.Down || e.Source is TextBox)
                 return;
-            int index = _replicates.SelectedIndex + (e.Key == Key.Up ? -1 : 1);
-            if (index >= 0 && index < _replicates.ItemCount)
-                _replicates.SelectedIndex = index;
+            StepReplicate(e.Key == Key.Up ? -1 : 1);
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
@@ -493,9 +514,15 @@ internal sealed class MainWindow : Window
                                       () => new CalibrationCurveView()));
         view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
                                       () => new LibraryMatchView()));
-        // Titled with its replicate once it shows one, which makes its form id Skyline's: GraphChromatogram:<replicate>
-        view.Items.Add(LiveReportItem("C_hromatogram", "GraphChromatogram:Chromatogram", "Chromatogram",
-                                      () => new ChromatogramView()));
+        // The chromatogram graph of the replicate chosen in the toolbar, which WinForms Skyline shows for every
+        // replicate once the document has results
+        _chromatogramItem.Click += (_, _) =>
+        {
+            if (_replicates.SelectedItem is string replicate)
+                ShowChromatogramGraph(replicate);
+        };
+        view.Items.Add(_chromatogramItem);
+        view.Items.Add(CreateChromatogramsMenu());
         view.Items.Add(CreateAutoZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateArrangeGraphsMenu());
@@ -1343,7 +1370,10 @@ internal sealed class MainWindow : Window
             if (view is ResultsGridView resultsGrid)
                 resultsGrid.ReplicateChosen += SelectReplicate;
             if (view is ChromatogramView chromatogram)
+            {
                 chromatogram.PeakChangeRequested += ChangePeak;
+                _chromatogramGraphs.Add(dockable);
+            }
             if (view is GroupComparisonView groupComparison)
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
             if (view is GraphView graph)
@@ -1367,6 +1397,120 @@ internal sealed class MainWindow : Window
         }
         _factory.SetActiveDockable(entry.Dockable);
         _factory.SetFocusedDockable(entry.Dockable.Owner as IDock ?? _documents, entry.Dockable);
+    }
+
+    /// <summary>
+    /// View > Chromatograms, as Skyline's: an item for each replicate, which shows its chromatogram graph, then
+    /// Previous and Next Replicate, and Close and Close All of the chromatogram graphs.
+    /// </summary>
+    private MenuItem CreateChromatogramsMenu()
+    {
+        var replicatesEnd = new Separator();
+        _chromatogramsMenu.Items.Add(replicatesEnd);
+        _chromatogramsMenu.Items.Add(GestureItem("Pre_vious Replicate", new KeyGesture(Key.Up, COMMAND_KEY),
+                                                 () => StepReplicate(-1)));
+        _chromatogramsMenu.Items.Add(GestureItem("Ne_xt Replicate", new KeyGesture(Key.Down, COMMAND_KEY),
+                                                 () => StepReplicate(1)));
+        _chromatogramsMenu.Items.Add(new Separator());
+        var close = CommandItem("_Close", new KeyGesture(Key.F4, COMMAND_KEY), CloseMostRecentChromatogramGraph);
+        _chromatogramsMenu.Items.Add(close);
+        _chromatogramsMenu.Items.Add(CommandItem("Close _All", new KeyGesture(Key.F4, COMMAND_KEY | KeyModifiers.Shift),
+                                                 CloseAllChromatogramGraphs));
+        // As ViewMenu.chromatogramsMenuItem_DropDownOpening: the document's replicates, before the separator
+        _chromatogramsMenu.SubmenuOpened += (_, _) =>
+        {
+            while (!ReferenceEquals(_chromatogramsMenu.Items[0], replicatesEnd))
+                _chromatogramsMenu.Items.RemoveAt(0);
+            var names = _state?.Document.Settings.MeasuredResults?.Chromatograms.Select(c => c.Name) ?? Enumerable.Empty<string>();
+            int index = 0;
+            foreach (var name in names)
+            {
+                var item = new MenuItem { Header = name.Replace("_", "__") };
+                item.Click += (_, _) => ShowChromatogramGraph(name);
+                _chromatogramsMenu.Items.Insert(index++, item);
+            }
+            close.IsEnabled = _chromatogramGraphs.Count > 0;
+        };
+        return _chromatogramsMenu;
+    }
+
+    private static string ChromatogramGraphId(string replicate) => CHROMATOGRAM_GRAPH + ":" + replicate;
+
+    /// <summary>
+    /// As SkylineWindow.ShowGraphChrom: brings forward the chromatogram graph of the replicate, opening it if it
+    /// is not open. Its tab is titled with the replicate, which makes its form id Skyline's: GraphChromatogram:&lt;replicate&gt;
+    /// </summary>
+    private void ShowChromatogramGraph(string replicate)
+    {
+        ShowLiveReport(ChromatogramGraphId(replicate), replicate, () => new ChromatogramView { ReplicateName = replicate });
+        MoveToMostRecent(_liveReports[ChromatogramGraphId(replicate)].Dockable);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.comboResults_SelectedIndexChanged: the chromatogram graph of the replicate chosen comes
+    /// forward. With none of its own, the least recently shown graph changes to show it, as Skyline's does once
+    /// it has as many graphs as it allows, without taking its pane from the window the user works in.
+    /// </summary>
+    private void ShowChromatogramGraphOf(string replicate)
+    {
+        if (_liveReports.TryGetValue(ChromatogramGraphId(replicate), out var entry))
+        {
+            _factory.SetActiveDockable(entry.Dockable);
+            MoveToMostRecent(entry.Dockable);
+        }
+        else if (_chromatogramGraphs.Count > 0)
+        {
+            var graph = _chromatogramGraphs[0];
+            var view = (ChromatogramView)_liveReports[graph.Id!].View;
+            _liveReports.Remove(graph.Id!);
+            graph.Id = ChromatogramGraphId(replicate);
+            graph.Title = replicate;
+            _liveReports.Add(graph.Id, (graph, view));
+            view.ReplicateName = replicate;
+            if (_state != null)
+                view.Update(_state);
+            MoveToMostRecent(graph);
+        }
+    }
+
+    /// <summary>View > Chromatograms > Previous or Next Replicate: the replicate before or after the one chosen.</summary>
+    private void StepReplicate(int step)
+    {
+        int index = _replicates.SelectedIndex + step;
+        if (_replicates.SelectedIndex >= 0 && 0 <= index && index < _replicates.ItemCount)
+            SelectReplicate(index);
+    }
+
+    private void MoveToMostRecent(Document graph)
+    {
+        _chromatogramGraphs.Remove(graph);
+        _chromatogramGraphs.Add(graph);
+    }
+
+    /// <summary>View > Chromatograms > Close, as SkylineWindow.CloseMostRecentChromatogram.</summary>
+    private void CloseMostRecentChromatogramGraph()
+    {
+        if (_chromatogramGraphs.Count == 0)
+            return;
+        _factory.CloseDockable(_chromatogramGraphs[^1]);
+        if (_chromatogramGraphs.LastOrDefault() is { } next)
+            _factory.SetActiveDockable(next);
+    }
+
+    /// <summary>View > Chromatograms > Close All, as SkylineWindow.CloseAllChromatograms.</summary>
+    private void CloseAllChromatogramGraphs()
+    {
+        foreach (var graph in _chromatogramGraphs.ToList())
+            _factory.CloseDockable(graph);
+    }
+
+    /// <summary>As SkylineWindow.UpdateGraphPanes: the graph of a replicate the document no longer has closes.</summary>
+    private void CloseRemovedChromatogramGraphs(SrmDocument document)
+    {
+        var replicates = document.Settings.MeasuredResults?.Chromatograms.Select(c => c.Name).ToHashSet() ?? new HashSet<string>();
+        foreach (var graph in _chromatogramGraphs.Where(graph => !replicates.Contains(graph.Title)).ToList())
+            _factory.CloseDockable(graph);
+        _chromatogramItem.IsEnabled = _chromatogramsMenu.IsEnabled = replicates.Count > 0;
     }
 
     /// <summary>
@@ -1558,6 +1702,10 @@ internal sealed class MainWindow : Window
     /// </summary>
     private void ArrangeGraphsGrouped(IList<IDockable> graphs, int groups, GroupGraphsType groupType, DisplayGraphsType displayType)
     {
+        // The panes laid out again focus a graph, which must not choose another replicate; the dock control
+        // focuses it when it lays out the panes, after this returns
+        _arrangingGraphs = true;
+        Dispatcher.UIThread.Post(() => _arrangingGraphs = false, DispatcherPriority.Background);
         groups = Math.Max(1, Math.Min(groups, graphs.Count));
         var graphArea = GraphArea;
         // The graph area's size, from the window's and the share the side panes take of its width
@@ -1756,6 +1904,7 @@ internal sealed class MainWindow : Window
         _tree.Roots = nodes;
         ShowProperties(null);
         SetReplicates(document);
+        CloseRemovedChromatogramGraphs(document);
         SetState(LiveReportState.Create(document, path, _documentWindow));
         ShowDocumentDetails(document, path);
     }
@@ -1770,6 +1919,7 @@ internal sealed class MainWindow : Window
         _tree.ReplaceRoots(TargetNode.ForDocument(document));
         ShowProperties(_tree.SelectedNode);
         SetReplicates(document, _replicates.SelectedItem as string);
+        CloseRemovedChromatogramGraphs(document);
         var state = LiveReportState.Create(document, path, _documentWindow);
         SetState(state with
         {
@@ -2062,6 +2212,14 @@ internal sealed class MainWindow : Window
             return;
         _closeConfirmed = true;
         Close();
+    }
+
+    // An item whose shortcut a key handler of the window takes, so the item only shows it
+    private static MenuItem GestureItem(string header, KeyGesture gesture, Action action)
+    {
+        var item = new MenuItem { Header = header, InputGesture = gesture };
+        item.Click += (_, _) => action();
+        return item;
     }
 
     private MenuItem CommandItem(string header, KeyGesture? gesture, Action action)

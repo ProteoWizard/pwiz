@@ -303,8 +303,7 @@ namespace pwiz.SkylineTestPortable
         }
 
         // Shows the chromatograms of a replicate. WinForms Skyline shows a graph for each replicate once the
-        // document has results, Avalonia one that follows the replicate chosen, which its View menu shows or
-        // brings forward.
+        // document has results; Avalonia's View > Chromatogram shows the graph of the replicate chosen.
         private IUiWindow ShowChromatogram(string replicate)
         {
             App.SelectedResultsIndex = App.Document.Settings.MeasuredResults.Chromatograms.ToList()

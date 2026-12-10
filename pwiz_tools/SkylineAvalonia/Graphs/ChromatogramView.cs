@@ -33,9 +33,9 @@ using AvaloniaColors = Avalonia.Media.Colors;
 namespace pwiz.SkylineAvalonia.Graphs;
 
 /// <summary>
-/// The chromatograms of the selected node in the replicate chosen in the toolbar: a curve per
+/// The chromatograms of the selected node in one replicate, as Skyline's GraphChromatogram: a curve per
 /// transition, or per precursor of a peptide with several, the integrated peak's boundaries and
-/// the retention time of its apex. Its tab is titled with the replicate, as Skyline's is.
+/// the retention time of its apex.
 /// </summary>
 internal sealed class ChromatogramView : GraphView
 {
@@ -67,6 +67,9 @@ internal sealed class ChromatogramView : GraphView
     public sealed record PeakChange(IReadOnlyList<IdentityPath> PrecursorPaths, string ReplicateName, MsDataFileUri FilePath,
                                     double? StartTime, double? EndTime);
 
+    /// <summary>The name of the replicate whose chromatograms the graph shows, as GraphChromatogram.NameSet.</summary>
+    public string ReplicateName { get; set; } = string.Empty;
+
     /// <summary>Raised when the user changes or removes the integrated peak of the precursors shown.</summary>
     public event Action<PeakChange>? PeakChangeRequested;
 
@@ -80,7 +83,7 @@ internal sealed class ChromatogramView : GraphView
     }
 
     protected override object OfferKey(LiveReportState state) =>
-        (state.Document, string.Join(@";", state.Selection), state.ReplicateIndex, Settings.Default.ShowTransitionGraphs,
+        (state.Document, string.Join(@";", state.Selection), ReplicateName, Settings.Default.ShowTransitionGraphs,
          Settings.Default.AutoZoomChromatogram);
 
     protected override void Offer(LiveReportState state)
@@ -90,9 +93,9 @@ internal sealed class ChromatogramView : GraphView
             ForgetZoom();
         _shownSelection = selection;
         _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay };
-        _chromatograms.Calculate(state.Selection.ToList(), state.ReplicateIndex);
-        if (_chromatograms.ReplicateName != null)
-            SetTitle(_chromatograms.ReplicateName);
+        int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
+            .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
+        _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
         switch (_chromatograms.Status)
         {
             case ReplicateChromatograms.GraphStatus.NoResults:

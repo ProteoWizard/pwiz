@@ -359,8 +359,9 @@ namespace pwiz.SkylineTestPortable
             App.SelectedPath = groupPath;
             if (UiName != UI_WINFORMS)
             {
-                // WinForms Skyline shows a graph for each replicate, Avalonia one that follows the replicate
-                // chosen, where the peak is dragged out as the tutorial has the reader do it
+                // WinForms Skyline shows a graph for each replicate once the document has results; Avalonia's
+                // View > Chromatogram shows the graph of the replicate chosen, where the peak is dragged out as
+                // the tutorial has the reader do it
                 Completed(App.ClickMainMenuItem("View > Chromatogram"));
                 string chromatogramFormId = CHROMATOGRAM_GRAPH + ":" + SAMPLE_REPLICATE;
                 WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == chromatogramFormId),
