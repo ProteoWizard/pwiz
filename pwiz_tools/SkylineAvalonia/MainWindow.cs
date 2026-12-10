@@ -112,6 +112,9 @@ internal sealed class MainWindow : Window
     private readonly MenuItem _toolsMenu = new() { Header = "_Tools" };
     private readonly MenuItem _undoItem = new() { Header = "_Undo" };
     private readonly MenuItem _redoItem = new() { Header = "_Redo" };
+    private const string UNDO_REDO_LIST_CLASS = "undoRedoList";
+    private readonly SplitButton _undoButton =CreateUndoRedoButton("Undo", "Edit_Undo");
+    private readonly SplitButton _redoButton = CreateUndoRedoButton("Redo", "Edit_Redo");
     private readonly DocumentHistory _history = new();
     // The user revision of the document as last opened or saved, which tells whether it has unsaved changes
     private int _savedRevisionIndex;
@@ -217,6 +220,18 @@ internal sealed class MainWindow : Window
         var toolbar = new DockPanel { Margin = new Thickness(6, 3), LastChildFill = false };
         DockPanel.SetDock(_modeChooser, PanelDock.Right);
         toolbar.Children.Add(_modeChooser);
+        // The Undo and Redo buttons of Skyline's main toolbar, each with the list of changes it steps through,
+        // as wide as the longest of them
+        Styles.Add(new Style(x => x.OfType<MenuFlyoutPresenter>().Class(UNDO_REDO_LIST_CLASS))
+        {
+            Setters = { new Setter(MaxWidthProperty, double.PositiveInfinity) }
+        });
+        _undoButton.Click += (_, _) => UndoRedo(-1);
+        _redoButton.Click += (_, _) => UndoRedo(1);
+        var undoRedo = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(0, 0, 12, 0) };
+        undoRedo.Children.Add(_undoButton);
+        undoRedo.Children.Add(_redoButton);
+        toolbar.Children.Add(undoRedo);
         toolbar.Children.Add(replicate);
 
         var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
@@ -822,13 +837,17 @@ internal sealed class MainWindow : Window
             _ = MessageDialog.ShowAsync(this, "You must save this document before importing results.", AppName);
             return;
         }
-        new FileUI.ImportResultsDlg(document, documentPath).ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this).ContinueWith(task =>
+        var dlg = new FileUI.ImportResultsDlg(document, documentPath);
+        dlg.ShowDialog<KeyValuePair<string, MsDataFileUri[]>[]?>(this).ContinueWith(task =>
         {
             var namedResults = task.Result;
             if (namedResults == null || namedResults.Length == 0 || Document is not { } current)
                 return;
             string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
-            ModifyDocument(description, ResultsImport.AddResults(current, documentPath, namedResults, ExportOptimize.NONE, false));
+            // The audit log entry Skyline makes of the import: the files, and what the user chose
+            _documentWindow.ModifyDocument(description,
+                doc => ResultsImport.AddResults(doc, documentPath, namedResults, ExportOptimize.NONE, false),
+                dlg.FormSettings!.EntryCreator.Create);
             // As the toolbar's replicate choice, which the grids and graphs follow
             _replicates.SelectedItem = namedResults[0].Key;
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -1354,8 +1373,41 @@ internal sealed class MainWindow : Window
                     docPair.OldDocumentType,
                     pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(change.PrecursorPaths[0])),
                     change.ReplicateName)
-                : pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_bounds,
-                    docPair.OldDocumentType));
+                : change.PrecursorPaths.Count == 1
+                    ? pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_bounds_of,
+                        docPair.OldDocumentType,
+                        pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(change.PrecursorPaths[0])))
+                        .ChangeAllInfo(PeakBoundsMessages(docPair.OldDoc, change))
+                    : pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_bounds,
+                        docPair.OldDocumentType));
+    }
+
+    /// <summary>
+    /// The detail messages of a change of the peak of one precursor: its start and its end, each from the time it
+    /// had in <paramref name="document"/> to its new time.
+    /// </summary>
+    private static IList<pwiz.Skyline.Model.AuditLog.MessageInfo> PeakBoundsMessages(SrmDocument document, ChromatogramView.PeakChange change)
+    {
+        var name = pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(document, document.FindNode(change.PrecursorPaths[0]));
+        float? startTime = null, endTime = null;
+        if (document.FindNode(change.PrecursorPaths[0]) is TransitionGroupDocNode { Results: not null } precursor &&
+            document.Settings.MeasuredResults!.TryGetChromatogramSet(change.ReplicateName, out _, out int replicateIndex) &&
+            precursor.Results[replicateIndex].FirstOrDefault(info => info.OptimizationStep == 0) is { } chromInfo)
+        {
+            startTime = chromInfo.StartRetentionTime;
+            endTime = chromInfo.EndRetentionTime;
+        }
+        return new[]
+        {
+            new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_start_all,
+                document.DocumentType, name, change.ReplicateName,
+                pwiz.Skyline.Model.AuditLog.LogMessage.RoundDecimal(startTime, 2),
+                pwiz.Skyline.Model.AuditLog.LogMessage.RoundDecimal(change.StartTime, 2)),
+            new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.changed_peak_end_all,
+                document.DocumentType, name, change.ReplicateName,
+                pwiz.Skyline.Model.AuditLog.LogMessage.RoundDecimal(endTime, 2),
+                pwiz.Skyline.Model.AuditLog.LogMessage.RoundDecimal(change.EndTime, 2))
+        };
     }
 
     private const double MAX_TILED_ASPECT_RATIO = 2;
@@ -1768,10 +1820,61 @@ internal sealed class MainWindow : Window
     {
         var undo = _history.UndoDescriptions;
         var redo = _history.RedoDescriptions;
-        _undoItem.Header = undo.Count > 0 ? "_Undo " + undo[0] : "_Undo";
+        _undoItem.Header = undo.Count > 0 ? "_Undo " + MenuText(undo[0]) : "_Undo";
         _undoItem.IsEnabled = undo.Count > 0;
-        _redoItem.Header = redo.Count > 0 ? "_Redo " + redo[0] : "_Redo";
+        _redoItem.Header = redo.Count > 0 ? "_Redo " + MenuText(redo[0]) : "_Redo";
         _redoItem.IsEnabled = redo.Count > 0;
+        FillUndoRedoButton(_undoButton, undo, -1);
+        FillUndoRedoButton(_redoButton, redo, 1);
+    }
+
+    // An underscore in a menu item's text marks its access key unless it is doubled
+    private static string MenuText(string text) => text.Replace("_", "__");
+
+    /// <summary>
+    /// Lists the changes a tool bar button steps through, the next one first: a click on one takes back,
+    /// or makes again, that change and every one listed before it.
+    /// </summary>
+    private void FillUndoRedoButton(SplitButton button, IReadOnlyList<string> descriptions, int direction)
+    {
+        button.IsEnabled = descriptions.Count > 0;
+        var flyout = (MenuFlyout)button.Flyout!;
+        flyout.Items.Clear();
+        for (int i = 0; i < descriptions.Count; i++)
+        {
+            int position = direction * (i + 1);
+            var item = new MenuItem { Header = MenuText(descriptions[i]) };
+            item.Click += (_, _) => UndoRedo(position);
+            flyout.Items.Add(item);
+        }
+    }
+
+    private static SplitButton CreateUndoRedoButton(string name, string iconName)
+    {
+        var button = new SplitButton
+        {
+            Name = name,
+            Content = NodeIcons.Get(iconName) is { } icon ? new Image { Source = icon, Width = 16, Height = 16 } : name,
+            Flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft, FlyoutPresenterClasses = { UNDO_REDO_LIST_CLASS } },
+            IsEnabled = false,
+            Padding = new Thickness(4, 2),
+        };
+        ToolTip.SetTip(button, name);
+        return button;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="document"/>, a change of the open document, the open document, without a step
+    /// of Edit > Undo. The change counts as unsaved. UI thread only.
+    /// </summary>
+    public void ModifyDocumentNoUndo(SrmDocument document)
+    {
+        var before = Document ?? throw new InvalidOperationException("No document is open.");
+        if (ReferenceEquals(document, before))
+            return;
+        if (document.UserRevisionIndex == before.UserRevisionIndex)
+            document = document.IncrementUserRevisionIndex();
+        SetDocument(document, before);
     }
 
     /// <summary>

@@ -55,7 +55,8 @@ namespace pwiz.Skyline.Ui
         /// opened the drop-down menu of <paramref name="control"/> and points at the item at <paramref name="menuPath"/>:
         /// each submenu on the way to the item is open, and the item is highlighted. The image is as large as the
         /// window and its menus need, so it is larger than the window where a menu reaches past it. The menu is closed
-        /// again, and nothing is clicked.
+        /// again, and nothing is clicked. A path that is the whole text of an item of the menu names that item, though
+        /// the text has a '>' in it.
         /// </summary>
         byte[] GetImageWithMenu(string control, string menuPath, int width, int height);
 
@@ -118,6 +119,13 @@ namespace pwiz.Skyline.Ui
 
         /// <summary>Makes a cell of a grid its current cell, where a paste starts.</summary>
         ActionResult SetCurrentCellAddress(string gridId, int column, int row);
+
+        /// <summary>
+        /// Clicks one of the images a cell of a grid shows beside its text, such as the image of an audit log
+        /// message that opens its extra information. An image is numbered from 0 among the images its column
+        /// can show, whether or not the cell shows the ones before it.
+        /// </summary>
+        ActionResult ClickCellImage(string gridId, int column, int row, int image);
 
         /// <summary>
         /// Selects these rows of a grid and no others, as clicking the first row's header and Ctrl+clicking the

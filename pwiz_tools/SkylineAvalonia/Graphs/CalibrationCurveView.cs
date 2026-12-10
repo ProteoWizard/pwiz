@@ -61,6 +61,7 @@ internal sealed class CalibrationCurveView : GraphView
 
     private CalibrationGraphData? _data;
     private IReadOnlyList<string> _replicateNames = Array.Empty<string>();
+    private LiveReportState? _state;
 
     public CalibrationCurveView()
     {
@@ -73,6 +74,7 @@ internal sealed class CalibrationCurveView : GraphView
 
     protected override void Offer(LiveReportState state)
     {
+        _state = state;
         _data = CalibrationGraphData.Create(state.Document, state.Selection.FirstOrDefault(), state.ReplicateIndex,
                                             Settings.Default.CalibrationCurveOptions);
         _replicateNames = state.Document.Settings.MeasuredResults?.Chromatograms.Select(c => c.Name).ToList()
@@ -192,6 +194,15 @@ internal sealed class CalibrationCurveView : GraphView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
+        // As CalibrationGraphControl.MakeExcludeStandardMenuItem, for the replicate chosen
+        if (_state is { } state &&
+            CalibrationExclusion.Create(state.Document, state.Selection.FirstOrDefault(), state.ReplicateIndex) is { } exclusion)
+        {
+            var exclude = new MenuItem { Header = exclusion.MenuItemText };
+            exclude.Click += (_, _) => state.DataSchema.SkylineWindow.ModifyDocument(exclusion.MenuItemText,
+                exclusion.ChangeDocument, exclusion.CreateEntry);
+            options.Add(exclude);
+        }
         var current = Settings.Default.CalibrationCurveOptions;
         options.Add(OptionItem("Single Batch", current.SingleBatch, value => SetOptions(current.ChangeSingleBatch(value))));
         options.Add(OptionItem("Show Legend", current.ShowLegend, value => SetOptions(current.ChangeShowLegend(value))));

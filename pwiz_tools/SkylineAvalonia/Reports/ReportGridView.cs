@@ -47,6 +47,12 @@ using pwiz.SkylineAvalonia.Reports.Editor;
 
 namespace pwiz.SkylineAvalonia.Reports;
 
+/// <summary>
+/// An image a grid cell shows at its right, beside its text, which a click acts on. The icon is drawn
+/// when there is one, else the text.
+/// </summary>
+internal sealed record CellImage(IImage? Icon, string Text, string ToolTip, Action Click);
+
 /// <summary>A report the grid can show: its view, the layout saved with it, and where its rows come from.</summary>
 internal sealed record ReportChoice(string Name, ViewInfo ViewInfo, ViewLayout? Layout, IRowSource RowSource)
 {
@@ -745,6 +751,23 @@ internal class ReportGridView : UserControl, IScrollToCurrent
         _shown[row].DropDowns[_shownColumns[column]]?.Invoke();
     }
 
+    /// <summary>
+    /// Clicks the image at place <paramref name="image"/> of a cell of the grid of rows, as a user's click on
+    /// it does. A column index counts the columns the grid shows. Throws an <see cref="ArgumentException"/>
+    /// when the cell shows no image there.
+    /// </summary>
+    public void ClickCellImage(int column, int row, int image)
+    {
+        CheckCell(column, row, _shownColumns.Count, _shown.Count);
+        var images = CellImages(Value(_shown[row], _shownColumns[column]));
+        if (image < 0 || image >= images.Count || images[image] is not { } cellImage)
+        {
+            throw new ArgumentException(string.Format(CultureInfo.InvariantCulture,
+                @"The cell at column {0}, row {1} shows no image {2}.", column, row, image));
+        }
+        cellImage.Click();
+    }
+
     /// <summary>Scrolls the grid of rows no further than it takes to show the current cell.</summary>
     public void ScrollToCurrent()
     {
@@ -878,6 +901,12 @@ internal class ReportGridView : UserControl, IScrollToCurrent
                 deleter.Delete(documentWindow, @"Delete items");
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
+
+    /// <summary>
+    /// The images a cell with this value shows beside its text, each at the place its column gives it:
+    /// null at the place of an image the cell does not show.
+    /// </summary>
+    protected virtual IReadOnlyList<CellImage?> CellImages(object? value) => Array.Empty<CellImage?>();
 
     /// <summary>True for a grid the user adds rows to, as a list's: a paste past its rows adds rows.</summary>
     protected virtual bool CanAddRows => false;
@@ -1250,7 +1279,7 @@ internal class ReportGridView : UserControl, IScrollToCurrent
                     if (row == null)
                         return cell;
                     // The cell pressed is the current one, where a paste starts
-                    var host = new Panel { Background = Brushes.Transparent, Children = { cell } };
+                    var host = new Panel { Background = Brushes.Transparent, Children = { WithImages(cell, Value(row, column)) } };
                     host.PointerPressed += (_, _) =>
                     {
                         int rowIndex = _shown.IndexOf(row);
@@ -1275,6 +1304,40 @@ internal class ReportGridView : UserControl, IScrollToCurrent
                 }),
             });
         }
+    }
+
+    /// <summary>
+    /// The cell's text with the images its value shows at the cell's right, the first of them leftmost, or
+    /// the text alone when it shows none.
+    /// </summary>
+    private Control WithImages(TextBlock cell, object? value)
+    {
+        var images = CellImages(value).Where(image => image != null).Select(image => image!).ToList();
+        if (images.Count == 0)
+            return cell;
+        var panel = new DockPanel();
+        // Docked from the right edge inwards, so the last image is added first
+        foreach (var image in Enumerable.Reverse(images))
+        {
+            var button = new Button
+            {
+                Content = image.Icon != null ? new Image { Source = image.Icon, Stretch = Stretch.None } : image.Text,
+                Padding = new Thickness(1, 0),
+                Margin = new Thickness(4, 0, 0, 0),
+                MinWidth = 0,
+                MinHeight = 0,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Focusable = false,
+                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            };
+            ToolTip.SetTip(button, image.ToolTip);
+            button.Click += (_, _) => image.Click();
+            DockPanel.SetDock(button, PanelDock.Right);
+            panel.Children.Add(button);
+        }
+        panel.Children.Add(cell);
+        return panel;
     }
 
     /// <summary>

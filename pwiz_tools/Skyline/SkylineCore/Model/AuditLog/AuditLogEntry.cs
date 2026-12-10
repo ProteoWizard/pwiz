@@ -635,7 +635,7 @@ namespace pwiz.Skyline.Model.AuditLog
             
             ExtraInfo = extraInfo;
 
-            User = GetCurrentUserName();
+            User = _user;
 
             Reason = reason ?? string.Empty;
         }

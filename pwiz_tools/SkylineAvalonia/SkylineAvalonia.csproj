@@ -31,6 +31,9 @@
     <AvaloniaResource Include="..\Skyline\Resources\Skyline_Release.ico" Link="Resources\Skyline_Release.ico" />
     <AvaloniaResource Include="..\Skyline\Resources\Protein.bmp;..\Skyline\Resources\ProteinDecoy.bmp;..\Skyline\Resources\PeptideList.bmp;..\Skyline\Resources\MoleculeList.bmp;..\Skyline\Resources\Peptide.bmp;..\Skyline\Resources\PeptideLib.bmp;..\Skyline\Resources\PeptideDecoy.bmp;..\Skyline\Resources\Molecule.bmp;..\Skyline\Resources\TransitionGroup.bmp;..\Skyline\Resources\TransitionGroupLib.bmp;..\Skyline\Resources\TransitionGroupDecoy.bmp;..\Skyline\Resources\Fragment.bmp;..\Skyline\Resources\FragmentLib.bmp;..\Skyline\Resources\FragmentDecoy.bmp"
                        Link="Resources\%(Filename)%(Extension)" />
+    <!-- The audit log's images and the tool bar's Undo and Redo buttons -->
+    <AvaloniaResource Include="..\Skyline\Resources\magnifier_zoom_in.ico;..\Skyline\Resources\Edit_Undo.bmp;..\Skyline\Resources\Edit_Undo_Multiple.bmp;..\Skyline\Resources\Edit_Redo.bmp"
+                       Link="Resources\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- The default columns of the document grid's built-in reports, from the WinForms project:

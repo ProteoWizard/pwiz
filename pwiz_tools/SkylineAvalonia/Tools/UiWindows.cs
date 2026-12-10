@@ -488,7 +488,10 @@ internal sealed class UiWindows
                 var flyoutItems = _windows.OnUiThread(() => flyout!.Items.OfType<MenuItem>().ToList());
                 contents.Add(WaitForMenu(() => flyout!.Popup.Child, @"The menu of " + control + @" did not open."));
                 IEnumerable<MenuItem> items = flyoutItems;
-                var segments = menuPath.Split('>');
+                // An item whose own text has the separator in it, as a change described by a path of settings
+                var segments = _windows.OnUiThread(() => MenuClicker.HasItem(flyoutItems, menuPath))
+                    ? new[] { menuPath }
+                    : menuPath.Split('>');
                 for (int i = 0; i < segments.Length; i++)
                 {
                     var level = items;
@@ -724,6 +727,13 @@ internal sealed class UiWindows
             }
             var grid = _windows.WaitForReport(FormId);
             return _windows.Gesture(() => grid.SetCurrentCell(gridId, column, row));
+        }
+
+        /// <summary>Clicks an image a cell of a live report's grid of rows shows beside its text.</summary>
+        public ActionResult ClickCellImage(string gridId, int column, int row, int image)
+        {
+            var grid = _windows.WaitForReport(FormId);
+            return _windows.Gesture(() => grid.ClickCellImage(column, row, image));
         }
 
         /// <summary>Selects rows of a live report's grid of rows, as clicking and Ctrl+clicking them does.</summary>

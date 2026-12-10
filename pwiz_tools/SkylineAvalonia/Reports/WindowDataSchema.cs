@@ -86,13 +86,35 @@ internal sealed class MainDocumentWindow : ISkylineDocumentWindow
         var before = _mainWindow.Document ?? throw new InvalidOperationException(@"No document is open.");
         onModifying?.Invoke();
         var modified = DocumentModifier.Create(act, logFunc).ModifyDocument(before, ModeUI);
-        // A skipped entry marks a change that left the document as it was, which is no step of Edit > Undo
-        if (modified == null || modified.AuditLogEntry is { IsSkip: true })
+        if (modified == null)
             return;
         var entry = modified.AuditLogEntry;
+        if (entry is { IsSkip: true })
+        {
+            // A skipped entry marks a change that left the document as it was but for its audit log, such as
+            // the reason typed for an entry: it is made without an entry of its own or a step of Edit > Undo
+            if (!ReferenceEquals(modified.Document.AuditLog, before.AuditLog))
+            {
+                onModified?.Invoke();
+                _mainWindow.ModifyDocumentNoUndo(modified.Document);
+            }
+            return;
+        }
+        if (entry != null)
+        {
+            // The entry's undo takes back its change and every change made since
+            int undoCount = _mainWindow.History.UndoCount;
+            entry = entry.ChangeUndoAction(_ =>
+            {
+                int changesSince = _mainWindow.History.UndoCount - undoCount;
+                if (changesSince > 0)
+                    _mainWindow.UndoRedo(-changesSince);
+            });
+        }
         var after = AuditLogEntry.UpdateDocument(entry, SrmDocumentPair.Create(before, modified.Document, ModeUI));
         onModified?.Invoke();
-        _mainWindow.ModifyDocument(description, after);
+        // A change is listed for Edit > Undo as its audit log entry describes it
+        _mainWindow.ModifyDocument(entry?.UndoRedo.ToString() ?? description, after);
     }
 
     public IdentityPath? SelectedPath

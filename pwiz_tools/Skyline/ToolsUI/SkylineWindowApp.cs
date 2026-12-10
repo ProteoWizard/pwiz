@@ -24,6 +24,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.DataBinding.Controls.Editor;
+using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -319,6 +320,21 @@ namespace pwiz.Skyline.ToolsUI
             WhenGridComplete(gridId, null);
             return InvokeOnForm(form =>
                 UiActions.SetCurrentCellAddress.InvokeNow(form.FindGrid(gridId), new[] { column, row }));
+        }
+
+        public ActionResult ClickCellImage(string gridId, int column, int row, int image)
+        {
+            WhenGridComplete(gridId, null);
+            return InvokeOnForm(form =>
+            {
+                var dataGridView = form.FindGrid(gridId).DataGridView;
+                if (!(dataGridView.Rows[row].Cells[column] is TextImageCell cell))
+                {
+                    throw new ArgumentException(new LlmInstruction(
+                        $@"The cell at column {column}, row {row} shows no images."));
+                }
+                cell.ClickImage(image);
+            });
         }
 
         public ActionResult SelectGridRows(string gridId, int[] rows)

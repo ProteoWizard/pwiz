@@ -114,6 +114,13 @@ internal sealed class MenuClicker
                                               string.Join(@", ", level.Select(Text).Where(itemText => itemText.Length > 0)) + @".");
     }
 
+    /// <summary>True when one of <paramref name="items"/> has the whole of <paramref name="text"/> as its text.</summary>
+    public static bool HasItem(IEnumerable<MenuItem> items, string text)
+    {
+        string wanted = Normalize(text.Trim());
+        return items.Any(candidate => string.Equals(Text(candidate), wanted, StringComparison.CurrentCultureIgnoreCase));
+    }
+
     /// <summary>What the user reads: the header without its access key marker or a trailing ellipsis.</summary>
     private static string Text(MenuItem item)
     {

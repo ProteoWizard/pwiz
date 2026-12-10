@@ -32,6 +32,7 @@ using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.Controls.AuditLog;
 using pwiz.SkylineAvalonia.Controls.GroupComparison;
 using Peptide = pwiz.Skyline.Model.Databinding.Entities.Peptide;
 using Transition = pwiz.Skyline.Model.Databinding.Entities.Transition;
@@ -235,6 +236,15 @@ internal sealed class ResultsGridView : LiveReportView
 /// </summary>
 internal sealed class AuditLogView : LiveReportView
 {
+    private static readonly Lazy<Avalonia.Media.IImage?> EXTRA_INFO_ICON = new(() =>
+    {
+        var uri = new Uri("avares://SkylineAvalonia/Resources/magnifier_zoom_in.ico");
+        if (!Avalonia.Platform.AssetLoader.Exists(uri))
+            return null;
+        using var stream = Avalonia.Platform.AssetLoader.Open(uri);
+        return new Avalonia.Media.Imaging.Bitmap(stream);
+    });
+
     private readonly CheckBox _enableAuditLogging = new() { Content = "Enable audit logging", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private SkylineDataSchema? _dataSchema;
     private bool _showingAuditLogging;
@@ -317,6 +327,32 @@ internal sealed class AuditLogView : LiveReportView
         SetReports(reports, "All Info");
         if (ds.Document.AuditLog.AuditLogEntries.Count == 0)
             ShowMessage("This document has no audit log. Skyline keeps one when Enable audit logging is checked.");
+    }
+
+    /// <summary>
+    /// As AuditLogColumn: a message shows an image that opens its extra information, when it has some, and
+    /// one that takes back its change and every change since, drawn as several arrows when that is more
+    /// than one change.
+    /// </summary>
+    protected override IReadOnlyList<CellImage?> CellImages(object? value)
+    {
+        if (value is not AuditLogRow.AuditLogRowText text)
+            return base.CellImages(value);
+        Action? undo = text.UndoAction;
+        return new[]
+        {
+            string.IsNullOrEmpty(text.ExtraInfo)
+                ? null
+                : new CellImage(EXTRA_INFO_ICON.Value, "...", "Extra information", () => ShowExtraInfo(text)),
+            undo != null && !text.IsMultipleUndo ? new CellImage(NodeIcons.Get("Edit_Undo"), "Undo", "Undo", undo) : null,
+            undo != null && text.IsMultipleUndo ? new CellImage(NodeIcons.Get("Edit_Undo_Multiple"), "Undo", "Undo to here", undo) : null,
+        };
+    }
+
+    private void ShowExtraInfo(AuditLogRow.AuditLogRowText text)
+    {
+        if (OwnerWindow is { } owner)
+            new AuditLogExtraInfoForm(text.Text, text.ExtraInfo).ShowDialog(owner);
     }
 
     /// <summary>As AuditLogForm.CreateAuditLogViewInfo.</summary>

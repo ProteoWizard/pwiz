@@ -25,6 +25,7 @@ using Pwiz.Gui.Dialogs;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
 namespace pwiz.SkylineAvalonia.FileUI;
@@ -46,6 +47,9 @@ internal sealed class ImportResultsDlg : Window
     private readonly TextBox _newName = new() { MinWidth = 260 };
     private readonly RadioButton _addExisting = new() { Content = "Add files to an existing replicate", GroupName = "ImportResults" };
     private readonly ComboBox _existingName = new() { MinWidth = 260 };
+
+    /// <summary>What the user chose, as the audit log records it, once the dialog has closed with replicates to add.</summary>
+    public ResultsImport.ImportResultsSettings? FormSettings { get; private set; }
 
     public ImportResultsDlg(SrmDocument document, string? documentPath)
     {
@@ -182,6 +186,14 @@ internal sealed class ImportResultsDlg : Window
             var names = Helpers.EnsureUniqueNames(namedResults.Select(namedResult => namedResult.Key).ToList(), _existingNames.ToHashSet());
             namedResults = namedResults.Select((namedResult, i) => new KeyValuePair<string, MsDataFileUri[]>(names[i], namedResult.Value)).ToArray();
         }
+        // As ImportResultsDlg.FormSettings: a replicate is named only when the files all go to one
+        bool isNamed = namedResults.Length == 1 && _createMultiple.IsChecked != true;
+        FormSettings = new ResultsImport.ImportResultsSettings(
+            namedResults.SelectMany(namedResult => namedResult.Value.Select(file => file.GetFilePath())).ToList(),
+            _createMultiple.IsChecked == true, false, _createNew.IsChecked == true,
+            isNamed ? namedResults[0].Key : ResultsImport.ImportResultsSettings.EMPTY.ReplicateName,
+            _addExisting.IsChecked == true, () => ExportOptimize.NONE,
+            (MultiFileLoader.ImportResultsSimultaneousFileOptions)Settings.Default.ImportResultsSimultaneousFiles, null, null);
         Close(namedResults);
     }
 }

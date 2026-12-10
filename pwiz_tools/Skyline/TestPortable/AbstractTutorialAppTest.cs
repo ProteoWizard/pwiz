@@ -137,6 +137,18 @@ namespace pwiz.SkylineTestPortable
         }
 
         /// <summary>
+        /// As <see cref="TakeMenuScreenshot"/> with the window the size it shows at, clipped to its top left
+        /// corner, <paramref name="width"/> by <paramref name="height"/> pixels, as a WinForms screenshot of a
+        /// list a tool bar button drops down.
+        /// </summary>
+        protected void TakeTopLeftMenuScreenshot(IUiWindow window, string control, string menuPath, int number, int width, int height)
+        {
+            if (!IsTakingScreenshots)
+                return;
+            SaveScreenshot(number, PngComposer.TopLeft(window.GetImageWithMenu(control, menuPath, 0, 0), width, height));
+        }
+
+        /// <summary>
         /// In Auto-Screenshot mode, saves one control of <paramref name="window"/> as screenshot
         /// <paramref name="number"/>, as a tutorial shows a button in the middle of its text.
         /// </summary>
