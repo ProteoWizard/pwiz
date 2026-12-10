@@ -128,15 +128,15 @@
         Proteome Machine (GPM). You can explore their coverage by doing the following:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b> (Alt-3).</li>
-        <li>On the <b>Reports</b> menu in the upper-left corner of the <b>Document Grid</b> form, click
-            <b>Precursors</b>.</li>
-        <li>Scroll to the right in the <b>Document Grid</b> to find the “Library Name” column, click it and click <b>Sort
+        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b>.</li>
+        <li>Click the <b>Reports</b> button in the upper-left corner of the <b>Document Grid</b>, and click <b>Precursors</b> in the menu
+            that appears.</li>
+        <li>Scroll to the right in the <b>Document Grid</b> to find the “Library Name” column, click its header and click <b>Sort
                 Descending</b>.</li>
     </ul>
     <p>
         You can now scroll down the grid to see the number of peptides with a library spectrum (80), from the Rat (NIST) library (49) and from the Rat
-        (GPM) library (31). Note that the row number of the selected cell is shown in the toolbar above the grid.
+        (GPM) library (31). Note that the number of the selected row is shown in the toolbar above the grid, as in “Record 1 of 137”.
     </p>
     <p>
         <img src="s-02.png" />
@@ -171,35 +171,17 @@
     </p>
     <ul>
         <li>Click the <b>Hide</b> button.</li>
-        <li>Close the <b>Library Match</b> view.</li>
-        <li>Click and drag the title of the <b>Targets</b> view until you see a floating blue rectangle tracking the mouse cursor.</li>
-        <li>Release the left mouse button to leave the <b>Targets</b> view floating above the Skyline window.</li>
-        <li>On the <b>View</b> menu, choose <b>Retention Times</b> and click <b>Replicate Comparison</b> (F8).</li>
-        <li>Click and drag the title of the <b>Retention Times</b> view until you see the docking indicators.</li>
-        <li>Drag the cursor into the bottom docking indicator to see a blue rectangle fill the bottom edge of the Skyline window, as shown below.</li>
+        <li>On the <b>View</b> menu, choose <b>Retention Times</b> and click <b>Replicate Comparison</b>.</li>
+        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Replicate Comparison</b>.</li>
+        <li>Select the first peptide in the document.</li>
+        <li>On the <b>View</b> menu, click <b>Chromatogram</b>.</li>
     </ul>
     <p>
-        <img src="s-04.png" />
+        The <b>Targets</b> view is always at the left edge of the Skyline window, and the <b>Properties</b> view at the right edge. Each
+        graph you show opens as a tab in the area between them, and the single chromatogram graph shows the replicate chosen in the
+        <b>Replicate</b> dropdown list above the <b>Targets</b> view. To give each of the three graphs a pane of its own, do the following:
     </p>
     <ul>
-        <li>Release the left mouse button to dock the <b>Retention Times</b> view.</li>
-        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Replicate Comparison</b> (F7).</li>
-        <li>Drag the <b>Peak Areas</b> view until the mouse cursor is inside a docking indicator, and a blue rectangle indicates it will
-            share the bottom edge with the <b>Peak Areas</b> view.</li>
-    </ul>
-    <p>
-        <img src="s-05.png" />
-    </p>
-    <ul>
-        <li>Release the left mouse button to dock the <b>Peak Areas</b> view.</li>
-        <li>Drag the <b>Targets</b> view until the mouse cursor is inside a docking indicator, and a blue rectangle indicates it will dock
-            to the left edge of the Skyline window.</li>
-    </ul>
-    <p>
-        <img src="s-06.png" />
-    </p>
-    <ul>
-        <li>Close any other windows left floating outside the main Skyline window.</li>
         <li>On the <b>View</b> menu, choose <b>Arrange Graphs</b> and click <b>Grouped</b>.</li>
         <li>In the <b>Group panes</b> field enter “3” on the <b>Arrange Graphs Grouped</b> form.</li>
         <li>Click the <b>Distribute graphs among groups</b> option.</li>
@@ -214,7 +196,6 @@
     <ul>
         <li>Click the <b>OK</b> button.</li>
         <li>Maximize the Skyline main window.</li>
-        <li>Select the first peptide in the document.</li>
     </ul>
     <p class="keep-next">
         Your Skyline window should now look something like this:
@@ -226,6 +207,32 @@
         <b>Note</b>: This image was taken on a 24” monitor at 1920x1080. If you are viewing this tutorial digitally, you may want to zoom in
         to 200% or more to view this image. After this, the tutorial will return to using images better suited to the 8½ x 11” page layout. While many
         Skyline workshops have been taught with the 1024x768 screen resolution, you will likely enjoy using Skyline more with a larger monitor.
+    </p>
+    <p>
+        A graph can also be docked along an edge of the Skyline window, or beside another graph, by dragging its tab. To place the two summary
+        graphs along the bottom edge of the window, as the rest of this tutorial shows them, do the following:
+    </p>
+    <ul>
+        <li>Click and drag the tab of the <b>Retention Times</b> view until you see the docking indicators.</li>
+        <li>Drag the cursor into the bottom docking indicator, and release the left mouse button to dock the <b>Retention Times</b> view along
+            the bottom edge of the Skyline window.</li>
+    </ul>
+    <p class="keep-next">
+        The Skyline window (shown here at a smaller size) should now look like this:
+    </p>
+    <p>
+        <img src="s-04.png" />
+    </p>
+    <ul>
+        <li>Click and drag the tab of the <b>Peak Areas</b> view over the <b>Retention Times</b> view until you see the docking indicators.</li>
+        <li>Drag the cursor into the docking indicator for the right side of the <b>Retention Times</b> view, and release the left mouse button
+            to dock the <b>Peak Areas</b> view where it will share the bottom edge with the <b>Retention Times</b> view.</li>
+    </ul>
+    <p class="keep-next">
+        The Skyline window should now look like this:
+    </p>
+    <p>
+        <img src="s-05.png" />
     </p>
     <p>
         Looking at the <b>Retention Times</b> view for this first peptide, K.GILAADESVGSMAK.R [28, 41], you can see that the integration is
@@ -264,7 +271,7 @@
         Before continuing, make one final adjustment to the plots you are viewing.
     </p>
     <ul>
-        <li>Right-click on the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>Total</b>.</li>
+        <li>Right-click on the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>Total</b>.</li>
     </ul>
     <p class="keep-next">
         This changes the <b>Peak Areas</b> plot from:
@@ -291,7 +298,7 @@
         <li>Click the D_103_REP3 bar in the <b>Peak Areas</b> view.</li>
     </ul>
     <p class="keep-next">
-        This will activate the chromatogram graph for the peak, which looks like:
+        The chromatogram graph will change to show this replicate, and should look like:
     </p>
     <p>
         <img src="s-13.png" />
@@ -310,9 +317,9 @@
     <ul>
         <li>Click-and-drag beneath the x-axis at about 30.4 minutes, just after the truncated peak.</li>
         <li>Drag left until the integration boundary stops moving, and release the left mouse button.</li>
-        <li>Click the bars for D_108_REP2 in the <b>Retention Times</b> view to activate its chromatogram graph.</li>
+        <li>Click the bars for D_108_REP2 in the <b>Retention Times</b> view to show its chromatograms in the chromatogram graph.</li>
         <li>Click-and-drag beneath the x-axis of the graph from about 30.5 minutes to the far left.</li>
-        <li>Click the bars for D_162_REP3 in the <b>Retention Times</b> view to activate its chromatogram graph.</li>
+        <li>Click the bars for D_162_REP3 in the <b>Retention Times</b> view to show its chromatograms in the chromatogram graph.</li>
     </ul>
     <p>
         The peak for D_162_REP3 is also truncated. However, Skyline has already chosen it correctly, as it has in several other cases. You might be
@@ -352,7 +359,7 @@
     </ul>
     <p>
         Skyline shows a long list of truncated precursors and transitions, starting with the three peaks you just inspected. You can double-click on
-        any line to see the corresponding chromatogram graph activated.
+        any line to see the corresponding chromatograms in the chromatogram graph.
     </p>
     <p>
         <img src="s-16.png" />
@@ -361,14 +368,14 @@
         You can also use the <b>Document Grid</b> to create a list of all precursors with any peak truncation by doing the following:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b> (Alt-3).</li>
-        <li>On the <b>Reports</b> menu in the <b>Document Grid</b> view, click <b>Precursors</b>.</li>
-        <li>On the <b>Reports</b> menu in the <b>Document Grid</b> view, click <b>Customize Report</b>.</li>
+        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b>.</li>
+        <li>Click the <b>Reports</b> button in the <b>Document Grid</b> view, and click <b>Precursors</b>.</li>
+        <li>Click the <b>Reports</b> button again, and click <b>Customize Report</b>.</li>
         <li>In the <b>Report name</b> field, enter “Truncated Precursors”.</li>
         <li>In the right side list, select all column names (using click and shift-click) after the first two (Precursor and Peptide).</li>
-        <li>Click the <img src="../../shared/red-x-icon.png" /> button near the right edge to delete all but the first two columns.</li>
+        <li>Click the <b>Remove</b> button, between the tree and the list, to delete all but the first two columns.</li>
         <li>Check “Replicates” in the tree on the left side.</li>
-        <li>Expand the tree to check Proteins &gt; Peptides &gt; Precursors &gt; PrecursorResults &gt; Count Truncated.</li>
+        <li>Expand the tree to check Proteins &gt; Peptides &gt; Precursors &gt; Precursor Results &gt; Count Truncated.</li>
     </ul>
     <p class="keep-next">
         The <b>Customize Report</b> form should look something like this:
@@ -377,9 +384,9 @@
         <img src="s-17.png" />
     </p>
     <ul>
-        <li>In the right side list, double-click “Count Truncated”.</li>
         <li>Click the <b>Filter</b> tab.</li>
-        <li>Click the <b>Add</b> button.</li>
+        <li>Expand the tree on the left side to select Proteins &gt; Peptides &gt; Precursors &gt; Precursor Results &gt; Count Truncated.</li>
+        <li>Click the <b>Add &gt;&gt;</b> button.</li>
         <li>From the <b>Operation</b> dropdown list choose “Is Greater Than”.</li>
         <li>In the <b>Value</b> field, enter “0”.</li>
     </ul>
@@ -407,7 +414,7 @@
         <li>Click each <b>Replicate</b> link for the peptide.</li>
     </ul>
     <p class="keep-next">
-        Skyline will activate chromatogram graphs that look like the following:
+        Skyline will show chromatograms in the chromatogram graph that look like the following:
     </p>
     <p>
         <img src="s-20.png" />
@@ -431,9 +438,9 @@
         that of the measured peaks. To get a better sense of just how closely a peptide matches its corresponding library spectrum, do the following:
     </p>
     <ul>
-        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>None</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>None</b>.</li>
         <li>Move the splitter bar to give the <b>Peak Areas</b> view most of the width of the screen. Conversely, if your screen space is
-            limited, click-and-drag a zoom rectangle around the diseased (D_) replicates.</li>
+            limited, click-and-drag across the diseased (D_) replicates to zoom in on them.</li>
     </ul>
     <p>
         Skyline will show you the dot-product (dotp) relationship, a measure of similarity between the library spectrum peak intensities and the
@@ -455,15 +462,15 @@
         Return the <b>Peak Areas</b> view to its former state by doing the following:
     </p>
     <ul>
-        <li>Right-click, choose <b>Normalize To</b> and click <b>Total</b>.</li>
+        <li>Right-click, choose <b>Normalized To</b> and click <b>Total</b>.</li>
     </ul>
     <p>
         Now take a closer look at the chromatograms for these peaks by doing the following:
     </p>
     <ul>
         <li>On the <b>View</b> menu, choose <b>Auto-Zoom</b> and click <b>Best Peak</b> (F11).</li>
-        <li>Click the <b>Replicates</b> dropdown list in the <b>Targets</b> view.</li>
-        <li>Use the down arrow key to scan through several of the chromatogram graphs.</li>
+        <li>Click the <b>Replicate</b> dropdown list above the <b>Targets</b> view, and choose a different replicate.</li>
+        <li>Repeat this to look at the chromatograms of several replicates.</li>
     </ul>
     <p>
         You might notice that some of the transitions show a signal around the edges of the main peak that is not well matched by the other peaks.
@@ -505,7 +512,7 @@
     </p>
     <ul>
         <li>On the <b>View</b> menu, choose <b>Auto-Zoom</b> and click <b>None</b> (Shift-F11).</li>
-        <li>Use the <b>Replicates</b> dropdown list in the <b>Targets</b> view to review the first few replicates until you come
+        <li>Use the <b>Replicate</b> dropdown list above the <b>Targets</b> view to review the first few replicates until you come
             to the first problem, D_103_REP3.</li>
     </ul>
     <p>
@@ -585,7 +592,7 @@
         following:
     </p>
     <ul>
-        <li>Right-click the <b>Retention Times</b> graph, choose <b>Order By</b> and click <b>Acquired Time</b>.</li>
+        <li>Right-click the <b>Retention Times</b> graph, choose <b>Order</b> and click <b>Acquired Time</b>.</li>
     </ul>
     <p class="keep-next">
         The graph will change to look like the following:
@@ -671,7 +678,7 @@
         following:
     </p>
     <ul>
-        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>None</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>None</b>.</li>
     </ul>
     <p>
         Now you can see that the peak area for peptide HLNGFSVPR decreases dramatically from the results acquired for the first sample to the last. The
@@ -689,7 +696,7 @@
         <li>Select the “S” element preceded by the <img src="../../shared/protein-icon-2.png" /> icon.</li>
     </ul>
     <p>
-        The chromatogram graphs will change to show all three peptides in the “S” list together.
+        The chromatogram graph will change to show all three peptides in the “S” list together.
     </p>
     <p>
         <img src="s-42.png" />
@@ -698,7 +705,7 @@
         Now to see all the peptides in the document together:
     </p>
     <ul>
-        <li>On the <b>Edit</b> menu, click <b>Select All</b> (Ctrl-A).</li>
+        <li>On the <b>Edit</b> menu, click <b>Select All</b>.</li>
     </ul>
     <p>
         <img src="s-43.png" />
@@ -708,9 +715,9 @@
         10<sup>th</sup> eluting peptides in this experiment. You can do the following to see this in Skyline:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Retention Times</b> and click <b>Peptide Comparison</b> (Ctrl-F8).</li>
+        <li>On the <b>View</b> menu, choose <b>Retention Times</b> and click <b>Peptide Comparison</b>.</li>
         <li>Right-click the <b>Retention Times</b> view, choose <b>Order</b> and click <b>Retention Time</b>.</li>
-        <li>Click-and-drag a rectangle around the first 15 or so peptides in the <b>Retention Times</b> graph.</li>
+        <li>Click-and-drag across the first 15 or so peptides in the <b>Retention Times</b> graph.</li>
     </ul>
     <p>
         Early eluting peptides tend to have more variance. Therefore, they are often not the best candidates for global normalization standards. These
@@ -720,10 +727,9 @@
         For another way to assess how similarly these peptides are behaving to the others around them:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Peptide Comparison</b> (Ctrl-F7).</li>
-        <li>On the <b>View</b> menu, choose <b>Transitions</b> and click <b>Total</b> (Ctrl-F10).</li>
+        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Peptide Comparison</b>.</li>
         <li>Right-click the <b>Peak Areas</b> view, and click <b>CV Values</b>.</li>
-        <li>Click-and-drag a rectangle around the first 15 or so peptides in the <b>Peak Areas</b> graph.</li>
+        <li>Click-and-drag across the first 15 or so peptides in the <b>Peak Areas</b> graph.</li>
     </ul>
     <p>
         Before trying to understand what you see, you should remember that all of the non-standard peptides are expected to have much higher variance
@@ -740,7 +746,7 @@
     </p>
     <ul>
         <li>Click the bar for the LGP peptide in the <b>Peak Areas</b> view.</li>
-        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Replicate Comparison</b> (F7).</li>
+        <li>On the <b>View</b> menu, choose <b>Peak Areas</b> and click <b>Replicate Comparison</b>.</li>
     </ul>
     <p class="keep-next">
         Remember that there are supposed to be three cycles or technical replicates:
@@ -752,8 +758,8 @@
         To convince yourself that the peaks are correctly integrated, do the following:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Transitions</b> and click <b>All</b> (F10).</li>
-        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>Total</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Transitions</b> and click <b>All</b>, if it is not already checked.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>Total</b>.</li>
     </ul>
     <p>
         You can see that despite the 200x range (140 to 0.7 million) from minimum to maximum, the relative product ion abundance between the runs is
@@ -835,7 +841,7 @@
         there is evidence of more than just the y7 peak, you should look at the most intense measurements. You can do this using the following steps:
     </p>
     <ul>
-        <li>Right-click the <b>Peak Areas</b> graph, choose <b>Normalize To</b> and click <b>None</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> graph, choose <b>Normalized To</b> and click <b>None</b>.</li>
         <li>Click on the three obviously most intense peaks (which all come from the subject H_148).</li>
     </ul>
     <p>
@@ -859,7 +865,7 @@
         <img src="s-54.png" />
     </p>
     <p>
-        You can click on the bar in the <b>Retention Times</b> view to activate the chromatogram graph for this run. You will see that the
+        You can click on the bar in the <b>Retention Times</b> view to show the chromatograms for this run in the chromatogram graph. You will see that the
         run retains some very low signal on the y7 transition. You would never choose this transition alone to represent a peptide without the
         knowledge you have gained from the surrounding runs.
     </p>
@@ -877,7 +883,7 @@
         abundances:
     </p>
     <ul>
-        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>Total</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>Total</b>.</li>
     </ul>
     <p>
         You will see the corrected peak now appears much more consistent with the other runs in the summary plots.
@@ -893,8 +899,8 @@
         the ETGLMAFTNLK peptide, you can quickly review all chromatogram graphs, by doing either of the following:
     </p>
     <ul>
-        <li>Click on the <b>Replicates</b> dropdown list at the top of the <b>Targets</b> view.</li>
-        <li>Use the up and down arrow keys to traverse the runs, activating chromatogram graphs.</li>
+        <li>Click on the <b>Replicate</b> dropdown list above the <b>Targets</b> view.</li>
+        <li>Choose each run in turn, to show its chromatograms.</li>
     </ul>
     <p>
         Or
@@ -964,7 +970,7 @@
         do the following:
     </p>
     <ul>
-        <li>Right-click the <b>Peak Areas</b> graph, choose <b>Order By</b> and click <b>Document</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> graph, choose <b>Order</b> and click <b>Document</b>.</li>
     </ul>
     <p class="keep-next">
         This will change the graphs to look like:
@@ -1121,8 +1127,8 @@
         To set the annotations you have added to the document, do the following:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b> (Alt-3).</li>
-        <li>On the <b>Reports</b> menu, in the upper left corner of the <b>Document Grid</b>, click <b>Replicates</b>.
+        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, and click <b>Document Grid</b>.</li>
+        <li>Click the <b>Reports</b> button, in the upper left corner of the <b>Document Grid</b>, and click <b>Replicates</b>.
         </li>
     </ul>
     <p class="keep-next">
@@ -1132,7 +1138,8 @@
         <img src="s-71.png" />
     </p>
     <p>
-        You can now manually enter the annotations for all 42 replicates into this grid. You can also paste values from a spreadsheet directly into
+        You can now manually enter the annotations for all 42 replicates into this grid, by double-clicking a cell, and then typing a value and
+        pressing the Enter key, or choosing a value from the list that appears. You can also paste values from a spreadsheet directly into
         this form. You can do this now by performing the following steps:
     </p>
     <ul>
@@ -1198,9 +1205,9 @@
         To prepare for setting your new ‘MissingData’ annotation on all peptides with truncated peaks, do the following:
     </p>
     <ul>
-        <li>In the <b>Document Grid</b>, on the <b>Reports</b> menu, click the “Truncated Precursors” report you created before.
+        <li>In the <b>Document Grid</b>, click the <b>Reports</b> button, and click the “Truncated Precursors” report you created before.
         </li>
-        <li>On the same <b>Reports</b> menu, click <b>Edit Report</b>.</li>
+        <li>Click the <b>Reports</b> button again, and click <b>Edit Report</b>.</li>
         <li>On the <b>Customize Report</b> form, expand the <b>Columns</b> tree to check Proteins &gt; Peptides &gt; MissingData,
             to add a column for the annotation you just created.</li>
     </ul>
@@ -1227,7 +1234,6 @@
     </p>
     <ul>
         <li>Check the checkbox in the first row of the grid, immediately under the “MissingData” header.</li>
-        <li>Press the Enter key.</li>
     </ul>
     <p class="keep-next">
         The <b>Document Grid</b> should now look like this:
@@ -1267,12 +1273,12 @@
         following:
     </p>
     <ul>
-        <li>On the <b>Reports</b> menu of the <b>Document Grid</b>, click <b>Manage Reports</b>.</li>
+        <li>Click the <b>Reports</b> button of the <b>Document Grid</b>, and click <b>Manage Reports</b>.</li>
         <li>Select the “Truncated Precursors” report you have been using.</li>
-        <li>Click the <b>Copy</b> button.</li>
+        <li>Click the <b>Copy</b> button, and click <b>Open Report Editor</b> in the menu that appears.</li>
         <li>In the <b>Report Name</b> field of the <b>Customize Report</b> form, enter “Missing Peaks”.</li>
-        <li>Remove the <b>Precursors</b> and <b>Count Truncated</b> columns using the <img src="../../shared/red-x-icon.png" /> button to the
-            right of the columns list.</li>
+        <li>Remove the <b>Precursor</b> and <b>Count Truncated</b> columns using the <b>Remove</b> button to the
+            left of the columns list.</li>
         <li>Check the <b>Pivot Replicate Name</b> checkbox.</li>
     </ul>
     <p class="keep-next">
@@ -1283,8 +1289,9 @@
     </p>
     <ul>
         <li>Click the <b>Filter</b> tab.</li>
-        <li>Click the <img src="../../shared/red-x-icon.png" /> button to remove the existing filter on <b>Count Truncated</b>.</li>
-        <li>Expand the columns tree to check Proteins &gt; Peptides &gt; Precursors &gt; Precursor Results, to add a filter for the <b>Total Area</b> column.</li>
+        <li>Select the existing filter on <b>Count Truncated</b>, and click the <b>Delete</b> button below the list of filters to remove it.</li>
+        <li>Expand the tree to select Proteins &gt; Peptides &gt; Precursors &gt; Precursor Results &gt; Total Area, and click the <b>Add &gt;&gt;</b>
+            button, to add a filter for the <b>Total Area</b> column.</li>
         <li>In the <b>Operation</b> column, choose “Is Blank”.</li>
     </ul>
     <p class="keep-next">
@@ -1296,7 +1303,7 @@
     <ul>
         <li>Click the <b>OK</b> button.</li>
         <li>Click the <b>OK</b> button in the <b>Manage Reports</b> form.</li>
-        <li>On the <b>Reports</b> menu in the <b>Document Grid</b>, click <b>Missing Peaks</b>.</li>
+        <li>Click the <b>Reports</b> button in the <b>Document Grid</b>, and click <b>Missing Peaks</b>.</li>
     </ul>
     <p class="keep-next">
         The <b>Document Grid</b> should look like the following:
@@ -1341,8 +1348,8 @@
     </p>
     <ul>
         <li>Select the peptide DVFSQQADLSR just above the global internal standard peptide list.</li>
-        <li>On the <b>View</b> menu, choose <b>Transitions</b> and click <b>Total</b>.</li>
-        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalize To</b> and click <b>Global Standards</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Transitions</b> and click <b>Total</b>.</li>
+        <li>Right-click the <b>Peak Areas</b> view, choose <b>Normalized To</b> and click <b>Global Standards</b>.</li>
         <li>Right-click the <b>Peak Areas</b> view, choose <b>Group By</b> and click <b>SubjectId</b>.</li>
         <li>Right-click the <b>Peak Areas</b> view, and click <b>CV Values</b> if it is not already checked.</li>
     </ul>
@@ -1468,11 +1475,11 @@
         <li>On the <b>Settings</b> menu, click <b>Document Settings</b>.</li>
         <li>Click the <b>Add</b> button in the <b>Group Comparisons</b> tab of the <b>Document Settings</b> form.</li>
         <li>In the <b>Name</b> field of the <b>Edit Group Comparison</b> form, enter “Healthy v. Diseased”.</li>
-        <li>For the <b>Control group annotations</b> choose “Condition”.</li>
+        <li>For the <b>Control group annotation</b> choose “Condition”.</li>
         <li>For the <b>Control group value</b> choose “Healthy”.</li>
         <li>For the <b>Value to compare against</b> choose “Diseased”.</li>
         <li>For the <b>Identity annotation</b> choose “SubjectId”.</li>
-        <li>For the <b>Normalization method</b> choose “Ratio to Global Standards”.</li>
+        <li>For the <b>Normalization method</b> choose “Global standards”.</li>
         <li>In the <b>Confidence level</b> field, enter “99” %.</li>
         <li>For <b>Scope</b> choose <b>Protein</b>.</li>
     </ul>
@@ -1498,7 +1505,7 @@
         To inspect the group comparison you just defined do the following:
     </p>
     <ul>
-        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, then <b>Group Comparisons</b>, and click <b>Health v. Diseased</b>.</li>
+        <li>On the <b>View</b> menu, choose <b>Live Reports</b>, then <b>Group Comparisons</b>, and click <b>Healthy v. Diseased</b>.</li>
     </ul>
     <p class="keep-next">
         Skyline will show a grid view that looks like this:
@@ -1507,14 +1514,14 @@
         <img src="s-93.png" />
     </p>
     <p>
-        If the “Fold Change Result” column does not show the full confidence interval, double-click the vertical line between the Fold Change Result
-        and Adjusted P-Value headers.
+        If the “Fold Change Result” column does not show the full confidence interval, drag the vertical line between the Fold Change Result
+        and Adjusted P-Value headers to the right.
     </p>
     <p>
         To see the logged fold change values and confidence intervals graphed:
     </p>
     <ul>
-        <li>Click the <b>Bar Graph</b> button in the menu above the toolbar in the grid view.</li>
+        <li>Click the <b>Bar Graph</b> button in the toolbar of the grid view.</li>
     </ul>
     <p class="keep-next">
         Skyline adds a graph pane beside the <b>Healthy v. Diseased:Grid</b> view that looks like this:
@@ -1562,7 +1569,7 @@
         To see this in action, try the following:
     </p>
     <ul>
-        <li>Click the <b>Change Settings</b> text in the menu above the toolbar in the grid view. </li>
+        <li>Click the <b>Settings</b> button in the toolbar of the grid view.</li>
         <li>For the <b>Identity annotation</b> choose the empty element at the top.</li>
     </ul>
     <p>
@@ -1584,10 +1591,10 @@
         the following steps:
     </p>
     <ul>
-        <li>On the <b>Healthy v. Diseased:Settings</b> form, change the <b>Identity annotation</b> field back to “SubjectId”.</li>
+        <li>On the <b>Edit Group Comparison: Healthy v. Diseased</b> form, change the <b>Identity annotation</b> field back to “SubjectId”.</li>
         <li>On the <b>File</b> menu, click <b>Save As</b>.</li>
         <li>Save the document to the name “Rat_plasma-diff.sky”.</li>
-        <li>In the <b>Healthy v. Diseased:Settings</b> form, choose the <b>Peptide</b> option in the <b>Scope</b> box.
+        <li>In the <b>Edit Group Comparison: Healthy v. Diseased</b> form, choose the <b>Peptide</b> option in the <b>Scope</b> box.
         </li>
         <li>Click the “Adjusted P-Value” header and click <b>Filter</b>.</li>
         <li>In the <b>Filter Type</b> field, choose “Is Greater Than or Equal To”.</li>
@@ -1620,7 +1627,7 @@
         Global Standard for normalization. You do not want to delete this peptide from the document. That is why you deselected it.
     </p>
     <ul>
-        <li>Click the <img src="../../shared/red-x-icon.png" /> button in the grid toolbar.</li>
+        <li>Click the <b>Delete</b> button in the grid toolbar.</li>
     </ul>
     <p class="keep-next">
         Skyline will show the following message to confirm you really want to delete the selected rows:
