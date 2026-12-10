@@ -130,7 +130,7 @@ namespace TestPerf
 
         /// <summary>The wizard's Next button caption, localized and normalized so it matches in any language
         /// (on the last page the wizard relabels this same button to "Finish" -- see <see cref="WizardFinishButton"/>).</summary>
-        private string WizardNextButton => GetLocalizedText<ImportPeptideSearchDlg>("btnNext");
+        private string WizardNextButton => GetLocalizedText<PeptideSearchWizardDlg>("btnNext");
 
         /// <summary>The caption the wizard puts on its Next button on the last (Import FASTA) page. It is set in
         /// code from a resource string (not the designer), so it is read from that string and normalized the
@@ -189,7 +189,7 @@ namespace TestPerf
             AssertComplete(McpConnector.SetFormValue(wizard, GetLocalizedText<BuildPeptideSearchLibraryControl>("lblLibraryPath"),
                 GetTestPath("CSF_GPFLib_QRcombined.elib")));
             PauseForMcpScreenShot(wizard, "Build Spectral Library -- use existing library"); // s-02
-            AssertComplete(McpConnector.ClickFormButton(wizard, GetLocalizedText<ImportPeptideSearchDlg>("btnNext")));
+            AssertComplete(McpConnector.ClickFormButton(wizard, GetLocalizedText<PeptideSearchWizardDlg>("btnNext")));
 
             // Extract Chromatograms page: nothing to add here (results are imported later), so just capture it.
             PauseForMcpScreenShot(wizard, "Extract Chromatograms"); // s-03
