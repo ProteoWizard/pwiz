@@ -270,6 +270,13 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public List<string> Platforms { get; set; }
 
+        /// <summary>
+        /// Shown on the Tools menu only while Shift is held as the menu opens: an item for
+        /// developers and testers, such as a way to run the tool without changing anything it
+        /// shares with other installations of itself.
+        /// </summary>
+        public bool Hidden { get; set; }
+
         public bool AppliesTo(Version skylineVersion)
         {
             return (MinSkylineVersion == null || MinSkylineVersion <= skylineVersion) &&

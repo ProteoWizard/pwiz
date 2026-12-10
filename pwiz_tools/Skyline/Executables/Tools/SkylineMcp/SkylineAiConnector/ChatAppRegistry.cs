@@ -42,7 +42,7 @@ namespace SkylineAiConnector
     /// </summary>
     public static class ChatAppRegistry
     {
-        private const string MCP_SERVER_NAME = "skyline";
+        private static string McpServerName => ConnectorSandbox.McpServerName;
         private const string MCP_SERVERS_KEY = "mcpServers";
         private const string SERVERS_KEY = "servers"; // VS Code uses a different key
         private const string CLAUDE_PROCESS_NAME = "claude";
@@ -259,12 +259,12 @@ namespace SkylineAiConnector
                 // user config"), as it is when only Claude Desktop's registration was missing. An
                 // entry that already runs the deployed server is left as it is; only one that
                 // points elsewhere is replaced, since a failed add after the remove would lose it.
-                if (HasJsonEntry(ClaudeCodeConfigPath, root => IsEntryForServer(root[MCP_SERVERS_KEY]?[MCP_SERVER_NAME])))
+                if (HasJsonEntry(ClaudeCodeConfigPath, root => IsEntryForServer(root[MCP_SERVERS_KEY]?[McpServerName])))
                     return;
                 if (IsRegisteredInClaudeCode())
-                    RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
+                    RunClaudeCli(claudeCli, $@"mcp remove -s user {McpServerName}");
                 // Quoted so a user profile path with a space stays one argument
-                RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- " +
+                RunClaudeCli(claudeCli, $@"mcp add -s user {McpServerName} -- " +
                                         string.Join(" ", GetServerCommandLine().Select(QuoteArgument)));
                 return;
             }
@@ -276,7 +276,7 @@ namespace SkylineAiConnector
             string claudeCli = FindClaudeCli();
             if (claudeCli != null)
             {
-                RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
+                RunClaudeCli(claudeCli, $@"mcp remove -s user {McpServerName}");
                 return;
             }
             RemoveFromJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, false);
@@ -426,7 +426,7 @@ namespace SkylineAiConnector
 
         // -- Codex --
 
-        private const string CODEX_SERVER_TABLE = "[mcp_servers." + MCP_SERVER_NAME + "]";
+        private static string CodexServerTable => "[mcp_servers." + McpServerName + "]";
 
         private static string CodexHome
         {
@@ -460,7 +460,7 @@ namespace SkylineAiConnector
                     return false;
                 foreach (string line in File.ReadLines(configPath))
                 {
-                    if (line.Trim() == CODEX_SERVER_TABLE)
+                    if (line.Trim() == CodexServerTable)
                         return true;
                 }
                 return false;
@@ -473,12 +473,12 @@ namespace SkylineAiConnector
 
         public static void AddToCodex()
         {
-            RunCodexCli("mcp", "add", MCP_SERVER_NAME, "--", McpServerDeployer.DeployedExePath);
+            RunCodexCli("mcp", "add", McpServerName, "--", McpServerDeployer.DeployedExePath);
         }
 
         public static void RemoveFromCodex()
         {
-            RunCodexCli("mcp", "remove", MCP_SERVER_NAME);
+            RunCodexCli("mcp", "remove", McpServerName);
         }
 
         /// <summary>
@@ -669,7 +669,7 @@ namespace SkylineAiConnector
             EditJsonFile(configPath, root =>
             {
                 var servers = EnsureObject(root, serversKey);
-                servers[MCP_SERVER_NAME] = serverEntry;
+                servers[McpServerName] = serverEntry;
             }, replaceUnreadable);
         }
 
@@ -681,7 +681,7 @@ namespace SkylineAiConnector
             EditJsonFile(configPath, root =>
             {
                 var servers = root[serversKey]?.AsObject();
-                servers?.Remove(MCP_SERVER_NAME);
+                servers?.Remove(McpServerName);
             }, replaceUnreadable);
         }
 
@@ -691,7 +691,7 @@ namespace SkylineAiConnector
         private static bool IsRegisteredInJsonConfig(string configPath, string serversKey)
         {
             return HasJsonEntry(configPath,
-                root => root[serversKey]?[MCP_SERVER_NAME]);
+                root => root[serversKey]?[McpServerName]);
         }
 
         // -- Server entry builders --

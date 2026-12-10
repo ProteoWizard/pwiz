@@ -10,7 +10,7 @@
          no supported Skyline needs it (after Skyline 27.1). -->
     <!-- The .NET version of the modern exe. The Tool Store build is .NET 10, the version Skyline
          runs on. dotnet build -c Release -p:ConnectorDotNet=9 (or 11, with the .NET 11 SDK)
-         makes ..\Testing\SkylineAiConnector-net9.zip, whose tool.json points at net9\. Those
+         makes TestConnected\SkylineAiConnector-net9.zip, whose tool.json points at net9\. Those
          ZIPs are built once and committed for ad hoc testing: left to drift from Skyline, they
          show whether it still runs an old connector, on a runtime it does not run on itself. -->
     <ConnectorDotNet Condition="'$(ConnectorDotNet)' == ''">10</ConnectorDotNet>
@@ -87,7 +87,7 @@
     <PropertyGroup>
       <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\SkylineMcp\</_ToolZipDir>
       <_ToolZipPath>$(MSBuildProjectDirectory)\SkylineAiConnector.zip</_ToolZipPath>
-      <_ToolZipPath Condition="'$(ConnectorDotNet)' != '10'">$(MSBuildProjectDirectory)\..\Testing\SkylineAiConnector-net$(ConnectorDotNet).zip</_ToolZipPath>
+      <_ToolZipPath Condition="'$(ConnectorDotNet)' != '10'">$(MSBuildProjectDirectory)\..\..\..\..\TestConnected\SkylineAiConnector-net$(ConnectorDotNet).zip</_ToolZipPath>
       <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
       <_NetBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\$(ConnectorTargetFramework)\</_NetBinDir>
       <_NetFolder>net$(ConnectorDotNet)</_NetFolder>

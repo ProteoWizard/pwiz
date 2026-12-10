@@ -1046,7 +1046,8 @@ namespace pwiz.Skyline.Model.Tools
                                                toolInfo.PackageIdentifier,
                                                toolInfo.PackageName)
             {
-                TitleTranslations = titleTranslations
+                TitleTranslations = titleTranslations,
+                Hidden = menuItem.Hidden
             });
         }
 

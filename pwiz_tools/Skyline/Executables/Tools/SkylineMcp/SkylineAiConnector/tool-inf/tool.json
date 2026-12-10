@@ -18,6 +18,12 @@
       "title": "AI Connector",
       "command": "net10\\SkylineAiConnector.exe",
       "arguments": "$(SkylineConnection)"
+    },
+    {
+      "title": "AI Connector (Sandbox)",
+      "command": "net10\\SkylineAiConnector.exe",
+      "arguments": "$(SkylineConnection) --sandbox",
+      "hidden": true
     }
   ]
 }

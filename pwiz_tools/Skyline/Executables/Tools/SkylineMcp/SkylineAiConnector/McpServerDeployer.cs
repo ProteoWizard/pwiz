@@ -38,11 +38,16 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// The server/ subdirectory where MCP server files are deployed.
+        /// The server/ subdirectory where MCP server files are deployed, or a sandbox's own folder.
         /// </summary>
         public static string ServerDir
         {
-            get { return Path.Combine(DeployDir, SERVER_SUBFOLDER); }
+            get
+            {
+                return ConnectorSandbox.IsActive
+                    ? ConnectorSandbox.GetServerDir(DeployDir)
+                    : Path.Combine(DeployDir, SERVER_SUBFOLDER);
+            }
         }
 
         /// <summary>
