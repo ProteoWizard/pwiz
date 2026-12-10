@@ -544,6 +544,10 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             }
 
             bool anyReintegrated = peptideDocNode.AnyReintegratedPeaks();
+            if (!anyReintegrated && IsNotDetected(peptideDocNode))
+            {
+                return null;
+            }
 
             var measuredResults = Settings.MeasuredResults;
             if (measuredResults == null)
@@ -587,6 +591,33 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             return result;
         }
 
+        /// <summary>
+        /// Returns true if the document was reintegrated with a peak scoring model and the molecule's
+        /// best peak failed the q value cutoff in every replicate. Such a molecule has no exemplary
+        /// peak from the document, so its peaks are not imputed.
+        /// </summary>
+        public static bool IsNotDetected(PeptideDocNode peptideDocNode)
+        {
+            bool anyQValue = false;
+            foreach (var transitionGroup in peptideDocNode.TransitionGroups)
+            {
+                if (transitionGroup.Results == null)
+                {
+                    continue;
+                }
+                foreach (var chromInfo in transitionGroup.Results.SelectMany(chromInfoList => chromInfoList))
+                {
+                    if (chromInfo.ReintegratedPeak != null)
+                    {
+                        return false;
+                    }
+                    anyQValue = anyQValue || chromInfo.QValue.HasValue;
+                }
+            }
+
+            return anyQValue;
+        }
+
         private Dictionary<MsDataFileUri, SourcedPeak> GetReintegratedPeaks(PeptideDocNode peptideDocNode)
         {
             var result = new Dictionary<MsDataFileUri, SourcedPeak>();
@@ -611,7 +642,9 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
                         continue;
                     }
 
-                    if (peakFeatureStatistics.BestPeakIndex < 0)
+                    // A peak which fails the q value cutoff cannot be exemplary, so a molecule which
+                    // passes the cutoff in no replicate is not imputed
+                    if (peakFeatureStatistics.QValue > MProphetResultsHandler.QValueCutoff)
                     {
                         continue;
                     }
@@ -676,7 +709,16 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
 
         public SourcedPeak GetExemplaryPeak(PeptideDocNode peptideDocNode)
         {
-            return GetImputedPeakBounds(CancellationToken.None, peptideDocNode, null, null)?.ExemplaryPeak;
+            return GetExemplaryPeak(peptideDocNode, null);
+        }
+
+        /// <summary>
+        /// Returns the exemplary peak for the molecule in the batch of the replicate, or null if
+        /// there is nothing to impute its peaks from.
+        /// </summary>
+        public SourcedPeak GetExemplaryPeak(PeptideDocNode peptideDocNode, ChromatogramSet chromatogramSet)
+        {
+            return GetImputedPeakBounds(CancellationToken.None, peptideDocNode, chromatogramSet, null)?.ExemplaryPeak;
         }
 
         private class LibraryInfoKey

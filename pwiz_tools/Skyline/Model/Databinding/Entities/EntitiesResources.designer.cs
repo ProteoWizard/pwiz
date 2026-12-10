@@ -115,6 +115,24 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to No replicate passed the q value cutoff, so there is no exemplary peak and the peaks were not imputed..
+        /// </summary>
+        public static string MoleculePeakImputation_ImputationWarning_Not_detected {
+            get {
+                return ResourceManager.GetString("MoleculePeakImputation_ImputationWarning_Not_detected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} replicates have no peak at the imputed boundaries. Their retention time alignment may be poor..
+        /// </summary>
+        public static string MoleculePeakImputation_ImputationWarning_Not_integrated {
+            get {
+                return ResourceManager.GetString("MoleculePeakImputation_ImputationWarning_Not_integrated", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Imputed.
         /// </summary>
         public static string PeakImputationResult_ImputationStatus_Imputed {
@@ -147,6 +165,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         public static string PeakImputationResult_ImputationStatus_User_set {
             get {
                 return ResourceManager.GetString("PeakImputationResult_ImputationStatus_User_set", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No peak could be integrated from {0} to {1}. These imputed boundaries may be outside the extracted chromatogram because the retention time alignment of this replicate is poor..
+        /// </summary>
+        public static string PeakImputationResult_ImputationWarning_No_peak_could_be_integrated {
+            get {
+                return ResourceManager.GetString("PeakImputationResult_ImputationWarning_No_peak_could_be_integrated", resourceCulture);
             }
         }
         

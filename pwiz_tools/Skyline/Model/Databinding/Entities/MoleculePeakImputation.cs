@@ -87,6 +87,34 @@ namespace pwiz.Skyline.Model.Databinding.Entities
             get { return GetReplicatePeaks().Count(peak => peak.PickedPeak != null && peak.AutomaticIsImputed); }
         }
 
+        /// <summary>
+        /// Explains why the molecule's peaks were not imputed, or why some replicates have no peak
+        /// where automatic imputation would put one. Null if there is nothing to explain.
+        /// </summary>
+        public string ImputationWarning
+        {
+            get
+            {
+                if (!SrmDocument.Settings.PeptideSettings.Imputation.HasImputation)
+                {
+                    return null;
+                }
+
+                if (PeakBoundaryImputer.IsNotDetected(Peptide.DocNode))
+                {
+                    return EntitiesResources.MoleculePeakImputation_ImputationWarning_Not_detected;
+                }
+
+                int notIntegratedCount = GetReplicatePeaks().Count(peak => peak.ImputedPeakNotIntegrated);
+                if (notIntegratedCount == 0)
+                {
+                    return null;
+                }
+
+                return string.Format(EntitiesResources.MoleculePeakImputation_ImputationWarning_Not_integrated, notIntegratedCount);
+            }
+        }
+
         public IList<ReplicatePeakImputation> GetReplicatePeaks()
         {
             return _replicatePeaks.Value;

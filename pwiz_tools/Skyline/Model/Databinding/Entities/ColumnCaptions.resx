@@ -564,6 +564,9 @@
   <data name="ImputationStatus" xml:space="preserve">
     <value>Imputation Status</value>
   </data>
+  <data name="ImputationWarning" xml:space="preserve">
+    <value>Imputation Warning</value>
+  </data>
   <data name="ImputedEndTime">
     <value>Imputed End Time</value>
   </data>

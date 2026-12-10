@@ -1431,6 +1431,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Why peaks were not imputed, or why there is no peak where automatic peak imputation would put one.
+        /// </summary>
+        public static string ImputationWarning {
+            get {
+                return ResourceManager.GetString("ImputationWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to End time of the peak from the best-scoring replicate mapped using retention time alignment to this replicate.
         /// </summary>
         public static string ImputedEndTime {

@@ -960,11 +960,29 @@ namespace pwiz.Skyline.Model.AuditLog {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Imputed boundaries for '{0}' from replicate '{1}'.
+        /// </summary>
+        public static string imputed_boundaries_from_replicate {
+            get {
+                return ResourceManager.GetString("imputed_boundaries_from_replicate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Imputed boundaries for {0} peptides.
         /// </summary>
         public static string imputed_boundaries_peptides {
             get {
                 return ResourceManager.GetString("imputed_boundaries_peptides", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Imputed boundaries for {0} peptides from replicate '{1}'.
+        /// </summary>
+        public static string imputed_boundaries_peptides_from_replicate {
+            get {
+                return ResourceManager.GetString("imputed_boundaries_peptides_from_replicate", resourceCulture);
             }
         }
         

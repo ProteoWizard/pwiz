@@ -171,6 +171,7 @@ namespace pwiz.Skyline.Controls.Databinding
                     new ColumnSpec(imputedPeak.Property(nameof(PrecursorResult.ImputedPeakBounds.EndTime))),
                     new ColumnSpec(currentPeak.Property(nameof(PrecursorResult.ImputedPeakBounds.StartTime))),
                     new ColumnSpec(currentPeak.Property(nameof(PrecursorResult.ImputedPeakBounds.EndTime))),
+                    new ColumnSpec(root.Property(nameof(PeakImputationResult.ImputationWarning))),
                 });
         }
     }

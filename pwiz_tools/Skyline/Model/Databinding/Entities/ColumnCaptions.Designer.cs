@@ -1402,6 +1402,15 @@ namespace pwiz.Skyline.Model.Databinding.Entities {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Imputation Warning.
+        /// </summary>
+        public static string ImputationWarning {
+            get {
+                return ResourceManager.GetString("ImputationWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Imputed End Time.
         /// </summary>
         public static string ImputedEndTime {

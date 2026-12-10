@@ -574,6 +574,9 @@ between the peak integration boundaries.</value>
   <data name="ImputationStatus" xml:space="preserve">
     <value>Whether the current peak is the picked peak, the imputed peak, a peak set by the user, or missing</value>
   </data>
+  <data name="ImputationWarning" xml:space="preserve">
+    <value>Why peaks were not imputed, or why there is no peak where automatic peak imputation would put one</value>
+  </data>
   <data name="ImputedEndTime">
     <value>End time of the peak from the best-scoring replicate mapped using retention time alignment to this replicate</value>
   </data>

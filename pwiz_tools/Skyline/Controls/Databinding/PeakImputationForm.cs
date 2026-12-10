@@ -79,6 +79,7 @@ namespace pwiz.Skyline.Controls.Databinding
                 new ColumnSpec(root.Property(nameof(MoleculePeakImputation.UserSetPeakCount))),
                 new ColumnSpec(root.Property(nameof(MoleculePeakImputation.MissingPeakCount))),
                 new ColumnSpec(root.Property(nameof(MoleculePeakImputation.UnacceptablePickedPeakCount))),
+                new ColumnSpec(root.Property(nameof(MoleculePeakImputation.ImputationWarning))),
             });
         }
     }

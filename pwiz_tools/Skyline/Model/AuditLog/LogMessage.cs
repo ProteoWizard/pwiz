@@ -211,6 +211,8 @@ namespace pwiz.Skyline.Model.AuditLog
         used_imputed_peaks_peptides,
         used_automatic_peaks,
         used_automatic_peaks_peptides,
+        imputed_boundaries_from_replicate,
+        imputed_boundaries_peptides_from_replicate,
     } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
 
     /// <summary>

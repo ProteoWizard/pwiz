@@ -114,6 +114,7 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
             PickedPeak = pickedPeak;
             ImputedPeak = imputedPeak;
             PickedPeakAcceptable = pickedPeakAcceptable;
+            SetByUser = setByUser;
             Status = GetStatus(currentPeak, setByUser, pickedPeak);
         }
 
@@ -149,6 +150,21 @@ namespace pwiz.Skyline.Model.RetentionTimes.PeakImputation
         public bool PickedPeakAcceptable { get; }
 
         public PeakImputationStatus Status { get; }
+
+        /// <summary>
+        /// True if the user chose the current peak, or chose to have no peak.
+        /// </summary>
+        public bool SetByUser { get; }
+
+        /// <summary>
+        /// True if automatic imputation calls for the imputed peak but the data file has no peak,
+        /// which happens when no peak can be integrated at the imputed boundaries, for example
+        /// because a poor retention time alignment puts them outside the extracted chromatogram.
+        /// </summary>
+        public bool ImputedPeakNotIntegrated
+        {
+            get { return CurrentPeak == null && !SetByUser && AutomaticIsImputed; }
+        }
 
         /// <summary>
         /// True if the exemplary peak came from this data file.

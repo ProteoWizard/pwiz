@@ -753,4 +753,10 @@ For reference, the audit log is located here: "{0}"</value>
   <data name="used_automatic_peaks_peptides" xml:space="preserve">
     <value>Used automatic peak imputation for {0} peptides</value>
   </data>
+  <data name="imputed_boundaries_from_replicate" xml:space="preserve">
+    <value>Imputed boundaries for '{0}' from replicate '{1}'</value>
+  </data>
+  <data name="imputed_boundaries_peptides_from_replicate" xml:space="preserve">
+    <value>Imputed boundaries for {0} peptides from replicate '{1}'</value>
+  </data>
 </root>

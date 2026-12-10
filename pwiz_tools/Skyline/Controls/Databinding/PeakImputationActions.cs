@@ -65,7 +65,9 @@ namespace pwiz.Skyline.Controls.Databinding
             }
 
             ModifyPeaks(skylineWindow, peptidePaths, (editor, peptidePath) =>
-                editor.ChoosePeaks(peptidePath, fileFilter, choice), description, singular, plural);
+                    editor.ChoosePeaks(peptidePath, fileFilter, choice), description,
+                (document, changedPeptides) => AuditLogEntry.CreateCountChangeEntry(singular, plural,
+                    document.DocumentType, changedPeptides));
         }
 
         /// <summary>
@@ -75,10 +77,16 @@ namespace pwiz.Skyline.Controls.Databinding
         public static void ImputeFromFile(SkylineWindow skylineWindow, IList<IdentityPath> peptidePaths,
             int replicateIndex, MsDataFileUri filePath)
         {
+            // The audit log names the replicate whose peak was used, so that a different exemplary peak
+            // chosen by the user can be traced
+            var replicateName = skylineWindow.DocumentUI.MeasuredResults.Chromatograms[replicateIndex].Name;
             ModifyPeaks(skylineWindow, peptidePaths,
                 (editor, peptidePath) => editor.ImputeFromFile(peptidePath, replicateIndex, filePath),
                 DatabindingResources.PeakImputationActions_ImputeFromFile_Impute_peak_boundaries,
-                MessageType.imputed_boundaries, MessageType.imputed_boundaries_peptides);
+                (document, changedPeptides) => AuditLogEntry.CreateCountChangeEntry(
+                    MessageType.imputed_boundaries_from_replicate, MessageType.imputed_boundaries_peptides_from_replicate,
+                    document.DocumentType, changedPeptides, peptide => MessageArgs.Create(peptide, replicateName),
+                    MessageArgs.Create(changedPeptides.Count, replicateName)));
         }
 
         /// <summary>
@@ -92,7 +100,7 @@ namespace pwiz.Skyline.Controls.Databinding
 
         private static void ModifyPeaks(SkylineWindow skylineWindow, IList<IdentityPath> peptidePaths,
             Func<PeakImputationEditor, IdentityPath, bool> changePeptide, string description,
-            MessageType singular, MessageType plural)
+            Func<SrmDocument, IList<string>, AuditLogEntry> createAuditLogEntry)
         {
             if (peptidePaths.Count == 0)
             {
@@ -131,8 +139,7 @@ namespace pwiz.Skyline.Controls.Databinding
                         return;
                     }
 
-                    var auditLogEntry = AuditLogEntry.CreateCountChangeEntry(singular, plural,
-                        originalDocument.DocumentType, changedPeptides);
+                    var auditLogEntry = createAuditLogEntry(originalDocument, changedPeptides);
                     skylineWindow.ModifyDocument(description, DocumentModifier.FromResult(originalDocument,
                         new ModifiedDocument(newDocument).ChangeAuditLogEntry(auditLogEntry)));
                 }

@@ -71,7 +71,9 @@ namespace pwiz.Skyline.Model
         {
             var chromFileInfoId = transitionGroupIntegrator.ChromFileInfoId;
             var peakFeatureStatistics = MProphetResultsHandler.GetPeakFeatureStatistics(peptideDocNode.Peptide, chromFileInfoId);
-            int bestIndex = transitionGroupIntegrator.ChromatogramGroupInfo.BestPeakIndex;
+            int defaultBestIndex = transitionGroupIntegrator.ChromatogramGroupInfo.BestPeakIndex;
+            int bestIndex = defaultBestIndex;
+            bool failedCutoff = false;
             userSet = UserSet.FALSE;
             if (peakFeatureStatistics != null)
             {
@@ -80,6 +82,7 @@ namespace pwiz.Skyline.Model
                 {
                     userSet = UserSet.REINTEGRATED;
                     bestIndex = -1;
+                    failedCutoff = true;
                 }
                 // Otherwise, if the reintegrate peak is different from the default
                 // best peak, then use it and mark the peak as chosen by reintegration
@@ -114,6 +117,14 @@ namespace pwiz.Skyline.Model
             var imputedPeak = PeakBoundaryImputer!.GetImputedPeak(peptideDocNode, transitionGroupIntegrator.ChromatogramSet, transitionGroupIntegrator.FilePath, candidatePeakBounds);
             if (imputedPeak == null)
             {
+                if (failedCutoff && imputationSettings.ImputeMissingPeaks &&
+                    PeakBoundaryImputer.GetExemplaryPeak(peptideDocNode, transitionGroupIntegrator.ChromatogramSet) == null)
+                {
+                    // The molecule passed the q value cutoff in no replicate, so there is no peak to impute from.
+                    // Keep the peak chosen when the results were imported.
+                    userSet = UserSet.FALSE;
+                    return transitionGroupIntegrator.GetPeak(transition, defaultBestIndex);
+                }
                 return candidatePeak;
             }
 

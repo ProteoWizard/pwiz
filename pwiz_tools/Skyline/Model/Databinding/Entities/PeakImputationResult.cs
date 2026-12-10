@@ -108,6 +108,25 @@ namespace pwiz.Skyline.Model.Databinding.Entities
             }
         }
 
+        /// <summary>
+        /// Explains why the replicate has no peak where automatic imputation would put one, or null.
+        /// </summary>
+        public string ImputationWarning
+        {
+            get
+            {
+                if (!_replicatePeak.ImputedPeakNotIntegrated)
+                {
+                    return null;
+                }
+
+                var peakBounds = _replicatePeak.ImputedPeak.PeakBounds;
+                return string.Format(EntitiesResources.PeakImputationResult_ImputationWarning_No_peak_could_be_integrated,
+                    peakBounds.StartTime.ToString(Formats.RETENTION_TIME),
+                    peakBounds.EndTime.ToString(Formats.RETENTION_TIME));
+            }
+        }
+
         [ChildDisplayName("Current{0}")]
         [Format(Formats.RETENTION_TIME)]
         public PrecursorResult.ImputedPeakBounds CurrentPeak
