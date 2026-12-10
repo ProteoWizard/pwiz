@@ -18,7 +18,6 @@
  * limitations under the License.
  */
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
@@ -26,7 +25,6 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Windows.Forms;
-using SkylineMcpServer;
 using SkylineTool;
 using Timer = System.Windows.Forms.Timer;
 using Version = SkylineTool.Version;
@@ -59,7 +57,6 @@ namespace SkylineAiConnector
 
         private int _skylineProcessId;
         private string _jsonPipeName;
-        private HashSet<string> _jsonToolServiceMethods = new HashSet<string>();
         private RemoteClient _remoteClient;
         private bool _mcpConnected; // Skyline supports AI connections and has started one
         private bool _claudePartlyRegistered; // The Claude checkbox shows its third state
@@ -113,10 +110,8 @@ namespace SkylineAiConnector
             try
             {
                 processId = GetProcessId();
-                _jsonToolServiceMethods = ReadJsonToolServiceMethods(processId);
                 // Null when the JSON version does not parse, which still means a Skyline new enough to have the JSON pipe
-                version = CallSkyline(nameof(IJsonToolService.GetVersion),
-                    client => ParseSkylineVersion(client.GetVersion()), GetLegacyVersion);
+                version = CallSkyline(client => ParseSkylineVersion(client.GetVersion()), GetLegacyVersion);
             }
             catch
             {
@@ -278,8 +273,7 @@ namespace SkylineAiConnector
             try
             {
                 // The JSON service gives the path with forward slashes
-                string path = CallSkyline(nameof(IJsonToolService.GetDocumentPath),
-                    client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
+                string path = CallSkyline(client => client.GetDocumentPath()?.Replace('/', Path.DirectorySeparatorChar),
                     () => (string)_remoteClient.RemoteCallName("GetDocumentPath", []));
                 labelDocument.Text = string.Format(_documentFormat, path ?? "(unsaved)");
                 labelDocument.Visible = true;
@@ -328,7 +322,7 @@ namespace SkylineAiConnector
                 else
                     ChatAppRegistry.RemoveFromClaude();
                 _claudeLastAttemptFailed = false;
-                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
                 else if (register)
                     labelSetupStatus.Text = "Claude: Registered. Start Claude to use it. A Claude Code session that is open in a terminal needs to be restarted.";
@@ -340,7 +334,7 @@ namespace SkylineAiConnector
                 // Part of it may have been done, so show what is there now
                 _claudeLastAttemptFailed = true;
                 labelSetupStatus.Text = "Claude: " + ex.Message;
-                if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text += " Click Claude again to remove Skyline from Claude.";
             }
         }
@@ -349,15 +343,20 @@ namespace SkylineAiConnector
         /// Sets the Claude checkbox from what is registered, without firing its handler: checked
         /// for every Claude app present, unchecked for none, the third state for some of them.
         /// </summary>
-        private CheckState ShowClaudeRegistration()
+        private ChatAppRegistry.Registration ShowClaudeRegistration()
         {
             bool suppressed = _suppressCheckEvents;
             _suppressCheckEvents = true;
             try
             {
                 var registration = ChatAppRegistry.GetClaudeRegistration();
-                _claudePartlyRegistered = registration == CheckState.Indeterminate;
-                checkClaude.CheckState = registration;
+                _claudePartlyRegistered = registration == ChatAppRegistry.Registration.Partial;
+                checkClaude.CheckState = registration switch
+                {
+                    ChatAppRegistry.Registration.Full => CheckState.Checked,
+                    ChatAppRegistry.Registration.Partial => CheckState.Indeterminate,
+                    _ => CheckState.Unchecked
+                };
                 return registration;
             }
             finally
@@ -517,7 +516,7 @@ namespace SkylineAiConnector
                 checkClaude.Enabled = claudeInstalled;
                 if (!claudeInstalled)
                     checkClaude.Text = "Claude (not installed)";
-                else if (ShowClaudeRegistration() == CheckState.Indeterminate)
+                else if (ShowClaudeRegistration() == ChatAppRegistry.Registration.Partial)
                     labelSetupStatus.Text = CLAUDE_PARTLY_REGISTERED;
 
                 // Gemini / Antigravity
@@ -642,41 +641,30 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// The <see cref="IJsonToolService"/> methods in the running Skyline's own SkylineTool.dll, or none
-        /// when it cannot be read, in which case every call goes to the legacy pipe.
+        /// Calls Skyline's <see cref="IJsonToolService"/>, or its legacy <see cref="IToolService"/> when it has
+        /// no JSON pipe, the pipe is busy, or it answers that it does not have the method. Skyline says which
+        /// methods it has, rather than the connector working it out from Skyline's files, because only the
+        /// answer is the same wherever and however Skyline runs. The legacy calls go once no supported Skyline
+        /// needs them (after Skyline 27.1).
         /// </summary>
-        private static HashSet<string> ReadJsonToolServiceMethods(int processId)
+        private T CallSkyline<T>(Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy)
         {
-            string dllPath = SkylineToolMetadata.GetSkylineToolPath(processId);
-            if (dllPath == null)
-                return new HashSet<string>();
+            using var client = ConnectJson();
+            if (client == null)
+                return callLegacy();
             try
             {
-                return SkylineToolMetadata.ReadJsonToolServiceMethods(dllPath);
+                return callJson(client);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is BadImageFormatException)
+            catch (JsonRpcException ex) when (ex.Code == JsonToolConstants.ERROR_METHOD_NOT_FOUND)
             {
-                return new HashSet<string>();
-            }
-        }
-
-        /// <summary>
-        /// Calls <paramref name="method"/> on Skyline's <see cref="IJsonToolService"/> when the Skyline has it,
-        /// and otherwise, or while the JSON pipe is busy, on its legacy <see cref="IToolService"/>. The legacy
-        /// calls go once no supported Skyline needs them (after Skyline 27.1).
-        /// </summary>
-        private T CallSkyline<T>(string method, Func<SkylineJsonToolClient, T> callJson, Func<T> callLegacy)
-        {
-            if (!_jsonToolServiceMethods.Contains(method))
                 return callLegacy();
-            using var client = ConnectJson();
-            return client == null ? callLegacy() : callJson(client);
+            }
         }
 
         private string StartMcpConnection(string alwaysAtStartup)
         {
-            return CallSkyline(nameof(IJsonToolService.StartMcpConnection),
-                client => client.StartMcpConnection(alwaysAtStartup),
+            return CallSkyline(client => client.StartMcpConnection(alwaysAtStartup),
                 () => (string)_remoteClient.RemoteCallName("StartMcpConnection", [alwaysAtStartup]));
         }
 
