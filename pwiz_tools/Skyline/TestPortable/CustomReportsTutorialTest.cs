@@ -243,7 +243,11 @@ namespace pwiz.SkylineTestPortable
             var header = Header(preview);
             Assert.IsTrue(header.Length > columnCount, @"{0} columns pivoted on isotope label, {1} before", header.Length, columnCount);
             Assert.AreEqual(rowCount / 2, Rows(preview).Length);
-            CollectionAssert.Contains(header, TextUtil.SpaceSeparate(IsotopeLabelType.light.Name, ColumnCaptions.Height));
+            int lightHeightColumn = Array.IndexOf(header, TextUtil.SpaceSeparate(IsotopeLabelType.light.Name, ColumnCaptions.Height));
+            Assert.AreNotEqual(-1, lightHeightColumn, TabSeparate(header));
+            // Scrolled right to where the light columns end and the heavy ones start
+            if (IsTakingScreenshots)
+                Completed(preview.SetCurrentCellAddress(null, Math.Min(lightHeightColumn + 4, header.Length - 1), 0));
             TakeScreenshot(preview, 13, PREVIEW_WIDTH, PREVIEW_HEIGHT);
             Completed(preview.DismissWithCancelButton());
 

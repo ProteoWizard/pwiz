@@ -95,6 +95,14 @@ internal sealed class CheckedListBox : ListBox
             item.IsChecked = checkedTexts.Contains(item.Text);
     }
 
+    /// <summary>Scrolls the list no further than it takes to show the item with this text.</summary>
+    public void ScrollToText(string text)
+    {
+        int index = _items.ToList().FindIndex(item => item.Text == text);
+        if (index >= 0)
+            ScrollIntoView(index);
+    }
+
     private void ItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         ItemCheckChanged?.Invoke(this, EventArgs.Empty);

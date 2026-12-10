@@ -42,7 +42,7 @@ internal sealed class ManageViewsForm : Window
     private readonly SkylineViewContext _viewContext;
     private readonly FileDialogs _fileDialogs;
     private readonly ComboBox _group = new() { MinWidth = 160 };
-    private readonly ListBox _views = new() { SelectionMode = SelectionMode.Multiple, Height = 300, MinWidth = 260 };
+    private readonly ListBox _views = new() { SelectionMode = SelectionMode.Multiple, Height = 400, MinWidth = 260 };
     private readonly Button _add = new() { Content = "Add..." };
     private readonly Button _edit = new() { Content = "Edit..." };
     private readonly Button _copy = new() { Content = "Copy..." };

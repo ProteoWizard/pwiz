@@ -61,7 +61,10 @@ namespace pwiz.SkylineTestPortable
         private const string COMPARISON_NAME = "Healthy v. Diseased";
         private const string IDENTITY_ANNOTATION = "Identity annotation (for technical replicates)";
         private const string KEPT_PEPTIDE = "VVLSGSDATLAYSAFK";
-        // Precursor results in the finished document with a truncated peak, and the peptides they belong to
+        // Precursor results with a truncated peak when the tutorial first lists them, with all the runs imported and
+        // with the fewer runs of a quicker test, and in the finished document, and the peptides the finished document
+        // marks as missing data
+        private const int FIRST_TRUNCATED_ROW_COUNT = 129, QUICK_TRUNCATED_ROW_COUNT = 86;
         private const int TRUNCATED_ROW_COUNT = 163;
         private const int MISSING_DATA_PEPTIDE_COUNT = 33;
         // The subjects whose runs the WinForms test imports when it takes no screenshots
@@ -125,7 +128,6 @@ namespace pwiz.SkylineTestPortable
             ShowPoorRunToRunCorrelation();
             ReviewAnnotations();
             PasteReplicateAnnotations();
-            AddTruncatedPrecursorsReport();
             MarkMissingData();
             ShowMissingDataTargets();
             AddMissingPeaksReport();
@@ -266,6 +268,7 @@ namespace pwiz.SkylineTestPortable
             ChangePeak("D_108_REP2", 30.11, 30.5);
 
             FindTruncatedPeaks();
+            AddTruncatedPrecursorsReport();
 
             // The Find form remembers Truncated peaks, which would find a precursor before the peptide
             var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
@@ -609,29 +612,52 @@ namespace pwiz.SkylineTestPortable
             // The finished document uses every annotation, so each is checked
             Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue(ANNOTATION_LIST));
 
-            // The tutorial's steps that define the annotations, shown with the finished document's definitions, which
-            // the form leaves as they are on Cancel
+            // The tutorial's steps that define the annotations: all but the first are removed from the list and defined
+            // again as the finished document defines them, so the form, which leaves the document as it is on Cancel,
+            // shows each step with the annotations the tutorial's reader has by then
+            var annotationDefs = App.Document.Settings.DataSettings.AnnotationDefs;
             TakeAnnotationScreenshot(documentSettings, SUBJECT_ID, 65);
+            var editList = Opened(documentSettings.ClickButton("Edit List..."), "EditListDlg");
             foreach (var name in new[] { BIO_REPLICATE, CONDITION, MISSING_DATA })
-                Completed(documentSettings.CheckItem(ANNOTATION_LIST, name, false));
+            {
+                Completed(editList.SetValue("ListBox", name));
+                Completed(editList.ClickButton("Remove"));
+            }
+            Completed(editList.DismissWithAcceptButton());
+            Assert.AreEqual(SUBJECT_ID, TabSeparate(documentSettings.GetOptions(ANNOTATION_LIST)));
+            Completed(documentSettings.CheckItem(ANNOTATION_LIST, SUBJECT_ID, true));
             TakeScreenshot(documentSettings, 66);
-            TakeAnnotationScreenshot(documentSettings, BIO_REPLICATE, 68);
-            TakeAnnotationScreenshot(documentSettings, CONDITION, 69);
+            DefineAnnotation(documentSettings, annotationDefs.Single(def => def.Name == BIO_REPLICATE), 68);
+            DefineAnnotation(documentSettings, annotationDefs.Single(def => def.Name == CONDITION), 69);
             foreach (var name in new[] { BIO_REPLICATE, CONDITION })
                 Completed(documentSettings.CheckItem(ANNOTATION_LIST, name, true));
             TakeScreenshot(documentSettings, 70);
-            TakeAnnotationScreenshot(documentSettings, MISSING_DATA, 74);
+            DefineAnnotation(documentSettings, annotationDefs.Single(def => def.Name == MISSING_DATA), 74);
             Completed(documentSettings.CheckItem(ANNOTATION_LIST, MISSING_DATA, true));
+            Assert.AreEqual(TabSeparate(annotationNames), TabSeparate(documentSettings.GetOptions(ANNOTATION_LIST)));
             Assert.AreEqual(TextUtil.LineSeparate(annotationNames), documentSettings.GetValue(ANNOTATION_LIST));
             TakeScreenshot(documentSettings, 75);
             Completed(documentSettings.DismissWithCancelButton());
 
-            var annotationDefs = App.Document.Settings.DataSettings.AnnotationDefs;
             var condition = annotationDefs.Single(def => def.Name == CONDITION);
             CollectionAssert.AreEqual(new[] { HEALTHY, DISEASED }, condition.Items.ToArray());
             var missingData = annotationDefs.Single(def => def.Name == MISSING_DATA);
             Assert.AreEqual(AnnotationDef.AnnotationType.true_false, missingData.Type);
             CollectionAssert.AreEqual(new[] { AnnotationDef.AnnotationTarget.peptide }, missingData.AnnotationTargets.ToArray());
+        }
+
+        // Defines an annotation as the document defines it, with the Add button of Document Settings
+        private void DefineAnnotation(IUiWindow documentSettings, AnnotationDef annotationDef, int number)
+        {
+            var defineAnnotation = Opened(documentSettings.ClickButton("Add..."), "DefineAnnotationDlg");
+            Completed(defineAnnotation.SetValue("Name", annotationDef.Name));
+            Completed(defineAnnotation.SetValue("Type", ListPropertyType.GetAnnotationTypeName(annotationDef.Type)));
+            if (annotationDef.Type == AnnotationDef.AnnotationType.value_list)
+                Completed(defineAnnotation.SetValue("Values", TextUtil.LineSeparate(annotationDef.Items)));
+            foreach (var target in annotationDef.AnnotationTargets)
+                Completed(defineAnnotation.CheckItem("Applies to", AnnotationDef.AnnotationTargetPluralName(target), true));
+            TakeScreenshot(defineAnnotation, number);
+            Completed(defineAnnotation.DismissWithAcceptButton());
         }
 
         // An annotation's definition in Define Annotation, opened from Edit List as the tutorial's Edit button does
@@ -652,11 +678,19 @@ namespace pwiz.SkylineTestPortable
             int subjectIdColumn = ColumnIndex(DocumentGrid, SUBJECT_ID);
             Assert.AreEqual(BIO_REPLICATE, Header(DocumentGrid)[subjectIdColumn + 1]);
             Assert.AreEqual(CONDITION, Header(DocumentGrid)[subjectIdColumn + 2]);
+            // The finished document already has the annotations the tutorial pastes, so they are cleared first
+            App.ModifyDocument(@"Clear replicate annotations", doc =>
+            {
+                var measuredResults = doc.Settings.MeasuredResults;
+                return doc.ChangeMeasuredResults(measuredResults.ChangeChromatograms(measuredResults.Chromatograms
+                    .Select(chromatogramSet => chromatogramSet.ChangeAnnotations(Annotations.EMPTY)).ToList()));
+            }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.cleared_document_grid, docPair.OldDocumentType,
+                3 * docPair.OldDoc.Settings.MeasuredResults.Chromatograms.Count));
+            Assert.IsTrue(Rows(DocumentGrid).All(row => row.Skip(subjectIdColumn).Take(3).All(string.IsNullOrEmpty)));
             TakeScreenshot(DocumentGrid, 71);
             string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"Heart Failure\raw\Annotations.xlsx"), "Sheet1", 3, true);
             var lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries);
             Assert.AreEqual(42, lines.Length);
-            // The finished document already has these values, so the paste must leave each replicate as it was
             Completed(DocumentGrid.SetCurrentCellAddress(null, subjectIdColumn, 0));
             TakeScreenshot(DocumentGrid, 72);
             Completed(DocumentGrid.SetGridText(null, text));
@@ -701,36 +735,54 @@ namespace pwiz.SkylineTestPortable
             TakeScreenshot(viewEditor, 18);
             Completed(viewEditor.DismissWithAcceptButton());
             Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + TRUNCATED_PRECURSORS), DocumentGrid.FormId);
-            Assert.AreEqual(TRUNCATED_ROW_COUNT, Rows(DocumentGrid).Length);
+            int expectedRowCount = IsAutoScreenshotMode ? FIRST_TRUNCATED_ROW_COUNT : QUICK_TRUNCATED_ROW_COUNT;
+            Assert.AreEqual(expectedRowCount, Rows(DocumentGrid).Length);
             Completed(DocumentGrid.ClickMenuItem(ColumnCaptions.CountTruncated, "Sort Descending"));
             TakeScreenshot(DocumentGrid, 19);
+            AssertSortedByCountTruncated(expectedRowCount);
+            Completed(DocumentGrid.DismissWithCancelButton());
+        }
+
+        // Every row of the Document Grid has a truncated peak, the rows with the most first
+        private void AssertSortedByCountTruncated(int expectedRowCount)
+        {
             int countTruncatedColumn = ColumnIndex(DocumentGrid, ColumnCaptions.CountTruncated);
             var counts = Rows(DocumentGrid).Select(row => int.Parse(row[countTruncatedColumn], CultureInfo.CurrentCulture)).ToList();
-            Assert.AreEqual(TRUNCATED_ROW_COUNT, counts.Count);
+            Assert.AreEqual(expectedRowCount, counts.Count);
             Assert.IsTrue(counts.All(count => count > 0));
             CollectionAssert.AreEqual(counts.OrderByDescending(count => count).ToList(), counts);
         }
 
         private void MarkMissingData()
         {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", TRUNCATED_PRECURSORS));
+            Assert.IsTrue(DocumentGrid.FormId.EndsWith(": " + TRUNCATED_PRECURSORS), DocumentGrid.FormId);
             var viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Edit Report..."), "ViewEditor");
             Completed(viewEditor.CheckItem("TreeView", TreePath(ColumnCaptions.Proteins, ColumnCaptions.Peptides, MISSING_DATA), true));
             TakeScreenshot(viewEditor, 76);
             Completed(viewEditor.DismissWithAcceptButton());
+            Completed(DocumentGrid.ClickMenuItem(ColumnCaptions.CountTruncated, "Sort Descending"));
+            AssertSortedByCountTruncated(TRUNCATED_ROW_COUNT);
             int missingDataColumn = ColumnIndex(DocumentGrid, MISSING_DATA);
             int rowCount = Rows(DocumentGrid).Length;
-            Assert.AreEqual(TRUNCATED_ROW_COUNT, rowCount);
-            TakeScreenshot(DocumentGrid, 77);
-            // The finished document marks every peptide with a truncated peak as missing data
+            // The finished document marks every peptide with a truncated peak as missing data, which the tutorial's
+            // reader has yet to do, so the marks are cleared first. The peptides marked for a missing peak keep theirs.
             Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
             Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
-            Completed(DocumentGrid.SetGridText(null, @"FALSE"));
-            Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT - 1, MissingDataPeptideCount());
+            Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(Enumerable.Repeat(@"FALSE", rowCount))));
+            int unmarkedCount = MissingDataPeptideCount();
+            Assert.IsTrue(unmarkedCount < MISSING_DATA_PEPTIDE_COUNT - 1, @"{0} peptides still marked", unmarkedCount);
+            TakeScreenshot(DocumentGrid, 77);
+            // The first row's check marks every row of its peptide
+            Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
+            Completed(DocumentGrid.SetGridText(null, @"TRUE"));
+            Assert.AreEqual(unmarkedCount + 1, MissingDataPeptideCount());
+            TakeScreenshot(DocumentGrid, 78);
             Completed(DocumentGrid.SetCurrentCellAddress(null, missingDataColumn, 0));
             Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(Enumerable.Repeat(@"TRUE", rowCount))));
             Assert.AreEqual(MISSING_DATA_PEPTIDE_COUNT, MissingDataPeptideCount());
             Assert.AreEqual(1, Rows(DocumentGrid).Select(row => row[missingDataColumn]).Distinct().Count());
-            TakeScreenshot(DocumentGrid, 78);
             Completed(DocumentGrid.DismissWithCancelButton());
         }
 
@@ -880,9 +932,9 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(48, Rows(grid).Length);
             TakeScreenshot(grid, 93);
             Completed(grid.ClickButton("Bar Graph"));
+            TakeScreenshot(FindWindow("FoldChangeBarGraph"), 94);
             Completed(grid.ClickMenuItem(ColumnCaptions.FoldChangeResult, "Sort Ascending"));
             Assert.AreEqual(48, Rows(grid).Length);
-            TakeScreenshot(FindWindow("FoldChangeBarGraph"), 94);
             FilterAdjustedPValue(grid, FilterOperations.OP_IS_LESS_THAN);
             Assert.AreEqual(11, Rows(grid).Length);
             TakeScreenshot(FindWindow("FoldChangeBarGraph"), 95);
@@ -917,7 +969,9 @@ namespace pwiz.SkylineTestPortable
             int keep = rows.ToList().FindIndex(row => row[peptideColumn] == KEPT_PEPTIDE);
             Assert.AreNotEqual(-1, keep);
             int peptidesBefore = App.Document.MoleculeCount;
-            Completed(grid.SelectGridRows(null, Enumerable.Range(0, rows.Length).Where(i => i != keep).ToArray()));
+            // The row clicked first is a few before the one left out, so the grid scrolls to show both
+            int first = keep > 0 ? Math.Max(keep - 4, 0) : 1;
+            Completed(grid.SelectGridRows(null, Enumerable.Range(0, rows.Length).Where(i => i != keep).OrderBy(i => i != first).ToArray()));
             TakeScreenshot(grid, 97);
             // Each user interface has its own kind of alert, so any window the click opens is the confirmation
             var confirm = Opened(grid.ClickButton("Delete"), string.Empty);

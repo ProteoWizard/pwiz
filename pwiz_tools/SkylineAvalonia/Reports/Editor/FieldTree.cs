@@ -42,7 +42,7 @@ namespace pwiz.SkylineAvalonia.Reports.Editor;
 /// are shown. A node is shaded when a column beneath it is checked. Its value, as the AI Connector reads
 /// and sets it, is the selected node's path of captions from the top, as "Proteins > Peptides".
 /// </summary>
-internal sealed class FieldTree : UserControl, ITextValueControl
+internal sealed class FieldTree : UserControl, ITextValueControl, IScrollToCurrent
 {
     private const string PATH_SEPARATOR = " > ";
 
@@ -53,6 +53,8 @@ internal sealed class FieldTree : UserControl, ITextValueControl
     private HashSet<PropertyPath> _checkedColumns = new();
     private bool _showHiddenFields;
     private bool _alphabetical;
+    // The node last selected or checked, which the tree scrolls to
+    private FieldNode? _currentNode;
 
     public FieldTree(bool showCheckBoxes)
     {
@@ -64,7 +66,11 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         {
             Setters = { new Setter(TreeViewItem.IsExpandedProperty, new ReflectionBinding(nameof(FieldNode.IsExpanded)) { Mode = BindingMode.TwoWay }) },
         });
-        _tree.SelectionChanged += (_, _) => SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
+        _tree.SelectionChanged += (_, _) =>
+        {
+            _currentNode = SelectedNode ?? _currentNode;
+            SelectedNodeChanged?.Invoke(this, EventArgs.Empty);
+        };
         _tree.DoubleTapped += (_, e) =>
         {
             if ((e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(true)?.DataContext is FieldNode node)
@@ -175,13 +181,31 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         for (var parent = node.Parent; parent != null; parent = parent.Parent)
             parent.IsExpanded = true;
         _tree.SelectedItem = node;
+        _currentNode = node;
         // The nodes' containers are made by the next layout, which may lose a selection made before it
         Dispatcher.UIThread.Post(() =>
         {
             if (!ReferenceEquals(_tree.SelectedItem, node))
                 _tree.SelectedItem = node;
-            _tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(item => item.DataContext == node)?.BringIntoView();
+            ScrollToCurrent();
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>
+    /// Scrolls the tree to show the node last selected or checked, if the tree still shows it, and the row above
+    /// and below it, so that a scroll bar along the edge does not cover it.
+    /// </summary>
+    public void ScrollToCurrent()
+    {
+        if (_currentNode is not { } node)
+            return;
+        var item = _tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(i => i.DataContext == node);
+        // The item's bounds take in the nodes beneath it; its header is its own row
+        var header = item?.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == @"PART_Header");
+        if (header != null)
+            header.BringIntoView(new Rect(0, -header.Bounds.Height, header.Bounds.Width, 3 * header.Bounds.Height));
+        else
+            item?.BringIntoView();
     }
 
     string ITextValueControl.ControlType => @"TreeView";
@@ -214,6 +238,9 @@ internal sealed class FieldTree : UserControl, ITextValueControl
         var node = FindNodeAtPath(path);
         for (var parent = node.Parent; parent != null; parent = parent.Parent)
             parent.IsExpanded = true;
+        // A user scrolls to a node to click its box; the nodes' containers are made by the next layout
+        _currentNode = node;
+        Dispatcher.UIThread.Post(ScrollToCurrent, DispatcherPriority.Background);
         if (node.IsChecked == isChecked)
             return;
         NodeChecked?.Invoke(node, isChecked);
@@ -293,6 +320,7 @@ internal sealed class FieldTree : UserControl, ITextValueControl
                 expanded.Add(node.TreeColumn.PropertyPath);
         });
         var selected = SelectedNode?.TreeColumn.PropertyPath;
+        _currentNode = null;
         _roots.Clear();
         if (_rootColumn != null)
         {

@@ -102,6 +102,9 @@ internal sealed class UiWindows
             if (layoutSize != null)
             {
                 LayOut(form, new Rect(bounds.Position, size));
+                // At another size, what the user last acted on in a tree or grid may be out of sight
+                foreach (var scrolled in form.GetSelfAndVisualDescendants().OfType<IScrollToCurrent>())
+                    scrolled.ScrollToCurrent();
                 // A graph sizes its legend from the layout of its last rendering, which was at the size it shows
                 // at, so it is rendered once at the new size before the rendering kept
                 bitmap.Render(form);

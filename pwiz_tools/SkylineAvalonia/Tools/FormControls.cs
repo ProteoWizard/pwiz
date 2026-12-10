@@ -179,6 +179,8 @@ internal sealed class FormControls
                 else
                     checkedTexts.Remove(text);
                 checkedListBox.SetCheckedTexts(checkedTexts);
+                // A user scrolls to an item to click its box
+                checkedListBox.ScrollToText(text);
                 break;
             case FieldTree fieldTree:
                 fieldTree.CheckNode(item, isChecked);

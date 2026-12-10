@@ -75,7 +75,7 @@ namespace pwiz.SkylineTestPortable
 
         // The sizes of the WinForms screenshots
         private const int AUDIT_LOG_WIDTH = 784, AUDIT_LOG_HEIGHT = 432, GRID_WIDTH = 566, GRID_HEIGHT = 397;
-        private const int STATUS_WIDTH = 256, STATUS_HEIGHT = 23, TARGETS_WIDTH = 180, TARGETS_HEIGHT = 378;
+        private const int STATUS_WIDTH = 300, STATUS_HEIGHT = 23, TARGETS_WIDTH = 180, TARGETS_HEIGHT = 378;
         private const int LIST_GRID_WIDTH = 584, LIST_GRID_HEIGHT = 432;
         private const int VIEW_EDITOR_WIDTH = 624, VIEW_EDITOR_HEIGHT = 449, AREA_WIDTH = 584, AREA_HEIGHT = 432;
         private const int PEPTIDE_AREAS_WIDTH = 666, PIVOTED_WIDTH = 1058, NORMALIZED_FIELDS_WIDTH = 1484;
@@ -337,9 +337,9 @@ namespace pwiz.SkylineTestPortable
                 TakeScreenshot(viewEditor, 33, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             Completed(viewEditor.SetValue("ListBox", ColumnCaptions.StandardType));
             Completed(viewEditor.ClickButton("Up"));
-            TakeScreenshot(viewEditor, 34, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             Completed(viewEditor.SetValue("ListBox", ColumnCaptions.TotalArea));
             Completed(viewEditor.CheckItem("TreeView", ColumnCaptions.Replicates, true));
+            TakeScreenshot(viewEditor, 34, VIEW_EDITOR_WIDTH, VIEW_EDITOR_HEIGHT);
             Completed(viewEditor.SetValue("Report Name", PEPTIDE_AREAS));
             Completed(viewEditor.DismissWithAcceptButton());
             Assert.AreEqual(TabSeparate(ColumnCaptions.Peptide, ColumnCaptions.Protein, ColumnCaptions.PeptideModifiedSequence,
@@ -404,7 +404,12 @@ namespace pwiz.SkylineTestPortable
             Completed(DocumentGrid.SetCurrentCellAddress(REPLICATE_PIVOT_GRID, 2, 0));
             Assert.AreEqual("D_102_REP2", App.Document.Settings.MeasuredResults.Chromatograms[App.SelectedResultsIndex].Name);
             if (IsTakingScreenshots)
+            {
+                // The chromatograms in a tab of the main window, then the grid the tutorial works in again
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
                 TakeScreenshot(MainWindow, 43, MAIN_WIDTH, MAIN_HEIGHT);
+                Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            }
         }
 
         private void AddNormalizedAreaFields()
@@ -419,7 +424,13 @@ namespace pwiz.SkylineTestPortable
             var header = Header(DocumentGrid);
             foreach (var child in children)
                 CollectionAssert.Contains(header, TextUtil.SpaceSeparate("D_102_REP2", child));
-                TakeScreenshot(DocumentGrid, 44, NORMALIZED_FIELDS_WIDTH, GRID_HEIGHT);
+            if (IsTakingScreenshots)
+            {
+                // Scrolled right to the cell with the asterisk, in the row of the peptide looked at
+                int asteriskColumn = Array.IndexOf(header, TextUtil.SpaceSeparate("D_102_REP2", ColumnCaptions.NormalizedArea));
+                Completed(DocumentGrid.SetCurrentCellAddress(null, asteriskColumn, 9));
+            }
+            TakeScreenshot(DocumentGrid, 44, NORMALIZED_FIELDS_WIDTH, GRID_HEIGHT);
 
             viewEditor = Opened(DocumentGrid.ClickMenuItem("Reports", "Edit Report..."), "ViewEditor");
             Completed(viewEditor.ClickButton("Pivot Replicate Name"));

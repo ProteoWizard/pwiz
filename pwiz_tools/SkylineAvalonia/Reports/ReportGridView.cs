@@ -27,6 +27,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Attributes;
@@ -62,7 +63,7 @@ internal sealed record ReportChoice(string Name, ViewInfo ViewInfo, ViewLayout? 
 /// When the replicates are pivoted into columns, the columns that are the same in every row, as the
 /// replicate's own, are shown in a grid of their own above the rows, as Skyline shows them.
 /// </summary>
-internal class ReportGridView : UserControl
+internal class ReportGridView : UserControl, IScrollToCurrent
 {
     /// <summary>The name the AI Connector knows the grid of rows by, its name in Skyline.</summary>
     public const string MAIN_GRID_NAME = "boundDataGridView";
@@ -737,10 +738,25 @@ internal class ReportGridView : UserControl
         if (row == _shown.Count)
             return;
         _table.SelectedIndex = row;
-        _table.ScrollIntoView(row);
+        ScrollToCurrent();
         ClickCell(_shown[row], _shownColumns[column]);
         // A click on a cell that offers a list of values shows the list
         _shown[row].DropDowns[_shownColumns[column]]?.Invoke();
+    }
+
+    /// <summary>Scrolls the grid of rows no further than it takes to show the current cell.</summary>
+    public void ScrollToCurrent()
+    {
+        var (column, row) = CurrentCell;
+        if (row >= _shown.Count || column >= _table.Columns.Count)
+            return;
+        _table.ScrollIntoView(row);
+        if (_table.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is not { } scrollViewer)
+            return;
+        double left = _table.Columns.Take(column).Sum(tableColumn => tableColumn.Width.Value);
+        double right = left + _table.Columns[column].Width.Value;
+        double x = Math.Max(scrollViewer.Offset.X, right - scrollViewer.Viewport.Width);
+        scrollViewer.Offset = new Vector(Math.Min(x, left), scrollViewer.Offset.Y);
     }
 
     /// <summary>
@@ -1115,6 +1131,8 @@ internal class ReportGridView : UserControl
         RebuildColumns();
         _shown.Clear();
         _shown.AddRange(_allRows);
+        // Clearing the rows ended the selection while there were none to count
+        ShowRecordPosition();
     }
 
     /// <summary>
