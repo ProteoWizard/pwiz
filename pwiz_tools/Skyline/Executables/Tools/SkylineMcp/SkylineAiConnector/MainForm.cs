@@ -620,14 +620,24 @@ namespace SkylineAiConnector
         /// </summary>
         private int GetProcessId()
         {
+            using var client = ConnectJson();
+            if (client == null)
+                return (int)_remoteClient.RemoteCallName("GetProcessId", []);
+            return int.Parse(client.GetProcessId(), CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// A connection to Skyline's JSON pipe, or null when it has none or the pipe is busy.
+        /// </summary>
+        private SkylineJsonToolClient ConnectJson()
+        {
             try
             {
-                using var client = SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
-                return int.Parse(client.GetProcessId(), CultureInfo.InvariantCulture);
+                return SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
             }
             catch (Exception ex) when (ex is TimeoutException || ex is IOException)
             {
-                return (int)_remoteClient.RemoteCallName("GetProcessId", []);
+                return null;
             }
         }
 
@@ -659,19 +669,8 @@ namespace SkylineAiConnector
         {
             if (!_jsonToolServiceMethods.Contains(method))
                 return callLegacy();
-            SkylineJsonToolClient client;
-            try
-            {
-                client = SkylineJsonToolClient.Connect(_jsonPipeName, CONNECT_TIMEOUT_MILLIS);
-            }
-            catch (TimeoutException)
-            {
-                return callLegacy();
-            }
-            using (client)
-            {
-                return callJson(client);
-            }
+            using var client = ConnectJson();
+            return client == null ? callLegacy() : callJson(client);
         }
 
         private string StartMcpConnection(string alwaysAtStartup)
