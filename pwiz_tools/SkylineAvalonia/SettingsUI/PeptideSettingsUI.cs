@@ -28,14 +28,22 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Modifications and
-/// Quantification tabs are here. Modifications has the structural and isotope modifications, each a checked
+/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Digestion, Library,
+/// Modifications and Quantification tabs are here. Digestion has the enzyme, the max missed cleavages, the
+/// background proteome, chosen from the saved ones without building one, and the peptide uniqueness it
+/// enforces. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
+/// peptides are picked and ranked with them; building, exploring and filtering libraries are not here.
+/// Modifications has the structural and isotope modifications, each a checked
 /// list of the modifications of the user's settings which can be edited, the isotope label type whose
 /// modifications are shown, the internal standard type, and the most variable modifications and neutral
 /// losses a peptide may have. Quantification has the regression fit, normalization method, simple precursor
@@ -47,7 +55,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 internal sealed class PeptideSettingsUI : Window
 {
     /// <summary>The tabs this dialog has, of Skyline's.</summary>
-    public enum TABS { Modifications, Quantification }
+    public enum TABS { Digest, Library, Modifications, Quantification }
 
     // As PeptideSettingsUI._quantMsLevels, which the MS level choices All, 1 and 2 stand for
     private static readonly int?[] QUANT_MS_LEVELS = { null, 1, 2 };
@@ -56,6 +64,25 @@ internal sealed class PeptideSettingsUI : Window
     private readonly PeptideSettings _peptideSettings;
     private readonly QuantificationSettings _quantification;
     private readonly TabControl _tabs = new();
+
+    // Digestion
+    private readonly ComboBox _enzyme = new() { MinWidth = 220 };
+    private readonly ComboBox _missedCleavages = new() { MinWidth = 70 };
+    private readonly ComboBox _backgroundProteome = new() { MinWidth = 220 };
+    private readonly TextBlock _uniquenessLabel = new() { Text = "Enforce peptide uniqueness by:", Margin = new Thickness(0, 6, 0, 0) };
+    private readonly ComboBox _uniqueness = new() { MinWidth = 160 };
+
+    // Library
+    private readonly CheckedListBox _libraries = new() { Height = 110 };
+    private readonly StackPanel _pickPanel = new() { Spacing = 3 };
+    private readonly ComboBox _pick = new() { MinWidth = 160 };
+    private readonly ComboBox _rank = new() { MinWidth = 160 };
+    private readonly CheckBox _limitPeptides = new() { Content = "Limit peptides per protein" };
+    private readonly TextBox _peptideCount = new() { Width = 50 };
+    private readonly TextBlock _peptidesLabel = new() { Text = "Peptides", VerticalAlignment = VerticalAlignment.Center };
+    private PeptideRankId? _lastRankId;
+    private string? _lastPeptideCount;
+    private bool _updatingRanks;
 
     // Modifications
     private readonly CheckedListBox _staticMods = new() { Height = 96 };
@@ -104,6 +131,8 @@ internal sealed class PeptideSettingsUI : Window
         _loading = true;
         try
         {
+            LoadDigestion();
+            LoadLibraries();
             LoadModifications(modifications);
 
             _regressionFit.ItemsSource = RegressionFit.All.ToList();
@@ -127,9 +156,16 @@ internal sealed class PeptideSettingsUI : Window
         }
         _regressionFit.SelectionChanged += (_, _) => RegressionFitChanged();
         _labelType.SelectionChanged += (_, _) => LabelTypeChanged();
+        _backgroundProteome.SelectionChanged += (_, _) => UpdatePeptideUniquenessEnabled();
+        _libraries.ItemCheckChanged += (_, _) => LibrariesChanged();
+        _pick.SelectionChanged += (_, _) => PickChanged();
+        _rank.SelectionChanged += (_, _) => RankChanged();
+        _limitPeptides.IsCheckedChanged += (_, _) => LimitPeptidesChanged();
 
         _tabs.ItemsSource = new[]
         {
+            new TabItem { Header = "Digestion", Content = CreateDigestionTab() },
+            new TabItem { Header = "Library", Content = CreateLibraryTab() },
             new TabItem { Header = "Modifications", Content = CreateModificationsTab() },
             new TabItem { Header = "Quantification", Content = CreateQuantificationTab() },
         };
@@ -151,6 +187,406 @@ internal sealed class PeptideSettingsUI : Window
     }
 
     private static string Format(double? value) => value?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+
+    /// <summary>Asks for files, for the Browse button of the libraries' editor.</summary>
+    public FileDialogs FileDialogs { get; set; } = new();
+
+    private void LoadDigestion()
+    {
+        _enzyme.ItemsSource = WithName(Settings.Default.EnzymeList.Select(enzyme => enzyme.GetKey()), _peptideSettings.Enzyme.GetKey());
+        _enzyme.SelectedItem = _peptideSettings.Enzyme.GetKey();
+        _missedCleavages.ItemsSource = Enumerable.Range(DigestSettings.MIN_MISSED_CLEAVAGES,
+            DigestSettings.MAX_MISSED_CLEAVAGES - DigestSettings.MIN_MISSED_CLEAVAGES + 1).ToList();
+        _missedCleavages.SelectedItem = _peptideSettings.DigestSettings.MaxMissedCleavages;
+        if (_missedCleavages.SelectedIndex < 0)
+            _missedCleavages.SelectedIndex = 0;
+        _backgroundProteome.ItemsSource = WithName(Settings.Default.BackgroundProteomeList.Select(spec => spec.Name),
+            _peptideSettings.BackgroundProteome.Name);
+        _backgroundProteome.SelectedItem = _peptideSettings.BackgroundProteome.Name;
+        // In the order of PeptideFilter.PeptideUniquenessConstraint
+        _uniqueness.ItemsSource = new[] { "None", "Proteins", "Genes", "Species" };
+        _uniqueness.SelectedIndex = (int)_peptideSettings.Filter.PeptideUniqueness;
+        UpdatePeptideUniquenessEnabled();
+    }
+
+    /// <summary>The names of a list, with <paramref name="name"/> added when the list lacks it.</summary>
+    private static List<string> WithName(IEnumerable<string> names, string name)
+    {
+        var list = names.ToList();
+        if (!list.Contains(name))
+            list.Add(name);
+        return list;
+    }
+
+    /// <summary>The background proteome chosen: the document's own when its name is chosen, else the saved one.</summary>
+    private BackgroundProteomeSpec BackgroundProteomeSpec
+    {
+        get
+        {
+            var name = SelectedName(_backgroundProteome);
+            if (Equals(name, _peptideSettings.BackgroundProteome.Name))
+                return _peptideSettings.BackgroundProteome;
+            return Settings.Default.BackgroundProteomeList.TryGetValue(name, out var spec) ? spec : BackgroundProteome.NONE;
+        }
+    }
+
+    private static string SelectedName(ComboBox comboBox) => comboBox.SelectedItem as string ?? string.Empty;
+
+    // Uniqueness is enforced with the background proteome, so it is chosen only when there is one
+    private void UpdatePeptideUniquenessEnabled()
+    {
+        _uniquenessLabel.IsEnabled = _uniqueness.IsEnabled = !BackgroundProteomeSpec.IsNone;
+    }
+
+    private Control CreateDigestionTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        AddField(panel, "Enzyme:", _enzyme);
+        AddField(panel, "Max missed cleavages:", _missedCleavages);
+        AddField(panel, "Background proteome:", _backgroundProteome);
+        panel.Children.Add(_uniquenessLabel);
+        _uniqueness.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(_uniqueness);
+        return panel;
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.ValidateNewSettings for the Digestion tab: the enzyme, digestion, background
+    /// proteome and peptide filter as chosen, or false after saying what is wrong.
+    /// </summary>
+    private bool TryGetDigestion(out Enzyme enzyme, out DigestSettings digest, out BackgroundProteome backgroundProteome,
+        out PeptideFilter filter)
+    {
+        var current = _peptideSettings;
+        var enzymeName = SelectedName(_enzyme);
+        enzyme = Equals(enzymeName, current.Enzyme.GetKey())
+            ? current.Enzyme
+            : Settings.Default.GetEnzymeByName(enzymeName) ?? current.Enzyme;
+        int maxMissedCleavages = _missedCleavages.SelectedItem as int? ?? current.DigestSettings.MaxMissedCleavages;
+        digest = new DigestSettings(maxMissedCleavages, current.DigestSettings.ExcludeRaggedEnds);
+        if (Equals(digest, current.DigestSettings))
+            digest = current.DigestSettings;
+
+        var backgroundProteomeSpec = BackgroundProteomeSpec;
+        backgroundProteome = BackgroundProteome.NONE;
+        if (!backgroundProteomeSpec.IsNone)
+        {
+            backgroundProteome = current.BackgroundProteome.EqualsSpec(backgroundProteomeSpec)
+                ? current.BackgroundProteome
+                : new BackgroundProteome(backgroundProteomeSpec);
+            if (backgroundProteome.DatabaseInvalid)
+            {
+                string message = string.Format(CultureInfo.CurrentCulture, "Failed to load background proteome {0}.",
+                                     backgroundProteomeSpec.Name) + Environment.NewLine +
+                                 string.Format(CultureInfo.CurrentCulture, File.Exists(backgroundProteomeSpec.DatabasePath)
+                                     ? "The file {0} may not be a valid proteome file."
+                                     : "The file {0} is missing.", backgroundProteomeSpec.DatabasePath);
+                filter = current.Filter;
+                ShowError(TABS.Digest, message, _backgroundProteome);
+                return false;
+            }
+        }
+        if (Equals(backgroundProteome, current.BackgroundProteome))
+            backgroundProteome = current.BackgroundProteome;
+
+        var uniqueness = backgroundProteome.IsNone
+            ? PeptideFilter.PeptideUniquenessConstraint.none
+            : (PeptideFilter.PeptideUniquenessConstraint)Math.Max(0, _uniqueness.SelectedIndex);
+        filter = current.Filter.ChangePeptideUniqueness(uniqueness);
+        if (Equals(filter, current.Filter))
+            filter = current.Filter;
+        return true;
+    }
+
+    private void LoadLibraries()
+    {
+        var libraries = _peptideSettings.Libraries;
+        var chosenNames = libraries.LibrarySpecs.Where(spec => spec != null).Select(spec => spec.Name).ToList();
+        _libraries.SetItems(Settings.Default.SpectralLibraryList.Select(spec => spec.Name).Union(chosenNames).ToList(),
+            new HashSet<string>(chosenNames));
+        // In the order of PeptidePick
+        _pick.ItemsSource = new[] { "Library", "Filter", "Library and Filter", "Library or Filter" };
+        _pick.SelectedIndex = (int)libraries.Pick;
+        _lastRankId = libraries.RankId;
+        _lastPeptideCount = libraries.PeptideCount?.ToString(CultureInfo.CurrentCulture);
+        _pickPanel.IsVisible = chosenNames.Count > 0;
+        UpdateRanks();
+        if (!IsRankedPick)
+        {
+            _rank.SelectedIndex = -1;
+            _rank.IsEnabled = false;
+        }
+    }
+
+    /// <summary>The checked libraries: each as the saved list has it, or else as the document has it.</summary>
+    private IList<LibrarySpec> ChosenLibrarySpecs
+    {
+        get
+        {
+            var current = _peptideSettings.Libraries.LibrarySpecs.Where(spec => spec != null).ToList();
+            var chosen = new List<LibrarySpec>();
+            foreach (var name in _libraries.CheckedTexts)
+            {
+                if (Settings.Default.SpectralLibraryList.TryGetValue(name, out var spec))
+                {
+                    chosen.Add(spec);
+                    continue;
+                }
+                var specCurrent = current.FirstOrDefault(s => Equals(s.Name, name));
+                if (specCurrent != null)
+                    chosen.Add(specCurrent);
+            }
+            return chosen;
+        }
+    }
+
+    private bool IsRankedPick => _pick.SelectedIndex == (int)PeptidePick.library || _pick.SelectedIndex == (int)PeptidePick.both;
+
+    private PeptideRankId? SelectedRankId => _rank.SelectedIndex > 0 ? _rank.SelectedItem as PeptideRankId : null;
+
+    private Control CreateLibraryTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        panel.Children.Add(new TextBlock { Text = "Libraries:", Margin = new Thickness(0, 6, 0, 0) });
+        panel.Children.Add(_libraries);
+        var editLibraries = new Button { Content = "Edit list...", HorizontalAlignment = HorizontalAlignment.Left };
+        editLibraries.Click += (_, _) => EditLibraryList();
+        panel.Children.Add(editLibraries);
+
+        AddField(_pickPanel, "Pick peptides matching:", _pick);
+        AddField(_pickPanel, "Rank peptides by:", _rank);
+        _limitPeptides.Margin = new Thickness(0, 8, 0, 0);
+        _pickPanel.Children.Add(_limitPeptides);
+        // "Peptides" comes before the count in the logical tree, which automation reads, so that it labels
+        // the count, and after it on the screen
+        var count = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto"), Margin = new Thickness(20, 0, 0, 0) };
+        _peptidesLabel.Margin = new Thickness(4, 0, 0, 0);
+        Grid.SetColumn(_peptidesLabel, 1);
+        Grid.SetColumn(_peptideCount, 0);
+        count.Children.Add(_peptidesLabel);
+        count.Children.Add(_peptideCount);
+        _pickPanel.Children.Add(count);
+        panel.Children.Add(_pickPanel);
+        return panel;
+    }
+
+    /// <summary>As PeptideSettingsUI.listLibraries_ItemCheck: picking shows only with a library checked.</summary>
+    private void LibrariesChanged()
+    {
+        if (_loading || _updatingRanks)
+            return;
+        _pickPanel.IsVisible = _libraries.CheckedTexts.Count > 0;
+        if (IsRankedPick)
+            UpdateRanks();
+    }
+
+    /// <summary>As PeptideSettingsUI.comboMatching_SelectedIndexChanged: ranking is for picking by library.</summary>
+    private void PickChanged()
+    {
+        if (_loading)
+            return;
+        if (IsRankedPick)
+        {
+            UpdateRanks();
+            _rank.IsEnabled = true;
+        }
+        else
+        {
+            if (_rank.SelectedIndex != -1)
+                _lastRankId = _rank.SelectedItem as PeptideRankId;
+            _rank.SelectedIndex = -1;
+            _rank.IsEnabled = false;
+        }
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.UpdateRanks: the ranks of the checked libraries, keeping the one chosen last
+    /// when every checked library has it.
+    /// </summary>
+    private void UpdateRanks()
+    {
+        if (_rank.SelectedIndex != -1)
+            _lastRankId = _rank.SelectedItem as PeptideRankId;
+        var rankId = _lastRankId;
+        var rankIds = new HashSet<PeptideRankId>();
+        foreach (var spec in ChosenLibrarySpecs)
+        {
+            if (rankId != null && !spec.PeptideRankIds.Contains(rankId))
+                rankId = null;
+            rankIds.UnionWith(spec.PeptideRankIds);
+        }
+        var items = new List<PeptideRankId> { PeptideRankId.PEPTIDE_RANK_NONE };
+        items.AddRange(rankIds.OrderBy(id => id.Label, StringComparer.CurrentCulture));
+        _updatingRanks = true;
+        try
+        {
+            _rank.ItemsSource = items;
+            _rank.SelectedIndex = rankId != null ? items.IndexOf(rankId) : 0;
+        }
+        finally
+        {
+            _updatingRanks = false;
+        }
+        RankChanged();
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.comboRank_SelectedIndexChanged: peptides per protein can be limited only when
+    /// they are ranked, by a rank every checked library has.
+    /// </summary>
+    private void RankChanged()
+    {
+        if (_updatingRanks)
+            return;
+        var rankId = SelectedRankId;
+        if (rankId == null)
+        {
+            _limitPeptides.IsEnabled = false;
+            _limitPeptides.IsChecked = false;
+            LimitPeptidesChanged();
+            return;
+        }
+        var unsupported = _libraries.CheckedTexts.Where(name =>
+            ChosenLibrarySpecs.FirstOrDefault(spec => Equals(spec.Name, name)) is { } spec &&
+            !spec.PeptideRankIds.Contains(rankId)).ToList();
+        if (unsupported.Count > 0)
+        {
+            string message = string.Format(CultureInfo.CurrentCulture,
+                "Not all libraries chosen support the '{0}' ranking for peptides.", rankId) + Environment.NewLine +
+                "Do you want to uncheck the ones that do not?";
+            MessageDialog.ShowAsync(this, message, MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+            {
+                if (task.Result == MessageResult.Ok)
+                {
+                    _updatingRanks = true;
+                    try
+                    {
+                        _libraries.SetCheckedTexts(_libraries.CheckedTexts.Except(unsupported).ToList());
+                    }
+                    finally
+                    {
+                        _updatingRanks = false;
+                    }
+                    _pickPanel.IsVisible = _libraries.CheckedTexts.Count > 0;
+                    EnableLimitPeptides();
+                }
+                else
+                {
+                    _rank.SelectedIndex = -1;
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+            return;
+        }
+        EnableLimitPeptides();
+    }
+
+    private void EnableLimitPeptides()
+    {
+        _limitPeptides.IsEnabled = true;
+        if (!string.IsNullOrEmpty(_lastPeptideCount))
+            _limitPeptides.IsChecked = true;
+        LimitPeptidesChanged();
+    }
+
+    /// <summary>As PeptideSettingsUI.cbLimitPeptides_CheckedChanged: the count is remembered while unchecked.</summary>
+    private void LimitPeptidesChanged()
+    {
+        if (_limitPeptides.IsChecked == true)
+        {
+            if (!string.IsNullOrEmpty(_lastPeptideCount) && string.IsNullOrEmpty(_peptideCount.Text))
+                _peptideCount.Text = _lastPeptideCount;
+            _peptideCount.IsEnabled = _peptidesLabel.IsEnabled = true;
+        }
+        else
+        {
+            if (!string.IsNullOrEmpty(_peptideCount.Text))
+                _lastPeptideCount = _peptideCount.Text;
+            _peptideCount.IsEnabled = _peptidesLabel.IsEnabled = false;
+            _peptideCount.Text = string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Edits the spectral libraries of the settings in an <see cref="EditListDlg{TList,TItem}"/>, as
+    /// PeptideSettingsUI.EditLibraryList, keeping checked the libraries still in the list.
+    /// </summary>
+    private void EditLibraryList()
+    {
+        var list = Settings.Default.SpectralLibraryList;
+        var dlg = new EditListDlg<SettingsListBase<LibrarySpec>, LibrarySpec>(list)
+        {
+            ItemEditor = (owner, spec, existing) =>
+                new EditLibraryDlg(spec, existing) { FileDialogs = FileDialogs }.ShowDialog<LibrarySpec?>(owner),
+            CopyItemFunc = list.CopyItem,
+        };
+        dlg.ShowDialog<IReadOnlyList<LibrarySpec>?>(this).ContinueWith(task =>
+        {
+            var listNew = task.Result;
+            if (listNew == null)
+                return;
+            var chosenNames = _libraries.CheckedTexts.Where(name => listNew.Any(spec => Equals(spec.Name, name))).ToList();
+            Settings.Default.SpectralLibraryList = (SpectralLibraryList)list.ChangeItemsWith(items =>
+            {
+                items.Clear();
+                items.AddRange(listNew);
+            });
+            _updatingRanks = true;
+            try
+            {
+                _libraries.SetItems(listNew.Select(spec => spec.Name).ToList(), new HashSet<string>(chosenNames), _libraries.SelectedText);
+            }
+            finally
+            {
+                _updatingRanks = false;
+            }
+            LibrariesChanged();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.GetPeptideLibraries: the libraries as chosen, or null after saying what is wrong.
+    /// The document's loaded libraries are kept when the same libraries are chosen; otherwise the library
+    /// manager loads them.
+    /// </summary>
+    private PeptideLibraries? GetPeptideLibraries()
+    {
+        var current = _peptideSettings.Libraries;
+        var librarySpecs = ChosenLibrarySpecs;
+        if (librarySpecs.Count == 0)
+            return new PeptideLibraries(PeptidePick.library, null, null, false, librarySpecs, new Library[0]);
+        int? peptideCount = null;
+        if (_limitPeptides.IsChecked == true)
+        {
+            if (!int.TryParse(_peptideCount.Text?.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int count))
+            {
+                ShowError(TABS.Library, "Peptides must contain an integer.", _peptideCount);
+                return null;
+            }
+            if (count < PeptideLibraries.MIN_PEPTIDE_COUNT || count > PeptideLibraries.MAX_PEPTIDE_COUNT)
+            {
+                ShowError(TABS.Library, string.Format(CultureInfo.CurrentCulture, count < PeptideLibraries.MIN_PEPTIDE_COUNT
+                        ? "Peptides must be greater than or equal to {0}."
+                        : "Peptides must be less than or equal to {0}.",
+                    count < PeptideLibraries.MIN_PEPTIDE_COUNT ? PeptideLibraries.MIN_PEPTIDE_COUNT : PeptideLibraries.MAX_PEPTIDE_COUNT), _peptideCount);
+                return null;
+            }
+            peptideCount = count;
+        }
+        var pick = (PeptidePick)Math.Max(0, _pick.SelectedIndex);
+        IList<Library> librariesLoaded = new Library[librarySpecs.Count];
+        bool documentLibrary;
+        if (ArrayUtil.EqualsDeep(librarySpecs, current.LibrarySpecs))
+        {
+            librarySpecs = current.LibrarySpecs;
+            librariesLoaded = current.Libraries;
+            documentLibrary = current.HasDocumentLibrary;
+        }
+        else
+        {
+            documentLibrary = librarySpecs.Any(spec => spec.IsDocumentLibrary);
+        }
+        return new PeptideLibraries(pick, SelectedRankId, peptideCount, documentLibrary, librarySpecs, librariesLoaded);
+    }
 
     /// <summary>The tab that is showing.</summary>
     public TABS SelectedTab
@@ -424,7 +860,7 @@ internal sealed class PeptideSettingsUI : Window
         if (Equals(quantification.LodCalculation, LodCalculation.TURNING_POINT) &&
             !Equals(quantification.RegressionFit, RegressionFit.BILINEAR))
         {
-            ShowError("In order to use the \"Bilinear turning point\" method of LOD calculation, \"Regression fit\" must be set to \"Bilinear\".", _lodMethod);
+            ShowError(TABS.Quantification, "In order to use the \"Bilinear turning point\" method of LOD calculation, \"Regression fit\" must be set to \"Bilinear\".", _lodMethod);
             return null;
         }
         if (!TryGetValue(_maxLoqBias, "Max LOQ bias", out var maxLoqBias))
@@ -451,12 +887,12 @@ internal sealed class PeptideSettingsUI : Window
             return true;
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var number))
         {
-            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
+            ShowError(TABS.Quantification, string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
             return false;
         }
         if (number < 0)
         {
-            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, 0), textBox);
+            ShowError(TABS.Quantification, string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, 0), textBox);
             return false;
         }
         value = number;
@@ -464,15 +900,30 @@ internal sealed class PeptideSettingsUI : Window
     }
 
     /// <summary>
-    /// As PeptideSettingsUI.ValidateNewSettings: the peptide settings of the document with the
-    /// modifications and the quantification settings as chosen, or null after saying what is wrong.
+    /// As PeptideSettingsUI.ValidateNewSettings: the peptide settings of the document with the settings of
+    /// the tabs as chosen, or null after saying what is wrong.
     /// </summary>
     public PeptideSettings? GetPeptideSettings()
     {
+        if (!TryGetDigestion(out var enzyme, out var digest, out var backgroundProteome, out var filter))
+            return null;
+        var libraries = GetPeptideLibraries();
+        if (libraries == null)
+            return null;
         var quantification = GetQuantificationSettings();
         if (quantification == null)
             return null;
         var peptideSettings = _peptideSettings;
+        if (!ReferenceEquals(enzyme, peptideSettings.Enzyme))
+            peptideSettings = peptideSettings.ChangeEnzyme(enzyme);
+        if (!ReferenceEquals(digest, peptideSettings.DigestSettings))
+            peptideSettings = peptideSettings.ChangeDigestSettings(digest);
+        if (!ReferenceEquals(backgroundProteome, peptideSettings.BackgroundProteome))
+            peptideSettings = peptideSettings.ChangeBackgroundProteome(backgroundProteome);
+        if (!Equals(filter, peptideSettings.Filter))
+            peptideSettings = peptideSettings.ChangeFilter(filter);
+        if (!Equals(libraries, peptideSettings.Libraries))
+            peptideSettings = peptideSettings.ChangeLibraries(libraries);
         var modifications = GetModifications();
         if (!ReferenceEquals(modifications, peptideSettings.Modifications))
             peptideSettings = peptideSettings.ChangeModifications(modifications);
@@ -496,9 +947,9 @@ internal sealed class PeptideSettingsUI : Window
             Close(peptideSettings);
     }
 
-    private void ShowError(string message, Control control)
+    private void ShowError(TABS tab, string message, Control control)
     {
-        SelectedTab = TABS.Quantification;
+        SelectedTab = tab;
         control.Focus();
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
     }

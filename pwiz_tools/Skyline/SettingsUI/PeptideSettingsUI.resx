@@ -792,7 +792,7 @@ same values for ranking.</value>
     <value>68, 20</value>
   </data>
   <data name="textPeptideCount.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
+    <value>6</value>
   </data>
   <data name="textPeptideCount.ToolTip" xml:space="preserve">
     <value>The number of top ranking peptides to choose for each protein</value>
@@ -2008,7 +2008,7 @@ Transitions from the two precursors will not be paired with each other for the p
     <value>48, 13</value>
   </data>
   <data name="labelPeptides.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>5</value>
   </data>
   <data name="labelPeptides.Text" xml:space="preserve">
     <value>Peptides</value>

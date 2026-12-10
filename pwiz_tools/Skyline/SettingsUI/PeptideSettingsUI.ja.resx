@@ -784,7 +784,7 @@ MS/MSスペクトルライブラリを構築します。</value>
     <value>68, 20</value>
   </data>
   <data name="textPeptideCount.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
+    <value>6</value>
   </data>
   <data name="textPeptideCount.ToolTip" xml:space="preserve">
     <value>各タンパク質に対し選択する上位ランクのペプチド数</value>
@@ -1998,7 +1998,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>48, 13</value>
   </data>
   <data name="labelPeptides.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>5</value>
   </data>
   <data name="labelPeptides.Text" xml:space="preserve">
     <value>ペプチド</value>

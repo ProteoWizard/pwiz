@@ -40,6 +40,7 @@ using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
@@ -49,6 +50,7 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Graphs;
@@ -448,6 +450,9 @@ internal sealed class MainWindow : Window
         importResults.Click += (_, _) => ImportResults();
         var import = new MenuItem { Header = "_Import" };
         import.Items.Add(importResults);
+        var importFasta = new MenuItem { Header = "_FASTA..." };
+        importFasta.Click += async (_, _) => await ImportFastaAsync();
+        import.Items.Add(importFasta);
         file.Items.Add(import);
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
@@ -700,7 +705,7 @@ internal sealed class MainWindow : Window
             _status.Text = "Open a Skyline document with File > Open.";
             return;
         }
-        var dlg = new SettingsUI.PeptideSettingsUI(document);
+        var dlg = new SettingsUI.PeptideSettingsUI(document) { FileDialogs = FileDialogs };
         dlg.ShowDialog<pwiz.Skyline.Model.DocSettings.PeptideSettings?>(this).ContinueWith(task =>
         {
             var peptideSettings = task.Result;
@@ -970,6 +975,149 @@ internal sealed class MainWindow : Window
             if (import.SelectPath != null)
                 Select(new[] { import.SelectPath });
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>File > Import > FASTA..., as SkylineWindow.importFASTAMenuItem_Click.</summary>
+    private async Task ImportFastaAsync()
+    {
+        if (Document == null)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        // FASTA files often have no extension, so any file can be chosen
+        var path = await FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions { Title = "Import FASTA" });
+        if (path != null)
+            await ImportFastaFileAsync(path);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.ImportFastaFile and ImportFasta: reads the file on another thread, showing its progress
+    /// in the status bar, into the document after the selected target, asks in an <see cref="EmptyProteinsDlg"/>
+    /// whether to keep proteins with no peptides, and makes the result one change, selecting the first protein
+    /// added. A peptide list (a file starting with "&gt;&gt;") has its modifications matched to the settings,
+    /// after asking whether to use the Unimod definitions of any not there.
+    /// </summary>
+    public async Task ImportFastaFileAsync(string path)
+    {
+        if (Document is not { } docCurrent)
+            return;
+        var insertPath = _tree.SelectedNode?.Path;
+        const string description = "Import FASTA";
+        ModificationMatcher? matcher = null;
+        SrmDocument docNew;
+        int emptyProteins;
+        try
+        {
+            string firstLine;
+            using (var reader = new StreamReader(path))
+                firstLine = reader.ReadLine() ?? string.Empty;
+            List<string>? peptideListLines = null;
+            if (firstLine.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+            {
+                matcher = new ModificationMatcher();
+                peptideListLines = ReadPeptideList(path, out var sequences);
+                matcher.CreateMatches(docCurrent.Settings, sequences, Settings.Default.StaticModList, Settings.Default.HeavyModList);
+                if (!string.IsNullOrEmpty(matcher.FoundMatches) && !await MultiButtonMsgDlg.ShowOkCancel(this,
+                        TextUtil.LineSeparate("Would you like to use the Unimod definitions for the following modifications?",
+                            string.Empty, matcher.FoundMatches)))
+                {
+                    return;
+                }
+            }
+            var progressMonitor = new StatusBarProgressMonitor(this);
+            var finalMatcher = matcher;
+            (docNew, emptyProteins) = await Task.Run(() =>
+            {
+                long lineCount = Helpers.CountLinesInFile(path);
+                using TextReader reader = peptideListLines != null ? new StringListReader(peptideListLines) : new StreamReader(path);
+                var imported = docCurrent.ImportFasta(reader, progressMonitor, lineCount, finalMatcher, insertPath,
+                    out _, out _, out int empty);
+                return (imported, empty);
+            });
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture, "Failed reading the file {0}. {1}",
+                path, e.Message), AppName);
+            return;
+        }
+        if (!ReferenceEquals(Document, docCurrent))
+        {
+            _ = MessageDialog.ShowAsync(this, "Unexpected document change during operation.", AppName);
+            return;
+        }
+
+        // As ImportFastaHelper.AskWhetherToKeepEmptyProteins
+        if (emptyProteins > FastaImporter.MaxEmptyPeptideGroupCount)
+        {
+            await MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture,
+                "This operation discarded {0} proteins with no peptides matching the current filter settings.", emptyProteins), AppName);
+        }
+        else if (emptyProteins > 0)
+        {
+            var keep = await new EmptyProteinsDlg(emptyProteins).ShowDialog<bool?>(this);
+            if (keep == null)
+            {
+                _status.Text = "Ready";
+                return;
+            }
+            if (keep == false)
+                docNew = ImportPeptideSearch.RemoveProteinsByPeptideCount(docNew, 1);
+        }
+        if (!ReferenceEquals(Document, docCurrent))
+        {
+            _ = MessageDialog.ShowAsync(this, "Unexpected document change during operation.", AppName);
+            return;
+        }
+        if (Equals(docCurrent, docNew))
+        {
+            _status.Text = "Ready";
+            return;
+        }
+        if (matcher != null)
+        {
+            var modifications = matcher.GetDocModifications(docNew);
+            docNew = docNew.ChangeSettings(docNew.Settings.ChangePeptideModifications(_ => modifications));
+            docNew.Settings.UpdateDefaultModifications(false);
+        }
+
+        _documentWindow.ModifyDocument(description, _ => docNew, docPair =>
+            pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
+                new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_fasta,
+                    docPair.NewDocumentType, pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(path))));
+        _status.Text = "Ready";
+        // The first protein added is selected
+        var added = docNew.MoleculeGroups.FirstOrDefault(group => docCurrent.FindNodeIndex(group.Id) < 0);
+        if (added != null)
+            Select(new[] { new IdentityPath(added.Id) });
+    }
+
+    /// <summary>
+    /// The lines of a peptide list file, as SkylineWindow.ImportFasta reads one: its "&gt;&gt;" lines, and each
+    /// peptide with its N-terminal modification normalized; <paramref name="sequences"/> are the peptides
+    /// without charge indicators, for matching their modifications.
+    /// </summary>
+    private static List<string> ReadPeptideList(string path, out List<string> sequences)
+    {
+        sequences = new List<string>();
+        var lines = new List<string>();
+        using var reader = new StreamReader(path);
+        lines.Add(reader.ReadLine() ?? string.Empty);
+        string? line;
+        while ((line = reader.ReadLine()) != null)
+        {
+            if (line.StartsWith(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX))
+            {
+                lines.Add(line);
+                continue;
+            }
+            string sequence = FastaSequence.NormalizeNTerminalMod(line.Trim());
+            lines.Add(sequence);
+            sequences.Add(Transition.StripChargeIndicators(sequence, TransitionGroup.MIN_PRECURSOR_CHARGE,
+                TransitionGroup.MAX_PRECURSOR_CHARGE, true));
+        }
+        return lines;
     }
 
     /// <summary>The window showing the progress of importing results, or null when none is open. UI thread only.</summary>

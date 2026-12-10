@@ -792,7 +792,7 @@ MS/MS谱图库。</value>
     <value>68, 20</value>
   </data>
   <data name="textPeptideCount.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
+    <value>6</value>
   </data>
   <data name="textPeptideCount.ToolTip" xml:space="preserve">
     <value>将要针对每个蛋白质选择的最高等级肽段数目</value>
@@ -2008,7 +2008,7 @@ MS/MS谱图库。</value>
     <value>48, 13</value>
   </data>
   <data name="labelPeptides.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>5</value>
   </data>
   <data name="labelPeptides.Text" xml:space="preserve">
     <value>肽段</value>
