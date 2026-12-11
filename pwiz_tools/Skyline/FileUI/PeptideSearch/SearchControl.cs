@@ -29,6 +29,7 @@ using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
@@ -145,6 +146,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             if (status.IsError)
             {
+                _errorShown = true;
                 MessageDlg.ShowWithException(Program.MainWindow, status.ErrorException.Message, status.ErrorException);
                 return;
             }
@@ -230,8 +232,65 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public int PercentComplete => progressBar.Value;
 
         protected CancellationTokenSource _cancelToken;
+        private bool _errorShown;
 
         public abstract void RunSearch();
+
+        /// <summary>
+        /// Runs <paramref name="work"/> on a background thread after the search, reporting into this
+        /// control's log and progress bar, with the Cancel button canceling it. Calls
+        /// <paramref name="finished"/> on the UI thread with true when the work completed.
+        /// </summary>
+        public void RunAfterSearch(Action<IProgressMonitor, CancellationToken> work, Action<bool> finished)
+        {
+            var cancelToken = _cancelToken = new CancellationTokenSource();
+            _errorShown = false;
+            btnCancel.Enabled = progressBar.Visible = true;
+            ActionUtil.RunAsync(() =>
+            {
+                bool success;
+                try
+                {
+                    work(new AfterSearchProgressMonitor(this), cancelToken.Token);
+                    success = !cancelToken.IsCancellationRequested;
+                }
+                catch (Exception x) when (x is OperationCanceledException || cancelToken.IsCancellationRequested)
+                {
+                    // Steps that wrap a cancel in their own error are still a cancel
+                    success = false;
+                }
+                catch (Exception x)
+                {
+                    success = false;
+                    Invoke(new MethodInvoker(() =>
+                    {
+                        UpdateSearchEngineProgress(new ProgressStatus(x.Message));
+                        // A step may already have shown its error (e.g. the library build) before failing
+                        if (!_errorShown)
+                            UpdateSearchEngineProgress(new ProgressStatus().ChangeErrorException(x));
+                    }));
+                }
+
+                Invoke(new MethodInvoker(() =>
+                {
+                    if (cancelToken.IsCancellationRequested)
+                        UpdateSearchEngineProgress(new ProgressStatus(Resources.DDASearchControl_SearchProgress_Search_canceled));
+                    UpdateTaskbarProgress(TaskbarProgress.TaskbarStates.NoProgress, 0);
+                    btnCancel.Enabled = false;
+                    progressBar.Visible = success;
+                    finished(success);
+                    OnSearchFinished(success);
+                }));
+            }, @"Peptide search follow-up thread");
+        }
+
+        /// <summary>
+        /// Adds a line to the log, for a summary written when the work is done.
+        /// </summary>
+        public void AddLogLine(string message)
+        {
+            UpdateSearchEngineProgress(new ProgressStatus(message));
+        }
 
         protected IProgressStatus UpdateSearchEngineProgressMilestone(IProgressStatus status,
             bool success, int segmentsComplete, string cancelledMessage, string failedMessage, string succeededMessage)
@@ -368,15 +427,44 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// progress updates from AbstractDdaConverter (should be prefixed by the file currently being processed)
         public virtual UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
+            return UpdateProgressLog(status);
+        }
+
+        private UpdateProgressResponse UpdateProgressLog(IProgressStatus status)
+        {
             if (IsCanceled)
                 return UpdateProgressResponse.cancel;
 
             if (InvokeRequired)
-                Invoke(new MethodInvoker(() => UpdateProgress(status)));
+                Invoke(new MethodInvoker(() => UpdateProgressLog(status)));
             else
                 UpdateSearchEngineProgress(status);
 
             return UpdateProgressResponse.normal;
+        }
+
+        /// <summary>
+        /// Reports the steps after the search into the log and progress bar directly, since a search
+        /// control may override <see cref="UpdateProgress"/> to count its own search steps, which
+        /// would drop an error from a later step.
+        /// </summary>
+        private class AfterSearchProgressMonitor : IProgressMonitor
+        {
+            private readonly SearchControl _searchControl;
+
+            public AfterSearchProgressMonitor(SearchControl searchControl)
+            {
+                _searchControl = searchControl;
+            }
+
+            public bool IsCanceled => _searchControl.IsCanceled;
+
+            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+            {
+                return _searchControl.UpdateProgressLog(status);
+            }
+
+            public bool HasUI => true;
         }
 
         public class ParallelRunnerProgressControl : MultiProgressControl, IProgressMonitor
