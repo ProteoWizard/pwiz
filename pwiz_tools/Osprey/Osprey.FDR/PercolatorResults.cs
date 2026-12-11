@@ -37,9 +37,6 @@ namespace pwiz.Osprey.FDR
         /// <summary>Per-run precursor-level q-value.</summary>
         public double RunPrecursorQvalue { get; set; }
 
-        /// <summary>Per-run peptide-level q-value.</summary>
-        public double RunPeptideQvalue { get; set; }
-
         /// <summary>Experiment-wide precursor-level q-value.</summary>
         public double ExperimentPrecursorQvalue { get; set; }
 
@@ -61,7 +58,6 @@ namespace pwiz.Osprey.FDR
         public PercolatorResult()
         {
             RunPrecursorQvalue = 1.0;
-            RunPeptideQvalue = 1.0;
             ExperimentPrecursorQvalue = 1.0;
             ExperimentPeptideQvalue = 1.0;
             Pep = 1.0;

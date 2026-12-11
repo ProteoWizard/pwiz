@@ -754,9 +754,9 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
         /// <param name="runFdr">The configured run-level FDR (for the summary counts).</param>
         /// <param name="fdrLevel">
         /// The FDR control level the run was reported at (Precursor / Peptide / Both).
-        /// Decides which run-level q gates the "passing" set (via
-        /// <see cref="FdrRowExtensions.EffectiveRunQvalue{T}"/>), so the per-file and cross-run
-        /// counts match what the pipeline actually reported -- not a hardcoded scope.
+        /// Decides which experiment-level q gates the cross-run "passing" set (via
+        /// <see cref="FdrRowExtensions.EffectiveExperimentQvalue{T}"/>), so the cross-run
+        /// counts match what the pipeline actually reported. A run has one q-value.
         /// </param>
         /// <param name="precursorMzByEntryId">
         /// Full entry id to library precursor m/z (NaN when unknown), for the co-assignment panel.
@@ -794,7 +794,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             // Per-file passing summary at the run-level FDR (kept separate from the
             // reduction so the same reduction serves pass 1 and pass 2). Factored into
             // BuildPerFile so pass 2 reports the same table on the reported pool.
-            data.PerFile = BuildPerFile(perFileEntries, classByBaseId, haveManifest, runFdr, fdrLevel);
+            data.PerFile = BuildPerFile(perFileEntries, classByBaseId, haveManifest, runFdr);
             foreach (var p in precs)
             {
                 switch (p.Class)
@@ -868,7 +868,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                             && classByBaseId.TryGetValue(e.EntryId & BASE_ID_MASK, out var fcls)
                             && fcls == EntrapmentClass.PTarget;
                         FrontierRow(frontier, fileMinQ, e.ModifiedSequence + @"|" + e.Charge, isEntrap,
-                            e.EffectiveRunQvalue(fdrLevel), e.EffectiveExperimentQvalue(fdrLevel));
+                            e.RunPrecursorQvalue, e.EffectiveExperimentQvalue(fdrLevel));
                     }
                     FrontierFlushFile(frontier, fileMinQ);   // one increment per detected precursor = one file
                 }
@@ -971,7 +971,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 // Q-driven half: available whenever a second pass produced reported
                 // q-values (retrain OR confidence transfer). Entrapment-independent
                 // except FdpViews (which is empty without an entrapment pool).
-                pass2.PerFile = BuildPerFile(perFileEntries, classByBaseId, haveManifest, runFdr, fdrLevel);
+                pass2.PerFile = BuildPerFile(perFileEntries, classByBaseId, haveManifest, runFdr);
                 progress.Report(++cardIdx);
                 pass2.IdYield = BuildIdYield(precs);
                 progress.Report(++cardIdx);
@@ -1012,16 +1012,15 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
         // target/decoy library base-id (same convention as FdrBenchInputWriter).
         private const uint BASE_ID_MASK = 0x7FFFFFFF;
 
-        // Per-file passing precursor counts at the run-level FDR for the CONFIGURED
-        // level (precursor / peptide / both) via EffectiveRunQvalue -- the value the
-        // pipeline reports on, not a hardcoded peptide q. Non-decoy passing entries
+        // Per-file passing precursor counts at run-level FDR, on the run q-value.
+        // Non-decoy passing entries
         // split into real targets vs entrapment (p_target) by the library base-id
         // class, mirroring the top-line breakdown. Shared by pass 1 (Build) and pass 2
         // (BuildPass2) so both passes label their per-file table with the same rule.
         private static List<FileSummaryRow> BuildPerFile(
             IReadOnlyList<KeyValuePair<string, List<FdrEntry>>> perFileEntries,
             IReadOnlyDictionary<uint, EntrapmentClass> classByBaseId, bool haveManifest,
-            double runFdr, FdrLevel fdrLevel)
+            double runFdr)
         {
             var perFile = new List<FileSummaryRow>();
             foreach (var kvp in perFileEntries)
@@ -1029,7 +1028,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 int fileTargets = 0, fileDecoys = 0, fileEntrap = 0;
                 foreach (var e in kvp.Value)
                 {
-                    if (e.EffectiveRunQvalue(fdrLevel) > runFdr)
+                    if (e.RunPrecursorQvalue > runFdr)
                         continue;
                     if (e.IsDecoy)
                     {
@@ -1680,7 +1679,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
         // Build the cross-run detection reproducibility model from the reported
         // per-file passing REAL-target precursors: for each run, the set of UNIQUE
         // real-target precursors (modified sequence + charge, deduped per file)
-        // passing the run-level peptide FDR. Decoys are excluded by is_decoy (which
+        // passing run-level FDR. Decoys are excluded by is_decoy (which
         // also drops p_decoys) and entrapment (p_target) is excluded via the manifest
         // classification, mirroring BuildIdYield -- so the reproducibility picture
         // reflects real detections, not the deliberately-non-reproducing entrapment
@@ -1733,9 +1732,8 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 var decExpSet = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var e in kvp.Value)
                 {
-                    // Gate on the CONFIGURED FDR level (the value the pipeline reports on),
-                    // matching the Summary per-file loop -- not a hardcoded peptide q.
-                    if (e.EffectiveRunQvalue(fdrLevel) > runFdr)
+                    // Gate on the run q-value, matching the Summary per-file loop.
+                    if (e.RunPrecursorQvalue > runFdr)
                         continue;
                     string key = e.ModifiedSequence + @"|" + e.Charge;   // same key as ReduceToPrecs
                     bool expOk = e.EffectiveExperimentQvalue(fdrLevel) <= runFdr; // max(run q, exp q) <= FDR

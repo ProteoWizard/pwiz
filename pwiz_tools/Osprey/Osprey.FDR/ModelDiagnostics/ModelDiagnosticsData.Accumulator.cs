@@ -136,7 +136,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
             /// <param name="pairByBaseId">library base_id -> peptide_pair_index (paired FDP), may be null.</param>
             /// <param name="entrapmentRatio">entrapment-to-target DB ratio r.</param>
             /// <param name="runFdr">configured run-level FDR.</param>
-            /// <param name="fdrLevel">reported FDR control level (drives EffectiveRunQvalue).</param>
+            /// <param name="fdrLevel">reported FDR control level (selects the experiment-level q-value).</param>
             /// <param name="pass">1 for the pre-compaction first pass (<see cref="Build"/>),
             /// 2 for the final reported pool (<see cref="BuildPass2"/>). Decides which folds run.</param>
             /// <param name="placement">which entrapment sits on a real target protein, with each
@@ -346,7 +346,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                     bool isEntrap = owner._haveManifest && owner._classByBaseId != null
                         && owner._classByBaseId.TryGetValue(baseId, out var pcls)
                         && pcls == EntrapmentClass.PTarget;
-                    if (q.EffectiveRunQvalue(owner._fdrLevel) <= owner._runFdr)
+                    if (q.RunPrecursorQvalue <= owner._runFdr)
                     {
                         bool expOk = q.EffectiveExperimentQvalue(owner._fdrLevel) <= owner._runFdr;
                         if (isDecoy)
@@ -395,7 +395,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                             // not Math.Min, which would let a NaN through where it does not.
                             _frontier[key] = (isEntrap, effExpQ < double.MaxValue ? effExpQ : double.MaxValue);
                         }
-                        double effRunQ = q.EffectiveRunQvalue(owner._fdrLevel);
+                        double effRunQ = q.RunPrecursorQvalue;
                         if (!_frontierMinQ.TryGetValue(key, out double curRunQ) || effRunQ < curRunQ)
                             _frontierMinQ[key] = effRunQ;
                     }

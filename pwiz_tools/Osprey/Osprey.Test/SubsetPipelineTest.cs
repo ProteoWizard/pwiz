@@ -1259,7 +1259,7 @@ namespace pwiz.Osprey.Test
                     OspreyCommandArgs.ARG_PROTEIN_FDR.ArgumentText, @"0"),
                 Verifier(false), Program.EXIT_CODE_FAILURE_TO_START);
             StringAssert.Contains(firstPassLog, string.Format(
-                OspreyTasksResources.FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_level_peptide_q_value_at_or_below__1_,
+                OspreyTasksResources.FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_q_value_at_or_below__1_,
                 library, 0.0, OspreyCommandArgs.ARG_RECONCILIATION_COMPACTION_FDR.ArgumentText,
                 0.0, OspreyCommandArgs.ARG_PROTEIN_FDR.ArgumentText));
             Assert.IsFalse(firstPassLog.Contains(TaskLine(PerFileRescoreTask.TASK_NAME, @"starting")), firstPassLog);
@@ -2448,7 +2448,6 @@ namespace pwiz.Osprey.Test
                     string message = string.Format(@"{0}: entry {1}", fileName, e.EntryId);
                     Assert.AreEqual(e.Score, a.Score, TOLERANCE, message + @" score");
                     Assert.AreEqual(e.RunPrecursorQvalue, a.RunPrecursorQvalue, TOLERANCE, message + @" precursor q");
-                    Assert.AreEqual(e.RunPeptideQvalue, a.RunPeptideQvalue, TOLERANCE, message + @" peptide q");
                     Assert.AreEqual(e.ApexRt, a.ApexRt, TOLERANCE, message + @" apex RT");
                 }
             }

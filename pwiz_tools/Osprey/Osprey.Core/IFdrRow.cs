@@ -61,7 +61,6 @@ namespace pwiz.Osprey.Core
         bool IsDecoy { get; }
         double Score { get; }
         double RunPrecursorQvalue { get; }
-        double RunPeptideQvalue { get; }
         double ExperimentPrecursorQvalue { get; set; }
         double ExperimentPeptideQvalue { get; set; }
 
@@ -73,7 +72,9 @@ namespace pwiz.Osprey.Core
     }
 
     /// <summary>
-    /// The two q-value selections every Stage 7 gate makes, in one place for both row types.
+    /// The experiment-level q-value selection every Stage 7 gate makes, in one place for both row
+    /// types. A run has one q-value, the precursor's (<see cref="IFdrRow.RunPrecursorQvalue"/>),
+    /// so there is nothing to select at run level.
     ///
     /// <para>Extension methods rather than default interface members: Osprey multi-targets
     /// net472, and a default interface implementation needs runtime support .NET Framework does
@@ -82,28 +83,8 @@ namespace pwiz.Osprey.Core
     public static class FdrRowExtensions
     {
         /// <summary>
-        /// Run-level q at the requested granularity. <see cref="FdrLevel.Both"/> is the MAXIMUM
-        /// of the two, i.e. "this run passes at both granularities", which is the invariant a
-        /// blib ID line represents.
-        /// </summary>
-        public static double EffectiveRunQvalue<T>(this T row, FdrLevel level) where T : IFdrRow
-        {
-            switch (level)
-            {
-                case FdrLevel.Precursor:
-                    return row.RunPrecursorQvalue;
-                case FdrLevel.Peptide:
-                    return row.RunPeptideQvalue;
-                case FdrLevel.Both:
-                    return Math.Max(row.RunPrecursorQvalue, row.RunPeptideQvalue);
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(level));
-            }
-        }
-
-        /// <summary>
-        /// Experiment-level q at the requested granularity, on the same rule as
-        /// <see cref="EffectiveRunQvalue{T}"/>.
+        /// Experiment-level q at the requested granularity. <see cref="FdrLevel.Both"/> is the
+        /// maximum of the two: the entry passes at both granularities.
         /// </summary>
         public static double EffectiveExperimentQvalue<T>(this T row, FdrLevel level) where T : IFdrRow
         {

@@ -38,15 +38,15 @@ namespace pwiz.Osprey.Regression
     /// file of one path per line; the answer is <c>&lt;outDir&gt;\result.json</c>, an array with
     /// one object per path in list order. <c>info</c> answers HasScores and ProducedBy for
     /// parquet paths. <c>read</c> answers, for sidecar paths, the Source Osprey reads the records
-    /// from and, when that is not the path itself, the records re-encoded as a v9 run-scope image
+    /// from and, when that is not the path itself, the records re-encoded as a v10 run-scope image
     /// written to an Image file in outDir, or the Problem that kept them from being read.
     /// </para>
     /// </summary>
     public static class OspreyFdrStubReader
     {
         private const int HEADER_LEN = 32;
-        private const int RECORD_LEN = 36;
-        private const byte VERSION = 9;
+        private const int RECORD_LEN = 28;
+        private const byte VERSION = 10;
         private static readonly byte[] MAGIC =
             { (byte)'O', (byte)'S', (byte)'P', (byte)'R', (byte)'Y', (byte)'F', (byte)'D', (byte)'R' };
 
@@ -97,7 +97,7 @@ namespace pwiz.Osprey.Regression
         }
 
         /// The run's records of <paramref name="pass"/>, read as Osprey reads them, encoded as a
-        /// v9 run-scope image with no feature sums and no stamp; null with a problem when unreadable.
+        /// v10 run-scope image with no feature sums and no stamp; null with a problem when unreadable.
         public static byte[] ReadAsSidecar(string sidecarPath, int pass, out string problem)
         {
             problem = null;
@@ -131,8 +131,7 @@ namespace pwiz.Osprey.Regression
                 BitConverter.GetBytes(r.EntryId).CopyTo(data, off);
                 BitConverter.GetBytes(r.Score).CopyTo(data, off + 4);
                 BitConverter.GetBytes(r.RunPrecursorQvalue).CopyTo(data, off + 12);
-                BitConverter.GetBytes(r.RunPeptideQvalue).CopyTo(data, off + 20);
-                BitConverter.GetBytes(r.ApexRt).CopyTo(data, off + 28);
+                BitConverter.GetBytes(r.ApexRt).CopyTo(data, off + 20);
                 off += RECORD_LEN;
             }
             return data;

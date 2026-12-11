@@ -155,7 +155,7 @@ namespace pwiz.Osprey.Tasks
             public static Row FromEntry(FdrEntry entry, FdrLevel effectiveLevel)
             {
                 return new Row(entry.EntryId, entry.ModifiedSequence, entry.Charge, entry.Score,
-                    entry.EffectiveRunQvalue(effectiveLevel), entry.EffectiveExperimentQvalue(effectiveLevel));
+                    entry.RunPrecursorQvalue, entry.EffectiveExperimentQvalue(effectiveLevel));
             }
 
             /// <summary>
@@ -172,7 +172,7 @@ namespace pwiz.Osprey.Tasks
             {
                 bool peptideLevel = effectiveLevel == FdrLevel.Peptide;
                 return new Row(record.EntryId, modifiedSequence, charge, record.Score,
-                    peptideLevel ? record.RunPeptideQvalue : record.RunPrecursorQvalue,
+                    record.RunPrecursorQvalue,
                     peptideLevel ? experiment.ExperimentPeptideQvalue : experiment.ExperimentPrecursorQvalue);
             }
         }

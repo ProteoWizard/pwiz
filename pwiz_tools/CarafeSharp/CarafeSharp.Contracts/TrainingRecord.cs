@@ -74,7 +74,6 @@ namespace pwiz.CarafeSharp.Contracts
         // ---- Scores ----------------------------------------------------------------------
         public double Score { get; set; }
         public double RunPrecursorQ { get; set; }
-        public double RunPeptideQ { get; set; }
 
         // ---- Apex-spectrum summary -------------------------------------------------------
         public double ApexTic { get; set; }

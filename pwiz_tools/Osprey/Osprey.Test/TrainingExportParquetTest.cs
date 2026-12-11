@@ -173,7 +173,6 @@ namespace pwiz.Osprey.Test
                 CoelutionSum = 2.5,
                 Score = 3.25,
                 RunPrecursorQ = 0.001,
-                RunPeptideQ = 0.002,
                 ApexTic = 5e6,
                 ExplainedIntensity = 0.3,
                 NSlots = n,

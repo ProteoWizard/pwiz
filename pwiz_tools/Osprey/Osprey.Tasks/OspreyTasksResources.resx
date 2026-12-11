@@ -1234,8 +1234,8 @@
   <data name="Stage6Planner_ScanFiles_Cross_run_consensus_across__0__files" xml:space="preserve">
     <value>Cross-run consensus across {0:N0} files</value>
   </data>
-  <data name="FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_level_peptide_q_value_at_or_below__1_" xml:space="preserve">
-    <value>No precursor passed the first pass against {0}: none has a run-level peptide q-value at or below {1} ({2}) or a protein q-value at or below {3} ({4}), so the second pass has nothing to search and there is nothing to report. Check that the library suits these runs and that the thresholds are intended.</value>
+  <data name="FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_q_value_at_or_below__1_" xml:space="preserve">
+    <value>No precursor passed the first pass against {0}: none has a run q-value at or below {1} ({2}) or a protein q-value at or below {3} ({4}), so the second pass has nothing to search and there is nothing to report. Check that the library suits these runs and that the thresholds are intended.</value>
   </data>
   <data name="SecondPassFdrTask_WriteBlibOutput_No_precursor_passed_the_second_pass_against__0___none_has_an_experiment_level_q_value_at_or_below__1_" xml:space="preserve">
     <value>No precursor passed the second pass against {0}: none has an experiment-level q-value at or below {1} ({2}), so no {3} was written. Check that the library suits these runs and that the threshold is intended.</value>

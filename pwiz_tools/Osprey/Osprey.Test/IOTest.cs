@@ -2397,8 +2397,8 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// A stub that carries the run's first-pass scores returns its records - score, both run
-        /// q-values and apex RT intact, and the score file's readers take them in place of the
+        /// A stub that carries the run's first-pass scores returns its records - score, run
+        /// q-value and apex RT intact, and the score file's readers take them in place of the
         /// <c>.1st-pass.fdr_scores.bin</c> no run writes any more.
         /// </summary>
         private static void AssertStubCarriesFirstPassScores(List<FdrEntry> entries,
@@ -2408,7 +2408,6 @@ namespace pwiz.Osprey.Test
             {
                 entries[i].Score = 1.5 - i;
                 entries[i].RunPrecursorQvalue = 0.001 * (i + 1);
-                entries[i].RunPeptideQvalue = 0.002 * (i + 1);
             }
             string dir = Path.Combine(Path.GetTempPath(), @"osprey_stubscores_" + Path.GetRandomFileName());
             Directory.CreateDirectory(dir);
@@ -2445,7 +2444,6 @@ namespace pwiz.Osprey.Test
                     var entry = byId[record.EntryId];
                     Assert.AreEqual(entry.Score, record.Score);
                     Assert.AreEqual(entry.RunPrecursorQvalue, record.RunPrecursorQvalue);
-                    Assert.AreEqual(entry.RunPeptideQvalue, record.RunPeptideQvalue);
                     Assert.AreEqual(entry.ApexRt, record.ApexRt);
                 }
                 AssertStubReconciledRoundTrip(scoresPath, stem + ParquetScoreCache.EXT_SCORES_RECONCILED,
@@ -2487,12 +2485,12 @@ namespace pwiz.Osprey.Test
                 new Dictionary<uint, FdrEntry> { { 1, moved } }, new List<FdrEntry> { gapFill },
                 new Dictionary<string, string>(), libraryById, @"run1", null, @"PerFileRescoring", null, null,
                 false, PinFeatureMask.Hram, proteinBest.ValueFor, true,
-                // Row 0 did not move: its score is the stub's, its run q-values the second pass's.
+                // Row 0 did not move: its score is the stub's, its run q-value the second pass's.
                 new Dictionary<(uint, byte, uint), FdrEntry>
                 {
                     {
                         (row0.EntryId, row0.Charge, row0.ScanNumber),
-                        new FdrEntry { Score = stubScores[0], RunPrecursorQvalue = 0.0125, RunPeptideQvalue = 0.025 }
+                        new FdrEntry { Score = stubScores[0], RunPrecursorQvalue = 0.0125 }
                     }
                 });
             Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(reconciledPath));
@@ -2500,7 +2498,6 @@ namespace pwiz.Osprey.Test
             Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(reconciledPath, reconciledRecords.Add));
             var record0 = reconciledRecords.Single(r => r.EntryId == row0.EntryId);
             Assert.AreEqual(0.0125, record0.RunPrecursorQvalue, @"an unmoved row carries the second pass's run q");
-            Assert.AreEqual(0.025, record0.RunPeptideQvalue);
             foreach (string absent in new[] { @"modified_sequence", @"xcorr" })
                 Assert.IsFalse(ParquetScoreCache.HasColumn(reconciledPath, absent), absent);
             var reconciledScores = ParquetScoreCache.LoadScoresByScoreIndex(reconciledPath);
@@ -3954,7 +3951,6 @@ namespace pwiz.Osprey.Test
                 ScanNumber = 0,
                 Score = score,
                 RunPrecursorQvalue = q,
-                RunPeptideQvalue = q + 1.0e-9,
                 ExperimentPrecursorQvalue = q + 2.0e-9,
                 ExperimentPeptideQvalue = q + 3.0e-9,
                 ExperimentProteinQvalue = proteinQvalue,
@@ -4034,8 +4030,6 @@ namespace pwiz.Osprey.Test
                                     BitConverter.DoubleToInt64Bits(loaded[i].Score));
                     Assert.AreEqual(BitConverter.DoubleToInt64Bits(entries[i].RunPrecursorQvalue),
                                     BitConverter.DoubleToInt64Bits(loaded[i].RunPrecursorQvalue));
-                    Assert.AreEqual(BitConverter.DoubleToInt64Bits(entries[i].RunPeptideQvalue),
-                                    BitConverter.DoubleToInt64Bits(loaded[i].RunPeptideQvalue));
                     // NOT Pep: the per-file sidecar no longer carries it (issue #4486). It is an
                     // experiment-scope value now, asserted against the experiment map below.
                     Assert.AreEqual(expBefore[i][0], loaded[i].ExperimentPrecursorQvalue);
@@ -4328,20 +4322,36 @@ namespace pwiz.Osprey.Test
             // Non-sequential entry_ids, so a positional read cannot pass for a keyed one.
             var records = new List<FdrScoreRecord>
             {
-                new FdrScoreRecord(3, -2.0, 0.01, 0.02, 31.5),
-                new FdrScoreRecord(77, -1.0, 0.03, 0.04, 42.25),
+                new FdrScoreRecord(3, -2.0, 0.01, 31.5),
+                new FdrScoreRecord(77, -1.0, 0.03, 42.25),
             };
             FdrScoresSidecar.Write(first, records, FdrScoresSidecar.Pass.SecondPass, TestStamps.Any);
             FdrScoresSidecar.Write(second, records, FdrScoresSidecar.Pass.SecondPass, TestStamps.Any);
             CollectionAssert.AreEqual(File.ReadAllBytes(first), File.ReadAllBytes(second));
 
-            // The record is exactly entry_id + score + the two RUN q-values + the apex RT.
+            // The record is exactly entry_id + score + the one RUN q-value + the apex RT.
             // Every one of those is RUN-scope and per-observation; an experiment-scope column
             // reappearing here would widen it, and that is what this pins.
-            Assert.AreEqual(sizeof(uint) + 4 * sizeof(double), FdrScoresSidecar.RecordLength);
+            Assert.AreEqual(sizeof(uint) + 3 * sizeof(double), FdrScoresSidecar.RecordLength);
+            Assert.AreEqual(28, FdrScoresSidecar.RecordLength);
+            Assert.AreEqual((byte)10, FdrScoresSidecar.FormatVersion);
             Assert.AreEqual(FdrScoresSidecar.HeaderLength + records.Count * FdrScoresSidecar.RecordLength +
                             BinarySidecarStamp.Encode(TestStamps.Any).Length,
                 new FileInfo(first).Length);
+
+            // The v10 layout, read off the raw bytes at explicit offsets rather than through the
+            // reader, so a writer and reader that moved a field together cannot pass:
+            // entry_id u32 @0, score f64 @4, run_precursor_q f64 @12, apex_rt f64 @20.
+            byte[] bytes = File.ReadAllBytes(first);
+            Assert.AreEqual(FdrScoresSidecar.FormatVersion, bytes[8]);
+            for (int i = 0; i < records.Count; i++)
+            {
+                int offset = FdrScoresSidecar.HeaderLength + i * 28;
+                Assert.AreEqual(records[i].EntryId, BitConverter.ToUInt32(bytes, offset));
+                AssertBitEqual(records[i].Score, BitConverter.ToDouble(bytes, offset + 4));
+                AssertBitEqual(records[i].RunPrecursorQvalue, BitConverter.ToDouble(bytes, offset + 12));
+                AssertBitEqual(records[i].ApexRt, BitConverter.ToDouble(bytes, offset + 20));
+            }
 
             var read = new List<FdrScoreRecord>();
             Assert.IsTrue(FdrScoresSidecar.ReadRecords(
@@ -4497,8 +4507,6 @@ namespace pwiz.Osprey.Test
                             "Score at record " + i + " of " + count);
                         Assert.AreEqual(i * 1.0e-6, loaded[i].RunPrecursorQvalue, 0.0,
                             "RunPrecursorQvalue at record " + i + " of " + count);
-                        Assert.AreEqual(i * 1.0e-6 + 1.0e-9, loaded[i].RunPeptideQvalue, 0.0,
-                            "RunPeptideQvalue at record " + i + " of " + count);
                     }
 
                     var byId = new Dictionary<uint, FdrEntry>();
@@ -4609,7 +4617,7 @@ namespace pwiz.Osprey.Test
                 sums.DecoySums[1] = 3e-300;
                 sums.TargetHistograms[1][2] = 7;
                 sums.DecoyHistograms[0][0] = 2;
-                var records = new List<FdrScoreRecord> { new FdrScoreRecord(3, 0.5, 0.01, 0.02, 12.5) };
+                var records = new List<FdrScoreRecord> { new FdrScoreRecord(3, 0.5, 0.01, 12.5) };
 
                 string path = Path.Combine(dir, "with.1st-pass.fdr_scores.bin");
                 FdrScoresSidecar.Write(path, records, FdrScoresSidecar.Pass.FirstPass, TestStamps.Any, sums);
@@ -4951,7 +4959,7 @@ namespace pwiz.Osprey.Test
 
         private static void AssertBinaryStamps(string dir, ArtifactStamp stamp)
         {
-            var records = new List<FdrScoreRecord> { new FdrScoreRecord(7, 1.5, 0.01, 0.02, 12.5) };
+            var records = new List<FdrScoreRecord> { new FdrScoreRecord(7, 1.5, 0.01, 12.5) };
             string pass1 = Path.Combine(dir, "run.1st-pass.fdr_scores.bin");
             string pass2 = Path.Combine(dir, "run.2nd-pass.fdr_scores.bin");
             FdrScoresSidecar.Write(pass1, records, FdrScoresSidecar.Pass.FirstPass, stamp);

@@ -54,8 +54,7 @@ namespace pwiz.Osprey.Tasks
         public readonly byte Charge;
 
         /// <summary>
-        /// <c>FdrEntry.EffectiveRunQvalue(FdrLevel.Both)</c>, resolved once here rather than at
-        /// each of the four call sites that used to ask the entry for it.
+        /// The observation's run q-value, <c>FdrEntry.RunPrecursorQvalue</c>.
         /// </summary>
         public readonly double RunQvalue;
 

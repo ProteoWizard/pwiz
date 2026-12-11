@@ -294,7 +294,7 @@ namespace pwiz.Osprey.FDR
 
             double scoreSeconds = Seconds(t - trainEnd);
             progress?.BeginStep(TrainingStep.calibration);
-            var anchor = Calibrate(scores, labels, ids, seqs, _trainConfig.TestFdr, out double threshold, out double denominator);
+            var anchor = Calibrate(scores, labels, ids, _trainConfig.TestFdr, out double threshold, out double denominator);
             if (anchor == CalibrationAnchor.BEST_DECOY)
             {
                 Interlocked.Increment(ref _bestDecoyAnchored);
@@ -483,12 +483,11 @@ namespace pwiz.Osprey.FDR
         /// keep their order, so its run q-values are unchanged, but move far below any calibrated
         /// score, so its rows win no entry another run has.
         /// </summary>
-        private static CalibrationAnchor Calibrate(double[] scores, bool[] labels, uint[] ids, string[] seqs,
+        private static CalibrationAnchor Calibrate(double[] scores, bool[] labels, uint[] ids,
             double testFdr, out double threshold, out double denom)
         {
             int count = scores.Length;
-            PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, count,
-                out double[] runPrecursorQ, out _);
+            double[] runPrecursorQ = PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, 0, count);
             double passingTarget = double.MaxValue;
             double topDecoy = double.MinValue;
             double minScore = double.MaxValue;

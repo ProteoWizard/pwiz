@@ -642,7 +642,7 @@ namespace pwiz.Osprey {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Peptide q-value threshold for keeping first-pass peptides for cross-run reconciliation and the second pass (default: 0.01 = {0}; loosen e.g. to 0.05 to broaden the reconciliation pool).
+        ///   Looks up a localized string similar to Run q-value threshold for keeping first-pass precursors for cross-run reconciliation and the second pass (default: 0.01 = {0}; loosen e.g. to 0.05 to broaden the reconciliation pool).
         /// </summary>
         public static string _reconciliation_compaction_fdr {
             get {

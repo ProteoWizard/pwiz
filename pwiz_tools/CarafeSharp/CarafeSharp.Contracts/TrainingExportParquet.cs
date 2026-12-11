@@ -48,7 +48,7 @@ namespace pwiz.CarafeSharp.Contracts
         public const string EXT = @".training.parquet";
 
         /// <summary>Written to the footer as <see cref="TrainingExportKeys.FORMAT_VERSION"/>.</summary>
-        public const int FORMAT_VERSION = 3;
+        public const int FORMAT_VERSION = 4;
 
         /// <summary><see cref="FORMAT_VERSION"/> as the footer carries it.</summary>
         public static readonly string FORMAT_VERSION_TEXT = FORMAT_VERSION.ToString(CultureInfo.InvariantCulture);
@@ -57,11 +57,12 @@ namespace pwiz.CarafeSharp.Contracts
         /// The formats <see cref="Read"/> accepts. Format 1 also carried each precursor's
         /// experiment q-value and PEP, which Osprey dropped in format 2 because a per-run file
         /// cannot know them; format 2 also carried <c>ddc_neighbor_n</c>, dropped in format 3
-        /// because it was ~0 by construction and nothing read it (issue #4709). CarafeSharp never
-        /// trained on any of these, and a column the schema no longer names is skipped, so all
-        /// three formats read the same.
+        /// because it was ~0 by construction and nothing read it (issue #4709); format 3 also
+        /// carried <c>run_peptide_q</c>, dropped in format 4 when Osprey stopped computing a
+        /// second run q-value. CarafeSharp never trained on any of these, and a column the
+        /// schema no longer names is skipped, so all four formats read the same.
         /// </summary>
-        private static readonly int[] READABLE_FORMAT_VERSIONS = { 1, 2, FORMAT_VERSION };
+        private static readonly int[] READABLE_FORMAT_VERSIONS = { 1, 2, 3, FORMAT_VERSION };
 
         /// <summary>Rows per parquet row group by default; the per-ion blobs make rows wide.</summary>
         public const int ROWS_PER_GROUP = 20_000;
@@ -265,7 +266,6 @@ namespace pwiz.CarafeSharp.Contracts
                 Scalar(@"coelution_sum", r => r.CoelutionSum, (r, v) => r.CoelutionSum = v),
                 Scalar(@"score", r => r.Score, (r, v) => r.Score = v),
                 Scalar(@"run_precursor_q", r => r.RunPrecursorQ, (r, v) => r.RunPrecursorQ = v),
-                Scalar(@"run_peptide_q", r => r.RunPeptideQ, (r, v) => r.RunPeptideQ = v),
                 Scalar(@"apex_tic", r => r.ApexTic, (r, v) => r.ApexTic = v),
                 Scalar(@"explained_intensity", r => r.ExplainedIntensity, (r, v) => r.ExplainedIntensity = v),
                 Scalar(@"n_slots", r => r.NSlots, (r, v) => r.NSlots = v),

@@ -1786,7 +1786,7 @@ namespace pwiz.Osprey.Core
         /// from <c>&lt;stem&gt;.features-reconciled.parquet</c> with the run's own
         /// <c>&lt;stem&gt;.1st-pass.model.json</c>, checks every other row kept its first-pass
         /// score from the run's stub, re-runs the transfer through the run's first-pass table,
-        /// and asserts score and both run q-values bit for bit
+        /// and asserts score and run q-value bit for bit
         /// (<c>Pass2FdrSidecar.VerifyTransferFile</c>). The features are written only with
         /// <c>--keep-scores-parquet</c>, so the variable without it is refused at startup.</para>
         ///

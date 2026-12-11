@@ -25,13 +25,13 @@ namespace pwiz.Osprey.IO
 {
     /// <summary>
     /// One per-file <c>.fdr_scores.bin</c> record's payload: the RUN-scope statistics for one
-    /// OBSERVATION - entry_id + SVM score + the two run q-values + the detection apex RT.
+    /// OBSERVATION - entry_id + SVM score + the run q-value + the detection apex RT.
     /// Decoupled from any resident buffer (issue #4355 struct-shrink S0), because the lean
     /// <c>FdrProjection</c> does not carry the q-value outputs, so the sidecar writers assemble
     /// records
     /// of this shape and hand them to
     /// <see cref="FdrScoresSidecar.Write(string, System.Collections.Generic.IReadOnlyList{FdrScoreRecord}, FdrScoresSidecar.Pass, pwiz.Common.Pipeline.ArtifactStamp, pwiz.Osprey.Core.FeatureSums)"/>.
-    /// The 36-byte layout stays single-sourced through <c>FdrScoresSidecar.WriteRecord</c>.
+    /// The 28-byte layout stays single-sourced through <c>FdrScoresSidecar.WriteRecord</c>.
     ///
     /// <para>The four EXPERIMENT-scope columns this struct used to carry -
     /// <c>experiment_precursor_qvalue</c>, <c>experiment_peptide_qvalue</c>,
@@ -54,7 +54,6 @@ namespace pwiz.Osprey.IO
         public readonly uint EntryId;
         public readonly double Score;
         public readonly double RunPrecursorQvalue;
-        public readonly double RunPeptideQvalue;
 
         /// <summary>
         /// This observation's detection apex retention time, in minutes - the same
@@ -89,12 +88,11 @@ namespace pwiz.Osprey.IO
 
         public FdrScoreRecord(
             uint entryId, double score,
-            double runPrecursorQvalue, double runPeptideQvalue, double apexRt)
+            double runPrecursorQvalue, double apexRt)
         {
             EntryId = entryId;
             Score = score;
             RunPrecursorQvalue = runPrecursorQvalue;
-            RunPeptideQvalue = runPeptideQvalue;
             ApexRt = apexRt;
         }
     }

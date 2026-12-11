@@ -1474,7 +1474,7 @@ namespace pwiz.Osprey.Tasks
         /// keeps pin themselves and nothing else (#4486).</para>
         ///
         /// <para>Deduplicated by (modseq, charge) keeping the best
-        /// <c>EffectiveRunQvalue(Both)</c>, matching Rust pipeline.rs:6133-6138. The blib's
+        /// run q-value. The blib's
         /// RefSpectra row (its apex, bounds and bestSpectrum flag) sources from this best run,
         /// so the cross-impl best-file choice must match exactly - which is why the walk order
         /// is the pool's own and the comparison is strictly less-than, exactly as the second
@@ -1512,12 +1512,12 @@ namespace pwiz.Osprey.Tasks
                         string modSeq = sequencePool != null
                             ? sequencePool.Intern(entry.ModifiedSequence)
                             : entry.ModifiedSequence;
-                        double runQ = entry.EffectiveRunQvalue(FdrLevel.Both);
+                        double runQ = entry.RunPrecursorQvalue;
                         passingEntries.Add(new PassingObservation(
                             kvp.Key, modSeq, entry.Charge, runQ, entry.ExperimentPrecursorQvalue,
                             entry.ApexRt, entry.StartRt, entry.EndRt));
                         if (!bestMap.TryGetValue(key, out var existing) ||
-                            runQ < existing.Value.EffectiveRunQvalue(FdrLevel.Both))
+                            runQ < existing.Value.RunPrecursorQvalue)
                         {
                             bestMap[key] =
                                 new KeyValuePair<string, FdrEntry>(kvp.Key, entry);

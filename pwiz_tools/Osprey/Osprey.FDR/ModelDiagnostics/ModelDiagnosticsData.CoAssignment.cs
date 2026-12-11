@@ -567,7 +567,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                 int wc0 = 0, woc0 = 0;
                 builder.ObserveCutoff(fileIdx,
                     Classify(e.IsDecoy, e.EntryId & BASE_ID_MASK, classByBaseId, haveManifest, ref wc0, ref woc0),
-                    e.EntryId, e.Score, e.ExperimentAggregateScore, e.EffectiveRunQvalue(fdrLevel),
+                    e.EntryId, e.Score, e.ExperimentAggregateScore, e.RunPrecursorQvalue,
                     e.EffectiveExperimentQvalue(fdrLevel), runFdr);
             }
             // Reduce this file's bests to its cutoff before reading the next, so the
@@ -630,7 +630,7 @@ namespace pwiz.Osprey.FDR.ModelDiagnostics
                     VerifyRunOrder(runNames, f, kvp.Key);
                     foreach (var e in kvp.Value)
                     {
-                        double runQ = e.EffectiveRunQvalue(fdrLevel);
+                        double runQ = e.RunPrecursorQvalue;
                         double expQ = e.EffectiveExperimentQvalue(fdrLevel);
                         int wc = 0, woc = 0;
                         var cls = Classify(e.IsDecoy, e.EntryId & BASE_ID_MASK, classByBaseId,

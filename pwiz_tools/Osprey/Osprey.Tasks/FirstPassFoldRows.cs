@@ -60,7 +60,6 @@ namespace pwiz.Osprey.Tasks
             public string ModifiedSequence;
             public double Score;
             public double RunPrecursorQvalue;
-            public double RunPeptideQvalue;
             public double ExperimentPrecursorQvalue;
             public double ExperimentPeptideQvalue;
         }
@@ -100,7 +99,6 @@ namespace pwiz.Osprey.Tasks
                         ModifiedSequence = LibraryStringInterner.Canonicalize(sequencePool, modifiedSequence),
                         Score = 0,
                         RunPrecursorQvalue = 1.0,
-                        RunPeptideQvalue = 1.0,
                         ExperimentPrecursorQvalue = 1.0,
                         ExperimentPeptideQvalue = 1.0,
                     };
@@ -135,7 +133,6 @@ namespace pwiz.Osprey.Tasks
                     ref var row = ref _rows[index];
                     row.Score = record.Score;
                     row.RunPrecursorQvalue = record.RunPrecursorQvalue;
-                    row.RunPeptideQvalue = record.RunPeptideQvalue;
                     if (experiment.HasValue)
                     {
                         row.ExperimentPrecursorQvalue = experiment.Value.ExperimentPrecursorQvalue;

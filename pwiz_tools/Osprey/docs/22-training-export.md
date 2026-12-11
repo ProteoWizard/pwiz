@@ -213,7 +213,7 @@ ladder.
 | `bounds_area` | double | Osprey's integrated area of the reference XIC over the peak |
 | `coelution_sum` | double | Feature `fragment_coelution_sum` |
 | `score` | double | SVM discriminant, from the q-value sidecar the export selected on (`run_q_pass`) |
-| `run_precursor_q`, `run_peptide_q` | double | Run q-values, from the same sidecar |
+| `run_precursor_q` | double | Run q-value, from the same sidecar |
 | `apex_tic` | double | Sum of every peak intensity in the apex spectrum |
 | `explained_intensity` | double | Feature `explained_intensity` |
 | `n_slots` | int32 | `4 * (L - 1)` |

@@ -55,7 +55,7 @@ namespace pwiz.Osprey.Test
             try
             {
                 string output = Path.Combine(dir, "run" + FdrScoresSidecar.EXT_FIRST_PASS);
-                var records = new List<FdrScoreRecord> { new FdrScoreRecord(1, 0.5, 0.01, 0.01, 10.0) };
+                var records = new List<FdrScoreRecord> { new FdrScoreRecord(1, 0.5, 0.01, 10.0) };
 
                 // Present but unstamped (a foreign or legacy file) -> not current.
                 File.WriteAllText(output, "not a sidecar");

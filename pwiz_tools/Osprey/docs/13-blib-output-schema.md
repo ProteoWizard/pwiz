@@ -112,7 +112,7 @@ Compression detail (`BlibWriter.CompressMzs` / `CompressIntensities`): the share
 
 `WriteRetentionTimes` (BlibOutputWriter.cs:279-339) emits one `RetentionTimes` row for **every run where this precursor was detected** (`entriesByPrecursor[key]` observations). The `retentionTime` column drives whether Skyline draws an ID line:
 
-- If the run's `EffectiveRunQvalue(Both) <= fdrThreshold` → `retentionTime = apex RT` (ID line shown).
+- If the run's q-value (`RunPrecursorQvalue`, also written as `RetentionTimes.score`) is `<= fdrThreshold` → `retentionTime = apex RT` (ID line shown).
 - Otherwise → `retentionTime = NULL` (a null `retentionTime` to `AddRetentionTime`): Skyline uses `startTime`/`endTime` for quantification boundaries but shows no ID line ("integrate here, but not an independent identification").
 
 The C# adds a **fallback the Rust doc does not describe**: if *no* run passes run-level FDR, the run with the lowest `run_qvalue` still gets `retentionTime` populated (`bestRunFile`, BlibOutputWriter.cs:288-313), so every `RefSpectra` has at least one ID line. `bestSpectrum = 1` for the observation whose file equals the best-precursor file, else 0. `score = runQ`. Cross-charge shared boundaries are applied here too.
@@ -270,7 +270,7 @@ This stage has no dedicated feature flags; it always runs when a `-o/--output` b
 | `--run-fdr <v>` | 0.01 | `config.RunFdr` — `cutoffScore` and the ID-line threshold for `RetentionTimes.retentionTime` NULL-vs-apex (BlibOutputWriter.cs:62,297). Written to `LibMetadata` as `osprey.run_fdr`. |
 | `--experiment-fdr <v>` | 0.01 | Written to `LibMetadata` as `osprey.experiment_fdr`. Experiment q-value (via the FDR stage) becomes `RefSpectra.score`. |
 | `--threads <count>` | all cores | `config.NThreads` — degree of parallelism for the fragment pre-compression pass (BlibOutputWriter.cs:82,131). Does not change output bytes. |
-| `--fdr-level {precursor\|peptide\|both}` | precursor | Governs which precursors pass upstream; within this stage `EffectiveRunQvalue(FdrLevel.Both)` is hard-coded for the ID-line decision regardless of the global level (BlibOutputWriter.cs:252,296,310). |
+| `--fdr-level {precursor\|peptide\|both}` | precursor | Governs which precursors pass upstream; within this stage the ID-line decision always reads the run q-value, the precursor's, which a level cannot change. |
 
 There is no CLI switch to choose the score type or to change the compression backend — both are fixed in code.
 

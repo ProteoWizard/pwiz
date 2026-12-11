@@ -138,6 +138,15 @@ namespace pwiz.CarafeSharp.Test
             }).ToList());
             CollectionAssert.AreEqual(records.Select(x => x.ModifiedSequence).ToArray(),
                 TrainingExport.Read(v2).Records.Select(x => x.ModifiedSequence).ToArray());
+            // Format 3, which also carried run_peptide_q, reads the same.
+            var footerV3 = Footer(@"a");
+            footerV3[FORMAT_VERSION_KEY] = @"3";
+            string v3 = Rewrite(path, @"v3", footerV3, columns => columns.Concat(new[]
+            {
+                Column(@"run_peptide_q", records.Select(x => x.RunPrecursorQ).ToArray()),
+            }).ToList());
+            CollectionAssert.AreEqual(records.Select(x => x.ModifiedSequence).ToArray(),
+                TrainingExport.Read(v3).Records.Select(x => x.ModifiedSequence).ToArray());
 
             // What the reader refuses: another format version or none, a record whose ladder has
             // the wrong number of slots, and a missing column.

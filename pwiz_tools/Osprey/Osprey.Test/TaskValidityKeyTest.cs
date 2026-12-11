@@ -432,7 +432,7 @@ namespace pwiz.Osprey.Test
         {
             FdrScoresSidecar.BeginRun();
             FdrScoresSidecar.Write(path,
-                Enumerable.Range(1, records).Select(i => new FdrScoreRecord((uint)i, 0.5, 0.01, 0.01, 10.0)).ToList(),
+                Enumerable.Range(1, records).Select(i => new FdrScoreRecord((uint)i, 0.5, 0.01, 10.0)).ToList(),
                 FdrScoresSidecar.Pass.SecondPass, OspreyVersion.Stamp(producerTask, @"key"));
         }
 

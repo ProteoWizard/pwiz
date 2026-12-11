@@ -145,8 +145,7 @@ namespace pwiz.Osprey.Tasks
                 // > 1; single-file runs skip consensus, refit and reconciliation entirely,
                 // leaving multi-charge consensus rescore as the only Stage 6 work performed.
                 ConsensusAccumulator = fileNames.Count > 1
-                    ? new ConsensusRts.Accumulator(
-                        config.Reconciliation.ConsensusFdr, config.EffectiveProteinFdr)
+                    ? new ConsensusRts.Accumulator(config.Reconciliation.ConsensusFdr)
                     : null,
                 GlobalBaseIds = new HashSet<uint>(),
             };
