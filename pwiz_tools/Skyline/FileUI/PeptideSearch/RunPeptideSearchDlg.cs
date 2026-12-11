@@ -23,6 +23,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using System.Xml.Serialization;
 using pwiz.BiblioSpec;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Controls;
@@ -676,6 +677,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 ConverterSettingsControl.UseDiaUmpire,
                 ConverterSettingsControl.IsGpf,
             };
+            if (WorkflowType == Workflow.dia)
+            {
+                // The DIA converters read these from the full-scan page, which comes after the search settings
+                var spectrumFilter = FullScanSettingsControl.FullScan.SpectrumClassFilter;
+                parts.Add(GetIsolationSchemeXml(FullScanSettingsControl.IsolationScheme));
+                parts.Add(spectrumFilter.IsEmpty ? string.Empty : spectrumFilter.ToFilterString());
+            }
             if (ConverterSettingsControl.UseDiaUmpire)
             {
                 parts.AddRange(new object[]
@@ -707,6 +715,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 });
             }
             return string.Join(@"|", parts.Select(p => Convert.ToString(p, CultureInfo.InvariantCulture)));
+        }
+
+        private static string GetIsolationSchemeXml(IsolationScheme isolationScheme)
+        {
+            if (isolationScheme == null)
+                return string.Empty;
+            using var writer = new StringWriter(CultureInfo.InvariantCulture);
+            new XmlSerializer(typeof(IsolationScheme)).Serialize(writer, isolationScheme);
+            return writer.ToString();
         }
 
         #endregion
