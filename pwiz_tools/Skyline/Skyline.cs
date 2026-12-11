@@ -375,7 +375,15 @@ namespace pwiz.Skyline
 
         public bool LoadFile(string file, FormEx parentWindow = null)
         {
-            Uri uri = new Uri(file);
+            if (!Uri.TryCreate(file, UriKind.Absolute, out var uri))
+            {
+                // Some full paths Windows can open are not valid URIs, like \\wsl$\..., a WebDAV share
+                // \\host@SSL\DavWWWRoot\... or an extended-length \\?\C:\..., so open those as given
+                if (Path.IsPathFullyQualified(file))
+                    return OpenDocumentFilePath(file, parentWindow);
+                // Anything else, like a relative path, gets the UriFormatException callers expect
+                uri = new Uri(file);
+            }
             if (!uri.IsFile)
                 throw new UriFormatException(String.Format(SkylineResources.SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file, uri));
 
