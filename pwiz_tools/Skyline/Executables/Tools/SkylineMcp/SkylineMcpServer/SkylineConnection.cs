@@ -34,7 +34,7 @@ namespace SkylineMcpServer;
 /// Handles instance discovery, targeting, and diagnostic logging.
 /// Delegates all IJsonToolService calls to <see cref="SkylineJsonToolClient"/>.
 /// </summary>
-public class SkylineConnection : IJsonToolService, IDisposable
+public partial class SkylineConnection : IJsonToolService, IDisposable
 {
     private readonly SkylineJsonToolClient _client;
 
@@ -250,18 +250,6 @@ public class SkylineConnection : IJsonToolService, IDisposable
     }
 
     /// <summary>
-    /// The process ID of the Skyline instance <see cref="TryConnect"/> would connect to, without connecting,
-    /// or null when no Skyline instance is available.
-    /// </summary>
-    public static int? GetTargetProcessId()
-    {
-        var infos = FindConnectionFiles();
-        if (TargetProcessId.HasValue && infos.Any(i => i.ProcessId == TargetProcessId.Value))
-            return TargetProcessId;
-        return infos.OrderByDescending(i => i.ConnectedAt).FirstOrDefault()?.ProcessId;
-    }
-
-    /// <summary>
     /// Get information about all available Skyline instances, including document paths
     /// queried from each live instance.
     /// </summary>
@@ -355,7 +343,7 @@ public class SkylineConnection : IJsonToolService, IDisposable
         try
         {
             string json = File.ReadAllText(path);
-            var info = JsonSerializer.Deserialize<ConnectionInfo>(json);
+            var info = JsonSerializer.Deserialize(json, ConnectionInfoSerializerContext.Default.ConnectionInfo);
             if (info != null)
                 info.FilePath = path;
             return info;
@@ -385,6 +373,13 @@ public class SkylineConnection : IJsonToolService, IDisposable
     {
         try { File.Delete(path); }
         catch { /* Best effort */ }
+    }
+
+    // Compile-time JSON serialization of the connection file, needed because this server is published with
+    // Native AOT
+    [JsonSerializable(typeof(ConnectionInfo))]
+    private partial class ConnectionInfoSerializerContext : JsonSerializerContext
+    {
     }
 
     // POCO matching the Skyline connection file format

@@ -2391,15 +2391,6 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The path to the file to open is too long..
-        /// </summary>
-        public static string SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_ {
-            get {
-                return ResourceManager.GetString("SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Unzip the file {0} first and then open the extracted file {1}..
         /// </summary>
         public static string SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__ {
@@ -3624,29 +3615,11 @@ namespace pwiz.Skyline {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Invalid file specified..
-        /// </summary>
-        public static string SkylineWindow_SkylineWindow_Invalid_file_specified {
-            get {
-                return ResourceManager.GetString("SkylineWindow_SkylineWindow_Invalid_file_specified", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Must have a window handle to begin processing..
         /// </summary>
         public static string SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing {
             get {
                 return ResourceManager.GetString("SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The URI {0} is not a file..
-        /// </summary>
-        public static string SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file {
-            get {
-                return ResourceManager.GetString("SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file", resourceCulture);
             }
         }
         
@@ -3742,6 +3715,42 @@ namespace pwiz.Skyline {
         public static string UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_ {
             get {
                 return ResourceManager.GetString("UpdateChecker_DownloadPublishedVersion_The_update_information_at__0__could_not_be_read_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Downloading the {0} installer.
+        /// </summary>
+        public static string UpgradeManager_Install_Downloading_the__0__installer {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Downloading_the__0__installer", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Failed attempting to upgrade..
+        /// </summary>
+        public static string UpgradeManager_Install_Failed_attempting_to_upgrade_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Failed_attempting_to_upgrade_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The downloaded installer {0} is not signed by the publisher of {1} and was not run..
+        /// </summary>
+        public static string UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Upgrading {0}.
+        /// </summary>
+        public static string UpgradeManager_Install_Upgrading__0_ {
+            get {
+                return ResourceManager.GetString("UpgradeManager_Install_Upgrading__0_", resourceCulture);
             }
         }
 

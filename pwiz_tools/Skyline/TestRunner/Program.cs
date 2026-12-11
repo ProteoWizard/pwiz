@@ -118,6 +118,12 @@ namespace TestRunner
             // Native heap keeps growing while tiered JIT recompiles the vendor readers' hot methods,
             // and Mobilion's SDK frees its internal HDF5 caches only periodically
             {"TestTicChromatogram", new ExpandedLeakCheck()},
+            // Native heap climbs for 15-25 iterations while tiered JIT recompiles the mzML reader's hot
+            // methods, then drops back; flat with DOTNET_TieredCompilation=0
+            {"AgilentMseChromatogramTest", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMolecules", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsSmallMoleculeMasses", new ExpandedLeakCheck()},
+            {"AgilentMseChromatogramTestAsNegativeSmallMolecules", new ExpandedLeakCheck()},
             // Tests which show the native common file dialog need more iterations to stabilize
             // because the Windows shell cache grows
             {"TestNativeFileDialog", new ExpandedLeakCheck(LeakCheckIterations * 4)},
@@ -1634,6 +1640,12 @@ namespace TestRunner
                         throw new ArgumentException($"not enough free memory ({MemoryInfo.AvailableBytes / MemoryInfo.Mebibyte} MB) for {workerCount} workers: need at least {totalWorkerBytes / MemoryInfo.Mebibyte} MB");
 
                     long perWorkerBytes = availableBytesForNormalWorkers / normalWorkerCount;
+
+                    // The download cache the workers share exists before any of them starts. A worker
+                    // in a container that looked for the folder, and then found another worker had
+                    // created it, went on being told for about 5 seconds that it was not there, and
+                    // could not create its temporary file in it ("Win32 Error: 267").
+                    Directory.CreateDirectory(SimpleFileDownloader.GetCachedDownloadsDirectory());
 
                     void LaunchDockerWorkers()
                     {
