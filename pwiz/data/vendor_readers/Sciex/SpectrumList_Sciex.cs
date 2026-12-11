@@ -112,6 +112,12 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                 if (times.Length == 0) (times, intensities) = exp.GetTic();
             }
 
+            // The precursor check below, for every cycle at once where the reader can answer
+            // without reading spectra (wiff2); otherwise one spectrum read per cycle.
+            bool[]? hasPrecursorInfo = _acceptZeroLengthSpectra && expType == WiffExperimentType.Product
+                ? exp.GetHasPrecursorInfoByCycle()
+                : null;
+
             int n = Math.Min(times.Length, intensities.Length);
             for (int i = 0; i < n; i++)
             {
@@ -124,7 +130,9 @@ public sealed class SpectrumList_Sciex : SpectrumListBase, IVendorCentroidingSpe
                     // still pays for on this branch.
                     if (isWiff2 && intensities[i] <= 0) continue;
                     if (expType == WiffExperimentType.Product
-                        && exp.GetSpectrum(i + 1, addZeros: false, centroid: false)?.HasPrecursorInfo != true)
+                        && !(hasPrecursorInfo is not null
+                            ? i < hasPrecursorInfo.Length && hasPrecursorInfo[i]
+                            : exp.GetSpectrum(i + 1, addZeros: false, centroid: false)?.HasPrecursorInfo == true))
                         continue;
                 }
                 // cpp SpectrumList_ABI.cpp:314 drops a cycle unless BOTH the per-cycle BPC
