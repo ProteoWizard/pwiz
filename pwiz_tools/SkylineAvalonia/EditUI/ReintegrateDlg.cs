@@ -122,9 +122,12 @@ internal sealed class ReintegrateDlg : Window
     {
         var names = ModelList.Select(model => ModelList.GetDisplayName(model)).ToList();
         var selectedModel = ModelList.FirstOrDefault(model => Equals(model.Name, selected));
-        _scoringModelLast = selectedModel != null ? ModelList.GetDisplayName(selectedModel) : names.FirstOrDefault();
+        // A new list of items changes the selection, which keeps the choice in _scoringModelLast, so the name
+        // to choose is kept apart until the list is in place
+        var selectedName = selectedModel != null ? ModelList.GetDisplayName(selectedModel) : names.FirstOrDefault();
         _scoringModel.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT, EDIT_LIST }).ToList();
-        _scoringModel.SelectedItem = _scoringModelLast;
+        _scoringModelLast = selectedName;
+        _scoringModel.SelectedItem = selectedName;
     }
 
     /// <summary>

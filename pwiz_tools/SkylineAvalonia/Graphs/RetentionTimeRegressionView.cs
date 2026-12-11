@@ -20,6 +20,7 @@
 
 using System.Globalization;
 using Avalonia.Controls;
+using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.Caching;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
@@ -119,6 +120,8 @@ internal sealed class RetentionTimeRegressionView : GraphView
         if (_originIndex >= _replicateNames.Count)
             _originIndex = 0;
         _settings = CreateSettings(state.Document, state.ReplicateIndex, _runToRun ? _originIndex : -1);
+        if (InitializeCalculators(_settings))
+            _settings = CreateSettings(state.Document, state.ReplicateIndex, _runToRun ? _originIndex : -1);
         _snapshot = RetentionTimeRegressionGraphData.ComputeSnapshot(_settings,
             new ProductionMonitor(CancellationToken.None, _ => { }));
         if (_snapshot.AllPoints.Count == 0)
@@ -136,6 +139,40 @@ internal sealed class RetentionTimeRegressionView : GraphView
             ? "Time from Regression (" + measuredResults.Chromatograms[state.ReplicateIndex].Name + ")"
             : "Measured Time (" + measuredResults.Chromatograms[state.ReplicateIndex].Name + ")";
         Draw(_snapshot, _settings, state.Selection.FirstOrDefault());
+    }
+
+    /// <summary>
+    /// As RTLinearRegressionGraphPane's RtScoreInitializer: loads the iRT databases of the calculators in the
+    /// list the graph scores against that are not loaded yet, and puts them in the list loaded, so that a
+    /// calculator chosen from the Calculator menu can be plotted. True when the list changed. A calculator
+    /// that fails to load is left as it is, unusable, as Skyline leaves it.
+    /// </summary>
+    private static bool InitializeCalculators(RetentionTimeRegressionSettings settings)
+    {
+        if (settings.CalculatorName != null && settings.CalculatorName is not RtCalculatorOption.Irt)
+            return false;
+        var settingsList = Settings.Default.RTScoreCalculatorList;
+        bool anyChanges = false;
+        foreach (var calculator in settings.GetCalculators().Where(calc => !calc.IsUsable).ToList())
+        {
+            RetentionScoreCalculatorSpec? initialized;
+            try
+            {
+                initialized = calculator.Initialize(new SilentProgressMonitor());
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+            if (initialized != null && settingsList.Contains(calculator))
+            {
+                settingsList = settingsList.ChangeValue(initialized);
+                anyChanges = true;
+            }
+        }
+        if (anyChanges)
+            Settings.Default.RTScoreCalculatorList = settingsList;
+        return anyChanges;
     }
 
     // The settings Skyline's graph uses for a single replicate, as the user last chose them
