@@ -166,6 +166,12 @@ internal abstract class GraphView : PlotView, ILiveReport
         return item;
     }
 
+    /// <summary>Draws the graphs again once an option of theirs is set other than by a menu item, as from a dialog.</summary>
+    protected void OnOptionsChanged()
+    {
+        OptionsChanged?.Invoke();
+    }
+
     /// <summary>A checked item of the context menu, which sets an option and draws the graphs again.</summary>
     protected MenuItem OptionItem(string header, bool isChecked, Action<bool> setOption)
     {

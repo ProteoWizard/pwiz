@@ -1,0 +1,172 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model.DocSettings;
+
+namespace pwiz.SkylineAvalonia.SettingsUI;
+
+/// <summary>
+/// Edit Retention Time Predictor, as Skyline's EditRTDlg for a regression made from measured times, as the
+/// retention time regression graph's Create Regression shows it: the name, the calculator, the slope and
+/// intercept or a regression calculated from the measured peptides, and the time window. Closes with the
+/// regression, or null when cancelled. Choosing another calculator and editing the measured peptides are not
+/// here yet.
+/// </summary>
+internal sealed class EditRTDlg : Window
+{
+    private readonly RetentionTimeRegression _regression;
+    private readonly IReadOnlyCollection<string> _existingNames;
+    private readonly TextBox _name = new() { MinWidth = 240 };
+    private readonly ComboBox _calculator = new() { MinWidth = 240, IsEnabled = false };
+    private readonly CheckBox _autoCalc = new() { Content = "Auto-calculate regression" };
+    private readonly TextBox _slope = new() { Width = 100 };
+    private readonly TextBox _intercept = new() { Width = 100 };
+    private readonly TextBox _timeWindow = new() { Width = 100 };
+
+    public EditRTDlg(RetentionTimeRegression regression, IReadOnlyCollection<string> existingNames)
+    {
+        _regression = regression;
+        _existingNames = existingNames;
+        Title = "Edit Retention Time Predictor";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+
+        _name.Text = regression.Name;
+        _calculator.ItemsSource = new[] { regression.Calculator.Name };
+        _calculator.SelectedIndex = 0;
+        var line = regression.Conversion as RegressionLineElement;
+        _autoCalc.IsChecked = regression.IsAutoCalculated || line == null;
+        if (line != null)
+        {
+            _slope.Text = line.Slope.ToString(CultureInfo.CurrentCulture);
+            _intercept.Text = line.Intercept.ToString(CultureInfo.CurrentCulture);
+        }
+        _timeWindow.Text = string.Format(CultureInfo.CurrentCulture, @"{0:F04}", regression.TimeWindow);
+        _autoCalc.IsCheckedChanged += (_, _) => UpdateAutoCalc();
+        UpdateAutoCalc();
+
+        var peptideTimes = regression.PeptideTimes;
+        var statistics = peptideTimes.Count > 0 ? regression.CalcStatistics(peptideTimes.ToList(), null) : null;
+        var measured = new TextBlock
+        {
+            Text = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", peptideTimes.Count,
+                Math.Round(statistics?.R ?? 0, RetentionTimeRegression.ThresholdPrecision)),
+        };
+
+        var fields = new StackPanel { Spacing = 4 };
+        fields.Children.Add(new TextBlock { Text = "Name:" });
+        fields.Children.Add(_name);
+        fields.Children.Add(new TextBlock { Text = "Calculator:", Margin = new Thickness(0, 6, 0, 0) });
+        fields.Children.Add(_calculator);
+        _autoCalc.Margin = new Thickness(0, 6, 0, 0);
+        fields.Children.Add(_autoCalc);
+        var slopeIntercept = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        slopeIntercept.Children.Add(Field("Slope:", _slope));
+        slopeIntercept.Children.Add(Field("Intercept:", _intercept));
+        fields.Children.Add(slopeIntercept);
+        var window = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        window.Children.Add(_timeWindow);
+        window.Children.Add(new TextBlock { Text = "min", VerticalAlignment = VerticalAlignment.Center });
+        fields.Children.Add(Field("Time window:", window));
+        fields.Children.Add(new TextBlock { Text = "Measured peptides:", Margin = new Thickness(0, 6, 0, 0) });
+        fields.Children.Add(measured);
+
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
+        ok.Click += (_, _) => OkDialog();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        cancel.Click += (_, _) => Close(null);
+        var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(16, 0, 0, 0) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+
+        var panel = new DockPanel { Margin = new Thickness(12) };
+        DockPanel.SetDock(buttons, PanelDock.Right);
+        panel.Children.Add(buttons);
+        panel.Children.Add(fields);
+        Content = panel;
+    }
+
+    private static Control Field(string label, Control control)
+    {
+        var field = new StackPanel { Spacing = 2 };
+        field.Children.Add(new TextBlock { Text = label });
+        control.HorizontalAlignment = HorizontalAlignment.Left;
+        field.Children.Add(control);
+        return field;
+    }
+
+    private void UpdateAutoCalc()
+    {
+        _slope.IsEnabled = _intercept.IsEnabled = _autoCalc.IsChecked != true;
+    }
+
+    /// <summary>As EditRTDlg.OkDialog.</summary>
+    private void OkDialog()
+    {
+        string name = (_name.Text ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            ShowError("Name cannot be empty.", _name);
+            return;
+        }
+        if (_existingNames.Contains(name))
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "The retention time regression {0} already exists.", name), _name);
+            return;
+        }
+        double? slope = null, intercept = null;
+        if (_autoCalc.IsChecked != true)
+        {
+            if (!TryGetDecimal(_slope, "Slope", out double slopeValue) || !TryGetDecimal(_intercept, "Intercept", out double interceptValue))
+                return;
+            slope = slopeValue;
+            intercept = interceptValue;
+        }
+        if (!TryGetDecimal(_timeWindow, "Time window", out double window))
+            return;
+        if (window <= 0)
+        {
+            ShowError("Time window must be greater than 0.", _timeWindow);
+            return;
+        }
+        Close(new RetentionTimeRegression(name, _regression.Calculator, slope, intercept, window, _regression.PeptideTimes));
+    }
+
+    private bool TryGetDecimal(TextBox textBox, string label, out double value)
+    {
+        if (double.TryParse(textBox.Text?.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value))
+            return true;
+        ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", label), textBox);
+        return false;
+    }
+
+    private void ShowError(string message, Control control)
+    {
+        control.Focus();
+        _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
+    }
+}

@@ -308,9 +308,10 @@ internal sealed class ExportMethodDlg : Window
             properties.RunLength = runLength;
         }
 
-        // A scheduled method uses the average retention times of the replicates if the settings say to,
-        // or else the times of the last replicate
-        if (properties.MethodType != ExportMethodType.Standard)
+        // A scheduled method with a choice of replicates to schedule from asks which, in OkDialog; one with
+        // none uses the average retention times of the replicates if the settings say to, or else the times of
+        // the last replicate
+        if (properties.MethodType != ExportMethodType.Standard && !HasMultipleSchedulingOptions(_document))
         {
             if (!_document.Settings.HasResults || Settings.Default.ScheduleAvergeRT)
             {
@@ -384,12 +385,45 @@ internal sealed class ExportMethodDlg : Window
         return true;
     }
 
-    /// <summary>As ExportMethodDlg.OkDialog for a transition list: asks for the file and writes it.</summary>
+    /// <summary>
+    /// As ExportMethodDlg.HasMultipleSchedulingOptions: a scheduled method may use the measured times of more
+    /// than one replicate, which the user chooses between.
+    /// </summary>
+    private static bool HasMultipleSchedulingOptions(SrmDocument document)
+    {
+        if (!document.Settings.HasResults || !document.Settings.PeptideSettings.Prediction.UseMeasuredRTs)
+            return false;
+        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+        int scheduled = chromatograms.Count(chromatogramSet => chromatogramSet.OptimizationFunction == null);
+        return scheduled > 1 || scheduled == 0 && chromatograms.Count > 1;
+    }
+
+    /// <summary>
+    /// As ExportMethodDlg.OkDialog for a transition list: asks how to schedule when there is a choice, then for
+    /// the file, and writes it.
+    /// </summary>
     private void OkDialog()
     {
         var properties = GetExportProperties();
         if (properties == null)
             return;
+        if (properties.MethodType == ExportMethodType.Standard || !HasMultipleSchedulingOptions(_document))
+        {
+            ChooseFileAndExport(properties);
+            return;
+        }
+        new SchedulingOptionsDlg(_document).ShowDialog<SchedulingOptionsDlg.Choice?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } choice)
+                return;
+            properties.SchedulingAlgorithm = choice.Algorithm;
+            properties.SchedulingReplicateNum = choice.ReplicateNum;
+            ChooseFileAndExport(properties);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void ChooseFileAndExport(ExportProperties properties)
+    {
         var instrumentType = InstrumentType;
         var ext = ExportInstrumentType.TransitionListExtension(instrumentType);
         _mainWindow.FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions

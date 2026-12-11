@@ -38,10 +38,11 @@ using pwiz.SkylineAvalonia.Tools;
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Digestion, Library,
+/// The peptide settings, as Skyline's PeptideSettingsUI (Peptide Settings). Its Digestion, Prediction, Library,
 /// Modifications and Quantification tabs are here. Digestion has the enzyme, the max missed cleavages, the
 /// background proteome, chosen from the saved ones without building one, and the peptide uniqueness it
-/// enforces. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
+/// enforces. Prediction has the retention time predictor, chosen from the saved ones, and whether measured
+/// retention times are used, in what window; ion mobility and imputation are not here. Library has the spectral libraries, a checked list of the saved ones which can be edited, and how
 /// peptides are picked and ranked with them; building, exploring and filtering libraries are not here.
 /// Modifications has the structural and isotope modifications, each a checked
 /// list of the modifications of the user's settings which can be edited, the isotope label type whose
@@ -55,7 +56,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 internal sealed class PeptideSettingsUI : Window
 {
     /// <summary>The tabs this dialog has, of Skyline's.</summary>
-    public enum TABS { Digest, Library, Modifications, Quantification }
+    public enum TABS { Digest, Prediction, Library, Modifications, Quantification }
 
     // As PeptideSettingsUI._quantMsLevels, which the MS level choices All, 1 and 2 stand for
     private static readonly int?[] QUANT_MS_LEVELS = { null, 1, 2 };
@@ -71,6 +72,11 @@ internal sealed class PeptideSettingsUI : Window
     private readonly ComboBox _backgroundProteome = new() { MinWidth = 220 };
     private readonly TextBlock _uniquenessLabel = new() { Text = "Enforce peptide uniqueness by:", Margin = new Thickness(0, 6, 0, 0) };
     private readonly ComboBox _uniqueness = new() { MinWidth = 160 };
+
+    // Prediction
+    private readonly ComboBox _retentionTime = new() { MinWidth = 220 };
+    private readonly CheckBox _useMeasuredRT = new() { Content = "Use measured retention times when present" };
+    private readonly TextBox _measuredRTWindow = new() { Width = 70 };
 
     // Library
     private readonly CheckedListBox _libraries = new() { Height = 110 };
@@ -133,6 +139,7 @@ internal sealed class PeptideSettingsUI : Window
         try
         {
             LoadDigestion();
+            LoadPrediction();
             LoadLibraries();
             LoadModifications(modifications);
 
@@ -166,6 +173,7 @@ internal sealed class PeptideSettingsUI : Window
         _tabs.ItemsSource = new[]
         {
             new TabItem { Header = "Digestion", Content = CreateDigestionTab() },
+            new TabItem { Header = "Prediction", Content = CreatePredictionTab() },
             new TabItem { Header = "Library", Content = CreateLibraryTab() },
             new TabItem { Header = "Modifications", Content = CreateModificationsTab() },
             new TabItem { Header = "Quantification", Content = CreateQuantificationTab() },
@@ -297,6 +305,87 @@ internal sealed class PeptideSettingsUI : Window
         if (Equals(filter, current.Filter))
             filter = current.Filter;
         return true;
+    }
+
+    private static string NoneName => pwiz.Skyline.Properties.Resources.SettingsList_ELEMENT_NONE_None;
+
+    private void LoadPrediction()
+    {
+        var prediction = _peptideSettings.Prediction;
+        var names = new List<string> { NoneName };
+        names.AddRange(Settings.Default.RetentionTimeList.Select(regression => regression.Name));
+        if (prediction.RetentionTime != null && !names.Contains(prediction.RetentionTime.Name))
+            names.Add(prediction.RetentionTime.Name);
+        _retentionTime.ItemsSource = names;
+        _retentionTime.SelectedItem = prediction.RetentionTime?.Name ?? NoneName;
+        _useMeasuredRT.IsChecked = _measuredRTWindow.IsEnabled = prediction.UseMeasuredRTs;
+        if (prediction.MeasuredRTWindow.HasValue)
+            _measuredRTWindow.Text = prediction.MeasuredRTWindow.Value.ToString(CultureInfo.CurrentCulture);
+        // As cbUseMeasuredRT_CheckedChanged: a window not used is cleared unless it is valid
+        _useMeasuredRT.IsCheckedChanged += (_, _) =>
+        {
+            bool enable = _useMeasuredRT.IsChecked == true;
+            _measuredRTWindow.IsEnabled = enable;
+            if (!enable && !string.IsNullOrEmpty(_measuredRTWindow.Text) &&
+                (!double.TryParse(_measuredRTWindow.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out double window) ||
+                 window < PeptidePrediction.MIN_MEASURED_RT_WINDOW || window > PeptidePrediction.MAX_MEASURED_RT_WINDOW))
+            {
+                _measuredRTWindow.Text = string.Empty;
+            }
+        };
+    }
+
+    private Control CreatePredictionTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        AddField(panel, "Retention time predictor:", _retentionTime);
+        _useMeasuredRT.Margin = new Thickness(0, 8, 0, 0);
+        panel.Children.Add(_useMeasuredRT);
+        var window = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(18, 0, 0, 0) };
+        window.Children.Add(new TextBlock { Text = "Time window:", VerticalAlignment = VerticalAlignment.Center });
+        window.Children.Add(_measuredRTWindow);
+        window.Children.Add(new TextBlock { Text = "min", VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(window);
+        return panel;
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.ValidateNewSettings for the Prediction tab: the retention time predictor chosen and
+    /// the window of measured times, with the document's other prediction settings, or null after saying what is wrong.
+    /// </summary>
+    private PeptidePrediction? GetPrediction()
+    {
+        var current = _peptideSettings.Prediction;
+        string name = SelectedName(_retentionTime);
+        RetentionTimeRegression? retentionTime = null;
+        if (!Equals(name, NoneName))
+        {
+            retentionTime = Equals(current.RetentionTime?.Name, name)
+                ? current.RetentionTime
+                : Settings.Default.GetRetentionTimeByName(name);
+        }
+        double? measuredRTWindow = null;
+        var text = _measuredRTWindow.Text?.Trim() ?? string.Empty;
+        if (text.Length > 0)
+        {
+            const string label = "Time window";
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double window))
+            {
+                ShowError(TABS.Prediction, label + " must contain a decimal value.", _measuredRTWindow);
+                return null;
+            }
+            if (window < PeptidePrediction.MIN_MEASURED_RT_WINDOW || window > PeptidePrediction.MAX_MEASURED_RT_WINDOW)
+            {
+                ShowError(TABS.Prediction, string.Format(CultureInfo.CurrentCulture, "{0} must be between {1} and {2}.", label,
+                    PeptidePrediction.MIN_MEASURED_RT_WINDOW, PeptidePrediction.MAX_MEASURED_RT_WINDOW), _measuredRTWindow);
+                return null;
+            }
+            measuredRTWindow = window;
+        }
+        var prediction = current.ChangeRetentionTime(retentionTime)
+            .ChangeUseMeasuredRTs(_useMeasuredRT.IsChecked == true)
+            .ChangeMeasuredRTWindow(measuredRTWindow);
+        return Equals(prediction, current) ? current : prediction;
     }
 
     private void LoadLibraries()
@@ -908,6 +997,9 @@ internal sealed class PeptideSettingsUI : Window
     {
         if (!TryGetDigestion(out var enzyme, out var digest, out var backgroundProteome, out var filter))
             return null;
+        var prediction = GetPrediction();
+        if (prediction == null)
+            return null;
         var libraries = GetPeptideLibraries();
         if (libraries == null)
             return null;
@@ -921,6 +1013,8 @@ internal sealed class PeptideSettingsUI : Window
             peptideSettings = peptideSettings.ChangeDigestSettings(digest);
         if (!ReferenceEquals(backgroundProteome, peptideSettings.BackgroundProteome))
             peptideSettings = peptideSettings.ChangeBackgroundProteome(backgroundProteome);
+        if (!ReferenceEquals(prediction, peptideSettings.Prediction))
+            peptideSettings = peptideSettings.ChangePrediction(prediction);
         if (!Equals(filter, peptideSettings.Filter))
             peptideSettings = peptideSettings.ChangeFilter(filter);
         if (!Equals(libraries, peptideSettings.Libraries))

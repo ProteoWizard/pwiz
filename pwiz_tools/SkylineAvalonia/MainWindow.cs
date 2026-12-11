@@ -38,6 +38,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -502,6 +503,8 @@ internal sealed class MainWindow : Window
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, COMMAND_KEY), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
+        edit.Items.Add(new Separator());
+        edit.Items.Add(CommandItem("Manage Re_sults...", new KeyGesture(Key.R, COMMAND_KEY), ShowManageResultsDlg));
         UpdateUndoRedoItems();
 
         var expandAll = new MenuItem { Header = "_Expand All" };
@@ -913,6 +916,35 @@ internal sealed class MainWindow : Window
                 dlg.FormSettings!.EntryCreator.Create);
             // As the toolbar's replicate choice, which the grids and graphs follow
             _replicates.SelectedItem = namedResults[0].Key;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Edit > Manage Results, as SkylineWindow.ManageResults for the replicates: on OK the document keeps the
+    /// replicates left, in their new order, or none.
+    /// </summary>
+    private void ShowManageResultsDlg()
+    {
+        if (Document is not { } document || !document.Settings.HasResults)
+        {
+            _ = MessageDialog.ShowAsync(this, "The document must contain mass spec data to manage results.", AppName);
+            return;
+        }
+        var dlg = new FileUI.ManageResultsDlg(document.Settings.MeasuredResults.Chromatograms);
+        dlg.ShowDialog<List<ChromatogramSet>?>(this).ContinueWith(task =>
+        {
+            var chromatograms = task.Result;
+            if (chromatograms == null || Document == null)
+                return;
+            _documentWindow.ModifyDocument("Manage results", doc =>
+            {
+                var results = doc.Settings.MeasuredResults;
+                if (results == null || ArrayUtil.ReferencesEqual(results.Chromatograms, chromatograms))
+                    return doc;
+                doc = doc.ChangeMeasuredResults(chromatograms.Count > 0 ? results.ChangeChromatograms(chromatograms) : null);
+                doc.ValidateResults();
+                return doc;
+            }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
@@ -2075,6 +2107,7 @@ internal sealed class MainWindow : Window
         // the window that shows it
         container.ChromatogramManager.SupportAllGraphs = true;
         container.ProgressMonitor = new ImportProgressMonitor(this, container);
+        container.Listen(OnContainerDocumentChanged);
         var document = container.Document;
         UpdateModeUI(document, path != null);
         _history.Clear();
@@ -2253,6 +2286,26 @@ internal sealed class MainWindow : Window
         ShowChangedDocument(container.Document, DocumentFilePath);
         if (!container.Document.IsLoaded)
             WhenLoaded(container);
+    }
+
+    /// <summary>
+    /// Shows a loaded document that a background loader changed after <see cref="WhenLoaded"/> showed it, which
+    /// would otherwise never be shown. Any thread.
+    /// </summary>
+    private void OnContainerDocumentChanged(object? sender, DocumentChangedEventArgs e)
+    {
+        var container = (ResultsMemoryDocumentContainer)sender!;
+        Dispatcher.UIThread.Post(() =>
+        {
+            var document = container.Document;
+            if (!ReferenceEquals(container, _documentContainer) || !document.IsLoaded ||
+                ReferenceEquals(document, _state?.Document))
+            {
+                return;
+            }
+            ShowChangedDocument(document, DocumentFilePath);
+            FinishImport();
+        });
     }
 
     /// <summary>Shows the document again once the libraries and results a change added have loaded.</summary>

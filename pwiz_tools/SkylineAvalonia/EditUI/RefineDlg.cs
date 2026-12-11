@@ -169,7 +169,8 @@ internal sealed class RefineDlg : Window
         panel.Children.Add(_maxPrecursorOnly);
         panel.Children.Add(_removeMissing);
         panel.Children.Add(_ignoreMissing);
-        panel.Children.Add(Field("Retention time outliers, target r value for linear regression:", _rtRegressionThreshold));
+        panel.Children.Add(new TextBlock { Text = "Retention time outliers:" });
+        panel.Children.Add(Field("Target r value for linear regression:", _rtRegressionThreshold));
         var correlation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         correlation.Children.Add(Field("Min dotp:", _minDotProduct));
         correlation.Children.Add(Field("Min idotp:", _minIdotProduct));

@@ -24,6 +24,7 @@ using pwiz.Common.SystemUtil.Caching;
 using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -75,13 +76,38 @@ internal sealed class RetentionTimeRegressionView : GraphView
         Clicked += (_, e) => ChooseNearestPoint(e);
     }
 
+    // The plot types of Skyline's PlotTypeRT, as Settings.Default.RTPlotType holds them
+    private const string PLOT_CORRELATION = "correlation";
+    private const string PLOT_RESIDUALS = "residuals";
+
+    private LiveReportState? _state;
+
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,
          Settings.Default.RTPointsType, Settings.Default.RTRegressionMethod, Settings.Default.RTRefinePeptides,
-         Settings.Default.RTResidualRThreshold, Settings.Default.RTPredictorVisible, Settings.Default.RtCalculatorOption, _originIndex);
+         Settings.Default.RTResidualRThreshold, Settings.Default.RTPredictorVisible, Settings.Default.RtCalculatorOption, _originIndex,
+         Settings.Default.RTPlotType);
+
+    /// <summary>
+    /// The regression the residuals are measured from, as RTLinearRegressionGraphPane's ResidualsRegression: the
+    /// predictor's, else the refined one, else the one through all the points, whichever first has a conversion.
+    /// Null when the graph shows the measured times themselves.
+    /// </summary>
+    private IRegressionFunction? ResidualsConversion
+    {
+        get
+        {
+            if (!Equals(Settings.Default.RTPlotType, PLOT_RESIDUALS) || _snapshot == null)
+                return null;
+            if (_snapshot.RegressionPredict?.Conversion != null)
+                return _snapshot.ConversionPredict ?? _snapshot.RegressionPredict.Conversion;
+            return _snapshot.RegressionRefined?.Conversion ?? _snapshot.RegressionAll?.Conversion;
+        }
+    }
 
     protected override void Offer(LiveReportState state)
     {
+        _state = state;
         _snapshot = null;
         var measuredResults = state.Document.Settings.MeasuredResults;
         if (measuredResults == null || state.ReplicateIndex < 0 || state.ReplicateIndex >= measuredResults.Chromatograms.Count)
@@ -106,7 +132,9 @@ internal sealed class RetentionTimeRegressionView : GraphView
                       ?? (_snapshot.Calculator != null
                           ? new AlignmentTarget.Irt(_snapshot.Calculator).GetAxisTitle(RTPeptideValue.Retention)
                           : string.Empty);
-        _yAxisTitle = "Measured Time (" + measuredResults.Chromatograms[state.ReplicateIndex].Name + ")";
+        _yAxisTitle = ResidualsConversion != null
+            ? "Time from Regression (" + measuredResults.Chromatograms[state.ReplicateIndex].Name + ")"
+            : "Measured Time (" + measuredResults.Chromatograms[state.ReplicateIndex].Name + ")";
         Draw(_snapshot, _settings, state.Selection.FirstOrDefault());
     }
 
@@ -129,7 +157,14 @@ internal sealed class RetentionTimeRegressionView : GraphView
     {
         var plot = BeginPlot();
         bool hasOutliers = snapshot.Outliers.Count > 0;
-        if (hasOutliers)
+        if (ResidualsConversion != null)
+        {
+            // As RTLinearRegressionGraphPane.GraphResiduals: the line the residuals are measured from lies along zero
+            var xs0 = snapshot.AllPoints.Select(GetX).ToList();
+            var zero = plot.Add.ScatterLine(new[] { xs0.Min(), xs0.Max() }, new[] { 0.0, 0.0 }, COLOR_LINE_REFINED);
+            zero.LineWidth = 1;
+        }
+        else if (hasOutliers)
         {
             AddRegressionLine(plot, snapshot.StatisticsRefined, snapshot.RegressionAll, "Regression Refined", COLOR_LINE_REFINED);
             AddRegressionLine(plot, snapshot.StatisticsAll, snapshot.RegressionAll, "Regression", COLOR_LINE_ALL);
@@ -139,7 +174,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
             AddRegressionLine(plot, snapshot.StatisticsAll, snapshot.RegressionAll,
                 settings.Refine ? "Regression Refined" : "Regression", COLOR_LINE_REFINED);
         }
-        if (snapshot.RegressionPredict != null && Settings.Default.RTPredictorVisible)
+        if (snapshot.RegressionPredict != null && Settings.Default.RTPredictorVisible && ResidualsConversion == null)
             AddRegressionLine(plot, snapshot.StatisticsPredict, snapshot.RegressionAll, "Predictor", COLOR_LINE_PREDICT);
 
         string pointsLabel = Helpers.PeptideToMoleculeTextMapper.Translate(settings.Refine ? "Peptides Refined" : "Peptides",
@@ -202,7 +237,13 @@ internal sealed class RetentionTimeRegressionView : GraphView
 
     private double GetX(DataPoint point) => point.X ?? _snapshot?.Calculator?.UnknownScore ?? 0;
 
-    private double GetY(DataPoint point) => point.Y ?? _snapshot?.Calculator?.UnknownScore ?? 0;
+    // As GraphData.GetYCorrelation and GetYResidual
+    private double GetY(DataPoint point)
+    {
+        if (ResidualsConversion is { } conversion && point.X.HasValue && point.Y.HasValue)
+            return Math.Round(point.Y.Value - conversion.GetY(point.X.Value), 6);
+        return point.Y ?? _snapshot?.Calculator?.UnknownScore ?? 0;
+    }
 
     private void ChooseNearestPoint(PlotClickedEventArgs e)
     {
@@ -224,6 +265,18 @@ internal sealed class RetentionTimeRegressionView : GraphView
 
     protected override void AddOptions(IList<MenuItem> options)
     {
+        var plotType = new MenuItem { Header = "Plot" };
+        plotType.Items.Add(ChoiceItem("Correlation", !Equals(Settings.Default.RTPlotType, PLOT_RESIDUALS),
+                                      () => Settings.Default.RTPlotType = PLOT_CORRELATION));
+        plotType.Items.Add(ChoiceItem("Residuals", Equals(Settings.Default.RTPlotType, PLOT_RESIDUALS),
+                                      () => Settings.Default.RTPlotType = PLOT_RESIDUALS));
+        options.Add(plotType);
+        var setThreshold = new MenuItem { Header = "Set Threshold..." };
+        setThreshold.Click += (_, _) => ShowRegressionRTThresholdDlg();
+        options.Add(setThreshold);
+        var createRegression = new MenuItem { Header = "Create Regression...", IsEnabled = _snapshot != null && !_runToRun };
+        createRegression.Click += (_, _) => CreateRegression();
+        options.Add(createRegression);
         options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
         options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
                                value => Settings.Default.RTPredictorVisible = value));
@@ -237,6 +290,53 @@ internal sealed class RetentionTimeRegressionView : GraphView
             }
             options.Add(origin);
         }
+    }
+
+    /// <summary>Set Threshold, as SkylineWindow.ShowRegressionRTThresholdDlg: the least r of the refined regression.</summary>
+    private void ShowRegressionRTThresholdDlg()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        new EditUI.RegressionRTThresholdDlg(Settings.Default.RTResidualRThreshold).ShowDialog<double?>(owner).ContinueWith(task =>
+        {
+            if (task.Result is not { } threshold)
+                return;
+            Settings.Default.RTResidualRThreshold = threshold;
+            OnOptionsChanged();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Create Regression, as SkylineWindow.CreateRegression: the refined regression, named for the document,
+    /// edited and then added to the user's regressions and made the document's retention time predictor.
+    /// </summary>
+    private void CreateRegression()
+    {
+        if (_snapshot == null || _state is not { } state || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var regression = (_settings?.Refine == true ? _snapshot.RegressionRefined : null) ?? _snapshot.RegressionAll;
+        if (regression == null)
+            return;
+        var window = state.DataSchema.SkylineWindow;
+        var existingNames = Settings.Default.RetentionTimeList.Select(item => item.Name).ToList();
+        string name = Path.GetFileNameWithoutExtension(window.DocumentFilePath) ?? "Regression";
+        if (existingNames.Contains(name))
+        {
+            int i = 2;
+            while (existingNames.Contains(name + i))
+                i++;
+            name += i;
+        }
+        regression = (RetentionTimeRegression)regression.ChangeName(name);
+        new SettingsUI.EditRTDlg(regression, existingNames).ShowDialog<RetentionTimeRegression?>(owner).ContinueWith(task =>
+        {
+            if (task.Result is not { } edited)
+                return;
+            Settings.Default.RetentionTimeList = Settings.Default.RetentionTimeList.ChangeAdd(edited);
+            window.ModifyDocument("Set regression " + edited.Name,
+                doc => doc.ChangeSettings(doc.Settings.ChangePeptidePrediction(p => p.ChangeRetentionTime(edited))),
+                pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     protected override void WriteData(TextWriter writer)
