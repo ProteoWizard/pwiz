@@ -91,6 +91,12 @@ namespace pwiz.Skyline.Ui
         ActionResult DragGraphXAxis(double xMin, double xMax);
 
         /// <summary>
+        /// The texts the window shows for the user to read rather than act on, such as its labels and the messages
+        /// that give counts or status, in reading order: top to bottom, and left to right along a line.
+        /// </summary>
+        IList<string> GetTexts();
+
+        /// <summary>
         /// What the window's graph shows, pane by pane, once it has computed what it draws: the titles, the curves
         /// with their legend labels and points, and the text on the plot.
         /// </summary>
@@ -104,6 +110,12 @@ namespace pwiz.Skyline.Ui
 
         /// <summary>The value of a control, as text.</summary>
         string GetValue(string controlId);
+
+        /// <summary>
+        /// Presses one key on a control, named with its modifiers as "Enter", "Down" or "Ctrl+V", as the keyboard
+        /// does while the control has the focus: Enter on a list's selected item opens it, as a double-click does.
+        /// </summary>
+        ActionResult SendKeyStroke(string controlId, string keyStroke);
 
         /// <summary>The choices a control offers.</summary>
         string[] GetOptions(string controlId);

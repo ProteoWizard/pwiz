@@ -23,6 +23,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using pwiz.SkylineAvalonia.Controls;
 using pwiz.SkylineAvalonia.Reports.Editor;
@@ -212,6 +213,28 @@ internal sealed class FormControls
             tab.IsSelected = true;
         else
             throw new InvalidOperationException(@"The control " + TextOf(control) + @" cannot be clicked.");
+    }
+
+    /// <summary>
+    /// Presses one key on the control, named with its modifiers as "Enter", "Down" or "Ctrl+V": the key goes
+    /// down and comes up on the control, as it does on the control that has the focus.
+    /// </summary>
+    public static void PressKey(Control control, string keyStroke)
+    {
+        if (!control.IsEffectivelyEnabled)
+            throw new InvalidOperationException(@"The control " + TextOf(control) + @" is disabled.");
+        var gesture = KeyGesture.Parse(keyStroke);
+        control.Focus();
+        foreach (var routedEvent in new[] { InputElement.KeyDownEvent, InputElement.KeyUpEvent })
+        {
+            control.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = routedEvent,
+                Key = gesture.Key,
+                KeyModifiers = gesture.KeyModifiers,
+                Source = control,
+            });
+        }
     }
 
     /// <summary>

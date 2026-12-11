@@ -157,8 +157,9 @@ namespace pwiz.SkylineTestPortable
                 @"Expecting the Associate Proteins form");
             var associateProteins = FindWindow(ASSOCIATE_PROTEINS);
             WaitForCondition(() => IsEnabled(associateProteins, "OK"), FASTA_WAIT_MILLIS, @"Expecting the protein association");
-            // The original's NewTargetsFinal counts, 11 proteins, 50 peptides, 51 precursors and 153 transitions,
-            // are the document OK makes, which VerifyResults checks: the dialog's status text is not a control
+            // The original's NewTargetsFinal counts, as the dialog's status line gives them
+            var texts = associateProteins.GetTexts();
+            Assert.IsTrue(texts.Contains(@"11 proteins, 50 peptides, 51 precursors, 153 transitions"), string.Join(@" | ", texts));
             Completed(associateProteins.DismissWithAcceptButton());
             WaitForCondition(() => !ReferenceEquals(document, App.Document) && App.Document.Settings.HasResults,
                 message: @"Expecting the import to start");

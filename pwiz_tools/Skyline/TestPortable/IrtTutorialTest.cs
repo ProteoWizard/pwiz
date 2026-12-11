@@ -43,9 +43,9 @@ namespace pwiz.SkylineTestPortable
     /// calibrated from the results, the iRT values pasted from their definition, and the regression of each
     /// replicate against it. The calculator is added through the predictor's editor, Add in its calculator list,
     /// rather than the Prediction tab's Calculator button, which has no text for a user, or a test, to find it by;
-    /// the predictor named for the calculator that button makes is made there too. No verb reads a graph's points or
-    /// a peak the chromatogram graph marks, so the regression is checked against the snapshot the regression graph
-    /// draws, and the peaks against the document's results. The method is not named TestIrtTutorial because
+    /// the predictor named for the calculator that button makes is made there too. The regression is checked against
+    /// the snapshot the regression graph draws, its outliers in the graph. No verb reads the peak the chromatogram
+    /// graph marks, so the peaks are checked against the document's results. The method is not named TestIrtTutorial because
     /// TestRunner requires test names to be unique.
     /// </summary>
     [TestClass]
@@ -141,6 +141,12 @@ namespace pwiz.SkylineTestPortable
             var document = App.Document;
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Replicate Comparison")));
             App.SelectedPath = document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            // As the WinForms test's GraphSummary.CurveCount and Categories: 3 curves, over the 2 replicates
+            var rtCurves = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:Retention Times"))
+                .GetGraphPanes().SelectMany(pane => pane.Curves).ToList();
+            Assert.AreEqual(3, rtCurves.Count, string.Join(@", ", rtCurves.Select(curve => curve.Label)));
+            foreach (var curve in rtCurves)
+                Assert.AreEqual(2, curve.X.Count, curve.Label);
             var firstTimes = PeakTimes(document.Peptides.First());
             Assert.AreEqual(11.3, firstTimes[0], 0.05);
             Assert.AreEqual(11.2, firstTimes[1], 0.05);
@@ -383,9 +389,7 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(11, App.Document.PeptideCount - OutlierCount(regression));
         }
 
-        // Find all unintegrated transitions, p. 14-15: 6 of them; then Integrate All. Choosing an item in Find Results
-        // selects it in the list, and no verb activates it to go to its transition, so the WinForms test's check that
-        // each shows the no-peak icon, and the chromatogram graph's best peak for one, are left out.
+        // Find all unintegrated transitions, p. 14-15: 6 of them, each without a peak; then Integrate All
         private void FindUnintegratedTransitions()
         {
             var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
@@ -400,6 +404,29 @@ namespace pwiz.SkylineTestPortable
             var matches = findResults.GetOptions(LIST_BOX);
             Assert.AreEqual(6, matches.Length);
             TakeScreenshot(findResults, 15);
+
+            // Review peaks with missing transitions, p. 16: Enter on each match goes to its transition, which has
+            // no peak in the replicate shown
+            Assert.AreEqual(matches.Length, matches.Distinct().Count(), string.Join(@" | ", matches));
+            for (int i = 0; i < matches.Length; i++)
+            {
+                Completed(findResults.SetValue(LIST_BOX, matches[i]));
+                Completed(findResults.SendKeyStroke(LIST_BOX, @"Enter"));
+                var document = App.Document;
+                var transitionPath = App.SelectedPath;
+                var transition = document.FindNode(transitionPath) as TransitionDocNode;
+                Assert.IsNotNull(transition, @"Expecting a transition selected for " + matches[i]);
+                Assert.AreEqual((float?)0, transition.GetPeakCountRatio(App.SelectedResultsIndex,
+                    document.Settings.TransitionSettings.Integration.IsIntegrateAll), matches[i]);
+                if (i == 3)
+                {
+                    // New peak picking picks the correct peak
+                    var precursor = (TransitionGroupDocNode)document.FindNode(transitionPath.Parent);
+                    var bestPeak = precursor.Results[App.SelectedResultsIndex].Single().RetentionTime;
+                    Assert.IsNotNull(bestPeak);
+                    Assert.AreEqual(19.8, bestPeak.Value, 0.05);
+                }
+            }
 
             Assert.IsFalse(App.Document.Settings.TransitionSettings.Integration.IsIntegrateAll);
             Completed(App.ClickMainMenuItem("Settings > Integrate All"));
@@ -418,6 +445,11 @@ namespace pwiz.SkylineTestPortable
             Completed(editIrtCalc.ClickButton("Add..."));
             var addPeptides = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Results..."), "AddIrtPeptidesDlg");
             TakeScreenshot(addPeptides, 18);
+            // As the WinForms test's PeptidesCount, RunsConvertedCount and RunsFailedCount, as the dialog tells them
+            var texts = addPeptides.GetTexts();
+            AssertTextShown(texts, @"148 new peptides will be added");
+            AssertTextShown(texts, @"2 runs were successfully converted");
+            Assert.IsFalse(texts.Any(text => text.Contains(@"not converted")), string.Join(@" | ", texts));
             var runs = Rows(addPeptides, "dataGridView");
             Assert.AreEqual(2, runs.Length);
             foreach (var run in runs)
@@ -436,6 +468,11 @@ namespace pwiz.SkylineTestPortable
             VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
             Assert.AreEqual(0, OutlierCount(regression));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
+        }
+
+        private static void AssertTextShown(IList<string> texts, string expected)
+        {
+            Assert.IsTrue(texts.Any(text => text.Contains(expected)), @"Expecting ""{0}"" among: {1}", expected, string.Join(@" | ", texts));
         }
 
         // As the WinForms test's RTGraphController.Outliers: the points the regression graph draws as its outliers,

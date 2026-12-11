@@ -261,6 +261,34 @@ namespace pwiz.Skyline.ToolsUI
             });
         }
 
+        public IList<string> GetTexts()
+        {
+            IList<string> texts = null;
+            DialogWatcher.EnsureCompleted(InvokeOnForm(form =>
+            {
+                var labels = new List<System.Windows.Forms.Label>();
+                AddVisibleLabels(form.Form, labels);
+                texts = labels.Where(label => !string.IsNullOrEmpty(label.Text))
+                    .Select(label => new { label.Text, Location = form.Form.PointToClient(label.PointToScreen(System.Drawing.Point.Empty)) })
+                    .OrderBy(label => label.Location.Y).ThenBy(label => label.Location.X)
+                    .Select(label => label.Text).ToList();
+            }));
+            return texts;
+        }
+
+        private static void AddVisibleLabels(System.Windows.Forms.Control parent, List<System.Windows.Forms.Label> labels)
+        {
+            foreach (System.Windows.Forms.Control control in parent.Controls)
+            {
+                if (!control.Visible)
+                    continue;
+                if (control is System.Windows.Forms.Label label)
+                    labels.Add(label);
+                else
+                    AddVisibleLabels(control, labels);
+            }
+        }
+
         public IList<GraphPaneInfo> GetGraphPanes()
         {
             // As a user waits for the graph to draw what the document and selection now ask of it
@@ -304,6 +332,12 @@ namespace pwiz.Skyline.ToolsUI
         public ActionResult SetValue(string controlId, string value) => Resolve().SetValue(controlId, value);
 
         public string GetValue(string controlId) => Resolve().GetFormValue(controlId);
+
+        public ActionResult SendKeyStroke(string controlId, string keyStroke)
+        {
+            var window = Resolve();
+            return window.PerformAction(() => UiActions.SendKeyStroke.InvokeNow(window.FindElement(controlId ?? string.Empty, UiActions.SendKeyStroke), keyStroke));
+        }
 
         public string[] GetOptions(string controlId) => Resolve().GetOptions(controlId);
 

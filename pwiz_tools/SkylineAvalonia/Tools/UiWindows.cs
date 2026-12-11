@@ -615,6 +615,32 @@ internal sealed class UiWindows
             });
         }
 
+        public IList<string> GetTexts()
+        {
+            _windows.WaitForUiIdle();
+            return _windows.OnUiThread(() =>
+            {
+                var form = _windows.FindFormControl(FormId);
+                return form.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(text => text.IsEffectivelyVisible && !string.IsNullOrEmpty(text.Text) && !IsOnActionableControl(text, form))
+                    .Select(text => (text.Text!, Location: text.TranslatePoint(new Point(0, 0), form) ?? default))
+                    .OrderBy(text => text.Location.Y).ThenBy(text => text.Location.X)
+                    .Select(text => text.Item1).ToList();
+            });
+        }
+
+        // A text on a control the user acts on, such as a button's caption or a list's item, which names the control
+        // rather than being read for itself
+        private static bool IsOnActionableControl(Visual text, Visual form)
+        {
+            for (var visual = text.GetVisualParent(); visual != null && !ReferenceEquals(visual, form); visual = visual.GetVisualParent())
+            {
+                if (visual is Button or TextBox or ComboBox or ListBox or TreeView or MenuItem or TabItem or TextGrid)
+                    return true;
+            }
+            return false;
+        }
+
         public IList<GraphPaneInfo> GetGraphPanes()
         {
             // The graphs draw what the document and selection ask of them in the passes after a change
@@ -645,6 +671,11 @@ internal sealed class UiWindows
         public ActionResult SetValue(string controlId, string value)
         {
             return _windows.Gesture(() => FormControls.SetValue(_windows.Controls(FormId).Find(controlId, FormControls.IsValued, @"field"), value));
+        }
+
+        public ActionResult SendKeyStroke(string controlId, string keyStroke)
+        {
+            return _windows.Gesture(() => FormControls.PressKey(_windows.Controls(FormId).Find(controlId, _ => true, @"control"), keyStroke));
         }
 
         public string GetValue(string controlId)

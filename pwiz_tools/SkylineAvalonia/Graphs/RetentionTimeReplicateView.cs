@@ -25,6 +25,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColors = Avalonia.Media.Colors;
@@ -133,6 +134,19 @@ internal sealed class RetentionTimeReplicateView : GraphView
         plot.YLabel("Retention Time");
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
         ShowPlot();
+    }
+
+    // The bars of each series in legend order, a point a replicate at its peak's time, or the lines of one value
+    protected override IList<GraphCurveInfo> DescribeCurves()
+    {
+        if (_series.Count == 0)
+            return base.DescribeCurves();
+        return _series.Select(series => new GraphCurveInfo
+        {
+            Label = series.Label,
+            X = Enumerable.Range(0, series.Ranges.Count).Select(i => (double)i).ToList(),
+            Y = series.Ranges.Select(range => range?.RetentionTime ?? double.NaN).ToList(),
+        }).ToList();
     }
 
     /// <summary>
