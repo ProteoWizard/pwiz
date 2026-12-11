@@ -25,6 +25,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
@@ -98,6 +99,49 @@ namespace pwiz.SkylineTestPortable
             App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
             ImportStudy7Results();
             InspectPeakIntegration();
+            // Data Inspection with Peak Areas View, p. 29, shows graphs, which this test does not read
+            SetStudy7Concentrations();
+            OpenStudy7Ii();
+        }
+
+        // The replicates' concentrations and sample types in the Document Grid, p. 31: the first two blanks, the other
+        // two standards of 175
+        private void SetStudy7Concentrations()
+        {
+            Completed(App.ClickMainMenuItem("View > Live Reports > Document Grid"));
+            Completed(DocumentGrid.ClickMenuItem("Reports", Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates));
+            Assert.AreEqual(STUDY7_REPLICATES.Length, Rows(DocumentGrid).Length);
+            int GridColumn(string caption)
+            {
+                int column = System.Array.IndexOf(Header(DocumentGrid), caption);
+                Assert.AreNotEqual(-1, column, caption);
+                return column;
+            }
+            var sampleTypes = new[] { SampleType.BLANK, SampleType.BLANK, SampleType.STANDARD, SampleType.STANDARD };
+            var concentrations = new[] { 0.0, 0.0, 175.0, 175.0 };
+            Completed(DocumentGrid.SetCurrentCellAddress(null, GridColumn("Sample Type"), 0));
+            Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(sampleTypes.Select(sampleType => sampleType.ToString()))));
+            Completed(DocumentGrid.SetCurrentCellAddress(null, GridColumn("Analyte Concentration"), 0));
+            Completed(DocumentGrid.SetGridText(null, TextUtil.LineSeparate(concentrations.Select(concentration => concentration.ToString(CultureInfo.CurrentCulture)))));
+            var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
+            for (int i = 0; i < chromatograms.Count; i++)
+            {
+                Assert.AreEqual(sampleTypes[i], chromatograms[i].SampleType, chromatograms[i].Name);
+                Assert.AreEqual(concentrations[i], chromatograms[i].AnalyteConcentration, chromatograms[i].Name);
+            }
+            TakeScreenshot(DocumentGrid, 31);
+            Completed(DocumentGrid.DismissWithCancelButton());
+            App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
+        }
+
+        // Further Exploration, p. 33: the document of the whole study, whose graphs the tutorial goes on to look at
+        private void OpenStudy7Ii()
+        {
+            App.OpenDocument(GetTestPath(@"Study 7\Study II\Study 7ii (site 52).sky"));
+            WaitForCondition(() => App.Document.Settings.HasResults && App.Document.Settings.MeasuredResults.IsLoaded,
+                IMPORT_WAIT_MILLIS, @"Expecting the results of Study 7ii to load");
+            foreach (var sequence in new[] { "LSEPAELTDAVK", "INDISHTQSVSAK" })
+                Assert.IsTrue(App.Document.Peptides.Any(peptide => peptide.Peptide.Sequence == sequence), sequence);
         }
 
         // Importing Data from a Multiple Sample WIFF file, p. 23, from the mzML files of its samples: the four runs,
