@@ -396,21 +396,31 @@ internal sealed class UiWindows
 
     /// <summary>
     /// The grid a user types into in a dialog, as the List Designer's, or null when the form has none. A grid on
-    /// a tab that is not showing is passed over.
+    /// a tab that is not showing is passed over. In a dialog with several, as Edit iRT Calculator's, the one named
+    /// <paramref name="gridId"/>, as the WinForms connector finds a grid by its name; else the first.
     /// </summary>
     // UI thread only
-    private EditableGrid? FindEditableGrid(string formId)
+    private EditableGrid? FindEditableGrid(string formId, string? gridId)
     {
         var form = FindFormControl(formId);
-        return form as EditableGrid ?? form.GetLogicalDescendants().OfType<EditableGrid>().FirstOrDefault(grid =>
-            !grid.GetLogicalAncestors().Any(ancestor => ancestor is TabItem { IsSelected: false }));
+        if (form is EditableGrid formGrid)
+            return formGrid;
+        var grids = form.GetLogicalDescendants().OfType<EditableGrid>().Where(grid =>
+            !grid.GetLogicalAncestors().Any(ancestor => ancestor is TabItem { IsSelected: false })).ToList();
+        return NamedOrFirst(grids, gridId);
     }
 
     /// <summary>The read-only grid of a dialog that has no grid to type into, as the Rule Editor's preview, or null.</summary>
     // UI thread only
-    private TextGrid? FindTextGrid(string formId)
+    private TextGrid? FindTextGrid(string formId, string? gridId)
     {
-        return FindFormControl(formId).GetLogicalDescendants().OfType<TextGrid>().FirstOrDefault();
+        return NamedOrFirst(FindFormControl(formId).GetLogicalDescendants().OfType<TextGrid>().ToList(), gridId);
+    }
+
+    private static TGrid? NamedOrFirst<TGrid>(IList<TGrid> grids, string? gridId) where TGrid : Control
+    {
+        return grids.FirstOrDefault(grid => gridId != null && string.Equals(grid.Name, gridId, StringComparison.OrdinalIgnoreCase))
+               ?? grids.FirstOrDefault();
     }
 
     /// <summary>A window or panel, found by its form id each time it is acted on.</summary>
@@ -719,9 +729,9 @@ internal sealed class UiWindows
         {
             if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null)
             {
-                if (_windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
+                if (_windows.OnUiThread(() => _windows.FindEditableGrid(FormId, gridId)) is { } editableGrid)
                     return _windows.OnUiThread(editableGrid.GetText);
-                if (_windows.OnUiThread(() => _windows.FindTextGrid(FormId)) is { } textGrid)
+                if (_windows.OnUiThread(() => _windows.FindTextGrid(FormId, gridId)) is { } textGrid)
                     return _windows.OnUiThread(textGrid.GetText);
             }
             var grid = _windows.WaitForReport(FormId);
@@ -737,13 +747,13 @@ internal sealed class UiWindows
         public ActionResult SetCurrentCellAddress(string gridId, int column, int row)
         {
             if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
-                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
+                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId, gridId)) is { } editableGrid)
             {
                 return _windows.Gesture(() => editableGrid.SetCurrentCell(column, row));
             }
             // A read-only preview has no current cell: the row is scrolled to, as a user scrolls to read it
             if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
-                _windows.OnUiThread(() => _windows.FindTextGrid(FormId)) is { } textGrid)
+                _windows.OnUiThread(() => _windows.FindTextGrid(FormId, gridId)) is { } textGrid)
             {
                 return _windows.Gesture(() => textGrid.ScrollToRow(row));
             }
@@ -770,7 +780,7 @@ internal sealed class UiWindows
         public ActionResult SetGridText(string gridId, string text)
         {
             if (_windows.OnUiThread(() => _windows.TryFindReportGrid(FormId)) == null &&
-                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId)) is { } editableGrid)
+                _windows.OnUiThread(() => _windows.FindEditableGrid(FormId, gridId)) is { } editableGrid)
             {
                 int pasted = 0;
                 var result = _windows.Gesture(() => pasted = editableGrid.Paste(text));

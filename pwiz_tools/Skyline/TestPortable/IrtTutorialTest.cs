@@ -26,6 +26,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
@@ -57,6 +58,10 @@ namespace pwiz.SkylineTestPortable
         private const string IRT_PREDICTOR_NAME = "iRT-C18";
         private const string STANDARD_NAME = "Biognosys (30 min cal)";
         private const string GRID_STANDARD = "gridViewStandard";
+        private const string GRID_LIBRARY = "gridViewLibrary";
+        private const string FIND_RESULTS = "FindResultsForm";
+        private const string ALSO_SEARCH_FOR = "Also search for";
+        private const string SHOW_ADVANCED = "Show Advanced >>";
         private const string UNSCHED_HUMAN1_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_1_30min-5-35";
         private const string UNSCHED_HUMAN2_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_2_30min-5-35";
         private const int PEPTIDE_COUNT = 11, TRANSITION_COUNT = 33;
@@ -82,6 +87,12 @@ namespace pwiz.SkylineTestPortable
             var listTimes = CheckPeakTimes();
             CreateCalculator(listTimes);
             CheckRegressions();
+            CreateHumanDocument();
+            EditPredictor();
+            ExportCalibrationLists();
+            ImportHumanCalibrationRuns();
+            FindUnintegratedTransitions();
+            AddHumanIrtValues();
         }
 
         // Load raw files for iRT calculator calibration, p. 2: the standard document's two runs, each a replicate
@@ -273,6 +284,154 @@ namespace pwiz.SkylineTestPortable
             App.SelectedResultsIndex = 1;
             VerifyRTRegression(1, 0.15, 15.04, 0.9991);
             App.SaveDocument(GetTestPath("iRT-C18 Calibrate.sky"));
+        }
+
+        // Create a document containing human and standard peptides, p. 10: the standard document added after the
+        // first protein of the human one, with File > Import > Document; p. 11: its heavy precursors removed
+        private void CreateHumanDocument()
+        {
+            App.OpenDocument(GetTestPath("iRT Human.sky"));
+            WaitForDocumentLoaded();
+            App.SelectedPath = new IdentityPath(App.Document.MoleculeGroups.First().Id);
+            var openDialog = Opened(App.ClickMainMenuItem("File > Import > Document..."), "Dialog:");
+            Completed(openDialog.SetValue("File name", GetTestPath("iRT-C18 Standard.sky")));
+            Completed(openDialog.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.PeptideTransitionCount == 1231, message: @"Expecting the standard document's targets");
+            WaitForDocumentLoaded();
+            var selected = App.Document.FindNode(App.SelectedPath) as PeptideGroupDocNode;
+            Assert.IsNotNull(selected, App.SelectedPath.ToString());
+            Assert.AreEqual("iRT-C18 Standard Peptides", selected.Name);
+            App.SaveDocument(GetTestPath("iRT Human+Standard.sky"));
+            App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
+
+            var refine = Opened(App.ClickMainMenuItem("Refine > Advanced..."), "RefineDlg");
+            Completed(refine.SetValue("Remove label type", IsotopeLabelType.HEAVY_NAME));
+            Completed(refine.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.PeptideTransitionCount != 1231, message: @"Expecting the heavy precursors removed");
+            Assert.AreEqual(632, App.Document.PeptideTransitionCount);
+        }
+
+        // Create auto-calculate regression RT predictor, p. 11: the iRT-C18 predictor, auto-calculated, in a 5 minute window
+        private void EditPredictor()
+        {
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Prediction"));
+            Completed(peptideSettings.SetValue("Retention time predictor", IRT_PREDICTOR_NAME));
+            var editRT = Opened(peptideSettings.SetValue("Retention time predictor", @"<Edit current...>"), "EditRTDlg");
+            Assert.AreEqual(IRT_PREDICTOR_NAME, editRT.GetValue("Name"));
+            Assert.AreEqual(IRT_CALC_NAME, editRT.GetValue("Calculator"));
+            Completed(editRT.SetValue("Auto-calculate regression", true.ToString()));
+            Completed(editRT.SetValue("Time window", 5.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(editRT, 11);
+            Completed(editRT.DismissWithAcceptButton());
+            Completed(peptideSettings.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.Settings.PeptideSettings.Prediction.RetentionTime?.Name == IRT_PREDICTOR_NAME,
+                message: @"Expecting the predictor in the document");
+            WaitForDocumentLoaded();
+            var predictor = App.Document.Settings.PeptideSettings.Prediction.RetentionTime;
+            Assert.IsTrue(predictor.IsAutoCalculated);
+            Assert.AreEqual(5, predictor.TimeWindow);
+            Assert.AreEqual(IRT_CALC_NAME, predictor.Calculator.Name);
+        }
+
+        // Export unscheduled transition list, p. 12: lists of at most 335 transitions, proteins ignored
+        private void ExportCalibrationLists()
+        {
+            const string calibrateBasename = "iRT Human+Standard Calibrate";
+            var exportDlg = Opened(App.ClickMainMenuItem("File > Export > Transition List..."), "ExportMethodDlg");
+            Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
+            Completed(exportDlg.SetValue("Ignore proteins", true.ToString()));
+            Completed(exportDlg.SetValue("Max transitions per sample injection", 335.ToString(CultureInfo.CurrentCulture)));
+            TakeScreenshot(exportDlg, 12);
+            string lastPath = GetTestPath(calibrateBasename + "_0002.csv");
+            var saveDialog = OpenedNext(exportDlg.ClickButton("OK"), "Dialog");
+            Completed(saveDialog.SetValue("File name", GetTestPath(calibrateBasename + TextUtil.EXT_CSV)));
+            Completed(saveDialog.DismissWithAcceptButton());
+            WaitForCondition(() => File.Exists(lastPath), message: @"Expecting " + lastPath);
+            WaitForCondition(() => !App.OpenWindows.Any(window => window.FormId == exportDlg.FormId),
+                message: @"Expecting the export dialog to close");
+            Assert.AreEqual(332, File.ReadAllLines(GetTestPath(calibrateBasename + "_0001.csv")).Length);
+            Assert.AreEqual(333, File.ReadAllLines(lastPath).Length);
+        }
+
+        // Import human peptide calibration results, p. 13: both runs in one replicate, the regression against the
+        // calculator, which has values for the standard peptides alone
+        private void ImportHumanCalibrationRuns()
+        {
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            Completed(importResults.SetValue("Add one new replicate", true.ToString()));
+            Completed(importResults.SetValue("Name", Resources.ImportResultsDlg_DefaultNewName_Default_Name));
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            Completed(openDataSource.SetValue("Source name", GetTestPath(string.Empty)));
+            Completed(openDataSource.ClickButton("Open"));
+            var runs = new[] { UNSCHED_HUMAN1_FILEROOT + MZML, UNSCHED_HUMAN2_FILEROOT + MZML };
+            Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+            openDataSource.ClickButton("Open");
+            WaitForCondition(() => App.Document.Settings.HasResults &&
+                                   App.Document.Settings.MeasuredResults.Chromatograms.Sum(chromatograms => chromatograms.FileCount) == 2,
+                IMPORT_WAIT_MILLIS, @"Expecting both runs in one replicate");
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+            Assert.AreEqual(Resources.ImportResultsDlg_DefaultNewName_Default_Name,
+                App.Document.Settings.MeasuredResults.Chromatograms.Single().Name);
+
+            var regression = App.OpenWindows.Single(IsRegressionGraph);
+            Completed(regression.ClickMenuItem(null, TreePath("Calculator", IRT_CALC_NAME)));
+            TakeScreenshot(regression, 13);
+            VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
+        }
+
+        // Find all unintegrated transitions, p. 14-15: 6 of them; then Integrate All. Choosing an item in Find Results
+        // selects it in the list, and no verb activates it to go to its transition, so the WinForms test's check that
+        // each shows the no-peak icon, and the chromatogram graph's best peak for one, are left out.
+        private void FindUnintegratedTransitions()
+        {
+            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
+            Completed(find.SetValue("Find what", string.Empty));
+            if (find.GetControls().Any(control => control.Path?.Text == SHOW_ADVANCED))
+                Completed(find.ClickButton(SHOW_ADVANCED));
+            Completed(find.CheckItem(ALSO_SEARCH_FOR, FindResources.UnintegratedTransitionFinder_DisplayName_Unintegrated_transitions, true));
+            TakeScreenshot(find, 14);
+            Completed(find.ClickButton("Find All"));
+            Completed(find.DismissWithButton("Close"));
+            var findResults = FindWindow(FIND_RESULTS);
+            var matches = findResults.GetOptions(LIST_BOX);
+            Assert.AreEqual(6, matches.Length);
+            TakeScreenshot(findResults, 15);
+
+            Assert.IsFalse(App.Document.Settings.TransitionSettings.Integration.IsIntegrateAll);
+            Completed(App.ClickMainMenuItem("Settings > Integrate All"));
+            Assert.IsTrue(App.Document.Settings.TransitionSettings.Integration.IsIntegrateAll);
+            findResults.DismissWithCancelButton();
+            WaitForDocumentLoaded();
+        }
+
+        // Calculate new iRT values for human peptides, p. 18: Add Results in the calculator the regression graph
+        // uses, 148 new peptides from both runs, the standards not recalibrated to them; p. 19: the regression with them
+        private void AddHumanIrtValues()
+        {
+            var regression = App.OpenWindows.Single(IsRegressionGraph);
+            var editIrtCalc = Opened(regression.ClickMenuItem(null, TreePath("Calculator", "Edit Current...")), "EditIrtCalcDlg");
+            Assert.AreEqual(0, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            Completed(editIrtCalc.ClickButton("Add..."));
+            var addPeptides = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Results..."), "AddIrtPeptidesDlg");
+            TakeScreenshot(addPeptides, 18);
+            var runs = Rows(addPeptides, "dataGridView");
+            Assert.AreEqual(2, runs.Length);
+            foreach (var run in runs)
+                Assert.AreEqual(Resources.AddIrtPeptidesDlg_AddIrtPeptidesDlg_Success, run.Last());
+            var recalibrate = OpenedNext(addPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
+            // No, as the WinForms test's Btn1Click answers it: the second of Yes, No and Cancel
+            Completed(recalibrate.DismissWithButton("No"));
+            Assert.AreEqual(148, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            var docBefore = App.Document;
+            Completed(editIrtCalc.DismissWithAcceptButton());
+            WaitForCondition(() => !ReferenceEquals(docBefore, App.Document), message: @"Expecting the predictor's calculator updated");
+            WaitForDocumentLoaded();
+
+            Assert.AreEqual(148, IrtDb.GetIrtDb(GetTestPath(IRT_CALC_NAME + IrtDb.EXT)).ReadPeptides().Count(peptide => !peptide.Standard));
+            TakeScreenshot(regression, 19);
+            VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
+            App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
         }
 
         private static bool IsRegressionGraph(IUiWindow window)

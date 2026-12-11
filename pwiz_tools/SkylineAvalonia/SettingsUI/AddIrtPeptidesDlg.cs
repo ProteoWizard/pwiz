@@ -85,7 +85,7 @@ internal sealed class AddIrtPeptidesDlg : Window
         }
         if (processed.ProviderData.Count > 0)
         {
-            var runs = new TextGrid { Height = 150, Width = 520 };
+            var runs = new TextGrid { Name = "dataGridView", Height = 150, Width = 520 };
             runs.SetRows(new[] { "File", "Points", "Equation", "R", "Result" }, processed.ProviderData.Select(RunRow));
             fields.Children.Add(runs);
         }
