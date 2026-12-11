@@ -46,7 +46,8 @@ internal sealed class RefineMenu
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("Accept _Proteins...", AcceptProteins));
         refine.Items.Add(Item("Remove _Empty Proteins", RemoveEmptyProteins));
-        refine.Items.Add(Item("_Associate Proteins...", ShowAssociateProteinsDlg));
+        refine.Items.Add(Item("Associa_te Proteins...", ShowAssociateProteinsDlg));
+        refine.Items.Add(Item("Re_name Proteins...", ShowRenameProteinsDlg));
         var sort = new MenuItem { Header = "_Sort Proteins" };
         sort.Items.Add(Item("By _Name", () => SortProteins("Sort proteins by name",
             PeptideGroupDocNode.CompareNames, MessageType.sort_protein_name)));
@@ -203,6 +204,38 @@ internal sealed class RefineMenu
                 return associated;
             }, formSettings.EntryCreator.Create);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Rename Proteins, as RefineMenu.ShowRenameProteinsDlg: each protein the
+    /// <see cref="EditUI.RenameProteinsDlg"/> names given its new name.
+    /// </summary>
+    public void ShowRenameProteinsDlg()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        new EditUI.RenameProteinsDlg(document).ShowDialog<IReadOnlyDictionary<string, string>?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } nameToNewName)
+                return;
+            var renamed = nameToNewName.Where(pair => !Equals(pair.Key, pair.Value)).ToList();
+            Modify("Rename proteins", doc => RenameProteins(doc, renamed),
+                docPair => AuditLogEntry.CreateCountChangeEntry(MessageType.renamed_single_protein,
+                    MessageType.renamed_proteins, docPair.NewDocumentType, renamed,
+                    pair => MessageArgs.Create(pair.Key, pair.Value), null));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // As RefineMenu.RenameProtein: the first protein with each name
+    private static SrmDocument RenameProteins(SrmDocument doc, IEnumerable<KeyValuePair<string, string>> renamed)
+    {
+        foreach (var pair in renamed)
+        {
+            var node = doc.MoleculeGroups.FirstOrDefault(nodePepGroup => Equals(pair.Key, nodePepGroup.Name));
+            if (node != null)
+                doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(pair.Value));
+        }
+        return doc;
     }
 
     /// <summary>Refine > Advanced, as RefineMenu.ShowRefineDlg.</summary>
