@@ -285,8 +285,10 @@ namespace TestPerf
             }
         }
 
+        private bool IsFullFileset => TestContext.TestName.EndsWith("FullFileset");
+
         // disable audit log comparison for FullFileset tests
-        public override bool AuditLogCompareLogs => !TestContext.TestName.EndsWith("FullFileset");
+        public override bool AuditLogCompareLogs => !IsFullFileset;
 
         private void SetInstrumentType(InstrumentSpecificValues instrumentValues)
         {
@@ -990,9 +992,55 @@ namespace TestPerf
             var actualCoefficients = editDlgFromSrm.PeakCalculatorsGrid.Items
                 .Select(item => item.Weight.HasValue ? Math.Round(item.Weight.Value, 4) : (double?)null).ToArray();
             if (IsRecordMode)
+            {
                 expectedCoefficients = actualCoefficients;
-            else
-                AssertEx.AreEqual(string.Join("|", expectedCoefficients), string.Join("|", actualCoefficients));
+                return;
+            }
+
+            var expectedText = string.Join("|", expectedCoefficients);
+            var actualText = string.Join("|", actualCoefficients);
+            if (!IsFullFileset)
+            {
+                AssertEx.AreEqual(expectedText, actualText);
+                return;
+            }
+
+            // The full-fileset models are trained on whole-proteome results, and their coefficients
+            // differ between machines by up to 0.1, so they are compared within a tolerance
+            Assert.AreEqual(expectedCoefficients.Length, actualCoefficients.Length,
+                "Expected coefficients <{0}> do not match actual <{1}>.", expectedText, actualText);
+            for (int i = 0; i < expectedCoefficients.Length; i++)
+            {
+                var expected = expectedCoefficients[i];
+                var actual = actualCoefficients[i];
+                if (expected.HasValue != actual.HasValue)
+                {
+                    Assert.Fail("Expected coefficients <{0}> do not match actual <{1}>.", expectedText, actualText);
+                }
+                if (!expected.HasValue)
+                    continue;
+                double tolerance = GetFullFilesetCoefficientTolerance(expected.Value);
+                if (Math.Abs(expected.Value - actual.Value) > tolerance)
+                {
+                    Assert.Fail("Coefficient {0} expected {1} but was {2}, outside tolerance {3}. Expected coefficients <{4}>, actual <{5}>.",
+                        i, expected.Value, actual.Value, tolerance, expectedText, actualText);
+                }
+            }
+        }
+
+        // Small coefficients vary most in relative terms (up to 16% between machines) and the
+        // largest absolute difference seen is 0.1, so the tolerance is relative to the expected
+        // value but bounded on both sides. The floor is below every expected coefficient, so
+        // none can change sign.
+        private const double FULL_FILESET_COEFFICIENT_RELATIVE_TOLERANCE = 0.2;
+        private const double FULL_FILESET_COEFFICIENT_MIN_TOLERANCE = 0.03;
+        private const double FULL_FILESET_COEFFICIENT_MAX_TOLERANCE = 0.15;
+
+        private static double GetFullFilesetCoefficientTolerance(double expected)
+        {
+            double tolerance = Math.Abs(expected) * FULL_FILESET_COEFFICIENT_RELATIVE_TOLERANCE;
+            return Math.Min(FULL_FILESET_COEFFICIENT_MAX_TOLERANCE,
+                Math.Max(FULL_FILESET_COEFFICIENT_MIN_TOLERANCE, tolerance));
         }
 
         private void ValidateMassErrors(MassErrorHistogramGraphPane massErrorPane, int index)
