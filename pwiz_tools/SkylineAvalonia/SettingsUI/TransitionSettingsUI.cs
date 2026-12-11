@@ -1202,8 +1202,9 @@ internal sealed class TransitionSettingsUI : Window
     }
 
     /// <summary>
-    /// As TransitionSettingsUI.OnFullScanEnabledChanged for peptides: MS1 filtering adds the precursor
-    /// to the ion types of the Filter tab, and turning it off takes it out unless the document had it.
+    /// As TransitionSettingsUI.OnFullScanEnabledChanged for MS1 filtering: it adds the precursor to the ion
+    /// types of the Filter tab, for peptides and for molecules, and turning it off takes it out unless the
+    /// document had it.
     /// </summary>
     private void UpdatePrecursorIonType()
     {
@@ -1211,14 +1212,39 @@ internal sealed class TransitionSettingsUI : Window
             return;
         bool ms1Enabled = _precursorAnalyzer.IsEnabled;
         var ionTypes = TransitionFilter.ParseTypes(_ionTypes.Text ?? string.Empty, new IonType[0]).ToList();
-        if (ionTypes.Contains(IonType.precursor) == ms1Enabled)
+        if (ionTypes.Contains(IonType.precursor) != ms1Enabled)
+        {
+            if (ms1Enabled)
+                ionTypes.Add(IonType.precursor);
+            else if (!_initialIonTypes.Contains(IonType.precursor))
+                ionTypes.Remove(IonType.precursor);
+            if (ionTypes.Count > 0)
+                _ionTypes.Text = TransitionFilter.ToStringIonTypes(ionTypes, true);
+        }
+        UpdateMoleculeIonType(IonType.precursor, ms1Enabled);
+    }
+
+    /// <summary>
+    /// As TransitionSettingsUI.OnFullScanEnabledChanged for the molecule ion types: MS1 filtering adds the
+    /// precursor, MS/MS filtering the fragment, and turning either off takes it out unless the document had it.
+    /// </summary>
+    private void UpdateMoleculeIonType(IonType ionType, bool enabled)
+    {
+        var ionTypes = TransitionFilter.ParseSmallMoleculeTypes(_moleculeIonTypes.Text ?? string.Empty, new IonType[0]).ToList();
+        if (ionTypes.Contains(ionType) == enabled)
             return;
-        if (ms1Enabled)
-            ionTypes.Add(IonType.precursor);
-        else if (!_initialIonTypes.Contains(IonType.precursor))
-            ionTypes.Remove(IonType.precursor);
+        if (!enabled)
+        {
+            if (_transitionSettings.Filter.SmallMoleculeIonTypes.Contains(ionType))
+                return;
+            ionTypes.Remove(ionType);
+        }
+        else if (ionType == IonType.custom)
+            ionTypes.Insert(0, ionType);
+        else
+            ionTypes.Add(ionType);
         if (ionTypes.Count > 0)
-            _ionTypes.Text = TransitionFilter.ToStringIonTypes(ionTypes, true);
+            _moleculeIonTypes.Text = TransitionFilter.ToStringSmallMoleculeIonTypes(ionTypes, true);
     }
 
     /// <summary>As FullScanSettingsControl.comboAcquisitionMethod_SelectedIndexChanged.</summary>
@@ -1250,6 +1276,8 @@ internal sealed class TransitionSettingsUI : Window
         UpdateSelectivityOption();
         UpdateRetentionTimeFilterUi();
         UpdateExclusionUi();
+        if (!_loading)
+            UpdateMoleculeIonType(IonType.custom, acquisitionMethod != FullScanAcquisitionMethod.None);
         // As TransitionSettingsUI.FullScanSettingsControl_OnAcquisitionMethodChanged
         if (!_loading && acquisitionMethod == FullScanAcquisitionMethod.SureQuant)
         {

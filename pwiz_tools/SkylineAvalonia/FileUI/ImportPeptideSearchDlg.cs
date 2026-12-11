@@ -415,7 +415,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         var missing = _importPeptideSearch.GetMissingResultsFiles().ToList();
         if (missing.Count > 0)
         {
-            panel.Children.Add(new TextBlock { Text = "Results files missing:" });
+            panel.Children.Add(new TextBlock { Text = "Missing results files:" });
             _resultsFilesMissing.ItemsSource = missing;
             panel.Children.Add(_resultsFilesMissing);
         }
@@ -459,13 +459,22 @@ internal sealed class ImportPeptideSearchDlg : Window
     private Control CreateModificationsPage()
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
-        panel.Children.Add(new TextBlock { Text = "Modifications:" });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "The imported search results appear to contain the modifications listed below. Please select the ones you wish to add to the document:",
+            TextWrapping = TextWrapping.Wrap,
+        });
         _modifications.SetItems(_matchedMods.Select(mod => mod.Name), new HashSet<string>());
         panel.Children.Add(_modifications);
+        // As MatchModificationsControl.cbSelectAll_CheckedChanged
+        var selectAll = new CheckBox { Content = "Select / deselect _all" };
+        selectAll.IsCheckedChanged += (_, _) =>
+            _modifications.SetCheckedTexts(selectAll.IsChecked == true ? _modifications.Texts.ToHashSet() : new HashSet<string>());
+        panel.Children.Add(selectAll);
         var unmatched = _importPeptideSearch.GetUnmatchedSequences();
         if (unmatched != null && unmatched.Count > 0)
         {
-            panel.Children.Add(new TextBlock { Text = "Unrecognized modifications:" });
+            panel.Children.Add(new TextBlock { Text = "The following modifications could not be interpreted." });
             _unmatched.ItemsSource = unmatched;
             panel.Children.Add(_unmatched);
         }
