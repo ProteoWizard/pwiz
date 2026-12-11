@@ -26,6 +26,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
@@ -46,6 +47,7 @@ namespace pwiz.SkylineTestPortable
         private const string YEAST_MINI = "Yeast_mini";
         private const string HEAVY_R = "Label:13C(6)15N(4) (C-term R)";
         private const string HEAVY_K = "Label:13C(6)15N(2) (C-term K)";
+        private const string HEAVY_R_13C = "Label:13C(6) (C-term R)";
         private const string LIBRARY_LIST = "Libraries";
         private const string ISOTOPE_LIST = "Isotope modifications";
         private const string MRMER_REPLICATE = "silac_1_to_4";
@@ -85,6 +87,81 @@ namespace pwiz.SkylineTestPortable
             ImportMrmerResults();
             RemoveInterferingTransitions();
             AdjustPeakBoundaries();
+            PrepareStudy7Document();
+            InsertStudy7TransitionList();
+            // Adjusting Modifications Manually, p. 19, is where this port stops: Edit > Modify, the Edit
+            // Modifications form and the Pick Children pop-up are not in Avalonia Skyline yet
+        }
+
+        // Preparing a Document to Accept the Study 7 Transition List, p. 18: heavy arginine labeled with 13C alone
+        // and heavy lysine, without the library and the background proteome
+        private void PrepareStudy7Document()
+        {
+            App.NewDocument();
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Modifications"));
+            var editMods = Opened(peptideSettings.ClickButton(EditIsotopeList), "EditListDlg");
+            var editMod = Opened(editMods.ClickButton("Add..."), "EditStaticModDlg");
+            Completed(editMod.SetValue("Name", HEAVY_R_13C));
+            Completed(editMod.DismissWithAcceptButton());
+            Completed(editMods.DismissWithAcceptButton());
+            Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_R_13C, true));
+            Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_K, true));
+            Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_R, false));
+            Completed(peptideSettings.ClickButton("Library"));
+            Completed(peptideSettings.CheckItem(LIBRARY_LIST, YEAST_MINI, false));
+            Completed(peptideSettings.ClickButton("Digestion"));
+            Completed(peptideSettings.SetValue("Background proteome", Resources.SettingsList_ELEMENT_NONE_None));
+            Completed(peptideSettings.DismissWithAcceptButton());
+            WaitForDocumentLoaded();
+
+            var settings = App.Document.Settings.PeptideSettings;
+            CollectionAssert.AreEquivalent(new[] { HEAVY_R_13C, HEAVY_K },
+                settings.Modifications.GetModifications(IsotopeLabelType.heavy).Select(mod => mod.Name).ToArray());
+            var heavyR = settings.Modifications.GetModifications(IsotopeLabelType.heavy).Single(mod => mod.Name == HEAVY_R_13C);
+            Assert.AreEqual("R", heavyR.AAs);
+            Assert.AreEqual(ModTerminus.C, heavyR.Terminus);
+            Assert.AreEqual(LabelAtoms.C13, heavyR.LabelAtoms);
+            Assert.IsFalse(settings.Libraries.HasLibraries);
+            Assert.IsTrue(settings.BackgroundProteome.IsNone);
+        }
+
+        // Pasting a Transition List into the Document, p. 19: the Simple sheet is refused for a product m/z past the
+        // instrument's range, then inserted once the range goes to 1800 m/z. The tutorial pastes into the Targets
+        // tree; Edit > Insert > Transition List takes the same text to the same column selection.
+        private void InsertStudy7TransitionList()
+        {
+            string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"Study 7\Study7 transition list.xls"), "Simple", 6, false);
+            var document = App.Document;
+            var insertDialog = Opened(App.ClickMainMenuItem("Edit > Insert > Transition List..."), "InsertTransitionListDlg");
+            var columnSelect = OpenedNext(insertDialog.SetValue(TransitionListText, text), "ImportTransitionListColumnSelectDlg");
+            var errorDialog = Opened(columnSelect.ClickButton("OK"), "ImportTransitionListErrorDlg");
+            AssertEx.AreComparableStrings(TextUtil.SpaceSeparate(
+                    Resources.MassListRowReader_CalcTransitionExplanations_The_product_m_z__0__is_out_of_range_for_the_instrument_settings__in_the_peptide_sequence__1_,
+                    Resources.MassListRowReader_CalcPrecursorExplanations_Check_the_Instrument_tab_in_the_Transition_Settings),
+                Rows(errorDialog)[0][0], 2);
+            TakeScreenshot(errorDialog, 18);
+            // The error acknowledged, and the import declined
+            Completed(errorDialog.DismissWithCancelButton());
+            Completed(columnSelect.DismissWithCancelButton());
+            Assert.AreSame(document, App.Document);
+
+            var transitionSettings = Opened(App.ClickMainMenuItem("Settings > Transition Settings..."), "TransitionSettingsUI");
+            Completed(transitionSettings.ClickButton("Instrument"));
+            Completed(transitionSettings.SetValue("Max m/z", 1800.ToString(CultureInfo.CurrentCulture)));
+            Completed(transitionSettings.DismissWithAcceptButton());
+            Assert.AreEqual(1800, App.Document.Settings.TransitionSettings.Instrument.MaxMz);
+
+            document = App.Document;
+            insertDialog = Opened(App.ClickMainMenuItem("Edit > Insert > Transition List..."), "InsertTransitionListDlg");
+            columnSelect = OpenedNext(insertDialog.SetValue(TransitionListText, text), "ImportTransitionListColumnSelectDlg");
+            Completed(columnSelect.DismissWithAcceptButton());
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transition list to be inserted");
+            WaitForDocumentLoaded();
+            // The peptides whose modifications the tutorial goes on to adjust
+            var sequences = App.Document.Peptides.Select(peptide => peptide.Peptide.Sequence).ToList();
+            foreach (var sequence in new[] { "AGLCQTFVYGGCR", "IVGGWECEK", "YEVQGEVFTKPQLWP" })
+                Assert.IsTrue(sequences.Contains(sequence), sequence);
         }
 
         // Preparing a Document to Accept a Transition List, p. 2: the library, the background proteome and the
@@ -124,6 +201,7 @@ namespace pwiz.SkylineTestPortable
             Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_R, true));
             Completed(peptideSettings.DismissWithAcceptButton());
             WaitForDocumentLoaded();
+            WaitForBackgroundProteomeLoaderCompleted();
 
             var settings = App.Document.Settings.PeptideSettings;
             Assert.AreEqual(YEAST_MINI, settings.Libraries.LibrarySpecs.Single().Name);

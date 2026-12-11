@@ -24,6 +24,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Ui;
 
 namespace pwiz.SkylineTestUtil
@@ -137,6 +138,14 @@ namespace pwiz.SkylineTestUtil
         protected void WaitForDocumentLoaded(int millis = WAIT_TIME_MILLIS)
         {
             WaitForCondition(() => App.IsDocumentLoaded, millis, @"Expecting a loaded document");
+        }
+
+        /// <summary>Waits until the document's background proteome, if it has one, has its protein details looked
+        /// up. A loaded document does not wait for that, and the lookup changes the document when it finishes.</summary>
+        protected void WaitForBackgroundProteomeLoaderCompleted(int millis = WAIT_TIME_MILLIS)
+        {
+            WaitForCondition(() => BackgroundProteomeManager.DocumentHasLoadedBackgroundProteomeOrNone(App.Document, true),
+                millis, @"Expecting the background proteome to be loaded");
         }
 
         /// <summary>Waits until <paramref name="condition"/> holds, and fails with <paramref name="message"/> if it does not in time.</summary>
