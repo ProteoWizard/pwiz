@@ -1332,6 +1332,11 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>True when every grid of the form shows rows that are up to date.</summary>
         internal bool AreGridsComplete => Grids().All(grid => grid.IsComplete);
 
+        /// <summary>True unless the form is a retention time regression graph still computing its regression,
+        /// before which its menu offers no Create Regression.</summary>
+        internal bool IsGraphComplete =>
+            !(Form is GraphSummary summary && summary.TryGetGraphPane(out RTLinearRegressionGraphPane pane)) || pane.IsComplete;
+
         private IList<GridElement> Grids() =>
             SelfAndDescendants().OfType<GridElement>().OrderBy(grid => grid.IsMainGrid ? 0 : 1).ToList();
 

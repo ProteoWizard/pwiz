@@ -226,35 +226,13 @@ namespace pwiz.SkylineTestPortable
             Completed(regression.ClickMenuItem(null, "Plot > Residuals"));
             Completed(regression.ClickMenuItem(null, "Plot > Correlation"));
 
-            var editRT = Opened(ClickWhenEnabled(regression, "Create Regression..."), "EditRTDlg");
+            var editRT = Opened(regression.ClickMenuItem(null, "Create Regression..."), "EditRTDlg");
             Completed(editRT.DismissWithAcceptButton());
             WaitForCondition(() => App.Document.Settings.PeptideSettings.Prediction.RetentionTime != null,
                 message: @"Expecting the regression to be the document's predictor");
             var predictor = App.Document.Settings.PeptideSettings.Prediction.RetentionTime;
             Assert.AreEqual(146, predictor.PeptideTimes.Count);
             Assert.AreEqual(15.76, predictor.TimeWindow, 0.05);
-        }
-
-        /// <summary>
-        /// Clicks an item of the graph's menu once it is enabled. The graph computes its regression in the
-        /// background and offers Create Regression only when it has one, as a user sees once the graph updates.
-        /// </summary>
-        private static ActionResult ClickWhenEnabled(IUiWindow graph, string menuPath)
-        {
-            ActionResult result = null;
-            WaitForCondition(() =>
-            {
-                try
-                {
-                    result = graph.ClickMenuItem(null, menuPath);
-                    return true;
-                }
-                catch (Exception e) when (e.Message.Contains(@"disabled"))
-                {
-                    return false;
-                }
-            }, message: @"Expecting " + menuPath + @" to be enabled");
-            return result;
         }
 
         // View > Retention Times > Regression > Score To Run, shown or brought forward

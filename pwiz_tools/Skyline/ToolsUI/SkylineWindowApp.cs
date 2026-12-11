@@ -273,6 +273,8 @@ namespace pwiz.Skyline.ToolsUI
             // A column's menu is there once the report shows its columns, as a user sees them
             if (!string.IsNullOrEmpty(control))
                 WhenFormReady(form => form.AreGridsComplete);
+            // A graph's menu offers what its data allows once the graph has computed it, as a user sees it drawn
+            WhenFormReady(form => form.IsGraphComplete);
             return InvokeOnForm(form =>
             {
                 // Which menu is meant follows from what "control" names, and MainToolStrip is exactly that dispatch:
