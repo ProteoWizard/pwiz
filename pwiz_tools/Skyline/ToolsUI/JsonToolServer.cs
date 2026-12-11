@@ -285,13 +285,7 @@ namespace pwiz.Skyline.ToolsUI
                                 break;
 
                             var responseJson = HandleRequestWatchingForDisconnect(pipe, requestBytes);
-                            // Compact JSON and a newline, in one write. A client reading in message mode gets
-                            // one message and ignores the newline as whitespace. A client reading in byte mode,
-                            // as one on macOS or Linux must, knows the response ended at the newline.
-                            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
-                            pipe.Write(responseBytes, 0, responseBytes.Length);
-                            pipe.Flush();
-                            pipe.WaitForPipeDrain();
+                            SendResponse(pipe, responseJson);
                         }
                         catch (IOException)
                         {
@@ -305,6 +299,19 @@ namespace pwiz.Skyline.ToolsUI
                         Thread.Sleep(100); // Brief pause before retrying
                 }
             }
+        }
+
+        /// <summary>
+        /// Writes a response, which is compact JSON, and a newline after it, in one write. A client
+        /// reading in message mode gets one message and ignores the newline as whitespace. A client
+        /// reading in byte mode, as one on macOS or Linux must, knows the response ended at the newline.
+        /// </summary>
+        private static void SendResponse(PipeStream pipe, string responseJson)
+        {
+            var responseBytes = Encoding.UTF8.GetBytes(responseJson + '\n');
+            pipe.Write(responseBytes, 0, responseBytes.Length);
+            pipe.Flush();
+            pipe.WaitForPipeDrain();
         }
 
         /// <summary>
