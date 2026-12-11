@@ -154,6 +154,15 @@ public class MzmlWindowReadTests
             AssertSame(expected[firstLeg + 2], Snapshot(list.GetSpectrum(firstLeg + 2, getBinaryData: true)), "after looking back");
             Assert.IsTrue(list.ParsingAhead);
 
+            // So are look-backs that keep coming, as long as the walk goes on between them:
+            // only reads off the walk in a row count against it.
+            for (int i = firstLeg + 3; i < firstLeg + 11; i++)
+            {
+                AssertSame(expected[i - firstLeg], Snapshot(list.GetSpectrum(i - firstLeg, getBinaryData: true)), "repeated look back");
+                AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "between look backs");
+                Assert.IsTrue(list.ParsingAhead, "look-backs between forward reads stopped the workers");
+            }
+
             // Going back and staying there leaves the walk: the workers stop.
             foreach (int i in new[] { 20, 12, 5, 30 })
                 AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "scattered");
@@ -322,6 +331,38 @@ public class MzmlWindowReadTests
                 Assert.IsFalse(list.WindowUnusable,
                     $"threads {threads}: a corrupt spectrum is not a reason to stop using the window");
             }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Left alone, the setting chooses a thread count for the machine, and a null config means
+    /// the same; a count that is asked for is the count used.
+    /// </summary>
+    [TestMethod]
+    public void DecodeThreads_DefaultIsChosenForTheMachine()
+    {
+        string path = WriteFixture();
+        try
+        {
+            int expectedDefault = Math.Max(1, Math.Min(8, Environment.ProcessorCount / 2));
+            Assert.AreEqual(expectedDefault, ReaderConfig.DefaultMzmlDecodeThreads);
+            Assert.AreEqual(0, new ReaderConfig().MzmlDecodeThreads);
+            var expected = ReadEager(path);
+            foreach (var config in new[] { new ReaderConfig(), null, new ReaderConfig { MzmlDecodeThreads = -3 } })
+            {
+                using var msd = new MSData();
+                ReaderList.Default.Read(path, msd, 0, config);
+                var list = (SpectrumList_Mzml)msd.Run.SpectrumList!;
+                Assert.AreEqual(expectedDefault, list.DecodeThreadsInEffect);
+                for (int i = 0; i < list.Count; i++)
+                    AssertSame(expected[i], Snapshot(list.GetSpectrum(i, getBinaryData: true)), "default threads");
+            }
+            using var msdOne = new MSData();
+            Assert.AreEqual(1, OpenLazy(path, msdOne, threads: 1).DecodeThreadsInEffect);
         }
         finally
         {
