@@ -44,7 +44,8 @@
 
   <!-- What .NET has in its runtime and .NET Framework does not: System.Web.HttpUtility
        (DocumentLocation's query strings) and System.Text.Json (the JSON tool client and its
-       source-generated SkylineJsonSerializerContext). -->
+       source-generated SkylineJsonSerializerContext). This is the only System.Text.Json pin:
+       the AI Connector gets the package through its reference to this project. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Drawing" />
