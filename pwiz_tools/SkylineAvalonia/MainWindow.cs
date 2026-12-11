@@ -506,6 +506,7 @@ internal sealed class MainWindow : Window
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
+        edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
         edit.Items.Add(new Separator());
         var insert = new MenuItem { Header = "_Insert" };
         var insertProteins = new MenuItem { Header = "Pr_oteins..." };
@@ -1496,6 +1497,63 @@ internal sealed class MainWindow : Window
             var listHeavyMods = Settings.Default.HeavyModList.ToArray();
             ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Modify {0}", nodePep.ModifiedSequenceDisplay),
                 docCurrent.ChangePeptideMods(path, explicitMods, false, listStaticMods, listHeavyMods));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Edit > Unique Peptides, as EditMenu.ShowUniquePeptidesDlg: the peptides of the selected proteins checked
+    /// against the background proteome, those the user excludes removed from the document. A proteome in the older
+    /// format, which cannot find peptide sequences quickly, is not upgraded here.
+    /// </summary>
+    private void ShowUniquePeptidesDlg()
+    {
+        if (Document is not { } document)
+            return;
+        var backgroundProteome = document.Settings.PeptideSettings.BackgroundProteome;
+        if (backgroundProteome.IsNone)
+        {
+            _ = Alerts.MessageDlg.Show(this, TextUtil.LineSeparate("Inspecting peptide uniqueness requires a background proteome.",
+                "Choose a background proteome in the Digestions tab of the Peptide Settings."));
+            return;
+        }
+        // The proteins of the selected nodes that have peptides, each once
+        var proteins = SelectedPaths.Where(path => path.Length > 0)
+            .Select(path => document.FindNode(path.GetIdentity(0)) as PeptideGroupDocNode)
+            .OfType<PeptideGroupDocNode>()
+            .Where(nodeGroup => nodeGroup.Molecules.Any())
+            .Distinct().ToList();
+        if (proteins.Count == 0)
+            return;
+        bool digested;
+        try
+        {
+            using var proteomeDb = backgroundProteome.OpenProteomeDb();
+            digested = proteomeDb.IsDigested();
+        }
+        catch (Exception x)
+        {
+            _ = Alerts.MessageDlg.Show(this, x.Message);
+            return;
+        }
+        if (!digested)
+        {
+            _ = Alerts.MessageDlg.Show(this, string.Format(CultureInfo.CurrentCulture,
+                "The background proteome '{0}' is in an older format, which cannot find peptide sequences efficiently. Upgrading it is not supported yet.",
+                backgroundProteome.Name));
+            return;
+        }
+        new EditUI.UniquePeptidesDlg(document, proteins).ShowDialog<IReadOnlyList<IdentityPath>?>(this).ContinueWith(task =>
+        {
+            var excluded = task.Result;
+            if (excluded == null || excluded.Count == 0 || _documentWindow == null)
+                return;
+            var labels = excluded.Select(path => document.FindNode(path)).OfType<PeptideDocNode>()
+                .Select(nodePep => nodePep.ModifiedSequenceDisplay).ToList();
+            _documentWindow.ModifyDocument("Exclude peptides",
+                doc => EditUI.UniquePeptidesDlg.ExcludePeptides(doc, excluded),
+                docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                    pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptide,
+                    pwiz.Skyline.Model.AuditLog.MessageType.excluded_peptides, docPair.NewDocumentType, labels, labels.Count));
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 

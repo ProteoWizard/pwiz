@@ -23,6 +23,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.SkylineAvalonia.Controls;
 
@@ -158,11 +159,14 @@ internal sealed class EditableGrid : UserControl
         CurrentCell = (CurrentCell.Column, Math.Max(0, Math.Min(row, _values.Count - 1)));
     }
 
-    /// <summary>The column headers and the rows, the new row left out, as tab-separated columns and newline-separated rows.</summary>
+    /// <summary>
+    /// The column headers and the rows, the new row left out, as tab-separated columns and newline-separated rows,
+    /// with tabs and line breaks in a header or cell escaped, as Skyline's grids give theirs.
+    /// </summary>
     public string GetText()
     {
-        var lines = new List<string> { string.Join('\t', _columns.Select(column => column.Header)) };
-        lines.AddRange(Rows.Select(row => string.Join('\t', row)));
+        var lines = new List<string> { TextUtil.ToEscapedTSV(_columns.Select(column => column.Header)) };
+        lines.AddRange(Rows.Select(row => TextUtil.ToEscapedTSV(row)));
         return string.Join(Environment.NewLine, lines);
     }
 

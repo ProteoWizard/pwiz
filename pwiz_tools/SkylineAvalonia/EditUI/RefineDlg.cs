@@ -26,12 +26,14 @@ using Avalonia.LogicalTree;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
 
 namespace pwiz.SkylineAvalonia.EditUI;
 
 /// <summary>
-/// Refine > Advanced, as Skyline's RefineDlg with its Document and Results tabs: the rules by which targets
-/// are removed from the document, or picked again. The Results tab shows only when the document has results.
+/// Refine > Advanced, as Skyline's RefineDlg with its Document, Results and Consistency tabs: the rules by which
+/// targets are removed from the document, or picked again. The Results tab shows only when the document has
+/// results, and the Consistency tab, peak area CV and detection rules, only when it has two replicates or more.
 /// OK closes the dialog with the rules, as a <see cref="RefinementSettings"/>, when every field is valid;
 /// Cancel gives null.
 /// </summary>
@@ -39,6 +41,8 @@ internal sealed class RefineDlg : Window
 {
     private const string REMOVE_LABEL_TYPE = "Remove label type:";
     private const string ADD_LABEL_TYPE = "Add label type:";
+    private const string PRECURSORS = "Precursors";
+    private const string PRODUCTS = "Products";
 
     private readonly SrmDocument _document;
     private readonly SrmSettings _settings;
@@ -71,6 +75,15 @@ internal sealed class RefineDlg : Window
     private readonly TextBox _minDotProduct = new() { Width = 70, IsEnabled = false };
     private readonly TextBox _minIdotProduct = new() { Width = 70, IsEnabled = false };
     private readonly ComboBox _replicateUse = new() { Width = 100 };
+
+    // Consistency tab
+    private readonly TextBox _cvCutoff = new() { Width = 70 };
+    private readonly ComboBox _normalizeTo = new() { Width = 200 };
+    private readonly ComboBox _transitions = new() { Width = 100 };
+    private readonly ComboBox _transitionType = new() { Width = 100 };
+    private readonly TextBox _qValueCutoff = new() { Width = 70 };
+    private readonly NumericUpDown _detections = new() { Width = 120, FormatString = "0", Increment = 1 };
+    private readonly List<NormalizeOption> _normalizeOptions = new();
 
     public RefineDlg(SrmDocument document)
     {
@@ -106,6 +119,8 @@ internal sealed class RefineDlg : Window
             _minIdotProduct.IsEnabled = _settings.TransitionSettings.FullScan.IsHighResPrecursor;
             _tabs.Items.Add(new TabItem { Header = "Results", Content = CreateResultsTab() });
         }
+        if (_settings.HasResults && _settings.MeasuredResults.Chromatograms.Count >= 2)
+            _tabs.Items.Add(new TabItem { Header = "Consistency", Content = CreateConsistencyTab() });
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -179,6 +194,75 @@ internal sealed class RefineDlg : Window
         return panel;
     }
 
+    // As RefineDlg's constructor for the Consistency tab: Q values and detections only with a trained peak scoring
+    // model; summed transitions all, best, or a count up to the most any precursor has; the transition types the
+    // document has
+    private Control CreateConsistencyTab()
+    {
+        _qValueCutoff.IsEnabled = _settings.PeptideSettings.Integration.PeakScoringModel.IsTrained;
+        _detections.IsEnabled = _qValueCutoff.IsEnabled;
+        _detections.Minimum = 1;
+        _detections.Maximum = _settings.MeasuredResults.Chromatograms.Count;
+        _detections.Value = 1;
+
+        _normalizeOptions.Add(NormalizeOption.DEFAULT);
+        _normalizeOptions.AddRange(NormalizeOption.AvailableNormalizeOptions(_document));
+        _normalizeOptions.Add(NormalizeOption.NONE);
+        _normalizeTo.ItemsSource = _normalizeOptions.Select(option => option.Caption).ToList();
+        _normalizeTo.SelectedIndex = _normalizeOptions.Count - 1;
+
+        var transitions = new List<string> { "all", "best" };
+        int maxTransitions = _document.MoleculeTransitionGroups.Select(nodeGroup => nodeGroup.TransitionCount).DefaultIfEmpty().Max();
+        for (int i = 1; i <= maxTransitions; i++)
+            transitions.Add(i.ToString(CultureInfo.CurrentCulture));
+        _transitions.ItemsSource = transitions;
+        _transitions.SelectedIndex = 0;
+
+        var transitionTypes = new List<string>();
+        if (_document.MoleculeTransitions.Any(nodeTran => nodeTran.IsMs1))
+            transitionTypes.Add(PRECURSORS);
+        if (_document.MoleculeTransitions.Any(nodeTran => !nodeTran.IsMs1))
+            transitionTypes.Add(PRODUCTS);
+        _transitionType.ItemsSource = transitionTypes;
+        _transitionType.SelectedIndex = transitionTypes.Count - 1;
+        _transitionType.IsEnabled = transitionTypes.Count > 1;
+
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        panel.Children.Add(new TextBlock { Text = "Peak Areas", FontWeight = Avalonia.Media.FontWeight.SemiBold });
+        var cvRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        cvRow.Children.Add(_cvCutoff);
+        cvRow.Children.Add(new TextBlock { Text = "%", VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(Field("CV cutoff:", cvRow));
+        panel.Children.Add(Field("Normalize to:", _normalizeTo));
+        var transitionRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        transitionRow.Children.Add(Field("Summed transitions:", _transitions));
+        transitionRow.Children.Add(Field("Transition type:", _transitionType));
+        panel.Children.Add(transitionRow);
+        panel.Children.Add(new TextBlock { Text = "Detection", FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
+        panel.Children.Add(Field("Q value cutoff:", _qValueCutoff));
+        var detectionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        detectionsRow.Children.Add(_detections);
+        detectionsRow.Children.Add(new TextBlock { Text = "replicates", VerticalAlignment = VerticalAlignment.Center });
+        panel.Children.Add(Field("Detected in:", detectionsRow));
+        return panel;
+    }
+
+    // As RefineDlg.GetTransitionFromIdx: the last choice is all transitions, a count from 2 up is that many of
+    // the best, and best or 1 is the best one
+    private AreaCVTransitions GetTransitions(out int? countTransitions)
+    {
+        countTransitions = null;
+        int index = _transitions.SelectedIndex;
+        if (index <= 0 || index == _transitions.ItemCount - 1)
+            return AreaCVTransitions.all;
+        if (index > 2)
+        {
+            countTransitions = index - 1;
+            return AreaCVTransitions.count;
+        }
+        return AreaCVTransitions.best;
+    }
+
     private static Control Field(string label, Control control)
     {
         return Field(new TextBlock { Text = label }, control);
@@ -193,7 +277,7 @@ internal sealed class RefineDlg : Window
         return field;
     }
 
-    /// <summary>As RefineDlg.OkDialog for the Document and Results tabs.</summary>
+    /// <summary>As RefineDlg.OkDialog for the Document, Results and Consistency tabs.</summary>
     public void OkDialog()
     {
         if (!TryGetOptionalInteger(_minPeptides, "Min peptides per protein", 0, 10, out int? minPeptidesPerProtein))
@@ -232,6 +316,16 @@ internal sealed class RefineDlg : Window
             return;
         if (!TryGetOptionalDecimal(_minIdotProduct, "Min idotp", 0, 1, out double? idotProductThreshold))
             return;
+        if (!TryGetOptionalDecimal(_cvCutoff, "CV cutoff", 0, double.MaxValue, out double? cvCutoff))
+            return;
+        if (!TryGetOptionalDecimal(_qValueCutoff, "Q value cutoff", 0, 1, out double? qValueCutoff))
+            return;
+        int? minimumDetections = _detections.IsEnabled && _detections.Value.HasValue ? (int)_detections.Value.Value : null;
+        var normalizeOption = _normalizeTo.SelectedIndex >= 0 ? _normalizeOptions[_normalizeTo.SelectedIndex] : NormalizeOption.NONE;
+        var transitions = GetTransitions(out int? countTransitions);
+        var msLevel = Equals(_transitionType.SelectedItem, PRECURSORS)
+            ? AreaCVMsLevel.precursors
+            : AreaCVMsLevel.products;
 
         Close(new RefinementSettings
         {
@@ -256,6 +350,13 @@ internal sealed class RefineDlg : Window
             AutoPickChildrenAll = (_autoPeptides.IsChecked == true ? PickLevel.peptides : 0) |
                                   (_autoPrecursors.IsChecked == true ? PickLevel.precursors : 0) |
                                   (_autoTransitions.IsChecked == true ? PickLevel.transitions : 0),
+            CVCutoff = cvCutoff,
+            QValueCutoff = qValueCutoff,
+            MinimumDetections = minimumDetections,
+            NormalizationMethod = normalizeOption,
+            Transitions = transitions,
+            CountTransitions = countTransitions,
+            MSLevel = msLevel,
         });
     }
 

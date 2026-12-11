@@ -25,6 +25,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
 namespace pwiz.SkylineTestPortable
@@ -34,17 +35,19 @@ namespace pwiz.SkylineTestPortable
     /// MethodEditTutorialTest walks them, through <see cref="ISkylineApp"/> alone: the public spectral library
     /// added to the libraries with the Library tab's Edit list, the Digestion tab, the proteins of a FASTA file
     /// added with File > Import > FASTA, keeping the proteins with no peptides, the transition settings, the
-    /// peptides per protein limited by their rank in the library, Refine > Remove Empty Proteins, a peptide list
-    /// added with Edit > Insert, and Refine > Advanced. The library the tutorial builds from search results, and the
-    /// background proteome it builds, are left out, so the FASTA proteins are picked by the public library
-    /// alone, and the protein list, which names proteins of the background proteome, is left out too. The method is not named TestMethodEditTutorial because TestRunner requires test names to be
-    /// unique.
+    /// peptides per protein limited by their rank in the library, Refine > Remove Empty Proteins, the background
+    /// proteome built from a FASTA file, a protein list and a peptide list added with Edit > Insert,
+    /// Refine > Advanced, and Edit > Unique Peptides. The library the tutorial builds from search results is left
+    /// out, so the FASTA proteins are picked by the public library alone. The method is not named
+    /// TestMethodEditTutorial because TestRunner requires test names to be unique.
     /// </summary>
     [TestClass]
     public class MethodEditTutorialTest : AbstractTutorialAppTest
     {
         private const string YEAST_GPM = "Yeast (GPM)";
         private const string LIBRARY_LIST = "Libraries";
+        private const string YEAST = "Yeast";
+        private const int PROTEOME_WAIT_MILLIS = 120 * 1000;
 
         [TestMethod]
         public void TestMethodEditTutorialPortable()
@@ -63,12 +66,15 @@ namespace pwiz.SkylineTestPortable
         {
             App.NewDocument();
             AddPublicLibrary();
+            BuildBackgroundProteome();
             ImportFasta();
             ChangeTransitionSettings();
             LimitPeptidesPerProtein();
             RemoveEmptyProteins();
+            InsertProteinList();
             InsertPeptideList();
             RefineMinTransitions();
+            CheckPeptideUniqueness();
         }
 
         // Proteins, peptides, precursors and transitions in the document, as one text, so that an assertion
@@ -107,6 +113,43 @@ namespace pwiz.SkylineTestPortable
             Assert.IsInstanceOfType(libraries.LibrarySpecs[0], typeof(XHunterLibSpec));
             Assert.AreEqual(PeptidePick.library, libraries.Pick);
             Assert.IsTrue(libraries.IsLoaded);
+        }
+
+        // Creating a Background Proteome File, p. 3: an empty proteome file made with Create..., and the proteins of
+        // the yeast FASTA file added to it, 61 of them repeated sequences
+        private void BuildBackgroundProteome()
+        {
+            string proteomePath = GetTestPath(@"FASTA\Yeast.protdb");
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Digestion"));
+            var buildProteome = Opened(peptideSettings.SetValue("Background proteome", @"<Add...>"), "BuildBackgroundProteomeDlg");
+            Completed(buildProteome.SetValue("Name", YEAST));
+            var createDialog = Opened(buildProteome.ClickButton("Create..."), "Dialog:");
+            Completed(createDialog.SetValue("File name", proteomePath));
+            Completed(createDialog.DismissWithAcceptButton());
+            WaitForCondition(() => proteomePath == buildProteome.GetValue("Proteome file"), message: @"Expecting " + proteomePath);
+            var addDialog = Opened(buildProteome.ClickButton("Add File..."), "Dialog:");
+            Completed(addDialog.SetValue("File name", GetTestPath(@"FASTA\sgd_yeast.fasta")));
+            // The message may show before the click is over, as in WinForms, or after it
+            var added = addDialog.DismissWithAcceptButton();
+            Assert.IsTrue(added.Completed || added.FormId.StartsWith(@"MessageDlg:"), added.FormId);
+            WaitForCondition(() => App.OpenWindows.Any(window => window.FormId.StartsWith(@"MessageDlg:")), PROTEOME_WAIT_MILLIS,
+                @"Expecting the repeated sequences message");
+            var repeatsDlg = FindWindow("MessageDlg");
+            // The form's detail is cut short, so its first sentence, with the count, is compared
+            string repeatsMessage = string.Format(Resources.BuildBackgroundProteomeDlg_AddFastaFile_The_added_file_included__0__repeated_protein_sequences__Their_names_were_added_as_aliases_to_ensure_the_protein_list_contains_only_one_copy_of_each_sequence_, 61);
+            StringAssert.Contains(repeatsDlg.GetFormInfo().DetailedMessage, repeatsMessage.Substring(0, repeatsMessage.IndexOf('.') + 1));
+            Completed(repeatsDlg.DismissWithAcceptButton());
+            CollectionAssert.AreEqual(new[] { @"sgd_yeast.fasta" }, buildProteome.GetOptions("FASTA files"));
+            Completed(buildProteome.DismissWithAcceptButton());
+            Assert.AreEqual(YEAST, peptideSettings.GetValue("Background proteome"));
+            Completed(peptideSettings.DismissWithAcceptButton());
+            WaitForBackgroundProteomeLoaderCompleted(PROTEOME_WAIT_MILLIS);
+            WaitForDocumentLoaded();
+
+            var backgroundProteome = App.Document.Settings.PeptideSettings.BackgroundProteome;
+            Assert.AreEqual(YEAST, backgroundProteome.Name);
+            Assert.AreEqual(proteomePath, backgroundProteome.DatabasePath);
         }
 
         // Pasting FASTA Sequences, p. 5: the tutorial pastes the file's text, which File > Import > FASTA reads
@@ -177,6 +220,24 @@ namespace pwiz.SkylineTestPortable
             Assert.IsTrue(App.Document.MoleculeGroups.All(protein => protein.MoleculeCount > 0));
         }
 
+        // Inserting a Protein List, p. 11: proteins named alone, their sequences found in the background proteome,
+        // added after the last protein; then the proteins with no peptides removed
+        private void InsertProteinList()
+        {
+            int proteinCount = App.Document.MoleculeGroupCount;
+            App.SelectedPath = new IdentityPath(App.Document.MoleculeGroups.Last().PeptideGroup);
+            var pasteDlg = Opened(App.ClickMainMenuItem("Edit > Insert > Proteins..."), "PasteDlg");
+            Completed(pasteDlg.SetCurrentCellAddress(null, 0, 0));
+            Completed(pasteDlg.SetGridText(null, File.ReadAllText(GetTestPath(@"FASTA\Protein list.txt"))));
+            Completed(pasteDlg.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.MoleculeGroupCount > proteinCount, message: @"Expecting the proteins");
+            WaitForDocumentLoaded();
+            Assert.AreEqual(@"36/58/58/278", DocumentCounts);
+
+            Completed(App.ClickMainMenuItem("Refine > Remove Empty Proteins"));
+            Assert.AreEqual(@"24/58/58/278", DocumentCounts);
+        }
+
         // Inserting a Peptide List, p. 13: the peptides listed added in front of the first protein
         private void InsertPeptideList()
         {
@@ -188,7 +249,7 @@ namespace pwiz.SkylineTestPortable
             Completed(pasteDlg.DismissWithAcceptButton());
             WaitForCondition(() => App.Document.MoleculeCount > peptideCount, message: @"Expecting the peptides");
             WaitForDocumentLoaded();
-            Assert.AreEqual(@"20/59/59/283", DocumentCounts);
+            Assert.AreEqual(@"25/70/70/338", DocumentCounts);
         }
 
         // Simple Refinement, p. 16: the precursors with fewer than 5 transitions removed
@@ -197,8 +258,26 @@ namespace pwiz.SkylineTestPortable
             var refineDlg = Opened(App.ClickMainMenuItem("Refine > Advanced..."), "RefineDlg");
             Completed(refineDlg.SetValue("Min transitions per precursor", 5.ToString(CultureInfo.CurrentCulture)));
             Completed(refineDlg.DismissWithAcceptButton());
-            Assert.AreEqual(@"20/53/53/265", DocumentCounts);
+            Assert.AreEqual(@"25/64/64/320", DocumentCounts);
             Assert.IsTrue(App.Document.MoleculeTransitionGroups.All(precursor => precursor.TransitionCount >= 5));
+        }
+
+        // Checking Peptide Uniqueness, p. 18: the one peptide of the second to last protein is found in other
+        // proteins of the background proteome, 5 of them; OK with it still included leaves the document as it was,
+        // and the protein is deleted
+        private void CheckPeptideUniqueness()
+        {
+            var document = App.Document;
+            var protein = document.MoleculeGroups.ElementAt(document.MoleculeGroupCount - 2);
+            App.SelectedPath = new IdentityPath(protein.PeptideGroup);
+            var uniquePeptides = Opened(App.ClickMainMenuItem("Edit > Unique Peptides..."), "UniquePeptidesDlg");
+            WaitForCondition(() => Rows(uniquePeptides).Length == 1, PROTEOME_WAIT_MILLIS, @"Expecting the peptide's row");
+            Assert.AreEqual(7, Header(uniquePeptides).Length);
+            Completed(uniquePeptides.DismissWithAcceptButton());
+            Assert.AreSame(document, App.Document);
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            WaitForCondition(() => App.Document.MoleculeGroupCount < document.MoleculeGroupCount, message: @"Expecting the protein deleted");
+            Assert.AreEqual(@"24/63/63/315", DocumentCounts);
         }
     }
 }
