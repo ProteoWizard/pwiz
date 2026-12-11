@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -17,39 +17,33 @@
  * limitations under the License.
  */
 using System;
-using System.Data.Common;
 using System.Data.SQLite;
 using System.IO;
-using pwiz.Common.Database.NHibernate;
+using pwiz.BiblioSpec.IO;
+using pwiz.Common.Database;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Util
 {
     internal class PooledSqliteConnection : ConnectionId<SQLiteConnection>, IPooledStream
     {
+        // The library reader on the open connection, and the connection it was made for
+        private BlibReader _reader;
+        private SQLiteConnection _readerConnection;
+
         public PooledSqliteConnection(ConnectionPool connectionPool, string filePath) : base(connectionPool)
         {
             FilePath = filePath;
             FileTime = File.GetLastWriteTime(FilePath);
         }
 
-        private string FilePath { get; set; }
+        public string FilePath { get; private set; }
         private DateTime FileTime { get; set; }
 
         protected override IDisposable Connect()
         {
-            DbProviderFactory fact = new SQLiteFactory();
-            SQLiteConnection conn = (SQLiteConnection) fact.CreateConnection();
-            if (conn != null)
-            {
-                var connectionStringBuilder =
-                    SessionFactoryFactory.SQLiteConnectionStringBuilderFromFilePath(FilePath);
-                connectionStringBuilder.Version = 3;
-
-                conn.ConnectionString = connectionStringBuilder.ToString();
-                conn.Open();
-            }
-            return conn;
+            return SqliteOperations.OpenConnection(FilePath);
         }
 
         Stream IPooledStream.Stream
@@ -86,6 +80,11 @@ namespace pwiz.Skyline.Util
             Disconnect();
         }
 
+        public override string ToString()
+        {
+            return $@"PooledSqliteConnection({FilePath})"; // Not L10N - debug only
+        }
+
         /// <summary>
         /// Invoke a function passing in the Connection while holding a lock on this.
         /// If an error happens, close the Connection, so that it will be reopened later.
@@ -107,6 +106,25 @@ namespace pwiz.Skyline.Util
                         FilePath), x);
                 }
             }
+        }
+
+        /// <summary>
+        /// Invoke a function passing in a <see cref="BlibReader"/> on the Connection, as
+        /// <see cref="ExecuteWithConnection{T}"/> does with the Connection itself. The reader is
+        /// kept with the connection it reads, since it remembers which tables and columns the
+        /// library has, and made again once the pool has opened the file anew.
+        /// </summary>
+        public T ExecuteWithReader<T>(Func<BlibReader, T> function)
+        {
+            return ExecuteWithConnection(connection =>
+            {
+                if (!ReferenceEquals(connection, _readerConnection))
+                {
+                    _reader = new BlibReader(connection);
+                    _readerConnection = connection;
+                }
+                return function(_reader);
+            });
         }
     }
 }

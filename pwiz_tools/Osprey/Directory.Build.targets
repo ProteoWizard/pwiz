@@ -1,0 +1,74 @@
+<Project>
+
+  <!-- The patched Parquet.Net reference, which used to live here. Imported here as well as from
+       pwiz_tools/Directory.Build.targets because this file, being the nearest
+       Directory.Build.targets, is the only one MSBuild imports for the Osprey tree. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Shared\Lib\Parquet\ParquetNet.targets" />
+
+  <!-- The libtorch native runtime and CarafeSharp's pretrained models, for the projects that set
+       UseLibTorch=true (see Directory.Build.props). -->
+  <Import Project="$(MSBuildThisFileDirectory)..\CarafeSharp\LibTorch.targets" />
+
+  <!-- ProteowizardWrapper, CommonUtil and pwiz-sharp are not in Osprey.sln, so a solution build
+       strips Configuration and Platform from references to them and every level below falls back
+       to Debug|AnyCPU. Give them this build's Configuration and Platform (x64 from build.ps1 and the
+       x64 solution configuration), as pwiz_tools\Directory.Build.targets does for Skyline.sln, so
+       Osprey, Skyline, package.ps1 and the pwiz-sharp tests share one pwiz-sharp build in
+       bin\x64\<Configuration>. A target rather than reference metadata, because the SDK flattens
+       transitive references into every Osprey project and each one must pass the same global
+       properties, or a second instance is built. -->
+  <Target Name="CarryConfigurationToOutOfSolutionReferences"
+          AfterTargets="AssignProjectConfiguration"
+          Condition="'$(CurrentSolutionConfigurationContents)' != ''">
+    <ItemGroup>
+      <ProjectReferenceWithConfiguration Condition="'%(ProjectReferenceWithConfiguration.SetConfiguration)' == ''">
+        <SetConfiguration>Configuration=$(Configuration)</SetConfiguration>
+        <SetPlatform>Platform=$(Platform);ShouldUnsetParentConfigurationAndPlatform=false</SetPlatform>
+        <GlobalPropertiesToRemove />
+      </ProjectReferenceWithConfiguration>
+    </ItemGroup>
+  </Target>
+
+  <!-- Stamp the Osprey version + git short hash on EVERY build path, not just
+       build.ps1 / package.ps1. A plain `dotnet build`, a Debug build in VS, and
+       a Carafe/redistribution `dotnet publish` all bypass those scripts and
+       would otherwise ship the Directory.Build.props placeholder
+       (26.1.1.0: DOY 0, no hash): an untraceable binary, the exact defect that
+       made a build-vs-build FDRBench attribution impossible. This target runs
+       stamp-version.ps1, which
+       dot-sources version.ps1 (the single source of the YEAR.ORDINAL.BRANCH.DOY +
+       hash formula shared with build.ps1 / package.ps1), and sets:
+
+         * InformationalVersion = numeric-shorthash[-dirty]  (Skyline scheme,
+           mirrors pwiz_tools/Skyline AssemblyInformationalVersion; OspreyVersion
+           parses it back for the version display). Set on every path.
+         * Version = numeric  only while it is still the props placeholder, so an
+           explicit /p:Version (a global property) still wins. build.ps1 and
+           package.ps1 no longer pass one: a global property flows into every
+           referenced project, so it also stamped the libraries Osprey shares with
+           Skyline (BiblioSpec.IO) and made the two builds recompile each other's
+           output on every switch. This target is now how the scripts' builds get
+           their version too, and they check the result.
+
+       pwsh is a hard project prerequisite (pwiz_tools/Osprey/tcbuild.bat), so the
+       Exec is reliable on every build agent and dev shell. If git or pwsh is
+       genuinely absent the Exec is non-fatal (ContinueOnError) and the build keeps
+       the placeholder: a visibly-unstamped binary rather than a failed build.
+       Set OspreyDisableGitStamp=true to skip stamping (e.g. a hermetic build). -->
+  <Target Name="StampOspreyInformationalVersion"
+          BeforeTargets="GetAssemblyVersion;CoreGenerateAssemblyInfo"
+          Condition="'$(OspreyDisableGitStamp)' != 'true'">
+    <Exec Command="pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)stamp-version.ps1&quot;"
+          ConsoleToMSBuild="true"
+          StandardOutputImportance="low"
+          ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_OspreyStamp" />
+      <Output TaskParameter="ExitCode" PropertyName="_OspreyStampExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(_OspreyStampExit)' == '0' and '$(_OspreyStamp.Trim())' != ''">
+      <InformationalVersion>$(_OspreyStamp.Trim())</InformationalVersion>
+      <Version Condition="'$(Version)' == '' or '$(Version)' == '26.1.1.0'">$(InformationalVersion.Split('-')[0])</Version>
+    </PropertyGroup>
+  </Target>
+
+</Project>

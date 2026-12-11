@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SortRESX - dev/build console utility. Multi-target net472;net10.0 (was classic). Pure console
+       (no WinForms/Drawing), so the net8 target is plain net10.0. Only framework references. -->
+  <PropertyGroup>
+    <ProjectGuid>{30D3FE4B-08BE-48EE-AFAB-25086B0D63AD}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>SortRESX</RootNamespace>
+    <AssemblyName>SortRESX</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

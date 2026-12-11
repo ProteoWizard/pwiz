@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -46,7 +46,7 @@ namespace pwiz.SkylineTestFunctional
 
         protected override void DoTest()
         {
-            Directory.CreateDirectory(TestContext.TestDir);
+            Directory.CreateDirectory(TestContext.TestRunDirectory);
 
             {
                 var fullScanDlg = ShowDialog<TransitionSettingsUI>(SkylineWindow.ShowTransitionSettingsUI);

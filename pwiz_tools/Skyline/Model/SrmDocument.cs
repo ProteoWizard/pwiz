@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -54,9 +54,9 @@ using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using pwiz.Common.Chemistry;
+using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Controls.SeqNode;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -191,6 +191,31 @@ namespace pwiz.Skyline.Model
     }
 
     /// <summary>
+    /// EventArgs supplied with the <see cref="SkylineWindow.DocumentSavedEvent"/>.
+    /// The document path refers to the saved location. A boolean is supplied to
+    /// allow changing behavior if this document was saved for the first time.
+    /// </summary>
+    public class DocumentSavedEventArgs : EventArgs
+    {
+        public DocumentSavedEventArgs(string documentPath, bool isSaveAs = false)
+        {
+            DocumentFilePath = documentPath;
+            IsSaveAs = isSaveAs;
+        }
+
+        /// <summary>
+        /// Path where the document was saved.
+        /// </summary>
+        public string DocumentFilePath { get; }
+
+        /// <summary>
+        /// True when this document is saved to a new location. This happens when a new document
+        /// is saved for the first time or an existing document is saved to a new path.
+        /// </summary>
+        public bool IsSaveAs { get; }
+    }
+
+    /// <summary>
     /// Root <see cref="Identity"/> class for a document.
     /// </summary>
     public class SrmDocumentId : Identity
@@ -233,7 +258,7 @@ namespace pwiz.Skyline.Model
 
         public static string FILTER_DOC
         {
-            get { return TextUtil.FileDialogFilter(Resources.SrmDocument_FILTER_DOC_Skyline_Documents, EXT); }
+            get { return TextUtil.FileDialogFilter(ModelResources.SrmDocument_FILTER_DOC_Skyline_Documents, EXT); }
         }
 
         public static string FILTER_DOC_AND_SKY_ZIP
@@ -241,7 +266,7 @@ namespace pwiz.Skyline.Model
             // Used only in the open file dialog.
             get
             {
-                return TextUtil.FileDialogFilter(Resources.SrmDocument_FILTER_DOC_AND_SKY_ZIP_Skyline_Files, EXT,
+                return TextUtil.FileDialogFilter(ModelResources.SrmDocument_FILTER_DOC_AND_SKY_ZIP_Skyline_Files, EXT,
                                                  SrmDocumentSharing.EXT_SKY_ZIP, SkypFile.EXT);
             }    
         }
@@ -576,7 +601,7 @@ namespace pwiz.Skyline.Model
             if (rtRegression == null || rtRegression.Calculator == null)
                 return new HashSet<Target>();
 
-            var regressionPeps = rtRegression.Calculator.GetStandardPeptides(Peptides.Select(
+            var regressionPeps = rtRegression.Calculator.GetStandardPeptides(Molecules.Select(
                 nodePep => Settings.GetModifiedSequence(nodePep)));
             return new HashSet<Target>(regressionPeps);
         }
@@ -618,7 +643,7 @@ namespace pwiz.Skyline.Model
                     yield return whyNot;
                 if ((whyNot = OptimizationDbManager.IsNotLoadedDocumentExplained(this)) != null)
                     yield return whyNot;
-                if ((whyNot = DocumentRetentionTimes.IsNotLoadedExplained(Settings)) != null)
+                if ((whyNot = DocumentRetentionTimes.IsNotLoadedExplained(this)) != null)
                     yield return whyNot;
                 if ((whyNot = IonMobilityLibraryManager.IsNotLoadedDocumentExplained(this)) != null)
                     yield return whyNot;
@@ -704,14 +729,14 @@ namespace pwiz.Skyline.Model
 
         public string GetSmallMoleculeGroupId()
         {
-            return GetMoleculeGroupId(Resources.SrmDocument_GetSmallMoleculeGroupId_molecules);
+            return GetMoleculeGroupId(ModelResources.SrmDocument_GetSmallMoleculeGroupId_molecules);
         }
 
         public string GetPeptideGroupId(bool peptideList)
         {
             string baseId = peptideList
-                ? Resources.SrmDocument_GetPeptideGroupId_peptides 
-                : Resources.SrmDocument_GetPeptideGroupId_sequence;
+                ? ModelResources.SrmDocument_GetPeptideGroupId_peptides 
+                : ModelResources.SrmDocument_GetPeptideGroupId_sequence;
             return GetMoleculeGroupId(baseId);
         }
 
@@ -763,10 +788,10 @@ namespace pwiz.Skyline.Model
             {
                 // Make sure peptide standards lists are up to date
                 docClone.Settings = docClone.Settings.CachePeptideStandards(Children, docClone.Children);
-            }
 
-            // Note protein metadata readiness
-            docClone.IsProteinMetadataPending = docClone.CalcIsProteinMetadataPending();
+                // Note protein metadata readiness
+                docClone.IsProteinMetadataPending = docClone.CalcIsProteinMetadataPending();
+            }
 
             // If iRT standards have changed, reset auto-calculated conversion to make sure they are
             // updated on a background thread
@@ -1003,138 +1028,147 @@ namespace pwiz.Skyline.Model
                 diff.Monitor = progressMonitor;
             }
 
+            bool annotationChange =
+                !Equals(settingsNew.DataSettings.AnnotationDefs, Settings.DataSettings.AnnotationDefs);
             // If there were no changes that require DocNode tree updates
-            if (DeferSettingsChanges || !diff.RequiresDocNodeUpdate)
-                return ChangeSettingsNoDiff(settingsNew);
-            else
+            if (DeferSettingsChanges || !(diff.RequiresDocNodeUpdate || annotationChange))
             {
-                IList<DocNode> childrenNew;
-                if (diff.DiffPeptides)
+                return ChangeSettingsNoDiff(settingsNew);
+            }
+            IList<DocNode> childrenNew;
+            if (diff.DiffPeptides)
+            {
+                // Changes on peptides need to be done on the peptide groups, which
+                // may not achieve that great parallelism, if there is a very large
+                // peptide group, like Decoys
+                var childrenParallel = new DocNode[Children.Count];
+                var settingsParallel = settingsNew;
+                int currentPeptide = 0;
+                int totalPeptides = Children.Count;
+
+                // If we are looking at peptide uniqueness against a background proteome,
+                // it's faster to do those checks with a comprehensive list of peptides of 
+                // potential interest rather than taking them one by one.
+                // So we'll precalculate the peptides using any other filter settings
+                // before we go on to apply the uniqueness check.
+                var uniquenessPrecheckChildren = new List<PeptideDocNode>[Children.Count];
+                Dictionary<Target, bool> uniquenessDict = null;
+                if (settingsNew.PeptideSettings.Filter.PeptideUniqueness != PeptideFilter.PeptideUniquenessConstraint.none &&
+                    !settingsNew.PeptideSettings.NeedsBackgroundProteomeUniquenessCheckProcessing)
                 {
-                    // Changes on peptides need to be done on the peptide groups, which
-                    // may not achieve that great parallelism, if there is a very large
-                    // peptide group, like Decoys
-                    var childrenParallel = new DocNode[Children.Count];
-                    var settingsParallel = settingsNew;
-                    int currentPeptide = 0;
-                    int totalPeptides = Children.Count;
-
-                    // If we are looking at peptide uniqueness against a background proteome,
-                    // it's faster to do those checks with a comprehensive list of peptides of 
-                    // potential interest rather than taking them one by one.
-                    // So we'll precalculate the peptides using any other filter settings
-                    // before we go on to apply the uniqueness check.
-                    var uniquenessPrecheckChildren = new List<PeptideDocNode>[Children.Count];
-                    Dictionary<Target, bool> uniquenessDict = null;
-                    if (settingsNew.PeptideSettings.Filter.PeptideUniqueness != PeptideFilter.PeptideUniquenessConstraint.none &&
-                        !settingsNew.PeptideSettings.NeedsBackgroundProteomeUniquenessCheckProcessing)
-                    {
-                        // Generate the peptide docnodes with no uniqueness filter
-                        var settingsNoUniquenessFilter =
-                            settingsNew.ChangePeptideSettings(
-                                settingsNew.PeptideSettings.ChangeFilter(
-                                    settingsNew.PeptideSettings.Filter.ChangePeptideUniqueness(
-                                        PeptideFilter.PeptideUniquenessConstraint.none)));
-                        uniquenessPrecheckChildren = new List<PeptideDocNode>[Children.Count];
-                        totalPeptides *= 2; // We have to run the list twice
-                        ParallelEx.For(0, Children.Count, i =>
-                        {
-                            if (progressMonitor != null)
-                            {
-                                var percentComplete = ProgressStatus.ThreadsafeIncementPercent(ref currentPeptide, totalPeptides);
-                                if (percentComplete.HasValue && percentComplete.Value < 100)
-                                    progressMonitor.ChangeProgress(status => status.ChangePercentComplete(percentComplete.Value));
-                            }
-                            var nodeGroup = (PeptideGroupDocNode)Children[i];
-                            uniquenessPrecheckChildren[i] = nodeGroup.GetPeptideNodes(settingsNoUniquenessFilter, true).ToList();
-                        });
-                        var uniquenessPrecheckPeptidesOfInterest = new List<Target>(uniquenessPrecheckChildren.SelectMany(u => u.Select(p => p.Peptide.Target)));
-                        // Update cache for uniqueness checks against the background proteome while we have worker threads available
-                        uniquenessDict = settingsNew.PeptideSettings.Filter.CheckPeptideUniqueness(settingsNew, uniquenessPrecheckPeptidesOfInterest, progressMonitor);
-                    }
-
-                    // Now perform or complete the peptide selection
+                    // Generate the peptide docnodes with no uniqueness filter
+                    var settingsNoUniquenessFilter =
+                        settingsNew.ChangePeptideSettings(
+                            settingsNew.PeptideSettings.ChangeFilter(
+                                settingsNew.PeptideSettings.Filter.ChangePeptideUniqueness(
+                                    PeptideFilter.PeptideUniquenessConstraint.none)));
+                    uniquenessPrecheckChildren = new List<PeptideDocNode>[Children.Count];
+                    totalPeptides *= 2; // We have to run the list twice
                     ParallelEx.For(0, Children.Count, i =>
                     {
                         if (progressMonitor != null)
                         {
-                            if (progressMonitor.IsCanceled())
-                                throw new OperationCanceledException();
                             var percentComplete = ProgressStatus.ThreadsafeIncementPercent(ref currentPeptide, totalPeptides);
                             if (percentComplete.HasValue && percentComplete.Value < 100)
                                 progressMonitor.ChangeProgress(status => status.ChangePercentComplete(percentComplete.Value));
                         }
                         var nodeGroup = (PeptideGroupDocNode)Children[i];
-                        childrenParallel[i] = nodeGroup.ChangeSettings(settingsParallel, diff,
-                           new DocumentSettingsContext(uniquenessPrecheckChildren[i], uniquenessDict)); 
+                        uniquenessPrecheckChildren[i] = nodeGroup.GetPeptideNodes(settingsNoUniquenessFilter, true).ToList();
                     });
-                    childrenNew = childrenParallel;
+                    var uniquenessPrecheckPeptidesOfInterest = new List<Target>(uniquenessPrecheckChildren.SelectMany(u => u.Select(p => p.Peptide.Target)));
+                    // Update cache for uniqueness checks against the background proteome while we have worker threads available
+                    uniquenessDict = settingsNew.PeptideSettings.Filter.CheckPeptideUniqueness(settingsNew, uniquenessPrecheckPeptidesOfInterest, progressMonitor);
                 }
-                else
+
+                // Now perform or complete the peptide selection
+                ParallelEx.For(0, Children.Count, i =>
                 {
-                    // Changes that do not change the peptides can be done quicker with
-                    // parallel enumeration of the peptides
-                    var moleculeGroupPairs = GetMoleculeGroupPairs(Children);
-                    var resultsHandler = settingsNew.PeptideSettings.Integration.ResultsHandler;
-                    if (resultsHandler != null && resultsHandler.FreeImmutableMemory)
+                    if (progressMonitor != null)
                     {
-                        // Break immutability (command-line only!) and release the peptides (children of the children)
-                        // so that their memory is freed after they have been processed
-                        foreach (DocNodeParent child in Children)
-                            child.ReleaseChildren();
+                        if (progressMonitor.IsCanceled())
+                            throw new OperationCanceledException();
+                        var percentComplete = ProgressStatus.ThreadsafeIncementPercent(ref currentPeptide, totalPeptides);
+                        if (percentComplete.HasValue && percentComplete.Value < 100)
+                            progressMonitor.ChangeProgress(status => status.ChangePercentComplete(percentComplete.Value));
                     }
-                    var moleculeNodes = new PeptideDocNode[moleculeGroupPairs.Length];
-                    var settingsParallel = settingsNew;
-                    int currentMoleculeGroupPair = 0;
-                    ParallelEx.For(0, moleculeGroupPairs.Length, i =>
-                    {
-                        if (progressMonitor != null)
-                        {
-                            if (progressMonitor.IsCanceled())
-                                throw new OperationCanceledException();
-                            var percentComplete =
-                                ProgressStatus.ThreadsafeIncementPercent(ref currentMoleculeGroupPair,
-                                    moleculeGroupPairs.Length);
-                            if (percentComplete.HasValue && percentComplete.Value < 100)
-                                progressMonitor.ChangeProgress(status =>
-                                    status.ChangePercentComplete(percentComplete.Value));
-                        }
-
-                        var nodePep = moleculeGroupPairs[i].ReleaseMolecule();
-                        moleculeNodes[i] = nodePep.ChangeSettings(settingsParallel, diff);
-                    });
-
-                    childrenNew = RegroupMolecules(Children, moleculeNodes,
-                        (nodeGroup, children) => nodeGroup.RankChildren(settingsParallel, children));
-                }
-
-                // Results handler changes for re-integration last only long enough
-                // to change the children
-                if (settingsNew.PeptideSettings.Integration.ResultsHandler != null)
-                {
-                    settingsNew = settingsNew.ChangePeptideIntegration(i =>
-                        i.ChangeResultsHandler(null)
-                            .ChangeScoreQValueMap(
-                                ScoreQValueMap.FromMoleculeGroups(childrenNew.Cast<PeptideGroupDocNode>())));
-                }
-
-                if (settingsNew.MeasuredResults != null)
-                {
-                    var updatedImportTimes = settingsNew.MeasuredResults.UpdateImportTimes();
-                    if (!ReferenceEquals(updatedImportTimes, settingsNew.MeasuredResults))
-                    {
-                        settingsNew = settingsNew.ChangeMeasuredResults(updatedImportTimes);
-                    }
-                }
-                
-                // Don't change the children, if the resulting list contains
-                // only reference equal children of the same length and in the
-                // same order.
-                if (ArrayUtil.ReferencesEqual(childrenNew, Children))
-                    return ChangeSettingsNoDiff(settingsNew);
-
-                return (SrmDocument)new SrmDocument(this, settingsNew).ChangeChildren(childrenNew);
+                    var nodeGroup = (PeptideGroupDocNode)Children[i];
+                    childrenParallel[i] = nodeGroup.ChangeSettings(settingsParallel, diff,
+                       new DocumentSettingsContext(uniquenessPrecheckChildren[i], uniquenessDict)); 
+                });
+                childrenNew = childrenParallel;
             }
+            else
+            {
+                // Changes that do not change the peptides can be done quicker with
+                // parallel enumeration of the peptides
+                var moleculeGroupPairs = GetMoleculeGroupPairs(Children);
+                var resultsHandler = settingsNew.PeptideSettings.Integration.ResultsHandler;
+                if (resultsHandler != null && resultsHandler.FreeImmutableMemory)
+                {
+                    // Break immutability (command-line only!) and release the peptides (children of the children)
+                    // so that their memory is freed after they have been processed
+                    foreach (DocNodeParent child in Children)
+                        child.ReleaseChildren();
+                }
+                var moleculeNodes = new PeptideDocNode[moleculeGroupPairs.Length];
+                var settingsParallel = settingsNew;
+                int currentMoleculeGroupPair = 0;
+                ParallelEx.For(0, moleculeGroupPairs.Length, i =>
+                {
+                    if (progressMonitor != null)
+                    {
+                        if (progressMonitor.IsCanceled())
+                            throw new OperationCanceledException();
+                        var percentComplete =
+                            ProgressStatus.ThreadsafeIncementPercent(ref currentMoleculeGroupPair,
+                                moleculeGroupPairs.Length);
+                        if (percentComplete.HasValue && percentComplete.Value < 100)
+                            progressMonitor.ChangeProgress(status =>
+                                status.ChangePercentComplete(percentComplete.Value));
+                    }
+
+                    var nodePep = moleculeGroupPairs[i].ReleaseMolecule();
+                    moleculeNodes[i] = nodePep.ChangeSettings(settingsParallel, diff);
+                });
+
+                childrenNew = RegroupMolecules(Children, moleculeNodes,
+                    (nodeGroup, children) => nodeGroup.RankChildren(settingsParallel, children));
+            }
+
+            if (annotationChange)
+            {
+                var newAnnotationNames = settingsNew.DataSettings.AnnotationDefs
+                    .Where(annotationDef => null == annotationDef.Expression)
+                    .Select(annotationDef => annotationDef.Name).ToHashSet();
+                childrenNew = childrenNew.Select(child => child.StripAnnotationValues(newAnnotationNames)).ToList();
+            }
+
+            // Results handler changes for re-integration last only long enough
+            // to change the children
+            if (settingsNew.PeptideSettings.Integration.ResultsHandler != null)
+            {
+                settingsNew = settingsNew.ChangePeptideIntegration(i =>
+                    i.ChangeResultsHandler(null)
+                        .ChangeScoreQValueMap(
+                            ScoreQValueMap.FromMoleculeGroups(childrenNew.Cast<PeptideGroupDocNode>())));
+            }
+
+            if (settingsNew.MeasuredResults != null)
+            {
+                var updatedImportTimes = settingsNew.MeasuredResults.UpdateImportTimes();
+                if (!ReferenceEquals(updatedImportTimes, settingsNew.MeasuredResults))
+                {
+                    settingsNew = settingsNew.ChangeMeasuredResults(updatedImportTimes);
+                }
+            }
+            
+            // Don't change the children, if the resulting list contains
+            // only reference equal children of the same length and in the
+            // same order.
+            if (ArrayUtil.ReferencesEqual(childrenNew, Children))
+                return ChangeSettingsNoDiff(settingsNew);
+
+            return (SrmDocument)new SrmDocument(this, settingsNew).ChangeChildren(childrenNew);
         }
 
         private SrmSettings UpdateHasHeavyModifications(SrmSettings settings)
@@ -1143,15 +1177,9 @@ namespace pwiz.Skyline.Model
                 .Any(mods => mods.Modifications.Count > 0);
             if (!hasHeavyModifications && HasSmallMolecules)
             {
-                foreach (var molecule in Molecules)
-                {
-                    if (molecule.TransitionGroups.Any(group =>
-                        !ReferenceEquals(group.TransitionGroup.LabelType, IsotopeLabelType.light)))
-                    {
-                        hasHeavyModifications = true;
-                        break;
-                    }
-                }
+                hasHeavyModifications = Molecules
+                    .SelectMany(mol => mol?.TransitionGroups ?? Array.Empty<TransitionGroupDocNode>())
+                    .Any(group => !ReferenceEquals(group.TransitionGroup.LabelType, IsotopeLabelType.light));
             }
             if (hasHeavyModifications == settings.PeptideSettings.Modifications.HasHeavyModifications)
             {
@@ -1287,9 +1315,25 @@ namespace pwiz.Skyline.Model
                         var probeString = Encoding.UTF8.GetString(probeBuf);
                         if (!probeString.Contains(@"<srm_settings"))
                         {
-                            explained = string.Format(
-                                Resources.SkylineWindow_OpenFile_The_file_you_are_trying_to_open____0____does_not_appear_to_be_a_Skyline_document__Skyline_documents_normally_have_a___1___or___2___filename_extension_and_are_in_XML_format_,
-                                path, EXT, SrmDocumentSharing.EXT_SKY_ZIP);
+                            if (!PathEx.HasExtension(path, EXT) &&
+                                !PathEx.HasExtension(path, SrmDocumentSharing.EXT_SKY_ZIP))
+                            {
+                                // Check if this is a known mass spec data file format
+                                var sourceType = DataSourceUtil.GetSourceType(path);
+                                if (!Equals(sourceType, DataSourceUtil.UNKNOWN_TYPE) &&
+                                    !Equals(sourceType, DataSourceUtil.FOLDER_TYPE))
+                                {
+                                    explained = string.Format(
+                                        ModelResources.SrmDocument_IsSkylineFile_The_file___0___appears_to_be_a__1__mass_spectrometry_data_file,
+                                        Path.GetFileName(path), sourceType);
+                                }
+                            }
+                            if (string.IsNullOrEmpty(explained))
+                            {
+                                explained = string.Format(
+                                    ModelResources.SkylineWindow_OpenFile_The_file_you_are_trying_to_open____0____does_not_appear_to_be_a_Skyline_document__Skyline_documents_normally_have_a___1___or___2___filename_extension_and_are_in_XML_format_,
+                                    path, EXT, SrmDocumentSharing.EXT_SKY_ZIP);
+                            }
                         }
                     }
                 }
@@ -1342,7 +1386,7 @@ namespace pwiz.Skyline.Model
                 if (dictPeptidesModified.ContainsKey(key))
                 {
                     throw new InvalidDataException(
-                        string.Format(Resources.SrmDocument_MergeMatchingPeptidesUserInfo_The_peptide__0__was_found_multiple_times_with_user_modifications,
+                        string.Format(ModelResources.SrmDocument_MergeMatchingPeptidesUserInfo_The_peptide__0__was_found_multiple_times_with_user_modifications,
                                       nodePep.RawTextIdDisplay));
                 }
                 dictPeptidesModified.Add(key, nodePep);
@@ -1428,10 +1472,11 @@ namespace pwiz.Skyline.Model
             MassListImporter importer, 
             IdentityPath to, 
             out IdentityPath firstAdded,
+            bool tolerateErrors = false,
             List<string> columnPositions = null,
             bool hasHeaders = true)
         {
-            return ImportMassList(inputs, importer, null, to, out firstAdded, out _, out _, out _, out _, columnPositions, DOCUMENT_TYPE.none, hasHeaders);
+            return ImportMassList(inputs, importer, null, to, out firstAdded, out _, out _, out _, out _, tolerateErrors, columnPositions, DOCUMENT_TYPE.none, hasHeaders);
         }
 
         public SrmDocument ImportMassList(MassListInputs inputs,
@@ -1440,12 +1485,13 @@ namespace pwiz.Skyline.Model
                                           out List<MeasuredRetentionTime> irtPeptides,
                                           out List<SpectrumMzInfo> librarySpectra,
                                           out List<TransitionImportErrorInfo> errorList,
+                                          bool tolerateErrors = false,
                                           List<string> columnPositions = null)
         {
-            return ImportMassList(inputs, null, null, to, out firstAdded, out irtPeptides, out librarySpectra, out errorList, out _, columnPositions);
+            return ImportMassList(inputs, null, null, to, out firstAdded, out irtPeptides, out librarySpectra, out errorList, out _, tolerateErrors, columnPositions);
         }
 
-        public SrmDocument ImportMassList(MassListInputs inputs, 
+        public SrmDocument ImportMassList(MassListInputs inputs,
                                           MassListImporter importer,
                                           IProgressMonitor progressMonitor,
                                           IdentityPath to,
@@ -1454,6 +1500,7 @@ namespace pwiz.Skyline.Model
                                           out List<SpectrumMzInfo> librarySpectra,
                                           out List<TransitionImportErrorInfo> errorList,
                                           out List<PeptideGroupDocNode> peptideGroups,
+                                          bool tolerateErrors = false,
                                           List<string> columnPositions = null,
                                           DOCUMENT_TYPE forceDocType = DOCUMENT_TYPE.none,
                                           bool hasHeaders = true,
@@ -1467,6 +1514,11 @@ namespace pwiz.Skyline.Model
             var docNew = this;
             firstAdded = null;
 
+            if (forceDocType == DOCUMENT_TYPE.none && importer == null)
+            {
+                importer = PreImportMassList(inputs, progressMonitor, false); // Try to determine peptide vs small mol format
+            }
+
             // Is this a small molecule transition list, or trying to be?
             if (forceDocType == DOCUMENT_TYPE.small_molecules || 
                 (forceDocType == DOCUMENT_TYPE.none && importer != null && importer.InputType == DOCUMENT_TYPE.small_molecules))
@@ -1476,7 +1528,7 @@ namespace pwiz.Skyline.Model
                 {
                     lines = inputs.ReadLines(progressMonitor);
                     var reader = new SmallMoleculeTransitionListCSVReader(lines, columnPositions, hasHeaders);
-                    docNew = reader.CreateTargets(this, to, out firstAdded);
+                    docNew = reader.CreateTargets(this, to, out firstAdded, tolerateErrors, peptideGroups, irtPeptides, librarySpectra, inputs.InputFilename );
                     foreach (var error in reader.ErrorList)
                     {
                         var lineIndex  = error.Line + (hasHeaders ? 1 : 0); // Account for parser not including header in its line count
@@ -1545,8 +1597,8 @@ namespace pwiz.Skyline.Model
             DOCUMENT_TYPE inputType = DOCUMENT_TYPE.none, // "None" means "don't know if it's peptides or small molecules, go figure it out".
             bool rowReadRequired = false, DOCUMENT_TYPE defaultDocumentType = DOCUMENT_TYPE.none) 
         {
-            var importer = new MassListImporter(this, inputs,  inputType);
-            if (importer.PreImport(progressMonitor, null, tolerateErrors, rowReadRequired, defaultDocumentType))
+            var importer = new MassListImporter(this, inputs, tolerateErrors,  inputType);
+            if (importer.PreImport(progressMonitor, null, rowReadRequired, defaultDocumentType))
             {
                 return importer;
             }
@@ -1558,10 +1610,10 @@ namespace pwiz.Skyline.Model
             var regression = Settings.PeptideSettings.Prediction.RetentionTime;
             if (!(regression?.Calculator is RCalcIrt calculator))
             {
-                throw new InvalidDataException(Resources.SrmDocument_AddIrtPeptides_Must_have_an_active_iRT_calculator_to_add_iRT_peptides);
+                throw new InvalidDataException(ModelResources.SrmDocument_AddIrtPeptides_Must_have_an_active_iRT_calculator_to_add_iRT_peptides);
             }
             var dbPath = calculator.DatabasePath;
-            var db = File.Exists(dbPath) ? IrtDb.GetIrtDb(dbPath, null) : IrtDb.CreateIrtDb(dbPath);
+            var db = File.Exists(dbPath) ? IrtDb.GetIrtDb(dbPath) : IrtDb.CreateIrtDb(dbPath);
             var oldPeptides = db.ReadPeptides().Select(p => new DbIrtPeptide(p)).ToList();
             var peptidesCombined = DbIrtPeptide.FindNonConflicts(oldPeptides, irtPeptides, progressMonitor, out var conflicts);
             if (peptidesCombined == null)
@@ -1742,9 +1794,9 @@ namespace pwiz.Skyline.Model
             else if (lastFrom == (int)Level.Molecules)
             {
                 if (from.GetIdentity((int)Level.MoleculeGroups) is FastaSequence)
-                    throw new InvalidOperationException(Resources.SrmDocument_MoveNode_Invalid_move_source);
+                    throw new InvalidOperationException(ModelResources.SrmDocument_MoveNode_Invalid_move_source);
                 if (to == null || to.GetIdentity((int)Level.MoleculeGroups) is FastaSequence)
-                    throw new InvalidOperationException(Resources.SrmDocument_MoveNode_Invalid_move_target);
+                    throw new InvalidOperationException(ModelResources.SrmDocument_MoveNode_Invalid_move_target);
 
                 SrmDocument document = (SrmDocument)RemoveChild(from.Parent, nodeFrom);
                 // If dropped over a group, add to the end
@@ -1759,7 +1811,7 @@ namespace pwiz.Skyline.Model
                 newLocation = new IdentityPath(to.GetPathTo((int)Level.MoleculeGroups), nodeFrom.Id);
                 return document;
             }
-            throw new InvalidOperationException(Resources.SrmDocument_MoveNode_Invalid_move_source);
+            throw new InvalidOperationException(ModelResources.SrmDocument_MoveNode_Invalid_move_source);
         }
 
         public SrmDocument AddPrecursorResultsAnnotations(IdentityPath groupPath, ChromFileInfoId fileId,
@@ -1795,28 +1847,34 @@ namespace pwiz.Skyline.Model
                 var nodeGroup = (TransitionGroupDocNode) FindNode(groupPath);
                 if (nodeGroup == null)
                     throw new IdentityNotFoundException(groupPath.Child);
-                var lookupSequence = nodePep.SourceUnmodifiedTarget;
-                var lookupMods = nodePep.SourceExplicitMods;
-                double[] retentionTimes;
-                Settings.TryGetRetentionTimes(lookupSequence, nodeGroup.TransitionGroup.PrecursorAdduct, lookupMods,
-                                              filePath, out _, out retentionTimes);
-                if(ContainsTime(retentionTimes, startTime.Value, endTime.Value))
-                {
-                    identified = PeakIdentification.TRUE;
-                }
-                else
-                {
-                    var alignedRetentionTimes = Settings.GetAlignedRetentionTimes(filePath,
-                        lookupSequence, lookupMods);
-                    identified = ContainsTime(alignedRetentionTimes, startTime.Value, endTime.Value)
-                        ? PeakIdentification.ALIGNED
-                        : PeakIdentification.FALSE;
-                }
+                ChromatogramSet chromatogramSet = null;
+                MeasuredResults?.TryGetChromatogramSet(nameSet, out chromatogramSet, out _);
+                identified = GetPeakIdentification(nodePep, nodeGroup.TransitionGroup.PrecursorAdduct,
+                    chromatogramSet, filePath, startTime.Value, endTime.Value);
             }
             return ChangePeak(groupPath, nameSet, filePath,
                 (node, info, tol, iSet, fileId, reg) =>
-                    node.ChangePeak(Settings, info, iSet, fileId, reg, transition, startTime, 
+                    node.ChangePeak(Settings, info, iSet, fileId, reg, transition, startTime,
                                     endTime, identified.Value, userSet, preserveMissingPeaks));
+        }
+
+        /// <summary>
+        /// Tells whether the peak between <paramref name="startTime"/> and <paramref name="endTime"/> contains
+        /// a spectrum library retention time for the molecule, either measured in the file itself
+        /// (<see cref="PeakIdentification.TRUE"/>) or through retention time alignment
+        /// (<see cref="PeakIdentification.ALIGNED"/>).
+        /// </summary>
+        public PeakIdentification GetPeakIdentification(PeptideDocNode nodePep, Adduct precursorAdduct,
+            ChromatogramSet chromatogramSet, MsDataFileUri filePath, double startTime, double endTime)
+        {
+            Settings.TryGetRetentionTimes(nodePep, precursorAdduct, filePath, out _, out var retentionTimes);
+            if (ContainsTime(retentionTimes, startTime, endTime))
+                return PeakIdentification.TRUE;
+            var alignedRetentionTimes = Settings.GetAlignedRetentionTimes(chromatogramSet, filePath,
+                Settings.GetTargets(nodePep).ToList());
+            return ContainsTime(alignedRetentionTimes, startTime, endTime)
+                ? PeakIdentification.ALIGNED
+                : PeakIdentification.FALSE;
         }
 
         private bool ContainsTime(double[] times, double startTime, double endTime)
@@ -1835,24 +1893,24 @@ namespace pwiz.Skyline.Model
             if (find.IndexSet == -1)
             {
                 throw new ArgumentOutOfRangeException(
-                    string.Format(Resources.SrmDocument_ChangePeak_No_replicate_named__0__was_found, nameSet));
+                    string.Format(ModelResources.SrmDocument_ChangePeak_No_replicate_named__0__was_found, nameSet));
             }
             else if (find.FileId == null)
             {
                 throw new ArgumentOutOfRangeException(
-                    string.Format(Resources.SrmDocument_ChangePeak_The_file__0__was_not_found_in_the_replicate__1__, filePath, nameSet));
+                    string.Format(ModelResources.SrmDocument_ChangePeak_The_file__0__was_not_found_in_the_replicate__1__, filePath, nameSet));
             }
             else if (find.ChromInfos == null)
             {
                 throw new ArgumentOutOfRangeException(string.Format(
-                    Resources.SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_replicate__1__,
-                    TransitionGroupTreeNode.GetLabel(find.TransitionGroup, find.PrecursorMz, string.Empty), nameSet));
+                    ModelResources.SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_replicate__1__,
+                    TransitionGroupDocNode.GetLabel(find.TransitionGroup, find.PrecursorMz, string.Empty), nameSet));
             }
             else if (find.IndexInfo == -1)
             {
                 throw new ArgumentOutOfRangeException(string.Format(
-                    Resources.SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_file__1__,
-                    TransitionGroupTreeNode.GetLabel(find.TransitionGroup, find.PrecursorMz, string.Empty), filePath));
+                    ModelResources.SrmDocument_ChangePeak_No_results_found_for_the_precursor__0__in_the_file__1__,
+                    TransitionGroupDocNode.GetLabel(find.TransitionGroup, find.PrecursorMz, string.Empty), filePath));
             }
 
             var nodeGroupNew = change(find.NodeGroup, find.ChromInfo, Settings.TransitionSettings.Instrument.MzMatchTolerance, find.IndexSet, find.FileId,
@@ -2018,7 +2076,7 @@ namespace pwiz.Skyline.Model
             return FindNext(new BookmarkStartPosition(this, startPath, findOptions.Forward), findOptions, settings, progressMonitor);
         }
 
-        private static FindResult FindNext(BookmarkStartPosition　start, FindOptions findOptions, DisplaySettings settings, IProgressMonitor progressMonitor)
+        private static FindResult FindNext(BookmarkStartPosition start, FindOptions findOptions, DisplaySettings settings, IProgressMonitor progressMonitor)
         {
             var findPredicate = new FindPredicate(findOptions, settings);
             return findPredicate.FindNext(start, progressMonitor);
@@ -2065,41 +2123,39 @@ namespace pwiz.Skyline.Model
         public IEnumerable<ChromatogramSet> GetSynchronizeIntegrationChromatogramSets()
         {
             if (!Settings.HasResults)
-                yield break;
+                return Array.Empty<ChromatogramSet>();
 
             if (Settings.TransitionSettings.Integration.SynchronizedIntegrationAll)
             {
-                // Synchronize all
-                foreach (var chromSet in MeasuredResults.Chromatograms)
-                    yield return chromSet;
-                yield break;
+                return MeasuredResults.Chromatograms;
             }
 
             var targets = Settings.TransitionSettings.Integration.SynchronizedIntegrationTargets?.ToHashSet();
             if (targets == null || targets.Count == 0)
             {
                 // Synchronize none
-                yield break;
+                return Array.Empty<ChromatogramSet>();
             }
 
             var groupBy = Settings.TransitionSettings.Integration.SynchronizedIntegrationGroupBy;
             if (string.IsNullOrEmpty(groupBy))
             {
                 // Synchronize individual replicates
-                foreach (var chromSet in MeasuredResults.Chromatograms.Where(chromSet => targets.Contains(chromSet.Name)))
-                    yield return chromSet;
-                yield break;
+                return MeasuredResults.Chromatograms.Where(chromSet => targets.Contains(chromSet.Name));
+            }
+            ReplicateValue replicateValue = ReplicateValue.FromPersistedString(Settings, Settings.TransitionSettings.Integration.SynchronizedIntegrationGroupBy);
+            if (replicateValue == null)
+            {
+                // Annotation no longer exists
+                return Array.Empty<ChromatogramSet>();
             }
 
             // Synchronize by annotation
-            var replicateValue = ReplicateValue.FromPersistedString(Settings, groupBy);
             var annotationCalculator = new AnnotationCalculator(this);
-            foreach (var chromSet in MeasuredResults.Chromatograms)
-            {
-                var value = replicateValue.GetValue(annotationCalculator, chromSet);
-                if (targets.Contains(Convert.ToString(value ?? string.Empty, CultureInfo.InvariantCulture)))
-                    yield return chromSet;
-            }
+            return MeasuredResults.Chromatograms.Where(chromatogramSet =>
+                targets.Contains(Convert.ToString(
+                    replicateValue.GetValue(annotationCalculator, chromatogramSet) ?? string.Empty,
+                    CultureInfo.InvariantCulture)));
         }
 
         private object _referenceId = new object();
@@ -2160,6 +2216,8 @@ namespace pwiz.Skyline.Model
             Settings = Settings.ChangePeptideSettings(Settings.PeptideSettings.ChangeIntegration(
                 Settings.PeptideSettings.Integration.ChangeScoreQValueMap(
                     ScoreQValueMap.FromMoleculeGroups(MoleculeGroups))));
+            Settings = Settings.ChangeDocumentRetentionTimes(Settings.DocumentRetentionTimes
+                .UpdateFromDeserializedDocument(this));
 
             SetDocumentType(); // Note proteomic vs small_molecules vs mixed
 
@@ -2170,6 +2228,7 @@ namespace pwiz.Skyline.Model
         {
             var auditLog = new AuditLogList();
             var auditLogPath = GetAuditLogPath(documentPath);
+            bool needNewGuid = false;
             if (File.Exists(auditLogPath))
             {
                 if (AuditLogList.ReadFromFile(auditLogPath, out var auditLogList))
@@ -2180,11 +2239,21 @@ namespace pwiz.Skyline.Model
                     {
                         var entry = getDefaultEntry() ?? AuditLogEntry.CreateUndocumentedChangeEntry();
                         auditLog = new AuditLogList(entry.ChangeParent(auditLog.AuditLogEntries));
+                        needNewGuid = true;
                     }
                 }
             }
+            else if (Settings.DataSettings.IsAuditLoggingEnabled)
+            {
+                needNewGuid = true;
+            }
 
-            return ChangeDocumentHash(expectedSkylineDocumentHash).ChangeAuditLog(auditLog);
+            var result = ChangeDocumentHash(expectedSkylineDocumentHash).ChangeAuditLog(auditLog);
+            if (needNewGuid)
+            {
+                result = result.ChangeDocumentGuid();
+            }
+            return result;
         }
 
         public void WriteXml(XmlWriter writer)
@@ -2227,7 +2296,7 @@ namespace pwiz.Skyline.Model
         public void SerializeToFile(string tempName, string displayName, SkylineVersion skylineVersion, IProgressMonitor progressMonitor)
         {
             string hash;
-            using (var writer = new XmlTextWriter(HashingStream.CreateWriteStream(tempName), Encoding.UTF8))
+            using (var writer = new XmlTextWriter(HashingStream.CreateWriteStream(tempName), new UTF8Encoding(false))) // UTF-8 without BOM
             {
                 writer.Formatting = Formatting.Indented;
                 hash = Serialize(writer, displayName, skylineVersion, progressMonitor);
@@ -2242,7 +2311,7 @@ namespace pwiz.Skyline.Model
                 auditLog.WriteToFile(auditLogPath, hash, skylineVersion.SrmDocumentVersion);
             }
             else if (File.Exists(auditLogPath))
-                Helpers.TryTwice(() => File.Delete(auditLogPath));
+                TryHelper.TryTwice(() => File.Delete(auditLogPath));
         }
 
         public string Serialize(XmlTextWriter writer, string displayName, SkylineVersion skylineVersion, IProgressMonitor progressMonitor)
@@ -2283,7 +2352,7 @@ namespace pwiz.Skyline.Model
             if (!settings.HasResults)
             {
                 if (results != null)
-                    throw new InvalidDataException(Resources.SrmDocumentValidateChromInfoResults_found_in_document_with_no_replicates);
+                    throw new InvalidDataException(ModelResources.SrmDocumentValidateChromInfoResults_found_in_document_with_no_replicates);
                 return;
             }
             // This check was a little too agressive.
@@ -2304,7 +2373,7 @@ namespace pwiz.Skyline.Model
             TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTran, CollisionEnergyRegression regression, int step)
         {
             var ce = GetExplicitCollisionEnergy(nodeGroup, nodeTran);
-            if (regression != null)
+            if (regression != null && !Equals(regression, CollisionEnergyList.NONE))
             {
                 // If still no explicit CE value found the CE is calculated using the provided regression, if any.
                 if (!ce.HasValue)
@@ -2607,67 +2676,6 @@ namespace pwiz.Skyline.Model
         #endregion
 
         /// <summary>
-        /// Compares documents, returns null if equal, or a text diff if not
-        /// </summary>
-        public static string EqualsVerbose(SrmDocument expected, SrmDocument actual)
-        {
-            if (ReferenceEquals(null, expected))
-            {
-                return ReferenceEquals(null, actual) ? null : @"expected a null document";
-            }
-            if (ReferenceEquals(null, actual))
-            {
-                return @"expected a non-null document";
-            }
-            if (expected.Equals(actual))
-            {
-                return null;
-            }
-
-            string textExpected;
-            using (var stringWriterExpected = new StringWriter())
-            using (var xmlWriterExpected = new XmlTextWriter(stringWriterExpected))
-            {
-                xmlWriterExpected.Formatting = Formatting.Indented;
-                expected.Serialize(xmlWriterExpected, null, SkylineVersion.CURRENT, null);
-                textExpected = stringWriterExpected.ToString();
-            }
-            string textActual;
-            using (var stringWriterActual = new StringWriter())
-            using (var xmlWriterActual = new XmlTextWriter(stringWriterActual))
-            {
-                xmlWriterActual.Formatting = Formatting.Indented;
-                actual.Serialize(xmlWriterActual, null, SkylineVersion.CURRENT, null);
-                textActual = stringWriterActual.ToString();
-            }
-
-            var linesExpected = textExpected.Split('\n');
-            var linesActual = textActual.Split('\n');
-            int lineNumber;
-            for (lineNumber = 0; lineNumber < linesExpected.Length && lineNumber < linesActual.Length; lineNumber++)
-            {
-                var lineExpected = linesExpected[lineNumber];
-                var lineActual = linesActual[lineNumber];
-                if (!Equals(lineExpected, lineActual))
-                {
-                    return $@"Expected XML representation of document does not match actual at line {lineNumber}\n" +
-                           $@"Expected line:\n{lineExpected}\n" +
-                           $@"Actual line:\n{lineActual}\n" +
-                           $@"Expected full document:\n{textExpected}\n" +
-                           $@"Actual full document:\n{textActual}\n";
-                }
-            }
-            if (lineNumber < linesExpected.Length || lineNumber < linesActual.Length)
-            {
-                return @"Expected XML representation of document is not the same length as actual\n"+
-                       $@"Expected full document:\n{textExpected}\n"+
-                       $@"Actual full document:\n{textActual}\n";
-            }
-
-            return @"Expected document does not match actual, but the difference does not appear in the XML representation. Difference may be in a library instead.";
-        }
-
-        /// <summary>
         /// If the passed in IdentityPath is below the specified Level, then return the ancestor IdentityPath
         /// at the specified level.
         /// If the passed in IdentityPath is above the specified level, then return all descendent IdentityPaths
@@ -2695,6 +2703,23 @@ namespace pwiz.Skyline.Model
             }
 
             return docNodeTuples.Select(tuple => tuple.Item1);
+        }
+
+        public SrmDocument ChangeDocumentGuid()
+        {
+            return ChangeSettings(Settings.ChangeDataSettings(Settings.DataSettings.ChangeDocumentGuid()));
+        }
+
+        public SrmDocument ForgetOriginalMoleculeTargets()
+        {
+            var newChildren = MoleculeGroups.Select(peptideDocNode => peptideDocNode.ForgetOriginalMoleculeTargets())
+                .Cast<DocNode>().ToList();
+            if (ArrayUtil.ReferencesEqual(newChildren, Children))
+            {
+                return this;
+            }
+
+            return (SrmDocument) ChangeChildren(newChildren);
         }
 
         #region object overrides
@@ -2725,6 +2750,15 @@ namespace pwiz.Skyline.Model
             {
                 return (base.GetHashCode()*397) ^ Settings.GetHashCode();
             }
+        }
+
+        public override string ToString()
+        {
+            // For debugging convenience, not user-facing
+            // These are the same values in the same order used to summarize the document in the UI (lower right corner of Skyline window).
+            // That's also the same values and order as used in CheckDocumentState() calls.
+            // This is terse by design, for ease of display in debugger.
+            return $@"doc {MoleculeGroupCount},{MoleculeCount},{MoleculeTransitionGroupCount},{MoleculeTransitionCount}"; 
         }
 
         #endregion

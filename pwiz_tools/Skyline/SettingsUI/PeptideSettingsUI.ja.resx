@@ -451,7 +451,7 @@
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;textMeasureRTWindow.ZOrder" xml:space="preserve">
-    <value>2</value>
+    <value>6</value>
   </data>
   <data name="cbUseMeasuredRT.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -482,7 +482,7 @@
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;cbUseMeasuredRT.ZOrder" xml:space="preserve">
-    <value>3</value>
+    <value>7</value>
   </data>
   <data name="comboRetentionTime.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 36</value>
@@ -507,7 +507,7 @@
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;comboRetentionTime.ZOrder" xml:space="preserve">
-    <value>5</value>
+    <value>9</value>
   </data>
   <data name="cbAutoSelect.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -952,7 +952,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;btnUpdateCalculator.ZOrder" xml:space="preserve">
-    <value>0</value>
+    <value>4</value>
   </data>
   <data name="comboPeakScoringModel.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 36</value>
@@ -1048,13 +1048,13 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>0</value>
   </data>
   <data name="tbxMaxLoqBias.Location" type="System.Drawing.Point, System.Drawing">
-    <value>12, 45</value>
+    <value>130, 85</value>
   </data>
   <data name="tbxMaxLoqBias.Size" type="System.Drawing.Size, System.Drawing">
     <value>100, 20</value>
   </data>
   <data name="tbxMaxLoqBias.TabIndex" type="System.Int32, mscorlib">
-    <value>1</value>
+    <value>6</value>
   </data>
   <data name="tbxMaxLoqBias.ToolTip" xml:space="preserve">
     <value>定量下限（LOQ）として指定された濃度の測定面積に基づいたモデル推定の既知許容濃度
@@ -1070,16 +1070,16 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;tbxMaxLoqBias.ZOrder" xml:space="preserve">
-    <value>1</value>
+    <value>0</value>
   </data>
   <data name="comboLodMethod.Location" type="System.Drawing.Point, System.Drawing">
-    <value>12, 95</value>
+    <value>6, 39</value>
   </data>
   <data name="comboLodMethod.Size" type="System.Drawing.Size, System.Drawing">
-    <value>133, 21</value>
+    <value>208, 21</value>
   </data>
   <data name="comboLodMethod.TabIndex" type="System.Int32, mscorlib">
-    <value>7</value>
+    <value>1</value>
   </data>
   <data name="comboLodMethod.ToolTip" xml:space="preserve">
     <value>検出下限(LOD)を決定するメソッド</value>
@@ -1094,16 +1094,16 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;comboLodMethod.ZOrder" xml:space="preserve">
-    <value>4</value>
+    <value>1</value>
   </data>
   <data name="tbxMaxLoqCv.Location" type="System.Drawing.Point, System.Drawing">
-    <value>170, 45</value>
+    <value>6, 85</value>
   </data>
   <data name="tbxMaxLoqCv.Size" type="System.Drawing.Size, System.Drawing">
     <value>100, 20</value>
   </data>
   <data name="tbxMaxLoqCv.TabIndex" type="System.Int32, mscorlib">
-    <value>4</value>
+    <value>3</value>
   </data>
   <data name="tbxMaxLoqCv.ToolTip" xml:space="preserve">
     <value>定量下限（LOQ）として指定された濃度の複数回測定値における最大許容CV</value>
@@ -1118,7 +1118,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;tbxMaxLoqCv.ZOrder" xml:space="preserve">
-    <value>9</value>
+    <value>6</value>
   </data>
   <data name="tbxQuantUnits.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 239</value>
@@ -1142,7 +1142,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;tbxQuantUnits.ZOrder" xml:space="preserve">
-    <value>2</value>
+    <value>5</value>
   </data>
   <data name="comboQuantMsLevel.Items" xml:space="preserve">
     <value>すべて</value>
@@ -1175,7 +1175,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;comboQuantMsLevel.ZOrder" xml:space="preserve">
-    <value>4</value>
+    <value>7</value>
   </data>
   <data name="comboNormalizationMethod.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 83</value>
@@ -1199,7 +1199,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;comboNormalizationMethod.ZOrder" xml:space="preserve">
-    <value>6</value>
+    <value>9</value>
   </data>
   <data name="comboRegressionFit.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 36</value>
@@ -1223,7 +1223,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;comboRegressionFit.ZOrder" xml:space="preserve">
-    <value>8</value>
+    <value>11</value>
   </data>
   <data name="comboWeighting.Location" type="System.Drawing.Point, System.Drawing">
     <value>28, 145</value>
@@ -1247,16 +1247,16 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;comboWeighting.ZOrder" xml:space="preserve">
-    <value>10</value>
+    <value>13</value>
   </data>
   <data name="tbxIonRatioThreshold.Location" type="System.Drawing.Point, System.Drawing">
-    <value>170, 95</value>
+    <value>29, 408</value>
   </data>
   <data name="tbxIonRatioThreshold.Size" type="System.Drawing.Size, System.Drawing">
     <value>100, 20</value>
   </data>
   <data name="tbxIonRatioThreshold.TabIndex" type="System.Int32, mscorlib">
-    <value>9</value>
+    <value>13</value>
   </data>
   <data name="tbxIonRatioThreshold.ToolTip" xml:space="preserve">
     <value>「合格」と考慮される、観測された定性イオン比に許可されるターゲット定性イオン比からのパーセント偏差です。
@@ -1270,7 +1270,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>System.Windows.Forms.TextBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </data>
   <data name="&gt;&gt;tbxIonRatioThreshold.Parent" xml:space="preserve">
-    <value>groupBoxFiguresOfMerit</value>
+    <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;tbxIonRatioThreshold.ZOrder" xml:space="preserve">
     <value>2</value>
@@ -1304,7 +1304,308 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;cbxSimpleRatios.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="groupBoxPeakImputation.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
+    <value>NoControl</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.Location" type="System.Drawing.Point, System.Drawing">
+    <value>115, 122</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.Size" type="System.Drawing.Size, System.Drawing">
+    <value>15, 13</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.TabIndex" type="System.Int32, mscorlib">
+    <value>8</value>
+  </data>
+  <data name="lblPeakWidthVariationPercent.Text" xml:space="preserve">
+    <value>%</value>
+  </data>
+  <data name="&gt;&gt;lblPeakWidthVariationPercent.Name" xml:space="preserve">
+    <value>lblPeakWidthVariationPercent</value>
+  </data>
+  <data name="&gt;&gt;lblPeakWidthVariationPercent.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblPeakWidthVariationPercent.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;lblPeakWidthVariationPercent.ZOrder" xml:space="preserve">
     <value>0</value>
+  </data>
+  <data name="tbxMaxPeakWidthVariation.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 119</value>
+  </data>
+  <data name="tbxMaxPeakWidthVariation.Size" type="System.Drawing.Size, System.Drawing">
+    <value>100, 20</value>
+  </data>
+  <data name="tbxMaxPeakWidthVariation.TabIndex" type="System.Int32, mscorlib">
+    <value>3</value>
+  </data>
+  <data name="tbxMaxPeakWidthVariation.ToolTip" xml:space="preserve">
+    <value>ピーク幅が最高スコアの繰り返し測定と比べてこの数値を超えて異なるピークは、ピーク境界が調整されます。</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxPeakWidthVariation.Name" xml:space="preserve">
+    <value>tbxMaxPeakWidthVariation</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxPeakWidthVariation.Type" xml:space="preserve">
+    <value>System.Windows.Forms.TextBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxPeakWidthVariation.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxPeakWidthVariation.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="lblMaxPeakWidthVariation.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblMaxPeakWidthVariation.Location" type="System.Drawing.Point, System.Drawing">
+    <value>6, 103</value>
+  </data>
+  <data name="lblMaxPeakWidthVariation.Size" type="System.Drawing.Size, System.Drawing">
+    <value>124, 13</value>
+  </data>
+  <data name="lblMaxPeakWidthVariation.TabIndex" type="System.Int32, mscorlib">
+    <value>2</value>
+  </data>
+  <data name="lblMaxPeakWidthVariation.Text" xml:space="preserve">
+    <value>ピーク幅誤差（デルタ）が次より大きい(&amp;D):</value>
+  </data>
+  <data name="&gt;&gt;lblMaxPeakWidthVariation.Name" xml:space="preserve">
+    <value>lblMaxPeakWidthVariation</value>
+  </data>
+  <data name="&gt;&gt;lblMaxPeakWidthVariation.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblMaxPeakWidthVariation.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;lblMaxPeakWidthVariation.ZOrder" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="lblRtDeltaMin.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblRtDeltaMin.ImeMode" type="System.Windows.Forms.ImeMode, System.Windows.Forms">
+    <value>NoControl</value>
+  </data>
+  <data name="lblRtDeltaMin.Location" type="System.Drawing.Point, System.Drawing">
+    <value>115, 71</value>
+  </data>
+  <data name="lblRtDeltaMin.Size" type="System.Drawing.Size, System.Drawing">
+    <value>23, 13</value>
+  </data>
+  <data name="lblRtDeltaMin.TabIndex" type="System.Int32, mscorlib">
+    <value>7</value>
+  </data>
+  <data name="lblRtDeltaMin.Text" xml:space="preserve">
+    <value>分</value>
+  </data>
+  <data name="&gt;&gt;lblRtDeltaMin.Name" xml:space="preserve">
+    <value>lblRtDeltaMin</value>
+  </data>
+  <data name="&gt;&gt;lblRtDeltaMin.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblRtDeltaMin.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;lblRtDeltaMin.ZOrder" xml:space="preserve">
+    <value>3</value>
+  </data>
+  <data name="tbxMaxRtShift.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 68</value>
+  </data>
+  <data name="tbxMaxRtShift.Size" type="System.Drawing.Size, System.Drawing">
+    <value>100, 20</value>
+  </data>
+  <data name="tbxMaxRtShift.TabIndex" type="System.Int32, mscorlib">
+    <value>1</value>
+  </data>
+  <data name="tbxMaxRtShift.ToolTip" xml:space="preserve">
+    <value>中心時間が最高スコアの繰り返し測定からこの設定距離を超えて離れているピークは、境界が調整されます。</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxRtShift.Name" xml:space="preserve">
+    <value>tbxMaxRtShift</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxRtShift.Type" xml:space="preserve">
+    <value>System.Windows.Forms.TextBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxRtShift.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;tbxMaxRtShift.ZOrder" xml:space="preserve">
+    <value>4</value>
+  </data>
+  <data name="lblMaxRtShift.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblMaxRtShift.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 52</value>
+  </data>
+  <data name="lblMaxRtShift.Size" type="System.Drawing.Size, System.Drawing">
+    <value>111, 13</value>
+  </data>
+  <data name="lblMaxRtShift.TabIndex" type="System.Int32, mscorlib">
+    <value>0</value>
+  </data>
+  <data name="lblMaxRtShift.Text" xml:space="preserve">
+    <value>RT誤差（デルタ）が次より大きい(&amp;T):</value>
+  </data>
+  <data name="&gt;&gt;lblMaxRtShift.Name" xml:space="preserve">
+    <value>lblMaxRtShift</value>
+  </data>
+  <data name="&gt;&gt;lblMaxRtShift.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblMaxRtShift.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;lblMaxRtShift.ZOrder" xml:space="preserve">
+    <value>5</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.Location" type="System.Drawing.Point, System.Drawing">
+    <value>9, 19</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.Size" type="System.Drawing.Size, System.Drawing">
+    <value>93, 17</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.TabIndex" type="System.Int32, mscorlib">
+    <value>4</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.Text" xml:space="preserve">
+    <value>欠損ピーク(&amp;M)</value>
+  </data>
+  <data name="cbxImputeMissingPeaks.ToolTip" xml:space="preserve">
+    <value>選択すると、欠損ピークの位置が最高スコアの繰り返し測定結果と一致するように調整されます。</value>
+  </data>
+  <data name="&gt;&gt;cbxImputeMissingPeaks.Name" xml:space="preserve">
+    <value>cbxImputeMissingPeaks</value>
+  </data>
+  <data name="&gt;&gt;cbxImputeMissingPeaks.Type" xml:space="preserve">
+    <value>System.Windows.Forms.CheckBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;cbxImputeMissingPeaks.Parent" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;cbxImputeMissingPeaks.ZOrder" xml:space="preserve">
+    <value>6</value>
+  </data>
+  <data name="groupBoxPeakImputation.Location" type="System.Drawing.Point, System.Drawing">
+    <value>28, 259</value>
+  </data>
+  <data name="groupBoxPeakImputation.Size" type="System.Drawing.Size, System.Drawing">
+    <value>309, 151</value>
+  </data>
+  <data name="groupBoxPeakImputation.TabIndex" type="System.Int32, mscorlib">
+    <value>7</value>
+  </data>
+  <data name="groupBoxPeakImputation.Text" xml:space="preserve">
+    <value>境界を補完：</value>
+  </data>
+  <data name="groupBoxPeakImputation.ToolTip" xml:space="preserve">
+    <value>ピーク境界補完はオプションの処理であり、ピークスコアリングモデルを使用してピークの再積分を行う場合や、スペクトルライブラリで指定されたピーク境界を使用する場合に実行されます。
+</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPeakImputation.Name" xml:space="preserve">
+    <value>groupBoxPeakImputation</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPeakImputation.Type" xml:space="preserve">
+    <value>System.Windows.Forms.GroupBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPeakImputation.Parent" xml:space="preserve">
+    <value>tabPrediction</value>
+  </data>
+  <data name="&gt;&gt;groupBoxPeakImputation.ZOrder" xml:space="preserve">
+    <value>2</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Right</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.Location" type="System.Drawing.Point, System.Drawing">
+    <value>321, 205</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.Size" type="System.Drawing.Size, System.Drawing">
+    <value>16, 16</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.SizeMode" type="System.Windows.Forms.PictureBoxSizeMode, System.Windows.Forms">
+    <value>AutoSize</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.TabIndex" type="System.Int32, mscorlib">
+    <value>10</value>
+  </data>
+  <data name="pictureBoxRunAlignmentError.Visible" type="System.Boolean, mscorlib">
+    <value>False</value>
+  </data>
+  <data name="&gt;&gt;pictureBoxRunAlignmentError.Name" xml:space="preserve">
+    <value>pictureBoxRunAlignmentError</value>
+  </data>
+  <data name="&gt;&gt;pictureBoxRunAlignmentError.Type" xml:space="preserve">
+    <value>System.Windows.Forms.PictureBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;pictureBoxRunAlignmentError.Parent" xml:space="preserve">
+    <value>tabPrediction</value>
+  </data>
+  <data name="&gt;&gt;pictureBoxRunAlignmentError.ZOrder" xml:space="preserve">
+    <value>0</value>
+  </data>
+  <data name="comboRunToRunAlignment.Location" type="System.Drawing.Point, System.Drawing">
+    <value>28, 202</value>
+  </data>
+  <data name="comboRunToRunAlignment.Size" type="System.Drawing.Size, System.Drawing">
+    <value>287, 21</value>
+  </data>
+  <data name="comboRunToRunAlignment.TabIndex" type="System.Int32, mscorlib">
+    <value>9</value>
+  </data>
+  <data name="&gt;&gt;comboRunToRunAlignment.Name" xml:space="preserve">
+    <value>comboRunToRunAlignment</value>
+  </data>
+  <data name="&gt;&gt;comboRunToRunAlignment.Type" xml:space="preserve">
+    <value>System.Windows.Forms.ComboBox, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;comboRunToRunAlignment.Parent" xml:space="preserve">
+    <value>tabPrediction</value>
+  </data>
+  <data name="&gt;&gt;comboRunToRunAlignment.ZOrder" xml:space="preserve">
+    <value>1</value>
+  </data>
+  <data name="lblRunToRunAlignment.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblRunToRunAlignment.Location" type="System.Drawing.Point, System.Drawing">
+    <value>25, 186</value>
+  </data>
+  <data name="lblRunToRunAlignment.Size" type="System.Drawing.Size, System.Drawing">
+    <value>108, 13</value>
+  </data>
+  <data name="lblRunToRunAlignment.TabIndex" type="System.Int32, mscorlib">
+    <value>8</value>
+  </data>
+  <data name="lblRunToRunAlignment.Text" xml:space="preserve">
+    <value>実行するランのアライメント(&amp;A):</value>
+  </data>
+  <data name="&gt;&gt;lblRunToRunAlignment.Name" xml:space="preserve">
+    <value>lblRunToRunAlignment</value>
+  </data>
+  <data name="&gt;&gt;lblRunToRunAlignment.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblRunToRunAlignment.Parent" xml:space="preserve">
+    <value>tabPrediction</value>
+  </data>
+  <data name="&gt;&gt;lblRunToRunAlignment.ZOrder" xml:space="preserve">
+    <value>3</value>
   </data>
   <data name="tabControl1.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
     <value>Top, Bottom, Left, Right</value>
@@ -1472,13 +1773,13 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;label14.ZOrder" xml:space="preserve">
-    <value>1</value>
+    <value>5</value>
   </data>
   <data name="label13.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="label13.Location" type="System.Drawing.Point, System.Drawing">
-    <value>28, 116</value>
+    <value>25, 116</value>
   </data>
   <data name="label13.Size" type="System.Drawing.Size, System.Drawing">
     <value>72, 13</value>
@@ -1499,7 +1800,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;label13.ZOrder" xml:space="preserve">
-    <value>4</value>
+    <value>8</value>
   </data>
   <data name="label9.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -1526,7 +1827,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabPrediction</value>
   </data>
   <data name="&gt;&gt;label9.ZOrder" xml:space="preserve">
-    <value>6</value>
+    <value>10</value>
   </data>
   <data name="tabPrediction.Location" type="System.Drawing.Point, System.Drawing">
     <value>4, 22</value>
@@ -2233,9 +2534,6 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
   <data name="&gt;&gt;tabIntegration.ZOrder" xml:space="preserve">
     <value>6</value>
   </data>
-  <data name="groupBoxFiguresOfMerit.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
-    <value>Top, Left, Right</value>
-  </data>
   <data name="label20.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
@@ -2243,13 +2541,13 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>NoControl</value>
   </data>
   <data name="label20.Location" type="System.Drawing.Point, System.Drawing">
-    <value>273, 98</value>
+    <value>131, 415</value>
   </data>
   <data name="label20.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 13</value>
   </data>
   <data name="label20.TabIndex" type="System.Int32, mscorlib">
-    <value>10</value>
+    <value>14</value>
   </data>
   <data name="label20.Text" xml:space="preserve">
     <value>%</value>
@@ -2261,49 +2559,25 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </data>
   <data name="&gt;&gt;label20.Parent" xml:space="preserve">
-    <value>groupBoxFiguresOfMerit</value>
+    <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;label20.ZOrder" xml:space="preserve">
     <value>0</value>
   </data>
-  <data name="lblIonRatioThreshold.AutoSize" type="System.Boolean, mscorlib">
-    <value>True</value>
-  </data>
-  <data name="lblIonRatioThreshold.Location" type="System.Drawing.Point, System.Drawing">
-    <value>167, 79</value>
-  </data>
-  <data name="lblIonRatioThreshold.Size" type="System.Drawing.Size, System.Drawing">
-    <value>146, 13</value>
-  </data>
-  <data name="lblIonRatioThreshold.TabIndex" type="System.Int32, mscorlib">
-    <value>8</value>
-  </data>
-  <data name="lblIonRatioThreshold.Text" xml:space="preserve">
-    <value>定性イオン比閾値(&amp;A)：</value>
-  </data>
-  <data name="&gt;&gt;lblIonRatioThreshold.Name" xml:space="preserve">
-    <value>lblIonRatioThreshold</value>
-  </data>
-  <data name="&gt;&gt;lblIonRatioThreshold.Type" xml:space="preserve">
-    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </data>
-  <data name="&gt;&gt;lblIonRatioThreshold.Parent" xml:space="preserve">
-    <value>groupBoxFiguresOfMerit</value>
-  </data>
-  <data name="&gt;&gt;lblIonRatioThreshold.ZOrder" xml:space="preserve">
-    <value>3</value>
+  <data name="groupBoxFiguresOfMerit.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Left, Right</value>
   </data>
   <data name="lblCaclulateLodBy.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="lblCaclulateLodBy.Location" type="System.Drawing.Point, System.Drawing">
-    <value>9, 79</value>
+    <value>8, 20</value>
   </data>
   <data name="lblCaclulateLodBy.Size" type="System.Drawing.Size, System.Drawing">
     <value>93, 13</value>
   </data>
   <data name="lblCaclulateLodBy.TabIndex" type="System.Int32, mscorlib">
-    <value>6</value>
+    <value>0</value>
   </data>
   <data name="lblCaclulateLodBy.Text" xml:space="preserve">
     <value>LOD計算基準(&amp;C)：</value>
@@ -2318,19 +2592,19 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;lblCaclulateLodBy.ZOrder" xml:space="preserve">
-    <value>5</value>
+    <value>2</value>
   </data>
   <data name="lblMaxLoqBias.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="lblMaxLoqBias.Location" type="System.Drawing.Point, System.Drawing">
-    <value>9, 27</value>
+    <value>127, 67</value>
   </data>
   <data name="lblMaxLoqBias.Size" type="System.Drawing.Size, System.Drawing">
     <value>77, 13</value>
   </data>
   <data name="lblMaxLoqBias.TabIndex" type="System.Int32, mscorlib">
-    <value>0</value>
+    <value>5</value>
   </data>
   <data name="lblMaxLoqBias.Text" xml:space="preserve">
     <value>最大LOQバイアス(&amp;B)：</value>
@@ -2345,19 +2619,19 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;lblMaxLoqBias.ZOrder" xml:space="preserve">
-    <value>6</value>
+    <value>3</value>
   </data>
   <data name="lblMaxLoqBiasPct.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="lblMaxLoqBiasPct.Location" type="System.Drawing.Point, System.Drawing">
-    <value>112, 48</value>
+    <value>236, 88</value>
   </data>
   <data name="lblMaxLoqBiasPct.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 13</value>
   </data>
   <data name="lblMaxLoqBiasPct.TabIndex" type="System.Int32, mscorlib">
-    <value>2</value>
+    <value>7</value>
   </data>
   <data name="lblMaxLoqBiasPct.Text" xml:space="preserve">
     <value>%</value>
@@ -2372,7 +2646,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;lblMaxLoqBiasPct.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>4</value>
   </data>
   <data name="lblMaxLoqCvPct.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2381,13 +2655,13 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>NoControl</value>
   </data>
   <data name="lblMaxLoqCvPct.Location" type="System.Drawing.Point, System.Drawing">
-    <value>273, 48</value>
+    <value>109, 88</value>
   </data>
   <data name="lblMaxLoqCvPct.Size" type="System.Drawing.Size, System.Drawing">
     <value>15, 13</value>
   </data>
   <data name="lblMaxLoqCvPct.TabIndex" type="System.Int32, mscorlib">
-    <value>5</value>
+    <value>4</value>
   </data>
   <data name="lblMaxLoqCvPct.Text" xml:space="preserve">
     <value>%</value>
@@ -2402,19 +2676,19 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;lblMaxLoqCvPct.ZOrder" xml:space="preserve">
-    <value>8</value>
+    <value>5</value>
   </data>
   <data name="lblMaxLoqCv.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
   </data>
   <data name="lblMaxLoqCv.Location" type="System.Drawing.Point, System.Drawing">
-    <value>167, 27</value>
+    <value>8, 67</value>
   </data>
   <data name="lblMaxLoqCv.Size" type="System.Drawing.Size, System.Drawing">
     <value>72, 13</value>
   </data>
   <data name="lblMaxLoqCv.TabIndex" type="System.Int32, mscorlib">
-    <value>3</value>
+    <value>2</value>
   </data>
   <data name="lblMaxLoqCv.Text" xml:space="preserve">
     <value>最大LOQ CV(&amp;V)：</value>
@@ -2429,13 +2703,13 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>groupBoxFiguresOfMerit</value>
   </data>
   <data name="&gt;&gt;lblMaxLoqCv.ZOrder" xml:space="preserve">
-    <value>10</value>
+    <value>7</value>
   </data>
   <data name="groupBoxFiguresOfMerit.Location" type="System.Drawing.Point, System.Drawing">
-    <value>16, 270</value>
+    <value>22, 270</value>
   </data>
   <data name="groupBoxFiguresOfMerit.Size" type="System.Drawing.Size, System.Drawing">
-    <value>327, 137</value>
+    <value>288, 118</value>
   </data>
   <data name="groupBoxFiguresOfMerit.TabIndex" type="System.Int32, mscorlib">
     <value>11</value>
@@ -2453,7 +2727,34 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;groupBoxFiguresOfMerit.ZOrder" xml:space="preserve">
-    <value>1</value>
+    <value>3</value>
+  </data>
+  <data name="lblIonRatioThreshold.AutoSize" type="System.Boolean, mscorlib">
+    <value>True</value>
+  </data>
+  <data name="lblIonRatioThreshold.Location" type="System.Drawing.Point, System.Drawing">
+    <value>26, 392</value>
+  </data>
+  <data name="lblIonRatioThreshold.Size" type="System.Drawing.Size, System.Drawing">
+    <value>146, 13</value>
+  </data>
+  <data name="lblIonRatioThreshold.TabIndex" type="System.Int32, mscorlib">
+    <value>12</value>
+  </data>
+  <data name="lblIonRatioThreshold.Text" xml:space="preserve">
+    <value>定性イオン比閾値(&amp;A)：</value>
+  </data>
+  <data name="&gt;&gt;lblIonRatioThreshold.Name" xml:space="preserve">
+    <value>lblIonRatioThreshold</value>
+  </data>
+  <data name="&gt;&gt;lblIonRatioThreshold.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Label, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;lblIonRatioThreshold.Parent" xml:space="preserve">
+    <value>tabQuantification</value>
+  </data>
+  <data name="&gt;&gt;lblIonRatioThreshold.ZOrder" xml:space="preserve">
+    <value>4</value>
   </data>
   <data name="lblQuantUnits.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2483,7 +2784,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;lblQuantUnits.ZOrder" xml:space="preserve">
-    <value>3</value>
+    <value>6</value>
   </data>
   <data name="lblMsLevel.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2510,7 +2811,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;lblMsLevel.ZOrder" xml:space="preserve">
-    <value>5</value>
+    <value>8</value>
   </data>
   <data name="lblNormalizationMethod.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2537,7 +2838,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;lblNormalizationMethod.ZOrder" xml:space="preserve">
-    <value>7</value>
+    <value>10</value>
   </data>
   <data name="lblRegressionFit.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2564,7 +2865,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;lblRegressionFit.ZOrder" xml:space="preserve">
-    <value>9</value>
+    <value>12</value>
   </data>
   <data name="lblRegressionWeighting.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -2591,7 +2892,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>tabQuantification</value>
   </data>
   <data name="&gt;&gt;lblRegressionWeighting.ZOrder" xml:space="preserve">
-    <value>11</value>
+    <value>14</value>
   </data>
   <data name="tabQuantification.Location" type="System.Drawing.Point, System.Drawing">
     <value>4, 22</value>
@@ -2642,7 +2943,7 @@ MS/MSスペクトルライブラリです。これらのライブラリを使用
     <value>3</value>
   </data>
   <metadata name="contextMenuCalculator.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
-    <value>247, 17</value>
+    <value>248, 17</value>
   </metadata>
   <data name="addCalculatorContextMenuItem.Size" type="System.Drawing.Size, System.Drawing">
     <value>146, 22</value>

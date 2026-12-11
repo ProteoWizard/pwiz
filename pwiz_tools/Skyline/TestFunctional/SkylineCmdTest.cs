@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -23,7 +23,9 @@ using System.IO;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -54,6 +56,20 @@ namespace pwiz.SkylineTestFunctional
             {
                 var process = Process.Start(GetProcessStartInfo("\"--in=" + TestFilesDir.GetTestPath("invalidpath.sky") + "\""));
                 WaitForExit(process, Program.EXIT_CODE_RAN_WITH_ERRORS);
+            }
+            // mass spec data file instead of skyline document
+            {
+                var mzmlFile = TestFilesDir.GetTestPath("small.mzML");
+                File.WriteAllText(mzmlFile, ExampleText.TEXT_EMPTY_MZML);
+                var massSpecLogFile = TestFilesDir.GetTestPath("massspec.log");
+                var process = Process.Start(GetProcessStartInfo(
+                    "\"--in=" + mzmlFile + "\" --log-file=\"" + massSpecLogFile + "\""));
+                WaitForExit(process, Program.EXIT_CODE_RAN_WITH_ERRORS);
+                Assert.IsTrue(File.Exists(massSpecLogFile), string.Format("Missing log file {0}", massSpecLogFile));
+                var massSpecLogText = File.ReadAllText(massSpecLogFile, Encoding.UTF8);
+                AssertEx.Contains(massSpecLogText,
+                    string.Format(ModelResources.SrmDocument_IsSkylineFile_The_file___0___appears_to_be_a__1__mass_spectrometry_data_file,
+                        Path.GetFileName(mzmlFile), DataSourceUtil.TYPE_MZML));
             }
             // success
             string validFile = TestFilesDir.GetTestPath("SkylineCmdTest.sky");
@@ -98,7 +114,17 @@ namespace pwiz.SkylineTestFunctional
             TestContext.EnsureTestResultsDir();
             var tempPath = TestContext.GetTestResultsPath();
             var destFileName = Path.Combine(tempPath, "SkylineCmd.exe");
-            File.Copy(FindSkylineCmdExe(), destFileName);
+            var skylineCmdExe = FindSkylineCmdExe();
+            File.Copy(skylineCmdExe, destFileName);
+            // On net8 SkylineCmd.exe is a native apphost that needs its managed companions beside it
+            // to bootstrap; copy them (but NOT Skyline*.dll, which the test expects to be missing) so
+            // the managed entry point runs and reports the missing Skyline.dll from tempPath.
+            foreach (var companion in new[] { "SkylineCmd.dll", "SkylineCmd.runtimeconfig.json", "SkylineCmd.deps.json" })
+            {
+                var companionSrc = Path.Combine(Path.GetDirectoryName(skylineCmdExe) ?? string.Empty, companion);
+                if (File.Exists(companionSrc))
+                    File.Copy(companionSrc, Path.Combine(tempPath, companion), true);
+            }
             var processStartInfo = GetProcessStartInfo(string.Empty);
             processStartInfo.FileName = destFileName;
             var processRunner = new ProcessRunner { OutputEncoding = Encoding.UTF8 };
@@ -113,10 +139,11 @@ namespace pwiz.SkylineTestFunctional
             {
                 output = ioException.Message;
             }
-            // Make sure the error message says it tries loading "Skyline.exe" and "Skyline-daily.exe" from the
-            // same directory as SkylineCmd.exe
-            StringAssert.Contains(output, "Skyline.exe");
-            StringAssert.Contains(output, "Skyline-daily.exe"); // Keep -daily
+            // Make sure the error message says it tries loading the Skyline managed assembly from
+            // the same directory as SkylineCmd.exe. On net8 that is the .dll (the .exe is a native
+            // apphost that Assembly.LoadFrom can't load); on net472 it is the .exe.
+            StringAssert.Contains(output, "Skyline.dll");
+            StringAssert.Contains(output, "Skyline-daily.dll"); // Keep -daily
             StringAssert.Contains(output, tempPath);
         }
 

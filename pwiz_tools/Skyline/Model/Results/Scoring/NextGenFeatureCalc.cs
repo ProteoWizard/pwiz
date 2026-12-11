@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Dario Amodei <jegertso .at .u.washington.edu>,
  *                  Mallick Lab, Department of Radiology, Stanford
  *
@@ -19,7 +19,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using pwiz.Skyline.Properties;
+using System.Runtime.CompilerServices;
+using pwiz.Common.Collections;
 using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Results.Scoring
@@ -99,7 +100,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenProductMassErrorCalc_NextGenProductMassErrorCalc_Product_mass_error; }
+            get { return ScoringResources.NextGenProductMassErrorCalc_NextGenProductMassErrorCalc_Product_mass_error; }
         }
 
         protected override double MassErrorFunction(double massError)
@@ -133,7 +134,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenStandardProductMassErrorCalc_Name_Standard_product_mass_error; }
+            get { return ScoringResources.NextGenStandardProductMassErrorCalc_Name_Standard_product_mass_error; }
         }
 
         protected override double MassErrorFunction(double massError)
@@ -169,7 +170,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenProductMassErrorCalc_NextGenProductMassErrorCalc_Product_mass_error; }
+            get { return ScoringResources.NextGenProductMassErrorCalc_NextGenProductMassErrorCalc_Product_mass_error; }
         }
 
         protected override double MassErrorFunction(double massError)
@@ -203,7 +204,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenPrecursorMassErrorCalc_NextGenPrecursorMassErrorCalc_Precursor_mass_error; }
+            get { return ScoringResources.NextGenPrecursorMassErrorCalc_NextGenPrecursorMassErrorCalc_Precursor_mass_error; }
         }
 
         protected override double MassErrorFunction(double massError)
@@ -241,7 +242,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenIsotopeDotProductCalc_NextGenIsotopeDotProductCalc_Precursor_isotope_dot_product; }
+            get { return ScoringResources.NextGenIsotopeDotProductCalc_NextGenIsotopeDotProductCalc_Precursor_isotope_dot_product; }
         }
 
         protected override float Calculate(PeakScoringContext context, IPeptidePeakData<ISummaryPeakData> summaryPeakData)
@@ -264,7 +265,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenCrossWeightedShapeCalc_NextGenCrossWeightedShapeCalc_Precursor_product_shape_score; }
+            get { return ScoringResources.NextGenCrossWeightedShapeCalc_NextGenCrossWeightedShapeCalc_Precursor_product_shape_score; }
         }
 
         public override bool IsMs1Score { get { return true; } }
@@ -329,6 +330,13 @@ namespace pwiz.Skyline.Model.Results.Scoring
     /// </summary>
     public abstract class AbstractNextGenSignalNoiseCalc : DetailedPeakFeatureCalculator
     {
+        /// <summary>
+        /// Each chromatogram's intensities in sorted order, shared by all of its candidate peaks, and
+        /// released along with the intensities
+        /// </summary>
+        private static readonly ConditionalWeakTable<ArrayImmutableList<float>, float[]> _sortedIntensities =
+            new ConditionalWeakTable<ArrayImmutableList<float>, float[]>();
+
         protected AbstractNextGenSignalNoiseCalc(string headerName) : base(headerName) { }
 
         protected override float Calculate(PeakScoringContext context,
@@ -375,26 +383,13 @@ namespace pwiz.Skyline.Model.Results.Scoring
             int intensityCount = (endNoiseCalc - peakData.EndIndex) + (peakData.StartIndex - startNoiseCalc);
             if (intensityCount == 0)
                 return 0;
-            var intensityList = new List<double>(intensityCount);
-            for (int i = startNoiseCalc; i < peakData.StartIndex; ++i)
-                intensityList.Add(peakData.Intensities[i]);
-            for (int i = peakData.EndIndex; i < endNoiseCalc; ++i)
-                intensityList.Add(peakData.Intensities[i]);
             double peakHeight = Math.Max(peakData.Intensities[peakData.TimeIndex], 1);
             // If there is no medianNoise, set it to 1.0
-            double medianNoise = Math.Max(GetMedian(intensityList), 1);
+            double medianNoise = Math.Max(GetNoiseMedian(peakData.Intensities, peakData.StartIndex,
+                peakData.EndIndex, startNoiseCalc, endNoiseCalc), 1);
             if (peakHeight == 0)
                 return 0;
             return Math.Log10(peakHeight / medianNoise);
-
-        }
-
-        protected double GetMedian(List<double> dataList)
-        {
-            if (dataList.Count == 0)
-                return double.NaN;
-            // and potentially needing to call QNthItem twice.
-            return Statistics.QNthItem(dataList, dataList.Count / 2);
         }
 
         public override bool IsReversedScore { get { return false; } }
@@ -406,6 +401,88 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             return MQuestHelpers.GetDefaultIonTypes(tranGroupPeakDatas);
         }
+
+        /// <summary>
+        /// Returns the upper median of the intensities from the start of the noise range up to, but not
+        /// including, the peak start, and from the peak end up to, but not including, the end of the noise range
+        /// </summary>
+        public static double GetNoiseMedian(IList<float> intensityValues, int peakStart, int peakEnd,
+            int noiseStart, int noiseEnd)
+        {
+            // An ArrayImmutableList, as chromatogram intensities are, gives a span without copying
+            // and a key for the shared sort. Any other list takes the general path below.
+            var intensityList = intensityValues as ArrayImmutableList<float>;
+            int beforeCount = Math.Max(peakStart - noiseStart, 0);
+            int afterCount = Math.Max(noiseEnd - peakEnd, 0);
+            int noiseCount = beforeCount + afterCount;
+            if (noiseCount == 0)
+                return double.NaN;
+
+            // When the noise range covers the whole chromatogram, the noise is everything outside the
+            // peak. Every candidate peak of a transition then shares one sort of its intensities, and
+            // only the peak's own few intensities are sorted here.
+            if (intensityList != null && noiseStart == 0 && noiseEnd == intensityList.Count &&
+                0 <= peakStart && peakStart <= peakEnd && peakEnd <= intensityList.Count)
+            {
+                var intensities = intensityList.AsSpan();
+                var sortedIntensities = _sortedIntensities.GetValue(intensityList, SortIntensities);
+                int peakWidth = peakEnd - peakStart;
+                if (peakWidth == 0)
+                    return ArrayUtil.NthItemExcluding(sortedIntensities, ReadOnlySpan<float>.Empty, noiseCount / 2);
+                var peakBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(peakWidth);
+                try
+                {
+                    var peakIntensities = peakBuffer.AsSpan(0, peakWidth);
+                    intensities.Slice(peakStart, peakWidth).CopyTo(peakIntensities);
+                    peakIntensities.Sort();
+                    return ArrayUtil.NthItemExcluding(sortedIntensities, peakIntensities, noiseCount / 2);
+                }
+                finally
+                {
+                    System.Buffers.ArrayPool<float>.Shared.Return(peakBuffer);
+                }
+            }
+
+            // A buffer from the shared pool, since this runs for every transition of every candidate peak
+            var noiseBuffer = System.Buffers.ArrayPool<float>.Shared.Rent(noiseCount);
+            try
+            {
+                var noise = noiseBuffer.AsSpan(0, noiseCount);
+                CopyIntensities(intensityValues, noiseStart, noise.Slice(0, beforeCount));
+                CopyIntensities(intensityValues, peakEnd, noise.Slice(beforeCount, afterCount));
+                return ArrayUtil.QNthItemOfSpan(noise, noiseCount / 2);
+            }
+            finally
+            {
+                System.Buffers.ArrayPool<float>.Shared.Return(noiseBuffer);
+            }
+        }
+
+        /// <summary>
+        /// Copies as many intensities as the destination holds, from the given start, without copying the
+        /// rest of the list
+        /// </summary>
+        private static void CopyIntensities(IList<float> intensityValues, int start, Span<float> destination)
+        {
+            if (destination.Length == 0)
+                return;
+            if (intensityValues is ArrayImmutableList<float> intensityList)
+                intensityList.AsSpan().Slice(start, destination.Length).CopyTo(destination);
+            else if (intensityValues is float[] intensityArray)
+                intensityArray.AsSpan(start, destination.Length).CopyTo(destination);
+            else
+            {
+                for (int i = 0; i < destination.Length; i++)
+                    destination[i] = intensityValues[start + i];
+            }
+        }
+
+        private static float[] SortIntensities(ArrayImmutableList<float> intensities)
+        {
+            var sorted = intensities.ToArray();
+            Array.Sort(sorted);
+            return sorted;
+        }
     }
 
     public class NextGenSignalNoiseCalc : AbstractNextGenSignalNoiseCalc
@@ -414,7 +491,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenSignalNoiseCalc_NextGenSignalNoiseCalc_Signal_to_noise; }
+            get { return ScoringResources.NextGenSignalNoiseCalc_NextGenSignalNoiseCalc_Signal_to_noise; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -430,7 +507,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.NextGenStandardSignalNoiseCalc_Name_Standard_signal_to_noise; }
+            get { return ScoringResources.NextGenStandardSignalNoiseCalc_Name_Standard_signal_to_noise; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(

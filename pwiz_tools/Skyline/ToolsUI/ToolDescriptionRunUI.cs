@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Daniel Broudy <daniel.broudy .at. gmail.com>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -82,6 +82,8 @@ namespace pwiz.Skyline.ToolsUI
             {
                 if (toolDesc.Arguments.Contains(@"$(SkylineConnection)"))
                 {
+                    // An external tool connects over the LEGACY ToolService. A tool is run from the main window,
+                    // so the window is there and StartToolService starts that service along with the JSON one.
                     Program.StartToolService();
                 }
 
@@ -230,7 +232,16 @@ namespace pwiz.Skyline.ToolsUI
                     if (!string.IsNullOrEmpty(toolDesc.ArgsCollectorDllPath) && !string.IsNullOrEmpty(toolDesc.ArgsCollectorClassName))
                     {
                         if (!toolDesc.CallArgsCollector(parent, args, reportReader, startInfo))
+                        {
+                            // The tool will not run, so nothing will read its input report
+                            if (reportCsvPath != null)
+                            {
+                                reportReader.Dispose();
+                                FileEx.SafeDelete(reportCsvPath, true);
+                                toolDesc.ReportTempPath_toDelete = null;
+                            }
                             return;
+                        }
                     }
 
 
@@ -265,6 +276,7 @@ namespace pwiz.Skyline.ToolsUI
                     try
                     {
                         p.StartInfo.UseShellExecute = false;
+                        new PrivateDotNetRuntime().ShareWith(p.StartInfo);
                         p.Start();
                         if (toolDesc.OutputToImmediateWindow)
                         {
@@ -276,20 +288,32 @@ namespace pwiz.Skyline.ToolsUI
                         // need to only check one of these conditions.
                         if (startInfo.RedirectStandardInput && reportReader != null)
                         {
-                            StreamWriter streamWriter = p.StandardInput;
-                            if (reportCsvPath != null)
+                            try
                             {
-                                using (var newReader = new StreamReader(reportCsvPath))
+                                StreamWriter streamWriter = p.StandardInput;
+                                if (reportCsvPath != null)
                                 {
-                                    streamWriter.Write(newReader.ReadToEnd());
+                                    using (var newReader = new StreamReader(reportCsvPath))
+                                    {
+                                        streamWriter.Write(newReader.ReadToEnd());
+                                    }
                                 }
+                                else
+                                {
+                                    streamWriter.Write(reportReader.ReadToEnd());
+                                }
+                                streamWriter.Flush();
+                                streamWriter.Close();
                             }
-                            else
+                            catch (IOException)
                             {
-                                streamWriter.Write(reportReader.ReadToEnd());
+                                // The tool exited or never read its piped stdin report (e.g. an interactive
+                                // tool that talks over the Tool Service API instead of reading Console.In). On
+                                // .NET Framework writing to the non-reading child returned quietly; on .NET 8 the
+                                // blocked write throws "The pipe is being closed" when the tool exits. That is not
+                                // a tool-configuration failure, so don't surface it as a "reconfigure that tool"
+                                // error (which would pop a modal alert and, in tests, an unexpected dialog).
                             }
-                            streamWriter.Flush();
-                            streamWriter.Close();
                         }
                     }
                     catch (Exception ex)
@@ -308,7 +332,7 @@ namespace pwiz.Skyline.ToolsUI
                         {
                             throw new ToolExecutionException(
                                 TextUtil.LineSeparate(
-                                    Resources.ToolDescription_RunTool_Please_reconfigure_that_tool__it_failed_to_execute__,
+                                    ToolsUIResources.ToolDescription_RunTool_Please_reconfigure_that_tool__it_failed_to_execute__,
                                     ex.Message),
                                 ex);
                         }
@@ -358,7 +382,7 @@ namespace pwiz.Skyline.ToolsUI
             if (parameterInfos.Length != 3)
             {
                 throw new ToolExecutionException(
-                    string.Format(Resources.ToolDescription_CallArgsCollector_Error_running_the_installed_tool__0___The_method___1___has_the_wrong_signature_,
+                    string.Format(ToolsUIResources.ToolDescription_CallArgsCollector_Error_running_the_installed_tool__0___The_method___1___has_the_wrong_signature_,
                     toolDesc.Title, methodInfo.Name));
             }
             object reportArgument;
@@ -388,7 +412,7 @@ namespace pwiz.Skyline.ToolsUI
                 {
                     // if there is a control given, use it to invoke the args collector form with that control as its parent. 
                     // Otherwise just invoke the form by itself
-                    answer = parent.Invoke(new Func<string[]>(() => (string[])methodInfo.Invoke(null, collectorArgs)));
+                    answer = parent.Invoke(() => (string[])methodInfo.Invoke(null, collectorArgs));
                 }
             }
             catch (Exception x)
@@ -397,7 +421,7 @@ namespace pwiz.Skyline.ToolsUI
                 if (string.IsNullOrEmpty(message))
                 {
                     throw new ToolExecutionException(
-                        string.Format(Resources.ToolDescription_RunExecutableBackground_The_tool__0__had_an_error_, toolDesc.Title),
+                        string.Format(ToolsUIResources.ToolDescription_RunExecutableBackground_The_tool__0__had_an_error_, toolDesc.Title),
                         x);
                 }
                 else
@@ -466,7 +490,7 @@ namespace pwiz.Skyline.ToolsUI
                 TextUtil.LineSeparate(
                     string.Format(Resources.ToolDescription_RunExecutableBackground_The_tool__0__had_an_error__it_returned_the_message_,
                         toolDesc.Title),
-                    Resources
+                    ToolsUIResources
                         .ToolDescription_FindArgsCollectorMethod_Unable_to_find_any_CollectArgs_method_to_call_on_class___0___), innerException);
         }
 

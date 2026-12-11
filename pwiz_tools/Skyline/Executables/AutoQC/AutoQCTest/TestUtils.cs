@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Vagisha Sharma <vsharma .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * Copyright 2015 University of Washington - Seattle, WA
@@ -18,8 +18,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Threading;
 using AutoQC;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.PanoramaClient;
 using SharedBatch;
 using SharedBatch.Properties;
 using SharedBatchTest;
@@ -27,7 +28,51 @@ using SharedBatchTest;
 namespace AutoQCTest
 {
     public class TestUtils
-    {
+    { 
+        public const string PANORAMAWEB = "https://panoramaweb.org";
+        // public const string PANORAMAWEB = "http://localhost:8080";
+        
+        // Default test account (shared admin account for automated testing)
+        private const string DEFAULT_PANORAMAWEB_USER = "skyline_tester_admin@proteinms.net";
+        public const string PANORAMAWEB_TEST_FOLDER = "SkylineTest/AutoQcTest";
+
+        /// <summary>
+        /// Environment variables for Panorama test credentials and internet access.
+        /// Set these to use your own credentials instead of the shared test account.
+        /// This is safer than editing code, which can be accidentally committed.
+        ///
+        /// RECOMMENDED: Set persistent User-level environment variables (PowerShell - no admin needed):
+        ///   [Environment]::SetEnvironmentVariable("PANORAMAWEB_USERNAME", "your.name@yourdomain.edu", "User")
+        ///   [Environment]::SetEnvironmentVariable("PANORAMAWEB_PASSWORD", "your_password", "User")
+        ///   [Environment]::SetEnvironmentVariable("ACCESS_INTERNET", "True", "User")
+        ///   Then restart Visual Studio to pick up the new environment variables.
+        ///
+        /// ACCESS_INTERNET controls whether tests marked [TestCategory("Connected")] will
+        /// run or short-circuit. When not set or "False", connected tests return immediately
+        /// without accessing the network. In CI (bjam AutoQCTest), connected tests are also
+        /// excluded by vstest /TestCaseFilter, so the guard serves as defense-in-depth.
+        ///
+        /// ALTERNATIVE: Use Windows GUI (no PowerShell needed):
+        ///   Windows Search > "Environment Variables" > "Edit environment variables for your account"
+        ///   Add variables under "User variables" (NOT System variables)
+        ///   Restart Visual Studio
+        ///
+        /// To clear when done (PowerShell - no admin needed):
+        ///   [Environment]::SetEnvironmentVariable("PANORAMAWEB_USERNAME", $null, "User")
+        ///   [Environment]::SetEnvironmentVariable("PANORAMAWEB_PASSWORD", $null, "User")
+        ///   [Environment]::SetEnvironmentVariable("ACCESS_INTERNET", $null, "User")
+        ///   Then restart Visual Studio
+        ///
+        /// IMPORTANT: Use "User" level, NOT "Machine" level. User-level variables:
+        ///   - Don't require admin privileges
+        ///   - Only affect your user account
+        ///   - Persist across PowerShell sessions after restart
+        ///
+        /// If not set, falls back to DEFAULT_PANORAMAWEB_USER and PASSWORD must be set.
+        /// </summary>
+        private const string USERNAME_ENVT_VAR = "PANORAMAWEB_USERNAME";
+        private const string PASSWORD_ENVT_VAR = "PANORAMAWEB_PASSWORD";
+
         public static string GetTestFilePath(string fileName)
         {
             return Path.Combine(GetTestDataPath(), fileName);
@@ -42,6 +87,13 @@ namespace AutoQCTest
         {
             // ExtensionTestContext looks for paths relative to Skyline.sln.
             return ExtensionTestContext.GetProjectDirectory(@"Executables\AutoQC");
+        }
+
+        public static string GetSkylineBinDirectory()
+        {
+            return ExtensionTestContext.GetSkylineBinDirectory()
+                   ?? throw new DirectoryNotFoundException(
+                       $"No {SkylineInstallations.SkylineCmdExe} found under {ExtensionTestContext.GetProjectDirectory("bin")}");
         }
 
         public static MainSettings GetTestMainSettings() => GetTestMainSettings(string.Empty, string.Empty, string.Empty);
@@ -66,10 +118,10 @@ namespace AutoQCTest
 
         public static PanoramaSettings GetTestPanoramaSettings(bool publishToPanorama = true)
         {
-            var panoramaServerUrl = publishToPanorama ? "https://panoramaweb.org/" : "";
-            var panoramaUserEmail = publishToPanorama ? "skyline_tester@proteinms.net" : "";
-            var panoramaPassword = publishToPanorama ? "lclcmsms" : "";
-            var panoramaProject = publishToPanorama ? "/SkylineTest" : "";
+            var panoramaServerUrl = publishToPanorama ? PANORAMAWEB : "";
+            var panoramaUserEmail = publishToPanorama ? GetPanoramaWebUsername() : "";
+            var panoramaPassword = publishToPanorama ? GetPanoramaWebPassword() : "";
+            var panoramaProject = publishToPanorama ? PANORAMAWEB_TEST_FOLDER : "";
 
             return new PanoramaSettings(publishToPanorama, panoramaServerUrl, panoramaUserEmail, panoramaPassword, panoramaProject);
         }
@@ -83,6 +135,11 @@ namespace AutoQCTest
         {
             if (SkylineInstallations.FindSkyline())
             {
+                // Use Local type when a local SkylineCmd.exe exists, since
+                // SkylineSettings.ReadXml always overrides to Local in this case.
+                // Using a different type here would cause round-trip equality failures.
+                if (SkylineInstallations.HasLocalSkylineCmd)
+                    return new SkylineSettings(SkylineType.Local, null);
                 if (SkylineInstallations.HasSkyline)
                     return new SkylineSettings(SkylineType.Skyline, null);
                 if (SkylineInstallations.HasSkylineDaily)
@@ -134,21 +191,10 @@ namespace AutoQCTest
             }
 
             foreach (var config in configs)
-                testConfigManager.SetState(testConfigManager.State,
-                    testConfigManager.State.UserAddConfig(config, null));
+                testConfigManager.SetState(testConfigManager.AutoQcState,
+                    testConfigManager.AutoQcState.UserAddConfig(config, null));
             
             return testConfigManager;
-        }
-
-        public static void WaitForCondition(Func<bool> condition, TimeSpan timeout, int timestep, string errorMessage)
-        {
-            var startTime = DateTime.Now;
-            while (DateTime.Now - startTime < timeout)
-            {
-                if (condition()) return;
-                Thread.Sleep(timestep);
-            }
-            throw new Exception(errorMessage);
         }
 
         public static void InitializeSettingsImportExport()
@@ -156,8 +202,82 @@ namespace AutoQCTest
             ConfigList.Importer = AutoQcConfig.ReadXml;
             ConfigList.XmlVersion = AutoQC.Properties.Settings.Default.XmlVersion;
         }
+
+        public static void AssertTextsInThisOrder(string source, params string[] textsInOrder)
+        {
+            var previousIndex = -1;
+            string previousString = null;
+
+            Assert.IsFalse(string.IsNullOrWhiteSpace(source), "Source string cannot be blank");
+            Assert.IsNotNull(textsInOrder, "No texts to compare");
+            foreach (var part in textsInOrder)
+            {
+                var index = source.IndexOf(part, previousIndex == -1 ? 0 : previousIndex, StringComparison.Ordinal);
+
+                if (index == -1)
+                    Assert.Fail("Text '{0}' not found{1} in '{2}'.", part,
+                        previousString == null ? string.Empty : $" after '{previousString}'",
+                        source);
+
+                previousIndex = index;
+                previousString = part;
+            }
+        }
+
+        /// <summary>
+        /// Gets the Panorama username for testing.
+        /// First checks PANORAMAWEB_USERNAME environment variable.
+        /// Falls back to DEFAULT_PANORAMAWEB_USER if not set.
+        /// </summary>
+        public static string GetPanoramaWebUsername()
+        {
+            var username = Environment.GetEnvironmentVariable(USERNAME_ENVT_VAR);
+            return string.IsNullOrWhiteSpace(username) ? DEFAULT_PANORAMAWEB_USER : username;
+        }
+
+        /// <summary>
+        /// Gets the Panorama password for testing.
+        /// Requires PANORAMAWEB_PASSWORD environment variable to be set.
+        /// </summary>
+        public static string GetPanoramaWebPassword()
+        {
+            var panoramaWebPassword = Environment.GetEnvironmentVariable(PASSWORD_ENVT_VAR);
+            if (string.IsNullOrWhiteSpace(panoramaWebPassword))
+            {
+                var username = GetPanoramaWebUsername();
+                Assert.Fail(
+                    $"Environment variable ({PASSWORD_ENVT_VAR}) with the PanoramaWeb password for {username} is not set. Cannot run test.\n\n" +
+                    $"To set credentials, run these PowerShell commands (no admin needed):\n" +
+                    $"  [Environment]::SetEnvironmentVariable(\"PANORAMAWEB_USERNAME\", \"your.name@yourdomain.edu\", \"User\")\n" +
+                    $"  [Environment]::SetEnvironmentVariable(\"PANORAMAWEB_PASSWORD\", \"your_password\", \"User\")\n\n" +
+                    $"Then RESTART Visual Studio or your IDE to pick up the new environment variables.\n\n" +
+                    $"For more details, see TestUtils.cs (lines 40-66) or pwiz_tools/Skyline/Executables/AutoQC/ai/README.md");
+            }
+
+            return panoramaWebPassword;
+        }
+
+        public static string CreatePanoramaWebTestFolder(WebPanoramaClient panoramaClient, string parentFolder, string folderName)
+        {
+            // Create a PanoramaWeb folder for the test
+            var random = new Random();
+            string uniqueFolderName;
+            do
+            {
+                uniqueFolderName = folderName + random.Next(1000, 9999);
+            }
+            while (panoramaClient.FolderExists(parentFolder + @"/" + uniqueFolderName));
+
+            AssertEx.NoExceptionThrown<Exception>(() => panoramaClient.CreateTargetedMsFolder(parentFolder, uniqueFolderName));
+            return $"{parentFolder}/{uniqueFolderName}";
+        }
+
+        public static void DeletePanoramaWebTestFolder(WebPanoramaClient panoramaClient, string folderPath)
+        {
+            AssertEx.NoExceptionThrown<Exception>(() => panoramaClient?.DeleteFolderIfExists(folderPath));
+        }
     }
-    
+
     class TestImportContext : ImportContext
     {
         public DateTime OldestFileDate;

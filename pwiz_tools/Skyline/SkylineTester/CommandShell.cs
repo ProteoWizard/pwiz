@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -22,9 +22,11 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
+using pwiz.Common.SystemUtil.PInvoke;
+using TestRunnerLib.PInvoke;
 using Timer = System.Windows.Forms.Timer;
 
 namespace SkylineTester
@@ -32,7 +34,8 @@ namespace SkylineTester
     public class CommandShell : RichTextBox
     {
         public const int MAX_PROCESS_SILENCE_MINUTES = 60; // If a process is silent longer than this, assume it's hung
-        public const int MAX_PROCESS_OUTPUT_DELAY = 700; // milliseconds 
+        public const int MAX_PROCESS_OUTPUT_DELAY = 700; // milliseconds
+        private const int MAX_OUTPUT_DRAIN_SECONDS = 10; // For a process's remaining output after it exited unexpectedly
         public const int RETRY_WAIT_SECONDS = 60; // Wait this long between retries
         private enum EXIT_TYPE {error_stop, error_restart, success};
         public string DefaultDirectory { get; set; }
@@ -46,16 +49,6 @@ namespace SkylineTester
         public bool IsUnattended { get; set; }
         public readonly object LogLock = new object();
 
-        /// <summary>Checks whether our child process is being debugged.</summary>
-        /// From https://www.codeproject.com/articles/670193/csharp-detect-if-debugger-is-attached
-        /// The "remote" in CheckRemoteDebuggerPresent does not imply that the debugger
-        /// necessarily resides on a different computer; instead, it indicates that the 
-        /// debugger resides in a separate and parallel process.
-        /// Use the IsDebuggerPresent function to detect whether the calling process 
-        /// is running under the debugger.
-        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-        static extern bool CheckRemoteDebuggerPresent(IntPtr hProcess, ref bool isDebuggerPresent);
-
         private string _workingDirectory;
         private readonly List<string> _commands = new List<string>();
         private readonly HashSet<string> _commandsWithRetry = new HashSet<string>();
@@ -67,6 +60,8 @@ namespace SkylineTester
         private bool _restartOnProcessFailure;
         private string _processName;
         private bool _processKilled;
+        private TestRunnerCrashReport _crashReport; // Only while TestRunner is the running process
+        private CountdownEvent _outputStreamsOpen;  // Standard output and standard error
         private Timer _outputTimer;
         private DateTime _lastOutputTime;
 
@@ -360,8 +355,10 @@ namespace SkylineTester
                 {
                     FileName = fileName,
                     UseShellExecute = false,
+                    // CreateNoWindow hides the console. Do not also set WindowStyle Hidden: Windows applies
+                    // it to the first window a GUI child shows normally, which hid the Skyline main window
+                    // in TestRunner's screenshot modes.
                     CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden,
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 },
@@ -394,6 +391,14 @@ namespace SkylineTester
             _process.StartInfo.EnvironmentVariables.Add(@"GIT_HTTP_LOW_SPEED_LIMIT", @"1000"); // Fail if transfer rate falls below 1Kbps,
             _process.StartInfo.EnvironmentVariables.Add(@"GIT_HTTP_LOW_SPEED_TIME", @"300");   // and stays that way for 5 minutes
 
+            _processName = Path.GetFileNameWithoutExtension(exe);
+            // For TestRunner only, and per process, so late output from one process can never reach
+            // the next one's. The countdown is deliberately not disposed: after a timed-out wait in
+            // ProcessExit, a stream can still close later and signal it.
+            bool isTestRunner = string.Equals(_processName, @"TestRunner", StringComparison.OrdinalIgnoreCase);
+            var crashReport = _crashReport = isTestRunner ? new TestRunnerCrashReport() : null;
+            var outputStreamsOpen = _outputStreamsOpen = isTestRunner ? new CountdownEvent(2) : null;
+
             if (exe.StartsWith("waitfor", StringComparison.InvariantCultureIgnoreCase))
             {
                 _process.OutputDataReceived += IgnoreOutput;
@@ -402,14 +407,15 @@ namespace SkylineTester
             }
             else
             {
-                _process.OutputDataReceived += HandleOutput;
-                _process.ErrorDataReceived += HandleOutput;
+                _process.OutputDataReceived += (sender, e) => HandleOutput(e, false, crashReport, outputStreamsOpen);
+                _process.ErrorDataReceived += (sender, e) => HandleOutput(e, true, crashReport, outputStreamsOpen);
                 _process.Exited += ProcessExit;
             }
+
+            var process = _process;
             _process.Start();
-            _processName = _process.ProcessName;
-            _process.BeginOutputReadLine();
-            _process.BeginErrorReadLine();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
             ResetLastOutputTime();
         }
 
@@ -427,9 +433,16 @@ namespace SkylineTester
         /// <summary>
         /// Handle a line of output/error data from the process.
         /// </summary>
-        private void HandleOutput(object sender, DataReceivedEventArgs e)
+        private void HandleOutput(DataReceivedEventArgs e, bool isError,
+            TestRunnerCrashReport crashReport, CountdownEvent outputStreamsOpen)
         {
+            if (e.Data == null)
+            {
+                outputStreamsOpen?.Signal(); // End of one of the two streams, reported once each
+                return;
+            }
             ResetLastOutputTime();
+            crashReport?.Observe(e.Data, isError);
             Log(e.Data);
         }
 
@@ -488,7 +501,7 @@ namespace SkylineTester
                 if (_process == null)
                     return false;
                 var isDebuggerAttached=false;
-                CheckRemoteDebuggerPresent(_process.Handle, ref isDebuggerAttached);
+                Kernel32Test.CheckRemoteDebuggerPresent(_process.Handle, ref isDebuggerAttached);
                 return isDebuggerAttached;
             }
         }
@@ -516,10 +529,11 @@ namespace SkylineTester
                 return;
 
             var exitCode = _process.ExitCode; // That's all the info you can get from a process that has exited - no name etc
-            var processName = _process.ToString();
             _process = null;
             bool processKilled = _processKilled;
             _processKilled = false;
+            var crashReport = _crashReport;
+            var outputStreamsOpen = _outputStreamsOpen;
 
             if (ignoreError || exitCode == 0)
             {
@@ -541,7 +555,23 @@ namespace SkylineTester
                 try
                 {
                     if (!processKilled)
-                        Log(Environment.NewLine + "# Process " + (_processName??string.Empty) + " had nonzero exit code " + exitCode + Environment.NewLine);
+                    {
+                        if (crashReport != null)
+                        {
+                            // The last of a crash's output, its fatal error report among it, can be
+                            // read after Exited fires. Wait for both streams to close so the failure
+                            // includes it, but not for long: a surviving child process can hold them
+                            // open. The running test is known either way.
+                            outputStreamsOpen.Wait(TimeSpan.FromSeconds(MAX_OUTPUT_DRAIN_SECONDS));
+                            var failureLines = crashReport.GetFailureLines(exitCode, Kernel32.FormatExitCode(exitCode));
+                            if (failureLines != null)
+                            {
+                                foreach (var line in failureLines)
+                                    Log(line);
+                            }
+                        }
+                        Log(Environment.NewLine + "# Process " + (_processName??string.Empty) + " had nonzero exit code " + Kernel32.FormatExitCode(exitCode) + Environment.NewLine);
+                    }
                     RunUI(() => CommandsDone(_restartOnProcessFailure && !processKilled ? EXIT_TYPE.error_restart : EXIT_TYPE.error_stop));
                 }
 // ReSharper disable once EmptyGeneralCatchClause
@@ -566,18 +596,74 @@ namespace SkylineTester
             set
             {
                 _logFile = value;
-                if (File.Exists(_logFile))
+                VisibleLogFile = _logFile;
+            }
+        }
+
+        /// <summary>
+        /// Points the shell at <paramref name="logFile"/> for a new run, rolling any existing log
+        /// aside to a timestamped name instead of deleting it.
+        /// <para>Assigning <see cref="LogFile"/> used to delete the file it was given, which made
+        /// starting a run destroy the previous run's log before a single test had produced output.
+        /// A second click on the Run/Stop button while a stop was still in flight was enough to
+        /// lose a nine-hour run that way, so the record of a long run now survives one accidental
+        /// start.</para>
+        /// <para>Exactly one previous log is kept: older rolled logs are removed, so this cannot
+        /// accumulate. A failure to roll leaves the old log in place and is reported to the log
+        /// rather than swallowed - losing the previous log is the thing being prevented.</para>
+        /// </summary>
+        public void StartNewLog(string logFile)
+        {
+            LogFile = logFile;  // Set first, so a failure below is logged against the new target
+
+            if (string.IsNullOrEmpty(logFile))
+                return;
+
+            // Everything below is inside the try: the file can be locked, or vanish between two
+            // calls, and File.Exists/FileInfo.Length/Move all throw on that. Nothing about
+            // preparing a log is worth taking the window down at the start of a run.
+            try
+            {
+                // Under LogLock, like every other access to this file: UpdateLog appends under it
+                // and the memory graph reads the whole file under it on a background thread. A
+                // refresh landing mid-roll would otherwise fail the Move with a sharing violation.
+                lock (LogLock)
                 {
-                    try
+                    if (!File.Exists(logFile) || new FileInfo(logFile).Length == 0)
+                        return;     // Nothing worth keeping
+
+                    var directory = Path.GetDirectoryName(logFile) ?? string.Empty;
+                    var baseName = Path.GetFileNameWithoutExtension(logFile);
+                    var extension = Path.GetExtension(logFile);
+
+                    var rolledLog = Path.Combine(directory,
+                        baseName + DateTime.Now.ToString("-yyyyMMdd-HHmmss") + extension);
+
+                    // Second resolution, so a second roll within the same second would collide and
+                    // Move would throw. That destination is a log seconds old at most, unlike the
+                    // one being rolled now.
+                    if (File.Exists(rolledLog))
+                        File.Delete(rolledLog);
+
+                    // Move before pruning. Pruning first would mean a Move that then throws - the
+                    // log is the file most likely to be locked at run start - had already discarded
+                    // the older rolled log for nothing.
+                    File.Move(logFile, rolledLog);
+
+                    // Keep exactly one previous log. Nightly logs are named and pruned by Summary in
+                    // its own directory, and do not match this pattern.
+                    foreach (var oldLog in Directory.GetFiles(directory, baseName + "-*" + extension))
                     {
-                        File.Delete(_logFile);
-                    }
-// ReSharper disable once EmptyGeneralCatchClause
-                    catch (Exception)
-                    {
+                        if (!string.Equals(oldLog, rolledLog, StringComparison.OrdinalIgnoreCase))
+                            File.Delete(oldLog);
                     }
                 }
-                VisibleLogFile = _logFile;
+            }
+            catch (Exception e)
+            {
+                // The old log stays where it is and the run appends to it. Mixed output beats
+                // destroying the record of a long run, which is the reason for rolling at all.
+                Log("# Could not roll the previous log aside: " + e.Message);
             }
         }
 

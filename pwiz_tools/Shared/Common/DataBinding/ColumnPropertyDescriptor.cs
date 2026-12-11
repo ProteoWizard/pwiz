@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -30,7 +30,7 @@ namespace pwiz.Common.DataBinding
         {
         }
         public ColumnPropertyDescriptor(DisplayColumn displayColumn, string name, PropertyPath propertyPath, PivotKey pivotKey)
-            : base(name, displayColumn.GetColumnCaption(pivotKey), displayColumn.DataSchema.DataSchemaLocalizer, displayColumn.GetAttributes(pivotKey).ToArray())
+            : base(name, displayColumn.GetColumnCaption(pivotKey), displayColumn.DataSchema, displayColumn.GetAttributes(pivotKey).ToArray())
         {
             DisplayColumn = displayColumn;
             PropertyPath = propertyPath;
@@ -43,6 +43,20 @@ namespace pwiz.Common.DataBinding
         public PivotKey PivotKey { get; private set; }
 
         public DisplayColumn DisplayColumn { get; private set; }
+
+        /// <summary>
+        /// True if <see cref="GetValue"/> looks only at <see cref="RowItem.Value"/>, so that rows which
+        /// share the same Value object have the same value in this column.
+        /// See <see cref="ColumnDescriptor.DependsOnlyOnRowValue"/>.
+        /// </summary>
+        public bool DependsOnlyOnRowValue
+        {
+            get
+            {
+                return PivotKey == null &&
+                       (DisplayColumn.ColumnDescriptor == null || DisplayColumn.ColumnDescriptor.DependsOnlyOnRowValue);
+            }
+        }
         public override bool CanResetValue(object component)
         {
             return false;
@@ -108,6 +122,11 @@ namespace pwiz.Common.DataBinding
 
                 return new PivotedColumnId(PivotKey, pivotCaption, DisplayColumn.PropertyPath, DisplayColumn.GetColumnCaption(null));
             }
+        }
+
+        public override bool CanBeFiltered(IFilterOperation filterOperation)
+        {
+            return filterOperation.IsValidFor(DisplayColumn.ColumnDescriptor);
         }
 
         #region Equality Members

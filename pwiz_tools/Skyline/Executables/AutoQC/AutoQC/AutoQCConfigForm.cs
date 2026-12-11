@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Vagisha Sharma <vsharma .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * Copyright 2015 University of Washington - Seattle, WA
@@ -20,6 +20,7 @@ using System;
 using System.Windows.Forms;
 using AutoQC.Properties;
 using SharedBatch;
+using pwiz.Common.SystemUtil;
 
 namespace AutoQC
 {
@@ -35,7 +36,8 @@ namespace AutoQC
         private readonly DateTime _initialCreated;
 
         private SkylineTypeControl _skylineTypeControl;
-        private string _lastEnteredPath;
+        private string _lastEnteredPath; // last entered path to Skyline .sky file
+        private string _lastEnteredAnnotationsFilePath;
         private TabPage _lastSelectedTab;
         private SkylineSettings _currentSkylineSettings;
 
@@ -130,6 +132,10 @@ namespace AutoQC
             textAquisitionTime.Text = mainSettings.AcquisitionTime.ToString();
             comboBoxInstrumentType.SelectedItem = mainSettings.InstrumentType;
             comboBoxInstrumentType.SelectedIndex = comboBoxInstrumentType.FindStringExact(mainSettings.InstrumentType);
+            if (mainSettings.HasAnnotationsFile())
+            {
+                textAnnotationsFilePath.Text = mainSettings.AnnotationsFilePath;
+            }
         }
 
         private void SetDefaultMainSettings()
@@ -147,13 +153,16 @@ namespace AutoQC
             var skylineFilePath = textSkylinePath.Text;
             var folderToWatch = textFolderToWatchPath.Text;
             var includeSubfolders = includeSubfoldersCb.Checked;
-            var qcFileFilter = FileFilter.GetFileFilter(comboBoxFileFilter.SelectedItem.ToString(),
+            // Both combo boxes are DropDownList over strings, so Text is the selected item's text
+            // and, unlike SelectedItem, is never null.
+            var qcFileFilter = FileFilter.GetFileFilter(comboBoxFileFilter.Text,
                 textQCFilePattern.Text);
             var removeResults = checkBoxRemoveResults.Checked;
             var resultsWindow = textResultsTimeWindow.Text;
-            var instrumentType = comboBoxInstrumentType.SelectedItem.ToString();
+            var instrumentType = comboBoxInstrumentType.Text;
             var acquisitionTime = textAquisitionTime.Text;
-            var mainSettings = new MainSettings(skylineFilePath, folderToWatch, includeSubfolders, qcFileFilter, removeResults, resultsWindow, instrumentType, acquisitionTime);
+            var annotationsFilePath = textAnnotationsFilePath.Text;
+            var mainSettings = new MainSettings(skylineFilePath, folderToWatch, includeSubfolders, qcFileFilter, removeResults, resultsWindow, instrumentType, acquisitionTime, annotationsFilePath);
             return mainSettings;
         }
 
@@ -173,7 +182,8 @@ namespace AutoQC
         
         private void btnFolderToWatch_Click(object sender, EventArgs e)
         {
-            var dialog = new FolderBrowserDialog();
+            // TODO: classic Browse-For-Folder, for parity with .NET Framework; revisit to adopt the newer picker
+            var dialog = FormUtil.CreateFolderBrowserDialog();
             dialog.SelectedPath = FileUtil.GetInitialDirectory(textFolderToWatchPath.Text, _lastEnteredPath);
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
@@ -182,10 +192,25 @@ namespace AutoQC
             }
         }
 
+        private void btnAnnotationsFilePath_Click(object sender, EventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Filter = TextUtil.FileDialogFilter("CSV (Comma delimited)", TextUtil.EXT_CSV),
+                InitialDirectory = FileUtil.GetInitialDirectory(_lastEnteredAnnotationsFilePath, textSkylinePath.Text)
+            };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                textAnnotationsFilePath.Text = dialog.FileName;
+                _lastEnteredAnnotationsFilePath = dialog.FileName;
+            }
+        }
+
         private void comboBoxFileFilter_SelectedIndexChanged(object sender, EventArgs e)
         {
             var selectedItem = comboBoxFileFilter.SelectedItem;
-            if (selectedItem.Equals(AllFileFilter.FilterName))
+            // Non-null operand on the left: SelectedItem is null when nothing is selected.
+            if (AllFileFilter.FilterName.Equals(selectedItem))
             {
                 textQCFilePattern.Hide();
                 labelQcFilePattern.Hide();
@@ -294,7 +319,8 @@ namespace AutoQC
 
         private void btnSaveConfig_Click(object sender, EventArgs e)
         {
-            if (tabControl.SelectedTab.Equals(tabSkylineSettings))
+            // Non-null operand on the left: SelectedTab is null when no tab is selected.
+            if (tabSkylineSettings.Equals(tabControl.SelectedTab))
                 CheckIfSkylineChanged();
             Save();
         }
@@ -317,9 +343,9 @@ namespace AutoQC
                 State.BaseState.AssertUniqueName(newConfig.Name, _action == ConfigAction.Edit);
                 newConfig.Validate(true);
             }
-            catch (ArgumentException e)
+            catch (Exception e)
             {
-                AlertDlg.ShowError(this, Program.AppName, e.Message);
+                AlertDlg.ShowError(this, e.Message);
                 return;
             }
 
@@ -334,6 +360,104 @@ namespace AutoQC
         private void btnOkConfig_Click(object sender, EventArgs e)
         {
             Close();
+        }
+
+        #endregion
+
+        #region Methods used for tests
+        public void SetConfigName(string name)
+        {
+            textConfigName.Text = name;
+        }
+
+        public void SetSkylineDocPath(string skyDocPath)
+        {
+            textSkylinePath.Text = skyDocPath;
+        }
+
+        public void SetFolderToWatch(string folderToWatch)
+        {
+            textFolderToWatchPath.Text = folderToWatch;
+        }
+
+        public void UncheckRemoveResults()
+        {
+            checkBoxRemoveResults.Checked = false;
+        }
+
+        public void CheckRemoveResults()
+        {
+            checkBoxRemoveResults.Checked = true;
+        }
+
+        public void SetAnnotationsFilePath(string annotationsFilePath)
+        {
+            textAnnotationsFilePath.Text = annotationsFilePath;
+        }
+
+        public void ClickSave()
+        {
+            btnSaveConfig.PerformClick();
+        }
+
+        public void ClickCancel()
+        {
+            btnCancelConfig.PerformClick();
+        }
+
+        public void ClickOk()
+        {
+            btnOkConfig.PerformClick();
+        }
+
+        public bool SaveButtonVisible()
+        {
+            return btnSaveConfig.Visible;
+        }
+
+        public bool ConfigNotEditableLabelVisible()
+        {
+            return lblConfigRunning.Visible;
+        }
+
+        public void SelectPanoramaTab()
+        {
+            tabPanoramaSettings.Select();
+        }
+
+        public void SelectSkylineTab()
+        {
+            tabSkylineSettings.Select();
+        }
+
+        public void SetSkylineInstallationDir(string skylineBinDirPath)
+        {
+            _skylineTypeControl.SetInput(skylineBinDirPath);
+        }
+
+        public void CheckUploadToPanorama()
+        {
+            cbPublishToPanorama.Checked = true;
+        }
+
+        public void SetPanoramaServer(string serverUri)
+        {
+            textPanoramaUrl.Text = serverUri;
+        }
+
+        public void SetPanoramaUser(string username)
+        {
+            textPanoramaEmail.Text = username;
+        }
+
+        public void SetPanoramaPassword(string password)
+        {
+            textPanoramaPasswd.Text = password;
+        }
+
+        public void SetPanoramaFolder(string folder)
+        {
+            textPanoramaFolder.Text = folder;
         }
 
         #endregion

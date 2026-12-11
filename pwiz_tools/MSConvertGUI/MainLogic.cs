@@ -1,4 +1,4 @@
-﻿//
+//
 // $Id$
 //
 //
@@ -26,9 +26,16 @@ using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using CustomProgressCell;
-using pwiz.CLI.msdata;
-using pwiz.CLI.analysis;
-using pwiz.CLI.util;
+// pwiz.CLI.msdata / pwiz.CLI.analysis / pwiz.CLI.util types map to pwiz-sharp's equivalents:
+// MSData / MSDataFile / WriteConfig / WriteFormat / BinaryPrecision / BinaryCompression /
+// BinaryNumpress live in Pwiz.Data.MsData. ReaderConfig / ReaderList / IterationListener /
+// SpectrumListFactory are MSConvertGUI shims (Compat.cs) that wrap their pwiz-sharp
+// counterparts where the cpp-CLI surface needs a thin compatibility layer.
+using Pwiz.Data.Common.Cv;
+using Pwiz.Data.MsData;
+using Pwiz.Data.MsData.Encoding;
+using pwiz.CommonMsData;
+using pwiz.CommonMsData.RemoteApi.WatersConnect;
 using System.Text.RegularExpressions;
 
 namespace MSConvertGUI
@@ -39,7 +46,7 @@ namespace MSConvertGUI
         public List<string> Filters;
         public string OutputPath;
         public string Extension;
-        public MSDataFile.WriteConfig WriteConfig;
+        public WriteConfig WriteConfig;
         public ReaderConfig ReaderConfig;
         public string ContactFilename;
 
@@ -50,13 +57,13 @@ namespace MSConvertGUI
             Filters = new List<string>();
             Extension = string.Empty;
             ContactFilename = string.Empty;
-            WriteConfig = new MSDataFile.WriteConfig();
+            WriteConfig = new WriteConfig();
             ReaderConfig = new ReaderConfig();
         }
 
-        public string outputFilename(string inputFilename, MSData inputMsData)
+        public string outputFilename(string inputFilename, Pwiz.Data.MsData.MSData inputMsData)
         {
-            string runId = inputMsData.run.id;
+            string runId = inputMsData.Run.Id;
 
             try
             {
@@ -65,6 +72,7 @@ namespace MSConvertGUI
                     runId = Path.GetFileNameWithoutExtension(inputFilename) ?? string.Empty;
                 else
                 {
+                    // ReSharper disable once ConstantNullCoalescingCondition
                     string extension = (Path.GetExtension(runId) ?? string.Empty).ToLower();
                     if (extension == ".mzml" ||
                         extension == ".mzxml" ||
@@ -75,14 +83,13 @@ namespace MSConvertGUI
                         extension == ".ms2" ||
                         extension == ".cms2" ||
                         extension == ".mz5")
+                        // ReSharper disable once ConstantNullCoalescingCondition
                         runId = Path.GetFileNameWithoutExtension(runId) ?? string.Empty;
                 }
 
                 // this list is for Windows; it's a superset of the POSIX list
                 const string illegalFilename = "\\/*:?<>|\"";
-                foreach (var t in illegalFilename)
-                    if (runId.Contains(t))
-                        runId = runId.Replace(t, '_');
+                runId = new string(runId.Select(t => (t < 0x20 || t == 0x7f || illegalFilename.Contains(t)) ? '_' : t).ToArray());
 
                 var newFilename = runId + Extension;
                 var fullPath = Path.Combine(OutputPath, newFilename);
@@ -123,6 +130,12 @@ namespace MSConvertGUI
             _calculateSHA1Mutex = calculateSHA1Mutex;
         }
 
+        private static void ThrowIfUnsupportedWriteFormat(string option)
+        {
+            if (UnsupportedWriteFormats.TryGetReason(option, out var reason))
+                throw new Exception("[msconvert] " + option + ": " + reason);
+        }
+
         public Config ParseCommandLine(string outputFolder, string argv)
         {
 
@@ -130,10 +143,9 @@ namespace MSConvertGUI
             string filelistFilename = null;
             string configFilename = null;
 
-            var formatText = false;
             var formatMzMl = false;
+            var formatMzMlB = false;
             var formatMzXml = false;
-            var formatMz5 = false;
             var formatMgf = false;
             var formatMs1 = false;
             var formatCms1 = false;
@@ -142,13 +154,14 @@ namespace MSConvertGUI
             var precision32 = false;
             var precision64 = false;
             var noindex = false;
-            var zlib = false;
+            var zlib = true; // match msconvert.exe default
             var gzip = false;
 
             var commandList = argv.Split('|');
 
             for (var x = 0; x < commandList.Length; x++)
             {
+                ThrowIfUnsupportedWriteFormat(commandList[x]);
                 switch (commandList[x])
                 {
                     case "--filelist":
@@ -169,17 +182,14 @@ namespace MSConvertGUI
                     case "--mzML":
                         formatMzMl = true;
                         break;
+                    case "--mzMLb":
+                        formatMzMlB = true;
+                        break;
                     case "--mzXML":
                         formatMzXml = true;
                         break;
-                    case "--mz5":
-                        formatMz5 = true;
-                        break;
                     case "--mgf":
                         formatMgf = true;
-                        break;
-                    case "--text":
-                        formatText = true;
                         break;
                     case "--ms1":
                         formatMs1 = true;
@@ -211,6 +221,9 @@ namespace MSConvertGUI
                     case "-z":
                         zlib = true;
                         break;
+                    case "--zlib=off":
+                        zlib = false;
+                        break;
                     case "--gzip":
                     case "-g":
                         gzip = true;
@@ -220,13 +233,15 @@ namespace MSConvertGUI
                         config.Filters.Add(commandList[x]);
                         break;
                     case "--numpressPic":
-                        config.WriteConfig.numpressPic = true;
+                        config.WriteConfig.EncoderConfig.NumpressOverrides[CVID.MS_intensity_array] = BinaryNumpress.Pic;
                         break;
                     case "--numpressLinear":
-                        config.WriteConfig.numpressLinear = true;
+                        config.WriteConfig.EncoderConfig.NumpressOverrides[CVID.MS_m_z_array] = BinaryNumpress.Linear;
                         break;
                     case "--numpressSlof":
-                        config.WriteConfig.numpressLinear = true;
+                        // cpp/CLI had a typo here that set numpressLinear; corrected for the
+                        // pwiz-sharp port (Slof maps to intensity, matching the cpp msconvert CLI).
+                        config.WriteConfig.EncoderConfig.NumpressOverrides[CVID.MS_intensity_array] = BinaryNumpress.Slof;
                         break;
                     case "--combineIonMobilitySpectra":
                         config.ReaderConfig.combineIonMobilitySpectra = true;
@@ -260,6 +275,7 @@ namespace MSConvertGUI
 
                 for (var x = 0; x < commandList.Length; x++)
                 {
+                    ThrowIfUnsupportedWriteFormat(commandList[x]);
                     switch (commandList[x])
                     {
                         case "--filelist":
@@ -285,9 +301,6 @@ namespace MSConvertGUI
                             break;
                         case "--mgf":
                             formatMgf = true;
-                            break;
-                        case "--text":
-                            formatText = true;
                             break;
                         case "--ms1":
                             formatMs1 = true;
@@ -317,7 +330,16 @@ namespace MSConvertGUI
                             break;
                         case "--zlib":
                         case "-z":
-                            zlib = true;
+                            // This loop pre-replaces '=' with ' ', so --zlib=off arrives as two tokens
+                            // ["--zlib", "off"]; peek and consume an explicit off/false value.
+                            if (x + 1 < commandList.Length &&
+                                (commandList[x + 1] == "off" || commandList[x + 1] == "false"))
+                            {
+                                zlib = false;
+                                x++;
+                            }
+                            else
+                                zlib = true;
                             break;
                         case "--gzip":
                         case "-g":
@@ -354,63 +376,58 @@ namespace MSConvertGUI
             if (config.Filenames.Count == 0)
                 throw new Exception("[msconvert] No files specified.");
 
-            var count = (formatText ? 1 : 0) 
-                + (formatMzMl ? 1 : 0)
+            var count = (formatMzMl ? 1 : 0)
                 + (formatMzXml ? 1 : 0)
-                + (formatMz5 ? 1 : 0)
+                + (formatMzMlB ? 1 : 0)
                 + (formatMgf ? 1 : 0)
                 + (formatMs1 ? 1 : 0)
                 + (formatCms1 ? 1 : 0)
                 + (formatMs2 ? 1 : 0)
                 + (formatCms2 ? 1 : 0);
             if (count > 1) throw new Exception("[msconvert] Multiple format flags specified.");
-            if (formatText) config.WriteConfig.format = MSDataFile.Format.Format_Text;
-            if (formatMzMl) config.WriteConfig.format = MSDataFile.Format.Format_mzML;
-            if (formatMzXml) config.WriteConfig.format = MSDataFile.Format.Format_mzXML;
-            if (formatMz5) config.WriteConfig.format = MSDataFile.Format.Format_MZ5;
-            if (formatMgf) config.WriteConfig.format = MSDataFile.Format.Format_MGF;
-            if (formatMs1) config.WriteConfig.format = MSDataFile.Format.Format_MS1;
-            if (formatCms1) config.WriteConfig.format = MSDataFile.Format.Format_CMS1;
-            if (formatMs2) config.WriteConfig.format = MSDataFile.Format.Format_MS2;
-            if (formatCms2) config.WriteConfig.format = MSDataFile.Format.Format_CMS2;
+            if (formatMzMl) config.WriteConfig.Format = WriteFormat.Mzml;
+            if (formatMzXml) config.WriteConfig.Format = WriteFormat.MzXml;
+            if (formatMzMlB) config.WriteConfig.Format = WriteFormat.MzMLb;
+            if (formatMgf) config.WriteConfig.Format = WriteFormat.Mgf;
+            if (formatMs1) config.WriteConfig.Format = WriteFormat.Ms1;
+            if (formatCms1) config.WriteConfig.Format = WriteFormat.Cms1;
+            if (formatMs2) config.WriteConfig.Format = WriteFormat.Ms2;
+            if (formatCms2) config.WriteConfig.Format = WriteFormat.Cms2;
 
-            config.WriteConfig.gzipped = gzip; // if true, file is written as .gz
+            config.WriteConfig.Gzip = gzip; // if true, file is written as .gz
 
             if (String.IsNullOrEmpty(config.Extension))
             {
-                switch (config.WriteConfig.format)
+                switch (config.WriteConfig.Format)
                 {
-                    case MSDataFile.Format.Format_Text:
-                        config.Extension = ".txt";
-                        break;
-                    case MSDataFile.Format.Format_mzML:
+                    case WriteFormat.Mzml:
                         config.Extension = ".mzML";
                         break;
-                    case MSDataFile.Format.Format_mzXML:
+                    case WriteFormat.MzXml:
                         config.Extension = ".mzXML";
                         break;
-                    case MSDataFile.Format.Format_MZ5:
-                        config.Extension = ".mz5";
-                        break;
-                    case MSDataFile.Format.Format_MGF:
+                    case WriteFormat.MzMLb:
+                        config.Extension = ".mzMLb";
+                        break;    
+                    case WriteFormat.Mgf:
                         config.Extension = ".mgf";
                         break;
-                    case MSDataFile.Format.Format_MS1:
+                    case WriteFormat.Ms1:
                         config.Extension = ".ms1";
                         break;
-                    case MSDataFile.Format.Format_CMS1:
+                    case WriteFormat.Cms1:
                         config.Extension = ".cms1";
                         break;
-                    case MSDataFile.Format.Format_MS2:
+                    case WriteFormat.Ms2:
                         config.Extension = ".ms2";
                         break;
-                    case MSDataFile.Format.Format_CMS2:
+                    case WriteFormat.Cms2:
                         config.Extension = ".cms2";
                         break;
                     default:
                         throw new Exception("[msconvert] Unsupported format.");
                 }
-                if (config.WriteConfig.gzipped)
+                if (config.WriteConfig.Gzip)
                 {
                     config.Extension += ".gz";
                 }
@@ -418,7 +435,7 @@ namespace MSConvertGUI
 
             // precision defaults
 
-            config.WriteConfig.precision = MSDataFile.Precision.Precision_64;
+            config.WriteConfig.EncoderConfig.Precision = BinaryPrecision.Bits64;
 
             // handle precision flags
 
@@ -427,20 +444,28 @@ namespace MSConvertGUI
 
             if (precision32)
             {
-                config.WriteConfig.precision = MSDataFile.Precision.Precision_32;
+                config.WriteConfig.EncoderConfig.Precision = BinaryPrecision.Bits32;
             }
             else if (precision64)
             {
-                config.WriteConfig.precision = MSDataFile.Precision.Precision_64;
+                config.WriteConfig.EncoderConfig.Precision = BinaryPrecision.Bits64;
             }
 
             // other flags
 
             if (noindex)
-                config.WriteConfig.indexed = false;
+                config.WriteConfig.Indexed = false;
 
             if (zlib)
-                config.WriteConfig.compression = MSDataFile.Compression.Compression_Zlib;
+            {
+                config.WriteConfig.EncoderConfig.Compression = BinaryCompression.Zlib;
+                config.WriteConfig.MzMLbCompressionLevel = 4;
+            }
+            else
+            {
+                config.WriteConfig.EncoderConfig.Compression = BinaryCompression.None;
+                config.WriteConfig.MzMLbCompressionLevel = 0;
+            }
 
             return config;
         }
@@ -461,6 +486,7 @@ namespace MSConvertGUI
                     if (updateMessage.message.Any())
                         StatusUpdate?.Invoke(String.Format("{0}: {1}/{2}", updateMessage.message, updateMessage.iterationIndex + 1, updateMessage.iterationCount), ProgressBarStyle.Continuous, JobInfo);
                     else
+                        // ReSharper disable once FormatStringProblem
                         StatusUpdate?.Invoke(String.Format("{1}/{2}", updateMessage.message, updateMessage.iterationIndex + 1, updateMessage.iterationCount), ProgressBarStyle.Continuous, JobInfo);
                     PercentageUpdate?.Invoke(updateMessage.iterationIndex + 1, updateMessage.iterationCount, JobInfo);
                 }
@@ -468,12 +494,31 @@ namespace MSConvertGUI
             }
             catch
             {
-                return Status.Cancel;
+                // A progress update the window failed to show is not a request to stop: Cancel
+                // makes the writer abort and the partial output is deleted. Only the user's
+                // cancel stops the conversion.
+                return _canceled ? Status.Cancel : Status.Ok;
             }
+        }
+
+        private static string ResolveRemoteFilename(string filename)
+        {
+            // A friendly path (waters_connect:<alias>/Path/To/Injection) or a serialized waters_connect URL
+            // without an injection id is navigated on the server (via the saved account) to a concrete
+            // injection; the authenticated URL is what the native reader consumes.
+            if (WatersConnectUrl.IsFriendlyUrl(filename))
+                return WatersConnectUrl.ParseFriendly(filename).ResolveInjection().GetAuthenticatedUrl();
+            if (filename.StartsWith(WatersConnectUrl.UrlPrefix, StringComparison.InvariantCultureIgnoreCase))
+                return ((WatersConnectUrl) MsDataFileUri.Parse(filename)).ResolveInjection().GetAuthenticatedUrl();
+            return filename;
         }
 
         void processFile(string filename, Config config, ReaderList readers, Map<string, int> usedOutputFilenames)
         {
+            // A friendly or serialized waters_connect path is resolved here, on the worker thread, to the
+            // authenticated URL the native reader understands; all other paths pass through unchanged.
+            filename = ResolveRemoteFilename(filename);
+
             // read in data file
             using (var msdList = new MSDataList())
             {
@@ -508,7 +553,7 @@ namespace MSConvertGUI
 
                             LogUpdate?.Invoke("Calculating SHA1 checksum...", JobInfo);
                             StatusUpdate?.Invoke("Calculating SHA1 checksum...", ProgressBarStyle.Marquee, JobInfo);
-                            MSDataFile.calculateSHA1Checksums(msd);
+                            MSDataFile.CalculateSha1Checksums(msd);
                         }
 
                         var ilr = new IterationListenerRegistry();
@@ -519,17 +564,19 @@ namespace MSConvertGUI
 
                         SpectrumListFactory.wrap(msd, config.Filters, ilr);
 
-                        config.WriteConfig.useWorkerThreads = msd.run.spectrumList.benefitsFromWorkerThreads();
+                        // pwiz-sharp writers are single-threaded today; cpp's useWorkerThreads
+                        // toggle has no equivalent. (The WriteConfig field doesn't exist on
+                        // pwiz-sharp's WriteConfig either — match the surface.)
 
-                        if ((msd.run.spectrumList == null) || msd.run.spectrumList.empty())
+                        if ((msd.Run.SpectrumList == null) || msd.Run.SpectrumList.Count == 0)
                         {
-                            if ((msd.run.chromatogramList != null) && !msd.run.chromatogramList.empty())
+                            if ((msd.Run.ChromatogramList != null) && msd.Run.ChromatogramList.Count > 0)
                             {
                                 msg = "Note: input contains only chromatogram data.";
-                                switch (config.WriteConfig.format)
+                                switch (config.WriteConfig.Format)
                                 {
-                                    case MSDataFile.Format.Format_MZ5:
-                                    case MSDataFile.Format.Format_mzML:
+                                    case WriteFormat.MzMLb:
+                                    case WriteFormat.Mzml:
                                         break;
                                     default:
                                         msg += "  The selected output format can only represent spectra.  Consider using mzML instead.";
@@ -542,7 +589,7 @@ namespace MSConvertGUI
                             StatusUpdate?.Invoke(msg, ProgressBarStyle.Continuous, JobInfo);
                         }
 
-                        if (StatusUpdate != null && msd.run.spectrumList != null)
+                        if (StatusUpdate != null && msd.Run.SpectrumList != null)
                             StatusUpdate(String.Format("Processing ({0} of {1})", 
                                                        DataGridViewProgressCell.MessageSpecialValue.CurrentValue,
                                                        DataGridViewProgressCell.MessageSpecialValue.Maximum),
@@ -552,7 +599,19 @@ namespace MSConvertGUI
                         msg = String.Format("Writing \"{0}\"...", deduplicatedFilename);
                         LogUpdate?.Invoke(msg, JobInfo);
                         StatusUpdate?.Invoke(msg, ProgressBarStyle.Continuous, JobInfo);
-                        MSDataFile.write(msd, deduplicatedFilename, config.WriteConfig, ilr);
+                        try
+                        {
+                            MSDataFile.Write(msd, deduplicatedFilename, config.WriteConfig, ilr.Inner);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Closing the progress window stops the write part way through;
+                            // don't leave the truncated file behind under the output name.
+                            try { File.Delete(deduplicatedFilename); }
+                            catch (IOException) { }
+                            catch (UnauthorizedAccessException) { }
+                            throw;
+                        }
                         ilr.removeListener(this);
                     }
                     finally
@@ -566,7 +625,7 @@ namespace MSConvertGUI
 
         public static string[] ReadIds(string path)
         {
-            return ReaderList.FullReaderList.readIds(path);
+            return ReaderList.readIds(path);
         }
 
         /// <summary>
@@ -651,6 +710,7 @@ namespace MSConvertGUI
                 var PercentageUpdate = logic.PercentageUpdate;
                 var _info = logic.JobInfo;
                 _info.Started = true;
+                Program.CurrentJob.Value = _info;
 
                 try
                 {
@@ -681,6 +741,10 @@ namespace MSConvertGUI
                     {
                         //probably nothing left to report to
                     }
+                }
+                finally
+                {
+                    Program.CurrentJob.Value = null;
                 }
 
                 _info.Finished = true;

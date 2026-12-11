@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Rita Chupalov <ritach .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -27,11 +27,12 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Newtonsoft.Json;
+using pwiz.Common.GUI;
 using pwiz.PanoramaClient;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls.Editor;
+using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -39,6 +40,7 @@ using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Controls.Databinding;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Graphs.Calibration;
+using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
@@ -48,7 +50,6 @@ using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -67,16 +68,27 @@ namespace pwiz.SkylineTestTutorial
         public const string SERVER_URL = "https://panoramaweb.org/";
         public const string PANORAMA_FOLDER = "SkylineTest";
         public const string PANORAMA_USER_NAME = "skyline_tester@proteinms.net";
-        public const string PANORAMA_PASSWORD = "lclcmsms";
+        public const string PANORAMA_PASSWORD = "Lclcmsms1!";
+
+        /// <summary>
+        /// Contains the version text to show in the audit log entries in s-23.
+        /// Set to null and run to s-23 to see the current version, and copy it here
+        /// if desired.
+        /// </summary>
+        public const string SKYLINE_VERSION_TEXT = "25.1.0.237-519d29babc (64-Bit)";
 
         public string testFolderName = "AuditLogUpload";
 
         [TestMethod]
         public void TestAuditLogTutorial()
         {
+            // Not yet translated
+            if (IsTranslationRequired)
+                return;
+
             // Set true to look at tutorial screenshots.
 //            IsPauseForScreenShots = true;
-//            PauseStartingPage = 16;
+//            PauseStartingScreenshot = 16;
 //            IsCoverShotMode = true;
             CoverShotName = "AuditLog";
 
@@ -92,10 +104,11 @@ namespace pwiz.SkylineTestTutorial
                 @"TestTutorial\AuditLogViews.zip"
             };
 
-            if(IsPauseForScreenShots)
-                PanoramaSetup();
-
-            RunFunctionalTest();
+            using (new TestTimeProvider())
+            using (new TestVersionProvider(SKYLINE_VERSION_TEXT))
+            {
+                RunFunctionalTest();
+            }
         }
 
         private string GetTestPath(string relativePath)
@@ -111,7 +124,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.NewDocument();
             });
             ShowAndPositionAuditLog(false);
-            PauseForScreenShot<AuditLogForm>("Empty Audit Log form.", 2);
+            PauseForScreenShot<AuditLogForm>("Empty Audit Log form.");
 
             // Configuring Settings for Inserting a New Peptide, p. 3
             {
@@ -139,19 +152,25 @@ namespace pwiz.SkylineTestTutorial
 
             OkDialog(peptideSettingsUi, peptideSettingsUi.OkDialog);
 
-            PauseForScreenShot<AuditLogForm>("Audit Log form with settings modifications.", 4);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with settings modifications.");
 
             RunUI(() =>
             {
                 SkylineWindow.AuditLogForm.Close();
-                SkylineWindow.Width = 1010;
+                SkylineWindow.Width = ScaledWidth(SkylineWindow, 1010);
             });
 
-            PauseForScreenShot("Undo list expanded. (manual)", 4);
+            RunUIForScreenShot(() => SkylineWindow.ShowUndo());
+            PauseForScreenShot("Undo list expanded.", null, bmp => 
+                ClipBitmap(bmp.CleanupBorder(), new Rectangle(Point.Empty, ScaledSize(SkylineWindow, 713, 131))));
+            RunUIForScreenShot(() => SkylineWindow.ShowUndo(false));
 
             RunUI(SkylineWindow.Undo);
 
-            PauseForScreenShot("Redo list expanded. (manual)", 5);
+            RunUIForScreenShot(() => SkylineWindow.ShowRedo());
+            PauseForScreenShot("Redo list expanded.", null, bmp =>
+                ClipBitmap(bmp.CleanupBorder(), new Rectangle(Point.Empty, ScaledSize(SkylineWindow, 743, 127))));
+            RunUIForScreenShot(() => SkylineWindow.ShowRedo(false));
 
             RunUI(SkylineWindow.Redo);
 
@@ -163,12 +182,8 @@ namespace pwiz.SkylineTestTutorial
                 var pasteDlg = ShowDialog<PasteDlg>(SkylineWindow.ShowPastePeptidesDlg);
                 RunUI(() => SetClipboardText("IEAIPQIDK\tGST-tag"));
                 RunUI(pasteDlg.PastePeptides);
-                RunUI(() =>
-                {
-                    pasteDlg.Size = new Size(700, 210);
-                    pasteDlg.Top = SkylineWindow.Bottom + 20;
-                });
-                PauseForScreenShot<PasteDlg.PeptideListTab>("Insert Peptide List", 6);
+                RunUIForScreenShot(() => pasteDlg.Size = ScaledSize(pasteDlg, 700, 210));
+                PauseForScreenShot<PasteDlg.PeptideListTab>("Insert Peptide List");
 
                 using (new WaitDocumentChange())
                 {
@@ -180,16 +195,17 @@ namespace pwiz.SkylineTestTutorial
 
             RunUI( () =>
             {
+                SkylineWindow.ShowFilesTreeForm(false); // Hide files tab
                 SkylineWindow.ExpandPrecursors();
-                SkylineWindow.Height = 390;
+                SkylineWindow.Height = ScaledHeight(SkylineWindow, 390);
             });
 
-            PauseForScreenShot("Main window with Targets view", 6);
+            PauseForScreenShot<SequenceTreeForm>("Targets view");
 
             ShowAndPositionAuditLog(true);
-            PauseForScreenShot<AuditLogForm>("Audit Log form with inserted peptide.", 7);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with inserted peptide.");
 
-            ShowLastExtraInfo("Extra info form with inserted peptide info.", 7);
+            ShowLastExtraInfo("Extra info form with inserted peptide info.");
 
             string documentPath = GetTestPath("AuditLogTutorial" + SrmDocument.EXT);
             RunUI(() => SkylineWindow.SaveDocument(documentPath));
@@ -224,9 +240,9 @@ namespace pwiz.SkylineTestTutorial
             WaitForCondition(10 * 60 * 1000,    // ten minutes
                 () => SkylineWindow.Document.Settings.HasResults && SkylineWindow.Document.Settings.MeasuredResults.IsLoaded);
 
-            PauseForScreenShot<AuditLogForm>("Audit Log form with imported data files.", 9);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with imported data files.");
 
-            ShowLastExtraInfo("Extra info form for the import.", 9);
+            ShowLastExtraInfo("Extra info form for the import.");
             
             // Peptide Quantitification Settings p. 9
             peptideSettingsUi = ShowDialog<PeptideSettingsUI>(SkylineWindow.ShowPeptideSettingsUI);
@@ -240,7 +256,7 @@ namespace pwiz.SkylineTestTutorial
             });
             OkDialog(peptideSettingsUi, peptideSettingsUi.OkDialog);
 
-            PauseForScreenShot<AuditLogForm>("Audit Log form with quantification settings.", 10);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with quantification settings.");
 
             // Specify analyte concentrations of external standards
             RunUI(()=>
@@ -248,7 +264,13 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.AuditLogForm.Close();
                 SkylineWindow.ShowDocumentGrid(true);
             });
-            var documentGridForm = FindOpenForm<DocumentGridForm>();
+            // Wait for the form rather than demanding it already be there. FindOpenForm only sees
+            // a form once its handle is created, which showing a dockable form does not guarantee
+            // by the time the call returns, and it reports a miss by returning null - which
+            // reached the line below as a bare NullReferenceException, seen once in roughly 20
+            // runs of this test. WaitForOpenForm rides out the gap, and says which forms were
+            // open if the form really never arrives.
+            var documentGridForm = WaitForOpenForm<DocumentGridForm>();
             RunUI(() =>
             {
                 documentGridForm.ChooseView(Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates);
@@ -276,28 +298,38 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 var gridFloatingWindow = documentGridForm.Parent.Parent;
-                gridFloatingWindow.Size = new Size(370, 315);
-                gridFloatingWindow.Top = SkylineWindow.Bottom + 20;
+                gridFloatingWindow.Size = ScaledSize(gridFloatingWindow, 370, 315);
+                gridFloatingWindow.Top = SkylineWindow.Bottom + Scaled(20);
             });
-            PauseForScreenShot<DocumentGridForm>("Document grid with concentrations filled in", 11);
+            PauseForScreenShot<DocumentGridForm>("Document grid with concentrations filled in");
             RunUI(documentGridForm.Close);
 
             ShowAndPositionAuditLog(true);
-            PauseForScreenShot<AuditLogForm>("Audit Log form with grid changes", 12);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with grid changes");
 
-            ShowLastExtraInfo("Extra Info for the analyte data import.", 12);
+            ShowLastExtraInfo("Extra Info for the analyte data import.");
+            // Read the row count while the form is still open. Close() sets SkylineWindow's
+            // AuditLogForm to null synchronously, so reading it afterwards yields 0 and the wait
+            // further down degrades to "any rows at all", which is already true.
+            var auditRowsBefore = CallUI(() => SkylineWindow.AuditLogForm.DataGridView.Rows.Count);
             RunUI(SkylineWindow.AuditLogForm.Close);
 
             const string unknownReplicate = "FOXN1-GST";
             RestoreViewOnScreen(13);
             ActivateReplicate(unknownReplicate);
             SelectNode(SrmDocument.Level.TransitionGroups, 1);
-            RunUI(() => SkylineWindow.Size = new Size(936, 527));
+            RunUI(() => SkylineWindow.Size = ScaledSize(SkylineWindow, 936, 527));
             WaitForGraphs();
 
-            PauseForScreenShot("Heavy precursor chromatogram", 13);
+            PauseForScreenShot("Heavy precursor chromatogram");
 
-            RunUI(()=>
+            // Build the change BEFORE opening the document-change scope. WaitDocumentChange waits in
+            // Dispose, so an assertion failing inside the using would unwind through a three-minute
+            // wait for a change that is never coming, and that timeout would replace the real
+            // failure - burying exactly the diagnosis these asserts exist to give.
+            GraphChromatogram graphChromHeavy = null;
+            List<ChangedPeakBoundsEventArgs> listChanges = null;
+            RunUI(() =>
             {
                 var pathHeavy = SkylineWindow.DocumentUI.GetPathTo((int)SrmDocument.Level.TransitionGroups, 1);
 
@@ -310,7 +342,8 @@ namespace pwiz.SkylineTestTutorial
                 var firstChromItem = graphChrom.GraphItems.FirstOrDefault(gci => gci.TransitionChromInfo != null);
                 Assert.IsNotNull(firstChromItem, "Missing graph item");
 
-                var listChanges = new List<ChangedPeakBoundsEventArgs>
+                graphChromHeavy = graphChrom;
+                listChanges = new List<ChangedPeakBoundsEventArgs>
                 {
                     new ChangedPeakBoundsEventArgs(pathHeavy,
                         null,
@@ -321,13 +354,23 @@ namespace pwiz.SkylineTestTutorial
                         PeakIdentification.FALSE,
                         PeakBoundsChangeType.both)
                 };
-                graphChrom.SimulateChangedPeakBounds(listChanges);
             });
 
-            ShowAndPositionAuditLog(true, 50, 200);
-            WaitForConditionUI(500, () => SkylineWindow.AuditLogForm.DataGridView.Rows.Count > 0);
+            // Wait for the document this produces before moving on. Without it the peak bounds
+            // change and the calibration exclusion further down could be written to the audit log
+            // in either order, and the log is compared line by line - the entries swapped places
+            // roughly one run in five. Every other document change in this test already does this.
+            using (new WaitDocumentChange())
+            {
+                RunUI(() => graphChromHeavy.SimulateChangedPeakBounds(listChanges));
+            }
 
-            PauseForScreenShot<AuditLogForm>("Audit Log form with changed integration boundary.", 14);
+            ShowAndPositionAuditLog(true, 50, 200);
+            // Not "any rows": the audit log form has been shown three times before this and is
+            // already full, so that condition was true before the change above was even made.
+            WaitForConditionUI(() => SkylineWindow.AuditLogForm.DataGridView.Rows.Count > auditRowsBefore);
+
+            PauseForScreenShot<AuditLogForm>("Audit Log form with changed integration boundary.");
             int reasonIndex = 2;
             using (new WaitDocumentChange())
             {
@@ -342,11 +385,11 @@ namespace pwiz.SkylineTestTutorial
             }
             RunUI(() => SkylineWindow.AuditLogForm.DataGridView.AutoResizeColumn(reasonIndex));
             SetGridFormToFullWidth(SkylineWindow.AuditLogForm);
-            PauseForScreenShot<AuditLogForm>("Audit Log form with updated reason.", 14);
+            PauseForScreenShot<AuditLogForm>("Audit Log form with updated reason.");
 
             // View the calibration curve p. 15
             RunUI(()=>SkylineWindow.ShowCalibrationForm());
-            var calibrationForm = FindOpenForm<CalibrationForm>();
+            var calibrationForm = WaitForOpenForm<CalibrationForm>();
             var priorZoomState = ZoomCalibrationCurve(calibrationForm, 0.52);
 
             RunUI(() =>
@@ -358,7 +401,8 @@ namespace pwiz.SkylineTestTutorial
                 VerifyCalibrationCurve(calibrationForm, 5.4065E-1, -2.9539E-1, 0.999);
             });
 
-            PauseForScreenShot<CalibrationForm>("Calibration curve zoomed", 15);
+            JiggleSelection();
+            PauseForScreenShot<CalibrationForm>("Calibration curve zoomed");
             RunUI(() =>
             {
                 priorZoomState?.ApplyState(calibrationForm.ZedGraphControl.GraphPane);
@@ -378,9 +422,13 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() => VerifyCalibrationCurve(calibrationForm, 5.52E-1, -6.3678E-1, 1));
             OkDialog(calibrationForm, calibrationForm.Close);
 
-            PauseForScreenShot<AuditLogForm>("Audit Log with excluded standard records", 16);
+            PauseForScreenShot<AuditLogForm>("Audit Log with excluded standard records");
 
-            PauseForScreenShot<AuditLogForm>("Audit Log Reports menu (manual)", 16);
+            RunUIForScreenShot(() => SkylineWindow.AuditLogForm.Parent.Parent.Width += Scaled(100));    // Wider to remove the horizontal scrollbar
+            ShowReportsDropdown(AuditLogStrings.AuditLogForm_AuditLogForm_All_Info);
+            PauseForScreenShot<AuditLogForm>("Audit Log Reports menu", null, bmp =>
+                ClipBitmap(bmp.CleanupBorder(true), new Rectangle(0, 0, ScaledWidth(SkylineWindow, 503), bmp.Height)));
+            HideReportsDropdown();
 
             // TODO(nicksh): Audit log reason field does not currently support fill down
 //            RunUI(() =>
@@ -390,23 +438,42 @@ namespace pwiz.SkylineTestTutorial
 //                    SkylineWindow.AuditLogForm.DataGridView.Rows[i].Cells[reasonIndex].Selected = true;
 //            });
 //            RunUI(() => SkylineWindow.AuditLogForm.DataboundGridControl.FillDown());
-            RunUI(() =>
+            // The audit log grid is filled by a background query, so its rows can still describe
+            // the document as it was before the four exclusions above. A row holds the
+            // AuditLogEntry it was built from and writes the Reason back to that entry by
+            // LogIndex, so editing a stale row 0 puts the reason on the peak-bounds entry instead
+            // of the Standard_8 exclusion. That surfaced only as two swapped "Reason Changed"
+            // entries in the recorded audit log - an identical diff every time, at 1 in 240
+            // executions. Wait for each row to hold the entry it is meant to edit, and name the
+            // entry actually found there if it never does.
+            var logIndexesToEdit = CallUI(() => SkylineWindow.Document.AuditLog.AuditLogEntries
+                .Enumerate().Take(4).Select(entry => entry.LogIndex).ToArray());
+            for (int i = 0; i < 4; i++)
             {
-                for (int i = 0; i < 4; i++)
-                    SetCellValue(SkylineWindow.AuditLogForm.DataGridView, i, reasonIndex, "Excluded standard below LOD");
-            });
+                int row = i;
+                WaitForConditionUI(() => GetAuditLogRowLogIndex(row) == logIndexesToEdit[row],
+                    () => string.Format("Audit log grid row {0} holds entry {1}, expected entry {2}",
+                        row, GetAuditLogRowLogIndex(row), logIndexesToEdit[row]));
+                // Setting a Reason modifies the document. Wait for each one so the next row is
+                // read from a grid that has caught up with the edit before it.
+                using (new WaitDocumentChange())
+                {
+                    RunUI(() => SetCellValue(SkylineWindow.AuditLogForm.DataGridView, row, reasonIndex,
+                        "Excluded standard below LOD"));
+                }
+            }
             RunUI(() =>
             {
                 SkylineWindow.AuditLogForm.ChooseView(AuditLogStrings.AuditLogForm_MakeAuditLogForm_Undo_Redo);
             });
             SetGridFormToFullWidth(SkylineWindow.AuditLogForm);
-            RunUI(() =>
+            RunUIForScreenShot(() =>
             {
                 var floatingWindow = SkylineWindow.AuditLogForm.Parent.Parent;
-                floatingWindow.Height = 334;
-                floatingWindow.Width -= 15;
+                floatingWindow.Height = ScaledHeight(floatingWindow, 334);
+                floatingWindow.Width -= Scaled(15);
             });
-            PauseForScreenShot<AuditLogForm>("Audit Log with UndoRedo view.", 17);
+            PauseForScreenShot<AuditLogForm>("Audit Log with UndoRedo view.");
             if (IsCoverShotMode)
             {
                 RunUI(() =>
@@ -422,15 +489,15 @@ namespace pwiz.SkylineTestTutorial
                 var floatingCalWindow = calibrationCoverForm.Parent.Parent;
                 RunUI(() =>
                 {
-                    floatingLogWindow.Top = SkylineWindow.Bottom - floatingLogWindow.Height - 8;
+                    floatingLogWindow.Top = SkylineWindow.Bottom - floatingLogWindow.Height - Scaled(8);
                     floatingLogWindow.Left =
                         (SkylineWindow.Left + SkylineWindow.Right) / 2 - floatingLogWindow.Width / 2;
-                    floatingCalWindow.Top = SkylineWindow.Top + 8;
-                    floatingCalWindow.Left = SkylineWindow.Right - floatingCalWindow.Width - 8;
+                    floatingCalWindow.Top = SkylineWindow.Top + Scaled(8);
+                    floatingCalWindow.Left = SkylineWindow.Right - floatingCalWindow.Width - Scaled(8);
                     SkylineWindow.AuditLogForm.DataGridView.AutoResizeColumn(reasonIndex);
                     SkylineWindow.AuditLogForm.DataGridView.AutoResizeColumn(reasonIndex - 1);
                 });
-                TakeCoverShot();
+                TakeCoverShot(floatingLogWindow);
             }
 
             var customizeDialog = ShowDialog<ViewEditor>(SkylineWindow.AuditLogForm.NavBar.CustomizeView);
@@ -449,19 +516,24 @@ namespace pwiz.SkylineTestTutorial
                     customizeDialog.ChooseColumnsTab.AddSelectedColumn();
                 }
 
-                customizeDialog.Height = 370;
+                customizeDialog.Height = ScaledHeight(customizeDialog, 370);
             });
-            PauseForScreenShot<ViewEditor.ChooseColumnsView>("Custom Columns report template", 17);
+            PauseForScreenShot<ViewEditor.ChooseColumnsView>("Custom Columns report template");
             OkDialog(customizeDialog, customizeDialog.OkDialog);
             SetGridFormToFullWidth(SkylineWindow.AuditLogForm);
-            RunUI(() => SkylineWindow.AuditLogForm.Parent.Parent.Height += 10); // Extra for 2-line headers
-            PauseForScreenShot<AuditLogForm>("Audit Log with custom view.", 18);
+            RunUIForScreenShot(() =>
+            {
+                var floatingForm = SkylineWindow.AuditLogForm.Parent.Parent;
+                floatingForm.Width = ScaledWidth(floatingForm, 1140); // Wider for Skyline Version and User columns
+                floatingForm.Height += Scaled(10); // Extra for 2-line headers
+            }); 
+            PauseForScreenShot<AuditLogForm>("Audit Log with custom view.");
 
             var registrationDialog = ShowDialog<MultiButtonMsgDlg>(() => SkylineWindow.ShowPublishDlg(null));
-            PauseForScreenShot<MultiButtonMsgDlg>("Upload confirmation dialog.", 19);
+            PauseForScreenShot<MultiButtonMsgDlg>("Upload confirmation dialog.");
 
             var loginDialog = ShowDialog<EditServerDlg>(registrationDialog.ClickNo);
-            PauseForScreenShot<EditServerDlg>("Login dialog.", 20);
+            PauseForScreenShot<EditServerDlg>("Login dialog.");
 
             RunUI(() =>
             {
@@ -469,21 +541,23 @@ namespace pwiz.SkylineTestTutorial
                 loginDialog.Username = PANORAMA_USER_NAME;
             });
 
-            if (!IsPauseForScreenShots)
+            if (!IsPauseForScreenShots || IsAutoScreenShotMode) // Skip manual screenshots if in auto-screenshot mode
                 OkDialog(loginDialog, loginDialog.CancelButton.PerformClick);
             else
             {
+                PanoramaSetup();
+
                 PauseForManualTutorialStep("MANUAL STEP (no screenshot). Enter password in the Edit Server dialog but DO NOT click OK. Close this window instead to proceed.");
 
-                var publishDialog = ShowDialog<PublishDocumentDlg>(loginDialog.OkDialog);
+                var publishDialog = ShowDialog<PublishDocumentDlgPanorama>(loginDialog.OkDialog);
                 WaitForCondition(() => publishDialog.IsLoaded);
                 RunUI(() =>
                 {
                     publishDialog.SelectItem(testFolderName);
                 });
-                PauseForScreenShot<PublishDocumentDlg>("Folder selection dialog.", 21);
-                var browserConfirmationDialog = ShowDialog<MultiButtonMsgDlg>(publishDialog.OkDialog);
-
+                PauseForScreenShot<PublishDocumentDlgPanorama>("Folder selection dialog.");
+                var shareTypeDlg = ShowDialog<ShareTypeDlg>(publishDialog.OkDialog);
+                var browserConfirmationDialog = ShowDialog<MultiButtonMsgDlg>(shareTypeDlg.OkDialog);
                 OkDialog(browserConfirmationDialog, browserConfirmationDialog.ClickYes);
 
                 PauseForScreenShot("Uploaded document in Panorama (in browser).");
@@ -543,25 +617,16 @@ namespace pwiz.SkylineTestTutorial
             if (Program.SkylineOffscreen)
                 return;
 
+            const int timeExtra = 10;
             const int spacing = 20;
-            int formWidth = 772 + messageExtra;
+            int formWidth = 772 + messageExtra + timeExtra;
             if (verticalScrollbar)
                 formWidth += spacing;
             RunUI(() =>
             {
                 var floatingWindow = auditLogForm.Parent.Parent;
-                floatingWindow.Size = new Size(formWidth, height ?? 354);
-                var screen = Screen.FromControl(SkylineWindow);
-                if (screen.Bounds.Right > SkylineWindow.Right + spacing + floatingWindow.Width)
-                {
-                    floatingWindow.Top = SkylineWindow.Top;
-                    floatingWindow.Left = SkylineWindow.Right + spacing;
-                }
-                else
-                {
-                    floatingWindow.Top = SkylineWindow.Bottom + spacing;
-                    floatingWindow.Left = (screen.Bounds.Left + screen.Bounds.Right) / 2 - floatingWindow.Width / 2;
-                }
+                floatingWindow.Size = ScaledSize(floatingWindow, formWidth, height ?? 354);
+                auditLogForm.DataGridView.Columns[0].Width += timeExtra;
                 if (messageExtra > 0)
                 {
                     var pathMessage = PropertyPath.Parse("Details!*.AllInfoMessage");
@@ -587,7 +652,7 @@ namespace pwiz.SkylineTestTutorial
         /***
          * Shows AuditLogExtraInfoForm for the most recently performed operation if it is available.
          */
-        private void ShowLastExtraInfo(string message, int? pageNum = null)
+        private void ShowLastExtraInfo(string message)
         {
             WaitForConditionUI(() =>
             {
@@ -602,13 +667,7 @@ namespace pwiz.SkylineTestTutorial
 
             var extraInfoDialog = ShowDialog<AuditLogExtraInfoForm>(() =>
                 ((TextImageCell)SkylineWindow.AuditLogForm.DataGridView.Rows[0].Cells[1]).ClickImage(0));
-            RunUI(() =>
-            {
-                var logFloatingWindow = SkylineWindow.AuditLogForm.Parent.Parent;
-                extraInfoDialog.Left = logFloatingWindow.Left;
-                extraInfoDialog.Top = logFloatingWindow.Bottom + 20;
-            });
-            PauseForScreenShot<AuditLogExtraInfoForm>(message, pageNum);
+            PauseForScreenShot<AuditLogExtraInfoForm>(message);
             OkDialog(extraInfoDialog, extraInfoDialog.OkDialog);
         }
 
@@ -616,7 +675,7 @@ namespace pwiz.SkylineTestTutorial
         {
             RunUI(() =>
             {
-                int totalWidth = form.DataGridView.RowHeadersWidth + 35;    // Avoid horizontal scrollbar
+                int totalWidth = form.DataGridView.RowHeadersWidth + Scaled(35);    // Avoid horizontal scrollbar
                 foreach (DataGridViewColumn col in form.DataGridView.Columns)
                     totalWidth += col.Width;
                 form.FloatingPane.Parent.Width = totalWidth;
@@ -631,11 +690,11 @@ namespace pwiz.SkylineTestTutorial
             // https://panoramaweb.org/SkylineTest/project-begin.view 
             // Make the test user (PANORAMA_USER_NAME) a folder administrator so that the
             // user is able to create and delete folders in the "SkylineTest" project.
-            var panoramaClient = PanoramaUtil.CreatePanoramaClient(new Uri(SERVER_URL), PANORAMA_USER_NAME, PANORAMA_PASSWORD);
+            var panoramaClient =  new WebPanoramaClient(new Uri(SERVER_URL), PANORAMA_USER_NAME, PANORAMA_PASSWORD);
 
             try
             {
-                DeleteFolderIfExists(panoramaClient, $@"{PANORAMA_FOLDER}/{testFolderName}");
+                panoramaClient.DeleteFolderIfExists($@"{PANORAMA_FOLDER}/{testFolderName}");
             }
             catch (Exception e)
             {
@@ -644,7 +703,7 @@ namespace pwiz.SkylineTestTutorial
             
             try
             {
-                CreateFolder(panoramaClient, PANORAMA_FOLDER, testFolderName);
+                panoramaClient.CreateTargetedMsFolder(PANORAMA_FOLDER, testFolderName);
             }
             catch (Exception e)
             {
@@ -652,60 +711,77 @@ namespace pwiz.SkylineTestTutorial
             }
         }
 
-        public void CreateFolder(IPanoramaClient panoramaClient, string parentFolderPath, string folderName)
+        /// <summary>
+        /// The LogIndex of the audit log entry the given audit log grid row was built from, or -1
+        /// if the grid does not have that row yet. Rows are built by a background query, so this
+        /// can lag the document.
+        /// </summary>
+        private static int GetAuditLogRowLogIndex(int row)
         {
-            var folderToCreate = $@"{parentFolderPath}/{folderName}";
-
-            if (FolderExists(panoramaClient, folderToCreate))
+            var bindingListSource = SkylineWindow.AuditLogForm.BindingListSource;
+            if (row >= bindingListSource.Count)
+                return -1;
+            switch ((bindingListSource[row] as RowItem)?.Value)
             {
-                // Folder exists on the server at the given path. Cannot create a folder with the same name
-                throw new PanoramaServerException(string.Format("Folder already exists: {0}", folderToCreate));
+                case AuditLogRow logRow:
+                    return logRow.Entry.LogIndex;
+                case AuditLogDetailRow detailRow:
+                    return detailRow.AuditLogRow.Entry.LogIndex;
+                default:
+                    return -1;
             }
+        }
+    }
 
-            panoramaClient.ValidateFolder(parentFolderPath, FolderPermission.admin, false); // Parent folder should exist and have admin permissions.
+    public class TestTimeProvider : AuditLogEntry.ITimeProvider, IDisposable
+    {
+        private readonly AuditLogEntry.ITimeProvider _previousProvider;
+        private readonly DateTime _startTime;
+        private TimeSpan _elapsedTime = TimeSpan.Zero;
+        private Random _random = new Random(1); // A consistent random series
 
+        public TestTimeProvider(DateTime? startTime = null)
+        {
+            _previousProvider = AuditLogEntry.TimeProvider;
+            // Start with a consistent local time of 2025-1-1 at 9:35 AM
+            var localTime = startTime ?? new DateTime(2025, 1, 1, 9, 35, 0, DateTimeKind.Local);
+            // The audit logging system expects a UTC time.
+            _startTime = localTime.ToUniversalTime();
+            AuditLogEntry.TimeProvider = this;
+        }
 
-            //Create JSON body for the request
-            Dictionary<string, string> requestData = new Dictionary<string, string>();
-            requestData[@"name"] = folderName;
-            requestData[@"title"] = folderName;
-            requestData[@"description"] = folderName;
-            requestData[@"type"] = @"normal";
-            requestData[@"folderType"] = @"Targeted MS";
-            string createRequest = JsonConvert.SerializeObject(requestData);
-
-            using (var webClient = new WebClientWithCredentials(panoramaClient.ServerUri, panoramaClient.Username, panoramaClient.Password))
+        public DateTime Now
+        {
+            get
             {
-                var requestUri = PanoramaUtil.CallNewInterface(panoramaClient.ServerUri, @"core", parentFolderPath, @"createContainer", "", true);
-                webClient.Post(requestUri, createRequest);
+                _elapsedTime += TimeSpan.FromSeconds(_random.Next(2, 10));  // Random time from 2 to 10 seconds
+                return _startTime.Add(_elapsedTime);
             }
         }
 
-        private static bool FolderExists(IPanoramaClient panoramaClient, string folderPath)
+        public void Dispose()
         {
-            try
-            {
-                panoramaClient.ValidateFolder(folderPath, null);
-                return true;
-            }
-            catch (PanoramaServerException)
-            {
-                // We expect this exception if the folder does not exist
-            }
+            AuditLogEntry.TimeProvider = _previousProvider;
+        }
+    }
 
-            return false;
+    public class TestVersionProvider : AuditLogEntry.IVersionProvider, IDisposable
+    {
+        private readonly AuditLogEntry.IVersionProvider _previousProvider;
+
+        public string Version { get; }
+
+        public TestVersionProvider(string version)
+        {
+            _previousProvider = AuditLogEntry.VersionProvider;
+            Version = version;
+            if (!string.IsNullOrEmpty(version))
+                AuditLogEntry.VersionProvider = this;
         }
 
-        public void DeleteFolderIfExists(IPanoramaClient panoramaClient, string folderPath)
+        public void Dispose()
         {
-            if (FolderExists(panoramaClient, folderPath))
-            {
-                using (var webClient = new WebClientWithCredentials(panoramaClient.ServerUri, panoramaClient.Username, panoramaClient.Password))
-                {
-                    var requestUri = PanoramaUtil.CallNewInterface(panoramaClient.ServerUri, @"core", folderPath, @"deleteContainer", "", true);
-                    webClient.Post(requestUri, "");
-                }
-            }
+            AuditLogEntry.VersionProvider = _previousProvider;
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -73,7 +73,7 @@ namespace pwiz.Common.Collections
     /// </summary>
     public abstract class ImmutableList<T> : IReadOnlyList<T>, IList<T>
     {
-        public static readonly ImmutableList<T> EMPTY = new Impl(new T[0]);
+        public static readonly ImmutableList<T> EMPTY = new ArrayImmutableList<T>(new T[0]);
         public static ImmutableList<T> ValueOf(IEnumerable<T> values)
         {
             if (values == null)
@@ -98,12 +98,7 @@ namespace pwiz.Common.Collections
             {
                 return Singleton(elements[0]);
             }
-            return new Impl(arrayCopy ?? elements.ToArray());
-        }
-
-        public static ImmutableList<T> ValueOf(T[] values, bool takeBuffer)
-        {
-            return new Impl(values);
+            return new ArrayImmutableList<T>(arrayCopy ?? elements.ToArray());
         }
 
         public static ImmutableList<T> ValueOf(int expectedCount, IEnumerable<T> values)
@@ -131,7 +126,7 @@ namespace pwiz.Common.Collections
             {
                 return Singleton(array[0]);
             }
-            return new Impl(array);
+            return new ArrayImmutableList<T>(array);
         }
 
         public static ImmutableList<T> Singleton(T value)
@@ -140,18 +135,20 @@ namespace pwiz.Common.Collections
         }
 
         /// <summary>
-        /// Private constructor to disallow any other implementations of this class.
+        /// GetHashCode implementation which cannot be overridden
+        /// in derived classes in order to preserve the semantics
+        /// that ImmutableList instances are equal if and only if
+        /// they contain the same items.
         /// </summary>
-        private ImmutableList()
-        {
-        }
-
-        public override int GetHashCode()
+        public sealed override int GetHashCode()
         {
             return CollectionUtil.GetHashCodeDeep(this);
         }
 
-        public override bool Equals(object o)
+        /// <summary>
+        /// Equals implementation which cannot be overridden.
+        /// </summary>
+        public sealed override bool Equals(object o)
         {
             if (o == null)
             {
@@ -161,12 +158,34 @@ namespace pwiz.Common.Collections
             {
                 return true;
             }
+            if (GetType() == o.GetType())
+            {
+                return SameTypeEquals((ImmutableList<T>)o);
+            }
+
             var that = o as ImmutableList<T>;
             if (null == that)
             {
                 return false;
             }
+
+            if (Count != that.Count)
+            {
+                return false;
+            }
+
             return this.SequenceEqual(that);
+        }
+
+        /// <summary>
+        /// Virtual equals implementation which is only called if the list being
+        /// compared against is the same type as this. Derived classes may override
+        /// this if they have a more efficient way of comparing against other
+        /// instances of themselves (e.g. <see cref="ConstantList{T}"/>)
+        /// </summary>
+        protected virtual bool SameTypeEquals(ImmutableList<T> list)
+        {
+            return Count == list.Count && this.SequenceEqual(list);
         }
 
         public abstract int Count { get; }
@@ -204,10 +223,32 @@ namespace pwiz.Common.Collections
 
         public abstract IEnumerator<T> GetEnumerator();
 
-        public abstract bool Contains(T item);
-        public abstract void CopyTo(T[] array, int arrayIndex);
+        public virtual bool Contains(T item)
+        {
+            return this.AsEnumerable().Contains(item);
+        }
+        public virtual void CopyTo(T[] array, int arrayIndex) 
+        {
+            foreach (var item in this)
+            {
+                array[arrayIndex++] = item;
+            }
+        }
 
-        public abstract int IndexOf(T item);
+        public virtual int IndexOf(T item)
+        {
+            int index = 0;
+            foreach (var v in this)
+            {
+                if (Equals(v, item))
+                {
+                    return index;
+                }
+                index++;
+            }
+
+            return -1;
+        }
         public abstract T this[int index] { get; }
 
         T IList<T>.this[int index]
@@ -216,67 +257,11 @@ namespace pwiz.Common.Collections
             set { throw new InvalidOperationException(); }
         }
 
-        public abstract ImmutableList<T> ReplaceAt(int index, T value);
-
-        /// <summary>
-        /// Replaces the first item in the list that matches the predicate with the given value; throws IndexOutOfRange if no item is replaced.
-        /// </summary>
-        public abstract ImmutableList<T> ReplaceElement(T value, Func<T, bool> predicate);
-
-        private class Impl : ImmutableList<T>
+        public virtual ImmutableList<T> ReplaceAt(int index, T value)
         {
-            private readonly T[] _items;
-            public Impl(T[] items)
-            {
-                _items = items;
-            }
-
-            public override int Count
-            {
-                get { return _items.Length; }
-            }
-
-            public override IEnumerator<T> GetEnumerator()
-            {
-                return ((IList<T>)_items).GetEnumerator();
-            }
-
-            public override bool Contains(T item)
-            {
-                return _items.Contains(item);
-            }
-
-            public override void CopyTo(T[] array, int arrayIndex)
-            {
-                _items.CopyTo(array, arrayIndex);
-            }
-
-            public override int IndexOf(T item)
-            {
-                return ((IList<T>)_items).IndexOf(item);
-            }
-
-            public override T this[int index]
-            {
-                get { return _items[index]; }
-            }
-
-            public override ImmutableList<T> ReplaceAt(int index, T value)
-            {
-                if (index < 0 || index >= Count)
-                {
-                    throw new IndexOutOfRangeException();
-                }
-                var newArray = (T[])_items.Clone();
-                newArray[index] = value;
-                return new Impl(newArray);
-            }
-
-            public override ImmutableList<T> ReplaceElement(T value, Func<T, bool> predicate)
-            {
-                int index = Array.FindIndex(_items, t => predicate(t));
-                return ReplaceAt(index, value);
-            }
+            var array = this.ToArray();
+            array[index] = value;
+            return ImmutableList.ValueOf(array);
         }
 
         private class SingletonImpl : ImmutableList<T>
@@ -332,14 +317,179 @@ namespace pwiz.Common.Collections
                 }
                 return new SingletonImpl(value);
             }
+        }
+    }
 
-            public override ImmutableList<T> ReplaceElement(T value, Func<T, bool> predicate)
+    /// <summary>
+    /// An <see cref="ImmutableList{T}"/> stored as an array, the only kind that offers its items as a span.
+    /// Declaring a list as this type, rather than as <see cref="ImmutableList{T}"/>, guarantees at compile
+    /// time that <see cref="AsSpan"/> is a view of the array and never a copy.
+    /// </summary>
+    public sealed class ArrayImmutableList<T> : ImmutableList<T>
+    {
+        /// <summary>
+        /// Returns the values as an <see cref="ArrayImmutableList{T}"/>, without copying if they already are
+        /// one, or null if <paramref name="values"/> is null. No values gives the shared empty list.
+        /// </summary>
+        public new static ArrayImmutableList<T> ValueOf(IEnumerable<T> values)
+        {
+            if (values == null)
             {
-                if (!predicate(_item))
-                {
-                    throw new IndexOutOfRangeException();
-                }
-                return ReplaceAt(0, value);
+                return null;
+            }
+            if (values is ArrayImmutableList<T> arrayList)
+            {
+                return arrayList;
+            }
+            var array = values.ToArray();
+            if (array.Length == 0)
+            {
+                return (ArrayImmutableList<T>) EMPTY;
+            }
+            return new ArrayImmutableList<T>(array);
+        }
+
+        private readonly T[] _items;
+
+        /// <summary>
+        /// Takes ownership of the array, which must not be changed afterward
+        /// </summary>
+        internal ArrayImmutableList(T[] items)
+        {
+            _items = items;
+        }
+
+        public override int Count
+        {
+            get { return _items.Length; }
+        }
+
+        public override T this[int index]
+        {
+            get { return _items[index]; }
+        }
+
+        /// <summary>
+        /// The items as a view of the array, for tight loops where the cost of the indexer matters
+        /// </summary>
+        public ReadOnlySpan<T> AsSpan()
+        {
+            return _items;
+        }
+
+        public override IEnumerator<T> GetEnumerator()
+        {
+            return ((IList<T>)_items).GetEnumerator();
+        }
+
+        public override bool Contains(T item)
+        {
+            return _items.Contains(item);
+        }
+
+        public override void CopyTo(T[] array, int arrayIndex)
+        {
+            _items.CopyTo(array, arrayIndex);
+        }
+
+        public override int IndexOf(T item)
+        {
+            return ((IList<T>)_items).IndexOf(item);
+        }
+
+        public override ImmutableList<T> ReplaceAt(int index, T value)
+        {
+            if (index < 0 || index >= Count)
+            {
+                throw new IndexOutOfRangeException();
+            }
+            var newArray = (T[])_items.Clone();
+            newArray[index] = value;
+            return new ArrayImmutableList<T>(newArray);
+        }
+    }
+
+    public class ConstantList<T> : ImmutableList<T>
+    {
+        private int _count;
+        private T _value;
+        public ConstantList(int count, T value)
+        {
+            _count = count;
+            _value = value;
+        }
+
+        public override IEnumerator<T> GetEnumerator()
+        {
+            return Enumerable.Repeat(_value, _count).GetEnumerator();
+        }
+
+        public override int Count
+        {
+            get { return _count; }
+        }
+
+        public override T this[int index]
+        {
+            get
+            {
+                if (index < 0 || index >= _count)
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                return _value;
+            }
+        }
+
+        protected override bool SameTypeEquals(ImmutableList<T> list)
+        {
+            var that = (ConstantList<T>) list;
+            return Count == list.Count && Equals(_value, that._value);
+        }
+    }
+
+    /// <summary>
+    /// Efficiently stores a list of <see cref="Nullable"/> by using
+    /// <see cref="IntegerList.Bits"/>.
+    /// </summary>
+    public class NullableList<T> : ImmutableList<T?> where T : struct
+    {
+        private ImmutableList<int> _hasValueList;
+        private ImmutableList<T> _values;
+
+        public NullableList(IEnumerable<T?> items)
+        {
+            var values = new List<T>();
+            var hasValues = new List<int>();
+            foreach (var item in items)
+            {
+                values.Add(item.GetValueOrDefault());
+                hasValues.Add(item.HasValue ? 1 : 0);
+            }
+
+            _hasValueList = IntegerList.FromIntegers(hasValues);
+            if (typeof(T) == typeof(int))
+            {
+                _values = (ImmutableList<T>)(object)IntegerList.FromIntegers((List<int>)(object) values);
+            }
+            else
+            {
+                _values = values.ToImmutable();
+            }
+        }
+
+        public override int Count
+        {
+            get { return _values.Count; }
+        }
+        public override IEnumerator<T?> GetEnumerator()
+        {
+            return Enumerable.Range(0, Count).Select(i => this[i]).GetEnumerator();
+        }
+
+        public override T? this[int index]
+        {
+            get
+            {
+                return _hasValueList[index] == 0 ? null : _values[index];
             }
         }
     }

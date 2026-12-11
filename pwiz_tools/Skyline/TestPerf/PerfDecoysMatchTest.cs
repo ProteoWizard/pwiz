@@ -22,11 +22,11 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
 using pwiz.SkylineTestUtil;
 
@@ -214,6 +214,8 @@ namespace TestPerf
 
         private void ValidateTimeRange(GraphChromatogram graphChromatogram, double[] msMsRTs, double range, double gradientLength)
         {
+            // All ID times are drawn, but outliers do not extend chromatogram extraction
+            msMsRTs = SkylineWindow.Document.Settings.TransitionSettings.FullScan.RemoveOutlierIdTimes(msMsRTs);
             var statMsMsRTs = new Statistics(msMsRTs);
             double minRT = double.MaxValue, maxRT = double.MinValue;
             foreach (var curve in graphChromatogram.CurveList)

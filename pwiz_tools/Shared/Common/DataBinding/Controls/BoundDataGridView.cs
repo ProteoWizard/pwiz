@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -117,14 +118,7 @@ namespace pwiz.Common.DataBinding.Controls
                     return;
                 }
 
-                var columnsToHide = new HashSet<string>();
-                var clusteredProperties =
-                    (bindingListSource.ReportResults as ClusteredReportResults)?.ClusteredProperties;
-                if (clusteredProperties != null)
-                {
-                    columnsToHide.UnionWith(clusteredProperties.GetAllColumnHeaderProperties().Select(p => p.Name));
-                }
-
+                var columnsToHide = new HashSet<string>(GetColumnsToHide(bindingListSource.ReportResults).Select(pd=>pd.Name));
                 var newItemProperties = bindingListSource.ItemProperties;
                 if (!Equals(newItemProperties, _itemProperties))
                 {
@@ -132,15 +126,16 @@ namespace pwiz.Common.DataBinding.Controls
                     for (int i = 0; i < newItemProperties.Count; i++)
                     {
                         var propertyDescriptor = newItemProperties[i];
-                        if (columnsToHide.Contains(propertyDescriptor.Name))
-                        {
-                            continue;
-                        }
 
                         var column = _viewContext.CreateGridViewColumn(propertyDescriptor);
                         if (null != column)
                         {
+                            ScaleFormatWidth(column, propertyDescriptor);
                             newColumns.Add(column);
+                            if (columnsToHide.Contains(propertyDescriptor.Name))
+                            {
+                                column.Visible = false;
+                            }
                         }
                     }
 
@@ -155,13 +150,23 @@ namespace pwiz.Common.DataBinding.Controls
 
                 UpdateColumnFormats(false);
                 UpdateColorScheme();
+                UpdateColumnsFrozen();
 
             }
             finally
             {
                 _inUpdateColumns = false;
             }
+        }
 
+        protected virtual IEnumerable<PropertyDescriptor> GetColumnsToHide(ReportResults reportResults)
+        {
+            if (reportResults is ClusteredReportResults clusteredReportResults)
+            {
+                return clusteredReportResults.ClusteredProperties.GetAllColumnHeaderProperties();
+            }
+
+            return Array.Empty<PropertyDescriptor>();
         }
 
         protected override void OnCellContentClick(DataGridViewCellEventArgs e)
@@ -185,7 +190,7 @@ namespace pwiz.Common.DataBinding.Controls
             {
                 return null;
             }
-            return _itemProperties.FirstOrDefault(pd => pd.Name == column.DataPropertyName);
+            return _itemProperties.FindByName(column.DataPropertyName);
         }
 
         protected override void OnColumnDividerDoubleClick(DataGridViewColumnDividerDoubleClickEventArgs e)
@@ -216,11 +221,36 @@ namespace pwiz.Common.DataBinding.Controls
             if (columnId != null)
             {
                 var columnFormat = _bindingListSource.ColumnFormats.GetFormat(columnId);
-                columnFormat = columnFormat.ChangeWidth(e.Column.Width);
+                columnFormat = columnFormat.ChangeWidth(ToLayoutWidth(e.Column.Width));
                 _bindingListSource.ColumnFormats.SetFormat(columnId, columnFormat);
             }
         }
 
+        /// <summary>
+        /// A width from a <see cref="FormatAttribute"/> is a 96-DPI design value that the view
+        /// context applied as raw pixels.
+        /// </summary>
+        private void ScaleFormatWidth(DataGridViewColumn column, PropertyDescriptor propertyDescriptor)
+        {
+            var format = (FormatAttribute) propertyDescriptor.Attributes[typeof(FormatAttribute)];
+            if (format != null && format.Width != 0)
+            {
+                column.Width = ToDeviceWidth(format.Width);
+            }
+        }
+        /// <summary>
+        /// View layouts store column widths in 96-DPI pixels, so a layout saved at one display
+        /// scale lays out the same at another. The grid works in device pixels (issue #4599).
+        /// </summary>
+        private int ToDeviceWidth(int layoutWidth)
+        {
+            return DpiScale.Scale(this, layoutWidth);
+        }
+
+        private int ToLayoutWidth(int deviceWidth)
+        {
+            return DpiScale.ToLogical(this, deviceWidth);
+        }
         protected void UpdateColumnFormats(bool restoreDefaultFormats)
         {
             var bindingListSource = DataSource as BindingListSource;
@@ -276,14 +306,71 @@ namespace pwiz.Common.DataBinding.Controls
                 }
                 if (columnFormat.Width.HasValue)
                 {
-                    column.Width = columnFormat.Width.Value;
+                    column.Width = ToDeviceWidth(columnFormat.Width.Value);
                 }
             }
+        }
+
+        private void UpdateColumnsFrozen()
+        {
+            var lastFrozenColumn = GetSelectedFrozenColumn();
+            var shouldFreeze = lastFrozenColumn != null;
+            foreach (DataGridViewColumn column in Columns)
+            {
+                var currentPropertyDescriptor = GetPropertyDescriptor(column);
+                if (currentPropertyDescriptor == null)
+                {
+                    shouldFreeze = false;
+                    column.Frozen = false;
+                    continue;
+                }
+
+                var currentColumnId = ColumnId.GetColumnId(currentPropertyDescriptor);
+                column.Frozen = shouldFreeze;
+
+                // Set Frozen to false once we reach target column. 
+                if (currentColumnId.Equals(lastFrozenColumn))
+                {
+                    shouldFreeze = false;
+                }
+            }
+        }
+
+        private ColumnId GetSelectedFrozenColumn()
+        {
+            if (_bindingListSource.ColumnFormats.DefaultFrozenEnabled)
+            {
+                return GetDefaultFrozenColumn();
+            }
+            else
+            {
+                return GetColumnFormatSelectedFrozenColumn();
+            }
+        }
+
+        private ColumnId GetColumnFormatSelectedFrozenColumn()
+        {
+            return _bindingListSource.ItemProperties
+                .Select(ColumnId.GetColumnId)
+                .LastOrDefault(columnId => _bindingListSource.ColumnFormats.GetFormat(columnId).Frozen ?? false);
+        }
+
+        private ColumnId GetDefaultFrozenColumn()
+        {
+            ColumnId defaultFrozenColumn = null;
+            var defaultFrozenColumnIndex = _bindingListSource.ColumnFormats.DefaultFrozenColumnCount - 1;
+            if (defaultFrozenColumnIndex >= 0 && defaultFrozenColumnIndex < _bindingListSource.ItemProperties.Count)
+            {
+                var defaultFrozenColumnPropertyDescriptor = _bindingListSource.ItemProperties[defaultFrozenColumnIndex];
+                defaultFrozenColumn = ColumnId.GetColumnId(defaultFrozenColumnPropertyDescriptor);
+            }
+            return defaultFrozenColumn;
         }
 
         protected void OnFormatsChanged()
         {
             UpdateColumnFormats(true);
+            UpdateColumnsFrozen();
         }
 
         protected override void OnRowValidating(DataGridViewCellCancelEventArgs e)
@@ -299,31 +386,77 @@ namespace pwiz.Common.DataBinding.Controls
         }
         protected override void OnCellErrorTextNeeded(DataGridViewCellErrorTextNeededEventArgs e)
         {
-            var column = Columns[e.ColumnIndex];
-            var bindingSource = DataSource as BindingListSource;
-            if (bindingSource != null)
-            {
-                var propertyDescriptor =
-                    bindingSource.FindDataProperty(column.DataPropertyName) as ColumnPropertyDescriptor;
-                var parentColumn = propertyDescriptor?.DisplayColumn?.ColumnDescriptor?.Parent;
-                if (parentColumn == null || !typeof(IErrorTextProvider).IsAssignableFrom(parentColumn.PropertyType))
-                {
-                    return;
-                }
-
-                var parentValue = parentColumn.GetPropertyValue((RowItem)bindingSource[e.RowIndex], null) as IErrorTextProvider;
-                if (parentValue != null)
-                {
-                    e.ErrorText = parentValue.GetErrorText(propertyDescriptor.DisplayColumn.PropertyPath.Name);
-                }
-
-            }
+            e.ErrorText = GetErrorText(e);
             base.OnCellErrorTextNeeded(e);
+        }
+
+        private string GetErrorText(DataGridViewCellEventArgs cellArgs)
+        {
+            var column = Columns[cellArgs.ColumnIndex];
+            var bindingSource = DataSource as BindingListSource;
+            if (bindingSource == null)
+            {
+                return null;
+            }
+
+            var dataSchema = bindingSource.ViewInfo?.DataSchema;
+            if (dataSchema == null)
+            {
+                return null;
+            }
+            var propertyDescriptor =
+                bindingSource.FindDataProperty(column.DataPropertyName) as ColumnPropertyDescriptor;
+            if (propertyDescriptor == null)
+            {
+                return null;
+            }
+            var propertyType = dataSchema.GetWrappedValueType(propertyDescriptor.PropertyType);
+            if (typeof(IAnnotatedValue).IsAssignableFrom(propertyType))
+            {
+                var value = dataSchema.UnwrapValue(propertyDescriptor.GetValue((RowItem)bindingSource[cellArgs.RowIndex])) as IAnnotatedValue;
+                if (value != null)
+                {
+                    return value.GetErrorMessage();
+                }
+            }
+            var parentColumn = propertyDescriptor.DisplayColumn?.ColumnDescriptor?.Parent;
+            if (parentColumn == null)
+            {
+                return null;
+            }
+            var parentColumnPropertyType = dataSchema.GetWrappedValueType(parentColumn.PropertyType);
+            if (!typeof(IErrorTextProvider).IsAssignableFrom(parentColumnPropertyType))
+            {
+                return null;
+            }
+
+            var parentValue = dataSchema.UnwrapValue(parentColumn.GetPropertyValue((RowItem)bindingSource[cellArgs.RowIndex], null));
+            if (parentValue is IErrorTextProvider errorTextProvider)
+            {
+                return errorTextProvider.GetErrorText(propertyDescriptor.DisplayColumn.PropertyPath.Name);
+            }
+
+            return null;
         }
 
         protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e)
         {
             base.OnCellFormatting(e);
+
+            // Emulate .NET Framework's round-trip ("R") number formatting on net8 so grid cells match the
+            // report export (DsvWriter) and the historical net472 output. Invariant-language grids format
+            // every double/float column with "R" (SkylineViewContext.InitializeColumn), and net8's native
+            // "R" prints fewer digits than net472's for some values.
+            if (!e.FormattingApplied && e.DesiredType == typeof(string))
+            {
+                var roundTrip = RoundTripFormat.FormatOrNull(e.Value, e.CellStyle.Format, e.CellStyle.FormatProvider);
+                if (roundTrip != null)
+                {
+                    e.Value = roundTrip;
+                    e.FormattingApplied = true;
+                }
+            }
+
             if (ReportColorScheme == null)
             {
                 return;
@@ -345,11 +478,7 @@ namespace pwiz.Common.DataBinding.Controls
             }
 
             var column = Columns[e.ColumnIndex];
-            if (column == null)
-            {
-                return;
-            }
-            var propertyDescriptor = reportResults.ItemProperties.FindByName(Columns[e.ColumnIndex].DataPropertyName);
+            var propertyDescriptor = reportResults.ItemProperties.FindByName(column.DataPropertyName);
             if (propertyDescriptor == null)
             {
                 return;
@@ -429,7 +558,7 @@ namespace pwiz.Common.DataBinding.Controls
                 var reportColorScheme = ReportColorScheme.FromClusteredResults(cancellationToken, reportResults);
                 if (!cancellationToken.IsCancellationRequested)
                 {
-                    CommonActionUtil.SafeBeginInvoke(this, () =>
+                    ControlUtil.SafeBeginInvoke(this, () =>
                     {
                         if (!cancellationToken.IsCancellationRequested)
                         {

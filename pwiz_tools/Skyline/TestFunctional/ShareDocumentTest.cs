@@ -24,6 +24,7 @@ using System.Linq;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
@@ -179,7 +180,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[1].GetTestPath(docName);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentLoaded();
 
             // Share the complete document.
@@ -256,7 +257,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the original .sky file
             doc = SkylineWindow.Document;
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentChangeLoaded(doc);
 
             // Disable MS1 filtering
@@ -281,7 +282,7 @@ namespace pwiz.SkylineTestFunctional
             string documentPath = TestFilesDirs[3].GetTestPath(docName);
             var bismetPgulOptD = "BisMet-1pgul-opt-01.d";
             var dataPath = TestFilesDirs[3].GetTestPath(bismetPgulOptD);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             ImportResultsFile(dataPath);
             RunUI(() => SkylineWindow.SaveDocument(TestFilesDirs[3].GetTestPath("ShareWithRawDirectoriesTest.sky")));
 
@@ -295,14 +296,14 @@ namespace pwiz.SkylineTestFunctional
 
             // Now reload - formerly Skyline would balk because there was a sub-directory in the zip file
             RunUI(() => SkylineWindow.NewDocument());
-            RunUI(() => SkylineWindow.LoadFile(shareCompletePath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(shareCompletePath));
             RunUI(() => SkylineWindow.NewDocument());
             // Also make sure it doesn't balk when the file name ends in only .zip and not .sky.zip
             int unzippedFolderLen = shareCompletePath.Length - SrmDocumentSharing.EXT_SKY_ZIP.Length;
             string unzippedFolder = shareCompletePath.Substring(0, unzippedFolderLen) + "-pass";
             string zipOnlyPath = unzippedFolder + SrmDocumentSharing.EXT;
             File.Move(shareCompletePath, zipOnlyPath);
-            RunUI(() => SkylineWindow.LoadFile(zipOnlyPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(zipOnlyPath));
             // But it should fail for a normal .zip with a non-data subfolder
             string subFolder = Path.Combine(unzippedFolder, "non-data");
             Directory.CreateDirectory(subFolder);
@@ -316,7 +317,7 @@ namespace pwiz.SkylineTestFunctional
                 zipFile.Save();
             }
             RunUI(() => SkylineWindow.NewDocument());
-            RunDlg<MessageDlg>(() => SkylineWindow.LoadFile(zipOnlyFailPath), dlg =>
+            RunDlg<MessageDlg>(() => SkylineWindow.OpenDocumentFilePath(zipOnlyFailPath), dlg =>
             {
                 string expectedMessage = TextUtil.LineSeparate(
                     string.Format(Resources.SkylineWindow_OpenSharedFile_Failure_extracting_Skyline_document_from_zip_file__0__, zipOnlyFailPath),
@@ -327,8 +328,36 @@ namespace pwiz.SkylineTestFunctional
             // Finally, it should be possible to open when the extension is changed back to .sky.zip
             string zipOnlyIgnoreFolder = Path.ChangeExtension(zipOnlyFailPath, SrmDocumentSharing.EXT_SKY_ZIP);
             File.Move(zipOnlyFailPath, zipOnlyIgnoreFolder);
-            RunUI(() => SkylineWindow.LoadFile(zipOnlyIgnoreFolder));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(zipOnlyIgnoreFolder));
+            var docFromZip = WaitForDocumentLoaded();
             RunUI(() => SkylineWindow.NewDocument());
+
+            // A .sky.zip that lost its .zip extension (as can happen with a browser download)
+            // should still open, as should one with no extension at all
+            // Trailing space dropped from the folder name
+            VerifyOpenRenamedSharedFile(zipOnlyPath, "Renamed Share .sky", "Renamed Share", docFromZip);
+            // The zip itself occupies the folder name
+            VerifyOpenRenamedSharedFile(zipOnlyPath, "Share No Extension", "Share No Extension(1)", docFromZip);
+            // Nothing left after removing the extension
+            VerifyOpenRenamedSharedFile(zipOnlyPath, ".sky", ".sky(1)", docFromZip);
+        }
+
+        private void VerifyOpenRenamedSharedFile(string sharedPath, string renamedFileName, string expectedExtractFolder,
+            SrmDocument docExpected)
+        {
+            string renamedPath = Path.Combine(Path.GetDirectoryName(sharedPath) ?? string.Empty, renamedFileName);
+            File.Copy(sharedPath, renamedPath);
+            RunUI(() => Assert.IsTrue(SkylineWindow.OpenDocumentFilePath(renamedPath)));
+            var doc = WaitForDocumentLoaded();
+            AssertEx.IsDocumentState(doc, null, docExpected.MoleculeGroupCount, docExpected.MoleculeCount,
+                docExpected.MoleculeTransitionGroupCount, docExpected.MoleculeTransitionCount);
+            RunUI(() =>
+            {
+                // The document was extracted to a folder beside the renamed file, not opened in place
+                Assert.AreEqual(Path.Combine(Path.GetDirectoryName(renamedPath) ?? string.Empty, expectedExtractFolder),
+                    Path.GetDirectoryName(SkylineWindow.DocumentFilePath));
+                SkylineWindow.NewDocument();
+            });
         }
 
         private void ShareWithRawFilesTest()
@@ -339,7 +368,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[1].GetTestPath(docName);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
             WaitForDocumentLoaded();
             // We don't have the actual raw data handy, but a couple of suitably named files will stand in just fine for our purposes
             var S1_RAW = "S_1.RAW";
@@ -351,13 +380,11 @@ namespace pwiz.SkylineTestFunctional
             void VerifyContents(string s)
             {
                 using var zipFile = ZipFile.Read(s);
-                {
-                    // Confirm files have been correctly found
-                    Assert.IsTrue(zipFile.EntryFileNames.Contains(S1_RAW),
-                        $@"expected to find (fake!) raw data file {S1_RAW} in zip file");
-                    Assert.IsTrue(zipFile.EntryFileNames.Contains(S5_RAW),
-                        $@"expected to find (fake!) raw data file {S5_RAW} in zip file");
-                }
+                // Confirm files have been correctly found
+                Assert.IsTrue(zipFile.EntryFileNames.Contains(S1_RAW),
+                    $@"expected to find (fake!) raw data file {S1_RAW} in zip file");
+                Assert.IsTrue(zipFile.EntryFileNames.Contains(S5_RAW),
+                    $@"expected to find (fake!) raw data file {S5_RAW} in zip file");
             }
 
             var shareCompletePath = DoShareWithRawFiles(TestFilesDirs[1], null, S1_RAW);
@@ -389,19 +416,17 @@ namespace pwiz.SkylineTestFunctional
             var dataNameWiff = dataBasename + DataSourceUtil.EXT_WIFF;
             var dataNameWiffScan = dataBasename + DataSourceUtil.EXT_WIFF_SCAN;
             var dataPathWiff = TestFilesDirs[4].GetTestPath(dataNameWiff);
-            RunUI(() => SkylineWindow.LoadFile(documentPathWiff));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPathWiff));
             ImportResultsFile(dataPathWiff);
             RunUI(() => SkylineWindow.SaveDocument(TestFilesDirs[4].GetTestPath("ShareWithWiffTest.sky")));
 
             var shareCompletePathWiff = DoShareWithRawFiles(TestFilesDirs[4]);
             using var zipFile = ZipFile.Read(shareCompletePathWiff);
-            {
-                // Confirm files have been correctly found
-                Assert.IsTrue(zipFile.EntryFileNames.Contains(dataNameWiff),
-                    $@"expected to find data file {dataNameWiff} in zip file");
-                Assert.IsTrue(zipFile.EntryFileNames.Contains(dataNameWiffScan),
-                    $@"expected to find data file {dataNameWiffScan} in zip file");
-            }
+            // Confirm files have been correctly found
+            Assert.IsTrue(zipFile.EntryFileNames.Contains(dataNameWiff),
+                $@"expected to find data file {dataNameWiff} in zip file");
+            Assert.IsTrue(zipFile.EntryFileNames.Contains(dataNameWiffScan),
+                $@"expected to find data file {dataNameWiffScan} in zip file");
         }
 
         private void SafeFileCopy(string sourceFileName, string destFileName)
@@ -416,82 +441,82 @@ namespace pwiz.SkylineTestFunctional
             var totalFilesCount = doc.MeasuredResults.Chromatograms.Count;
 
             string shareCompletePath = testFilesDir.GetTestPath($"{Path.GetFileName(directoryElsewhere)}{testFolder}.sky.zip");
-            var shareDlg = ShowDialog<ShareTypeDlg>(() => SkylineWindow.ShareDocument(shareCompletePath));
-            RunUI(() => Assert.IsNull(shareDlg.SelectedSkylineVersion));    // Expect using the currently saved format
-            // Check box must be checked in order for files to be zipped
-            int missingFilesCount = directoryElsewhere != null ? 1 : 0;
-            if (testFolder)
-                missingFilesCount++;
-            RunUI(() =>
+            RunLongDlg<ShareTypeDlg>(() => SkylineWindow.ShareDocument(shareCompletePath), shareDlg =>
             {
-                shareDlg.IncludeReplicateFiles = true;
-                VerifyFileStatus(shareDlg, totalFilesCount, missingFilesCount);
-            });
-            var replicatePickDlg = ShowDialog<ShareResultsFilesDlg>(() => shareDlg.ShowSelectReplicatesDialog());
-            if (missingFilesCount == totalFilesCount)
-            {
-                // No checkboxes to test
-                RunUI(() => VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount));
-            }
-            else
-            {
-                // Turn a checkbox off and on and verify UI updates appropriately
+                RunUI(() => Assert.IsNull(shareDlg.SelectedSkylineVersion)); // Expect using the currently saved format
+                // Check box must be checked in order for files to be zipped
+                int missingFilesCount = directoryElsewhere != null ? 1 : 0;
+                if (testFolder)
+                    missingFilesCount++;
                 RunUI(() =>
                 {
-                    VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
-                    replicatePickDlg.SetFileChecked(0, false);
-                    VerifyCheckedState(replicatePickDlg, totalFilesCount, 1, missingFilesCount);
-                    replicatePickDlg.SetFileChecked(0, true);
-                    VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
-                    replicatePickDlg.IsSelectAll = false;
-                    VerifyCheckedState(replicatePickDlg, totalFilesCount, totalFilesCount-missingFilesCount, missingFilesCount);
-                    replicatePickDlg.IsSelectAll = true;
-                    VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
+                    shareDlg.IncludeReplicateFiles = true;
+                    VerifyFileStatus(shareDlg, totalFilesCount, missingFilesCount);
                 });
-            }
-            if (directoryElsewhere != null)
-            {
-                if (testFolder)
+                var replicatePickDlg = ShowDialog<ShareResultsFilesDlg>(() => shareDlg.ShowSelectReplicatesDialog());
+                if (missingFilesCount == totalFilesCount)
                 {
-                    // Test folder selector
-                    RunUI(() =>
-                        replicatePickDlg.SearchDirectoryForMissingFiles(directoryElsewhere)); // Exercise folder select
+                    // No checkboxes to test
+                    RunUI(() => VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount));
                 }
                 else
                 {
-                    // Test file selector
-                    var fileFinderDlg = ShowDialog<OpenDataSourceDialog>(() => replicatePickDlg.LocateMissingFiles());
+                    // Turn a checkbox off and on and verify UI updates appropriately
                     RunUI(() =>
                     {
-                        fileFinderDlg.SelectFile(directoryElsewhere); // Select sub folder
-                        fileFinderDlg.Open(); // Open folder
-                        string selectName = Path.GetFileName(filename);
-                        fileFinderDlg.SelectFile(selectName); // Select file
-                        Assert.AreEqual(selectName, fileFinderDlg.SelectedFiles.FirstOrDefault());
+                        VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
+                        replicatePickDlg.SetFileChecked(0, false);
+                        VerifyCheckedState(replicatePickDlg, totalFilesCount, 1, missingFilesCount);
+                        replicatePickDlg.SetFileChecked(0, true);
+                        VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
+                        replicatePickDlg.IsSelectAll = false;
+                        VerifyCheckedState(replicatePickDlg, totalFilesCount, totalFilesCount-missingFilesCount, missingFilesCount);
+                        replicatePickDlg.IsSelectAll = true;
+                        VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, missingFilesCount);
                     });
-                    OkDialog(fileFinderDlg, fileFinderDlg.Open); // Accept selected files and close dialog
                 }
-            }
-
-            // Close and confirm results
-            RunUI(() => VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, 0));
-            OkDialog(replicatePickDlg, replicatePickDlg.OkDialog);
-            RunUI(() => VerifyFileStatus(shareDlg, totalFilesCount, 0));
-            // If the format is older and any directory is being added, Skyline should show an error.
-            if (SkylineWindow.SavedDocumentFormat.CompareTo(DocumentFormat.SHARE_DATA_FOLDERS) < 0 &&
-                shareDlg.GetIncludedAuxiliaryFiles().Any(Directory.Exists))
-            {
-                RunDlg<MessageDlg>(shareDlg.OkDialog, dlg =>
+                if (directoryElsewhere != null)
                 {
-                    Assert.AreEqual(Resources.ShareTypeDlg_OkDialog_Including_data_folders_is_not_supported_by_the_currently_selected_version_, dlg.Message);
-                    dlg.OkDialog();
-                });
-                RunUI(() => shareDlg.SelectedSkylineVersion = SkylineVersion.CURRENT);
-            }
-            OkDialog(shareDlg, shareDlg.OkDialog);
+                    if (testFolder)
+                    {
+                        // Test folder selector
+                        RunUI(() =>
+                            replicatePickDlg.SearchDirectoryForMissingFiles(directoryElsewhere)); // Exercise folder select
+                    }
+                    else
+                    {
+                        // Test file selector
+                        var fileFinderDlg = ShowDialog<OpenDataSourceDialog>(() => replicatePickDlg.LocateMissingFiles());
+                        RunUI(() =>
+                        {
+                            fileFinderDlg.SelectFile(directoryElsewhere); // Select sub folder
+                            fileFinderDlg.Open(); // Open folder
+                            string selectName = Path.GetFileName(filename);
+                            fileFinderDlg.SelectFile(selectName); // Select file
+                            Assert.AreEqual(selectName, fileFinderDlg.SelectedFiles.FirstOrDefault());
+                        });
+                        OkDialog(fileFinderDlg, fileFinderDlg.Open); // Accept selected files and close dialog
+                    }
+                }
 
-            WaitForCondition(() => File.Exists(shareCompletePath));
+                // Close and confirm results
+                RunUI(() => VerifyCheckedState(replicatePickDlg, totalFilesCount, 0, 0));
+                OkDialog(replicatePickDlg, replicatePickDlg.OkDialog);
+                RunUI(() => VerifyFileStatus(shareDlg, totalFilesCount, 0));
+                // If the format is older and any directory is being added, Skyline should show an error.
+                if (SkylineWindow.SavedDocumentFormat.CompareTo(DocumentFormat.SHARE_DATA_FOLDERS) < 0 &&
+                    shareDlg.GetIncludedAuxiliaryFiles().Any(Directory.Exists))
+                {
+                    RunDlg<MessageDlg>(shareDlg.OkDialog, dlg =>
+                    {
+                        Assert.AreEqual(Resources.ShareTypeDlg_OkDialog_Including_data_folders_is_not_supported_by_the_currently_selected_version_, dlg.Message);
+                        dlg.OkDialog();
+                    });
+                    RunUI(() => shareDlg.SelectedSkylineVersion = SkylineVersion.CURRENT);
+                }
+            }, shareDlg => shareDlg.OkDialog());
 
+            AssertEx.FileExists(shareCompletePath);
             return shareCompletePath;
         }
 
@@ -534,7 +559,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Open the .sky file
             string documentPath = TestFilesDirs[0].GetTestPath(DOCUMENT_NAME);
-            RunUI(() => SkylineWindow.LoadFile(documentPath));
+            RunUI(() => SkylineWindow.OpenDocumentFilePath(documentPath));
 
             string shareCompletePath = TestFilesDirs[0].GetTestPath("ShareComplete.zip");
             Share(shareCompletePath, true, origFileSet, newFileSet, DOCUMENT_NAME, false);

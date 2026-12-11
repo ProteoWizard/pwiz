@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -20,8 +20,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
 // Feature calculators as specified in the mQuest/mProphet paper
@@ -111,7 +112,8 @@ namespace pwiz.Skyline.Model.Results.Scoring
                     if (prediction == null && isFullScan && fullScan.RetentionTimeFilterType == RetentionTimeFilterType.ms2_ids)
                     {
                         var filePath = summaryPeakData.FileInfo != null ? summaryPeakData.FileInfo.FilePath : null;
-                        var times = settings.GetBestRetentionTimes(summaryPeakData.NodePep, filePath);
+                        //TODO: ChromatogramSet?
+                        var times = settings.GetBestRetentionTimes(summaryPeakData.NodePep, null, filePath);
                         if (times.Length > 0)
                         {
                             var statTimes = new Statistics(times);
@@ -161,7 +163,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestRetentionTimePredictionCalc_MQuestRetentionTimePredictionCalc_Retention_time_difference; }
+            get { return ScoringResources.MQuestRetentionTimePredictionCalc_MQuestRetentionTimePredictionCalc_Retention_time_difference; }
         }
 
         public override double RtScoreFunction(double rtValue)
@@ -176,7 +178,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestRetentionTimeSquaredPredictionCalc_MQuestRetentionTimeSquaredPredictionCalc_Retention_time_difference_squared; }
+            get { return ScoringResources.MQuestRetentionTimeSquaredPredictionCalc_MQuestRetentionTimeSquaredPredictionCalc_Retention_time_difference_squared; }
         }
 
         public override double RtScoreFunction(double rtValue)
@@ -360,7 +362,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestIntensityCalc_MQuestIntensityCalc_Intensity; }
+            get { return ScoringResources.MQuestIntensityCalc_MQuestIntensityCalc_Intensity; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(IPeptidePeakData<TData> peptidePeakData)
@@ -375,7 +377,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestStandardIntensityCalc_Name_Standard_Intensity; }
+            get { return ScoringResources.MQuestStandardIntensityCalc_Name_Standard_Intensity; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -396,7 +398,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestDefaultIntensityCalc_Name_Default_Intensity; }
+            get { return ScoringResources.MQuestDefaultIntensityCalc_Name_Default_Intensity; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -474,7 +476,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestIntensityCorrelationCalc_Name_Library_intensity_dot_product; }
+            get { return ScoringResources.MQuestIntensityCorrelationCalc_Name_Library_intensity_dot_product; }
         }
 
         protected override IList<ITransitionPeakData<TData>> GetIonTypes<TData>(IList<ITransitionGroupPeakData<TData>> tranGroupPeakDatas)
@@ -496,7 +498,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestIntensityStandardCorrelationCalc_Name_Standard_library_dot_product; }
+            get { return ScoringResources.MQuestIntensityStandardCorrelationCalc_Name_Standard_library_dot_product; }
         }
 
         protected override IList<ITransitionPeakData<TData>> GetIonTypes<TData>(IList<ITransitionGroupPeakData<TData>> tranGroupPeakDatas)
@@ -522,7 +524,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestDefaultIntensityCorrelationCalc_Name_Default_dotp_or_idotp; }
+            get { return ScoringResources.MQuestDefaultIntensityCorrelationCalc_Name_Default_dotp_or_idotp; }
         }
 
         protected override float Calculate(PeakScoringContext context,
@@ -614,7 +616,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestReferenceCorrelationCalc_MQuestReferenceCorrelationCalc_mQuest_reference_correlation; }
+            get { return ScoringResources.MQuestReferenceCorrelationCalc_MQuestReferenceCorrelationCalc_mQuest_reference_correlation; }
         }
 
         protected override bool IsIonType(TransitionDocNode nodeTran)
@@ -828,7 +830,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestWeightedShapeCalc_MQuestWeightedShapeCalc_mQuest_weighted_shape; }
+            get { return ScoringResources.MQuestWeightedShapeCalc_MQuestWeightedShapeCalc_mQuest_weighted_shape; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -844,7 +846,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestStandardWeightedShapeCalc_Name_Standard_shape__weighted_; }
+            get { return ScoringResources.MQuestStandardWeightedShapeCalc_Name_Standard_shape__weighted_; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -865,7 +867,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestDefaultWeightedShapeCalc_Name_Default_shape__weighted_; }
+            get { return ScoringResources.MQuestDefaultWeightedShapeCalc_Name_Default_shape__weighted_; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -886,7 +888,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestShapeCalc_MQuestShapeCalc_Shape; }
+            get { return ScoringResources.MQuestShapeCalc_MQuestShapeCalc_Shape; }
         }
 
         protected override double GetWeight(MQuestCrossCorrelation xcorr)
@@ -971,7 +973,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestWeightedCoElutionCalc_MQuestWeightedCoElutionCalc_mQuest_weighted_coelution; }
+            get { return ScoringResources.MQuestWeightedCoElutionCalc_MQuestWeightedCoElutionCalc_mQuest_weighted_coelution; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -987,7 +989,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestStandardWeightedCoElutionCalc_Name_Standard_co_elution__weighted_; }
+            get { return ScoringResources.MQuestStandardWeightedCoElutionCalc_Name_Standard_co_elution__weighted_; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -1008,7 +1010,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestDefaultWeightedCoElutionCalc_Name_Default_co_elution__weighted_; }
+            get { return ScoringResources.MQuestDefaultWeightedCoElutionCalc_Name_Default_co_elution__weighted_; }
         }
 
         protected override IList<ITransitionGroupPeakData<TData>> GetTransitionGroups<TData>(
@@ -1029,7 +1031,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestCoElutionCalc_MQuestCoElutionCalc_Coelution; }
+            get { return ScoringResources.MQuestCoElutionCalc_MQuestCoElutionCalc_Coelution; }
         }
 
         protected override double GetWeight(MQuestCrossCorrelation xcorr)
@@ -1072,6 +1074,19 @@ namespace pwiz.Skyline.Model.Results.Scoring
         public void Initialize(IList<ITransitionPeakData<IDetailedPeakData>> tranPeakDatas,
                                IList<ITransitionPeakData<IDetailedPeakData>> crossPeakDatas)
         {
+            // Each transition is correlated with several others, so read its peak intensities once
+            var statisticsByTransition = new Dictionary<ITransitionPeakData<IDetailedPeakData>, Statistics>(
+                ReferenceEqualityComparer.Instance);
+            Statistics GetStatistics(ITransitionPeakData<IDetailedPeakData> tranPeakData)
+            {
+                if (!statisticsByTransition.TryGetValue(tranPeakData, out var statistics))
+                {
+                    statistics = MQuestCrossCorrelation.GetStatistics(tranPeakData);
+                    statisticsByTransition.Add(tranPeakData, statistics);
+                }
+                return statistics;
+            }
+
             foreach (var tranPeakDataPair in GetCrossCorrelationPairsAll(tranPeakDatas, crossPeakDatas))
             {
                 var tranMax = tranPeakDataPair.First;
@@ -1079,7 +1094,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
                 if (tranMax.PeakData.Area < tranOther.PeakData.Area)
                     Helpers.Swap(ref tranMax, ref tranOther);
 
-                _xcorrMatrix.Add(new MQuestCrossCorrelation(tranMax, tranOther, true));
+                _xcorrMatrix.Add(new MQuestCrossCorrelation(tranMax, tranOther, true, GetStatistics));
             }
         }
 
@@ -1208,7 +1223,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestWeightedReferenceShapeCalc_MQuestWeightedReferenceShapeCalc_mProphet_weighted_reference_shape; }
+            get { return ScoringResources.MQuestWeightedReferenceShapeCalc_MQuestWeightedReferenceShapeCalc_mProphet_weighted_reference_shape; }
         }
 
         protected override float Calculate(PeakScoringContext context, Statistics statValues, Statistics statWeigths)
@@ -1236,7 +1251,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestReferenceShapeCalc_MQuestReferenceShapeCalc_Reference_shape; }
+            get { return ScoringResources.MQuestReferenceShapeCalc_MQuestReferenceShapeCalc_Reference_shape; }
         }
 
         protected override double GetWeight(MQuestCrossCorrelation xcorr)
@@ -1256,7 +1271,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestWeightedReferenceCoElutionCalc_MQuestWeightedReferenceCoElutionCalc_mQuest_weighted_reference_coelution; }
+            get { return ScoringResources.MQuestWeightedReferenceCoElutionCalc_MQuestWeightedReferenceCoElutionCalc_mQuest_weighted_reference_coelution; }
         }
 
         protected override float Calculate(PeakScoringContext context, Statistics statValues, Statistics statWeigths)
@@ -1295,7 +1310,7 @@ namespace pwiz.Skyline.Model.Results.Scoring
 
         public override string Name
         {
-            get { return Resources.MQuestReferenceCoElutionCalc_MQuestReferenceCoElutionCalc_Reference_coelution; }
+            get { return ScoringResources.MQuestReferenceCoElutionCalc_MQuestReferenceCoElutionCalc_Reference_coelution; }
         }
 
         protected override double GetWeight(MQuestCrossCorrelation xcorr)
@@ -1361,26 +1376,49 @@ namespace pwiz.Skyline.Model.Results.Scoring
     /// </summary>
     public class MQuestCrossCorrelation
     {
+        /// <summary>
+        /// The cross-correlation at each shift from -_maxShiftMagnitude to _maxShiftMagnitude, in that order
+        /// </summary>
+        private readonly double[] _correlations;
+        private readonly int _maxShiftMagnitude;
+        private double? _maxCorr;
+        private IDictionary<int, double> _xcorrDict;
+        private int? _maxShift;
+
         public MQuestCrossCorrelation(ITransitionPeakData<IDetailedPeakData> tranPeakData1,
                                       ITransitionPeakData<IDetailedPeakData> tranPeakData2,
                                       bool normalize)
+            : this(tranPeakData1, tranPeakData2, normalize, null)
         {
-                TranPeakData1 = tranPeakData1;
-                TranPeakData2 = tranPeakData2;
+        }
+
+        /// <summary>
+        /// Takes a function returning the peak intensities of a transition as <see cref="Statistics"/>,
+        /// so that a caller correlating each transition with several others can compute them once.
+        /// </summary>
+        public MQuestCrossCorrelation(ITransitionPeakData<IDetailedPeakData> tranPeakData1,
+                                      ITransitionPeakData<IDetailedPeakData> tranPeakData2,
+                                      bool normalize,
+                                      Func<ITransitionPeakData<IDetailedPeakData>, Statistics> getStatistics)
+        {
+            TranPeakData1 = tranPeakData1;
+            TranPeakData2 = tranPeakData2;
 
             if (ReferenceEquals(tranPeakData1, tranPeakData2))
                 throw new ArgumentException(@"Cross-correlation attempted on a single transition with itself");
             int len1 = tranPeakData1.PeakData.Length, len2 = tranPeakData2.PeakData.Length;
             if (len1 == 0 || len2 == 0)
-                XcorrDict = new Dictionary<int, double> { {0, 0.0} };
+            {
+                _correlations = new[] { 0.0 };
+                _maxShiftMagnitude = 0;
+            }
             else if (len1 != len2)
                 throw new ArgumentException(string.Format(@"Cross-correlation attempted on peaks of different lengths {0} and {1}", len1, len2));
             else
             {
-                var stat1 = GetStatistics(tranPeakData1.PeakData.Intensities, tranPeakData1.PeakData.StartIndex, len1);
-                var stat2 = GetStatistics(tranPeakData2.PeakData.Intensities, tranPeakData2.PeakData.StartIndex, len2);
-
-                XcorrDict = stat1.CrossCorrelation(stat2, normalize);
+                getStatistics ??= GetStatistics;
+                _correlations = getStatistics(tranPeakData1).CrossCorrelationByDelay(getStatistics(tranPeakData2), normalize);
+                _maxShiftMagnitude = len1;
             }
         }
 
@@ -1392,12 +1430,33 @@ namespace pwiz.Skyline.Model.Results.Scoring
         /// and the points of the second transition shifted by some amount.  The keys in the dictionary
         /// are the shift, and the values are the dot-products.
         /// </summary>
-        public IDictionary<int, double> XcorrDict { get; private set; }
+        public IDictionary<int, double> XcorrDict
+        {
+            get
+            {
+                if (_xcorrDict == null)
+                {
+                    var xcorrDict = new Dictionary<int, double>(_correlations.Length);
+                    for (int i = 0; i < _correlations.Length; i++)
+                        xcorrDict.Add(i - _maxShiftMagnitude, _correlations[i]);
+                    _xcorrDict = xcorrDict;
+                }
+                return _xcorrDict;
+            }
+        }
 
         /// <summary>
         /// The maximum cross-correlation score between the points of the two transitions
         /// </summary>
-        public double MaxCorr { get { return XcorrDict.Max(p => p.Value); } }
+        public double MaxCorr
+        {
+            get
+            {
+                // Max with a selector, for its handling of NaN, -0 and 0
+                _maxCorr ??= _correlations.Max(corr => corr);
+                return _maxCorr.Value;
+            }
+        }
 
         public double AreaSum
         {
@@ -1408,27 +1467,46 @@ namespace pwiz.Skyline.Model.Results.Scoring
         {
             get
             {
-                int maxShift = 0;
-                double maxCorr = 0;
-                foreach (var p in XcorrDict)
+                if (!_maxShift.HasValue)
                 {
-                    int shift = p.Key;
-                    double corr = p.Value;
-                    if (corr > maxCorr || (corr == maxCorr && Math.Abs(shift) < Math.Abs(maxShift)))
+                    int maxShift = 0;
+                    double maxCorr = 0;
+                    for (int i = 0; i < _correlations.Length; i++)
                     {
-                        maxShift = shift;
-                        maxCorr = corr;
+                        int shift = i - _maxShiftMagnitude;
+                        double corr = _correlations[i];
+                        if (corr > maxCorr || (corr == maxCorr && Math.Abs(shift) < Math.Abs(maxShift)))
+                        {
+                            maxShift = shift;
+                            maxCorr = corr;
+                        }
                     }
+                    _maxShift = maxShift;
                 }
-                return maxShift;
+                return _maxShift.Value;
             }
         }
 
-        private static Statistics GetStatistics(IList<float> intensities, int startIndex, int count)
+        /// <summary>
+        /// Returns the intensities across the peak of a transition as <see cref="Statistics"/>
+        /// </summary>
+        public static Statistics GetStatistics(ITransitionPeakData<IDetailedPeakData> tranPeakData)
         {
+            var peakData = tranPeakData.PeakData;
+            int count = peakData.Length;
             var result = new double[count];
-            for (int i = 0; i < count; i++)
-                result[i] = intensities[startIndex + i];
+            if (peakData.Intensities is ArrayImmutableList<float> intensityList)
+            {
+                var intensities = intensityList.AsSpan().Slice(peakData.StartIndex, count);
+                for (int i = 0; i < count; i++)
+                    result[i] = intensities[i];
+            }
+            else
+            {
+                var intensities = peakData.Intensities;
+                for (int i = 0; i < count; i++)
+                    result[i] = intensities[peakData.StartIndex + i];
+            }
             return new Statistics(result);
         }
     }

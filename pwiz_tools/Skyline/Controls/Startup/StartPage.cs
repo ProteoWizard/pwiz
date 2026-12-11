@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Yuval Boss <yuval .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -74,11 +74,19 @@ namespace pwiz.Skyline.Controls.Startup
             InitializeComponent();
 
             checkBoxShowStartup.Checked = Settings.Default.ShowStartupForm;
+            // directoryicon is a 16x20 bitmap with no per-DPI sizes; above 100% the box grows
+            // around it, so show the vector Folder at the box's scale instead
+            if (DpiUtil.IsScaled(this))
+            {
+                openFileIcon.Image = DpiUtil.GetIcon(this, nameof(Resources.Folder), Resources.Folder);
+                openFileIcon.SizeMode = PictureBoxSizeMode.CenterImage;
+            }
             // Get placement values before changing anything.
 
-            // Restore window placement.
+            // Restore window placement. The persisted size is in 96-DPI logical units
+            // (see DpiUtil), so scale it to the current display DPI.
             if (!size.IsEmpty)
-                Size = size;
+                Size = DpiUtil.ScaleSize(this, size);
             if (!location.IsEmpty)
             {
                 StartPosition = FormStartPosition.Manual;
@@ -136,6 +144,8 @@ namespace pwiz.Skyline.Controls.Startup
         {
             base.OnShown(e);
 
+            // Again once load-time layout is done, which can resize the form and the strip
+            PositionButtonsModeUI();
             EnsureUIModeSet();
         }
 
@@ -152,9 +162,9 @@ namespace pwiz.Skyline.Controls.Startup
                 {
                     FileName = Path.GetFileName(filePath),
                     FilePath = filePath,
-                    Width = recentFilesPanel.Width - 20,
+                    Width = recentFilesPanel.Width - DpiUtil.Scale(this, 20),
                     Top = distanceFromTop,
-                    EventAction = () => DoAction(skylineWindow=>skylineWindow.LoadFile(filePath, this))
+                    EventAction = () => DoAction(skylineWindow=>skylineWindow.OpenFile(filePath, this))
                 };
                 modeUIHandler.SetUIMode(recentFileControl, Helpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.invariant);
                 toolTip.SetToolTip(recentFileControl, filePath);
@@ -163,7 +173,7 @@ namespace pwiz.Skyline.Controls.Startup
                     toolTip.SetToolTip(control, filePath);
                 }
                 recentFilesPanel.Controls.Add(recentFileControl);
-                distanceFromTop += recentFileControl.Height + 3; // 3 is padding between each RecentFileControl.
+                distanceFromTop += recentFileControl.Height + DpiUtil.Scale(this, 3); // 3 is padding between each RecentFileControl.
             }
         }
 
@@ -185,48 +195,48 @@ namespace pwiz.Skyline.Controls.Startup
                 },
                 new ActionBoxControl
                 {
-                    Caption = Resources.SkylineStartup_SkylineStartup_Import_DDA_Peptide_Search,
+                    Caption = StartupResources.SkylineStartup_SkylineStartup_Import_DDA_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
                     Icon = Resources.WizardPeptideSearchDDA,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_dda),
                     Description =
-                        Resources.SkylineStartup_SkylineStartup_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DDA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
+                        StartupResources.SkylineStartup_SkylineStartup_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DDA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
                 },
                 new ActionBoxControl
                 {
-                    Caption = Resources.StartPage_PopulateWizardPanel_Import_DIA_Peptide_Search,
+                    Caption = StartupResources.StartPage_PopulateWizardPanel_Import_DIA_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
                     Icon = Resources.WizardPeptideSearchDIA,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_dia),
                     Description =
-                        Resources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DIA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
+                        StartupResources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_DIA_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
                 },
                 new ActionBoxControl
                 {
-                    Caption = Resources.StartPage_PopulateWizardPanel_Import_PRM_Peptide_Search,
+                    Caption = StartupResources.StartPage_PopulateWizardPanel_Import_PRM_Peptide_Search,
                     IsProteomicOnly = true, // Don't show in small molecule mode
                     Icon = Resources.WizardPeptideSearchPRM,
                     EventAction = () => Import(ActionImport.DataType.peptide_search_prm),
                     Description =
-                        Resources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_PRM_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
+                        StartupResources.StartPage_PopulateWizardPanel_Use_the_Skyline_Import_Peptide_Search_wizard_to_build_a_spectral_library_from_peptide_search_results_on_PRM_data__and_then_import_the_raw_data_to_quantify_peptides_using_Skyline_MS1_Filtering_
                 },
                 new ActionBoxControl
                 {
-                    Caption = Resources.SkylineStartup_SkylineStartup_Import_FASTA,
+                    Caption = StartupResources.SkylineStartup_SkylineStartup_Import_FASTA,
                     IsProteomicOnly = true, // Don't show in small molecule mode
                     Icon = Resources.WizardFasta,
                     EventAction = () => Import(ActionImport.DataType.fasta),
                     Description =
-                        Resources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_FASTA_format_
+                        StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_FASTA_format_
                 },
                 new ActionBoxControl
                 {
-                    Caption = Resources.SkylineStartup_SkylineStartup_Import_Protein_List,
+                    Caption = StartupResources.SkylineStartup_SkylineStartup_Import_Protein_List,
                     IsProteomicOnly = true, // Don't show in small molecule mode
                     Icon = Resources.WizardImportProteins,
                     EventAction = () => Import(ActionImport.DataType.proteins),
                     Description =
-                        Resources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_a_tabular_list_you_can_paste_into_a_grid_
+                        StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_target_proteins_specified_in_a_tabular_list_you_can_paste_into_a_grid_
                 },
                 new ActionBoxControl
                 {
@@ -235,7 +245,7 @@ namespace pwiz.Skyline.Controls.Startup
                     Icon = Resources.WizardImportPeptide,
                     EventAction = () => Import(ActionImport.DataType.peptides),
                     Description =
-                        Resources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_targets_specified_as_a_list_of_peptide_sequences_in_a_tabular_list_you_can_paste_into_a_grid_
+                        StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_with_targets_specified_as_a_list_of_peptide_sequences_in_a_tabular_list_you_can_paste_into_a_grid_
                 },
                 new ActionBoxControl
                 {
@@ -243,7 +253,7 @@ namespace pwiz.Skyline.Controls.Startup
                     Icon = Resources.WizardImportTransition,
                     EventAction = () => Import(ActionImport.DataType.transition_list),
                     Description =
-                        Resources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_from_a_complete_transition_list_with_peptide_sequences__precursor_m_z_values__and_product_m_z_values__which_you_can_paste_into_a_grid_
+                        StartupResources.SkylineStartup_SkylineStartup_Start_a_new_Skyline_document_from_a_complete_transition_list_with_peptide_sequences__precursor_m_z_values__and_product_m_z_values__which_you_can_paste_into_a_grid_
                 }
             };
             flowLayoutPanelWizard.Controls.Clear();
@@ -267,316 +277,72 @@ namespace pwiz.Skyline.Controls.Startup
             var labelFont = new Font(@"Arial", 12F, FontStyle.Regular, GraphicsUnit.Point, 0);
             var labelAnchor = AnchorStyles.Left | AnchorStyles.Right;
             var labelWidth = flowLayoutPanelTutorials.ClientRectangle.Width - SystemInformation.VerticalScrollBarWidth;
-            var tutorialProteomicBoxPanels = new Control[]
-            {
-                new Label // Section heading
-                {
-                    Text = TutorialTextResources.Section_Introductory,
-                    Font = labelFont,
-                    Anchor = labelAnchor,
-                    Width = labelWidth
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.MethodEdit_Caption,
-                    Icon = TutorialImageResources.MethodEdit_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.MethodEdit_zip,
-                        TutorialLinkResources.MethodEdit_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.MethodEdit_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.MethodRefine_Caption,
-                    Icon = TutorialImageResources.MethodRefine_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.MethodRefine_zip,
-                        TutorialLinkResources.MethodRefine_pdf,
-                        TutorialLinkResources.MethodRefine_sky
-                    ),
-                    Description = TutorialTextResources.MethodRefine_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.GroupedStudy_Caption,
-                    Icon = TutorialImageResources.GroupedStudies_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.GroupedStudy_zip,
-                        TutorialLinkResources.GroupedStudy_pdf,
-                        TutorialLinkResources.GroupedStudy_sky
-                    ),
-                    Description = TutorialTextResources.GroupedStudy_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.ExistingQuant_Caption,
-                    Icon = TutorialImageResources.ExistingQuant_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.ExistingQuant_zip,
-                        TutorialLinkResources.ExistingQuant_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.ExistingQuant_Description,
-                },
-                new Label // Section heading
-                {
-                    Text = TutorialTextResources.Section_Full_Scan_Acquisition_Data,
-                    Font = labelFont,
-                    Anchor = labelAnchor,
-                    Width = labelWidth
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.MS1Filtering_Caption,
-                    Icon = TutorialImageResources.MS1Filtering_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.MS1Filtering_zip,
-                        TutorialLinkResources.MS1Filtering_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.MS1Filtering_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.DDASearch_Caption,
-                    Icon = TutorialImageResources.DDASearch_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.DDASearch_zip,
-                        TutorialLinkResources.DDSearch_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.MS1Filtering_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.TargetedMSMS_Caption,
-                    Icon = TutorialImageResources.TargetedMSMS_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.TargetedMSMS_zip,
-                        TutorialLinkResources.TargetedMSMS_pdf,
-                        TutorialLinkResources.TargetedMSMS_sky
-                    ),
-                    Description = TutorialTextResources.TargetedMSMS_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.DIA_Caption,
-                    Icon = TutorialImageResources.DIA_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.DIA_zip,
-                        TutorialLinkResources.DIA_pdf,
-                        TutorialLinkResources.DIA_sky
-                    ),
-                    Description = TutorialTextResources.DIA_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.DIA_SWATH_Caption,
-                    Icon = TutorialImageResources.DIA_SWATH_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.DIA_TTOF_zip,
-                        TutorialLinkResources.DIA_TTOF_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.DIA_SWATH_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.DIA_PASEF_Caption,
-                    Icon = TutorialImageResources.DIA_PASEF_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.DIA_PASEF_zip,
-                        TutorialLinkResources.DIA_PASEF_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.DIA_PASEF_Description
-                }
-            };
-            var tutorialSmallMoleculeBoxPanels = new Control[]
-            {
-                new Label // Section heading
-                {
-                    Text = TutorialTextResources.Section_Small_Molecules,
-                    Font = labelFont,
-                    Anchor = labelAnchor,
-                    Width = labelWidth
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.SmallMolecule_Caption,
-                    Icon = TutorialImageResources.SmallMolecule_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.SmallMolecule_zip,
-                        TutorialLinkResources.SmallMolecule_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.SmallMolecule_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.SmallMoleculeMethodDevCEOpt_Caption,
-                    Icon = TutorialImageResources.SmallMoleculeMethodDevCEOpt_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.SmallMoleculeMethodDevCEOpt_zip,
-                        TutorialLinkResources.SmallMoleculeMethodDevCEOpt_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.SmallMoleculeMethodDevCEOpt_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.SmallMoleculeQuantification_Caption,
-                    Icon = TutorialImageResources.SmallMoleculeQuantification_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.SmallMoleculeQuantification_zip,
-                        TutorialLinkResources.SmallMoleculeQuantification_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.SmallMoleculeQuantification_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.HiResMetabolomics_Caption,
-                    Icon = TutorialImageResources.HiResMetabolomics_start,
-                    EventAction = () => Tutorial(
-                        TutorialLinkResources.HiResMetabolomics_zip,
-                        TutorialLinkResources.HiResMetabolomics_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.HiResMetabolomics_Description
-                },
-                new TutorialActionBoxControl
-                {
-                Caption = TutorialTextResources.SmallMolLibraries_Caption,
-                Icon = TutorialImageResources.SmallMolLibraries_start,
-                EventAction = () => Tutorial(
-                    TutorialLinkResources.SmallMolLibraries_zip,
-                    TutorialLinkResources.SmallMolLibraries_pdf,
-                    string.Empty
-                ),
-                Description = TutorialTextResources.SmallMolLibraries_Description
-                }
-            };
-            var tutorialAdvancedBoxPanels = new Control[]
-            {
-                new Label
-                {
-                    Text = TutorialTextResources.Section_Advanced_Topics,
-                    Font = labelFont,
-                    Anchor = labelAnchor,
-                    Width = labelWidth
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.AbsoluteQuant_Caption, 
-                    Icon = TutorialImageResources.AbsoluteQuant_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.AbsoluteQuant_zip,
-                        TutorialLinkResources.AbsoluteQuant_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.AbsoluteQuant_Description,
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.CustomReports_Caption, 
-                    Icon = TutorialImageResources.CustomReports_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.CustomReports_zip,
-                        TutorialLinkResources.CustomReports_pdf,
-                        TutorialLinkResources.CustomReports_sky
-                    ),
-                    Description = TutorialTextResources.CustomReports_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.PeakPicking_Caption, 
-                    Icon = TutorialImageResources.PeakPicking_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.PeakPicking_zip,
-                        TutorialLinkResources.PeakPicking_pdf,
-                        TutorialLinkResources.PeakPicking_sky
-                    ),
-                    Description = TutorialTextResources.PeakPicking_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.iRT_Caption, 
-                    Icon = TutorialImageResources.iRT_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.iRT_zip,
-                        TutorialLinkResources.iRT_pdf,
-                        TutorialLinkResources.iRT_sky
-                    ),
-                    Description = TutorialTextResources.iRT_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.OptimizeCE_Caption, 
-                    Icon = TutorialImageResources.OptimizeCE_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.OptimizeCE_zip,
-                        TutorialLinkResources.OptimizeCE_pdf,
-                        TutorialLinkResources.OptimizeCE_sky
-                    ),
-                    Description = TutorialTextResources.OptimizeCE_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.IMSFiltering_Caption,
-                    Icon = TutorialImageResources.IMSFiltering_start,
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.IMSFiltering_zip,
-                        TutorialLinkResources.IMSFiltering_pdf,
-                        TutorialLinkResources.IMSFiltering_sky
-                    ),
-                    Description = TutorialTextResources.IMSFiltering_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.LibraryExplorer_Caption, 
-                    Icon = TutorialImageResources.LibraryExplorer_start, 
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.LibraryExplorer_zip,
-                        TutorialLinkResources.LibraryExplorer_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.LibraryExplorer_Description
-                },
-                new TutorialActionBoxControl
-                {
-                    Caption = TutorialTextResources.AuditLog_Caption,
-                    Icon = TutorialImageResources.AuditLog_start,
-                    EventAction = ()=>Tutorial(
-                        TutorialLinkResources.AuditLog_zip,
-                        TutorialLinkResources.AuditLog_pdf,
-                        string.Empty
-                    ),
-                    Description = TutorialTextResources.AuditLog_Description
-                },
-            };
+            // Created after the form's autoscaling, so the Label default height (23 at 96 DPI)
+            // is scaled here; unscaled it clips the bottom of the DPI-scaled text
+            var labelHeight = DpiUtil.Scale(this, 23);
 
-            Control previousBox = null;
-            // For small molecule mode, lead with small molecule tutorials
-            var tutorialBoxPanels = ModeUI == SrmDocument.DOCUMENT_TYPE.small_molecules
-                ? tutorialSmallMoleculeBoxPanels.ToList()
-                : tutorialProteomicBoxPanels.ToList();
-            tutorialBoxPanels.AddRange(ModeUI != SrmDocument.DOCUMENT_TYPE.small_molecules
-                ? tutorialSmallMoleculeBoxPanels
-                : tutorialProteomicBoxPanels);
-            tutorialBoxPanels.AddRange(tutorialAdvancedBoxPanels);
+            // Build controls for each section from TutorialCatalog
+            var sectionControls = new Dictionary<string, List<Control>>();
+            foreach (var section in TutorialCatalog.SectionOrder)
+            {
+                var controls = new List<Control>
+                {
+                    new Label
+                    {
+                        Text = TutorialCatalog.GetSectionDisplayName(section),
+                        Font = labelFont,
+                        Anchor = labelAnchor,
+                        Width = labelWidth,
+                        Height = labelHeight
+                    }
+                };
+                foreach (var t in TutorialCatalog.Tutorials.Where(t => t.Section == section))
+                {
+                    var tutorial = t; // Capture for closure
+                    controls.Add(new TutorialActionBoxControl
+                    {
+                        Caption = tutorial.Caption,
+                        Icon = tutorial.Icon,
+                        EventAction = () => Tutorial(tutorial.ZipUrl, tutorial.WikiUrl, tutorial.SkyFileInZip),
+                        Description = tutorial.Description
+                    });
+                }
+                sectionControls[section] = controls;
+            }
+
+            // Assemble sections in order based on UI mode
+            var allControls = new List<Control>();
+            if (ModeUI == SrmDocument.DOCUMENT_TYPE.small_molecules)
+            {
+                // Small molecule mode: SmallMol first, then proteomic intro
+                allControls.AddRange(sectionControls[TutorialCatalog.SECTION_SMALL_MOLECULES]);
+                allControls.AddRange(sectionControls[TutorialCatalog.SECTION_INTRODUCTORY]);
+            }
+            else
+            {
+                // Proteomic mode: Intro first, then full-scan, then small mol
+                allControls.AddRange(sectionControls[TutorialCatalog.SECTION_INTRODUCTORY]);
+            }
+            allControls.AddRange(sectionControls[TutorialCatalog.SECTION_INTRO_FULL_SCAN]);
+            allControls.AddRange(sectionControls[TutorialCatalog.SECTION_FULL_SCAN]);
+            if (ModeUI != SrmDocument.DOCUMENT_TYPE.small_molecules)
+            {
+                allControls.AddRange(sectionControls[TutorialCatalog.SECTION_SMALL_MOLECULES]);
+            }
+            allControls.AddRange(sectionControls[TutorialCatalog.SECTION_REPORTS]);
+            allControls.AddRange(sectionControls[TutorialCatalog.SECTION_ADVANCED]);
+
             flowLayoutPanelTutorials.Controls.Clear();
-            foreach (var box in tutorialBoxPanels)
+            Control previousBox = null;
+            foreach (var box in allControls)
             {
                 if (box is Label && previousBox != null)
                 {
-                    flowLayoutPanelTutorials.SetFlowBreak(previousBox, true); // Start a new section
+                    flowLayoutPanelTutorials.SetFlowBreak(previousBox, true);
                 }
                 flowLayoutPanelTutorials.Controls.Add(box);
                 previousBox = box;
-                GetModeUIHelper().NoteModeUIInvariantComponent(box); // Tutorials don't need any UI mode treatment
+                GetModeUIHelper().NoteModeUIInvariantComponent(box);
             }
         }
 
@@ -606,7 +372,7 @@ namespace pwiz.Skyline.Controls.Startup
         // Click Actions
         public void OpenRecentFile(String path)
         {
-            DoAction(skylineWindow => skylineWindow.LoadFile(path, this));
+            DoAction(skylineWindow => skylineWindow.OpenFile(path, this));
         }
         private void openFile_Click(object sender, EventArgs e)
         {
@@ -626,7 +392,7 @@ namespace pwiz.Skyline.Controls.Startup
 
             DialogResult = DialogResult.OK;
 
-            DoAction(skylineWindow => skylineWindow.LoadFile(fileToOpen, this));
+            DoAction(skylineWindow => skylineWindow.OpenDocumentFilePath(fileToOpen, this));
         }
 
         private void Import(ActionImport.DataType type)
@@ -640,7 +406,7 @@ namespace pwiz.Skyline.Controls.Startup
         {
             Assume.IsNotNull(skyFileLocation);
 
-            var pathChooserDlg = new PathChooserDlg(Resources.StartPage_Tutorial__Folder_for_tutorial_files_, skyFileLocation);
+            using var pathChooserDlg = new PathChooserDlg(StartupResources.StartPage_Tutorial__Folder_for_tutorial_files_, skyFileLocation);
             if (pathChooserDlg.ShowDialog(this) != DialogResult.OK)
                 return;
 
@@ -669,7 +435,12 @@ namespace pwiz.Skyline.Controls.Startup
         private void PositionButtonsModeUI()
         {
             tooStripModeUI.GripStyle = ToolStripGripStyle.Hidden;
-            tooStripModeUI.Location = new Point(Width - (toolStripButtonModeUI.Width + 2*(Margin.Left+2*Margin.Right)), tabControlMain.Top);
+            // Positioned here alone: the designer's right anchor moved it again on every size
+            // change. ClientSize rather than Width keeps the window frame, which grows with the
+            // DPI, out of it; at 100% this is the same spot Width - (button + 18) gave.
+            tooStripModeUI.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            tooStripModeUI.Location = new Point(ClientSize.Width - (toolStripButtonModeUI.Width + DpiUtil.Scale(this, 2)),
+                tabControlMain.Top);
             tooStripModeUI.BringToFront();
         }
 
@@ -679,12 +450,12 @@ namespace pwiz.Skyline.Controls.Startup
             leftPanel.Height = Height;
             flowLayoutPanelWizard.Height = Height;
             recentFilesPanel.Height = Height - recentFilesPanel.Top - leftBottomPanel.Height*2;
-            leftBottomPanel.Location = new Point(18,recentFilesPanel.Height + recentFilesPanel.Top);
+            leftBottomPanel.Location = new Point(DpiUtil.Scale(this, 18), recentFilesPanel.Height + recentFilesPanel.Top);
             // Tab Panel Controls
             tabControlMain.Width = Width - leftPanel.Width;
             tabControlMain.Height = Height;
             flowLayoutPanelWizard.Height = Height;
-            flowLayoutPanelWizard.Width = tabControlMain.Width - 40;
+            flowLayoutPanelWizard.Width = tabControlMain.Width - DpiUtil.Scale(this, 40);
             // Resize section tutorial dividers
             foreach (Control control in flowLayoutPanelTutorials.Controls)
             {
@@ -695,7 +466,7 @@ namespace pwiz.Skyline.Controls.Startup
             PositionButtonsModeUI(); 
             // Start Page Window Settings to avoid saving minimized or maximized sizes
             if (WindowState == FormWindowState.Normal)
-                Settings.Default.StartPageSize = Size;
+                Settings.Default.StartPageSize = DpiUtil.ScaleToLogical(this, Size);
             Settings.Default.StartPageMaximized =
                 (WindowState == FormWindowState.Maximized);
         }

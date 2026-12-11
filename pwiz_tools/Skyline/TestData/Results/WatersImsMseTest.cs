@@ -23,6 +23,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
@@ -115,7 +116,7 @@ namespace pwiz.SkylineTestData.Results
                 docContainer.AssertComplete();
                 document = docContainer.Document;
             }
-            document = ConvertToSmallMolecules(document, ref docPath, new[] {mz5Path}, asSmallMolecules);
+            document = AsSmallMoleculeTestUtil.ConvertToSmallMolecules(document, ref docPath, new[] {mz5Path}, asSmallMolecules);
             using (var docContainer = new ResultsTestDocumentContainer(document, docPath))
             {
                 float tolerance = (float)document.Settings.TransitionSettings.Instrument.MzMatchTolerance;

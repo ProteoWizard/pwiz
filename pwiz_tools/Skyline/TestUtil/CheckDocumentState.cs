@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -58,7 +58,7 @@ namespace pwiz.SkylineTestUtil
 
         protected int? ExpectedRevision
         {
-            get { return _revisionIncrement.HasValue ? WaitRevision : (int?) null; }
+            get { return _revisionIncrement.HasValue ? WaitRevision : null; }
         }
 
         protected SrmDocument Wait()

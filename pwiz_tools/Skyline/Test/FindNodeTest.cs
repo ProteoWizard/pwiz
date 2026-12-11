@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Alana Killeen <killea .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -21,7 +21,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.Results;
@@ -118,7 +117,7 @@ namespace pwiz.SkylineTest
             var docHeavy = refineRemoveLight.Refine(doc);
             Assert.AreEqual(0, CountOccurrances(docHeavy, missmatchFinder, displaySettings));
             var docMulti = ResultsUtil.DeserializeDocument("MultiLabel.sky", GetType());
-            docMulti = (new RefinementSettings()).ConvertToSmallMolecules(docMulti, TestContext.TestDir, asSmallMolecules);
+            docMulti = (new RefinementSettings()).ConvertToSmallMolecules(docMulti, TestContext.TestRunDirectory, asSmallMolecules);
             Assert.AreEqual(0, CountOccurrances(docMulti, missmatchFinder, displaySettings));
             var pathTranMultiRemove = docMulti.GetPathTo((int) SrmDocument.Level.Transitions, 7);
             var tranMultiRemove = docMulti.FindNode(pathTranMultiRemove);

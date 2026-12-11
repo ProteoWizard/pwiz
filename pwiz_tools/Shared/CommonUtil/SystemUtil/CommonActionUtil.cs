@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -17,59 +17,56 @@
  * limitations under the License.
  */
 using System;
-using System.Diagnostics;
 using System.Threading;
-using System.Windows.Forms;
 
 namespace pwiz.Common.SystemUtil
 {
     public static class CommonActionUtil
     {
-        public static void RunAsync(Action action)
+        /// <summary>
+        /// Callback for reporting unhandled exceptions from background threads.
+        /// Set by the host application (e.g. Skyline sets this to Program.ReportException)
+        /// to surface exceptions in the UI instead of swallowing them.
+        /// </summary>
+        public static Action<Exception> ExceptionReporter { get; set; }
+
+        public static Thread RunAsync(Action action, string threadName = null)
         {
-            // ReSharper disable ObjectCreationAsStatement
-            new Thread(() =>
-            {
-                RunNow(action);
-            }).Start();
-            // ReSharper restore ObjectCreationAsStatement
+            var thread = new Thread(() => RunNow(action, threadName));
+            thread.Start();
+            return thread;
         }
 
-        public static void RunNow(Action action)
+        public static void RunNow(Action action, string threadName = null)
         {
             try
             {
+                LocalizationHelper.InitThread(threadName);
                 action();
             }
+            catch (OperationCanceledException) {}
             catch (Exception e)
             {
                 HandleException(e);
             }
         }
 
+        // CONSIDER: Currently silently swallows unhandled exceptions for processes that
+        // don't set an ExceptionReporter. All EXEs using CommonActionUtil should be required
+        // to explicitly set an ExceptionReporter (even a silent one) before calling RunAsync.
+        // See https://github.com/ProteoWizard/pwiz/issues/4128
         public static void HandleException(Exception exception)
         {
             if (exception == null)
-            {
                 return;
-            }
-            Trace.TraceWarning(@"Unhandled Exception: {0}", exception);
-        }
 
-        public static bool SafeBeginInvoke(Control control, Action action)
-        {
-            if (control == null || !control.IsHandleCreated)
-            {
-                return false;
-            }
             try
             {
-                control.BeginInvoke(action);
-                return true;
+                ExceptionReporter?.Invoke(exception);
             }
             catch (Exception)
             {
-                return false;
+                // Prevent failures in the reporter from crashing the background thread
             }
         }
     }

@@ -1,6 +1,7 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Fable 5) <noreply .at. anthropic.com>
  *
  * Copyright 2009 University of Washington - Seattle, WA
  * 
@@ -23,28 +24,36 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
-using System.Net;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+using Parquet;
+using pwiz.Common;
+using pwiz.ProteowizardWrapper;
 using pwiz.Common.Collections;
+using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Startup;
 using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.ToolsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
+using ZedGraph;
 
 // Once-per-assembly initialization to perform logging with log4net.
 [assembly: log4net.Config.XmlConfigurator(ConfigFile = "SkylineLog4Net.config", Watch = true)]
 [assembly: InternalsVisibleTo("Test")]
+[assembly: InternalsVisibleTo("TestFunctional")]
+[assembly: InternalsVisibleTo("TestTutorial")]
 
 namespace pwiz.Skyline
 {
@@ -65,30 +74,80 @@ namespace pwiz.Skyline
         public const int EXIT_CODE_FAILURE_TO_START = 1;
         public const int EXIT_CODE_RAN_WITH_ERRORS = 2;
         public const string OPEN_DOCUMENT_ARG = "--opendoc";
+        public const string START_PAGE_ARG = "--start-page";
+
+        // Set by --start-page=true|false on the command line. Null when the flag
+        // was not specified. When set, overrides Settings.Default.ShowStartupForm and
+        // (when true) can also surface the StartPage modally after --opendoc.
+        public static bool? StartPageOverride { get; private set; }
 
         public static string MainToolServiceName { get; private set; }
-        
+
         // Parameters for testing.
         public static bool StressTest { get; set; }                 // Set true when doing stress testing (i.e. TestRunner).
         public static bool UnitTest { get; set; }                   // Set to true by AbstractUnitTest and AbstractFunctionalTest
-        public static bool FunctionalTest { get; set; }             // Set to true by AbstractFunctionalTest
+        public static bool FunctionalTest
+        {
+            get { return CommonApplicationSettings.FunctionalTest;}
+            set
+            {
+                CommonApplicationSettings.FunctionalTest = value;
+            }
+        }
+
+        // TODO(nicksh): Remove this once intermittent failures in these tests are fixed
+        public static bool IsVerboseLogging(string name)
+        {
+            return FunctionalTest && new[]
+            {
+                @"ShareDocumentTest", @"InternationalFilenamesTest"
+            }.Any(folder => name.IndexOf(folder, StringComparison.Ordinal) >= 0);
+        }
         public static string TestName { get; set; }                 // Set during unit and functional tests
+        public static bool DoNotTestUnicodeHandling { get; set; }   // Set true to skip unicode handling tests, either because the platform doesn't support it or test attribute forbids it
+        public static bool ClosingForms { get; set; }               // Set to true during AbstractFunctionalTest.CloseOpenForm (all forms should check this before cancelling a Close request)
         public static string DefaultUiMode { get; set; }            // Set to avoid seeing NoModeUiDlg at the start of a test
-        public static bool SkylineOffscreen { get; set; }           // Set true to move Skyline windows offscreen.
+        public static bool IsPaused => FormUtil.OpenForms.Any(form => form.GetType().Name == @"PauseAndContinueForm");
+
+        public static bool SkylineOffscreen
+        {
+            get
+            {
+                return CommonApplicationSettings.Offscreen;
+            }
+            set
+            {
+                CommonApplicationSettings.Offscreen = value;
+            }
+        } // Set true to move Skyline windows offscreen.
+
         public static bool DemoMode { get; set; }                   // Set to true in demo mode (main window is full screen and pauses at screenshots)
         public static bool NoVendorReaders { get; set; }            // Set true to avoid calling vendor readers.
         public static bool UseOriginalURLs { get; set; }            // Set true to use original URLs for downloading tools instead of our S3 copies
         public static bool IsPassZero { get { return NoVendorReaders; } }   // Currently the only time NoVendorReaders gets set is pass0
         public static bool NoSaveSettings { get; set; }             // Set true to use separate settings file.
         public static bool ShowFormNames { get; set; }              // Set true to show each Form name in title.
-        public static bool ShowMatchingPages { get; set; }          // Set true to show tutorial pages automatically when pausing for moust click
+        public static bool AiConnector { get; set; }                // Set true to register each test's Skyline with the MCP (TestRunner aiconnector=on), so a session can drive a paused test
         public static int UnitTestTimeoutMultiplier { get; set; }   // Set to positive multiplier for multi-process stress runs.
-        public static int PauseSeconds { get; set; }                // Positive to pause when displaying dialogs for unit test, <0 to pause for mouse click
-        public static int PauseStartingPage { get; set; }           // First page to pause at during pause for screenshots
+
+        public static int PauseSeconds
+        {
+            get
+            {
+                return CommonApplicationSettings.PauseSeconds;
+            }
+            set
+            {
+                CommonApplicationSettings.PauseSeconds = value;
+            }
+        } // Positive to pause when displaying dialogs for unit test, <0 to pause for mouse click
+
+        public static int PauseStartingScreenshot { get; set; }     // First screenshot to pause at during pause for screenshots
         public static IList<string> PauseForms { get; set; }        // List of forms to pause after displaying.
         public static string ExtraRawFileSearchFolder { get; set; } // Perf test support for avoiding extra copying of large raw files
         public static List<Exception> TestExceptions { get; set; }  // To avoid showing unexpected exception UI during tests and instead log them as failures
         public static Action<string> Log { get; set; }              // Function to allow Skyline to write to the test log. Needs to be thread-safe
+        public static IGarbageCollectionTracker GcTracker { get; set; } // WeakReference tracker for verifying primary objects are GC'd after tests
 
         // Command-line results import support
         public static bool DisableJoining { get; set; }
@@ -98,14 +157,76 @@ namespace pwiz.Skyline
         public static bool MultiProcImport { get; set; }
  
         private static bool _initialized;                           // Flag to do some initialization just once per process.
+        [ThreadStatic] private static bool _uiExceptionHandlingInitialized;   // Per-THREAD, see InitUiThreadExceptionHandling
         private static string _name;                                // Program name.
 
         /// <summary>
         /// The main entry point for the application.
         /// </summary>
+        private static bool _defaultFontSet;
+
+        /// <summary>
+        /// Pins the WinForms default font to the one .NET Framework used.
+        ///
+        /// .NET Core 3.0 changed <see cref="Control.DefaultFont"/> from Microsoft Sans Serif
+        /// 8.25pt to Segoe UI 9pt. Nearly every Skyline form uses AutoScaleMode.Font, so that
+        /// one change silently resizes all of them - which moves graph chart areas, changes how
+        /// many labels a plot can fit (see LabelLayoutTest), and would alter essentially every
+        /// recorded tutorial screenshot. Pinning the font keeps the UI identical across the
+        /// net472 -> net8 port, so the port is not entangled with a UI redesign.
+        ///
+        /// Adopting a modern font is a deliberate UI change to make on its own terms, alongside
+        /// DPI awareness and a re-recording of the tutorial screenshots.
+        ///
+        /// Must run before the first window is created. The flag is because a functional test
+        /// process re-enters Main once per test, and SetDefaultFont throws after the first
+        /// window exists.
+        /// </summary>
+        public static void SetDefaultFont()
+        {
+            if (_defaultFontSet)
+                return;
+            _defaultFontSet = true;
+            try
+            {
+                Application.SetDefaultFont(new Font(@"Microsoft Sans Serif", 8.25f));
+            }
+            catch (InvalidOperationException)
+            {
+                // Reachable only when something in this process already created a window - a test
+                // host that ran other tests first, for example. The font cannot be changed at that
+                // point, and throwing would fail an unrelated test with a baffling message. The
+                // test runner calls this at process start so the harness never lands here.
+            }
+        }
+
+        /// <summary>
+        /// True if the loaded Parquet.dll is pwiz's patched build of Parquet.Net, identified by
+        /// a method the NuGet release does not have. Both have the same assembly identity.
+        /// </summary>
+        private static bool IsPatchedParquetNet()
+        {
+            return typeof(ParquetRowGroupWriter).GetMethod(nameof(ParquetRowGroupWriter.PrepareColumnAsync)) != null;
+        }
+
         [STAThread]
         public static int Main(string[] args = null)
         {
+            // Before anything can load a shell extension that brings its own older msvcp140.
+            Pwiz.Util.Misc.AppLocalCrt.Pin();
+
+            // System-DPI awareness has to be the first thing WinForms hears: on .NET the manifest
+            // is not embedded, and WinForms fixes its scaling at first use (SetDefaultFont below
+            // is one), after which SetHighDpiMode changes the process but not the auto-scaling.
+            // The test host stays DPI-unaware so screenshot and layout baselines remain 96-DPI
+            // on scaled developer displays (issue #4599).
+            if (!UnitTest && !FunctionalTest)
+                Application.SetHighDpiMode(HighDpiMode.SystemAware);
+            SetDefaultFont();
+            // Forms that set no icon show the executable's; give them the same icon with
+            // frames at the scaled title bar sizes.
+            DpiFormIcons.ApplicationIcon = Resources.Skyline;
+
             if (String.IsNullOrEmpty(Settings.Default.InstallationId)) // Each instance to have GUID
                 Settings.Default.InstallationId = Guid.NewGuid().ToString();
 
@@ -113,23 +234,42 @@ namespace pwiz.Skyline
             if (Install.Is64Bit && !Environment.Is64BitProcess)
             {
                 string installUrl = Install.Url32;
-                string installLabel = (installUrl == string.Empty) ? string.Empty : string.Format(Resources.Program_Main_Install_32_bit__0__, Name);
+                string installLabel = (installUrl == string.Empty) ? string.Empty : string.Format(SkylineResources.Program_Main_Install_32_bit__0__, Name);
                 AlertLinkDlg.Show(null,
-                    string.Format(Resources.Program_Main_You_are_attempting_to_run_a_64_bit_version_of__0__on_a_32_bit_OS_Please_install_the_32_bit_version, Name),
+                    string.Format(SkylineResources.Program_Main_You_are_attempting_to_run_a_64_bit_version_of__0__on_a_32_bit_OS_Please_install_the_32_bit_version, Name),
                     installLabel,
                     installUrl);
                 return 1;
             }
 
-            SecurityProtocolInitializer.Initialize(); // Enable highest available security level for HTTPS connections
+            if (!IsPatchedParquetNet())
+            {
+                MessageDlg.Show(null, string.Format(SkylineResources.Program_Main_The_Parquet_dll_at__0__is_not_the_version__1__requires__Reinstall__1__,
+                    typeof(ParquetRowGroupWriter).Assembly.Location, Name));
+            }
 
-            CommonFormEx.TestMode = FunctionalTest;
-            CommonFormEx.Offscreen = SkylineOffscreen;
-            CommonFormEx.ShowFormNames = FormEx.ShowFormNames = ShowFormNames;
+            CommonApplicationSettings.ProgramName = Name;
+            CommonApplicationSettings.ProgramNameAndVersion = Install.ProgramNameAndVersion;
+            CommonActionUtil.ExceptionReporter = ReportException;
+            SkylineRemoteAccountServices.Initialize();
 
-            // For testing and debugging Skyline command-line interface
-            bool openDoc = args != null && args.Length > 0 && args[0] == OPEN_DOCUMENT_ARG;
-            if (args != null && args.Length > 0 && !openDoc) 
+            // For testing and debugging Skyline command-line interface.
+            // Scan every arg, not just args[0], so --opendoc composes order-independently
+            // with --start-page (and any future GUI-launch flag).
+            bool openDoc = args != null && args.Any(a =>
+                a == OPEN_DOCUMENT_ARG || a.StartsWith(OPEN_DOCUMENT_ARG + @"="));
+            try
+            {
+                StartPageOverride = ParseStartPageArg(args);
+            }
+            catch (ArgumentException ex)
+            {
+                Common.SystemUtil.PInvoke.Kernel32.AttachConsoleToParentProcess();
+                Console.Error.WriteLine(ex.Message);
+                return EXIT_CODE_FAILURE_TO_START;
+            }
+            bool isGuiLaunch = openDoc || StartPageOverride.HasValue;
+            if (args != null && args.Length > 0 && !isGuiLaunch)
             {
                 if (!CommandLineRunner.HasCommandPrefix(args[0]))
                 {
@@ -140,7 +280,7 @@ namespace pwiz.Skyline
                     }
                     else
                     {
-                        AttachConsole(-1);
+                        Common.SystemUtil.PInvoke.Kernel32.AttachConsoleToParentProcess();
                         textWriter = Console.Out;
                     }
                     var writer = new CommandStatusWriter(textWriter);
@@ -163,19 +303,6 @@ namespace pwiz.Skyline
 
                 return EXIT_CODE_SUCCESS;
             }
-            // The way Skyline command-line interface is run for an installation
-            else if (AppDomain.CurrentDomain.SetupInformation.ActivationArguments != null &&
-                AppDomain.CurrentDomain.SetupInformation.ActivationArguments.ActivationData != null &&
-                AppDomain.CurrentDomain.SetupInformation.ActivationArguments.ActivationData.Length > 0 &&
-                CommandLineRunner.HasCommandPrefix(AppDomain.CurrentDomain.SetupInformation.ActivationArguments.ActivationData[0]))
-            {
-                CommandLineRunner clr = new CommandLineRunner();
-                clr.Start(AppDomain.CurrentDomain.SetupInformation.ActivationArguments.ActivationData[0]);
-
-                // HACK: until the "invalid string binding" error is resolved, this will prevent an error dialog at exit
-                Process.GetCurrentProcess().Kill();
-                return EXIT_CODE_SUCCESS;
-            }
 
             try
             {
@@ -192,6 +319,9 @@ namespace pwiz.Skyline
                     }
                 }
                 LocalizationHelper.InitThread(Thread.CurrentThread);
+
+                if (!FunctionalTest && !CheckNativeLibraries())
+                    return EXIT_CODE_FAILURE_TO_START;
 
                 // Make sure the user has agreed to the current license version
                 // or one more recent.
@@ -228,23 +358,16 @@ namespace pwiz.Skyline
 
                 try
                 {
-                    // If this is a new installation copy over installed external tools from previous installation location.
-                    var toolsDirectory = ToolDescriptionHelpers.GetToolsDirectory();
-                    if (!Directory.Exists(toolsDirectory))
-                    {
-                        using (var longWaitDlg = new LongWaitDlg())
-                        {
-                            longWaitDlg.Text = Name;
-                            longWaitDlg.Message = Resources.Program_Main_Copying_external_tools_from_a_previous_installation;
-                            longWaitDlg.ProgressValue = 0;
-                            longWaitDlg.PerformWork(null, 1000*3, broker => CopyOldTools(toolsDirectory, broker));
-                        }
-                    }
+                    // Tests run out of a build folder, and would otherwise be offered whatever the
+                    // developer happens to have installed.
+                    if (!UnitTest && !FunctionalTest)
+                        new FirstLaunchImport().Run(null);
+                    SharedSettingsMerger.ForSharedSettings()?.MergeIfChanged();
                 }
                 // ReSharper disable once EmptyGeneralCatchClause
                 catch
                 {
-                    
+
                 }
 
                 if (ReportShutdownDlg.HadUnexpectedShutdown())
@@ -255,17 +378,36 @@ namespace pwiz.Skyline
                     }
                 }
                 SystemEvents.DisplaySettingsChanged += SystemEventsOnDisplaySettingsChanged;
+
+                // Start the tool service before the main window is created, so the JSON/MCP server can
+                // introspect and drive the StartPage too (the main window does not exist while the
+                // StartPage is showing). UI-thread marshaling goes through InvokeOnUiThread /
+                // BeginInvokeOnUiThread, which target whichever of those windows is currently up. Only the JSON
+                // server actually comes up here: with no main window yet there is nothing for the legacy
+                // ToolService to bind to, and nothing needs it until an external tool is run.
+                // A functional test run with aiconnector=on registers the same way, so an MCP client can
+                // discover and drive the test's Skyline while the test is paused (the test harness
+                // pre-approves screen capture for the process, as McpConnectorTest does).
+                MainToolServiceName = Guid.NewGuid().ToString();
+                if (Settings.Default.EnableMcpAutoConnect || AiConnector)
+                {
+                    StartToolService();
+                    MainJsonToolServer.WriteConnectionInfo();
+                }
+
                 // Careful, a throw out of the SkylineWindow constructor without this
                 // catch causes Skyline just to appear to silently never start.  Makes for
                 // some difficult debugging.
                 try
                 {
-                    var activationArgs = AppDomain.CurrentDomain.SetupInformation.ActivationArguments;
-                    if ((activationArgs != null &&
-                        activationArgs.ActivationData != null &&
-                        activationArgs.ActivationData.Length != 0) ||
-                        openDoc ||
-                        !Settings.Default.ShowStartupForm)
+                    // ClickOnce activation data does not exist on .NET 8; see the ClickOnce replacement TODO.
+                    bool activationDataPresent = false;
+                    // Activation data and --opendoc always go straight to MainWindow.
+                    // Otherwise, --start-page=true|false overrides the user preference,
+                    // and without the flag the existing ShowStartupForm setting wins.
+                    bool showStartPage = !activationDataPresent && !openDoc &&
+                                         (StartPageOverride ?? Settings.Default.ShowStartupForm);
+                    if (!showStartPage)
                     {
                         MainWindow = new SkylineWindow(args);
                     }
@@ -302,9 +444,11 @@ namespace pwiz.Skyline
                 if (!UnitTest)  // Covers Unit and Functional tests
                     SendAnalyticsHitAsync();
 
-                MainToolServiceName = Guid.NewGuid().ToString();
+                // NOTE: Nothing after Application.Run() reliably executes.
+                // SkylineWindow.OnHandleDestroyed calls Process.Kill() to avoid native
+                // vendor DLL errors. All shutdown cleanup must happen before that point.
                 Application.Run(MainWindow);
-                StopToolService();
+                // Do not add code here. It will never run.
             }
             catch (Exception x)
             {
@@ -318,16 +462,52 @@ namespace pwiz.Skyline
             return EXIT_CODE_SUCCESS;
         }
 
+        // Returns null when --start-page is absent, true/false for --start-page=true|false.
+        // Throws ArgumentException for --start-page with no value or an unparseable value.
+        internal static bool? ParseStartPageArg(string[] args)
+        {
+            if (args == null)
+                return null;
+            bool? result = null;
+            foreach (var a in args)
+            {
+                if (a.Equals(START_PAGE_ARG, StringComparison.OrdinalIgnoreCase) ||
+                    a.StartsWith(START_PAGE_ARG + @"=", StringComparison.OrdinalIgnoreCase))
+                {
+                    var eq = a.IndexOf('=');
+                    var val = eq >= 0 ? a.Substring(eq + 1) : string.Empty;
+                    if (val.Equals(@"true", StringComparison.OrdinalIgnoreCase))
+                        result = true;
+                    else if (val.Equals(@"false", StringComparison.OrdinalIgnoreCase))
+                        result = false;
+                    else
+                        throw new ArgumentException(string.Format(
+                            SkylineResources.Program_ParseStartPageArg_Invalid_argument__0___Use__start_page_true_or__start_page_false,
+                            a));
+                }
+            }
+            return result;
+        }
+
         private static void SystemEventsOnDisplaySettingsChanged(object sender, EventArgs eventArgs)
         {
             foreach (Form form in FormUtil.OpenForms)
             {
-                Rectangle rcForm = form.Bounds;
-                var screen = Screen.FromControl(form);
-                if (!rcForm.IntersectsWith(screen.WorkingArea))
-                {
-                    FormEx.ForceOnScreen(form);
-                }
+                // Just in case a form has been created on a different thread
+                if (form.InvokeRequired)
+                    form.Invoke((Action)(() => ForceFormOnScreen(form)));
+                else
+                    ForceFormOnScreen(form);
+            }
+        }
+
+        private static void ForceFormOnScreen(Form form)
+        {
+            var rcForm = form.Bounds;
+            var screen = Screen.FromControl(form);
+            if (!rcForm.IntersectsWith(screen.WorkingArea))
+            {
+                FormEx.ForceOnScreen(form);
             }
         }
 
@@ -341,48 +521,14 @@ namespace pwiz.Skyline
                 {
                     try
                     {
-                        SendAnalyticsHit();
                         SendGa4AnalyticsHit();
                     }
                     catch (Exception ex)
                     {
-                        Trace.TraceWarning(@"Exception sending analytics hit {0}", ex);
+                        Messages.WriteAsyncDebugMessage(@"Exception sending analytics hit {0}", ex);
                     }
                 });
             }
-        }
-
-        private static void SendAnalyticsHit()
-        {
-            // ReSharper disable LocalizableElement
-            var postData = "v=1"; // Version 
-            postData += "&t=event"; // Event hit type
-            postData += "&tid=UA-9194399-1"; // Tracking Id 
-            postData += "&cid=" + Settings.Default.InstallationId; // Anonymous Client Id
-            postData += "&ec=Instance"; // Event Category
-            postData += "&ea=" + Uri.EscapeDataString(Install.Version + "-" +
-                                                      (Install.Is64Bit ? "64bit" : "32bit")); // Event Action
-            postData += "&el=" + Install.Type; // Event Label
-            postData += "&p=" + "Instance"; // Page
-
-            var data = Encoding.UTF8.GetBytes(postData);
-            var request = (HttpWebRequest) WebRequest.Create("http://www.google-analytics.com/collect");
-            request.UserAgent = Install.GetUserAgentString();
-            request.Method = "POST";
-            request.ContentType = "application/x-www-form-urlencoded";
-            request.ContentLength = data.Length;
-            using (Stream stream = request.GetRequestStream())
-            {
-                stream.Write(data, 0, data.Length);
-            }
-
-            var response = (HttpWebResponse) request.GetResponse();
-            var responseStream = response.GetResponseStream();
-            if (null != responseStream)
-            {
-                new StreamReader(responseStream).ReadToEnd();
-            }
-            // ReSharper restore LocalizableElement
         }
 
         /// <summary>
@@ -421,22 +567,14 @@ namespace pwiz.Skyline
             if (useDebugUrl)
                 postData += "&_dbg=true";
 
-            var request = (HttpWebRequest)WebRequest.Create("https://www.google-analytics.com/g/collect?" + postData);
-            request.UserAgent = Install.GetUserAgentString();
-            request.Method = "POST";
-            request.ContentType = "application/x-www-form-urlencoded";
-            request.ContentLength = 0;
+            using var httpClient = new HttpClientWithProgress();
+            using var request = new HttpRequestMessage(HttpMethod.Post, "https://www.google-analytics.com/g/collect?" + postData);
+            request.Headers.TryAddWithoutValidation("User-Agent", Install.GetUserAgentString());
+            request.Content = new ByteArrayContent(Array.Empty<byte>());
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
 
-            var response = (HttpWebResponse)request.GetResponse();
-            var responseStream = response.GetResponseStream();
-            if (null != responseStream)
-            {
-                var responseReader = new StreamReader(responseStream);
-                responseStr = responseReader.ReadToEnd();
-            }
-            else
-                responseStr = string.Empty;
-
+            using var response = httpClient.SendRequest(request);
+            responseStr = response.Content.ReadAsStringAsync().Result;
             return (int) response.StatusCode;
             // ReSharper restore LocalizableElement
         }
@@ -446,21 +584,43 @@ namespace pwiz.Skyline
             return SendGa4AnalyticsHit(out _, useDebugUrl);
         }
 
+        /// <summary>
+        /// Starts the JSON tool server -- the connector / MCP surface -- and, when there is a main window, the
+        /// legacy BinaryFormatter <see cref="ToolService"/> alongside it. The two are independent: the JSON server
+        /// needs nothing from the legacy one, so it can run BEFORE the main window exists (while the StartPage is
+        /// showing), which is what lets the MCP introspect and drive the StartPage.
+        ///
+        /// <para>The legacy service, by contrast, is inseparable from the main window -- it pushes that window's
+        /// document-change notifications -- so it starts if and only if the window is there to subscribe to. That
+        /// is no restriction in practice: the only thing that needs it is an external tool with a
+        /// $(SkylineConnection) argument (see ToolDescriptionRunUI), which is run from the main window.</para>
+        /// </summary>
         public static void StartToolService()
         {
-            if (MainToolService == null)
+            if (MainJsonToolServer == null)
+            {
+                MainJsonToolServer = new JsonToolServer(MainToolServiceName);
+                MainJsonToolServer.Start();
+            }
+            if (MainWindow != null && MainToolService == null)
             {
                 MainToolService = new ToolService(MainToolServiceName, MainWindow);
-                MainWindow.DocumentChangedEvent += DocumentChangedEventHandler;
                 MainToolService.RunAsync();
+                MainWindow.DocumentChangedEvent += DocumentChangedEventHandler;
             }
         }
 
         public static void StopToolService()
         {
+            if (MainJsonToolServer != null)
+            {
+                MainJsonToolServer.Dispose();
+                MainJsonToolServer = null;
+            }
             if (MainToolService != null)
             {
-                MainWindow.DocumentChangedEvent -= DocumentChangedEventHandler;
+                if (MainWindow != null)
+                    MainWindow.DocumentChangedEvent -= DocumentChangedEventHandler;
                 MainToolService.Stop();
                 MainToolService = null;
             }
@@ -471,64 +631,51 @@ namespace pwiz.Skyline
             MainToolService.SendDocumentChange();
         }
 
-        private static void CopyOldTools(string outerToolsFolderPath, ILongWaitBroker broker)
+        /// <summary>
+        /// Routes unhandled UI-thread exceptions to Skyline's handler, which hands them to the
+        /// test harness when one is running and reports them otherwise.
+        /// <para>Both the exception mode and the ThreadException subscription are PER-THREAD in
+        /// WinForms. A message loop started on a thread that has not called this shows the
+        /// framework's own modal ThreadExceptionDialog instead, which under a test harness is an
+        /// indefinite hang rather than a reported failure. <see cref="Init"/> covers the first
+        /// thread; anything starting a message loop on a NEW thread must call this there too.</para>
+        /// <para>Idempotent per thread, so a caller need not know whether Init already ran on it.</para>
+        /// </summary>
+        public static void InitUiThreadExceptionHandling()
         {
-            //Copy tools to a different folder then Directory.Move if successful.
-            string tempOuterToolsFolderPath = string.Concat(outerToolsFolderPath, @"_installing");
-            if (Directory.Exists(tempOuterToolsFolderPath))
-            {
-                DirectoryEx.SafeDelete(tempOuterToolsFolderPath);
-                // Not sure this is necessay, but just to be safe
-                if (Directory.Exists(tempOuterToolsFolderPath))
-                    throw new Exception(Resources.Program_CopyOldTools_Error_copying_external_tools_from_previous_installation);
-            }
-
-            // Must create the tools directory to avoid ending up here again next time
-            Directory.CreateDirectory(tempOuterToolsFolderPath);
-
-            ToolList toolList = Settings.Default.ToolList;
-            int numTools = toolList.Count;
-            const int endValue = 100;
-            int progressValue = 0;
-            // ReSharper disable once UselessBinaryOperation (in case we decide to start at progress>0 for display purposes)
-            int increment = (endValue - progressValue)/(numTools +1);
-
-            foreach (var tool in toolList)
-            {
-                string toolDirPath = tool.ToolDirPath;
-                if (!string.IsNullOrEmpty(toolDirPath) && Directory.Exists(toolDirPath))
-                {
-                    string foldername = Path.GetFileName(toolDirPath);
-                    string newDir = Path.Combine(outerToolsFolderPath, foldername);
-                    string tempNewDir = Path.Combine(tempOuterToolsFolderPath, foldername);
-                    if (!Directory.Exists(tempNewDir))
-                        DirectoryEx.DirectoryCopy(toolDirPath, tempNewDir, true);
-                    tool.ToolDirPath = newDir; // Update the tool to point to its new directory.
-                    tool.ArgsCollectorDllPath = tool.ArgsCollectorDllPath.Replace(toolDirPath, newDir);
-                }
-                if (broker.IsCanceled)
-                {
-                    // Don't leave around a corrupted directory
-                    DirectoryEx.SafeDelete(tempOuterToolsFolderPath);
-                    return;
-                }
-
-                progressValue += increment;
-                broker.ProgressValue = progressValue;                
-            }
-            Directory.Move(tempOuterToolsFolderPath, outerToolsFolderPath);
-            Settings.Default.ToolList = ToolList.CopyTools(toolList);
+            if (_uiExceptionHandlingInitialized)
+                return;
+            _uiExceptionHandlingInitialized = true;
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            // Remove before adding: Init() re-attaches on every call, so on the first thread the
+            // handler is already subscribed by the time this runs. A bare += would leave it
+            // subscribed twice and report every UI-thread exception twice.
+            Application.ThreadException -= ThreadExceptionEventHandler;
+            Application.ThreadException += ThreadExceptionEventHandler;
         }
 
         public static void Init()
         {
+            // WinForms drops the ThreadException subscription when a message loop ends, and a
+            // functional test run calls Application.Run once per test. Re-attach on every Init()
+            // so every test routes UI-thread exceptions here, instead of only the first test and
+            // the rest getting the default ThreadExceptionDialog. The remove makes this
+            // idempotent, which matters because Main() calls Init() a second time.
+            // SetUnhandledExceptionMode stays below: calling it again once a window exists throws.
+            Application.ThreadException -= ThreadExceptionEventHandler;
+            Application.ThreadException += ThreadExceptionEventHandler;
+
             if (!_initialized)
             {
                 _initialized = true;
+                CommonActionUtil.ExceptionReporter = ReportException;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-                Application.ThreadException += ThreadExceptionEventHandler;
+
+                // ZedGraph sizes its fonts, symbols and pens in pixels, so without this every
+                // graph draws at 96-DPI size while the window chrome around it scales up.
+                PaneBase.DpiScaleFactor = DpiUtil.GetFactor(null);
+                InitUiThreadExceptionHandling();
 
                 // Add handler for non-UI thread exceptions. 
                 AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
@@ -539,11 +686,60 @@ namespace pwiz.Skyline
                     Settings.Default.SettingsUpgradeRequired = false;
                     Settings.Default.Save();
                 }
+
+                // Seed ShowHeatmapFullScan from the pre-3-button SumScansFullScan on
+                // first run so existing users who had stick-only (SumScansFullScan=true)
+                // don't get a jarring 4-pane default.
+                if (!Settings.Default.ShowHeatmapFullScanSeeded)
+                {
+                    Settings.Default.ShowHeatmapFullScan = !Settings.Default.SumScansFullScan;
+                    Settings.Default.ShowHeatmapFullScanSeeded = true;
+                    Settings.Default.Save();
+                }
             }
+        }
+
+        /// <summary>
+        /// Verifies that native libraries (pwiz_data_cli.dll) can load. When Windows
+        /// Application Control (WDAC/AppLocker) blocks the DLL, a load exception
+        /// can occur at JIT time. NoInlining ensures the JIT-triggering reference in
+        /// TryLoadNativeLibraries remains isolated so this method can catch and report
+        /// the failure.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool CheckNativeLibraries()
+        {
+            try
+            {
+                TryLoadNativeLibraries();
+                return true;
+            }
+            catch (Exception x)
+            {
+                AlertLinkDlg.Show(null,
+                    string.Format(SkylineResources.Program_CheckNativeLibraries_Failed_to_load_required_native_libraries,
+                        x.Message),
+                    SkylineResources.Program_CheckNativeLibraries_Troubleshooting,
+                    @"https://skyline.ms/home/software/Skyline/wiki-page.view?name=tip_recover_install");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Separate method to isolate the JIT trigger for pwiz_data_cli.dll.
+        /// NoInlining prevents the CLR from inlining this into CheckNativeLibraries,
+        /// which would cause the FileLoadException at the caller's JIT boundary.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void TryLoadNativeLibraries()
+        {
+            // Accessing InstalledVersion forces pwiz_data_cli.dll to load
+            var unused = MsDataFileImpl.InstalledVersion;
         }
 
         private static readonly object _unhandledExceptionLock = new object();
         public static ToolService MainToolService;
+        public static JsonToolServer MainJsonToolServer;
 
         private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
@@ -569,7 +765,7 @@ namespace pwiz.Skyline
         {
             if (MainWindow != null && !MainWindow.IsDisposed)
             {
-                MainWindow.Invoke(new Action(MainWindow.Close));
+                MainWindow.Invoke(MainWindow.Close);
             }
         }
 
@@ -587,7 +783,6 @@ namespace pwiz.Skyline
                 return;
             }
 
-            Trace.TraceError(@"Unhandled exception: {0}", exception);
             var stackTrace = new StackTrace(1, true);
             var mainWindow = MainWindow;
             try
@@ -599,21 +794,129 @@ namespace pwiz.Skyline
             }
             catch (Exception exception2)
             {
-                Trace.TraceError(@"Exception in ReportException: {0}", exception2);
+                Messages.WriteAsyncDebugMessage(@"Exception in ReportException: {0}", exception2);
             }
         }
 
         private static void ThreadExceptionEventHandler(Object sender, ThreadExceptionEventArgs e)
         {
+            if (IsBenignSplitterRepaintFailure(e.Exception))
+            {
+                Messages.WriteAsyncDebugMessage(@"Ignored benign GDI+ failure repainting a splitter: {0}",
+                    e.Exception.Message);
+                return;
+            }
+
+            if (IsBenignInvokeCompletionFailure(e.Exception))
+            {
+                Messages.WriteAsyncDebugMessage(@"Ignored benign failure signaling a completed marshaled call: {0}",
+                    e.Exception.Message);
+                return;
+            }
+
             if (TestExceptions != null)
             {
                 AddTestException(e.Exception);
                 return;
             }
 
-            Trace.TraceError(@"Unhandled exception on UI thread: {0}", e.Exception);
+            Messages.WriteAsyncDebugMessage(@"Unhandled exception on UI thread: {0}", e.Exception);
             var stackTrace = new StackTrace(1, true);
             ReportExceptionUI(e.Exception, stackTrace);
+        }
+
+        /// <summary>
+        /// True for the benign GDI+ failure WinForms raises from
+        /// SplitContainer.RepaintSplitterRect during Form.Show(). The splitter repaint runs from
+        /// OnLayout while the window is still handling WM_SHOWWINDOW, where the window DC clip
+        /// region is empty, so the fill genuinely fails at the GDI level. .NET 8 ignored that
+        /// status; .NET 9 began throwing it. Fixed upstream by dotnet/winforms#14565 (.NET 11),
+        /// with no backport - remove this, and the matching catch in
+        /// AvailableFieldsTree.OnDrawNode, once Skyline targets a runtime carrying that fix.
+        /// Matched narrowly on the WinForms method name, so a rename fails loudly instead of
+        /// silently widening what gets swallowed.
+        /// </summary>
+        private static bool IsBenignSplitterRepaintFailure(Exception exception)
+        {
+            return exception is ExternalException &&
+                   exception.StackTrace != null &&
+                   exception.StackTrace.Contains(@"RepaintSplitterRect");
+        }
+
+        /// <summary>
+        /// True for the benign ObjectDisposedException WinForms raises from
+        /// Control.InvokeMarshaledCallbacks when it signals a marshaled call whose wait handle
+        /// has already been disposed. Control.MarshaledInvoke disposes that handle with a using
+        /// as soon as WaitForWaitHandle returns (dotnet/winforms#10460, new in .NET 9), and
+        /// WaitForWaitHandle has paths that stop waiting while the entry is still queued. The
+        /// callback then runs normally on the UI thread and only the completion signal throws,
+        /// with no thread left waiting on it. .NET 8 disposed the handle from a finalizer
+        /// instead, so the same Set() was harmless - ignoring this restores that behavior
+        /// rather than hiding a new failure. Reported as dotnet/winforms#14996 (milestone
+        /// .NET 11), with no backport - remove this once Skyline targets a runtime carrying
+        /// that fix.
+        ///
+        /// <para>The method name alone is not enough to identify it. An ObjectDisposedException
+        /// thrown by OUR OWN code inside a marshaled callback reaches this handler with
+        /// InvokeMarshaledCallbacks on its stack too, and can name a SafeWaitHandle just as
+        /// readily. What separates them is the WINDOW between the throw and
+        /// InvokeMarshaledCallbacks: the completion signal reaches it through nothing but
+        /// WinForms and the core library, while a callback of ours leaves its own frames (or
+        /// the InvokeMarshaledCallback* dispatch helpers) in that window.</para>
+        ///
+        /// <para>DELIBERATELY INCOMPLETE. Any Skyline frame anywhere on the stack disqualifies
+        /// it, including one BELOW InvokeMarshaledCallbacks in the message pump - which is where
+        /// a control that overrides WndProc (SequenceTree, AllChromatogramsGraph, CustomTip and
+        /// four others) puts one whenever it is the marshaling control. Those cases stay
+        /// unfiltered on purpose. Failing to silence a benign exception costs one visible test
+        /// failure that can be investigated; silencing a real one hides a defect with nothing
+        /// to find it by, and the message below is Trace-level, which the registered listener
+        /// discards. Widen this only after a nightly actually fails that way, and recognize it
+        /// by this exact ObjectDisposedException with a Skyline WndProc frame under
+        /// Control.InvokeMarshaledCallbacks.</para>
+        ///
+        /// <para>Fails CLOSED: an unresolvable frame, or a trace that never reaches
+        /// InvokeMarshaledCallbacks, reports rather than swallows.</para>
+        /// </summary>
+        private static bool IsBenignInvokeCompletionFailure(Exception exception)
+        {
+            if (!(exception is ObjectDisposedException disposedException) ||
+                !Equals(disposedException.ObjectName, typeof(SafeWaitHandle).FullName))
+            {
+                return false;
+            }
+
+            var winFormsAssembly = typeof(Control).Assembly;
+            var coreLibAssembly = typeof(object).Assembly;
+            var reachedCompletionSignal = false;
+            foreach (var frame in new StackTrace(disposedException).GetFrames())
+            {
+                var method = frame.GetMethod();
+                var declaringType = method?.DeclaringType;
+                if (declaringType == null)
+                {
+                    return false;   // Cannot identify the frame, so cannot claim it is benign
+                }
+                if (declaringType.Assembly != winFormsAssembly && declaringType.Assembly != coreLibAssembly)
+                {
+                    return false;   // Code of ours is involved somewhere, so report it
+                }
+                if (reachedCompletionSignal)
+                {
+                    continue;       // Below the signal: the pump, and it must stay framework-only
+                }
+                if (declaringType == typeof(Control) && Equals(method.Name, @"InvokeMarshaledCallbacks"))
+                {
+                    reachedCompletionSignal = true;
+                    continue;
+                }
+                if (method.Name.StartsWith(@"InvokeMarshaledCallback", StringComparison.Ordinal) ||
+                    declaringType == typeof(ExecutionContext))
+                {
+                    return false;   // The callback-dispatch path, so a callback of ours ran
+                }
+            }
+            return reachedCompletionSignal;
         }
 
         private static void ReportExceptionUI(Exception exception, StackTrace stackTrace)
@@ -643,6 +946,9 @@ namespace pwiz.Skyline
 
         public static SkylineWindow MainWindow { get; private set; }
         public static StartPage StartWindow { get; private set; }
+
+        // The UI-thread marshaling primitives (UiThreadWindow, InvokeOnUiThread, BeginInvokeOnUiThread) moved
+        // to pwiz.Skyline.ToolsUI.JsonUiService, which now owns the connector's UI-thread machinery.
         public static SrmDocument ActiveDocument { get { return MainWindow != null ? MainWindow.Document : null; } }
         public static SrmDocument ActiveDocumentUI { get { return MainWindow != null ? MainWindow.DocumentUI : null; } }
         
@@ -724,9 +1030,6 @@ namespace pwiz.Skyline
                 Trace.WriteLine(value);
             }
         }
-
-        [DllImport("kernel32", SetLastError = true)]
-        private static extern bool AttachConsole(int dwProcessId);
     }
 
     public class CommandLineRunner
@@ -802,5 +1105,15 @@ namespace pwiz.Skyline
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Interface for tracking objects via WeakReferences to verify they become
+    /// eligible for garbage collection after test cleanup. Set on
+    /// <see cref="Program.GcTracker"/> during tests; null in production.
+    /// </summary>
+    public interface IGarbageCollectionTracker
+    {
+        void Register<T>(T target);
     }
 }

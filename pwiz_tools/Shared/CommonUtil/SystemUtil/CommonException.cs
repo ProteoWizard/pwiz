@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -38,9 +38,13 @@ namespace pwiz.Common.SystemUtil
             ExceptionDetail = exceptionDetail;
         }
 
+        // Formatter-based serialization: obsolete on .NET 8, which dropped BinaryFormatter, but this
+        // constructor is part of the type's shape on both legs and subclasses chain to it.
+#pragma warning disable SYSLIB0051
         protected CommonException(SerializationInfo info, StreamingContext context) : base(info, context)
         {
         }
+#pragma warning restore SYSLIB0051
 
         public object ExceptionDetail { get; private set; }
 
@@ -48,11 +52,7 @@ namespace pwiz.Common.SystemUtil
         {
             get
             {
-                if (ExceptionDetail != null)
-                {
-                    return ExceptionDetail.ToString();
-                }
-                return base.Message;
+                return ExceptionDetail?.ToString() ?? base.Message;
             }
         }
     }

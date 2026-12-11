@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -25,7 +25,6 @@ using Google.Protobuf;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.Results.ProtoBuf;
-using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -298,13 +297,13 @@ namespace pwiz.Skyline.Model.Results
                 chromSources);
         }
 
-        public ImmutableList<float> GetInterpolatedTimes()
+        public ArrayImmutableList<float> GetInterpolatedTimes()
         {
             if (InterpolationParams == null)
             {
                 return TransitionTimeIntensities.First().Times;
             }
-            return ImmutableList.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
+            return ArrayImmutableList<float>.ValueOf(InterpolationParams.GetEvenlySpacedTimesFloat());
         }
         
         public override void WriteToStream(Stream stream)
@@ -368,7 +367,10 @@ namespace pwiz.Skyline.Model.Results
         public static RawTimeIntensities FromChromatogramGroupData(ChromatogramGroupData chromatogramGroupData)
         {
             var timeIntensitiesList = new List<TimeIntensities>();
-            var timeLists = chromatogramGroupData.TimeLists.Select(timeList => ImmutableList.ValueOf(timeList.Times)).ToArray();
+            // Array-backed, as TimeIntensities stores its times, so that every chromatogram sharing a time
+            // list shares this one copy
+            var timeLists = chromatogramGroupData.TimeLists
+                .Select(timeList => ArrayImmutableList<float>.ValueOf(timeList.Times)).ToArray();
             var scanIdLists = chromatogramGroupData.ScanIdLists
                 .Select(scanIdList => ImmutableList.ValueOf(scanIdList.ScanIds)).ToArray();
             foreach (var chromatogram in chromatogramGroupData.Chromatograms)

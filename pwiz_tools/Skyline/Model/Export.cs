@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -22,17 +22,18 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 using System.Xml.Serialization;
-using Microsoft.Win32;
-using pwiz.CLI.Bruker.PrmScheduling;
+using Pwiz.Vendor.Bruker.PrmScheduling;
+using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Model.Lib;
@@ -41,13 +42,16 @@ using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using ZedGraph;
+using pwiz.CommonMsData.RemoteApi.WatersConnect;
 using Process = System.Diagnostics.Process;
 using Thread = System.Threading.Thread;
+using Newtonsoft.Json;
+using pwiz.Skyline.Model.WatersConnect;
 
 namespace pwiz.Skyline.Model
 {
 // ReSharper disable InconsistentNaming
-    public enum ExportStrategy { Single, Protein, Buckets }
+    public enum ExportStrategy { Single, Protein, Buckets, WcDecide }
     public static class ExportStrategyExtension
     {
         private static string[] LOCALIZED_VALUES
@@ -56,9 +60,10 @@ namespace pwiz.Skyline.Model
             {
                 return new[]
                 {
-                    Resources.ExportStrategyExtension_LOCALIZED_VALUES_Single,
-                    Resources.ExportStrategyExtension_LOCALIZED_VALUES_Protein,
-                    Resources.ExportStrategyExtension_LOCALIZED_VALUES_Buckets
+                    ModelResources.ExportStrategyExtension_LOCALIZED_VALUES_Single,
+                    ModelResources.ExportStrategyExtension_LOCALIZED_VALUES_Protein,
+                    ModelResources.ExportStrategyExtension_LOCALIZED_VALUES_Buckets,
+                    ModelResources.ExportStrategyExtension_LOCALIZED_VALUES_WcDecide
                 };
             }
         }
@@ -87,9 +92,9 @@ namespace pwiz.Skyline.Model
             {
                 return new[]
                 {
-                    Resources.ExportMethodTypeExtension_LOCALIZED_VALUES_Standard,
-                    Resources.ExportMethodTypeExtension_LOCALIZED_VALUES_Scheduled,
-                    Resources.ExportMethodTypeExtension_LOCALIZED_VALUES_Triggered
+                    ModelResources.ExportMethodTypeExtension_LOCALIZED_VALUES_Standard,
+                    ModelResources.ExportMethodTypeExtension_LOCALIZED_VALUES_Scheduled,
+                    ModelResources.ExportMethodTypeExtension_LOCALIZED_VALUES_Triggered
                 };
             }
         }
@@ -121,9 +126,9 @@ namespace pwiz.Skyline.Model
             {
                 return new[]
                 {
-                    Resources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average,
-                    Resources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Trends,
-                    Resources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Single
+                    ModelResources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Average,
+                    ModelResources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Trends,
+                    ModelResources.ExportSchedulingAlgorithmExtension_LOCALIZED_VALUES_Single
                 };
             }
         }
@@ -147,9 +152,9 @@ namespace pwiz.Skyline.Model
             {
                 return new[]
                 {
-                    Resources.ExportFileTypeExtension_LOCALIZED_VALUES_List,
-                    Resources.ExportFileTypeExtension_LOCALIZED_VALUES_Method,
-                    Resources.ExportFileTypeExtension_LOCALIZED_VALUES_IsolationList
+                    ModelResources.ExportFileTypeExtension_LOCALIZED_VALUES_List,
+                    ModelResources.ExportFileTypeExtension_LOCALIZED_VALUES_Method,
+                    ModelResources.ExportFileTypeExtension_LOCALIZED_VALUES_IsolationList
                 };
             }
         }
@@ -168,30 +173,54 @@ namespace pwiz.Skyline.Model
     public static class ExportInstrumentType
     {
         public const string ABI = "SCIEX";
-        public const string ABI_QTRAP = "SCIEX QTRAP";
-        public const string ABI_TOF = "SCIEX QTOF";
-        public const string ABI_7500 = "SCIEX OS 7500";
-        public const string ABI_7600 = "SCIEX OS 7600";
-        public const string AGILENT = "Agilent";
+        public const string ABI_QTRAP = "SCIEX QQQ/QTRAP - Analyst";
+        public const string ABI_TOF = "SCIEX QTOF - Analyst";
+        public const string ABI_7500 = "SCIEX QQQ/QTRAP - SCIEX OS";
+        public const string ABI_7600 = "SCIEX QTOF - SCIEX OS";
+        public const string AGILENT = "Agilent MH 10.1 and lower";
         public const string AGILENT_TOF = "Agilent QTOF";
         public const string AGILENT6400 = "Agilent 6400 Series";
+        public const string AGILENT_MASSHUNTER_12_METHOD = "Agilent MassHunter 12 and higher";
+        public const string AGILENT_MASSHUNTER_12 = "Agilent MassHunter 12";
+        public const string AGILENT_MASSHUNTER_12_ULTIVO = "Agilent MassHunter 12 Ultivo";
+        public const string AGILENT_MASSHUNTER_12_6495D = "Agilent MassHunter 12 6495D";
+        public const string AGILENT_MASSHUNTER_12_6495C = "Agilent MassHunter 12 6495C";
+
         public const string BRUKER = "Bruker";
         public const string BRUKER_TOF = "Bruker QTOF";
         public const string BRUKER_TIMSTOF = "Bruker timsTOF";
         public const string SHIMADZU = "Shimadzu";
         public const string THERMO = "Thermo";
-        public const string THERMO_TSQ = "Thermo TSQ";
-        public const string THERMO_ENDURA = "Thermo Endura";
-        public const string THERMO_QUANTIVA = "Thermo Quantiva";
-        public const string THERMO_ALTIS = "Thermo Altis";
-        public const string THERMO_FUSION = "Thermo Fusion";
-        public const string THERMO_LTQ = "Thermo LTQ";
-        public const string THERMO_Q_EXACTIVE = "Thermo Q Exactive";
-        public const string THERMO_EXPLORIS = "Thermo Exploris";
-        public const string THERMO_FUSION_LUMOS = "Thermo Fusion Lumos";
-        public const string THERMO_ECLIPSE = "Thermo Eclipse";
+        public const string THERMO_TSQ = "Thermo TSQ Vantage/Ultra"; // tsq
+        public const string THERMO_LTQ = "Thermo LTQ (legacy)";     // ltq
+        public const string THERMO_ENDURA = "Thermo Endura";        // tsq
+        public const string THERMO_ENDURA_REG = "TSQEndura";
+        public const string THERMO_QUANTIVA = "Thermo Quantiva";    // tsq
+        public const string THERMO_QUANTIVA_REG = "TSQQuantiva";
+        public const string THERMO_ALTIS = "Thermo Altis";          // tsq
+        public const string THERMO_ALTIS_REG = "TSQAltis";
+        public const string THERMO_STELLAR = "Thermo Stellar";      // q-ltq
+        public const string THERMO_STELLAR_REG = "Stellar";
+        public const string THERMO_Q_EXACTIVE = "Thermo Q Exactive"; // q-orbi - no method export, did not support TNG XML API
+        public const string THERMO_EXPLORIS = "Thermo Exploris";    // q-orbi
+        public const string THERMO_EXPLORIS_REG = "OrbitrapExploris480";    // CONSIDER: Other Exploris versions?
+        public const string THERMO_ASCEND = "Thermo Ascend";        // q-orbi
+        public const string THERMO_ASCEND_REG = "OrbitrapAscend";
+        public const string THERMO_FUSION = "Thermo Fusion";        // q-orbi/ltq
+        public const string THERMO_FUSION_REG = "OrbitrapFusion";
+        public const string THERMO_FUSION_LUMOS = "Thermo Fusion Lumos"; // q-orbi/ltq
+        public const string THERMO_FUSION_LUMOS_REG = "OrbitrapFusionLumos";
+        public const string THERMO_ECLIPSE = "Thermo Eclipse";      // q-orbe/ltq
+        public const string THERMO_ECLIPSE_REG = "OrbitrapEclipse";
+        public const string THERMO_EXCEDION_PRO = "Thermo Excedion Pro"; // q-orbi
+        public const string THERMO_EXCEDION_PRO_REG = "OrbitrapExcedionPro";
+        public const string THERMO_ASTRAL = "Thermo Astral";        // q-orbi/tof
+        public const string THERMO_ASTRAL_REG = "OrbitrapAstral";
+        public const string THERMO_ASTRAL_ZOOM = "Thermo Astral Zoom";        // q-orbi/tof
+        public const string THERMO_ASTRAL_ZOOM_REG = "OrbitrapAstralZoom";
         public const string WATERS = "Waters";
-        public const string WATERS_XEVO_TQ = "Waters Xevo TQ";
+        public const string WATERS_XEVO_TQ_MASS_LYNX = "Waters TQ (MassLynx)"; // Export to local file
+        public const string WATERS_XEVO_TQ_WATERS_CONNECT = "Waters TQ (waters_connect)";  // Export to Remote Waters Connect
         public const string WATERS_XEVO_QTOF = "Waters Xevo QTOF";
         public const string WATERS_SYNAPT_TRAP = "Waters Synapt (trap)";
         public const string WATERS_SYNAPT_TRANSFER = "Waters Synapt (transfer)";
@@ -209,6 +238,7 @@ namespace pwiz.Skyline.Model
         public static readonly string[] METHOD_TYPES =
             {
                 AGILENT6400,
+                AGILENT_MASSHUNTER_12_METHOD,
                 BRUKER_TOF,
                 BRUKER_TIMSTOF,
                 ABI_QTRAP,
@@ -216,21 +246,27 @@ namespace pwiz.Skyline.Model
                 ABI_7500,
                 ABI_7600,
                 SHIMADZU,
+                THERMO,
                 THERMO_TSQ,
                 THERMO_LTQ,
                 THERMO_QUANTIVA,
                 THERMO_ALTIS,
+                THERMO_STELLAR,
                 THERMO_EXPLORIS,
                 THERMO_ECLIPSE,
                 THERMO_FUSION,
                 THERMO_FUSION_LUMOS,
-                WATERS_XEVO_TQ,
-                WATERS_QUATTRO_PREMIER,
+                WATERS_XEVO_TQ_MASS_LYNX,
+                WATERS_XEVO_TQ_WATERS_CONNECT,
+                WATERS_QUATTRO_PREMIER
             };
 
         public static readonly string[] TRANSITION_LIST_TYPES =
             {
                 AGILENT,
+                AGILENT_MASSHUNTER_12,
+                AGILENT_MASSHUNTER_12_ULTIVO,
+                AGILENT_MASSHUNTER_12_6495D,
                 BRUKER,
                 ABI,
                 SHIMADZU,
@@ -247,43 +283,77 @@ namespace pwiz.Skyline.Model
                 BRUKER_TIMSTOF,
                 THERMO_Q_EXACTIVE,
                 THERMO_FUSION,
+                THERMO_STELLAR,
                 WATERS_SYNAPT_TRAP,
                 WATERS_SYNAPT_TRANSFER,
                 WATERS_XEVO_QTOF,
             };
 
         private static readonly Dictionary<string, string> METHOD_EXTENSIONS;
+        private static readonly Dictionary<string, string> THERMO_TYPE_TO_INSTALLATION_TYPE;
 
         static ExportInstrumentType()
         {
             METHOD_EXTENSIONS = new Dictionary<string, string>
-                                   {
-                                       {ABI_QTRAP, EXT_AB_SCIEX},
-                                       {ABI_TOF, EXT_AB_SCIEX},
-                                       {ABI_7500, EXT_SCIEX_OS},
-                                       {ABI_7600, EXT_SCIEX_OS},
-                                       {AGILENT6400, EXT_AGILENT},
-                                       {BRUKER_TOF, EXT_BRUKER},
-                                       {BRUKER_TIMSTOF, EXT_BRUKER_TIMSTOF},
-                                       {SHIMADZU, EXT_SHIMADZU},
-                                       {THERMO_TSQ, EXT_THERMO},
-                                       {THERMO_LTQ, EXT_THERMO},
-                                       {THERMO_QUANTIVA, EXT_THERMO},
-                                       {THERMO_ALTIS, EXT_THERMO},
-                                       {THERMO_EXPLORIS, EXT_THERMO},
-                                       {THERMO_ECLIPSE, EXT_THERMO},
-                                       {THERMO_FUSION, EXT_THERMO},
-                                       {THERMO_FUSION_LUMOS, EXT_THERMO},
-                                       {WATERS_XEVO_TQ, EXT_WATERS},
-                                       {WATERS_QUATTRO_PREMIER, EXT_WATERS}
-                                   };
+            {
+                { ABI_QTRAP, EXT_AB_SCIEX },
+                { ABI_TOF, EXT_AB_SCIEX },
+                { ABI_7500, EXT_SCIEX_OS },
+                { ABI_7600, EXT_SCIEX_OS },
+                { AGILENT6400, EXT_AGILENT },
+                { AGILENT_MASSHUNTER_12_METHOD, EXT_AGILENT },
+                { BRUKER_TOF, EXT_BRUKER },
+                { BRUKER_TIMSTOF, EXT_BRUKER_TIMSTOF },
+                { SHIMADZU, EXT_SHIMADZU },
+                { THERMO, EXT_THERMO },
+                { THERMO_TSQ, EXT_THERMO },
+                { THERMO_LTQ, EXT_THERMO },
+                { THERMO_ENDURA, EXT_THERMO },
+                { THERMO_QUANTIVA, EXT_THERMO },
+                { THERMO_ALTIS, EXT_THERMO },
+                { THERMO_STELLAR, EXT_THERMO },
+                { THERMO_EXPLORIS, EXT_THERMO },
+                { THERMO_ASCEND, EXT_THERMO },
+                { THERMO_FUSION, EXT_THERMO },
+                { THERMO_FUSION_LUMOS, EXT_THERMO },
+                { THERMO_ECLIPSE, EXT_THERMO },
+                { THERMO_EXCEDION_PRO, EXT_THERMO },
+                { THERMO_ASTRAL, EXT_THERMO },
+                { THERMO_ASTRAL_ZOOM, EXT_THERMO },
+                { WATERS_XEVO_TQ_MASS_LYNX, EXT_WATERS },
+                { WATERS_QUATTRO_PREMIER, EXT_WATERS }
+            };
+
+            THERMO_TYPE_TO_INSTALLATION_TYPE = new Dictionary<string, string>
+            {
+                { THERMO_ENDURA, THERMO_ENDURA_REG },
+                { THERMO_QUANTIVA, THERMO_QUANTIVA_REG },
+                { THERMO_ALTIS, THERMO_ALTIS_REG },
+                { THERMO_STELLAR, THERMO_STELLAR_REG },
+                { THERMO_FUSION, THERMO_FUSION_REG },
+                { THERMO_EXPLORIS, THERMO_EXPLORIS_REG },
+                { THERMO_FUSION_LUMOS, THERMO_FUSION_LUMOS_REG },
+                { THERMO_ECLIPSE, THERMO_ECLIPSE_REG },
+                { THERMO_EXCEDION_PRO, THERMO_EXCEDION_PRO_REG },
+                { THERMO_ASTRAL, THERMO_ASTRAL_REG },
+                { THERMO_ASTRAL_ZOOM, THERMO_ASTRAL_ZOOM_REG },
+                { THERMO_ASCEND, THERMO_ASCEND_REG },
+            };
         }
 
         public static string TransitionListExtension(string instrument)
         {
-            return Equals(instrument, SHIMADZU)
-                ? ShimadzuMassListExporter.EXT_SHIMADZU_TRANSITION_LIST
-                : TextUtil.EXT_CSV;
+            switch (instrument)
+            {
+                case AGILENT_MASSHUNTER_12:
+                case AGILENT_MASSHUNTER_12_6495D:
+                case AGILENT_MASSHUNTER_12_ULTIVO:
+                    return AgilentUltivoMethodExporter.EXT_AGILENT_MH12_TRANSITION_LIST;
+                case SHIMADZU:
+                    return ShimadzuMassListExporter.EXT_SHIMADZU_TRANSITION_LIST;
+                default:
+                    return TextUtil.EXT_CSV;
+            }
         }
 
         public static string IsolationListExtension(string instrument)
@@ -312,11 +382,35 @@ namespace pwiz.Skyline.Model
             return METHOD_EXTENSIONS.TryGetValue(instrument, out ext) ? ext : null;
         }
 
+        public static string ThermoInstallationType(string instrument)
+        {
+            string installationType;
+            return THERMO_TYPE_TO_INSTALLATION_TYPE.TryGetValue(instrument, out installationType) ? installationType : null;
+        }
+
+        public static string ThermoTypeFromInstallationType(string installationType)
+        {
+            foreach (var typeToInstallationType in THERMO_TYPE_TO_INSTALLATION_TYPE)
+            {
+                if (Equals(installationType, typeToInstallationType.Value))
+                    return typeToInstallationType.Key;
+            }
+            return null;
+        }
+
         public static bool IsFullScanInstrumentType(string type)
         {
             return Equals(type, THERMO_LTQ) ||
+                   Equals(type, THERMO_STELLAR) ||
                    Equals(type, THERMO_Q_EXACTIVE) ||
+                   Equals(type, THERMO_EXPLORIS) ||
+                   Equals(type, THERMO_ASCEND) ||
                    Equals(type, THERMO_FUSION) ||
+                   Equals(type, THERMO_FUSION_LUMOS) ||
+                   Equals(type, THERMO_ECLIPSE) ||
+                   Equals(type, THERMO_EXCEDION_PRO) ||
+                   Equals(type, THERMO_ASTRAL) ||
+                   Equals(type, THERMO_ASTRAL_ZOOM) ||
                    Equals(type, AGILENT_TOF) ||
                    Equals(type, WATERS_SYNAPT_TRAP) ||
                    Equals(type, WATERS_SYNAPT_TRANSFER) ||
@@ -347,12 +441,16 @@ namespace pwiz.Skyline.Model
         {
             return Equals(type, AGILENT) ||
                    Equals(type, AGILENT6400) ||
+                   Equals(type, AGILENT_MASSHUNTER_12) ||
+                   Equals(type, AGILENT_MASSHUNTER_12_METHOD) ||
+                   Equals(type, AGILENT_MASSHUNTER_12_ULTIVO) ||
+                   Equals(type, AGILENT_MASSHUNTER_12_6495D) ||
+                   Equals(type, AGILENT_MASSHUNTER_12_6495C) ||
                    Equals(type, THERMO) ||
                    Equals(type, ABI_QTRAP) ||
-                   Equals(type, ABI)
-                // TODO: TSQ Method writing API does not yet support triggered methods
-                // || Equals(type, THERMO_TSQ)
-                   ;
+                   Equals(type, ABI);
+            // TSQ Method writing API does not support triggered methods
+            // || Equals(type, THERMO_TSQ)
         }
 
         public static bool CanTrigger(string instrumentType, SrmDocument document, int? replicateIndex)
@@ -364,7 +462,8 @@ namespace pwiz.Skyline.Model
         public static bool IsSingleWindowInstrumentType(string type)
         {
             return Equals(type, WATERS) ||
-                   Equals(type, WATERS_XEVO_TQ) ||
+                   Equals(type, WATERS_XEVO_TQ_MASS_LYNX) ||
+                   Equals(type, WATERS_XEVO_TQ_WATERS_CONNECT) ||
                    Equals(type, WATERS_QUATTRO_PREMIER);
         }
     }
@@ -386,6 +485,7 @@ namespace pwiz.Skyline.Model
         public virtual int PrimaryTransitionCount { get; set; }
         public virtual int DwellTime { get; set; }
         public virtual double AccumulationTime { get; set; }
+        public virtual double XICWidth { get; set; }
         public virtual bool UseSlens { get; set; }
         public virtual bool WriteCompensationVoltages { get; set; }
         public virtual bool AddEnergyRamp { get; set; }
@@ -401,6 +501,7 @@ namespace pwiz.Skyline.Model
 
         public virtual bool ExportMultiQuant { get; set; }
         public virtual bool ExportSureQuant { get; set; }
+        public virtual bool ExportSciexOSQuant { get; set; }
 
         public virtual double? IntensityThresholdPercent { get; set; }
         public virtual double? IntensityThresholdValue { get; set; }
@@ -414,6 +515,7 @@ namespace pwiz.Skyline.Model
         public virtual bool ExportEdcMass { get; set; }
 
         public virtual double Ms1RepetitionTime { get; set; }
+        public virtual string SkylineDocumentFileName { get; set; }
 
         public TExp InitExporter<TExp>(TExp exporter)
             where TExp : AbstractMassListExporter
@@ -434,6 +536,7 @@ namespace pwiz.Skyline.Model
             exporter.SchedulingReplicateIndex = SchedulingReplicateNum;
             exporter.SchedulingAlgorithm = SchedulingAlgorithm;
             exporter.PolarityFilter = PolarityFilter;
+            exporter.SkylineDocumentFileName = SkylineDocumentFileName;
             return exporter;
         }
 
@@ -456,16 +559,19 @@ namespace pwiz.Skyline.Model
                 case ExportInstrumentType.ABI_7600:
                     return ExportSciexOsMethod(doc, path, template, instrumentType);
                 case ExportInstrumentType.AGILENT:
+                case ExportInstrumentType.AGILENT_MASSHUNTER_12:
+                case ExportInstrumentType.AGILENT_MASSHUNTER_12_ULTIVO:
+                case ExportInstrumentType.AGILENT_MASSHUNTER_12_6495D:
+                    return ExportAgilentCsv(doc, path, instrumentType);
                 case ExportInstrumentType.AGILENT6400:
-                    if (type == ExportFileType.List)
-                        return ExportAgilentCsv(doc, path);
-                    else
-                        return ExportAgilentMethod(doc, path, template);
+                    return ExportAgilentMethod(doc, path, template);
+                case ExportInstrumentType.AGILENT_MASSHUNTER_12_METHOD:
+                    return ExportAgilentUltivoMethod(doc, path, template);
                 case ExportInstrumentType.AGILENT_TOF:
                     if (type == ExportFileType.IsolationList)
                         return ExportAgilentIsolationList(doc, path, template);
                     else
-                        throw new InvalidOperationException(string.Format(Resources.ExportProperties_ExportFile_Unrecognized_instrument_type__0__, instrumentType));
+                        throw new InvalidOperationException(string.Format(ModelResources.ExportProperties_ExportFile_Unrecognized_instrument_type__0__, instrumentType));
                 case ExportInstrumentType.BRUKER_TOF:
                     if (doc.Settings.TransitionSettings.FullScan.AcquisitionMethod == FullScanAcquisitionMethod.DIA)
                     {
@@ -489,6 +595,12 @@ namespace pwiz.Skyline.Model
                         return ExportThermoQuantivaCsv(doc, path);
                     else
                         return ExportThermoQuantivaMethod(doc, path, template, instrumentType);
+                case ExportInstrumentType.THERMO_STELLAR:
+                    if (type == ExportFileType.IsolationList)
+                        return ExportThermoStellarIsolationList(doc, path, template, instrumentType);
+                    else
+                        return ExportThermoStellarMethod(doc, path, template, instrumentType);
+
                 case ExportInstrumentType.THERMO_FUSION:
                     if (type == ExportFileType.IsolationList)
                     {
@@ -502,13 +614,17 @@ namespace pwiz.Skyline.Model
                                 DebugCycles);
                             return null;
                         }
-                        return ExportThermoFusionIsolationList(doc, path, template);
+                        return ExportThermoFusionIsolationList(doc, path, template, instrumentType);
                     }
                     else
                         return ExportThermoSureQuantMethod(doc, path, template, instrumentType);
                 case ExportInstrumentType.THERMO_ECLIPSE:
+                case ExportInstrumentType.THERMO_EXCEDION_PRO:
                 case ExportInstrumentType.THERMO_EXPLORIS:
                 case ExportInstrumentType.THERMO_FUSION_LUMOS:
+                case ExportInstrumentType.THERMO_ASTRAL:
+                case ExportInstrumentType.THERMO_ASTRAL_ZOOM:
+                case ExportInstrumentType.THERMO_ASCEND:
                     return ExportThermoSureQuantMethod(doc, path, template, instrumentType);
                 case ExportInstrumentType.SHIMADZU:
                     if (type == ExportFileType.List)
@@ -535,7 +651,7 @@ namespace pwiz.Skyline.Model
                 case ExportInstrumentType.WATERS:
                 case ExportInstrumentType.WATERS_SYNAPT_TRAP:
                 case ExportInstrumentType.WATERS_SYNAPT_TRANSFER:
-                case ExportInstrumentType.WATERS_XEVO_TQ:
+                case ExportInstrumentType.WATERS_XEVO_TQ_MASS_LYNX:
                 case ExportInstrumentType.WATERS_XEVO_QTOF:
                     if (type == ExportFileType.List)
                         return ExportWatersCsv(doc, path);
@@ -543,10 +659,12 @@ namespace pwiz.Skyline.Model
                         return ExportWatersIsolationList(doc, path, template, instrumentType);
                     else
                         return ExportWatersMethod(doc, path, template);
+                case ExportInstrumentType.WATERS_XEVO_TQ_WATERS_CONNECT:
+                    return ExportWatersConnectMethod(doc, path, template);
                 case ExportInstrumentType.WATERS_QUATTRO_PREMIER:
                     return ExportWatersQMethod(doc, path, template);
                 default:
-                    throw new InvalidOperationException(string.Format(Resources.ExportProperties_ExportFile_Unrecognized_instrument_type__0__, instrumentType));
+                    throw new InvalidOperationException(string.Format(ModelResources.ExportProperties_ExportFile_Unrecognized_instrument_type__0__, instrumentType));
             }
         }
 
@@ -593,6 +711,10 @@ namespace pwiz.Skyline.Model
         public AbstractMassListExporter ExportSciexOsMethod(SrmDocument document, string fileName, string templateName, string instrumentType)
         {
             var exporter = InitExporter(new SciexOsMethodExporter(document, instrumentType));
+            exporter.ExportSciexOSQuant = ExportSciexOSQuant;
+            if (ExportSciexOSQuant)
+                exporter.XICWidth = XICWidth;
+
             if (MethodType == ExportMethodType.Standard)
             {
                 switch (instrumentType)
@@ -605,13 +727,27 @@ namespace pwiz.Skyline.Model
                         break;
                 }
             }
+            else if (MethodType == ExportMethodType.Scheduled || instrumentType == ExportInstrumentType.ABI_7600)
+                exporter.AccumulationTime = AccumulationTime;
+
+
             PerformLongExport(m => exporter.ExportMethod(fileName, templateName, m));
             return exporter;
         }
 
-        public AbstractMassListExporter ExportAgilentCsv(SrmDocument document, string fileName)
+        public AbstractMassListExporter ExportAgilentCsv(SrmDocument document, string fileName, string instrument)
         {
-            var exporter = InitExporter(new AgilentMassListExporter(document));
+            AgilentMassListExporter exporter;
+            switch (instrument)
+            {
+                case ExportInstrumentType.AGILENT:
+                    exporter = InitExporter(new AgilentMassListExporter.AgilentMH10MassListExporter(document, instrument));
+                    break;
+                default:
+                    exporter = InitExporter(new AgilentMassListExporter.AgilentMH121MassListExporter(document, instrument));
+                    break;
+            }
+            
             if (MethodType == ExportMethodType.Standard)
                 exporter.DwellTime = DwellTime;
             exporter.Export(fileName);
@@ -622,6 +758,16 @@ namespace pwiz.Skyline.Model
         public AbstractMassListExporter ExportAgilentMethod(SrmDocument document, string fileName, string templateName)
         {
             var exporter = InitExporter(new AgilentMethodExporter(document));
+            if (MethodType == ExportMethodType.Standard)
+                exporter.DwellTime = DwellTime;
+            PerformLongExport(m => exporter.ExportMethod(fileName, templateName, m));
+
+            return exporter;
+        }
+
+        public AbstractMassListExporter ExportAgilentUltivoMethod(SrmDocument document, string fileName, string templateName)
+        {
+            var exporter = InitExporter(new AgilentUltivoMethodExporter(document));
             if (MethodType == ExportMethodType.Standard)
                 exporter.DwellTime = DwellTime;
             PerformLongExport(m => exporter.ExportMethod(fileName, templateName, m));
@@ -766,7 +912,7 @@ namespace pwiz.Skyline.Model
             return exporter;
         }
 
-        public AbstractMassListExporter ExportThermoFusionIsolationList(SrmDocument document, string fileName, string templateName)
+        public AbstractMassListExporter ExportThermoFusionIsolationList(SrmDocument document, string fileName, string templateName, string instrumentType)
         {
             var exporter = InitExporter(new ThermoFusionMassListExporter(document));
             exporter.UseSlens = UseSlens;
@@ -776,6 +922,30 @@ namespace pwiz.Skyline.Model
 
             return exporter;
         }
+
+        public AbstractMassListExporter ExportThermoStellarIsolationList(SrmDocument document, string fileName, string templateName, string instrumentType)
+        {
+            var exporter = InitExporter(new ThermoStellarMassListExporter(document));
+            exporter.WriteFaimsCv = WriteCompensationVoltages;
+            if (MethodType == ExportMethodType.Standard)
+                exporter.RunLength = RunLength;
+            PerformLongExport(m => exporter.ExportMethod(fileName, templateName, m));
+
+            return exporter;
+        }
+
+        public AbstractMassListExporter ExportThermoStellarMethod(SrmDocument document, string fileName,
+            string templateName, string instrumentType)
+        {
+            var exporter = InitExporter(new ThermoStellarMethodExporter(document));
+            exporter.WriteFaimsCv = WriteCompensationVoltages;
+            if (MethodType == ExportMethodType.Standard)
+                exporter.RunLength = RunLength;
+            PerformLongExport(m => exporter.ExportMethod(fileName, templateName, m));
+
+            return exporter;
+        }
+
 
         public void ExportThermoFusionDiaList(IsolationScheme isolationScheme, int? maxInclusions, string fileName,
             int calculationTime, bool debugCycles)
@@ -873,21 +1043,62 @@ namespace pwiz.Skyline.Model
             return exporter;
         }
 
+        public AbstractMassListExporter ExportWatersConnectMethod(SrmDocument document, string exportMethodUrlString, string templateMethodUrlString)
+        {
+            if (exportMethodUrlString == null)
+            {
+                // doing method file count
+                var exporter = InitExporter(new WatersConnectMethodExporter(document, null));
+                exporter.ServerDecidesOnBuckets = (ExportStrategy == ExportStrategy.WcDecide);
+                PerformLongExport(m => exporter.ExportMethod(null, null, null, m));
+                return exporter;
+            }
+
+            var templateMethodUrl = new WatersConnectAcquisitionMethodUrl(templateMethodUrlString);
+            var targetFolderUrl = new WatersConnectUrl(exportMethodUrlString);
+            var methodName = targetFolderUrl.InjectionId;       // This is a hack to pass method name to the exporter
+            targetFolderUrl = targetFolderUrl.ChangeInjectionId(null); // Clear the injection ID so that it does not get used in the export
+
+            if (templateMethodUrl.ServerUrl != targetFolderUrl.ServerUrl)
+            {
+                throw new ApplicationException(ModelResources.ExportProperties_ExportWatersConnectMethod_Cannot_use_a_template_method_from_another_server_);
+            }
+
+            // get the account from the settings
+            var account = Settings.Default.RemoteAccountList.GetRemoteAccount(targetFolderUrl);
+            if (account is WatersConnectAccount wcAcct)
+            {
+                var exporter = InitExporter(new WatersConnectMethodExporter(document, wcAcct)); // Load transition data into the memory list
+                if (MethodType == ExportMethodType.Standard)
+                {
+                    exporter.RunLength = RunLength;
+                }
+                exporter.ServerDecidesOnBuckets = (ExportStrategy == ExportStrategy.WcDecide);
+                exporter.MethodType = MethodType;
+                // decode URLs from the string parameters
+                // Convert to JSON and upload
+                PerformLongExport(m => exporter.ExportMethod(methodName, targetFolderUrl, templateMethodUrl, m));
+                return exporter;
+            }
+            else
+                throw new ApplicationException(ModelResources.ExportProperties_ExportWatersConnectMethod_No_matching_Waters_Connect_account_is_found_for_this_URL_);
+        }
+
         public abstract void PerformLongExport(Action<IProgressMonitor> performExport);
     }
 
     public static class ExportOptimize
     {
-        public static string NONE { get { return Resources.ExportOptimize_NONE_None; }}
-        public static string CE { get { return Resources.ExportOptimize_CE_Collision_Energy; }}
-        public static string DP { get { return Resources.ExportOptimize_DP_Declustering_Potential; }}
-        public static string COV { get { return Resources.ExportOptimize_COV_Compensation_Voltage; } }
+        public static string NONE { get { return ModelResources.ExportOptimize_NONE_None; }}
+        public static string CE { get { return ModelResources.ExportOptimize_CE_Collision_Energy; }}
+        public static string DP { get { return ModelResources.ExportOptimize_DP_Declustering_Potential; }}
+        public static string COV { get { return ModelResources.ExportOptimize_COV_Compensation_Voltage; } }
 
         public static string[] OptimizeTypes { get { return new[] { NONE, CE, DP, COV }; } }
 
-        public static string COV_ROUGH { get { return Resources.ExportOptimize_COV_ROUGH_Rough_Tune; } }
-        public static string COV_MEDIUM { get { return Resources.ExportOptimize_COV_MEDIUM_Medium_Tune; } }
-        public static string COV_FINE { get { return Resources.ExportOptimize_COV_FINE_Fine_Tune; } }
+        public static string COV_ROUGH { get { return ModelResources.ExportOptimize_COV_ROUGH_Rough_Tune; } }
+        public static string COV_MEDIUM { get { return ModelResources.ExportOptimize_COV_MEDIUM_Medium_Tune; } }
+        public static string COV_FINE { get { return ModelResources.ExportOptimize_COV_FINE_Fine_Tune; } }
 
         public static string[] CompensationVoltageTuneTypes { get { return new[] { COV_ROUGH, COV_MEDIUM, COV_FINE }; } }
     }
@@ -926,6 +1137,79 @@ namespace pwiz.Skyline.Model
         protected override string InstrumentType
         {
             get { return ExportInstrumentType.THERMO; }
+        }
+
+        protected void GetRetentionStartAndEnd(PeptideDocNode peptide, TransitionGroupDocNode precursor,
+            out string start, out string end)
+        {
+            start = string.Empty;
+            end = string.Empty;
+            var prediction = Document.Settings.PeptideSettings.Prediction;
+            double? predictedRT = prediction.PredictRetentionTime(Document, peptide, precursor,
+                SchedulingReplicateIndex, SchedulingAlgorithm, false, out var windowRT);
+            // Start Time and End Time
+            if (predictedRT.HasValue)
+            {
+                var startNum = RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT.Value - windowRT / 2) ?? 0;
+                var endNum = RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT.Value + windowRT / 2) ?? 0;
+                // Make sure start and end times are not negative
+                start = Math.Max(startNum, 0).ToString(CultureInfo);
+                end = Math.Max(endNum, 0).ToString(CultureInfo);
+            }
+        }
+        
+        /// <summary>
+        /// Returns a normalized collision energy (NCE) for a full-scan instrument,
+        /// supporting collision energy optimization, even if the CE predictor is set
+        /// to "None" where a default value is used with steps of 1 NCE unit.
+        /// </summary>
+        protected double GetNormalizedCollisionEnergy(PeptideDocNode nodePep, TransitionGroupDocNode nodeTranGroup,
+            TransitionDocNode nodeTran, double defaultNCE, int step)
+        {
+            double ce = 0;
+            var cePredictor = Document.Settings.TransitionSettings.Prediction.CollisionEnergy;
+            // Avoid using a predictor not intended for NCE
+            if (cePredictor != null && cePredictor.Conversions.All(c => c.Slope == 0))
+                ce = GetCollisionEnergy(nodePep, nodeTranGroup, nodeTran, step);
+            if (ce == 0)
+            {
+                ce = defaultNCE;
+                if (Equals(OptimizeType, ExportOptimize.CE))
+                    ce += step;
+            }
+
+            return ce;
+        }
+
+        /// <summary>
+        /// Returns a normalized collision energy (NCE) for a full-scan instrument,
+        /// supporting collision energy optimization, even if the CE predictor is set
+        /// to "None" where a default value is used with steps of 1 NCE unit. But avoiding
+        /// using this precursor-based determination for DIA, and instead using either
+        /// a narrow window DIA value or a wide window DIA value.
+        /// </summary>
+        protected double GetNormalizedCollisionEnergy(PeptideDocNode nodePep, TransitionGroupDocNode nodeTranGroup,
+            TransitionDocNode nodeTran, double defaultNce, double wideDiaNce, int step)
+        {
+            // Note that this is normalized CE (not absolute)
+            var fullScan = Document.Settings.TransitionSettings.FullScan;
+            var nce = defaultNce;
+            if (fullScan.AcquisitionMethod != FullScanAcquisitionMethod.DIA)
+            {
+                nce = GetNormalizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran, nce, step);
+            }
+            else if (fullScan.IsolationScheme != null)
+            {
+                // Suggested by Thermo to use 27 for normal isolation ranges and 30 for wider windows
+                var scheme = fullScan.IsolationScheme;
+                if (!scheme.FromResults && !scheme.IsAllIons)
+                {
+                    if (scheme.PrespecifiedIsolationWindows.Average(iw => iw.IsolationEnd - iw.IsolationStart) >= 5)
+                        nce = wideDiaNce;
+                }
+            }
+
+            return nce;
         }
 
         protected override void WriteTransition(TextWriter writer,
@@ -1068,85 +1352,42 @@ namespace pwiz.Skyline.Model
             writer.WriteLine();
         }
 
-        protected const string EXE_BUILD_METHOD = @"Method\Thermo\BuildThermoMethod";
+        public const string EXE_BUILD_METHOD = @"Method\Thermo\BuildThermoMethod";
 
-        // ReSharper disable LocalizableElement
-        private static readonly string[] DEPENDENCY_LIBRARIES = {
-                                                                    "Thermo.TNG.MethodXMLFactory.dll",
-                                                                    "Thermo.TNG.MethodXMLInterface.dll"
-                                                                };
-        // ReSharper restore LocalizableElement
+        public static string ExeBuildRelativePath => Path.GetDirectoryName(EXE_BUILD_METHOD);
 
-        protected static void EnsureLibraries()
+        protected ThermoDllFinder Finder { get; private set; }
+
+        protected bool EnsureLibraries(string expectedInstrumentType)
         {
-            string skylinePath = Assembly.GetExecutingAssembly().Location;
-            if (string.IsNullOrEmpty(skylinePath))
-                throw new IOException(Resources.ThermoMassListExporter_EnsureLibraries_Thermo_method_creation_software_may_not_be_installed_correctly_);
-
-            // ReSharper disable ConstantNullCoalescingCondition
-            string buildSubdir = Path.GetDirectoryName(EXE_BUILD_METHOD) ?? string.Empty;
-            string exeDir = Path.Combine(Path.GetDirectoryName(skylinePath) ?? string.Empty, buildSubdir);
-            string instrumentSoftwarePath = GetSoftwarePath();                                                        
-            if (instrumentSoftwarePath == null)
+            Finder = new ThermoDllFinder();
+            var instrumentInfo = Finder.GetSoftwareInfo();
+            string instrumentType = instrumentInfo.InstrumentType;
+            if (instrumentType == null)
             {
-                // If all the necessary libraries exist, then continue even if MassLynx is gone.
-                foreach (var libraryName in DEPENDENCY_LIBRARIES)
-                {
-                    if (!File.Exists(Path.Combine(exeDir, libraryName)))
-                        throw new IOException(Resources.ThermoMassListExporter_EnsureLibraries_Failed_to_find_a_valid_Thermo_instrument_installation_);
-                }
-                return;
+                throw new IOException(TextUtil.LineSeparate(ModelResources.ThermoMassListExporter_EnsureLibraries_Failed_to_find_a_valid_Thermo_instrument_installation_,
+                    instrumentInfo.FailureReason));
             }
-
-            // ReSharper restore ConstantNullCoalescingCondition
-            foreach (var library in DEPENDENCY_LIBRARIES)
+            if (!Equals(expectedInstrumentType, instrumentType))
             {
-                string srcFile = Path.Combine(instrumentSoftwarePath, library);
-                if (!File.Exists(srcFile))
-                {
-                    throw new IOException(
-                        string.Format(Resources.ThermoMassListExporter_EnsureLibraries_Thermo_instrument_software_may_not_be_installed_correctly__The_library__0__could_not_be_found_,
-                                      srcFile));
-                }
-                // If destination file does not exist or has a different modification time from
-                // the source, then copy the source file from the installation.
-                string destFile = Path.Combine(exeDir, library);
-                if (!File.Exists(destFile) || !Equals(File.GetLastWriteTime(destFile), File.GetLastWriteTime(srcFile)))
-                    File.Copy(srcFile, destFile, true);
+                throw new IOException(string.Format(
+                    ModelResources.ThermoMassListExporter_EnsureLibraries_The_installed_Thermo_instrument_type___0___does_not_match_the_requested_output_method_type___1___,
+                    instrumentType, expectedInstrumentType));
             }
+            return true;
         }
 
-        private static string GetSoftwarePath()
+        protected List<string> GetTypeAndVersionArguments()
         {
-            try
-            {
-                // CONSIDER: Might be worth breaking this up to provide more helpful error messages
-                using (var tngKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Wow6432Node\Thermo Instruments\TNG"))
-                using (var machineKey = GetFirstSubKey(tngKey))
-                using (var versionKey = GetFirstSubKey(machineKey))
-                {
-                    if (versionKey == null)
-                        return null;
-                    var valueObject = versionKey.GetValue(@"ProgramPath");
-                    if (valueObject == null)
-                        return null;
-                    return valueObject.ToString();
-                }
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private static RegistryKey GetFirstSubKey(RegistryKey parentKey)
-        {
-            if (parentKey == null)
-                return null;
-            int keyCount = parentKey.SubKeyCount;
-            if (keyCount < 1)
-                return null;
-            return parentKey.OpenSubKey(parentKey.GetSubKeyNames()[0]);
+            var softwareInfo = Finder.GetSoftwareInfo();
+            Assume.IsNotNull(softwareInfo.InstrumentType, @"Missing instrument type running Thermo method export");
+            var argv = new List<string> { @"-t",  softwareInfo.InstrumentType };
+            double registryInstrumentVer = Finder.GetSoftwareInfo().Version;
+            if (registryInstrumentVer > 0)
+                argv.AddRange(new[] { @"-v", registryInstrumentVer.ToString(CultureInfo.InvariantCulture) });
+            // For debugging: export method update XML to a file
+            // argv.Add(@"-x");
+            return argv;
         }
     }
 
@@ -1193,8 +1434,11 @@ namespace pwiz.Skyline.Model
             writer.Write(@"Polarity");
             writer.Write(FieldSeparator);
             writer.Write(@"Precursor (m/z)");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Product (m/z)");
+            if(IsolationList == IsolationStrategy.transition)
+            {
+                writer.Write(FieldSeparator);
+                writer.Write(@"Product (m/z)");
+            }
             writer.Write(FieldSeparator);
             writer.Write(@"Collision Energy (V)");
             if (UseSlens)
@@ -1298,9 +1542,12 @@ namespace pwiz.Skyline.Model
 
             writer.Write(nodeTranGroup.PrecursorCharge > 0 ? @"Positive" : @"Negative");
             writer.Write(FieldSeparator);
-            writer.Write((Math.Truncate(1000*nodeTranGroup.PrecursorMz)/1000).ToString(CultureInfo));
-            writer.Write(FieldSeparator);
-            writer.Write(GetProductMz(SequenceMassCalc.PersistentMZ(nodeTran.Mz), step).ToString(CultureInfo));
+            writer.Write((Math.Truncate(1000 * nodeTranGroup.PrecursorMz) / 1000).ToString(CultureInfo));
+            if (IsolationList == IsolationStrategy.transition)
+            {
+                writer.Write(FieldSeparator);
+                writer.Write(GetProductMz(SequenceMassCalc.PersistentMZ(nodeTran.Mz), step).ToString(CultureInfo));
+            }
             writer.Write(FieldSeparator);
             writer.Write(Math.Round(GetCollisionEnergy(nodePep, nodeTranGroup, nodeTran, step), 1).ToString(CultureInfo));
             if (UseSlens)
@@ -1752,6 +1999,11 @@ namespace pwiz.Skyline.Model
             MethodExporter.ExportMethod(EXE_BUILD_TSQ_METHOD, new List<string>(),
                 fileName, templateName, MemoryOutput, progressMonitor);
         }
+
+        public static bool IsThermoMethod(string instrumentType, string fileName)
+        {
+            return fileName.EndsWith(ExportInstrumentType.MethodExtension(instrumentType));
+        }
     }
 
     public class ThermoLtqMethodExporter : ThermoMassListExporter
@@ -1799,25 +2051,32 @@ namespace pwiz.Skyline.Model
 
         public void ExportMethod(string fileName, string templateName, string instrumentType, IProgressMonitor progressMonitor)
         {
-            if (fileName != null)
-                EnsureLibraries();
+            string registryInstrumentType = ExportInstrumentType.ThermoInstallationType(instrumentType);
+            if (fileName != null && !EnsureLibraries(registryInstrumentType))
+                return;
 
             if (!InitExport(fileName, progressMonitor))
                 return;
 
-            var argv = new List<string>();
-            if (instrumentType.Equals(ExportInstrumentType.THERMO_ENDURA))
-            {
-                argv.Add(@"-e");
-            }
-            else if (instrumentType.Equals(ExportInstrumentType.THERMO_QUANTIVA))
-            {
-                argv.Add(@"-q");
-            }
-            else if (instrumentType.Equals(ExportInstrumentType.THERMO_ALTIS))
-            {
-                argv.Add(@"-a");
-            }
+            var argv = GetTypeAndVersionArguments();
+            MethodExporter.ExportMethod(EXE_BUILD_METHOD, argv, fileName, templateName, MemoryOutput, progressMonitor);
+        }
+    }
+
+    public class ThermoStellarMethodExporter : ThermoStellarMassListExporter
+    {
+        public ThermoStellarMethodExporter(SrmDocument document) : base(document){ }
+
+        public override void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
+        {
+            string registryInstrumentType = @"Stellar";
+            if (fileName != null && !EnsureLibraries(registryInstrumentType))
+                return;
+
+            if (!InitExport(fileName, progressMonitor))
+                return;
+
+            var argv = GetTypeAndVersionArguments();
             MethodExporter.ExportMethod(EXE_BUILD_METHOD, argv, fileName, templateName, MemoryOutput, progressMonitor);
         }
     }
@@ -1830,7 +2089,7 @@ namespace pwiz.Skyline.Model
             if (!surequant)
             {
                 IsPrecursorLimited = true;
-                IsolationList = true;
+                IsolationList = IsolationStrategy.precursor;
             }
             _instrumentType = instrumentType;
             _surequant = surequant;
@@ -1846,6 +2105,8 @@ namespace pwiz.Skyline.Model
         public double? IntensityThresholdPercent { get; set; }
         public double? IntensityThresholdValue { get; set; }
         public double? IntensityThresholdMin { get; set; }
+
+        protected override bool CanOptimizeWithoutEquations => true;
 
         protected override string InstrumentType => _instrumentType;
 
@@ -1989,7 +2250,9 @@ namespace pwiz.Skyline.Model
             writer.Write(FieldSeparator);
             writer.Write(nodeTran != null ? GetProductMz(SequenceMassCalc.PersistentMZ(nodeTran.Mz), step).ToString(CultureInfo) : string.Empty);
             writer.Write(FieldSeparator);
-            writer.Write(ThermoFusionMassListExporter.GetCE(Document, nodePep, nodeTranGroup, nodeTran).ToString(CultureInfo));
+            double narrowNCE = ThermoFusionMassListExporter.NARROW_NCE;
+            double wideNCE = ThermoFusionMassListExporter.WIDE_NCE;
+            writer.Write(GetNormalizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran, narrowNCE, wideNCE, step).ToString(CultureInfo));
 
             if (UseSlens)
             {
@@ -2027,28 +2290,14 @@ namespace pwiz.Skyline.Model
 
         public void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
         {
-            if (fileName != null)
-                EnsureLibraries();
+            string registryInstrumentType = ExportInstrumentType.ThermoInstallationType(_instrumentType);
+            if (fileName != null && !EnsureLibraries(registryInstrumentType))
+                return;
 
             if (!InitExport(fileName, progressMonitor))
                 return;
 
-            var argv = new List<string>();
-            switch (_instrumentType)
-            {
-                case ExportInstrumentType.THERMO_EXPLORIS:
-                    argv.Add(@"-p");
-                    break;
-                case ExportInstrumentType.THERMO_FUSION:
-                    argv.Add(@"-f");
-                    break;
-                case ExportInstrumentType.THERMO_FUSION_LUMOS:
-                    argv.Add(@"-l");
-                    break;
-                case ExportInstrumentType.THERMO_ECLIPSE:
-                    argv.Add(@"-c");
-                    break;
-            }
+            var argv = GetTypeAndVersionArguments();
             MethodExporter.ExportMethod(EXE_BUILD_METHOD, argv, fileName, templateName, MemoryOutput, progressMonitor);
         }
     }
@@ -2125,6 +2374,9 @@ namespace pwiz.Skyline.Model
 
     public class AbiMassListExporter : AbstractMassListExporter
     {
+        public const double XIC_WIDTH_MIN = 0;
+        public const double XIC_WIDTH_MAX = 1;
+
         public AbiMassListExporter(SrmDocument document)
             : this(document, null)
         {
@@ -2137,6 +2389,7 @@ namespace pwiz.Skyline.Model
 
         public double? DwellTime { get; set; }
         public double? AccumulationTime { get; set; }
+        public double? XICWidth { get; set; }
         protected PeptidePrediction.WindowRT RTWindow { get; private set; }
 
         private int OptimizeStepIndex { get; set; }
@@ -2234,7 +2487,7 @@ namespace pwiz.Skyline.Model
             string q1 = SequenceMassCalc.PersistentMZ(nodeTranGroup.PrecursorMz).ToString(CultureInfo);
             string q3 = nodeTran != null ? GetProductMz(SequenceMassCalc.PersistentMZ(nodeTran.Mz), step).ToString(CultureInfo) : string.Empty;
 
-            GetTransitionTimeValues(nodePep, nodeTranGroup, out var predictedRT, out var dwellOrRt);
+            GetTransitionTimeValues(nodePep, nodeTranGroup, out var predictedRT, out var dwellOrRt, out var xic, out var rt);
             GetPeptideAndGroupNames(nodePepGroup, nodePep, nodeTranGroup, nodeTran, step, out var extPeptideId, out var extGroupId);
 
             double ceValue = GetCollisionEnergy(nodePep, nodeTranGroup, nodeTran, step);
@@ -2268,11 +2521,14 @@ namespace pwiz.Skyline.Model
             }
             string averagePeakAreaText = averagePeakArea.HasValue ? averagePeakArea.Value.ToString(CultureInfo) : string.Empty;
 
-            var rtWindowText = RTWindow.Window.ToString(CultureInfo);
+            // Format with G15 (the .NET Framework default double precision) so net8's
+            // shortest-round-trippable ToString does not emit an extra digit and diverge from
+            // the net472 reference for this computed RT-window value.
+            var rtWindowText = RTWindow.Window.ToString(@"G15", CultureInfo);
             if (!RTWindow.IsExplicit)
             {
                 var variableRtWindow = GetVariableRtWindow(maxRtDiff);
-                rtWindowText = variableRtWindow.HasValue ? variableRtWindow.Value.ToString(CultureInfo) : string.Empty;
+                rtWindowText = variableRtWindow.HasValue ? variableRtWindow.Value.ToString(@"G15", CultureInfo) : string.Empty;
             }
 
             string primaryOrSecondary = string.Empty;
@@ -2298,7 +2554,9 @@ namespace pwiz.Skyline.Model
                     extGroupId,
                     averagePeakAreaText,
                     rtWindowText,
-                    primaryOrSecondary),
+                    primaryOrSecondary,
+                    xic,
+                    rt),
                 compensationVoltage);
 
             writer.Write(oneLine.Replace(',', FieldSeparator));
@@ -2312,7 +2570,9 @@ namespace pwiz.Skyline.Model
                                           string extGroupId,
                                           string averagePeakAreaText,
                                           string variableRtWindowText,
-                                          string primaryOrSecondary)
+                                          string primaryOrSecondary,
+                                          string xic,   // used for method export only
+                                          string rt)    // used for method export only
         {
             if (MethodType == ExportMethodType.Triggered) // CSV for triggered
             {
@@ -2418,23 +2678,32 @@ namespace pwiz.Skyline.Model
             return string.Empty;
         }
 
-        private void GetTransitionTimeValues(PeptideDocNode nodePep, TransitionGroupDocNode nodeTranGroup, out double? predictedRT, out string dwellOrRt)
+        private void GetTransitionTimeValues(PeptideDocNode nodePep, TransitionGroupDocNode nodeTranGroup, out double? predictedRT, out string dwellOrRt, out string xic, out string rt)
         {
-            if (MethodType == ExportMethodType.Standard)
-            {
-                predictedRT = new PeptidePrediction.WindowRT(0, false);
-                dwellOrRt = AccumulationTime.HasValue
-                    ? Math.Round(AccumulationTime.Value, 4).ToString(CultureInfo)
-                    : Math.Round(DwellTime.GetValueOrDefault(), 2).ToString(CultureInfo);
-                return;
-            }
-
             var prediction = Document.Settings.PeptideSettings.Prediction;
             predictedRT = prediction.PredictRetentionTime(Document, nodePep, nodeTranGroup,
                 SchedulingReplicateIndex, SchedulingAlgorithm, Document.Settings.HasResults, out var rtWindow);
 
-            dwellOrRt = (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT) ?? 0).ToString(CultureInfo);
-            RTWindow = rtWindow; // Store for later use
+            xic = XICWidth.HasValue
+                ? Math.Round(XICWidth.Value, 4).ToString(CultureInfo)
+                : 0.02.ToString(CultureInfo);
+
+            rt = (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT) ?? 0).ToString(CultureInfo);
+
+            // SCIEX transition lists have a column order q1,q3,<dwell-time|predicted-rt>
+            if (MethodType == ExportMethodType.Standard)
+            {
+                // Use dwell time for unscheduled methods
+                dwellOrRt = AccumulationTime.HasValue
+                    ? Math.Round(AccumulationTime.Value, 4).ToString(CultureInfo)
+                    : Math.Round(DwellTime.GetValueOrDefault(), 2).ToString(CultureInfo);
+            }
+            else
+            {
+                // Use retention time for scheduled methods
+                dwellOrRt = rt;
+                RTWindow = rtWindow; // Store for later use
+            }
         }
 
         private void GetValuesFromResults(TransitionDocNode nodeTran, double? predictedRT, out float? averagePeakArea,
@@ -2584,14 +2853,14 @@ namespace pwiz.Skyline.Model
 
         private void EnsureAnalyst(IProgressMonitor progressMonitor)
         {
-            string analystPath = AdvApi.GetPathFromProgId(@"Analyst.MassSpecMethod.1");
+            string analystPath = Advapi32.GetPathFromProgId(@"Analyst.MassSpecMethod.1");
             string analystDir = null;
             if (analystPath != null)
                 analystDir = Path.GetDirectoryName(analystPath);
 
             if (analystDir == null)
             {
-                throw new IOException(Resources.AbiMethodExporter_EnsureAnalyst_Failed_to_find_a_valid_Analyst_installation);
+                throw new IOException(ModelResources.AbiMethodExporter_EnsureAnalyst_Failed_to_find_a_valid_Analyst_installation);
             }
 
 
@@ -2602,7 +2871,7 @@ namespace pwiz.Skyline.Model
             {
                 if (status == null)
                 {
-                    status = new ProgressStatus(Resources.AbiMethodExporter_EnsureAnalyst_Waiting_for_Analyst_to_start).ChangePercentComplete(-1);
+                    status = new ProgressStatus(ModelResources.AbiMethodExporter_EnsureAnalyst_Waiting_for_Analyst_to_start).ChangePercentComplete(-1);
                     progressMonitor.UpdateProgress(status);
                 }
                 Thread.Sleep(500);
@@ -2613,7 +2882,7 @@ namespace pwiz.Skyline.Model
                 // Wait an extra 1.5 seconds, if the Analyst window was not already present
                 // to make sure it is really completely started.
                 Thread.Sleep(1500);
-                progressMonitor.UpdateProgress(status.ChangeMessage(Resources.AbiMethodExporter_EnsureAnalyst_Working));
+                progressMonitor.UpdateProgress(status.ChangeMessage(ModelResources.AbiMethodExporter_EnsureAnalyst_Working));
             }    
         }
 
@@ -2665,10 +2934,10 @@ namespace pwiz.Skyline.Model
                                                      string extGroupId,
                                                      string averagePeakAreaText,
                                                      string variableRtWindowText,
-                                                     string primaryOrSecondary)
+                                                     string primaryOrSecondary, string xic, string rt)
         {
             // Provide all columns for method export
-            return string.Format(@",{0},{1},{2},{3},{4},{5},{6},{7},{8}",
+            return string.Format(@",{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}",
                                  dp,
                                  ce,
                                  precursorWindow,
@@ -2677,7 +2946,9 @@ namespace pwiz.Skyline.Model
                                  averagePeakAreaText,
                                  variableRtWindowText,
                                  string.Empty,  // Threshold for triggering secondary
-                                 primaryOrSecondary);
+                                 primaryOrSecondary,
+                                 xic,
+                                 rt);
         }
     }
     public class AbiQtrapMethodExporter : AbiMethodExporter
@@ -2766,7 +3037,7 @@ namespace pwiz.Skyline.Model
         public AbiTofIsolationListExporter(SrmDocument document)
             : base(document, null)
         {
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
         }
 
         public void ExportIsolationList(string fileName)
@@ -2824,6 +3095,18 @@ namespace pwiz.Skyline.Model
         private const string EXE_NAME = @"Method\AbSciex\SciexOS\BuildSciexMethod";
 
         private readonly string _instrument;
+        private bool _exportQuantMethod;
+
+        public bool ExportSciexOSQuant
+        {
+            get { return _exportQuantMethod;}
+            set
+            {
+                _exportQuantMethod = value;
+                if (_exportQuantMethod)
+                    IsolationList = IsolationStrategy.all;
+            }
+        }
 
         public SciexOsMethodExporter(SrmDocument document, string instrumentType) : base(document)
         {
@@ -2833,10 +3116,10 @@ namespace pwiz.Skyline.Model
                 case ExportInstrumentType.ABI_7500:
                     break;
                 case ExportInstrumentType.ABI_7600:
-                    IsolationList = true;
+                    IsolationList = IsolationStrategy.precursor;
                     break;
                 default:
-                    throw new Exception(Resources.SciexOsMethodExporter_SciexOsMethodExporter_Invalid_instrument_type_for_SCIEX_OS_method_export_);
+                    throw new Exception(ModelResources.SciexOsMethodExporter_SciexOsMethodExporter_Invalid_instrument_type_for_SCIEX_OS_method_export_);
             }
         }
 
@@ -2859,15 +3142,17 @@ namespace pwiz.Skyline.Model
 
             if (Equals(_instrument, ExportInstrumentType.ABI_7600))
                 args.Add(@"-t");
+            if(ExportSciexOSQuant)
+                args.Add(@"-q");
 
             MethodExporter.ExportMethod(EXE_NAME, args, fileName, templateName, MemoryOutput, progressMonitor);
         }
 
         private static void EnsureSciexOs(IProgressMonitor progressMonitor)
         {
-            var sciexOsDir = AdvApi.RegQueryKeyValue(AdvApi.HKEY_LOCAL_MACHINE, @"SOFTWARE\SCIEX\SCIEX OS", @"InstallationDirectory");
+            var sciexOsDir = Advapi32.RegQueryKeyValue(@"SOFTWARE\SCIEX\SCIEX OS", @"InstallationDirectory");
             if (sciexOsDir == null)
-                throw new IOException(Resources.SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_);
+                throw new IOException(ModelResources.SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_);
 
             var sciexOsProc = SciexOsProcess ?? Process.Start(Path.Combine(sciexOsDir, SCIEX_OS_EXE));
             // Wait for main window to be present.
@@ -2876,7 +3161,7 @@ namespace pwiz.Skyline.Model
             {
                 if (status == null)
                 {
-                    status = new ProgressStatus(Resources.SciexOsMethodExporter_EnsureSciexOs_Waiting_for_SCIEX_OS_to_start).ChangePercentComplete(-1);
+                    status = new ProgressStatus(ModelResources.SciexOsMethodExporter_EnsureSciexOs_Waiting_for_SCIEX_OS_to_start).ChangePercentComplete(-1);
                     progressMonitor.UpdateProgress(status);
                 }
                 Thread.Sleep(500);
@@ -2886,7 +3171,7 @@ namespace pwiz.Skyline.Model
             {
                 // Wait an extra 1.5 seconds, if the SCIEX OS window was not already present to make sure it is really completely started.
                 Thread.Sleep(1500);
-                progressMonitor.UpdateProgress(status.ChangeMessage(Resources.SciexOsMethodExporter_EnsureSciexOs_Working___));
+                progressMonitor.UpdateProgress(status.ChangeMessage(ModelResources.SciexOsMethodExporter_EnsureSciexOs_Working___));
             }
         }
 
@@ -2917,10 +3202,12 @@ namespace pwiz.Skyline.Model
             string extGroupId,
             string averagePeakAreaText,
             string variableRtWindowText,
-            string primaryOrSecondary)
+            string primaryOrSecondary, 
+            string xic,
+            string rt)
         {
             // Provide all columns for method export
-            return string.Format(@",{0},{1},{2},{3},{4},{5},{6},{7},{8}",
+            return string.Format(@",{0},{1},{2},{3},{4},{5},{6},{7},{8},{9},{10}",
                 dp,
                 ce,
                 precursorWindow,
@@ -2929,98 +3216,274 @@ namespace pwiz.Skyline.Model
                 averagePeakAreaText,
                 variableRtWindowText,
                 string.Empty,  // Threshold for triggering secondary
-                primaryOrSecondary);
+                primaryOrSecondary,
+                xic,
+                rt);
         }
     }
 
-    public class AgilentMassListExporter : AbstractMassListExporter
+    public abstract class AgilentMassListExporter : AbstractMassListExporter
     {
-        public AgilentMassListExporter(SrmDocument document)
-            : this(document, null)
+
+        public class TransitionContext
+        {
+            public AgilentMassListExporter parent;
+
+            public PeptideGroupDocNode nodePepGroup;
+            public PeptideDocNode nodePep;
+            public TransitionGroupDocNode nodeTranGroup;
+            public TransitionGroupDocNode nodeTranGroupPrimary;
+            public TransitionDocNode nodeTran;
+            public int step;
+        }
+
+        public class TransitionField
+        {
+            public Func<TransitionContext, string> ValueRetriever;
+
+            public TransitionField(Func<TransitionContext, string> retriever)
+            {
+                ValueRetriever = retriever;
+            }
+        }
+
+        List<TransitionField> _fields = new List<TransitionField>();
+
+        public void AddField(TextWriter writer, string header, TransitionField field, bool isLast = false)
+        {
+            writer.Write(header);
+            if (!isLast)
+                writer.Write(FieldSeparator);
+            _fields.Add(field);
+        }
+
+        #region Field Definitions
+
+        public TransitionField COMPOUND_GROUP_FIELD = new TransitionField(c => c.nodePepGroup.Name);
+
+        public TransitionField COMPOUND_NAME_FIELD = new TransitionField(c =>
+        {
+            string compound = c.parent.GetCompound(c.nodePep, c.nodeTranGroup);
+            return string.Format(@"{0}.{1}", compound, c.nodeTranGroup.TransitionGroup.LabelType);
+        });
+
+        public TransitionField ISTD_FIELD = new TransitionField(c =>
+        {
+            var istdTypes = c.parent.Document.Settings.PeptideSettings.Modifications.InternalStandardTypes;
+            return BoolToString(istdTypes.Contains(c.nodeTranGroup.TransitionGroup.LabelType));
+        });
+        public TransitionField PRECURSOR_FIELD = new TransitionField(c => SequenceMassCalc.PersistentMZ(c.nodeTranGroup.PrecursorMz).ToString(c.parent.CultureInfo));
+
+        public TransitionField MS1_RES_FIELD = new TransitionField(c => @"Unit");
+
+        public TransitionField PRODUCT_FIELD = new TransitionField(c =>
+            c.parent.GetProductMz(SequenceMassCalc.PersistentMZ(c.nodeTran.Mz), 0).ToString(c.parent.CultureInfo));
+
+        public TransitionField MS2_RES_FIELD = new TransitionField(c => @"Unit");
+
+        public TransitionField DWELL_FIELD =
+            new TransitionField(c => Math.Round(c.parent.DwellTime, 2).ToString(c.parent.CultureInfo));
+
+        public TransitionField PRIMARY_FIELD = new TransitionField(c =>
+        {
+            int? rank = c.parent.GetRank(c.nodeTranGroup, c.nodeTranGroupPrimary, c.nodeTran);
+            return BoolToString(rank.HasValue && rank.Value <= c.parent.PrimaryTransitionCount);
+        });
+
+        public TransitionField TRIGGER_FIELD = new TransitionField(c =>
+        {
+            var istdTypes = c.parent.Document.Settings.PeptideSettings.Modifications.InternalStandardTypes;
+            int? rank = c.parent.GetRank(c.nodeTranGroup, c.nodeTranGroupPrimary, c.nodeTran);
+            var trigger = false;
+            if (IsTriggerType(c.nodePep, c.nodeTranGroup, istdTypes) && rank.HasValue && rank.Value == 1)
+            {
+                int minCharge = c.nodePep.TransitionGroups.Select(g => Math.Abs(g.PrecursorCharge)).Min();
+                if (Math.Abs(c.nodeTranGroup.PrecursorCharge) == minCharge)
+                    trigger = true;
+            }
+
+            return BoolToString(trigger);
+        });
+
+        public TransitionField TRIGGER_THRESHOLD_FIELD = new TransitionField(c => 0.ToString(c.parent.CultureInfo));
+
+        // Acquisition on Agilent instruments should not begin before 0.1 min
+        public const float AGILENT_MIN_START_ACQUISITION_TIME = 0.1f;
+        // This one returns both RT and RT window in one go to avoid calling PredictRetentionTime multiple times
+        public TransitionField RT_FIELD = new TransitionField(c =>
+        {
+            var prediction = c.parent.Document.Settings.PeptideSettings.Prediction;
+            double? predictedRT = prediction.PredictRetentionTime(c.parent.Document, c.nodePep, c.nodeTranGroup,
+                c.parent.SchedulingReplicateIndex, c.parent.SchedulingAlgorithm, false, out var windowRT);
+            if (predictedRT.HasValue)
+            {
+                predictedRT = Math.Max(predictedRT.Value, windowRT.Window/2 + AGILENT_MIN_START_ACQUISITION_TIME);
+            }
+
+            return predictedRT.HasValue
+                ? (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT) ?? 0).ToString(c.parent.CultureInfo) +
+                  c.parent.FieldSeparator + Math.Round(windowRT, 1).ToString(c.parent.CultureInfo)
+                : c.parent.FieldSeparator.ToString();
+        });
+        public TransitionField FRAGMENTOR_FIELD = new TransitionField(c => c.parent.Fragmentor.ToString(c.parent.CultureInfo));
+        public TransitionField CE_FIELD = new TransitionField(c =>
+        {
+            return Math.Round(c.parent.GetCollisionEnergy(c.nodePep, c.nodeTranGroup, c.nodeTran, c.step), 1)
+                .ToString(c.parent.CultureInfo);
+        });
+        public TransitionField CAV_FIELD = new TransitionField(c => 4.ToString(c.parent.CultureInfo));
+        public TransitionField POLARITY_FIELD = new TransitionField(c => c.nodeTranGroup.PrecursorCharge > 0 ? @"Positive" : @"Negative");
+        public TransitionField TRIGGER_ENTRANCE_FIELD = new TransitionField(c => 0.ToString(c.parent.CultureInfo));
+        public TransitionField TRIGGER_DELAY_FIELD = new TransitionField(c => 0.ToString(c.parent.CultureInfo));
+        public TransitionField TRIGGER_WINDOW_FIELD = new TransitionField(c => 0.ToString(c.parent.CultureInfo));
+        public TransitionField TRIGGER_LOGIC_ENABLED_FIELD = new TransitionField(c => BoolToString(false));
+        public TransitionField TRIGGER_LOGIC_FLAG_FIELD = new TransitionField(c => @"AND");
+        public TransitionField TRIGGER_RATIO_FIELD = new TransitionField(c => 1.ToString(c.parent.CultureInfo));
+        public TransitionField TRIGGER_RATIO_WINDOW_FIELD = new TransitionField(c => 1.ToString(c.parent.CultureInfo));
+        public TransitionField TRIGGER_IGNORE_MRM_FIELD = new TransitionField(c => BoolToString(false));
+        public TransitionField FUNNEL_MODE_FIELD = new TransitionField(c => @"Standard");
+        public TransitionField AVERAGE_DWELL_FIELD = new TransitionField(c => c.parent.AverageDwell.ToString(c.parent.CultureInfo));
+
+        public TransitionField EMPTY_FIELD = new TransitionField(c => string.Empty);
+        #endregion
+
+        public class AgilentMH10MassListExporter : AgilentMassListExporter
+        {
+            public AgilentMH10MassListExporter(SrmDocument document, string instrumentType = ExportInstrumentType.AGILENT) : base(document, null, instrumentType)
+            {
+            }
+
+            protected override void WriteHeaders(TextWriter writer)
+            {
+                _fields.Clear();
+                AddField(writer, @"Compound Group", COMPOUND_GROUP_FIELD);
+                AddField(writer, @"Compound Name", COMPOUND_NAME_FIELD);
+                AddField(writer, @"ISTD?", ISTD_FIELD);
+                AddField(writer, @"Precursor Ion", PRECURSOR_FIELD);
+                AddField(writer, @"MS1 Res", MS1_RES_FIELD);
+                AddField(writer, @"Product Ion", PRODUCT_FIELD);
+                AddField(writer, @"MS2 Res", MS2_RES_FIELD);
+
+                if (MethodType == ExportMethodType.Standard)
+                {
+                    AddField(writer, @"Dwell", DWELL_FIELD);
+                }
+                else
+                {
+                    AddField(writer, @"Primary", PRIMARY_FIELD);
+                    if (MethodType == ExportMethodType.Triggered)
+                    {
+                        AddField(writer, @"Trigger", TRIGGER_FIELD);
+                    }
+                    AddField(writer, @"Threshold", TRIGGER_THRESHOLD_FIELD);
+
+                    AddField(writer, @"Ret Time (min)" + FieldSeparator + @"Delta Ret Time", RT_FIELD);
+                }
+                AddField(writer, @"Fragmentor", FRAGMENTOR_FIELD);
+                AddField(writer, @"Collision Energy", CE_FIELD);
+                AddField(writer, @"Cell Accelerator Voltage", CAV_FIELD);
+                AddField(writer, @"Polarity", POLARITY_FIELD, (MethodType == ExportMethodType.Standard));
+                if (MethodType != ExportMethodType.Standard)
+                {
+                    AddField(writer, @"Trigger Entrance Delay (cycles)", TRIGGER_ENTRANCE_FIELD);
+                    AddField(writer, @"Trigger Delay (cycles)", TRIGGER_DELAY_FIELD);
+                    AddField(writer, @"Trigger Window", TRIGGER_WINDOW_FIELD);
+                    AddField(writer, @"IsLogicEnabled", TRIGGER_LOGIC_ENABLED_FIELD);
+                    AddField(writer, @"Trigger Logic Flag", TRIGGER_LOGIC_FLAG_FIELD);
+                    AddField(writer, @"Trigger Ratio", TRIGGER_RATIO_FIELD);
+                    AddField(writer, @"Trigger Ratio Window", TRIGGER_RATIO_WINDOW_FIELD);
+                    AddField(writer, @"Ignore MRM", TRIGGER_IGNORE_MRM_FIELD, true);
+                }
+                writer.WriteLine();
+            }
+        }
+        public class AgilentMH121MassListExporter : AgilentMassListExporter
+        {
+            public AgilentMH121MassListExporter(SrmDocument document, string instrumentType) : base(document, instrumentType)
+            {
+                FieldSeparator = TextUtil.SEPARATOR_TSV;
+            }
+
+            protected override void WriteHeaders(TextWriter writer)
+            {
+                _fields.Clear();
+                AddField(writer, @"Compound Group", COMPOUND_GROUP_FIELD);
+                AddField(writer, @"Compound Name", COMPOUND_NAME_FIELD);
+                AddField(writer, @"Compound formula", EMPTY_FIELD);
+                AddField(writer, @"Ion species", EMPTY_FIELD);
+                AddField(writer, @"CAS", EMPTY_FIELD);
+                if(MethodType != ExportMethodType.Standard)
+                    AddField(writer, @"ISTD?", ISTD_FIELD);
+                AddField(writer, @"z", EMPTY_FIELD);
+                AddField(writer, @"Monoisotopic mass", EMPTY_FIELD);
+                if (MethodType == ExportMethodType.Standard)
+                    AddField(writer, @"ISTD?", ISTD_FIELD);
+
+                AddField(writer, @"Precursor m/z", PRECURSOR_FIELD);
+                AddField(writer, @"MS1 Res", MS1_RES_FIELD);
+                AddField(writer, @"Product m/z", PRODUCT_FIELD);
+                AddField(writer, @"MS2 Res", MS2_RES_FIELD);
+
+                if (MethodType == ExportMethodType.Standard)
+                {
+                    AddField(writer, @"Dwell (ms)", DWELL_FIELD);
+                }
+                else
+                {
+                    AddField(writer, @"RT (min)" + FieldSeparator + @"RT Window (min)", RT_FIELD);
+                    if (MethodType == ExportMethodType.Triggered)
+                    {
+                        AddField(writer, @"Primary", PRIMARY_FIELD);
+                        AddField(writer, @"Trigger", TRIGGER_FIELD);
+                        AddField(writer, @"Trigger threshold", TRIGGER_THRESHOLD_FIELD);
+                        AddField(writer, @"Trigger entrance", TRIGGER_ENTRANCE_FIELD);
+                        AddField(writer, @"Trigger delay", TRIGGER_DELAY_FIELD);
+                        AddField(writer, @"Trigger window", TRIGGER_WINDOW_FIELD);
+                    }
+                }
+                AddField(writer, @"Fragmentor (V)", FRAGMENTOR_FIELD);
+                if(InstrumentType != ExportInstrumentType.AGILENT_MASSHUNTER_12_ULTIVO)
+                    AddField(writer, @"CAV (V)", CAV_FIELD);
+                AddField(writer, @"CE (V)", CE_FIELD);
+                if(InstrumentType == ExportInstrumentType.AGILENT_MASSHUNTER_12_6495D)
+                    AddField(writer, @"iFunnel mode", FUNNEL_MODE_FIELD);
+                if(MethodType != ExportMethodType.Standard)
+                    AddField(writer, @"Average dwell (ms)", AVERAGE_DWELL_FIELD);
+
+                AddField(writer, @"Polarity", POLARITY_FIELD);
+                writer.WriteLine();
+            }
+        }
+        public AgilentMassListExporter(SrmDocument document, string instrumentType = ExportInstrumentType.AGILENT)
+            : this(document, null, instrumentType)
         {
         }
 
-        public AgilentMassListExporter(SrmDocument document, DocNode node)
+        public AgilentMassListExporter(SrmDocument document, DocNode node, string instrumentType)
             : base(document, node)
         {
-            Fragmentor = 130;
+            if (instrumentType == ExportInstrumentType.AGILENT_MASSHUNTER_12_6495D ||
+                instrumentType == ExportInstrumentType.AGILENT_MASSHUNTER_12_6495C)
+                Fragmentor = 166;
+            else 
+                Fragmentor = 130;
+            if (instrumentType == ExportInstrumentType.AGILENT_MASSHUNTER_12_6495C)
+                AverageDwell = 497.83;
+            AverageDwell = 499.2;
+            _instrumentType = instrumentType;
         }
 
         public double DwellTime { get; set; }
         public double Fragmentor { get; set; }
+        public double AverageDwell { get; set; }
 
+        private string _instrumentType;
         protected override string InstrumentType
         {
-            get { return ExportInstrumentType.AGILENT; }
+            get => _instrumentType;
         }
 
         public override bool HasHeaders { get { return true; } }
-
-        protected override void WriteHeaders(TextWriter writer)
-        {
-            writer.Write(@"Compound Group");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Compound Name");
-            writer.Write(FieldSeparator);
-            writer.Write(@"ISTD?");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Precursor Ion");
-            writer.Write(FieldSeparator);
-            writer.Write(@"MS1 Res");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Product Ion");
-            writer.Write(FieldSeparator);
-            writer.Write(@"MS2 Res");
-            if (MethodType == ExportMethodType.Standard)
-            {
-                writer.Write(FieldSeparator);
-                writer.Write(@"Dwell");
-            }
-            else
-            {
-                writer.Write(FieldSeparator);
-                writer.Write(@"Primary");
-                if (MethodType == ExportMethodType.Triggered)
-                {
-                    writer.Write(FieldSeparator);
-                    writer.Write(@"Trigger");
-                }
-                writer.Write(FieldSeparator);
-                writer.Write(@"Threshold");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Ret Time (min)");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Delta Ret Time");
-            }
-            writer.Write(FieldSeparator);
-            writer.Write(@"Fragmentor");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Collision Energy");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Cell Accelerator Voltage");
-            writer.Write(FieldSeparator);
-            writer.Write(@"Polarity");
-            if (MethodType != ExportMethodType.Standard)
-            {
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Entrance Delay (cycles)");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Delay (cycles)");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Window");
-                writer.Write(FieldSeparator);
-                writer.Write(@"IsLogicEnabled");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Logic Flag");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Ratio");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Trigger Ratio Window");
-                writer.Write(FieldSeparator);
-                writer.Write(@"Ignore MRM");
-            }
-            writer.WriteLine();
-        }
 
         protected override void WriteTransition(TextWriter writer,
                                                 int fileNumber,
@@ -3031,99 +3494,19 @@ namespace pwiz.Skyline.Model
                                                 TransitionDocNode nodeTran,
                                                 int step)
         {
-            writer.WriteDsvField(nodePepGroup.Name, FieldSeparator, FieldSeparatorReplacement);
-            writer.Write(FieldSeparator);
-            // Write modified sequence for the light peptide molecule
-            string compound = GetCompound(nodePep, nodeTranGroup);
-            string compoundName = string.Format(@"{0}.{1}", compound, nodeTranGroup.TransitionGroup.LabelType);
-            writer.WriteDsvField(compoundName, FieldSeparator, FieldSeparatorReplacement);
-
-            writer.Write(FieldSeparator);
-            var istdTypes = Document.Settings.PeptideSettings.Modifications.InternalStandardTypes;
-            writer.Write(BoolToString(istdTypes.Contains(nodeTranGroup.TransitionGroup.LabelType))); // ISTD?
-            writer.Write(FieldSeparator);
-            writer.Write(SequenceMassCalc.PersistentMZ(nodeTranGroup.PrecursorMz).ToString(CultureInfo));
-            writer.Write(FieldSeparator);
-            writer.Write(@"Unit");   // MS1 Res
-            writer.Write(FieldSeparator);
-            // For Agilent we do not call GetProductMz because we want all of the Q3 m/z values to be the same
-            // for all of the optimization step chromatograms
-            writer.Write(GetProductMz(SequenceMassCalc.PersistentMZ(nodeTran.Mz), 0).ToString(CultureInfo));
-            writer.Write(FieldSeparator);
-            writer.Write(@"Unit");   // MS2 Res
-            writer.Write(FieldSeparator);
-
-            if (MethodType == ExportMethodType.Standard)
+            var context = new TransitionContext()
             {
-                writer.Write(Math.Round(DwellTime, 2).ToString(CultureInfo));
-            }
-            else
+                parent = this, nodePep = nodePep, nodePepGroup = nodePepGroup, nodeTran = nodeTran,
+                nodeTranGroup = nodeTranGroup, nodeTranGroupPrimary = nodeTranGroupPrimary, step = step
+            };
+
+            var values = _fields.SelectMany(f => f.ValueRetriever(context).Split(FieldSeparator)).ToList();
+            for (var i = 0; i < values.Count; i++)
             {
-                int? rank = GetRank(nodeTranGroup, nodeTranGroupPrimary, nodeTran);
-                writer.Write(BoolToString(rank.HasValue && rank.Value <= PrimaryTransitionCount)); // Primary
-                if (MethodType == ExportMethodType.Triggered)
-                {
+                writer.WriteDsvField(values[i], FieldSeparator, FieldSeparatorReplacement);
+                if(i < (values.Count - 1))
                     writer.Write(FieldSeparator);
-                    // Trigger must be rank 1 transition, of analyte type and minimum precursor charge
-                    var trigger = false;
-                    if (IsTriggerType(nodePep, nodeTranGroup, istdTypes) && rank.HasValue && rank.Value == 1)
-                    {
-                        int minCharge = nodePep.TransitionGroups.Select(g => Math.Abs(g.PrecursorCharge)).Min();
-                        if (Math.Abs(nodeTranGroup.PrecursorCharge) == minCharge)
-                            trigger = true;
-                    }
-                    writer.Write(BoolToString(trigger));
-                }
-                writer.Write(FieldSeparator);
-                writer.Write(0.ToString(CultureInfo)); // Threshold
-                writer.Write(FieldSeparator);
-
-                // Scheduling information
-                var prediction = Document.Settings.PeptideSettings.Prediction;
-                double? predictedRT = prediction.PredictRetentionTime(Document, nodePep, nodeTranGroup,
-                    SchedulingReplicateIndex, SchedulingAlgorithm, false, out var windowRT);
-
-                if (predictedRT.HasValue)
-                {
-                    writer.Write((RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT) ?? 0).ToString(CultureInfo));
-                    writer.Write(FieldSeparator);
-                    writer.Write(Math.Round(windowRT, 1).ToString(CultureInfo));
-                }
-                else
-                {
-                    writer.Write(FieldSeparator);
-                }
             }
-
-            writer.Write(FieldSeparator);
-            writer.Write(Fragmentor.ToString(CultureInfo));
-            writer.Write(FieldSeparator);
-            writer.Write(Math.Round(GetCollisionEnergy(nodePep, nodeTranGroup, nodeTran, step), 1).ToString(CultureInfo));
-            writer.Write(FieldSeparator);
-            writer.Write(4);    // Cell Accelerator Voltage
-            writer.Write(FieldSeparator);
-            writer.Write(nodeTranGroup.PrecursorCharge > 0 ? @"Positive" : @"Negative"); // Polarity
-
-            if (MethodType != ExportMethodType.Standard)
-            {
-                writer.Write(FieldSeparator);
-                writer.Write(0.ToString(CultureInfo)); // Trigger Entrance Delay
-                writer.Write(FieldSeparator);
-                writer.Write(0.ToString(CultureInfo)); // Trigger Delay
-                writer.Write(FieldSeparator);
-                writer.Write(0.ToString(CultureInfo)); // Trigger Window
-                writer.Write(FieldSeparator);
-                writer.Write(BoolToString(false)); // IsLogicEnabled
-                writer.Write(FieldSeparator);
-                writer.Write(@"AND"); // Trigger Logic Flag
-                writer.Write(FieldSeparator);
-                writer.Write(1.ToString(CultureInfo)); // Trigger Ratio
-                writer.Write(FieldSeparator);
-                writer.Write(1.ToString(CultureInfo)); // Trigger Ratio Window
-                writer.Write(FieldSeparator);
-                writer.Write(BoolToString(false)); // Ignore MRM
-            }
-
             writer.WriteLine();
         }
 
@@ -3158,9 +3541,9 @@ namespace pwiz.Skyline.Model
         }
     }
 
-    public class AgilentMethodExporter : AgilentMassListExporter
+    public class AgilentMethodExporter : AgilentMassListExporter.AgilentMH10MassListExporter
     {
-        public const string EXE_BUILD_AGILENT_METHOD = @"Method\Agilent\BuildAgilentMethod";
+        public const string EXE_BUILD_AGILENT_METHOD = @"Method\Agilent\6400\BuildAgilentMethod";
 
         public AgilentMethodExporter(SrmDocument document)
             : base(document)
@@ -3182,13 +3565,38 @@ namespace pwiz.Skyline.Model
         }
     }
 
+    public class AgilentUltivoMethodExporter : AgilentMassListExporter.AgilentMH10MassListExporter
+    {
+        public const string EXE_BUILD_AGILENT_METHOD = @"Method\Agilent\MH12\BuildAgilentMH12Method";
+        public const string EXT_AGILENT_MH12_TRANSITION_LIST= ".txt";
+
+        public AgilentUltivoMethodExporter(SrmDocument document)
+            : base(document)
+        {
+        }
+
+        public void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
+        {
+            if (!InitExport(fileName, progressMonitor))
+                return;
+
+            MethodExporter.ExportMethod(EXE_BUILD_AGILENT_METHOD,
+                new List<string>(), fileName, templateName, MemoryOutput, progressMonitor);
+        }
+
+        public static bool IsMethodPath(string methodPath)
+        {
+            return methodPath.EndsWith(ExportInstrumentType.EXT_AGILENT);
+        }
+    }
+
     public class AgilentIsolationListExporter : AgilentMassListExporter
     {
         public AgilentIsolationListExporter(SrmDocument document)
             : base(document)
         {
             IsPrecursorLimited = true;
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
         }
 
         private bool IsDda { get { return !Document.Settings.TransitionSettings.FullScan.IsEnabledMsMs; } }
@@ -3242,6 +3650,7 @@ namespace pwiz.Skyline.Model
                     SchedulingReplicateIndex, SchedulingAlgorithm, false, out var windowRT);
                 if (predictedRT.HasValue)
                 {
+                    predictedRT = Math.Max(predictedRT.Value, windowRT.Window/2 + AGILENT_MIN_START_ACQUISITION_TIME);
                     retentionTime = (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT) ?? 0).ToString(CultureInfo);  // Ret. Time (min)
                     deltaRetentionTime = Math.Round(windowRT, 1).ToString(CultureInfo); // Delta Ret. Time (min)
                 }
@@ -3273,7 +3682,7 @@ namespace pwiz.Skyline.Model
             : base(document, null)
         {
             IsPrecursorLimited = true;
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
         }
 
         public double RunLength { get; set; }
@@ -3438,7 +3847,7 @@ namespace pwiz.Skyline.Model
         public BrukerTimsTofIsolationListExporter(SrmDocument document) : base(document, null)
         {
             IsPrecursorLimited = true;
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
             _missingIonMobility = new HashSet<LibKey>();
             _ionMobilityOutsideLimits = new Dictionary<LibKey, Tuple<double, double>>();
             _id = 0;
@@ -3534,7 +3943,10 @@ namespace pwiz.Skyline.Model
             var windowIM = 0.4;
             if (Document.Settings.TransitionSettings.IonMobilityFiltering != null)
             {
-                var result = Document.Settings.GetIonMobilityFilter(nodePep, nodeTranGroup, nodeTran, null, null, _oneOverK0UpperLimit);
+                var libraryIonMobilities = Document.Settings.GetIonMobilities(Document.Molecules.SelectMany(
+                        node => node.TransitionGroups.Select(nodeGroup => nodeGroup.GetLibKey(Document.Settings, node)))
+                    .ToArray(), null);
+                var result = Document.Settings.GetIonMobilityFilter(nodePep, nodeTranGroup, nodeTran, libraryIonMobilities, null, _oneOverK0UpperLimit, eIonMobilityUnits.inverse_K0_Vsec_per_cm2);
                 if (result.HasIonMobilityValue)
                 {
                     ionMobility = result.IonMobility.Mobility.Value;
@@ -3593,7 +4005,7 @@ namespace pwiz.Skyline.Model
             if (missing.Length > 0)
             {
                 errorLines.Add(
-                    Resources.ExportMethodDlg_OkDialog_All_targets_must_have_an_ion_mobility_value__These_can_be_set_explicitly_or_contained_in_an_ion_mobility_library_or_spectral_library__The_following_ion_mobility_values_are_missing_);
+                    ModelResources.ExportMethodDlg_OkDialog_All_targets_must_have_an_ion_mobility_value__These_can_be_set_explicitly_or_contained_in_an_ion_mobility_library_or_spectral_library__The_following_ion_mobility_values_are_missing_);
                 errorLines.Add(string.Empty);
                 errorLines.AddRange(missing.Select(k => k.ToString()));
             }
@@ -3607,12 +4019,12 @@ namespace pwiz.Skyline.Model
 
                 errorLines.Add(
                     string.Format(
-                        Resources.BrukerTimsTofIsolationListExporter_CheckIonMobilities_All_targets_must_have_an_ion_mobility_between__0__and__1__as_specified_in_the_template_method__Either_use_a_different_template_method__or_change_the_ion_mobility_values_for_the_following_targets_,
+                        ModelResources.BrukerTimsTofIsolationListExporter_CheckIonMobilities_All_targets_must_have_an_ion_mobility_between__0__and__1__as_specified_in_the_template_method__Either_use_a_different_template_method__or_change_the_ion_mobility_values_for_the_following_targets_,
                         exporter._oneOverK0LowerLimit.GetValueOrDefault().ToString(Formats.IonMobility),
                         exporter._oneOverK0UpperLimit.ToString(Formats.IonMobility)));
                 errorLines.Add(string.Empty);
                 errorLines.AddRange(outOfRange.Select(k =>
-                    string.Format(Resources.BrukerTimsTofIsolationListExporter_CheckIonMobilities__0____1_____2__, k.Item1,
+                    string.Format(ModelResources.BrukerTimsTofIsolationListExporter_CheckIonMobilities__0____1_____2__, k.Item1,
                         k.Item2.ToString(Formats.IonMobility), k.Item3.ToString(Formats.IonMobility))));
             }
 
@@ -3675,7 +4087,7 @@ namespace pwiz.Skyline.Model
             bool getMetrics)
         {
             if (templateName == null)
-                throw new IOException(Resources.BrukerTimsTofMethodExporter_ExportMethod_Template_is_required_for_method_export_);
+                throw new IOException(ModelResources.BrukerTimsTofMethodExporter_ExportMethod_Template_is_required_for_method_export_);
 
             ReadIonMobilityLimitsFromTemplate(templateName);
 
@@ -3699,7 +4111,7 @@ namespace pwiz.Skyline.Model
                     s.AddInputTarget(_targets[i].Item1, id, description);
                 }
 
-                var progress = new ProgressStatus(Resources.BrukerTimsTofMethodExporter_ExportMethod_Getting_scheduling___);
+                var progress = new ProgressStatus(ModelResources.BrukerTimsTofMethodExporter_ExportMethod_Getting_scheduling___);
 
                 timeSegments = new TimeSegmentList();
                 schedulingEntries = new SchedulingEntryList();
@@ -3718,7 +4130,7 @@ namespace pwiz.Skyline.Model
                 s.GetScheduling(timeSegments, schedulingEntries, ProgressCallback);
                 if (timeSegments.Count == 0 || schedulingEntries.Count == 0)
                 {
-                    throw new Exception(Resources.BrukerTimsTofMethodExporter_ExportMethod_Scheduling_failure__no_targets__);
+                    throw new Exception(ModelResources.BrukerTimsTofMethodExporter_ExportMethod_Scheduling_failure__no_targets__);
                 }
 
                 if (!string.IsNullOrEmpty(fileName) && (progressMonitor == null || !progressMonitor.IsCanceled))
@@ -3791,14 +4203,14 @@ namespace pwiz.Skyline.Model
             private readonly Dictionary<SchedulingMetrics, PointPairList> _metrics;
             public DataTable Table { get; }
 
-            public static string ColTarget => Resources.Metrics_ColTarget_Target;
-            public static string ColMeanSamplingTime = Resources.Metrics_ColMeanSamplingTime_Mean_sampling_time__seconds_;
-            public static string ColMaxSamplingTime = Resources.Metrics_ColMaxSamplingTime_Max_sampling_time__seconds_;
-            public static string ColMz = Resources.Metrics_ColMz_m_z;
-            public static string Col1K0LowerLimit = Resources.Metrics_Col1K0LowerLimit__1_K0_lower_limit;
-            public static string Col1K0UpperLimit = Resources.Metrics_Col1K0UpperLimit__1_K0_upper_limit;
-            public static string ColRtBegin = Resources.Metrics_ColRtBegin_RT_begin;
-            public static string ColRtEnd = Resources.Metrics_ColRtEnd_RT_end;
+            public static string ColTarget => ModelResources.Metrics_ColTarget_Target;
+            public static string ColMeanSamplingTime = ModelResources.Metrics_ColMeanSamplingTime_Mean_sampling_time__seconds_;
+            public static string ColMaxSamplingTime = ModelResources.Metrics_ColMaxSamplingTime_Max_sampling_time__seconds_;
+            public static string ColMz = ModelResources.Metrics_ColMz_m_z;
+            public static string Col1K0LowerLimit = ModelResources.Metrics_Col1K0LowerLimit__1_K0_lower_limit;
+            public static string Col1K0UpperLimit = ModelResources.Metrics_Col1K0UpperLimit__1_K0_upper_limit;
+            public static string ColRtBegin = ModelResources.Metrics_ColRtBegin_RT_begin;
+            public static string ColRtEnd = ModelResources.Metrics_ColRtEnd_RT_end;
 
             public Metrics(Scheduler s, IList<Tuple<InputTarget, string>> targets)
             {
@@ -3856,11 +4268,13 @@ namespace pwiz.Skyline.Model
         public const double NARROW_NCE = 27.0;
         public const double WIDE_NCE = 30.0;
 
+        protected override bool CanOptimizeWithoutEquations => true;
+
         public ThermoQExactiveIsolationListExporter(SrmDocument document)
             : base(document)
         {
             IsPrecursorLimited = true;
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
         }
 
         public void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
@@ -3883,10 +4297,10 @@ namespace pwiz.Skyline.Model
 
         public string GetHeader(char fieldSeparator)
         {
-            var hdr = @"Mass [m/z],Formula [M],Species,CS [z],Polarity,Start [min],End [min],NCE,";
+            var hdr = @"Compound,Mass [m/z],Formula [M],Species,CS [z],Polarity,Start [min],End [min],NCE";
             if (UseSlens)
-                hdr += @"S-lens,";
-            return (hdr+@"Comment").Replace(',', fieldSeparator);
+                hdr += @",S-lens";
+            return hdr.Replace(',', fieldSeparator);
         }
 
         protected override void WriteTransition(TextWriter writer,
@@ -3898,6 +4312,7 @@ namespace pwiz.Skyline.Model
                                                 TransitionDocNode nodeTran,
                                                 int step)
         {
+            string compound = GetCompound(nodePep, nodeTranGroup, true).ToDsvField(FieldSeparator, FieldSeparatorReplacement);
             string precursorMz = SequenceMassCalc.PersistentMZ(nodeTranGroup.PrecursorMz).ToString(CultureInfo);
 
             string start = string.Empty;
@@ -3916,38 +4331,112 @@ namespace pwiz.Skyline.Model
             }
 
             string z = Math.Abs(nodeTranGroup.TransitionGroup.PrecursorAdduct.AdductCharge).ToString(CultureInfo);
-            // Note that this is normalized CE (not absolute)
-            var fullScan = Document.Settings.TransitionSettings.FullScan;
-            bool wideWindowDia = false;
-            if (fullScan.AcquisitionMethod == FullScanAcquisitionMethod.DIA && fullScan.IsolationScheme != null)
-            {
-                // Suggested by Thermo to use 27 for normal isolation ranges and 30 for wider windows
-                var scheme = fullScan.IsolationScheme;
-                if (!scheme.FromResults && !scheme.IsAllIons)
-                {
-                    wideWindowDia = scheme.PrespecifiedIsolationWindows.Average(
-                        iw => iw.IsolationEnd - iw.IsolationStart) >= 5;
-                }
-            }
+            string nce = GetNormalizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran, NARROW_NCE, WIDE_NCE, step).ToString(CultureInfo);
 
-            var ce = Document.GetOptimizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran)
-                     ?? (wideWindowDia ? WIDE_NCE : NARROW_NCE); // Normalized CE, not a real voltage
-            var ceString = ce.ToString(CultureInfo);
-
-            string comment = string.Format(@"{0} ({1})",
-                GetCompound(nodePep, nodeTranGroup),
-                nodeTranGroup.TransitionGroup.LabelType).ToDsvField(FieldSeparator);
-
-            var polarity = (nodeTranGroup.PrecursorCharge > 0) ? @"Positive" : @"Negative";
+            var polarity = nodeTranGroup.PrecursorCharge > 0 ? @"Positive" : @"Negative";
             if (UseSlens)
             {
                 var slens = (ExplicitTransitionValues.Get(nodeTran).SLens ?? DEFAULT_SLENS).ToString(CultureInfo);  
-                Write(writer, precursorMz, string.Empty, string.Empty, z, polarity, start, end, ceString, slens, comment);
+                Write(writer, compound, precursorMz, string.Empty, string.Empty, z, polarity, start, end, nce, slens);
             }
             else
             {
-                Write(writer, precursorMz, string.Empty, string.Empty, z, polarity, start, end, ceString, comment);
+                Write(writer, compound, precursorMz, string.Empty, string.Empty, z, polarity, start, end, nce);
             }
+        }
+    }
+
+    public class ThermoStellarMassListExporter : ThermoMassListExporter
+    {
+        public const double DEFAULT_NCE = 30.0;
+
+        protected override string InstrumentType => ExportInstrumentType.THERMO_STELLAR;
+        protected override bool CanOptimizeWithoutEquations => true;
+
+        public bool WriteFaimsCv { get; set; }
+
+        public ThermoStellarMassListExporter(SrmDocument document)
+            :base(document)
+        {
+            IsolationList = IsolationStrategy.precursor;
+            IsPrecursorLimited = true;
+        }
+
+        protected override void WriteHeaders(TextWriter writer)
+        {
+            writer.Write(@"Compound");
+            writer.Write(FieldSeparator);
+            writer.Write(@"m/z");
+            writer.Write(FieldSeparator);
+            writer.Write(@"z");
+            writer.Write(FieldSeparator);
+            writer.Write(@"t start (min)");
+            writer.Write(FieldSeparator);
+            writer.Write(@"t stop (min)");
+            writer.Write(FieldSeparator);
+            writer.Write(@"HCD Collision Energy/Energies (%)");
+            if (WriteFaimsCv)
+            {
+                writer.Write(FieldSeparator);
+                writer.Write(@"FAIMS CV (V)");
+            }
+            writer.WriteLine();
+        }
+
+        public string GetHeader()
+        {
+            var writer = new StringWriter();
+            WriteHeaders(writer);
+            var str = writer.ToString();
+
+            return str.Substring(0, str.Length - 2);
+        }
+
+        protected override void WriteTransition(TextWriter writer, int fileNumber, PeptideGroupDocNode nodePepGroup, PeptideDocNode nodePep,
+            TransitionGroupDocNode nodeTranGroup, TransitionGroupDocNode nodeTranGroupPrimary, TransitionDocNode nodeTran,
+            int step)
+        {
+            writer.Write(GetCompound(nodePep, nodeTranGroup, true).ToDsvField(FieldSeparator, FieldSeparatorReplacement));
+            writer.Write(FieldSeparator);
+            writer.Write(SequenceMassCalc.PersistentMZ(nodeTranGroup.PrecursorMz).ToString(CultureInfo));
+            writer.Write(FieldSeparator);
+
+            writer.Write(nodeTranGroup.TransitionGroup.PrecursorCharge.ToString(CultureInfo));
+            writer.Write(FieldSeparator);
+
+            var start = string.Empty;
+            var end = string.Empty;
+            if (MethodType == ExportMethodType.Scheduled)
+            {
+                GetRetentionStartAndEnd(nodePep, nodeTranGroup, out start, out end);
+            }
+            else if (RunLength.HasValue)
+            {
+                start = 0.ToString(CultureInfo);
+                end = RunLength.Value.ToString(CultureInfo);
+            }
+                
+            writer.Write(start);
+            writer.Write(FieldSeparator);
+            writer.Write(end);
+            writer.Write(FieldSeparator);
+            // CONSIDER: What should happen if the acquisition method is DIA?
+            var nce = GetNormalizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran, DEFAULT_NCE, step);
+            writer.Write(nce.ToString(CultureInfo));
+            if (WriteFaimsCv)
+            {
+                var cv = GetCompensationVoltage(nodePep, nodeTranGroup, nodeTran, step);
+                writer.Write(FieldSeparator);
+                writer.Write(cv.HasValue ? cv.Value.ToString(CultureInfo) : string.Empty);
+            }
+            writer.WriteLine();
+        }
+
+        public virtual void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
+        {
+            if (!InitExport(fileName, progressMonitor))
+                return;
+            Export(fileName);
         }
     }
 
@@ -3956,22 +4445,24 @@ namespace pwiz.Skyline.Model
         public const double NARROW_NCE = 27.0;
         public const double WIDE_NCE = 30.0;
 
+        protected override bool CanOptimizeWithoutEquations => true;
+
         public bool Tune3 { get; set; }
-        public bool Tune3Columns { get { return IsolationList && Tune3; } }
+        public bool Tune3Columns { get { return IsolationList == IsolationStrategy.precursor && Tune3; } }
 
         public bool WriteFaimsCv { get; set; }
 
         public ThermoFusionMassListExporter(SrmDocument document)
             : base(document)
         {
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
             IsPrecursorLimited = true;
         }
 
         public string GetHeader(char fieldSeparator)
         {
             var hdr = !Tune3Columns
-                ? @"m/z,z,t start (min),t end (min),CID Collision Energy (%)"
+                ? @"Compound,m/z,z,t start (min),t end (min),CID Collision Energy (%)"
                 : @"Compound,Formula,Adduct,m/z,z,Polarity,t start (min),t stop (min),CID Collision Energy (%)";
             if (UseSlens)
                 hdr += @",S-lens";
@@ -3994,12 +4485,11 @@ namespace pwiz.Skyline.Model
                                                 TransitionDocNode nodeTran,
                                                 int step)
         {
+            writer.Write(GetCompound(nodePep, nodeTranGroup, true).ToDsvField(FieldSeparator, FieldSeparatorReplacement));
+            writer.Write(FieldSeparator);
+
             if (Tune3Columns)
             {
-                writer.Write(@"{0} ({1})",
-                    nodePep.Peptide.IsCustomMolecule ? nodeTranGroup.CustomMolecule.InvariantName : Document.Settings.GetModifiedSequence(nodePep).Sequence,
-                    nodeTranGroup.TransitionGroup.LabelType);
-                writer.Write(FieldSeparator);
                 writer.Write(string.Empty);
                 writer.Write(FieldSeparator);
                 writer.Write(string.Empty);
@@ -4026,21 +4516,14 @@ namespace pwiz.Skyline.Model
             var end = string.Empty;
             if (MethodType == ExportMethodType.Scheduled)
             {
-                var prediction = Document.Settings.PeptideSettings.Prediction;
-                double? predictedRT = prediction.PredictRetentionTime(Document, nodePep, nodeTranGroup,
-                    SchedulingReplicateIndex, SchedulingAlgorithm, false, out var windowRT);
-                // Start Time and End Time
-                if (predictedRT.HasValue)
-                {
-                    start = (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT.Value - windowRT / 2) ?? 0).ToString(CultureInfo);
-                    end = (RetentionTimeRegression.GetRetentionTimeDisplay(predictedRT.Value + windowRT / 2) ?? 0).ToString(CultureInfo);
-                }
+                GetRetentionStartAndEnd(nodePep, nodeTranGroup, out start, out end);
             }
             writer.Write(start);
             writer.Write(FieldSeparator);
             writer.Write(end);
             writer.Write(FieldSeparator);
-            writer.Write(GetCE(Document, nodePep, nodeTranGroup, nodeTran).ToString(CultureInfo));
+            double nce = GetNormalizedCollisionEnergy(nodePep, nodeTranGroup, nodeTran, NARROW_NCE, WIDE_NCE, step);
+            writer.Write(nce.ToString(CultureInfo));
 
             if (UseSlens)
             {
@@ -4054,27 +4537,6 @@ namespace pwiz.Skyline.Model
                 writer.Write(cv.HasValue ? cv.Value.ToString(CultureInfo) : string.Empty);
             }
             writer.WriteLine();
-        }
-
-        public static double GetCE(SrmDocument doc, PeptideDocNode nodePep, TransitionGroupDocNode nodeGroup, TransitionDocNode nodeTransition)
-        {
-            var optCe = doc.GetOptimizedCollisionEnergy(nodePep, nodeGroup, nodeTransition);
-            if (optCe.HasValue)
-                return optCe.Value;
-
-            // Note that this is normalized CE (not absolute)
-            var fullScan = doc.Settings.TransitionSettings.FullScan;
-            var wideWindowDia = false;
-            if (fullScan.AcquisitionMethod == FullScanAcquisitionMethod.DIA && fullScan.IsolationScheme != null)
-            {
-                // Suggested by Thermo to use 27 for normal isolation ranges and 30 for wider windows
-                var scheme = fullScan.IsolationScheme;
-                if (!scheme.FromResults && !scheme.IsAllIons)
-                {
-                    wideWindowDia = scheme.PrespecifiedIsolationWindows.Average(iw => iw.IsolationEnd - iw.IsolationStart) >= 5;
-                }
-            }
-            return wideWindowDia ? WIDE_NCE : NARROW_NCE;
         }
 
         public virtual void ExportMethod(string fileName, string templateName, IProgressMonitor progressMonitor)
@@ -4147,6 +4609,22 @@ namespace pwiz.Skyline.Model
                 writer.Write(FieldSeparator);
                 writer.Write("label_type");                
             }
+            writer.Write(FieldSeparator);
+            writer.Write("precursor_charge");
+            writer.Write(FieldSeparator);
+            writer.Write("rt_window");
+            writer.Write(FieldSeparator);
+            writer.Write("is_quant_ion");
+            writer.Write(FieldSeparator);
+            writer.Write("document.name");
+            writer.Write(FieldSeparator);
+            writer.Write("adduct.info");
+            writer.Write(FieldSeparator);
+            writer.Write("compound.internal_standard");
+            writer.Write(FieldSeparator);
+            writer.Write("compound.note");
+            writer.Write(FieldSeparator);
+            writer.Write("compound.name");
             writer.WriteLine();
         }
         // ReSharper restore LocalizableElement
@@ -4199,7 +4677,8 @@ namespace pwiz.Skyline.Model
             writer.Write(SequenceMassCalc.PersistentMZ(nodeTranGroup.PrecursorMz).ToString(CultureInfo));
             writer.Write(FieldSeparator);
 
-            if (MethodType == ExportMethodType.Standard)
+            if (MethodType == ExportMethodType.Standard
+                && !(this is WatersConnectMethodExporter))
             {
                 RTWindow = RunLength;   // Store for later use
                 writer.Write((RunLength / 2).ToString(CultureInfo));
@@ -4242,6 +4721,32 @@ namespace pwiz.Skyline.Model
                 writer.Write(FieldSeparator);
                 writer.WriteDsvField(nodeTranGroup.TransitionGroup.LabelType.ToString(), FieldSeparator);
             }
+            writer.Write(FieldSeparator);
+            writer.Write(nodeTranGroup.PrecursorAdduct.AdductCharge);
+            writer.Write(FieldSeparator);
+            writer.WriteDsvField(RTWindow.ToString(CultureInfo), FieldSeparator);
+            writer.Write(FieldSeparator);
+            if (nodeTran.ResultsRank.HasValue)
+                writer.Write((nodeTran.ResultsRank == 1).ToString());
+            else if (nodeTran.HasLibInfo)
+                writer.Write((nodeTran.LibInfo.Rank == 1).ToString());
+            else
+                writer.Write(false);
+            writer.Write(FieldSeparator);
+            writer.Write(SkylineDocumentFileName);
+            writer.Write(FieldSeparator);
+            writer.Write(nodeTranGroup.PrecursorAdduct.AdductFormula);
+            writer.Write(FieldSeparator);
+            writer.Write((nodePep.GlobalStandardType == StandardType.GLOBAL_STANDARD).ToString());
+            writer.Write(FieldSeparator);
+            if (string.IsNullOrEmpty(nodePep.Note))
+                writer.WriteDsvField(string.Empty, FieldSeparator, TextUtil.SPACE);
+            else
+                writer.WriteDsvField(nodePep.Note.Substring(0, Math.Min(nodePep.Note.Length, 100)), FieldSeparator, TextUtil.SPACE);
+
+            writer.Write(FieldSeparator);
+            writer.WriteDsvField(FormatMods(GetCompound(nodePep, nodeTranGroup)), FieldSeparator);
+
             writer.WriteLine();
         }
 
@@ -4282,7 +4787,7 @@ namespace pwiz.Skyline.Model
             : base(document, null)
         {
             _instrumentType = instrumentType;
-            IsolationList = true;
+            IsolationList = IsolationStrategy.precursor;
             IsPrecursorLimited = true;
 
             /* From Waters:
@@ -4513,7 +5018,9 @@ namespace pwiz.Skyline.Model
                 EnsureLibraries();
 
             if (!InitExport(fileName, progressMonitor))
+            {
                 return;
+            }
 
             var argv = new List<string>();
             if (Equals(MethodInstrumentType, ExportInstrumentType.WATERS_QUATTRO_PREMIER))
@@ -4544,23 +5051,22 @@ namespace pwiz.Skyline.Model
         {
             string skylinePath = Assembly.GetExecutingAssembly().Location;
             if (string.IsNullOrEmpty(skylinePath))
-                throw new IOException(Resources.WatersMethodExporter_EnsureLibraries_Waters_method_creation_software_may_not_be_installed_correctly);
+                throw new IOException(ModelResources.WatersMethodExporter_EnsureLibraries_Waters_method_creation_software_may_not_be_installed_correctly);
 
             // ReSharper disable ConstantNullCoalescingCondition
             string buildSubdir = Path.GetDirectoryName(EXE_BUILD_WATERS_METHOD) ?? string.Empty;
             string exeDir = Path.Combine(Path.GetDirectoryName(skylinePath) ?? string.Empty, buildSubdir);
-            string dacServerPath = AdvApi.GetPathFromProgId(@"DACScanStats.DACScanStats"); 
+            string dacServerPath = Advapi32.GetPathFromProgId(@"DACScanStats.DACScanStats"); 
             if (dacServerPath == null)
             {
-                dacServerPath = AdvApi.RegQueryKeyValue(AdvApi.HKEY_LOCAL_MACHINE,
-                                                        @"SOFTWARE\Wow6432Node\Micromass\MassLynx", @"Root"); 
+                dacServerPath = Advapi32.RegQueryKeyValue(@"SOFTWARE\Wow6432Node\Micromass\MassLynx", @"Root"); 
                 if (dacServerPath == null)
                 {
                     // If all the necessary libraries exist, then continue even if MassLynx is gone.
                     foreach (var libraryName in DEPENDENCY_LIBRARIES)
                     {
                         if (!File.Exists(Path.Combine(exeDir, libraryName)))
-                            throw new IOException(Resources.WatersMethodExporter_EnsureLibraries_Failed_to_find_a_valid_MassLynx_installation);
+                            throw new IOException(ModelResources.WatersMethodExporter_EnsureLibraries_Failed_to_find_a_valid_MassLynx_installation);
                     }
                     return;
                 }
@@ -4576,7 +5082,7 @@ namespace pwiz.Skyline.Model
                 if (!File.Exists(srcFile))
                 {
                     throw new IOException(
-                        string.Format(Resources.WatersMethodExporter_EnsureLibraries_MassLynx_may_not_be_installed_correctly_The_library__0__could_not_be_found,
+                        string.Format(ModelResources.WatersMethodExporter_EnsureLibraries_MassLynx_may_not_be_installed_correctly_The_library__0__could_not_be_found,
                                       library));
                 }
                 // If destination file does not exist or has a different modification time from
@@ -4588,72 +5094,113 @@ namespace pwiz.Skyline.Model
         }
     }
 
-    internal static class AdvApi
+    public class WatersConnectMethodExporter : WatersMassListExporter
     {
-        [DllImport(@"advapi32.dll", CharSet = CharSet.Auto)]
-        public static extern int RegOpenKeyEx(
-          UIntPtr hKey,
-          string subKey,
-          int ulOptions,
-          int samDesired,
-          out UIntPtr hkResult);
-        [DllImport(@"advapi32.dll", CharSet = CharSet.Unicode, EntryPoint = @"RegQueryValueExW", SetLastError = true)]
-        public static extern int RegQueryValueEx(
-            UIntPtr hKey,
-            string lpValueName,
-            int lpReserved,
-            out uint lpType,
-            StringBuilder lpData,
-            ref uint lpcbData);
-        [DllImport(@"advapi32.dll", SetLastError = true)]
-        public static extern int RegCloseKey(
-            UIntPtr hKey);
-
-// ReSharper disable InconsistentNaming
-        public static UIntPtr HKEY_LOCAL_MACHINE = new UIntPtr(0x80000002u);
-        public static UIntPtr HKEY_CURRENT_USER = new UIntPtr(0x80000001u);
-
-        public const int KEY_READ = 0x20019;
-        public const int KEY_WOW64_32KEY = 0x0200;
-
-        public const int REG_SZ = 1;
-// ReSharper restore InconsistentNaming
-
-        public static string GetPathFromProgId(string progId)
+        private WatersConnectAccount _wcAccount;
+        private string _methodName;
+        public bool ServerDecidesOnBuckets { get; set; }
+        public string UploadResult { get; private set; }
+        public bool UploadSuccessful { get; private set; }
+        public WatersConnectMethodExporter(SrmDocument document, WatersConnectAccount account)
+            : base(document)
         {
-            String clsid = RegQueryKeyValue(HKEY_LOCAL_MACHINE, @"SOFTWARE\Classes\" + progId + @"\CLSID");
-            if (clsid == null)
-                return null;
-            return RegQueryKeyValue(HKEY_LOCAL_MACHINE, @"SOFTWARE\Classes\CLSID\" + clsid + @"\InprocServer32"); 
+            _wcAccount = account;
+            ConeVoltage = 10; // Default value, may be overridden by ExplicitValues in TransitionGroup
+        }
+        public void ExportMethod(string fileName, WatersConnectUrl targetFolderUrl, WatersConnectAcquisitionMethodUrl templateUrl, IProgressMonitor progressMonitor)
+        {
+            _methodName = fileName;
+            if (!InitExport(fileName, progressMonitor))
+                return;
+
+            if (_wcAccount == null)
+                throw new ArgumentNullException(nameof(_wcAccount), @"WatersConnectSession requires a WatersConnectAccount");
+            var wcSession = new WatersConnectSessionAcquisitionMethod(_wcAccount);
+            if (targetFolderUrl.FolderOrSampleSetId == null)
+            {
+                throw new IOException(string.Format(ModelResources.WatersConnectMethodExporter_ExportMethod_Folder_ID_is_missing, targetFolderUrl.ToString()));
+            }
+
+            var sbUploadResult = new StringBuilder();
+            foreach (var methodData in MemoryOutput)
+            {
+                UploadSuccessful = false;
+                ParseableObject.ParsingContext.Clear();
+                if (MethodType == ExportMethodType.Scheduled)
+                    ParseableObject.ParsingContext[@"scheduledMethod"] = @"true";
+
+                var method = ParseMethod(methodData.Value.ToString());
+                method.DestinationFolderId = targetFolderUrl.FolderOrSampleSetId;
+                method.TemplateVersionId = templateUrl.MethodVersionId.ToString();
+                if (ServerDecidesOnBuckets)
+                    method.CreationMode = @"Multiple";
+                else 
+                    method.CreationMode = @"Single";
+                if (MethodType == ExportMethodType.Standard)
+                    method.ScheduleType = @"FullGradientTime";
+                else
+                    method.ScheduleType = @"AcquisitionWindows";
+                method.AuditEntry = new AuditEntryType()
+                {
+                    Details = string.Format(CultureInfo.CurrentCulture,
+                        ModelResources.WatersConnectMethodExporter_ExportMethod_Creating_MRM_method___0___from_Skyline_document___1__, _methodName, SkylineDocumentFileName),
+                };
+                if (MemoryOutput.Count == 1)
+                    method.Name = _methodName;
+                else
+                    method.Name = methodData.Key.Replace(MEMORY_KEY_ROOT, _methodName);
+                JsonSerializer serializer = new JsonSerializer();
+                var json = JsonConvert.SerializeObject(method,
+                    Newtonsoft.Json.Formatting.Indented,
+                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+
+                sbUploadResult.AppendLine(wcSession.UploadMethod(method.Name, json, progressMonitor));
+                UploadSuccessful = true;
+            }
+            UploadResult = sbUploadResult.ToString();
         }
 
-        public static string RegQueryKeyValue(UIntPtr hKey, string path)
+        [SuppressMessage("ReSharper", "RedundantNameQualifier")]
+        // Using fully-qualified names of the Waters Connect method model for clarity.
+        public MethodModel ParseMethod(string outputLines)
         {
-            return RegQueryKeyValue(hKey, path, string.Empty);
-        }
-
-        public static string RegQueryKeyValue(UIntPtr hKey, string path, string valueName)
-        {
-            UIntPtr hKeyQuery;
-            if (RegOpenKeyEx(hKey, path, 0, KEY_READ, out hKeyQuery) != 0)
+            var linesReader = new DsvFileReader(new StringReader(outputLines), TextUtil.SEPARATOR_CSV);
+            var targets = new List<WatersConnect.Compound>();
+            WatersConnect.Compound currentTarget = null;
+            WatersConnect.AdductInfo currentAdduct = null;
+            while (linesReader.ReadLine() != null)
             {
-                if (RegOpenKeyEx(hKey, path, 0, KEY_READ | KEY_WOW64_32KEY, out hKeyQuery) != 0)
-                    return null;
+                // we assume that the lines are sorted by target
+                if (currentTarget == null || !currentTarget.IsSameCompound(linesReader))
+                {
+                    currentTarget = new WatersConnect.Compound();
+                    targets.Add(currentTarget);
+                    currentTarget.ParseObject(linesReader);
+                    currentTarget.Adducts = new List<WatersConnect.AdductInfo>();
+                }
+                if (currentTarget.Adducts.Count == 0 || !currentTarget.Adducts.Last().IsSameAdduct(linesReader))
+                {
+                    if (currentAdduct != null && !currentAdduct.Transitions.Any(t => t.IsQuanIon))
+                        currentAdduct.Transitions.First().IsQuanIon = true; // make sure that there is always a quant ion
+                    currentAdduct = new WatersConnect.AdductInfo();
+                    currentTarget.Adducts.Add(currentAdduct);
+                    currentAdduct.ParseObject(linesReader);
+                    currentAdduct.Transitions = new List<WatersConnect.Transition>();
+                }
+                var currentTransition = new WatersConnect.Transition();
+                currentAdduct?.Transitions.Add(currentTransition);
+                currentTransition.ParseObject(linesReader);
             }
+            Assume.IsNotNull(currentTarget);
+            Assume.IsNotNull(currentAdduct);
+            if (currentAdduct!= null && !currentAdduct.Transitions.Any(t => t.IsQuanIon))
+                currentAdduct.Transitions.First().IsQuanIon = true; // make sure that the last adduct has a quant ion
 
-            uint size = 1024;
-            StringBuilder sb = new StringBuilder(1024);
-
-            try
-            {
-                if (RegQueryValueEx(hKeyQuery, valueName, 0, out _, sb, ref size) != 0)
-                    return null;
-            }
-            finally
-            {
-                RegCloseKey(hKeyQuery);
-            }
-            return sb.ToString();
+            var res = new MethodModel();
+            res.Compounds = targets.ToArray();
+            res.Description = ModelResources.WatersConnectMethodExporter_ParseMethod_Exported_from_Skyline;
+            res.Name = _methodName;
+            return res;
         }
     }
 
@@ -4669,6 +5216,11 @@ namespace pwiz.Skyline.Model
                                         Dictionary<string, StringBuilder> dictTranLists,
                                         IProgressMonitor progressMonitor)
         {
+            // .NET 8's Process.Start no longer searches the current directory when the
+            // FileName has no rooted path, so resolve the bundled method-builder exe next
+            // to Skyline.exe (AppContext.BaseDirectory). See BlibBuild.ResolveBlibBuildPath.
+            exeName = ResolveToolPath(exeName);
+
             string baseName = Path.Combine(Path.GetDirectoryName(fileName) ?? string.Empty,
                                            Path.GetFileNameWithoutExtension(fileName) ?? string.Empty);
             string ext = Path.GetExtension(fileName);
@@ -4695,7 +5247,7 @@ namespace pwiz.Skyline.Model
                     stdinBuilder.Append(pair.Value);
                 }
 
-                string dirWork = Path.GetDirectoryName(fileName) ?? Environment.CurrentDirectory;
+                string dirWork = (Path.GetDirectoryName(fileName) ?? Environment.CurrentDirectory);
                 using (var tmpDir = new TemporaryDirectory(Path.Combine(dirWork, PathEx.GetRandomFileName()))) // N.B. FileEx.GetRandomFileName adds unusual characters in test mode
                 {
                     var transitionsFile = Path.Combine(tmpDir.DirPath, @"transitions.txt");
@@ -4710,7 +5262,7 @@ namespace pwiz.Skyline.Model
                         CreateNoWindow = true,
                         UseShellExecute = false,
                         // Common directory includes the directory separator
-                        WorkingDirectory = dirWork,
+                        WorkingDirectory = dirWork + @"\",
                         Arguments = string.Join(@" ", argv.ToArray()),
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
@@ -4719,10 +5271,10 @@ namespace pwiz.Skyline.Model
 
                     IProgressStatus status;
                     if (dictTranLists.Count == 1)
-                        status = new ProgressStatus(string.Format(Resources.MethodExporter_ExportMethod_Exporting_method__0__, methodName));
+                        status = new ProgressStatus(string.Format(ModelResources.MethodExporter_ExportMethod_Exporting_method__0__, methodName));
                     else
                     {
-                        status = new ProgressStatus(Resources.MethodExporter_ExportMethod_Exporting_methods);
+                        status = new ProgressStatus(ModelResources.MethodExporter_ExportMethod_Exporting_methods);
                         status = status.ChangeSegments(0, dictTranLists.Count);
                     }
                     progressMonitor?.UpdateProgress(status);
@@ -4741,6 +5293,13 @@ namespace pwiz.Skyline.Model
                 foreach (var fs in listFileSavers)
                     fs.Dispose();
             }
+        }
+
+        private static string ResolveToolPath(string exeName)
+        {
+            // Method-builder tools ship as Windows .exe files next to Skyline.exe. Root the path so
+            // they launch on net8, whose Process.Start no longer searches the working directory.
+            return PathEx.ResolveBundledExe(exeName);
         }
     }
 

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brian Pratt <bspratt .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -18,11 +18,13 @@
  */
 
 
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.EditUI;
@@ -30,7 +32,6 @@ using pwiz.Skyline.FileUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.ToolsUI;
@@ -51,11 +52,15 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
         [TestMethod]
         public void TestSmallMoleculeLibrariesTutorial()
         {
+            // Not yet translated
+            if (IsTranslationRequired)
+                return;
+
 //            IsPauseForScreenShots = true;
 //            IsCoverShotMode = true;
-            CoverShotName = "SmallMolLibraries";
+            CoverShotName = "SmallMoleculeIMSLibraries";
 
-            LinkPdf = "https://skyline.ms/_webdav/home/software/Skyline/%40files/tutorials/SmallMoleculeIMSLibraries.pdf";
+            LinkPdf = "https://skyline.ms/_webdav/home/software/Skyline/%40files/tutorials/SmallMoleculeIMSLibraries-20_2.pdf";
 
             TestFilesZipPaths = new[]
             {
@@ -96,10 +101,10 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 transitionSettingsUI.SmallMoleculePrecursorAdducts = "[M-H], [M+HCOO], [M+CH3COO]";
                 transitionSettingsUI.SmallMoleculeFragmentAdducts = "[M-]";
                 transitionSettingsUI.SmallMoleculeFragmentTypes = "f, p";
-                transitionSettingsUI.Left = SkylineWindow.Right + 20;
+                transitionSettingsUI.Left = SkylineWindow.Right + Scaled(20);
             });
             //   • The Transition Settings form should now look like this:
-            PauseForScreenShot<TransitionSettingsUI.FilterTab>("Transition Settings: Filter", 3);
+            PauseForScreenShot<TransitionSettingsUI.FilterTab>("Transition Settings: Filter");
 
             RunUI(() =>
             {
@@ -122,7 +127,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             });
 
             //   The Transition Settings form should look like this:
-            PauseForScreenShot<TransitionSettingsUI.FullScanTab>("Transition Settings - Full-Scan", 4);
+            PauseForScreenShot<TransitionSettingsUI.FullScanTab>("Transition Settings - Full-Scan");
             //   • Click the OK button.
             OkDialog(transitionSettingsUI, transitionSettingsUI.OkDialog);
             doc = WaitForDocumentChange(doc);
@@ -161,10 +166,10 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             RunUI(() =>
             {
                 peptideSettingsUI.PickedLibraries = new[] {drosophilaLipids};
-                peptideSettingsUI.Left = SkylineWindow.Right + 20;
+                peptideSettingsUI.Left = SkylineWindow.Right + Scaled(20);
             });
             //   The Molecule Settings form should now look like:
-            PauseForScreenShot<PeptideSettingsUI.LibraryTab>("Molecule Settings - Library", 6);
+            PauseForScreenShot<PeptideSettingsUI.LibraryTab>("Molecule Settings - Library");
             //   • Click the OK button in the Molecule Settings form.
             OkDialog(peptideSettingsUI, peptideSettingsUI.OkDialog);
             doc = WaitForDocumentChangeLoaded(doc);
@@ -172,14 +177,16 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             //   To open the library explorer and view the contents of the library you just added, do the following: 
             //   • From the View menu, click Spectral Libraries.
             var viewLibUI = ShowDialog<ViewLibraryDlg>(SkylineWindow.ViewSpectralLibraries);
-            RunUI(() =>
+            RunUIForScreenShot(() =>
             {
-                viewLibUI.Left = SkylineWindow.Right + 20;
+                viewLibUI.Left = SkylineWindow.Right + Scaled(20);
                 viewLibUI.Top = SkylineWindow.Top;
+                viewLibUI.Width = ScaledWidth(viewLibUI, 775);
+                viewLibUI.Height = ScaledHeight(viewLibUI, 463);
             });
 
             //   The library explorer should now resemble the image below:
-            PauseForScreenShot("Library Explorer (probably need to resize wider)", 7);
+            PauseForScreenShot<ViewLibraryDlg>("Library Explorer");
 
             //  To add all the molecules in the library to your target list:
             //   • Click the Add All button.
@@ -195,8 +202,9 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             OkDialog(viewLibUI, viewLibUI.CancelDialog);
 
             //   Your Skyline window should now resemble:
-            RunUI(() => SkylineWindow.Size = new Size(951, 607));
-            PauseForScreenShot("Populated Skyline window", 8);
+            RunUI(() => SkylineWindow.Size = ScaledSize(SkylineWindow, 951, 607));
+            FocusDocument();
+            PauseForScreenShot("Populated Skyline window");
 
             //Importing Results Chromatogram.Data
             //    In this section, you will import the Drosophila data without utilizing IMS filtering. This is an initial look at the data to see the impact of interference among lipids and their shared fragments. To import the data, perform the following steps:
@@ -207,17 +215,17 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             //   • From the File menu, choose Import and click Results.
             using (new WaitDocumentChange(null, true))
             {
-                var askDecoysDlg = ShowDialog<MultiButtonMsgDlg>(SkylineWindow.ImportResults);
-                var importResultsDlg1 = ShowDialog<ImportResultsDlg>(askDecoysDlg.ClickNo);
+                Assert.IsFalse(pwiz.Skyline.SkylineWindow.ShouldPromptForDecoys(SkylineWindow.Document));
+                var importResultsDlg1 = ShowDialog<ImportResultsDlg>(SkylineWindow.ImportResults);
                 //   • Set the Files to import simultaneously field to Many.
                 //   • Check Show chromatograms during import.
                 //   The Import Results form will appear as follows:
                 RunUI(() =>
                 {
                     importResultsDlg1.Top = SkylineWindow.Top;
-                    importResultsDlg1.Left = SkylineWindow.Right + 20;
+                    importResultsDlg1.Left = SkylineWindow.Right + Scaled(20);
                 });
-                PauseForScreenShot<ImportResultsDlg>("Import Results", 9);
+                PauseForScreenShot<ImportResultsDlg>("Import Results");
                 var openDataSourceDialog1 = ShowDialog<OpenDataSourceDialog>(() => importResultsDlg1.NamedPathSets =
                     importResultsDlg1.GetDataSourcePathsFile(null));
                 //   • Click the OK button.
@@ -226,12 +234,12 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 RunUI(() =>
                 {
                     var path = Path.GetDirectoryName(GetFullDataPath(Flies_M));
-                    openDataSourceDialog1.CurrentDirectory = new MsDataFilePath(path);
+                    openDataSourceDialog1.SetCurrentDirectory(new MsDataFilePath(path));
                     openDataSourceDialog1.SelectAllFileType(ExtAgilentRaw);
                     openDataSourceDialog1.Left = importResultsDlg1.Left;
-                    openDataSourceDialog1.Top = importResultsDlg1.Bottom + 10;
+                    openDataSourceDialog1.Top = importResultsDlg1.Bottom + Scaled(10);
                 });
-                PauseForScreenShot<OpenDataSourceDialog>("Import Results Files selection form", 10);
+                PauseForScreenShot<OpenDataSourceDialog>("Import Results Files selection form");
                 OkDialog(openDataSourceDialog1, openDataSourceDialog1.Open);
 
                 //   • Click the Open button.
@@ -243,9 +251,15 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 RunUI(() =>
                 {
                     allChromatograms.Top = SkylineWindow.Top;
-                    allChromatograms.Left = SkylineWindow.Right + 20;
+                    allChromatograms.Left = SkylineWindow.Right + Scaled(20);
                 });
-                PauseForScreenShot<AllChromatogramsGraph>("Importing results form", 11);
+                if (!PauseForAllChromatogramsGraphScreenShot("Importing Results form", 33, "00:00:35", 22f, 2.5e6f,
+                    new Dictionary<string, int>
+                    {
+                        { Path.GetFileNameWithoutExtension(Flies_F), 44 },
+                        { Path.GetFileNameWithoutExtension(Flies_M), 40 }
+                    }))
+                    return;
             }
 
             WaitForGraphs();
@@ -266,7 +280,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 //   • Right-click in a chromatogram graph, choose Transitions and click Split Graph (leave if already checked).
                 SkylineWindow.ShowSplitChromatogramGraph(true);
                 SkylineWindow.AutoZoomBestPeak();
-                SkylineWindow.Size = new Size(1487, 786);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1487, 786);
             });
             RunDlg<ChromChartPropertyDlg>(SkylineWindow.ShowChromatogramProperties, propDlg =>
             {
@@ -276,12 +290,13 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             });
             //  • Select the molecule PC(16:0_18:1) and your spectra should appear as: 
             FindNode("PC(16:0_18:1)");
-            PauseForScreenShot("Chromatograms - prtsc-paste-edit", 12);
+            PauseForScreenShot("Chromatograms", null, ClipChromatograms);
 
             RestoreViewOnScreen(13);
+            WaitForGraphs();
             var libraryMatchView = WaitForOpenForm<GraphSpectrum>();
-            RunUI(() => libraryMatchView.ZoomXAxis(100, 400));
-            PauseForScreenShot("Library Match", 13);
+            RunUI(() => ZoomXAxis(libraryMatchView.ZedGraphControl, 100, 400));
+            PauseForScreenShot<GraphSpectrum>("Library Match");
 
             //Since there are only 38 precursors in this document, you may want to review all 38 to get an overall feel for how the XIC look prior to IMS filtering.Before starting this review, do the following:
             //   • On the View menu, choose Retention Times and click Replicate Comparison (F8).
@@ -300,7 +315,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             //    You should end up with a similar layout to that below:
             RunUI(() =>
             {
-                SkylineWindow.Size = new Size(1310, 786);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1310, 786);
             });
             if (IsPauseForScreenShots)
             {
@@ -311,7 +326,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 WaitForGraphs();
                 RunUI(() => SkylineWindow.SequenceTree.SelectedNode = selectedNode);
                 WaitForGraphs();
-                PauseForScreenShot("Main window", 14);
+                PauseForScreenShot("Main window");
             }
 
             //Skyline often does a good job picking peaks and most integration boundaries do not need to be edited.However, there are a few isomer pairs that require some manual peak picking. 
@@ -332,22 +347,31 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 propDlg.OkDialog();
             });
             WaitForGraphs();
-            PauseForScreenShot("Chromatogram", 15);
+            var firstReplicateName = SkylineWindow.Document.Settings.MeasuredResults.Chromatograms.First().Name;
+            var clickPoint = new PointF(14.81F, 162.1E3F);
+            if (IsPauseForScreenShots)
+            {
+                MouseOverChromatogram(firstReplicateName, clickPoint.X, clickPoint.Y, PaneKey.PRECURSORS);
+            }
+            var graphChrom = SkylineWindow.GetGraphChrom(firstReplicateName);
+            PauseForScreenShot(graphChrom,"Chromatogram", null, bmp =>
+                ClipBitmap(DrawHandCursorOnChromBitmap(bmp, graphChrom, true, clickPoint.X, clickPoint.Y, PaneKey.PRECURSORS),
+                    new Rectangle(0, 0, bmp.Width, (int)(bmp.Height * 0.515))));
 
             //   • Hover the mouse cursor over the precursor chromatogram peak apex until a blue circle appears that tracks the mouse movement, and click on it.
-            ClickChromatogram(F_A_018, 14.81, 162.1E3, PaneKey.PRECURSORS);
+            ClickChromatogram(F_A_018, clickPoint.X, clickPoint.Y, PaneKey.PRECURSORS);
             //   This should bring up the Full-Scan view showing a familiar two-dimensional spectrum in profile mode:
             RunUI(() => SkylineWindow.GraphFullScan.SetSpectrum(true));
             RunUI(() => SkylineWindow.GraphFullScan.ZoomToSelection(true));
-            PauseForScreenShot("2D plot", 16);
+            PauseForFullScanGraphScreenShot("2D plot");
 
             //   • Click the Show 2D Spectrum button  to change the plot to a three-dimensional spectrum with drift time.
             RunUI(() => SkylineWindow.GraphFullScan.SetSpectrum(false));
-            PauseForScreenShot("3D plot", 16);
+            PauseForFullScanGraphScreenShot("3D plot");
 
             //   • Click the Zoom to Selection button to see the entire 3D MS1 spectrum at the selected retention time.
             RunUI(() => SkylineWindow.GraphFullScan.ZoomToSelection(false));
-            PauseForScreenShot("3D plot full range", 17);
+            PauseForFullScanGraphScreenShot("3D plot full range");
 
             //    This is a fairly typical MS1 spectrum for IMS-MS lipidomics data.You can get a better sense of the data by zooming into multiple areas on this plot.You can also select other lipids and click on the blue circle at the apex of each precursor chromatogram peak to see how this plot can differ with retention time. An interesting example is PE(O-18:0/16:1), which has distinct ion distributions showing correlations between m/z and drift time for different lipid classes.
             //    To inspect a relevant MS/MS spectrum:
@@ -360,13 +384,13 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             ClickChromatogram(F_A_018, 14.83, 120.5E3, PaneKey.PRODUCTS);
             //   The Full-Scan graph should change to:
             RunUI(() => SkylineWindow.GraphFullScan.ZoomToSelection(true));
-            PauseForScreenShot("3D plot MSMS zoomed", 18);
+            PauseForFullScanGraphScreenShot("3D plot MSMS zoomed");
 
 
             //You can see that at least three visible ions are contributing to the extracted intensities at 33, 37, and 44 ms.This goes back to the nature of lipid fragmentation as previously discussed, where most lipids with an 18:3 fatty acyl chain will share this fragment.The complexity is increased for fatty acyl chains fragments with fewer double bonds, such as 18:2 at m/z 279, which may have multiple ions as well as isotopic overlap from the abundant 18:3 fragment at m/z 277 contributing to the extracted intensity.A similar observation can be made with the FA 16:1(+O) fragment.
             //   • Click the Zoom to Selection button again to see the entire 3D MS/MS spectrum.
             RunUI(() => SkylineWindow.GraphFullScan.ZoomToSelection(false));
-            PauseForScreenShot("3D plot MSMS full range", 18);
+            PauseForFullScanGraphScreenShot("3D plot MSMS full range");
 
 
             //    Reimporting Data with Drift Time Filtering
@@ -375,7 +399,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
             //    • On the File menu, click Save As...
             //    • Save the file with a different name than your original Skyline document, such as “Drosophila_Lipids_Neg_IMS_Filtered”, in the tutorial folder you created.
             RunUI(() => SkylineWindow.SaveDocument(TestFilesDirs[0].GetTestPath(@"Drosophila_Lipids_Neg_IMS_Filtered.sky")));
-            RunUI(() => SkylineWindow.Width -= 300);
+            RunUI(() => SkylineWindow.Width -= Scaled(300));
 
             //   • From the Settings menu, click Transition Settings.
             //   • Click the Ion Mobility tab.
@@ -392,10 +416,10 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 transitionSettingsUI.IonMobilityControl.IonMobilityFilterResolvingPower = 50;
                 transitionSettingsUI.IonMobilityControl.WindowWidthType =
                     IonMobilityWindowWidthCalculator.IonMobilityWindowWidthType.resolving_power;
-                transitionSettingsUI.Left = SkylineWindow.Right + 20;
+                transitionSettingsUI.Left = SkylineWindow.Right + Scaled(20);
             });
             //   • The Transition Settings form should now look like this:
-            PauseForScreenShot<TransitionSettingsUI.IonMobilityTab>("Transition Settings: IonMobility", 20);            //The Transition Settings should now look like:
+            PauseForScreenShot<TransitionSettingsUI.IonMobilityTab>("Transition Settings: IonMobility");            //The Transition Settings should now look like:
 
 
             //   • Click the OK button.
@@ -432,14 +456,22 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
 
             if (IsCoverShotMode)
             {
+                Settings.Default.PeakAreaDotpDisplay = DotProductDisplayOption.none.ToString();
+
                 RestoreCoverViewOnScreen();
                 // Need to click again to get the full-scan graph populated after restoring view
                 ClickChromatogram(F_A_018, 14.807, 152.0E3, PaneKey.PRECURSORS);
-                TakeCoverShot();
+                var fullScanForm = FindOpenForm<GraphFullScan>();
+                RunUI(() =>
+                {
+                    var frame = fullScanForm.Parent.Parent;
+                    frame.Location = new Point(SkylineWindow.Left + Scaled(10), SkylineWindow.Bottom - frame.Height - Scaled(10));
+                });
+                TakeCoverShot(fullScanForm);
                 return;
             }
 
-            PauseForScreenShot("Full scan graph with IM filtering", 21);
+            PauseForFullScanGraphScreenShot("Full scan graph with IM filtering");
 
             // Note that if you were interested in lipids that are not present in the current spectral library, you can add to it manually or using LipidCreator. To access the LipidCreator plugin, do the following:
             //   • From the Tools menu, click Tool Store.
@@ -448,7 +480,7 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 RunUI(() =>
                 {
                     SkylineWindow.GraphFullScan.Close();
-                    SkylineWindow.Width -= 300;
+                    SkylineWindow.Width -= Scaled(300);
                 });
                 var configureToolsDlg = ShowDialog<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg);
                 //   • Select LipidCreator.
@@ -456,9 +488,9 @@ namespace TestPerf // This would be in tutorial tests if it didn't require a mas
                 RunUI(() =>
                 {
                     pick.SelectTool("LipidCreator");
-                    pick.Left = SkylineWindow.Right + 20;
+                    pick.Left = SkylineWindow.Right + Scaled(20);
                 });
-                PauseForScreenShot("LipidCreator in tool store", 22);
+                PauseForScreenShot<ToolStoreDlg>("LipidCreator in tool store");
                 OkDialog(pick, pick.CancelDialog);
                 OkDialog(configureToolsDlg, configureToolsDlg.Cancel);
                 //   • Click the Install button.

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nick Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -26,6 +26,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using pwiz.Common.Controls;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
@@ -44,18 +45,27 @@ namespace pwiz.Skyline.Controls
         private ProteinMatchQuery _proteinMatcher;
         private CancellationTokenSource _cancellationTokenSource;
         private readonly IDocumentUIContainer _documentUiContainer;
-        private readonly ImageList _imageList = new ImageList() {TransparentColor = Color.Magenta};
+        private readonly ImageList _imageList = new ImageList
+        {
+            TransparentColor = Color.Magenta,
+            ColorDepth = ColorDepth.Depth16Bit
+        };
         private ProteomeDb _proteomeDb;
+        private bool _hideOnLoseFocus;
 
         // Don't let the name take more than half the space for item display
         private const int MAX_NAME_LENGTH = 40;
 
-        public StatementCompletionTextBox(IDocumentUIContainer documentUiContainer)
+        public StatementCompletionTextBox(IDocumentUIContainer documentUiContainer, bool hideOnLoseFocus = true)
         {
             MatchTypes = ProteinMatchTypes.ALL;
             _documentUiContainer = documentUiContainer;
-            _imageList.Images.Add(Resources.Protein);
-            _imageList.Images.Add(Resources.Peptide);
+            // The 16x16 icons are a 96-DPI design, added at the pixel size for the DPI by
+            // DpiUtil.GetIcon (issue #4599); no control exists yet, so the system DPI is used
+            ImageListScaler.PrepareForDpi(null, _imageList);
+            AddImage(nameof(Resources.Protein), Resources.Protein);   // 16bpp
+            AddImage(nameof(Resources.Peptide), Resources.Peptide);   // 4bpp
+            _hideOnLoseFocus = hideOnLoseFocus;
         }
 
         public void Attach(TextBox textBox)
@@ -69,7 +79,8 @@ namespace pwiz.Skyline.Controls
             TextBox.KeyDown += TextBox_KeyDown;
             TextBox.TextChanged += TextBox_TextChanged;
             TextBox.GotFocus += TextBox_GotFocus;
-            TextBox.LostFocus += TextBox_LostFocus;
+            if (_hideOnLoseFocus)
+                TextBox.LostFocus += TextBox_LostFocus;
             TextBox.LocationChanged += TextBox_LocationChanged;
         }
 
@@ -94,7 +105,8 @@ namespace pwiz.Skyline.Controls
             TextBox.KeyDown -= TextBox_KeyDown;
             TextBox.TextChanged -= TextBox_TextChanged;
             TextBox.GotFocus -= TextBox_GotFocus;
-            TextBox.LostFocus -= TextBox_LostFocus;
+            if (_hideOnLoseFocus)
+                TextBox.LostFocus -= TextBox_LostFocus;
             TextBox.LocationChanged -= TextBox_LocationChanged;
             TextBox = null;
         }
@@ -136,7 +148,7 @@ namespace pwiz.Skyline.Controls
 
         void TextBox_LostFocus(Object sender, EventArgs e)
         {
-            TextBox.BeginInvoke(new Action(HideStatementCompletionFormIfLostFocus));
+            TextBox.BeginInvoke(HideStatementCompletionFormIfLostFocus);
         }
 
         public StatementCompletionForm StatementCompletionForm { get; private set; }
@@ -250,7 +262,9 @@ namespace pwiz.Skyline.Controls
 
         public void AutoResize()
         {
-            int dx = TextRenderer.MeasureText(TextBox.Text, TextBox.Font, new Size(TextBox.Height, MaximumWidth)).Width + 8;
+            // MeasureText's proposedSize is (width, height); the arguments were transposed,
+            // a latent bug even at 96 DPI (issue #4599).
+            int dx = TextRenderer.MeasureText(TextBox.Text, TextBox.Font, new Size(MaximumWidth, TextBox.Height)).Width + DpiUtil.Scale(TextBox, 8);
             dx = Math.Max(dx, MinimumWidth);
             dx = Math.Min(dx, MaximumWidth);
             TextBox.Width = dx;
@@ -297,7 +311,11 @@ namespace pwiz.Skyline.Controls
             StatementCompletionForm.SetListItems(items);
             StatementCompletionForm.ResizeToIdealSize(ScreenRect);
             if (show)
+            {
                 StatementCompletionForm.Show(TextBox);
+                // Resize again in case the form was resized while being shown
+                StatementCompletionForm.ResizeToIdealSize(ScreenRect);
+            }
         }
 
         public void ListView_MouseDown(object sender, MouseEventArgs e)
@@ -418,7 +436,7 @@ namespace pwiz.Skyline.Controls
                 _cancellationTokenSource = null;
             }
         }
-        public static readonly ImageList IMAGE_LIST = new ImageList();
+        // public static readonly ImageList IMAGE_LIST = new ImageList();
         private enum ImageId
         {
             protein,
@@ -479,7 +497,7 @@ namespace pwiz.Skyline.Controls
                         setUsedMatches.Add(match.Protein.Name);
                         listItem.ImageIndex = (int) ImageId.peptide;
                         var tooltip = new StringBuilder();
-                        tooltip.AppendLine(Resources.StatementCompletionTextBox_CreateListViewItems_Descriptions)
+                        tooltip.AppendLine(ControlsResources.StatementCompletionTextBox_CreateListViewItems_Descriptions)
                                .Append(match.Protein.ProteinMetadata.TextForMatchTypes(matchTypes));
                         foreach (var name in match.Protein.AlternativeNames)
                         {
@@ -549,7 +567,7 @@ namespace pwiz.Skyline.Controls
                         setUsedMatches.Add(match.Protein.Name);
                         listItem.ImageIndex = (int) ImageId.protein;
                         var tooltip = new StringBuilder();
-                        tooltip.AppendLine(Resources.StatementCompletionTextBox_CreateListViewItems_Descriptions)
+                        tooltip.AppendLine(ControlsResources.StatementCompletionTextBox_CreateListViewItems_Descriptions)
                             .Append(match.Protein.ProteinMetadata.TextForMatchTypes(displayMatchTypes));
                         foreach (var altName in match.Protein.AlternativeNames)
                         {
@@ -604,7 +622,7 @@ namespace pwiz.Skyline.Controls
                     if (match.Protein.AlternativeNames.Count > 0)
                     {
                         alternativeNames.AddRange(match.Protein.AlternativeNames);
-                        StringBuilder tooltip = new StringBuilder(Resources.StatementCompletionTextBox_CreateListViewItems_Alternative_Names);
+                        StringBuilder tooltip = new StringBuilder(ControlsResources.StatementCompletionTextBox_CreateListViewItems_Alternative_Names);
                         foreach (var altName in alternativeNames)
                         {
                             if (altName.Name == mainName.Name)
@@ -687,8 +705,19 @@ namespace pwiz.Skyline.Controls
             }
         }
 
+        public void SelectWithoutChoosing(int index)
+        {
+            StatementCompletionForm.ListView.FocusedItem =
+                StatementCompletionForm.ListView.Items[index];
+        }
+
         public event Action<StatementCompletionItem> SelectionMade;
         public event Action TextBoxLoseFocus;
+
+        private void AddImage(string name, Image image)
+        {
+            _imageList.Images.Add(DpiUtil.GetIcon(null, name, image, Color.Magenta));
+        }
     }
 
     public class StatementCompletionItem

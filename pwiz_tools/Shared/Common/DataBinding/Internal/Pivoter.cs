@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -19,10 +19,10 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.Common.DataBinding.Internal
 {
@@ -38,12 +38,17 @@ namespace pwiz.Common.DataBinding.Internal
     /// </summary>
     internal class Pivoter
     {
+        public Pivoter(ViewInfo viewInfo) : this(viewInfo.DataSchema.QueryLock.CancellationToken, viewInfo)
+        {
+
+        }
         /// <summary>
         /// Pivoter Constructor.  Initializes many lists of ColumnDescriptors that
         /// get used while doing the work of expanding, aggregating, and pivoting.
         /// </summary>
-        public Pivoter(ViewInfo viewInfo)
+        public Pivoter(CancellationToken cancellationToken, ViewInfo viewInfo)
         {
+            CancellationToken = cancellationToken;
             ViewInfo = viewInfo;
             var collectionColumnArray = ViewInfo.GetCollectionColumns().ToArray();
             Array.Sort(collectionColumnArray, (cd1, cd2) => cd1.PropertyPath.CompareTo(cd2.PropertyPath));
@@ -67,8 +72,47 @@ namespace pwiz.Common.DataBinding.Internal
             }
             SublistColumns = ImmutableList.ValueOf(sublistColumns);
             PivotColumns = ImmutableList.ValueOf(pivotColumns);
+            _sublistFilters = SublistColumns.Select(col => new List<FilterInfo>()).ToArray();
+            var rootFilters = new List<FilterInfo>();
+            var otherFilters = new List<FilterInfo>();
+            foreach (var filter in ViewInfo.Filters)
+            {
+                var filterPath = filter.CollectionColumn?.PropertyPath;
+                if (filterPath != null && filterPath.IsRoot)
+                {
+                    rootFilters.Add(filter);
+                    continue;
+                }
+                int sublistIndex = SublistColumns.Select(col => col.PropertyPath).ToList().IndexOf(filterPath);
+                if (filterPath != null && sublistIndex >= 0)
+                {
+                    _sublistFilters[sublistIndex].Add(filter);
+                }
+                else
+                {
+                    otherFilters.Add(filter);
+                }
+            }
+            _rootFilters = rootFilters.ToArray();
+            _otherFilters = otherFilters.ToArray();
         }
 
+        /// <summary>
+        /// Filters which depend only on columns that are not under any collection column.
+        /// These are applied before a row is expanded.
+        /// </summary>
+        private readonly FilterInfo[] _rootFilters;
+        /// <summary>
+        /// For each of the SublistColumns, the filters whose nearest collection ancestor is that
+        /// column. These are applied to each child row as it gets created during expansion.
+        /// </summary>
+        private readonly List<FilterInfo>[] _sublistFilters;
+        /// <summary>
+        /// Filters which depend on a pivot column, applied after the row has been pivoted.
+        /// </summary>
+        private readonly FilterInfo[] _otherFilters;
+
+        public CancellationToken CancellationToken { get; }
         /// <summary>
         /// The ViewInfo that this Pivoter was created from.
         /// </summary>
@@ -89,9 +133,9 @@ namespace pwiz.Common.DataBinding.Internal
         /// </summary>
         public IList<ColumnDescriptor> PivotColumns { get; private set; }
 
-        public IEnumerable<RowItem> Expand(CancellationToken cancellationToken, RowItem rowItem, int sublistColumnIndex)
+        private IEnumerable<RowItem> Expand(RowItem rowItem, int sublistColumnIndex)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            CancellationToken.ThrowIfCancellationRequested();
             if (sublistColumnIndex >= SublistColumns.Count)
             {
                 return new[] {rowItem};
@@ -102,34 +146,65 @@ namespace pwiz.Common.DataBinding.Internal
             {
                 return new[] {rowItem};
             }
-            var items = sublistColumn.CollectionInfo.GetItems(parentValue).Cast<object>().ToArray();
-            if (items.Length == 0)
+            var items = sublistColumn.CollectionInfo.GetItems(parentValue).Cast<object>().ToList();
+            if (items.Count == 0)
             {
                 return new[] {rowItem};
             }
-            cancellationToken.ThrowIfCancellationRequested();
+            CancellationToken.ThrowIfCancellationRequested();
             IList<object> keys = null;
             if (sublistColumn.CollectionInfo.IsDictionary)
             {
-                keys = sublistColumn.CollectionInfo.GetKeys(parentValue).Cast<object>().ToArray();
+                keys = sublistColumn.CollectionInfo.GetKeys(parentValue).Cast<object>().ToList();
             }
-            var expandedItems = new List<RowItem>();
-            for (int index = 0; index < items.Length; index++)
+            var sublistFilters = _sublistFilters[sublistColumnIndex];
+            return Enumerable.Range(0, items.Count).SelectMany(index =>
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                CancellationToken.ThrowIfCancellationRequested();
                 object key = keys == null ? index : keys[index];
-                var child = rowItem.SetRowKey(rowItem.RowKey.AppendValue(sublistColumn.PropertyPath, key));
-                expandedItems.AddRange(Expand(cancellationToken, child, sublistColumnIndex + 1));
-            }
-            return expandedItems;
+                var child = ApplyFilters(sublistFilters,
+                    rowItem.SetRowKey(rowItem.RowKey.AppendValue(sublistColumn.PropertyPath, key)));
+                if (child == null)
+                {
+                    return Array.Empty<RowItem>();
+                }
+                return Expand(child, sublistColumnIndex + 1);
+            });
         }
 
-        public RowItem Pivot(CancellationToken cancellationToken, RowItem rowItem)
+        /// <summary>
+        /// Expands the row into one row for each combination of items in the SublistColumns.
+        /// Filters which do not depend on any pivot column are applied as soon as the
+        /// collection they depend on has been expanded, so that rows which they reject
+        /// do not get expanded any further.
+        /// </summary>
+        private IEnumerable<RowItem> Expand(RowItem rowItem)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            rowItem = ApplyFilters(_rootFilters, rowItem);
+            if (rowItem == null)
+            {
+                return Array.Empty<RowItem>();
+            }
+            return Expand(rowItem, 0);
+        }
+
+        public IEnumerable<RowItem> ExpandAndFilter(RowItem rowItem)
+        {
+            foreach (var child in Expand(rowItem).Select(Filter))
+            {
+                if (child != null)
+                {
+                    yield return child;
+                }
+            }
+        }
+
+        public RowItem Pivot(RowItem rowItem)
+        {
+            CancellationToken.ThrowIfCancellationRequested();
             foreach (var pivotColumn in PivotColumns)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                CancellationToken.ThrowIfCancellationRequested();
                 var parent = pivotColumn.Parent.CollectionAncestor();
                 IList<PivotKey> pivotKeys;
                 if (null == parent)
@@ -146,12 +221,12 @@ namespace pwiz.Common.DataBinding.Internal
                 }
                 foreach (var pivotKey in pivotKeys)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    CancellationToken.ThrowIfCancellationRequested();
                     var parentValue = pivotColumn.Parent.GetPropertyValue(rowItem, pivotKey);
                     if (null != parentValue)
                     {
-                        var keys = pivotColumn.CollectionInfo.GetKeys(parentValue).Cast<object>().ToArray();
-                        if (keys.Length > 0)
+                        var keys = pivotColumn.CollectionInfo.GetKeys(parentValue).Cast<object>().ToList();
+                        if (keys.Count > 0)
                         {
                             var newPivotKeys = rowItem.PivotKeys.Except(new[] {pivotKey}).ToList();
                             var pivotKeyLocal = pivotKey ?? PivotKey.EMPTY;
@@ -166,48 +241,65 @@ namespace pwiz.Common.DataBinding.Internal
             return rowItem;
         }
 
-        public IEnumerable<RowItem> Filter(CancellationToken cancellationToken, IEnumerable<RowItem> rowItems)
+        public IEnumerable<RowItem> Filter(IEnumerable<RowItem> rowItems)
         {
             if (ViewInfo.Filters.Count == 0)
             {
                 return rowItems;
             }
-            var filteredRows = new List<RowItem>();
-            foreach (var rowItem in rowItems)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var filteredRowItem = rowItem;
-                foreach (var filter in ViewInfo.Filters)
-                {
-                    filteredRowItem = filter.ApplyFilter(filteredRowItem);
-                    if (null == filteredRowItem)
-                    {
-                        break;
-                    }
-                }
-                if (null != filteredRowItem)
-                {
-                    filteredRows.Add(filteredRowItem);
-                }
-            }
-            return filteredRows;
+
+            return rowItems.Select(Filter).Where(rowItem=>null != rowItem);
         }
 
-        public ReportResults ExpandAndPivot(CancellationToken cancellationToken, IEnumerable<RowItem> rowItems)
+        /// <summary>
+        /// Applies the filters which were not already applied to the row during expansion.
+        /// </summary>
+        public RowItem Filter(RowItem rowItem)
         {
-            var expandedItems = rowItems.SelectMany(rowItem => Expand(cancellationToken, rowItem, 0)).ToArray();
-            var pivotedItems = expandedItems.Select(item => Pivot(cancellationToken, item));
-            var filteredItems = Filter(cancellationToken, pivotedItems);
-            var rows = ImmutableList.ValueOf(filteredItems);
+            CancellationToken.ThrowIfCancellationRequested();
+            for (int i = 0; i < SublistColumns.Count && rowItem != null; i++)
+            {
+                // If the row did not get expanded at this level, these filters have not been applied yet
+                if (!rowItem.RowKey.Contains(SublistColumns[i].PropertyPath))
+                {
+                    rowItem = ApplyFilters(_sublistFilters[i], rowItem);
+                }
+            }
+
+            return ApplyFilters(_otherFilters, rowItem);
+        }
+
+        private RowItem ApplyFilters(IEnumerable<FilterInfo> filters, RowItem rowItem)
+        {
+            foreach (var filter in filters)
+            {
+                if (rowItem == null)
+                {
+                    break;
+                }
+                rowItem = filter.ApplyFilter(rowItem);
+            }
+
+            return rowItem;
+        }
+
+        public ReportResults ExpandAndPivot(IList<RowItem> rowItems)
+        {
+            var bigLists = new BigList<RowItem>[rowItems.Count];
+            ParallelEx.For(0, rowItems.Count, i =>
+            {
+                bigLists[i] = Filter(Expand(rowItems[i]).Select(Pivot)).ToBigList();
+            }, threadName: nameof(ExpandAndPivot));
+            var rows = bigLists.Length == 1 ? bigLists[0] : bigLists.SelectMany(list => list).ToBigList();
             var result = new ReportResults(rows, GetItemProperties(rows));
             if (ViewInfo.HasTotals)
             {
-                result = GroupAndTotal(cancellationToken, result);
+                result = GroupAndTotal(result);
             }
             return result;
         }
 
-        public ReportResults GroupAndTotal(CancellationToken cancellationToken, ReportResults pivotedRows)
+        public ReportResults GroupAndTotal(ReportResults pivotedRows)
         {
             IDictionary<IList<Tuple<PropertyPath, PivotKey, object>>, List<GroupedRow>> allReportRows
                 = new Dictionary<IList<Tuple<PropertyPath, PivotKey, object>>, List<GroupedRow>>();
@@ -223,12 +315,12 @@ namespace pwiz.Common.DataBinding.Internal
             var allPivotKeys = new Dictionary<PivotKey, PivotKey>();
             foreach (var rowItem in pivotedRows.RowItems)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                CancellationToken.ThrowIfCancellationRequested();
                 allInnerPivotKeys.UnionWith(rowItem.PivotKeys);
                 IList<Tuple<PropertyPath, PivotKey, object>> groupKey = new List<Tuple<PropertyPath, PivotKey, object>>();
                 foreach (var column in groupColumns)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    CancellationToken.ThrowIfCancellationRequested();
                     var pivotColumn = GetPivotColumn(column);
                     if (null == pivotColumn)
                     {
@@ -239,7 +331,7 @@ namespace pwiz.Common.DataBinding.Internal
                     {
                         foreach (var pivotKey in GetPivotKeys(pivotColumn.PropertyPath, new []{rowItem}))
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
+                            CancellationToken.ThrowIfCancellationRequested();
                             if (!pivotKey.Contains(pivotColumn.PropertyPath))
                             {
                                 continue;
@@ -252,7 +344,7 @@ namespace pwiz.Common.DataBinding.Internal
                 var pivotOnKeyValues = new List<KeyValuePair<PropertyPath, object>>();
                 foreach (var column in pivotOnColumns)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    CancellationToken.ThrowIfCancellationRequested();
                     var pivotColumn = GetPivotColumn(column);
                     if (null == pivotColumn)
                     {
@@ -261,7 +353,7 @@ namespace pwiz.Common.DataBinding.Internal
                     }
                     else
                     {
-                        Trace.TraceWarning(@"Unable to pivot on column {0} because it is already pivoted.", pivotColumn.PropertyPath);
+                        Messages.WriteAsyncDebugMessage(@"Unable to pivot on column {0} because it is already pivoted.", pivotColumn.PropertyPath); // N.B. see TraceWarningListener for output details
                     }
                 }
                 var pivotOnKey = PivotKey.GetPivotKey(allPivotKeys, pivotOnKeyValues);
@@ -288,7 +380,7 @@ namespace pwiz.Common.DataBinding.Internal
             var propertyNames = new HashSet<string>();
             foreach (var displayColumn in ViewInfo.DisplayColumns)
             {
-                cancellationToken.ThrowIfCancellationRequested();
+                CancellationToken.ThrowIfCancellationRequested();
                 if (displayColumn.ColumnSpec.Hidden)
                 {
                     continue;
@@ -306,7 +398,7 @@ namespace pwiz.Common.DataBinding.Internal
                     {
                         foreach (var innerPivotKey in innerPivotKeys)
                         {
-                            cancellationToken.ThrowIfCancellationRequested();
+                            CancellationToken.ThrowIfCancellationRequested();
                             string propertyName = MakeUniqueName(propertyNames, displayColumn.PropertyPath);
                             reportItemProperties.Add(new GroupedPropertyDescriptor(propertyName, displayColumn, innerPivotKey));
                         }
@@ -317,7 +409,7 @@ namespace pwiz.Common.DataBinding.Internal
             {
                 foreach (var displayColumn in ViewInfo.DisplayColumns)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    CancellationToken.ThrowIfCancellationRequested();
                     if (displayColumn.ColumnSpec.Hidden)
                     {
                         continue;
@@ -342,7 +434,7 @@ namespace pwiz.Common.DataBinding.Internal
                 }
             }
             return new ReportResults(allReportRows.SelectMany(entry=>entry.Value.Select(
-                reportRow=>new RowItem(reportRow))), 
+                reportRow=>new RowItem(reportRow))).ToBigList(), 
                 reportItemProperties);
         }
 
@@ -372,12 +464,11 @@ namespace pwiz.Common.DataBinding.Internal
             return PivotColumns.LastOrDefault(col => columnDescriptor.PropertyPath.StartsWith(col.PropertyPath));
         }
 
-        public IEnumerable<DataPropertyDescriptor> GetItemProperties(IEnumerable<RowItem> rowItems)
+        public IEnumerable<DataPropertyDescriptor> GetItemProperties(BigList<RowItem> rowItems)
         {
             var columnNames = new HashSet<string>();
             var propertyDescriptors = new List<DataPropertyDescriptor>();
             var pivotDisplayColumns = new Dictionary<PivotKey, List<DisplayColumn>>();
-            var rowItemsArray = rowItems as RowItem[] ?? rowItems.ToArray();
             foreach (var displayColumn in ViewInfo.DisplayColumns)
             {
                 if (displayColumn.ColumnSpec.Hidden)
@@ -388,7 +479,7 @@ namespace pwiz.Common.DataBinding.Internal
                 ICollection<PivotKey> pivotKeys = null;
                 if (pivotColumn != null)
                 {
-                    pivotKeys = GetPivotKeys(pivotColumn.PropertyPath, rowItemsArray);
+                    pivotKeys = GetPivotKeys(pivotColumn.PropertyPath, rowItems);
                 }
 
                 if (pivotKeys == null)

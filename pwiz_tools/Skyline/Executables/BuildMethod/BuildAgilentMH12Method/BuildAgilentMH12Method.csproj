@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- BuildAgilentMH12Method - vendor method builder. Ported to multi-target net472;net10.0-windows so it still
+       builds/runs on future Windows without .NET Framework 4.7.2. Vendor DLLs are managed and
+       referenced for both TFMs; framework + vestigial (UnitTestFramework/Deployment/Net.Http)
+       references dropped. Compile-verified; net8 vendor-software runtime is untested. -->
+  <PropertyGroup>
+    <ProjectGuid>{0A0180A8-6BCB-41B7-8636-D034B1E629BC}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <!-- net48 (not net472): the Agilent MH12 driver DLLs (Agilent.MSDrivers.LCQuadrupole.*) target
+         .NET Framework 4.8, which 4.7.2 cannot reference. 4.8 is an in-place update to 4.7.2. -->
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>AnyCPU;x64;x86</Platforms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>BuildAgilentMH12Method</RootNamespace>
+    <AssemblyName>BuildAgilentMH12Method</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);NU1701;MSB3277;MSB3270</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.CommonUtilities"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.CommonUtilities.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.DataInterfaces"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.DataInterfaces.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.ESW"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.ESW.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.HWConfigResourceMgr"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.HWConfigResourceMgr.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.KeyValueInterfaces"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.KeyValueInterfaces.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MethodCreator"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MethodCreator.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MethodLocaleServiceProvider"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MethodLocaleServiceProvider.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MethodResourceMgr"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MethodResourceMgr.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MethodValidationModule"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MethodValidationModule.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.ModelSpecificMethodResourceManager"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.ModelSpecificMethodResourceManager.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MRMObjectFactory"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MRMObjectFactory.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSActualProvider"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSActualProvider.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSDataStorage"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSDataStorage.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSDataStorageIF"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSDataStorageIF.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSIF"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSIF.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSMethodDO"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSMethodDO.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSParamProvider"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSParamProvider.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSTrace"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSTrace.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSTraceDataSystemIF"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSTraceDataSystemIF.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.MSTuneDO"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.MSTuneDO.dll</HintPath></Reference>
+    <Reference Include="Agilent.MSDrivers.LCQuadrupole.ValidationBase"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MSDrivers.LCQuadrupole.ValidationBase.dll</HintPath></Reference>
+    <Reference Include="Agilent.MsdTcd.SuperTune"><HintPath>..\..\..\Method\Agilent\MH12\Agilent.MsdTcd.SuperTune.dll</HintPath></Reference>
+    <Reference Include="BaseCommon"><HintPath>..\..\..\Method\Agilent\MH12\BaseCommon.dll</HintPath></Reference>
+    <Reference Include="BaseError"><HintPath>..\..\..\Method\Agilent\MH12\BaseError.dll</HintPath></Reference>
+    <Reference Include="BaseMSUtils"><HintPath>..\..\..\Method\Agilent\MH12\BaseMSUtils.dll</HintPath></Reference>
+    <Reference Include="BaseTof"><HintPath>..\..\..\Method\Agilent\MH12\BaseTof.dll</HintPath></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>..\..\..\..\Shared\Lib\Newtonsoft.Json.dll</HintPath></Reference>
+    <Reference Include="RapidControlIF"><HintPath>..\..\..\Method\Agilent\MH12\RapidControlIF.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

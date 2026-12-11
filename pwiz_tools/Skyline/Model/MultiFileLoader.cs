@@ -1,6 +1,7 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
  *
  * Copyright 2015 University of Washington - Seattle, WA
  * 
@@ -20,15 +21,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model
 {
-    public class MultiFileLoader
+    public class MultiFileLoader : IDisposable
     {
         public const int MAX_PARALLEL_LOAD_FILES = 12;
         public const int MAX_PARALLEL_LOAD_FILES_USER_GC = 3; // On some systems we find that parallel performance suffers when not using ServerGC, as during SkylineTester runs
@@ -49,6 +50,11 @@ namespace pwiz.Skyline.Model
             _synchronousMode = synchronousMode;
             _statusLock = new object();
             ResetStatus();
+        }
+
+        public void Dispose()
+        {
+            _worker?.Dispose();
         }
 
         public MultiProgressStatus Status { get { return _status; } }
@@ -196,6 +202,10 @@ namespace pwiz.Skyline.Model
                     return;
 
                 int threadCount = GetOptimalThreadCount(_threadCountPreferred, uniqueLoadList.Count, _simultaneousFileOptions);
+                // No more imports run at once than there are threads, or than files still to finish: this
+                // batch and any queued earlier that are not yet done
+                int unfinishedFiles = _status.ProgressList.Count(s => !s.IsFinal) + uniqueLoadList.Count;
+                SpillBufferBudget.ConcurrentImports = Math.Min(threadCount, unfinishedFiles);
                 _worker.RunAsync(threadCount, @"Load file");
 
                 var accumulator = new FileLoadCompletionAccumulator(complete, threadCount, uniqueLoadList.Count);
@@ -334,7 +344,6 @@ namespace pwiz.Skyline.Model
         private readonly Action<IList<Completion>> _complete;
         private readonly int _threadCount;
         private readonly int _loadingCount;
-        private int _completedCount;
         private int _consumedCount;
         private List<Completion> _accumulatedCompletions;
 
@@ -371,21 +380,20 @@ namespace pwiz.Skyline.Model
                 // Add an empty completion, which will be ignored during batch
                 _accumulatedCompletions[_accumulatedCompletions.Count - 1] = new Completion(null, new ProgressStatus());
             }
+
+            // Stop only once every file's completion has been consumed. Loading threads may queue
+            // their completions in any order, so the end marker must not be queued by them.
+            if (_consumedCount == _loadingCount)
+                _completionWorker.DoneAdding();
         }
 
         public void Complete(ChromatogramCache cache, IProgressStatus status)
         {
-            var completedCount = Interlocked.Increment(ref _completedCount);
             var completion = new Completion(cache, status);
             if (_completionWorker == null)
                 _complete(new SingletonList<Completion>(completion));
             else
-            {
                 _completionWorker.Add(completion);
-
-                if (completedCount == _loadingCount)
-                    _completionWorker.DoneAdding();
-            }
         }
     }
 
@@ -418,6 +426,11 @@ namespace pwiz.Skyline.Model
         {
             return IsCanceledItem(filePath);
         }
+
+        public int DocumentChangeCount
+        {
+            get { return _chromatogramManager.DocumentChangeCount; }
+        }
     }
 
     public class SingleFileLoadMonitor : BackgroundLoader.LoadMonitor
@@ -425,6 +438,7 @@ namespace pwiz.Skyline.Model
         private readonly MultiFileLoadMonitor _loadMonitor;
         private readonly MsDataFileUri _dataFile;
         private DateTime _lastCancelCheck;
+        private int _lastChangeCount;
         private bool _isCanceled;
 
         public SingleFileLoadMonitor(MultiFileLoadMonitor loadMonitor, MsDataFileUri dataFile)
@@ -432,6 +446,7 @@ namespace pwiz.Skyline.Model
             _loadMonitor = loadMonitor;
             _dataFile = dataFile;
             _lastCancelCheck = DateTime.UtcNow; // Said to be 117x faster than Now and this is for a delta
+            _lastChangeCount = loadMonitor.DocumentChangeCount;
             HasUI = loadMonitor.HasUI;
         }
 
@@ -452,9 +467,18 @@ namespace pwiz.Skyline.Model
                 // we prevent this check from happening more than once every 10 ms
                 // which is actually long enough to get this under 1% of really huge
                 // extractions.
+                //
+                // Unless the document has changed since the last check. A file's import is
+                // cancelled by changing the document, so a check made after a change must
+                // be a real one: the throttle alone let a small import that finished within
+                // 10 ms of its cancel commit a complete .skyd, and the loader then reported
+                // "cancelled" with that file left on disk (ThermoCancelImportTest). Reading
+                // the count is one volatile load, so the hot path stays as cheap as before.
+                var changeCount = _loadMonitor.DocumentChangeCount;
                 var currentTime = DateTime.UtcNow;
-                if ((currentTime - _lastCancelCheck).TotalMilliseconds < 10)
+                if (changeCount == _lastChangeCount && (currentTime - _lastCancelCheck).TotalMilliseconds < 10)
                     return false;
+                _lastChangeCount = changeCount;
                 _lastCancelCheck = currentTime;
                 return _isCanceled = _loadMonitor.IsCanceledFile(_dataFile);
             }

@@ -1,0 +1,59 @@
+{
+  "LibraryPeptideCount": 18600,
+  "IrtSlope": 2.926,
+  "IrtIntercept": -68.85,
+  "FinalTargetCounts": [
+    2399,
+    26144,
+    27078,
+    162468
+  ],
+  "MassErrorStats": [
+    [
+      2.78,
+      4.57
+    ],
+    [
+      2.44,
+      4.3
+    ],
+    [
+      3.92,
+      4.18
+    ],
+    [
+      5.17,
+      4.08
+    ],
+    [
+      4.49,
+      4.19
+    ],
+    [
+      -0.36,
+      3.94
+    ],
+    [
+      1.03,
+      4.07
+    ]
+  ],
+  "DiffPeptideCounts": [
+    12811,
+    7965,
+    2692,
+    2143
+  ],
+  "UnpolishedProteins": 2214,
+  "PolishedProteins": 2394,
+  "ScoringModelCoefficients": [
+    -0.0923,
+    -0.745,
+    4.2841,
+    -0.2199,
+    -0.2654,
+    0.7632,
+    0.3208,
+    -0.0656
+  ]
+}

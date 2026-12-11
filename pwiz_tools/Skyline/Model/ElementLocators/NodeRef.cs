@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -55,6 +55,16 @@ namespace pwiz.Skyline.Model.ElementLocators
             }
             var parentRef = Parent.ChangeIdentityPath(document, identityPath.Parent);
             return ((NodeRef)ChangeParent(parentRef)).EnumerateSiblingNodeRefs(document).Skip(index).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Returns references to the children of <paramref name="parentNode"/>, which must be the node that this
+        /// reference's parent refers to. Gives the same references as <see cref="ElementRef.ListChildrenOfParent"/>
+        /// without looking up the parent node in the document.
+        /// </summary>
+        public IEnumerable<NodeRef> ListChildrenOfParentNode(DocNodeParent parentNode)
+        {
+            return EnumerateSiblingNodeRefs(parentNode);
         }
 
         public static IEnumerable<IdentityPath> GetIdentityPaths(SrmDocument document, IEnumerable<NodeRef> nodeRefs)
@@ -235,7 +245,7 @@ namespace pwiz.Skyline.Model.ElementLocators
 
         protected sealed override IEnumerable<NodeRef> EnumerateSiblingNodeRefs(DocNodeParent parentNode)
         {
-            var counts = new Dictionary<ElementRef, int>();
+            var counts = new Dictionary<string, int>();
             foreach (TDocNode child in parentNode.Children)
             {
                 var elementRef = (NodeRef) ChangeDocNode(parentNode, child);
@@ -244,15 +254,15 @@ namespace pwiz.Skyline.Model.ElementLocators
                     elementRef = (NodeRef) elementRef.ChangeIndex(0);
                 }
                 int count;
-                if (counts.TryGetValue(elementRef, out count))
+                if (counts.TryGetValue(elementRef.Name, out count))
                 {
                     yield return (NodeRef) elementRef.ChangeIndex(count);
-                    counts[elementRef] = count + 1;
+                    counts[elementRef.Name] = count + 1;
                 }
                 else
                 {
                     yield return elementRef;
-                    counts.Add(elementRef, 1);
+                    counts.Add(elementRef.Name, 1);
                 }
             }
         }

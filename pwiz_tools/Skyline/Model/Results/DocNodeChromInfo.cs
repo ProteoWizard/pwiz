@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -27,8 +27,8 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Model.Serialization;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -168,7 +168,7 @@ namespace pwiz.Skyline.Model.Results
     /// Chromatogram results summary of a single <see cref="TransitionGroupDocNode"/> from
     /// a single raw file of a single replicate.
     /// </summary>
-    public sealed class TransitionGroupChromInfo : ChromInfo
+    public sealed class TransitionGroupChromInfo : ChromInfo, IExplainDiff
     {
         [Flags]
         private enum Flags
@@ -337,7 +337,7 @@ namespace pwiz.Skyline.Model.Results
         private int _truncated;
         public int? Truncated
         {
-            get { return _truncated >= 0 ? _truncated : (int?) null; }
+            get { return _truncated >= 0 ? _truncated : null; }
             private set { _truncated = value ?? -1; }
         }
 
@@ -387,6 +387,37 @@ namespace pwiz.Skyline.Model.Results
 
         public bool IsUserModified { get { return IsUserSetManual || !Annotations.IsEmpty; } }
 
+        public ScoredPeakBounds MakeScoredPeak(float score)
+        {
+            if (RetentionTime.HasValue && StartRetentionTime.HasValue && EndRetentionTime.HasValue)
+            {
+                return new ScoredPeakBounds(RetentionTime.Value, StartRetentionTime.Value, EndRetentionTime.Value, score);
+            }
+
+            return null;
+        }
+
+        public ScoredPeakBounds OriginalPeak { get; private set; }
+
+        public TransitionGroupChromInfo ChangeOriginalPeak(ScoredPeakBounds value)
+        {
+            if (ReferenceEquals(value, OriginalPeak))
+            {
+                return this;
+            }
+            return ChangeProp(ImClone(this), im => im.OriginalPeak = value);
+        }
+        public ScoredPeakBounds ReintegratedPeak { get; private set; }
+
+        public TransitionGroupChromInfo ChangeReintegratedPeak(ScoredPeakBounds value)
+        {
+            if (ReferenceEquals(value, ReintegratedPeak))
+            {
+                return this;
+            }
+            return ChangeProp(ImClone(this), im => im.ReintegratedPeak = value);
+        }
+
         private bool GetFlag(Flags flag)
         {
             return 0 != (_flags & flag);
@@ -406,7 +437,7 @@ namespace pwiz.Skyline.Model.Results
 
         private T? GetOptional<T>(T field, Flags flag) where T:struct
         {
-            return GetFlag(flag) ? field : (T?) null;
+            return GetFlag(flag) ? field : null;
         }
 
         private T SetOptional<T>(T? value, Flags flag) where T : struct
@@ -437,6 +468,56 @@ namespace pwiz.Skyline.Model.Results
 
         #region object overrides
 
+        /// <summary>
+        /// Names the members that make this unequal to <paramref name="other"/>. Kept beside
+        /// <see cref="Equals(TransitionGroupChromInfo)"/> so the two stay in step; the list below
+        /// is exactly what that method compares.
+        ///
+        /// <para>FileIndex is deliberately NOT reported. Equals here is content equality, as it is
+        /// throughout Skyline - a document saved and read back must come out Equals, which no
+        /// reference comparison could satisfy - so <see cref="ChromInfo.Equals(ChromInfo)"/>
+        /// compares all FileIds as equal. A differing index therefore is not what made these
+        /// unequal, and naming it sends the reader after the wrong thing.</para>
+        /// </summary>
+        public string ExplainDiff(object other)
+        {
+            if (!(other is TransitionGroupChromInfo info))
+                return string.Format(@"other is {0}, not TransitionGroupChromInfo", other?.GetType().Name ?? @"null");
+            var members = new (string Name, object Mine, object Theirs)[]
+            {
+                (@"PeakCountRatio", PeakCountRatio, info.PeakCountRatio),
+                (@"RetentionTime", RetentionTime, info.RetentionTime),
+                (@"StartRetentionTime", StartRetentionTime, info.StartRetentionTime),
+                (@"EndRetentionTime", EndRetentionTime, info.EndRetentionTime),
+                (@"IonMobilityInfo", IonMobilityInfo, info.IonMobilityInfo),
+                (@"Fwhm", Fwhm, info.Fwhm),
+                (@"Area", Area, info.Area),
+                (@"AreaMs1", AreaMs1, info.AreaMs1),
+                (@"AreaFragment", AreaFragment, info.AreaFragment),
+                (@"BackgroundArea", BackgroundArea, info.BackgroundArea),
+                (@"BackgroundAreaMs1", BackgroundAreaMs1, info.BackgroundAreaMs1),
+                (@"BackgroundAreaFragment", BackgroundAreaFragment, info.BackgroundAreaFragment),
+                (@"Height", Height, info.Height),
+                (@"Truncated", Truncated, info.Truncated),
+                (@"Identified", Identified, info.Identified),
+                (@"LibraryDotProduct", LibraryDotProduct, info.LibraryDotProduct),
+                (@"IsotopeDotProduct", IsotopeDotProduct, info.IsotopeDotProduct),
+                (@"QValue", QValue, info.QValue),
+                (@"ZScore", ZScore, info.ZScore),
+                (@"Annotations", Annotations, info.Annotations),
+                (@"OptimizationStep", OptimizationStep, info.OptimizationStep),
+                (@"UserSet", UserSet, info.UserSet),
+                (@"OriginalPeak", OriginalPeak, info.OriginalPeak),
+                (@"ReintegratedPeak", ReintegratedPeak, info.ReintegratedPeak)
+            };
+            var differences = members
+                .Where(m => !Equals(m.Mine, m.Theirs))
+                .Select(m => string.Format(@"{0} {1} vs {2}",
+                    m.Name, m.Mine ?? @"(null)", m.Theirs ?? @"(null)"))
+                .ToList();
+            return differences.Count == 0 ? null : TextUtil.LineSeparate(differences);
+        }
+
         public bool Equals(TransitionGroupChromInfo other)
         {
             if (ReferenceEquals(null, other)) return false;
@@ -464,7 +545,9 @@ namespace pwiz.Skyline.Model.Results
                    other.Annotations.Equals(Annotations) &&
                    other.OptimizationStep.Equals(OptimizationStep) &&
                    other.Annotations.Equals(Annotations) &&
-                   other.UserSet.Equals(UserSet);
+                   other.UserSet.Equals(UserSet) &&
+                   Equals(other.OriginalPeak, OriginalPeak) &&
+                   Equals(other.ReintegratedPeak, ReintegratedPeak);
             return result;
         }
 
@@ -480,28 +563,30 @@ namespace pwiz.Skyline.Model.Results
             unchecked
             {
                 int result = base.GetHashCode();
-                result = (result*397) ^ PeakCountRatio.GetHashCode();
-                result = (result*397) ^ (RetentionTime.HasValue ? RetentionTime.Value.GetHashCode() : 0);
-                result = (result*397) ^ (StartRetentionTime.HasValue ? StartRetentionTime.Value.GetHashCode() : 0);
-                result = (result*397) ^ (EndRetentionTime.HasValue ? EndRetentionTime.Value.GetHashCode() : 0);
-                result = (result*397) ^ IonMobilityInfo.GetHashCode();
-                result = (result*397) ^ (Fwhm.HasValue ? Fwhm.Value.GetHashCode() : 0);
-                result = (result*397) ^ (Area.HasValue ? Area.Value.GetHashCode() : 0);
-                result = (result*397) ^ (AreaMs1.HasValue ? AreaMs1.Value.GetHashCode() : 0);
-                result = (result*397) ^ (AreaFragment.HasValue ? AreaFragment.Value.GetHashCode() : 0);
-                result = (result*397) ^ (BackgroundArea.HasValue ? BackgroundArea.Value.GetHashCode() : 0);
-                result = (result*397) ^ (BackgroundAreaMs1.HasValue ? BackgroundAreaMs1.Value.GetHashCode() : 0);
-                result = (result*397) ^ (BackgroundAreaFragment.HasValue ? BackgroundAreaFragment.Value.GetHashCode() : 0);
-                result = (result*397) ^ (Height.HasValue ? Height.Value.GetHashCode() : 0);
-                result = (result*397) ^ (Truncated.HasValue ? Truncated.Value.GetHashCode() : 0);
-                result = (result*397) ^ Identified.GetHashCode();
-                result = (result*397) ^ (LibraryDotProduct.HasValue ? LibraryDotProduct.Value.GetHashCode() : 0);
-                result = (result*397) ^ (IsotopeDotProduct.HasValue ? IsotopeDotProduct.Value.GetHashCode() : 0);
-                result = (result*397) ^ QValue.GetHashCode();
-                result = (result*397) ^ ZScore.GetHashCode();
-                result = (result*397) ^ OptimizationStep;
-                result = (result*397) ^ Annotations.GetHashCode();
-                result = (result*397) ^ UserSet.GetHashCode();
+                result = (result * 397) ^ PeakCountRatio.GetHashCode();
+                result = (result * 397) ^ (RetentionTime?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (StartRetentionTime?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (EndRetentionTime?.GetHashCode() ?? 0);
+                result = (result * 397) ^ IonMobilityInfo.GetHashCode();
+                result = (result * 397) ^ (Fwhm?.GetHashCode() ?? 0);
+                result = (result * 397) ^ Area?.GetHashCode() ?? 0;
+                result = (result * 397) ^ (AreaMs1?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (AreaFragment?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (BackgroundArea?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (BackgroundAreaMs1?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (BackgroundAreaFragment?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (Height?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (Truncated?.GetHashCode() ?? 0);
+                result = (result * 397) ^ Identified.GetHashCode();
+                result = (result * 397) ^ (LibraryDotProduct?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (IsotopeDotProduct?.GetHashCode() ?? 0);
+                result = (result * 397) ^ QValue.GetHashCode();
+                result = (result * 397) ^ ZScore.GetHashCode();
+                result = (result * 397) ^ OptimizationStep;
+                result = (result * 397) ^ Annotations.GetHashCode();
+                result = (result * 397) ^ UserSet.GetHashCode();
+                result = (result * 397) ^ (OriginalPeak?.GetHashCode() ?? 0);
+                result = (result * 397) ^ (ReintegratedPeak?.GetHashCode() ?? 0);
                 return result;
             }
         }
@@ -678,7 +763,7 @@ namespace pwiz.Skyline.Model.Results
         {
             get
             {
-                return GetFlag(Flags.HasPointsAcrossPeak) ? _pointsAcrossPeak : (short?) null;
+                return GetFlag(Flags.HasPointsAcrossPeak) ? _pointsAcrossPeak : null;
             }
             private set
             {
@@ -689,7 +774,7 @@ namespace pwiz.Skyline.Model.Results
 
         public PeakShapeValues? PeakShapeValues
         {
-            get { return GetFlag(Flags.HasPeakShape) ? _peakShapeValue : (PeakShapeValues?) null; }
+            get { return GetFlag(Flags.HasPeakShape) ? _peakShapeValue : null; }
             private set
             {
                 SetFlag(Flags.HasPeakShape, value.HasValue);
@@ -767,7 +852,10 @@ namespace pwiz.Skyline.Model.Results
                    peak.Fwhm == Fwhm &&
                    peak.IsFwhmDegenerate == IsFwhmDegenerate &&
                    Equals(peak.IsTruncated, IsTruncated) &&
-                   Equals(peak.Identified, Identified);
+                   Equals(peak.Identified, Identified) &&
+                   Equals(peak.PointsAcross, PointsAcrossPeak) &&
+                   peak.IsForcedIntegration == IsForcedIntegration &&
+                   Equals(peak.PeakShapeValues, PeakShapeValues);
         }
 
         /// <summary>
@@ -1115,7 +1203,7 @@ namespace pwiz.Skyline.Model.Results
                 elements.Add(new ChromInfoList<TItem>(chromInfoList));
             }
             if (!found)
-                throw new InvalidOperationException(Resources.ResultsGrid_ChangeChromInfo_Element_not_found);
+                throw new InvalidOperationException(ResultsResources.ResultsGrid_ChangeChromInfo_Element_not_found);
             return new Results<TItem>(elements);
         }
 
@@ -1210,7 +1298,7 @@ namespace pwiz.Skyline.Model.Results
             if (chromatogramSets.Count != Count)
             {
                 throw new InvalidDataException(
-                    string.Format(Resources.Results_Validate_DocNode_results_count__0__does_not_match_document_results_count__1__,
+                    string.Format(ResultsResources.Results_Validate_DocNode_results_count__0__does_not_match_document_results_count__1__,
                                   Count, chromatogramSets.Count));
             }
 
@@ -1224,7 +1312,7 @@ namespace pwiz.Skyline.Model.Results
                 if (chromList.Any(chromInfo => chromatogramSet.IndexOfId(chromInfo.FileId) == -1))
                 {
                     throw new InvalidDataException(
-                        string.Format(Resources.Results_Validate_DocNode_peak_info_found_for_file_with_no_match_in_document_results));
+                        string.Format(ResultsResources.Results_Validate_DocNode_peak_info_found_for_file_with_no_match_in_document_results));
                 }
             }
         }
@@ -1527,11 +1615,12 @@ namespace pwiz.Skyline.Model.Results
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            // TODO: This is not very strong equality, since all FileIds are equal
-            //       It would be better to check reference equality, but this would
-            //       break document equality tests across serialization/deserialization
-            //       At the momement, we rely on it being very unlikely that two
-            //       peaks from different files are exactly equal.
+            // All ChromFileInfoIds compare equal, so this contributes nothing on its own and the
+            // derived class's members do the real work. That is deliberate, not a shortcoming:
+            // Equals is content equality throughout Skyline, because a document saved to disk and
+            // read back must come out Equals to the original, and no reference comparison could
+            // satisfy that. We rely on it being very unlikely that two peaks from different files
+            // are exactly equal in every other member.
             return Equals(other.FileId, FileId);
         }
 

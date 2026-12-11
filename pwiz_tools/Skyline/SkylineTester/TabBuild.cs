@@ -1,6 +1,7 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
  *
  * Copyright 2013 University of Washington - Seattle, WA
  * 
@@ -22,6 +23,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
+using pwiz.Common.SystemUtil;
 
 namespace SkylineTester
 {
@@ -111,13 +113,24 @@ namespace SkylineTester
                 : MainWindow.BranchUrl.Text;
         }
 
+        /// <summary>
+        /// The configuration build.bat is told to build. A nightly's tests run from a staged
+        /// directory named after this configuration (GetNightlyStagingDir), so the two cannot be
+        /// allowed to drift: naming a configuration the build does not produce points the run at a
+        /// directory that never appears, and it fails as "nothing was built" rather than as
+        /// anything about the configuration.
+        /// </summary>
+        public const string BUILD_CONFIGURATION = "Release";
+
         public static bool CreateBuildCommands(
             string branchUrl, 
             string buildRoot, 
             IList<int> architectures, 
             bool nukeBuild, 
             bool updateBuild,
-            bool runBuildTests)
+            bool runBuildTests,
+            bool withTutorialPerf = false,
+            bool warningsAsErrors = true)
         {
             var commandShell = MainWindow.CommandShell;
             var branchParts = branchUrl.Split('/');
@@ -126,7 +139,6 @@ namespace SkylineTester
                 : "Skyline ({0}/{1})".With(branchParts[branchParts.Length - 2], branchParts[branchParts.Length - 1]);
             var git = MainWindow.Git;
             
-            var toolsetArg = string.Empty; // Let bjam pick the newest available - currently VS2017 and VS2019 work equally well for Skyline builds
             /* But retain this code in case we someday get back to a state where we need to choose
 
             // Determine toolset requirement based on .Net usage
@@ -143,7 +155,10 @@ namespace SkylineTester
                      csProjFileUrl = GetMasterUrl().Equals(branchUrl)
                         ? "https://raw.githubusercontent.com/ProteoWizard/pwiz/master/pwiz_tools/Skyline/Skyline.csproj"
                         : "https://raw.githubusercontent.com/ProteoWizard/pwiz/" + GetBranchPath(branchUrl) + "/pwiz_tools/Skyline/Skyline.csproj";
-                    var csProjText = (new WebClient()).DownloadString(csProjFileUrl);
+                    using var httpClient = new HttpClient();
+                    var response = httpClient.GetAsync(csProjFileUrl).Result;
+                    response.EnsureSuccessStatusCode();
+                    var csProjText = response.Content.ReadAsStringAsync().Result;
                     var dotNetVersion = csProjText.Split(new[] {"TargetFrameworkVersion"}, StringSplitOptions.None)[1].Split('v')[1].Split(new []{'.'});
                     if ((int.Parse(dotNetVersion[0]) >= 4) && (int.Parse(dotNetVersion[1]) >= 7))
                     {
@@ -175,8 +190,7 @@ namespace SkylineTester
             var toolsetArg = "toolset=" + toolset;
             */
 
-            var architectureList = string.Join("- and ", architectures);
-            commandShell.Add("# Build {0} {1}-bit...", branchName, architectureList);
+            commandShell.Add("# Build {0}...", branchName);
             commandShell.RunStartTime = DateTime.UtcNow;
 
             if (Directory.Exists(buildRoot) && updateBuild)
@@ -184,7 +198,10 @@ namespace SkylineTester
                 commandShell.Add("#@ Updating Build directory...\n");
                 commandShell.Add("# Updating Build directory...");
                 commandShell.Add("cd {0}", buildRoot.Quote());
-                commandShell.Add("{0} pull", git.Quote());
+                // --progress for the same reason the clone below passes it: git suppresses
+                // progress output when stdout is not a terminal, and this shell is a pipe. Without
+                // it a long fetch looks like a hang, with nothing logged until it completes.
+                commandShell.Add("{0} pull --progress", git.Quote());
             }
 
             if (nukeBuild)
@@ -211,15 +228,33 @@ namespace SkylineTester
             commandShell.Add("# Building Skyline...");
             commandShell.Add("cd {0}", buildRoot.Quote());
 
-            foreach (int architecture in architectures)
-            {
-                commandShell.Add("#@ Building Skyline {0} bit...\n", architecture);
-                commandShell.Add("{0} {1} {2} --i-agree-to-the-vendor-licenses {3} nolog",
-                    Path.Combine(buildRoot, @"pwiz_tools\build-apps.bat").Quote(),
-                    architecture,
-                    runBuildTests ? "pwiz_tools/Skyline" : "pwiz_tools/Skyline//Skyline.exe",
-                    toolsetArg);
-            }
+            // Build through pwiz_tools\Skyline\build.bat (dotnet build + stage), which supersedes
+            // the bjam wrapper. The old "pwiz_tools/Skyline//Skyline.exe" bjam target still declares
+            // pwiz_data_cli and install-native-dependencies, so it rebuilt the entire native tree
+            // (HDF5 and friends) before reaching any managed code.
+            //
+            // No architecture argument: build.bat is x64-only, so this no longer loops over
+            // `architectures`. The parameter is kept because callers still use it to validate that
+            // the user picked a platform, and to decide the nightly's build directory.
+            //
+            // build.bat runs the test suite itself unless told not to. Only the Build tab's
+            // "run build verification tests" option wants that -- the nightly and quality runs test
+            // afterwards under their own duration budget and requeue logic, so letting build.bat
+            // test as well would double the work.
+            // --with-tutorial-perf only for the nightly. build.bat always builds and stages
+            // TestTutorial and TestPerf; the flag only adds perftests=on to build.bat's own test
+            // run, which the nightly never uses (it passes --no-tests and runs its tests
+            // afterwards), so for the nightly it changes nothing. The Build tab leaves it off so
+            // "run build verification tests" does not add the perf suite.
+            // --no-warnings-as-errors when warningsAsErrors is off, as it is for the nightly: a
+            // developer build fails on a warning, but a nightly that stops building over one runs
+            // no tests at all. TeamCity reports warnings for every commit instead.
+            commandShell.Add("#@ Building Skyline...\n");
+            commandShell.Add("{0} " + BUILD_CONFIGURATION + " --i-agree-to-the-vendor-licenses{1}{2}{3}",
+                Path.Combine(buildRoot, @"pwiz_tools\Skyline\build.bat").Quote(),
+                withTutorialPerf ? " --with-tutorial-perf" : string.Empty,
+                runBuildTests ? string.Empty : " --no-tests",
+                warningsAsErrors ? string.Empty : " --no-warnings-as-errors");
 
             commandShell.Add("# Build done.");
             return true;
@@ -255,7 +290,8 @@ namespace SkylineTester
 
         public void BrowseBuild()
         {
-            using (var dlg = new FolderBrowserDialog())
+            // TODO: classic Browse-For-Folder, for parity with .NET Framework; revisit to adopt the newer picker
+            using (var dlg = FormUtil.CreateFolderBrowserDialog())
             {
                 dlg.Description = "Select or create a root folder for build source files.";
                 dlg.ShowNewFolderButton = true;

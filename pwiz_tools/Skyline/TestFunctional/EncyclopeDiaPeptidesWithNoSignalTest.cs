@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -19,12 +19,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Lib;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.SkylineTestUtil;
@@ -64,7 +64,7 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 var buildPepSearchCtrl = importPeptideSearchDlg.BuildPepSearchLibControl;
-                buildPepSearchCtrl.WorkflowType = ImportPeptideSearchDlg.Workflow.dia;
+                buildPepSearchCtrl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
                 buildPepSearchCtrl.UseExistingLibrary = true;
                 buildPepSearchCtrl.ExistingLibraryPath = TestFilesDir.GetTestPath("quantreport.elib");
                 // Go to the "Extract Chromatograms" page
@@ -106,7 +106,7 @@ namespace pwiz.SkylineTestFunctional
             CollectionAssert.DoesNotContain(noSignalPeakBounds, null);
 
             var goodPeptideRetentionTimes = GetAllRetentionTimes(quantLibrary, goodPeptideInQuantLibrary);
-            Assert.AreNotEqual(0, goodPeptideRetentionTimes);
+            Assert.AreNotEqual((object)0, goodPeptideRetentionTimes);
             var goodPeptidePeakBounds = GetAllExplicitPeakBounds(quantLibrary, goodPeptideInQuantLibrary.Target);
             Assert.AreNotEqual(0, goodPeptidePeakBounds.Count);
             CollectionAssert.DoesNotContain(goodPeptidePeakBounds, null);
@@ -143,7 +143,7 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual(chromLibName, chromLib.Name);
 
             var noSignalRetentionTimesInChromLib = GetAllRetentionTimes(chromLib, noSignalPeptide);
-            Assert.AreNotEqual(0, noSignalRetentionTimesInChromLib);
+            Assert.AreNotEqual((object)0, noSignalRetentionTimesInChromLib);
 
             // The peptide "AGYAHFLNVQGR" was detected in chromlib.elib, so it should now appear when we import the FASTA file
             RunUI(()=>SkylineWindow.ImportFastaFile(fastaFilePath));

@@ -61,9 +61,9 @@ namespace pwiz.Skyline.ToolsUI
                 }
                 else
                 {
-                    textServerURL.Text = _server.URI.ToString();
+                    textServerURL.Text = _server.GetFullUri();
                     string labelText = lblProjectInfo.Text;
-                    if (labelText.Contains(textServerURL.Text))
+                    if (labelText.Contains(_server.URI.ToString()))
                         lblProjectInfo.Text = labelText.Substring(0, labelText.IndexOf(' ')) + ':';
                     if (!_server.HasUserAccount() && _existing.Contains(server => ReferenceEquals(server, _server)))
                     {
@@ -115,7 +115,7 @@ namespace pwiz.Skyline.ToolsUI
                 catch (Exception)
                 {
                     helper.ShowTextBoxError(textServerURL,
-                        Resources.EditServerDlg_OkDialog__0__is_not_a_valid_email_address_, textUsername.Text);
+                        ToolsUIResources.EditServerDlg_OkDialog__0__is_not_a_valid_email_address_, textUsername.Text);
                     return;
                 }
             }
@@ -125,25 +125,27 @@ namespace pwiz.Skyline.ToolsUI
             PanoramaServer validatedServer = null;
             using (var waitDlg = new LongWaitDlg())
             {
-                waitDlg.Text = Resources.EditServerDlg_OkDialog_Verifying_server_information;
+                waitDlg.Text = ToolsUIResources.EditServerDlg_OkDialog_Verifying_server_information;
                 try
                 {
                     waitDlg.PerformWork(this, 1000, () => validatedServer = panoramaClient.ValidateServer());
                 }
                 catch (Exception x)
                 {
-                    helper.ShowTextBoxError(textServerURL, x.Message);
+                    // Message may contain braces ({}) that will cause an exception if passed as a format string
+                    helper.ShowTextBoxError(textServerURL, @"{0}", x.Message);
                     return;
                 }
             }
 
-            if (_existing.Contains(server => !ReferenceEquals(_server, server) && Equals(validatedServer.URI, server.URI)))
+            string finalUri = validatedServer.GetFullUri(); // URI with FolderPath
+            if (_existing.Contains(server => !ReferenceEquals(_server, server) && Equals(finalUri, server.GetFullUri())))
             {
-                helper.ShowTextBoxError(textServerURL, Resources.EditServerDlg_OkDialog_The_server__0__already_exists_, validatedServer.URI);
+                helper.ShowTextBoxError(textServerURL, Resources.EditServerDlg_OkDialog_The_server__0__already_exists_, finalUri);
                 return;
             }
 
-            _server = new Server(validatedServer.URI, Username, Password);
+            _server = new Server(finalUri, Username, Password);
             DialogResult = DialogResult.OK;
         }
 

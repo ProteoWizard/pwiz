@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Tobias Rohde <tobiasr .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -26,6 +26,7 @@ using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Controls.GroupComparison;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.SkylineTestUtil;
+using ZedGraph;
 
 namespace pwiz.SkylineTestFunctional
 {
@@ -33,6 +34,7 @@ namespace pwiz.SkylineTestFunctional
     public class GroupComparisonVolcanoPlotTest : AbstractFunctionalTestEx
     {
         private const double ACCURACY = 1E-6;
+        private const string GROUP_COMPARISON_NAME = "Test Group Comparison";
         [TestMethod]
         public void TestGroupComparisonVolcanoPlot()
         {
@@ -45,8 +47,8 @@ namespace pwiz.SkylineTestFunctional
             OpenDocument(@"Rat_plasma.sky");
 
             // Create new group comparison
-            CreateGroupComparison("Test Group Comparison", "Condition", "Healthy", "Diseased");
-            var grid = ShowDialog<FoldChangeGrid>(() => SkylineWindow.ShowGroupComparisonWindow("Test Group Comparison"));
+            CreateGroupComparison(GROUP_COMPARISON_NAME, "Condition", "Healthy", "Diseased");
+            var grid = ShowDialog<FoldChangeGrid>(() => SkylineWindow.ShowGroupComparisonWindow(GROUP_COMPARISON_NAME));
 
             // Wait for grid and show volcano plot
             var volcanoPlot = ShowDialog<FoldChangeVolcanoPlot>(() => grid.ShowVolcanoPlot());
@@ -54,6 +56,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Check if data is displayed correctly without any bounds set
             OpenVolcanoPlotProperties(volcanoPlot, p => p.TextFoldChangeCutoff.Text = p.TextFoldChangeCutoff.Text = p.TextPValueCutoff.Text = "");
+            WaitForConditionUI(() => !volcanoPlot.UpdatePending);
             WaitForVolcanoPlotPointCount(grid, 125);
             RunUI(() => AssertVolcanoPlotCorrect(volcanoPlot, false, 1, 124, 0));
 
@@ -66,6 +69,7 @@ namespace pwiz.SkylineTestFunctional
 
             // Check if data is displayed correctly with default settings
             WaitForVolcanoPlotPointCount(grid, 125);
+            WaitForConditionUI(() => !volcanoPlot.UpdatePending);
             RunUI(() => AssertVolcanoPlotCorrect(volcanoPlot, true, 1, 42, 82));
 
             // Verify that checking/unchecking the checkbox correctly converts the values
@@ -84,6 +88,12 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(double.TryParse(p.TextPValueCutoff.Text, out value));
                 Assert.AreEqual(-Math.Log10(0.05), value, ACCURACY);
             });
+            // Repro for issue #4052: after modifying properties the dotted reference lines must
+            // still span the axes. A degenerate line (Y=[0,0] or X=[0,0]) is invisible even
+            // though it is present in CurveList — this assertion catches that case.
+            WaitForVolcanoPlotPointCount(grid, 125);
+            WaitForConditionUI(() => !volcanoPlot.UpdatePending);
+            RunUI(() => AssertCutoffLinesVisible(volcanoPlot));
 
             // Remove peptides below cutoffs and restore them
             var count = GetRowCount(grid);
@@ -100,7 +110,7 @@ namespace pwiz.SkylineTestFunctional
                 p.CheckBoxFilter.Checked = true;
             });
 
-            // Check if the the points that are not within cutoff have been removed -> outCount should stay the same, selectedCount and inCount 0
+            // Check if the points that are not within cutoff have been removed -> outCount should stay the same, selectedCount and inCount 0
             WaitForVolcanoPlotPointCount(grid, 42);
             RunUI(() => AssertVolcanoPlotCorrect(volcanoPlot, true, 0, 42, 0));
 
@@ -148,10 +158,24 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => SkylineWindow.SaveDocument());
             OpenDocument(@"Rat_plasma.sky");
 
-            var openForms = FormUtil.OpenForms.OfType<FoldChangeForm>().ToArray();
-            Assert.AreEqual(2, openForms.Length);
-            Assert.IsTrue(openForms.Any(f => f is FoldChangeVolcanoPlot));
-            Assert.IsTrue(openForms.Any(f => f is FoldChangeGrid));
+            // The restored forms are not all listed as open until the UI has caught up with the layout,
+            // and a restored form gets its binding source only once it has been shown
+            FoldChangeForm[] openForms = null;
+            WaitForConditionUI(() =>
+                {
+                    openForms = FormUtil.OpenForms.OfType<FoldChangeForm>().ToArray();
+                    return openForms.OfType<FoldChangeGrid>().Count() == 1 &&
+                           openForms.OfType<FoldChangeVolcanoPlot>().Count() == 1 &&
+                           openForms.All(f => f.FoldChangeBindingSource != null);
+                },
+                () => string.Format(@"Expected a shown FoldChangeGrid and FoldChangeVolcanoPlot, found: {0}",
+                    string.Join(@", ", openForms?.Select(f => f.GetType().Name +
+                        (f.FoldChangeBindingSource == null ? @" (not shown)" : string.Empty)) ?? Array.Empty<string>())));
+            RunUI(() =>
+            {
+                foreach (var form in openForms)
+                    Assert.AreEqual(GROUP_COMPARISON_NAME, form.FoldChangeBindingSource.GroupComparisonModel.GroupComparisonName);
+            });
         }
 
         private int GetPeptideCount()
@@ -187,14 +211,43 @@ namespace pwiz.SkylineTestFunctional
             });
         }
 
+        // Verifies that the cutoff reference lines are non-degenerate (i.e. span the axes).
+        // Before the fix for issue #4052, UpdateGraph() skipped AdjustLocations() when only
+        // cutoff settings changed (_dataChanged=false), leaving lines with Y=[0,0] or X=[0,0].
+        private static void AssertCutoffLinesVisible(FoldChangeVolcanoPlot plot)
+        {
+            var curveList = plot.CurveList;
+            var startIndex = plot.MatchedPointsStartIndex;
+            // Fold-change lines are vertical: their two points must have different Y values.
+            if (FoldChangeVolcanoPlot.CutoffSettings.FoldChangeCutoffValid)
+            {
+                var fc1 = (LineItem) curveList[1];
+                var fc2 = (LineItem) curveList[2];
+                Assert.AreNotEqual(fc1[0].Y, fc1[1].Y, "Fold-change cutoff line 1 must span the Y axis (issue #4052)");
+                Assert.AreNotEqual(fc2[0].Y, fc2[1].Y, "Fold-change cutoff line 2 must span the Y axis (issue #4052)");
+            }
+            // P-value line is horizontal: its two points must have different X values.
+            if (FoldChangeVolcanoPlot.CutoffSettings.PValueCutoffValid)
+            {
+                var pvLine = (LineItem) curveList[startIndex - 1];
+                Assert.AreNotEqual(pvLine[0].X, pvLine[1].X, "P-value cutoff line must span the X axis (issue #4052)");
+            }
+        }
+
         private static void AssertVolcanoPlotCorrect(FoldChangeVolcanoPlot plot, bool showingBounds, int selectedCount, int outCount, int inCount)
         {
             var curveCounts = plot.GetCurveCounts();
             Assert.AreEqual(showingBounds, FoldChangeVolcanoPlot.AnyCutoffSettingsValid);
             Assert.AreEqual(showingBounds ? 5 : 2,  curveCounts.CurveCount);
-            Assert.AreEqual(selectedCount, curveCounts.SelectedCount);
-            Assert.AreEqual(outCount, curveCounts.OutCount);
-            Assert.AreEqual(inCount, curveCounts.InCount);
+
+            if (selectedCount != curveCounts.SelectedCount ||
+                outCount != curveCounts.OutCount ||
+                inCount != curveCounts.InCount)
+            {
+                Assert.Fail("Volcano plot expected: selectedCount={0}, outCount={1}, inCount={2}; actual: selectedCount={3}, outCount={4}, inCount={5}",
+                    selectedCount, outCount, inCount,
+                    curveCounts.SelectedCount, curveCounts.OutCount, curveCounts.InCount);
+            }
         }
 
         private static void OpenVolcanoPlotProperties(FoldChangeVolcanoPlot volcanoPlot, Action<VolcanoPlotPropertiesDlg> action)

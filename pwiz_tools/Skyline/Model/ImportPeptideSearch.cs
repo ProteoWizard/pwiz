@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Kaipo Tamura <kaipot .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -22,7 +22,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using pwiz.BiblioSpec;
+using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Irt;
@@ -46,7 +48,12 @@ namespace pwiz.Skyline.Model
             UserDefinedTypedMods = new HashSet<StaticMod>();
         }
 
-        public string[] SearchFilenames { get; set; }
+        public enum eFeatureDetectionPhase
+        {
+            none, fullscan_settings, hardklor_settings
+        }
+
+        public string[] SearchFilenames { get;  set; }
         public double CutoffScore { get; set; }
         public Library DocLib { get; private set; }
         public Dictionary<string, FoundResultsFilePossibilities> SpectrumSourceFiles { get; set; }
@@ -56,14 +63,103 @@ namespace pwiz.Skyline.Model
         public bool HasDocLib { get { return DocLib != null; } }
         public IrtStandard IrtStandard { get; set; }
         public bool IsDDASearch { get; set; }
+        public bool IsDIASearch { get; set; }
+        public bool IsGpfData { get; set; }
+        public bool IsFeatureDetection { get; set; }
+        public int RemainingStepsInSearch { get; set; } // In the case of Hardklor+Bullseye there may be several steps
+        public HardklorSettings SettingsHardklor { get; set; }
         private readonly LibKeyModificationMatcher _matcher;
         private IsotopeLabelType DefaultHeavyLabelType { get; set; }
         public HashSet<StaticMod> UserDefinedTypedMods { get; private set; }
         public PeptideModifications MatcherPepMods { get { return _matcher.MatcherPepMods; } }
         public IList<StaticMod> MatcherHeavyMods { get { return MatcherPepMods.GetModifications(DefaultHeavyLabelType); } }
 
-        public BiblioSpecLiteBuilder GetLibBuilder(SrmDocument doc, string docFilePath, bool includeAmbiguousMatches)
+
+        public class HardklorSettings
         {
+            public HardklorSettings(FullScanMassAnalyzerType instrument, double resolution,
+                double idotpMin, double signalToNoise, IEnumerable<int> charges, double intensityCutoffPPM, double rtTolerance)
+            {
+                Instrument = instrument;
+                Resolution = resolution;
+                // We think in terms of "normalized contrast angle", Hardklor thinks about "cosine angle" -  we convert when we write the Hardklor config file.
+                MinIdotP = idotpMin; 
+                SignalToNoise = signalToNoise;
+                Charges = charges.ToList();
+                MinIntensityPPM = intensityCutoffPPM;
+                RetentionTimeTolerance = rtTolerance;
+            }
+
+            [Track]
+            public double MinIdotP { get; private set; } // We think in terms of "normalized contrast angle", Hardklor thinks about "cosine angle" -  we convert when we write the Hardklor config file.
+            [Track]
+            public double SignalToNoise { get; private set; }
+            [Track]
+            public FullScanMassAnalyzerType Instrument { get; private set; }
+            [Track]
+            public double Resolution { get; private set; }
+            [Track]
+            public List<int> Charges { get; set; } // A list of desired charges for BlibBuild
+            [Track]
+            public double MinIntensityPPM { get; set; } // Ignore any features whose intensity is less than xxx PPM of the total of all features in a replicate
+
+            public double RetentionTimeTolerance { get; private set; } // For aligning Bullseye output
+
+            // We think in terms of "normalized contrast angle" (NCA), Hardklor thinks about "cosine angle" (CA).
+            // NCA = 1.0 - (acos(CA) * 2 / PI);
+            // so
+            // CA = PI/2 * cos(1-NCA)
+            public static double CosineAngleFromNormalizedContrastAngle(double normalizedContrastAngle) => Statistics.NormalizedContrastAngleToAngle(Math.Min(1.0, normalizedContrastAngle));
+            public static double NormalizedContrastAngleFromCosineAngle(double cosineAngle) => Statistics.AngleToNormalizedContrastAngle(Math.Min(1.0, cosineAngle));
+
+        }
+
+
+        /// <summary>
+        /// Gives the search engine (and any spectrum converter already chosen) the spectrum files,
+        /// the FASTA and the document's enzyme, and adds a converter when the engine cannot read
+        /// the spectrum files as they are.
+        /// </summary>
+        /// <param name="document">The document whose enzyme and missed cleavages the search uses.</param>
+        /// <param name="spectrumFiles">The files to search.</param>
+        /// <param name="fastaFile">The FASTA to search against.</param>
+        /// <param name="createConverter">Makes the converter for the workflow when one is needed.</param>
+        public void PrepareSearch(SrmDocument document, MsDataFileUri[] spectrumFiles, string fastaFile,
+            Func<AbstractDdaConverter> createConverter)
+        {
+            var peptideSettings = document.Settings.PeptideSettings;
+            SearchEngine.SetEnzyme(peptideSettings.Enzyme, peptideSettings.DigestSettings.MaxMissedCleavages);
+            SearchEngine.SetSpectrumFiles(spectrumFiles);
+            DdaConverter?.SetSpectrumFiles(spectrumFiles);
+            SearchEngine.SetFastaFiles(fastaFile);
+
+            AbstractDdaConverter.MsdataFileFormat requiredFormat = IsFeatureDetection
+                ? AbstractDdaConverter.MsdataFileFormat.mzML // Hardklor reads only mzML
+                : AbstractDdaConverter.MsdataFileFormat.mz5;
+            if (DdaConverter == null &&
+                (spectrumFiles.Any(f => SearchEngine.GetSearchFileNeedsConversion(f, out requiredFormat)))/* ||
+                !FullScan.SpectrumClassFilter.IsEmpty*/) // CONSIDER(MCC): consider spectrum filters in GetSearchFileNeedsConversion and apply them in Converter
+            {
+                DdaConverter = createConverter();
+                DdaConverter.SetSpectrumFiles(spectrumFiles);
+                DdaConverter.SetRequiredOutputFormat(requiredFormat);
+            }
+            else if (DdaConverter != null &&
+                     DdaConverter.ConvertedSpectrumSources.Any(f => SearchEngine.GetSearchFileNeedsConversion(f, out requiredFormat)))
+            {
+                DdaConverter.SetRequiredOutputFormat(requiredFormat);
+            }
+        }
+
+        public BiblioSpecLiteBuilder GetLibBuilder(SrmDocument doc, string docFilePath, bool includeAmbiguousMatches, bool isFeatureDetection = false)
+        {
+            if (isFeatureDetection)
+            {
+                // Avoid confusion with any document library
+                // Change filename hint from "foo\bar\baz.sky" to "foo\bar\baz detected features.sky" so we get library name "baz detected features.blib"
+                var docfile_ext = Path.GetExtension(docFilePath);
+                docFilePath = docFilePath.Substring(0, docFilePath.Length-docfile_ext.Length) + @" " + ModelResources.ImportPeptideSearch_GetLibBuilder_detected_features + docfile_ext; 
+            }
             string outputPath = BiblioSpecLiteSpec.GetLibraryFileName(docFilePath);
 
             // Check to see if the library is already there, and if it is, 
@@ -72,7 +168,7 @@ namespace pwiz.Skyline.Model
             var libraryBuildAction = LibraryBuildAction.Create;
             if (libraryExists)
             {
-                if (doc.Settings.HasDocumentLibrary)
+                if (doc.Settings.HasDocumentLibrary && !isFeatureDetection)
                 {
                     libraryBuildAction = LibraryBuildAction.Append;
                 }
@@ -86,12 +182,13 @@ namespace pwiz.Skyline.Model
             }
 
             string name = Path.GetFileNameWithoutExtension(docFilePath);
-            return new BiblioSpecLiteBuilder(name, outputPath, SearchFilenames)
+            return new BiblioSpecLiteBuilder(name, outputPath, SearchFilenames, null, !isFeatureDetection)
             {
                 Action = libraryBuildAction,
                 KeepRedundant = true,
                 CutOffScore = CutoffScore,
                 Id = Helpers.MakeId(name),
+                Charges = IsFeatureDetection ? SettingsHardklor.Charges : null, // Optional list of charges, if non-empty BlibBuild will ignore any not listed here
                 IncludeAmbiguousMatches = includeAmbiguousMatches
             };
         }
@@ -104,6 +201,23 @@ namespace pwiz.Skyline.Model
 
             foreach (var stream in docLib.ReadStreams)
                 stream.CloseStream();
+        }
+
+        /// <summary>
+        /// Delete the document library so a search can write it afresh: the document's read streams
+        /// on it are closed and the cached <see cref="Library"/> is evicted from
+        /// <paramref name="libraryManager"/> first, since without both the delete fails or the next
+        /// load is served from the cache; then the .blib and its redundant library go.
+        /// </summary>
+        public static void DeleteDocumentLibrary(SrmDocument doc, LibraryManager libraryManager, string docBlibPath)
+        {
+            ClosePeptideSearchLibraryStreams(doc);
+            var docLibSpecs = doc.Settings.PeptideSettings.Libraries.LibrarySpecs
+                .Where(s => s != null && s.IsDocumentLibrary).ToArray();
+            if (docLibSpecs.Length > 0)
+                libraryManager.ReleaseLibraries(docLibSpecs);
+            FileEx.SafeDelete(docBlibPath, true);
+            FileEx.SafeDelete(BiblioSpecLiteSpec.GetRedundantName(docBlibPath), true);
         }
 
         public bool LoadPeptideSearchLibrary(LibraryManager libraryManager, LibrarySpec libSpec, IProgressMonitor monitor)
@@ -251,19 +365,35 @@ namespace pwiz.Skyline.Model
                 foreach (var dataFile in DocLib.LibraryFiles.FilePaths)
                 {
                     var msDataFilePath = new MsDataFilePath(dataFile);
-                    SpectrumSourceFiles[dataFile] = new FoundResultsFilePossibilities(msDataFilePath.GetFileNameWithoutExtension());
+                    var noExtName = msDataFilePath.GetFileNameWithoutExtension();
+
+                    // A caller may have pre-populated SpectrumSourceFiles (e.g. DiannSearchDlg
+                    // seeds the files it just searched). The pre-population key may not match
+                    // the blib's storage form — DIA-NN libraries store ".raw" filenames with
+                    // extension but ".mzML" filenames without — so accept either as a match.
+                    string lookupKey;
+                    if (SpectrumSourceFiles.ContainsKey(dataFile))
+                        lookupKey = dataFile;
+                    else if (SpectrumSourceFiles.ContainsKey(noExtName))
+                        lookupKey = noExtName;
+                    else
+                    {
+                        SpectrumSourceFiles[dataFile] = new FoundResultsFilePossibilities(noExtName);
+                        lookupKey = dataFile;
+                    }
 
                     // If a matching file is already in the document, then don't include
                     // this library spectrum source in the set of files to find.
                     if (measuredResults != null && measuredResults.FindMatchingMSDataFile(MsDataFileUri.Parse(dataFile)) != null)
                         continue;
 
-                    if (File.Exists(dataFile) && DataSourceUtil.IsDataSource(dataFile))
+                    if (SpectrumSourceFiles[lookupKey].ExactMatch == null &&
+                        File.Exists(dataFile) && DataSourceUtil.IsDataSource(dataFile))
                     {
                         // We've found the dataFile in the exact location
                         // specified in the document library, so just add it
                         // to the "FOUND" list.
-                        SpectrumSourceFiles[dataFile].ExactMatch = msDataFilePath.ToString();
+                        SpectrumSourceFiles[lookupKey].ExactMatch = msDataFilePath.ToString();
                     }
                 }
                 DocLib.ReadStream.CloseStream();
@@ -291,7 +421,19 @@ namespace pwiz.Skyline.Model
             {
                 // Search the directories of the search files
                 foreach (var searchFilename in SearchFilenames)
-                    yield return Path.GetDirectoryName(searchFilename);
+                {
+                    string searchFileDirectory = Path.GetDirectoryName(searchFilename);
+                    yield return searchFileDirectory;
+
+                    if (searchFileDirectory == null)
+                        continue;
+
+                    DirectoryInfo parentDir = Directory.GetParent(searchFileDirectory);
+                    if (parentDir != null)
+                    {
+                        yield return parentDir.ToString();
+                    }
+                }
             }
         }
 
@@ -335,7 +477,7 @@ namespace pwiz.Skyline.Model
                     if (longWaitBroker != null && longWaitBroker.IsCanceled)
                         return;
 
-                    if (entry != null && DataSourceUtil.IsDataSource(entry))
+                    if (DataSourceUtil.IsDataSource(entry))
                         TryMatch(entry, overwrite);
                 }
             }
@@ -356,7 +498,7 @@ namespace pwiz.Skyline.Model
                 if (spectrumSourceFile == null || (!overwrite && SpectrumSourceFiles[spectrumSourceFile].HasMatches))
                     continue;
 
-                if (Path.GetFileName(spectrumSourceFile).Equals(Path.GetFileName(potentialMatch)))
+                if (string.Equals(Path.GetFileName(spectrumSourceFile), Path.GetFileName(potentialMatch), StringComparison.OrdinalIgnoreCase))
                 {
                     if (overwrite || !SpectrumSourceFiles[spectrumSourceFile].HasExactMatch)
                     {
@@ -375,15 +517,23 @@ namespace pwiz.Skyline.Model
         public IEnumerable<FoundResultsFile> GetFoundResultsFiles(bool excludeSpectrumSourceFiles = false)
         {
             return !excludeSpectrumSourceFiles
-                ? SpectrumSourceFiles.Values.Where(s => s.HasMatch).Select(s => new FoundResultsFile(s.Name, s.ExactMatch ?? s.AlternateMatch)).ToList()
-                : SpectrumSourceFiles.Values.Where(s => s.HasAlternateMatch).Select(s => new FoundResultsFile(s.Name, s.AlternateMatch)).ToList();
+                ? SpectrumSourceFiles.Values.Where(s => s.HasMatch)
+                    .Select(s => new FoundResultsFile(s.Name, s.ExactMatch ?? s.AlternateMatch))
+                    .OrderBy(fr => fr.Name, new NaturalFilenameComparer()).ToList()
+                : SpectrumSourceFiles.Values.Where(s => s.HasAlternateMatch)
+                    .Select(s => new FoundResultsFile(s.Name, s.AlternateMatch))
+                    .OrderBy(fr => fr.Name, new NaturalFilenameComparer()).ToList();
         }
 
         public IEnumerable<string> GetMissingResultsFiles(bool excludeSpectrumSourceFiles = false)
         {
             return !excludeSpectrumSourceFiles
-                ? SpectrumSourceFiles.Where(s => !s.Value.HasMatch).Select(s => s.Key)
-                : SpectrumSourceFiles.Where(s => !s.Value.HasAlternateMatch).Select(s => s.Key);
+                ? SpectrumSourceFiles.Where(s => !s.Value.HasMatch)
+                    .Select(s => s.Key)
+                    .OrderBy(s => s, new NaturalFilenameComparer())
+                : SpectrumSourceFiles.Where(s => !s.Value.HasAlternateMatch)
+                    .Select(s => s.Key)
+                    .OrderBy(s => s, new NaturalFilenameComparer());
         }
 
         public bool InitializeModifications(SrmDocument document)
@@ -420,7 +570,7 @@ namespace pwiz.Skyline.Model
         public void UpdateModificationMatches(SrmDocument document)
         {
             _matcher.ClearMatches();
-            _matcher.CreateMatches(document.Settings, DocLib.Keys, Settings.Default.StaticModList, Settings.Default.HeavyModList);
+            _matcher.CreateMatches(document.Settings, DocLib.Keys, Settings.Default.StaticModList, Settings.Default.HeavyModList, DocLib.Name);
         }
 
         public IEnumerable<StaticMod> GetMatchedMods()
@@ -485,6 +635,30 @@ namespace pwiz.Skyline.Model
             return document;
         }
 
+        /// <summary>
+        /// Sets the peak scoring model that trains when results are imported: an mProphet model when
+        /// <paramref name="autoTrain"/> is true, or the default model when the document has decoys.
+        /// Returns null when <paramref name="autoTrain"/> is true but the document has no decoys to
+        /// train the mProphet model with.
+        /// </summary>
+        public static SrmDocument ChangeAutoTrain(SrmDocument document, bool autoTrain)
+        {
+            var hasDecoys = document.Peptides.Any(pep => pep.IsDecoy);
+            if (autoTrain)
+            {
+                if (!hasDecoys)
+                    return null;
+                return document.ChangeSettings(document.Settings.ChangePeptideIntegration(i =>
+                    i.ChangeAutoTrain(PeptideIntegration.AutoTrainType.mprophet_model)));
+            }
+            if (hasDecoys)
+            {
+                return document.ChangeSettings(document.Settings.ChangePeptideIntegration(i =>
+                    i.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model)));
+            }
+            return document;
+        }
+
         public static SrmDocument RemoveProteinsByPeptideCount(SrmDocument document, int minPeptides)
         {
             return minPeptides > 0 ? new RefinementSettings {MinPeptidesPerProtein = minPeptides}.Refine(document) : document;
@@ -520,7 +694,7 @@ namespace pwiz.Skyline.Model
             modMatcher.CreateMatches(doc.Settings, standard.Peptides.Select(pep => pep.ModifiedTarget.ToString()),
                 Settings.Default.StaticModList, Settings.Default.HeavyModList);
             var settingsWithNoMinIon = doc.Settings.ChangeTransitionSettings(t => t.ChangeLibraries(t.Libraries.ChangeMinIonCount(0)));
-            var group = new PeptideGroupDocNode(new PeptideGroup(), Annotations.EMPTY, Resources.ImportFastaControl_ImportFasta_iRT_standards, null,
+            var group = new PeptideGroupDocNode(new PeptideGroup(), Annotations.EMPTY, ModelResources.ImportFastaControl_ImportFasta_iRT_standards, null,
                 standard.Peptides.Select(pep => modMatcher.GetModifiedNode(pep.ModifiedTarget.ToString()).ChangeSettings(settingsWithNoMinIon, SrmSettingsDiff.ALL).ChangeStandardType(StandardType.IRT)
                 ).ToArray(), false);
             //var transitions = group.Peptides.SelectMany(p => p.TransitionGroups.SelectMany(t => t.Transitions.Select(t2 => t2.Id)));
@@ -531,6 +705,105 @@ namespace pwiz.Skyline.Model
             //if (proteinsIrt.Any())
             //    return (SrmDocument)result.ChangeChildrenChecked(proteins.Cast<DocNode>().ToArray());
             //return result;
+        }
+
+        /// <summary>
+        /// Adds the molecules feature detection found to the document: one molecule list for each
+        /// library in the document that is not in <paramref name="existingLibraries"/>, with the
+        /// molecules in natural sort order and only the precursor charges the transition filter
+        /// allows. Returns null when feature detection added no library.
+        /// </summary>
+        public static SrmDocument AddDetectedFeatures(SrmDocument document, PeptideLibraries existingLibraries,
+            IProgressMonitor progressMonitor, IProgressStatus status)
+        {
+            progressMonitor.UpdateProgress(status);
+            if (Equals(document.Settings.PeptideSettings.Libraries.LibrarySpecs, existingLibraries.LibrarySpecs))
+                return null;
+
+            var docNew = document;
+            foreach (var lib in document.Settings.PeptideSettings.Libraries.Libraries.Where(l =>
+                         !existingLibraries.Libraries.Contains(l)))
+            {
+                if (lib != null)
+                    docNew = AddDetectedFeatures(docNew, lib, status, progressMonitor);
+                progressMonitor.UpdateProgress(status.ChangePercentComplete(100));
+            }
+            return docNew;
+        }
+
+        private static SrmDocument AddDetectedFeatures(SrmDocument document, Library lib, IProgressStatus status, IProgressMonitor progressMonitor)
+        {
+            var adducts = new HashSet<Adduct>(document.Settings.TransitionSettings.Filter.SmallMoleculeFragmentAdducts);
+            var nodes = new List<PeptideDocNode>();
+            var keys = lib.Keys.OrderBy(k => ViewLibraryPepInfo.MakeCompareKey(new ViewLibraryPepInfo(k))).ToArray();
+            var keyCount = keys.Length;
+            for (var k = 0; k < keyCount;)
+            {
+                var key = keys[k];
+                var customMolecule = CustomMolecule.FromSmallMoleculeLibraryAttributes(key.SmallMoleculeLibraryAttributes);
+                var mass = customMolecule.GetMass(MassType.Monoisotopic);
+                var peptide = new Peptide(customMolecule);
+                var children = new List<TransitionGroupDocNode>();
+                // Look for multiple charges of same molecule
+                while (k < keyCount && Equals(key.SmallMoleculeLibraryAttributes, keys[k].SmallMoleculeLibraryAttributes))
+                {
+                    key = keys[k];
+                    progressMonitor.UpdateProgress(status.ChangePercentComplete(80 * k / keyCount));
+                    k++;
+                    // Filter on user-requested charge state
+                    if (!document.Settings.TransitionSettings.Filter.PeptidePrecursorCharges.Any(charge => Equals(charge.AdductCharge, key.Adduct.AdductCharge)))
+                    {
+                        continue;
+                    }
+                    Assume.IsTrue(lib.TryLoadSpectrum(key, out SpectrumPeaksInfo _));
+                    var precursor = new TransitionGroup(peptide, key.Adduct, IsotopeLabelType.light);
+                    var precursorTransition = new Transition(precursor, key.Adduct, null,
+                        customMolecule, IonType.precursor);
+                    var precursorTransitionDocNode = new TransitionDocNode(precursorTransition,
+                        Annotations.EMPTY, null, mass,
+                        TransitionDocNode.TransitionQuantInfo.DEFAULT, null,
+                        null);
+                    lib.TryGetLibInfo(key, out var libInfo);
+                    var precursorDocNode = new TransitionGroupDocNode(precursor, Annotations.EMPTY,
+                        document.Settings, null, libInfo, null, null,
+                        new[] { precursorTransitionDocNode },
+                        false); // We will turn on autoManage in the next step
+                    children.Add(precursorDocNode);
+                }
+                if (children.Any())
+                {
+                    var peptideDocNode = new PeptideDocNode(peptide, document.Settings, null, null,
+                        null,
+                        children.ToArray(), false); // We will turn on autoManage in the next step
+                    nodes.Add(peptideDocNode);
+                    adducts.Add(key.Adduct);
+                }
+            }
+
+            var newPeptideGroup = new PeptideGroup();
+            var newPeptideGroupDocNode = new PeptideGroupDocNode(newPeptideGroup,
+                Annotations.EMPTY,
+                lib.Name,
+                null, nodes.ToArray(), true);
+
+            // Make sure that transition settings filters include any newly used adduct types, and both precursor and fragment ions
+            var transitionSettings = document.Settings.TransitionSettings;
+            var filter = transitionSettings.Filter
+                .ChangeSmallMoleculeFragmentAdducts(adducts.ToList())
+                .ChangeSmallMoleculePrecursorAdducts(adducts.ToList())
+                .ChangeSmallMoleculeIonTypes(new[] { IonType.custom, IonType.precursor });
+            var newTransitionSettings = transitionSettings.ChangeFilter(filter);
+            progressMonitor.UpdateProgress(status.ChangePercentComplete(90));
+
+            // Add new nodes with auto select enabled, being careful not to mess with any existing nodes
+            var docTmp = (SrmDocument)(document.ChangeChildren(new List<DocNode>(){newPeptideGroupDocNode})); // Temp doc with just the new nodes
+            docTmp = docTmp.ChangeSettings(docTmp.Settings.ChangeTransitionSettings(newTransitionSettings)); // Update the settings
+            // Now apply auto pick so that M+1, M+2 etc precursors get created
+            docTmp = ChangeAutoManageChildren(docTmp, PickLevel.precursors | PickLevel.transitions, true);
+
+            // Copy the resulting nodes to the actual doc, and update its settings too
+            return ((SrmDocument)document.Add(docTmp.MoleculeGroups.First())).
+                ChangeSettings(docTmp.Settings.ChangeTransitionSettings(newTransitionSettings));
         }
 
         public class FoundResultsFile

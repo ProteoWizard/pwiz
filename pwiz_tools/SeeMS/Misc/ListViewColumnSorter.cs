@@ -6,7 +6,7 @@ using System;
 using System.Collections;
 using System.Windows.Forms;
 
-namespace seems
+namespace Pwiz.SeeMS
 {
     public class ListViewColumnSorter : System.Collections.IComparer
     {
@@ -52,6 +52,7 @@ namespace seems
                 } else
                 {
                     // compare the items as strings
+                    // ReSharper disable once StringCompareToIsCultureSpecific
                     compareResult = xText.CompareTo( yText );
                 }
             }

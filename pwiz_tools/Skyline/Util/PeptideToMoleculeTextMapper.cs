@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brian Pratt <bspratt .at. proteinms.net>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -27,6 +27,7 @@ using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
 using pwiz.Common.Controls;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Properties;
 
@@ -114,7 +115,7 @@ namespace pwiz.Skyline.Util
                 // NB this assumes that localized versions of Skyline are non-western, and don't attempt to embed keyboard accelerators in control texts
                 var currentUICulture = Thread.CurrentThread.CurrentUICulture;
                 var cultureNames = (extender == null) // This is only true in the case where we're constructing our static object
-                    ? new[] {@"zh-CHS", @"ja" }  // Culture can change in lifetime of a static object in our test system, so include all
+                    ? new[] {@"zh-Hans", @"ja" }  // Culture can change in lifetime of a static object in our test system, so include all
                     : new[] {currentUICulture.Name};
                 foreach (var cultureName in cultureNames)
                 {
@@ -211,7 +212,8 @@ namespace pwiz.Skyline.Util
 
             // For all items in a menu, attempt to take a string like "{0} peptides" and return one like "{0} molecules" if menu item is not purely proteomic
             // Update keyboard accelerators as needed
-            public static void TranslateMenuItems(ToolStripItemCollection items, SrmDocument.DOCUMENT_TYPE modeUI, ModeUIExtender extender)
+            // When recurse is true, also translates submenu items (e.g. "Peptide Comparison" under Graph submenu)
+            public static void TranslateMenuItems(ToolStripItemCollection items, SrmDocument.DOCUMENT_TYPE modeUI, ModeUIExtender extender, bool recurse = false)
             {
                 var mapper = new PeptideToMoleculeTextMapper(modeUI, extender);
                 if (items != null)
@@ -255,6 +257,14 @@ namespace pwiz.Skyline.Util
                         item.Visible = isActive;
                     }
                     mapper.Translate(activeItems); // Update the menu items that aren't inherently wrong for current UI mode
+
+                    if (recurse)
+                    {
+                        foreach (var menuItem in activeItems.OfType<ToolStripMenuItem>().Where(m => m.HasDropDownItems))
+                        {
+                            TranslateMenuItems(menuItem.DropDownItems, modeUI, extender, true);
+                        }
+                    }
                 }
             }
 

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -112,9 +112,9 @@ namespace pwiz.SkylineTestFunctional
             bool triedToCancel = RunAndMaybeTryCancel(() =>
             {
                 var skylineViewContext = (SkylineViewContext)databoundGridControl.NavBar.ViewContext;
-                skylineViewContext.ExportToFile(databoundGridControl, databoundGridControl.BindingListSource.ViewInfo,
+                skylineViewContext.ExportToFile(databoundGridControl, databoundGridControl.BindingListSource,
                     filename, SEPARATOR_TO_USE);
-            }, true);
+            }, maybeTryToCancel);
             if (!triedToCancel)
             {
                 Assert.IsTrue(File.Exists(filename));
@@ -125,22 +125,25 @@ namespace pwiz.SkylineTestFunctional
         protected bool RunAndMaybeTryCancel(Action action, bool tryToCancel)
         {
             bool finished = false;
-            SkylineWindow.BeginInvoke(new Action(() =>
+            SkylineWindow.BeginInvoke(() =>
             {
                 action();
                 finished = true;
-            }));
+            });
             bool triedToCancel = false;
             while (!finished)
             {
                 if (tryToCancel)
                 {
-                    var longWaitDlg = FindOpenForm<LongWaitDlg>();
-                    if (longWaitDlg != null)
+                    RunUI(() =>
                     {
-                        RunUI(longWaitDlg.Close);
-                        triedToCancel = true;
-                    }
+                        var longWaitDlg = FindOpenForm<LongWaitDlg>();
+                        if (longWaitDlg != null)
+                        {
+                            longWaitDlg.Close();
+                            triedToCancel = true;
+                        }
+                    });
                 }
                 Thread.Sleep(0);
             }

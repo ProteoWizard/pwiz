@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Kaipo Tamura <kaipot .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -24,6 +24,7 @@ using System.Windows.Forms;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -34,7 +35,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
     {
         public enum ModType { structural, heavy };
 
-        public struct ListBoxModification
+        public struct ListBoxModification : IEquatable<ListBoxModification>
         {
             public StaticMod Mod { get; private set; }
             public ModType? ModificationType { get; private set; }
@@ -57,13 +58,31 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 {
                     sb.Append(' ');
                     if (ModificationType == ModType.heavy)
-                        sb.Append(Resources.ListBoxModification_ToString__isotopic_label_);
+                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__isotopic_label_);
                     else if (Mod.IsVariable)
-                        sb.Append(Resources.ListBoxModification_ToString__variable_);
+                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__variable_);
                     else
-                        sb.Append(Resources.ListBoxModification_ToString__fixed_);
+                        sb.Append(PeptideSearchResources.ListBoxModification_ToString__fixed_);
                 }
                 return string.Format(Resources.AbstractModificationMatcherFoundMatches__0__equals__1__, Mod.Name, sb);
+            }
+
+            public bool Equals(ListBoxModification other)
+            {
+                return Equals(Mod, other.Mod) && ModificationType == other.ModificationType;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is ListBoxModification other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    return ((Mod != null ? Mod.GetHashCode() : 0) * 397) ^ ModificationType.GetHashCode();
+                }
             }
         }
 
@@ -116,26 +135,71 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
+        public IEnumerable<string> CheckedModificationNames =>
+            (from ListBoxModification item in modificationsListBox.CheckedItems select item.Mod.Name);
+
         public IEnumerable<string> MatchedModifications => (from ListBoxModification item in modificationsListBox.Items select item.Mod.Name);
 
         public IEnumerable<string> UnmatchedModifications => unmatchedListBox.Items.Cast<string>();
 
-        public bool Initialize(SrmDocument document)
+        /// <summary>
+        /// Fills the lists of modifications for the document. Modifications the user checked before
+        /// stay checked, unless a <paramref name="preset"/> is being applied: then the preset's
+        /// modifications are checked, or the document's when the preset does not list any.
+        /// </summary>
+        public bool Initialize(SrmDocument document, SearchSettingsPreset preset = null)
         {
             Document = document;
+            var previouslyChecked = modificationsListBox.CheckedItems.Cast<ListBoxModification>().ToHashSet();
+            bool hadItems = modificationsListBox.Items.Count > 0;
 
             if (!ImportPeptideSearch.HasDocLib && !ImportPeptideSearch.IsDDASearch)
                 return false;
             if (ImportPeptideSearch.IsDDASearch)
             {
-                labelModifications.Text = Resources.MatchModificationsControl_ModificationLabelText_DDA_Search;
-                btnAddModification.Text = Resources.MatchModificationsControl_Initialize__Edit_modifications;
-                menuItemAddStructuralModification.Text = Resources.MatchModificationsControl_Initialize_Edit__structural_modifications___;
-                menuItemAddHeavyModification.Text = Resources.MatchModificationsControl_Initialize_Edit__heavy_modifications___;
+                labelModifications.Text = PeptideSearchResources.MatchModificationsControl_ModificationLabelText_DDA_Search;
+                btnAddModification.Text = PeptideSearchResources.MatchModificationsControl_Initialize__Edit_modifications;
+                menuItemAddStructuralModification.Text = PeptideSearchResources.MatchModificationsControl_Initialize_Edit__structural_modifications___;
+                menuItemAddHeavyModification.Text = PeptideSearchResources.MatchModificationsControl_Initialize_Edit__heavy_modifications___;
+            }
+
+            // Add any missing mods from the preset to the global settings lists
+            if (preset != null)
+            {
+                foreach (var mod in preset.StructuralModifications)
+                {
+                    if (!Settings.Default.StaticModList.ContainsKey(mod.Name))
+                        Settings.Default.StaticModList.Add(mod);
+                }
+                foreach (var mod in preset.HeavyModifications)
+                {
+                    if (!Settings.Default.HeavyModList.ContainsKey(mod.Name))
+                        Settings.Default.HeavyModList.Add(mod);
+                }
             }
 
             ImportPeptideSearch.InitializeModifications(document);
             FillLists(document);
+
+            // Check mods from the preset after populating the list
+            // HasExplicitModifications means the user saved this preset with specific mod choices
+            // (even if 0 mods were checked); without it, keep the document's default mod selections
+            if (preset != null && preset.HasExplicitModifications)
+            {
+                var presetModNames = preset.StructuralModifications.Select(m => m.Name)
+                    .Concat(preset.HeavyModifications.Select(m => m.Name))
+                    .ToHashSet();
+                CheckedModifications = presetModNames;
+            }
+            else if (preset == null && hadItems)
+            {
+                for (int i = 0; i < modificationsListBox.Items.Count; ++i)
+                {
+                    modificationsListBox.SetItemChecked(i,
+                        previouslyChecked.Contains((ListBoxModification) modificationsListBox.Items[i]));
+                }
+            }
+
             return modificationsListBox.Items.Count > 0 || unmatchedListBox.Items.Count > 0;
         }
 

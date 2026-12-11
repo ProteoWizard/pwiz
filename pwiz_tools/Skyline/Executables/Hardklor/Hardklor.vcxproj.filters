@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="Source Files\zlib" />
+    <Filter Include="Source Files\expat" />
+    <Filter Include="Source Files\MSToolkit" />
+    <Filter Include="Source Files\mzParser" />
+    <Filter Include="Source Files\Hardklor" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\adler32.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\compress.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\crc32.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\deflate.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\gzio.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\infback.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inffast.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inflate.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inftrees.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\trees.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\uncompr.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\zutil.c">
+      <Filter>Source Files\zlib</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmlparse.c">
+      <Filter>Source Files\expat</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmlrole.c">
+      <Filter>Source Files\expat</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok.c">
+      <Filter>Source Files\expat</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok_impl.c">
+      <Filter>Source Files\expat</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok_ns.c">
+      <Filter>Source Files\expat</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\MSToolkit\MSObject.cpp">
+      <Filter>Source Files\MSToolkit</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\MSToolkit\MSReader.cpp">
+      <Filter>Source Files\MSToolkit</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\MSToolkit\mzMLWriter.cpp">
+      <Filter>Source Files\MSToolkit</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\MSToolkit\pepXMLWriter.cpp">
+      <Filter>Source Files\MSToolkit</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\MSToolkit\Spectrum.cpp">
+      <Filter>Source Files\MSToolkit</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\BasicChromatogram.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\BasicSpectrum.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\Czran.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\MSNumpress.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\mzParser.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\mzp_base64.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\PWIZface.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\RAMPface.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\saxhandler.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\saxmzmlhandler.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="MSToolkit\src\mzParser\saxmzxmlhandler.cpp">
+      <Filter>Source Files\mzParser</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CAveragine.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklor.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklor2.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorFileReader.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorOutput.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorParser.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorProtein.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorSetting.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CHardklorVariant.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CMercury8.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CModelLibrary.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CNoiseReduction.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CPeriodicTable.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CSpecAnalyze.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\CSplitSpectrum.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\FFT-HK.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\FFT.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\HardklorApp.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\S2N.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\Smooth.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+    <ClCompile Include="Hardklor\SpecAnalyzeSupport.cpp">
+      <Filter>Source Files\Hardklor</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Hardklor\CAveragine.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklor2.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorFileReader.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorOutput.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorParser.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorProtein.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorSetting.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CHardklorVariant.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CMercury8.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CModelLibrary.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CNoiseReduction.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CPeriodicTable.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CSpecAnalyze.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\CSplitSpectrum.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\FFT-HK.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\FFT.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\HardklorTypes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\mercury.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\S2N.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\Smooth.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Hardklor\SpecAnalyzeSupport.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

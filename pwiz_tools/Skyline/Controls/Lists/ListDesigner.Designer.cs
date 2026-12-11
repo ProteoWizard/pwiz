@@ -1,4 +1,4 @@
-﻿namespace pwiz.Skyline.Controls.Lists
+namespace pwiz.Skyline.Controls.Lists
 {
     partial class ListDesigner
     {
@@ -32,7 +32,7 @@
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(ListDesigner));
             this.bindingSourceListProperties = new System.Windows.Forms.BindingSource(this.components);
             this.panel1 = new System.Windows.Forms.Panel();
-            this.dataGridViewProperties = new pwiz.Common.Controls.CommonDataGridView();
+            this.dataGridViewProperties = new pwiz.Skyline.Controls.DataGridViewEx();
             this.colPropertyName = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.colPropertyType = new System.Windows.Forms.DataGridViewComboBoxColumn();
             this.bindingNavigator1 = new System.Windows.Forms.BindingNavigator(this.components);
@@ -124,6 +124,7 @@
             // 
             // bindingNavigatorAddNewItem
             // 
+            this.bindingNavigatorAddNewItem.Image = global::pwiz.Skyline.Properties.Resources.NavigatorAddNew;
             resources.ApplyResources(this.bindingNavigatorAddNewItem, "bindingNavigatorAddNewItem");
             this.bindingNavigatorAddNewItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorAddNewItem.Name = "bindingNavigatorAddNewItem";
@@ -135,18 +136,22 @@
             // 
             // bindingNavigatorDeleteItem
             // 
+            this.bindingNavigatorDeleteItem.Image = global::pwiz.Skyline.Properties.Resources.Delete;
+            this.bindingNavigatorDeleteItem.ImageTransparentColor = System.Drawing.Color.Magenta;
             resources.ApplyResources(this.bindingNavigatorDeleteItem, "bindingNavigatorDeleteItem");
             this.bindingNavigatorDeleteItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorDeleteItem.Name = "bindingNavigatorDeleteItem";
             // 
             // bindingNavigatorMoveFirstItem
             // 
+            this.bindingNavigatorMoveFirstItem.Image = global::pwiz.Skyline.Properties.Resources.NavigatorFirst;
             resources.ApplyResources(this.bindingNavigatorMoveFirstItem, "bindingNavigatorMoveFirstItem");
             this.bindingNavigatorMoveFirstItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorMoveFirstItem.Name = "bindingNavigatorMoveFirstItem";
             // 
             // bindingNavigatorMovePreviousItem
             // 
+            this.bindingNavigatorMovePreviousItem.Image = global::pwiz.Skyline.Properties.Resources.NavigatorPrevious;
             resources.ApplyResources(this.bindingNavigatorMovePreviousItem, "bindingNavigatorMovePreviousItem");
             this.bindingNavigatorMovePreviousItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorMovePreviousItem.Name = "bindingNavigatorMovePreviousItem";
@@ -168,12 +173,14 @@
             // 
             // bindingNavigatorMoveNextItem
             // 
+            this.bindingNavigatorMoveNextItem.Image = global::pwiz.Skyline.Properties.Resources.NavigatorNext;
             resources.ApplyResources(this.bindingNavigatorMoveNextItem, "bindingNavigatorMoveNextItem");
             this.bindingNavigatorMoveNextItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorMoveNextItem.Name = "bindingNavigatorMoveNextItem";
             // 
             // bindingNavigatorMoveLastItem
             // 
+            this.bindingNavigatorMoveLastItem.Image = global::pwiz.Skyline.Properties.Resources.NavigatorLast;
             resources.ApplyResources(this.bindingNavigatorMoveLastItem, "bindingNavigatorMoveLastItem");
             this.bindingNavigatorMoveLastItem.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
             this.bindingNavigatorMoveLastItem.Name = "bindingNavigatorMoveLastItem";
@@ -265,7 +272,7 @@
 
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.TextBox tbxListName;
-        private pwiz.Common.Controls.CommonDataGridView dataGridViewProperties;
+        private pwiz.Skyline.Controls.DataGridViewEx dataGridViewProperties;
         private System.Windows.Forms.BindingSource bindingSourceListProperties;
         private System.Windows.Forms.ComboBox comboIdProperty;
         private System.Windows.Forms.Label label2;

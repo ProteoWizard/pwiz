@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -25,10 +25,10 @@ namespace pwiz.Common.PeakFinding
 {
     internal class PeakAndValleyFinder
     {
-        private IList<float> _intensitiesWithWings;
+        private float[] _intensitiesWithWings;
         private int _fullWidthHalfMax;
         internal int _widthDataWings;
-        private IList<float> _chrom2D;
+        private float[] _chrom2D;
         private IList<int> _plusCrosses;
         private IList<int> _minusCrosses;
         private IList<int> _peaks;
@@ -100,31 +100,26 @@ namespace pwiz.Common.PeakFinding
             _plusCrosses = new List<int>();
             _minusCrosses = new List<int>();
             var chromatogram = _chrom2D;
-            for (int i = 0; i < chromatogram.Count - SWITCH_LENGTH; i++)
+            for (int i = 0; i < chromatogram.Length - SWITCH_LENGTH; i++)
             {
-                if (chromatogram[i] < threshold)
+                // Whether all of the next SWITCH_LENGTH values are on one side of the threshold
+                bool nextAllAtOrAbove = true;
+                bool nextAllAtOrBelow = true;
+                for (int next = i + 1; next <= i + SWITCH_LENGTH; next++)
                 {
-                    if (SubList(chromatogram, i + 1, SWITCH_LENGTH).All(value => value >= threshold))
-                    {
-                        _plusCrosses.Add(i);
-                    }
+                    if (!(chromatogram[next] >= threshold))
+                        nextAllAtOrAbove = false;
+                    if (!(chromatogram[next] <= threshold))
+                        nextAllAtOrBelow = false;
                 }
-                if (chromatogram[i] > threshold)
+                if (chromatogram[i] < threshold && nextAllAtOrAbove)
                 {
-                    if (SubList(chromatogram, i + 1, SWITCH_LENGTH).All(value => value <= threshold))
-                    {
-                        _minusCrosses.Add(i);
-                    }
+                    _plusCrosses.Add(i);
                 }
-            }
-        }
-
-        private IEnumerable<T> SubList<T>(IList<T> list, int start, int count)
-        {
-            int max = Math.Min(list.Count, start + count);
-            for (int i = start; i < max; i++)
-            {
-                yield return list[i];
+                if (chromatogram[i] > threshold && nextAllAtOrBelow)
+                {
+                    _minusCrosses.Add(i);
+                }
             }
         }
 
@@ -208,7 +203,7 @@ namespace pwiz.Common.PeakFinding
                 }
                 //adding a valley at the end of the chromatogram
                 if (_valleys.Count == _peaks.Count)
-                    _valleys.Add(_intensitiesWithWings.Count - 1);
+                    _valleys.Add(_intensitiesWithWings.Length - 1);
                 // Make sure the arrays are the right size
             }
         }
@@ -231,7 +226,7 @@ namespace pwiz.Common.PeakFinding
                     else
                     {
                         lh_valley = _valleys[0];
-                        rh_valley = _intensitiesWithWings.Count - 1;
+                        rh_valley = _intensitiesWithWings.Length - 1;
                     }
                 }
 
@@ -244,7 +239,7 @@ namespace pwiz.Common.PeakFinding
                 else if (lh_valley_idx >= _valleys.Count - 1)
                 {
                     lh_valley = _valleys[lh_valley_idx - 1];
-                    rh_valley = _intensitiesWithWings.Count - 1;
+                    rh_valley = _intensitiesWithWings.Length - 1;
                 }
                 else
                 {

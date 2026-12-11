@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MathNet.Numerics.Distributions;
@@ -1300,11 +1300,11 @@ namespace pwiz.Skyline.Util
                 int j = (int)pos;
                 if (j >= list.Length)
                     return double.NaN;
-                double value = QNthItem(list, j);
+                double value = list.QNthItem(j);
                 double g = pos - j;
                 if (g == 0)
                     return value;
-                double value2 = QNthItem(list, j + 1);
+                double value2 = list.QNthItem(j + 1);
                 if (j + 1 >= list.Length)
                     return double.NaN;
                 return (1 - g) * value + g * value2;
@@ -1317,49 +1317,7 @@ namespace pwiz.Skyline.Util
 
         public double QNthItem(int elementIndex)
         {
-            return QNthItem(CopyList(), elementIndex);
-        }
-
-        /// <summary>
-        /// Linear time function for finding the n-th item in a list. This function changes the order of the elements in the list.
-        /// </summary>
-        public static double QNthItem(IList<double> list, int elementIndex)
-        {
-            int left = 0;
-            int right = list.Count - 1;
-            while (left < right)
-            {
-                double value = list[elementIndex];
-                int splitLeft = left, splitRight = right;
-                Split(list, value, ref splitLeft, ref splitRight);
-                if (splitRight < elementIndex)
-                    left = splitLeft;
-                if (elementIndex < splitLeft)
-                    right = splitRight;
-            }
-            return list[elementIndex];
-        }
-
-        private static void Split(IList<double> list, double value, ref int left, ref int right)
-        {
-            // Left and right scan until the pointers cross
-            do
-            {
-                while (list[left] < value)
-                    left++;
-                while (value < list[right])
-                    right--;
-
-                if (left <= right)
-                {
-                    double temp = list[left];
-                    list[left] = list[right];
-                    list[right] = temp;
-
-                    left++;
-                    right--;
-                }
-            } while (left <= right);
+            return CopyList().QNthItem(elementIndex);
         }
 
         /// <summary>
@@ -1615,18 +1573,37 @@ namespace pwiz.Skyline.Util
 
         public Dictionary<int, double> CrossCorrelation(Statistics s, bool normalize)
         {
+            var correlations = CrossCorrelationByDelay(s, normalize);
+            if (correlations == null)
+                return null;
+
+            int length = Length;
+            var result = new Dictionary<int, double>(correlations.Length);
+            for (int delay = -length; delay <= length; delay++)
+                result.Add(delay, correlations[delay + length]);
+            return result;
+        }
+
+        /// <summary>
+        /// The cross-correlation of these values with those of another set of the same length at each
+        /// delay from -Length to Length, in that order, or null if the lengths differ
+        /// </summary>
+        public double[] CrossCorrelationByDelay(Statistics s, bool normalize)
+        {
             if (Length != s.Length)
                 return null;
 
-            double mean1 = Mean();
-            double mean2 = s.Mean();
-            double invdenominator = 1; // 1/denominator for normalization
             int length = Length; // cache this - profiling shows a surprising cost for repeated access
-            var result = new Dictionary<int, double>(1 + (2 * length));
+            var result = new double[1 + (2 * length)];
+            double invdenominator = 1; // 1/denominator for normalization
+            double[] values1 = _list;
+            double[] values2 = s._list;
 
             // Normalized cross-correlation = subtract the mean and divide by the standard deviation
             if (normalize)
             {
+                double mean1 = Mean();
+                double mean2 = s.Mean();
                 double sqsum1 = 0;
                 double sqsum2 = 0;
                 foreach (double v in _list)
@@ -1642,12 +1619,11 @@ namespace pwiz.Skyline.Util
                 else
                 {
                     // all datapoints are zero
-                    for (int delay = -length; delay <= length; delay++)
-                    {
-                        result.Add(delay,0);
-                    }
                     return result;
                 }
+                // Subtract the means once, rather than once for every delay
+                values1 = SubtractFromEach(_list, mean1);
+                values2 = SubtractFromEach(s._list, mean2);
             }
 
             for (int delay = -length; delay <= length; delay++)
@@ -1655,15 +1631,18 @@ namespace pwiz.Skyline.Util
                 double sxy = 0;
                 int upper = Math.Min(length, length - delay); // i and i+delay must both be in range(0,length)
                 for (int i = Math.Max(0, -delay); i < upper; i++)  // i and i+delay must both be in range(0,length)
-                {
-                    if (normalize)
-                        sxy += (_list[i] - mean1) * (s._list[i + delay] - mean2);
-                    else
-                        sxy += (_list[i]) * (s._list[i + delay]);
-                }
+                    sxy += values1[i] * values2[i + delay];
 
-                result.Add(delay, sxy * invdenominator); 
+                result[delay + length] = sxy * invdenominator;
             }
+            return result;
+        }
+
+        private static double[] SubtractFromEach(double[] values, double subtrahend)
+        {
+            var result = new double[values.Length];
+            for (int i = 0; i < values.Length; i++)
+                result[i] = values[i] - subtrahend;
             return result;
         }
     }

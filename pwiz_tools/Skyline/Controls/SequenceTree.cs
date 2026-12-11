@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -22,7 +22,11 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
-using pwiz.Common.SystemUtil;
+using pwiz.Common.Controls;
+using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil.Caching;
+using pwiz.Skyline.Alerts;
+using pwiz.Common.SystemUtil.PInvoke;
 using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.SeqNode;
 using pwiz.Skyline.Model;
@@ -41,7 +45,7 @@ namespace pwiz.Skyline.Controls
     /// Displays a <see cref="SrmDocument"/> as a tree of nodes.
     /// <para>
     /// Enhanced node label editing from:
-    /// http://www.codeproject.com/KB/tree/CustomizedLabelEdit.aspx?display=Print
+    /// https://web.archive.org/web/20090316035456/http://www.codeproject.com/KB/tree/CustomizedLabelEdit.aspx?display=Print
     /// </para>
     /// </summary>
     public class SequenceTree : TreeViewMS, ITipDisplayer
@@ -59,6 +63,7 @@ namespace pwiz.Skyline.Controls
         private NormalizeOption _normalizeOption;
         private StatementCompletionTextBox _editTextBox;
         private bool _inhibitAfterSelect;
+        private Receiver<NormalizedValueCalculator.Params, NormalizedValueCalculator> _receiver;
 
         private readonly MoveThreshold _moveThreshold = new MoveThreshold(5, 5);
 
@@ -117,6 +122,12 @@ namespace pwiz.Skyline.Controls
             peak_blank            
         }
 
+        public SequenceTree()
+        {
+            _receiver = NormalizedValueCalculator.PRODUCER.RegisterCustomer(this, UpdateNormalizedValueCalculator);
+            _updateNodeStatesRequired = true;
+        }
+
         public void InitializeTree(IDocumentUIContainer documentUIContainer)
         {            
             DocumentContainer = documentUIContainer;
@@ -133,44 +144,52 @@ namespace pwiz.Skyline.Controls
 
             ImageList = new ImageList
             {
-                TransparentColor = Color.Magenta
+                TransparentColor = Color.Magenta,
+                ColorDepth = ColorDepth.Depth24Bit
             };
-            ImageList.Images.Add(Resources.Blank);
-            ImageList.Images.Add(Resources.Protein);
-            ImageList.Images.Add(Resources.Peptide);
-            ImageList.Images.Add(Resources.TransitionGroup);
-            ImageList.Images.Add(Resources.Fragment);
-            ImageList.Images.Add(Resources.PeptideLib);
-            ImageList.Images.Add(Resources.PeptideIrt);
-            ImageList.Images.Add(Resources.PeptideIrtLib);
-            ImageList.Images.Add(Resources.PeptideStandard);
-            ImageList.Images.Add(Resources.PeptideStandardLib);
-            ImageList.Images.Add(Resources.PeptideQc);
-            ImageList.Images.Add(Resources.PeptideQcLib);
-            ImageList.Images.Add(Resources.TransitionGroupLib);
-            ImageList.Images.Add(Resources.FragmentLib);
-            ImageList.Images.Add(Resources.PeptideDecoy);
-            ImageList.Images.Add(Resources.TransitionGroupDecoy);
-            ImageList.Images.Add(Resources.FragmentDecoy);
-            ImageList.Images.Add(Resources.ProteinDecoy);
-            ImageList.Images.Add(Resources.PeptideDecoyLib);
-            ImageList.Images.Add(Resources.TransitionGroupLibDecoy);
-            ImageList.Images.Add(Resources.FragmentLibDecoy);
-            ImageList.Images.Add(Resources.Molecule);
-            ImageList.Images.Add(Resources.MoleculeLib);
-            ImageList.Images.Add(Resources.MoleculeIrt);
-            ImageList.Images.Add(Resources.MoleculeIrtLib);
-            ImageList.Images.Add(Resources.MoleculeStandard);
-            ImageList.Images.Add(Resources.MoleculeStandardLib);
-            ImageList.Images.Add(Resources.MoleculeList);
-            ImageList.Images.Add(Resources.PeptideList);
-            ImageList.Images.Add(Resources.EmptyList);
+            // The 16x16 icons are a 96-DPI design: each is added at the pixel size for
+            // this DPI by DpiUtil.GetIcon (issue #4599)
+            ImageListScaler.PrepareForDpi(this, ImageList);
+            AddNodeImage(nameof(Resources.Blank), Resources.Blank);      // 1bpp
+            AddNodeImage(nameof(Resources.Protein), Resources.Protein);    // 16bpp
+            AddNodeImage(nameof(Resources.Peptide), Resources.Peptide);    // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroup), Resources.TransitionGroup); // 8bpp
+            AddNodeImage(nameof(Resources.Fragment), Resources.Fragment);   // 8bpp
+            AddNodeImage(nameof(Resources.PeptideLib), Resources.PeptideLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideIrt), Resources.PeptideIrt); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideIrtLib), Resources.PeptideIrtLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideStandard), Resources.PeptideStandard); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideStandardLib), Resources.PeptideStandardLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideQc), Resources.PeptideQc);  // 4bpp
+            AddNodeImage(nameof(Resources.PeptideQcLib), Resources.PeptideQcLib); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupLib), Resources.TransitionGroupLib); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentLib), Resources.FragmentLib); // 8bpp
+            AddNodeImage(nameof(Resources.PeptideDecoy), Resources.PeptideDecoy); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupDecoy), Resources.TransitionGroupDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentDecoy), Resources.FragmentDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.ProteinDecoy), Resources.ProteinDecoy); // 24bpp
+            AddNodeImage(nameof(Resources.PeptideDecoyLib), Resources.PeptideDecoyLib); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupLibDecoy), Resources.TransitionGroupLibDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentLibDecoy), Resources.FragmentLibDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.Molecule), Resources.Molecule);   // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeLib), Resources.MoleculeLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeIrt), Resources.MoleculeIrt); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeIrtLib), Resources.MoleculeIrtLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeStandard), Resources.MoleculeStandard); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeStandardLib), Resources.MoleculeStandardLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeList), Resources.MoleculeList); // 16bpp
+            AddNodeImage(nameof(Resources.PeptideList), Resources.PeptideList); // 16bpp
+            AddNodeImage(nameof(Resources.EmptyList), Resources.EmptyList);  // 16bpp
 
-            StateImageList = new ImageList();
-            StateImageList.Images.Add(Resources.Peak);
-            StateImageList.Images.Add(Resources.Keep);
-            StateImageList.Images.Add(Resources.NoPeak);
-            StateImageList.Images.Add(Resources.PeakBlank);
+            StateImageList = new ImageList
+            {
+                ColorDepth = ColorDepth.Depth24Bit
+            };
+            ImageListScaler.PrepareForDpi(this, StateImageList);
+            AddStateImage(nameof(Resources.Peak), Resources.Peak);  // 8bpp
+            AddStateImage(nameof(Resources.Keep), Resources.Keep);  // 24bpp
+            AddStateImage(nameof(Resources.NoPeak), Resources.NoPeak); // 24bpp
+            AddStateImage(nameof(Resources.PeakBlank), Resources.PeakBlank); // 8bpp
 
             // Add the editable node at the end
             Nodes.Add(new EmptyNode());
@@ -185,6 +204,16 @@ namespace pwiz.Skyline.Controls
 
             OnTextZoomChanged();
             OnDocumentChanged(this, new DocumentChangedEventArgs(null));
+        }
+
+        private void AddNodeImage(string name, Image image)
+        {
+            ImageList.Images.Add(DpiUtil.GetIcon(this, name, image, Color.Magenta));
+        }
+
+        private void AddStateImage(string name, Image image)
+        {
+            StateImageList.Images.Add(DpiUtil.GetIcon(this, name, image));
         }
 
         protected override void  Dispose(bool disposing)
@@ -202,6 +231,11 @@ namespace pwiz.Skyline.Controls
         public bool IsTipVisible
         {
             get { return _nodeTip.Visible; }
+        }
+
+        public Rectangle TipRect
+        {
+            get { return _nodeTip.Visible ? _nodeTip.Bounds : Rectangle.Empty; }
         }
 
         [Browsable(true)]
@@ -271,10 +305,23 @@ namespace pwiz.Skyline.Controls
         [Browsable(false)]
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public SrmDocument Document { get; private set; }
-        public NormalizedValueCalculator NormalizedValueCalculator { get; private set; }
+        public NormalizedValueCalculator NormalizedValueCalculator { get; private set; } = NormalizedValueCalculator.DEFAULT;
+
+        private void UpdateNormalizedValueCalculator()
+        {
+            if (_receiver.TryGetCurrentProduct(out var normalizedValueCalculator))
+            {
+                NormalizedValueCalculator = normalizedValueCalculator;
+                if (_updateNodeStatesRequired)
+                {
+                    UpdateNodeStates();
+                }
+            }
+        }
 
         private int _updateLockCountDoc;
         private SrmDocument _updateDocPrevious;
+        private bool _updateNodeStatesRequired;
 
         public bool IsInUpdateDoc { get { return _updateLockCountDoc > 0; } }
 
@@ -309,8 +356,6 @@ namespace pwiz.Skyline.Controls
                 return;
 
             Document = document;
-            NormalizedValueCalculator = new NormalizedValueCalculator(Document);
-
             bool updateNodeStates = false;
             if (e.DocumentPrevious != null)
             {
@@ -369,6 +414,15 @@ namespace pwiz.Skyline.Controls
                     }
                 }
 
+                if (_receiver.TryGetProduct(new NormalizedValueCalculator.Params(Document, _normalizeOption),
+                        out var normalizedValueCalculator))
+                {
+                    NormalizedValueCalculator = normalizedValueCalculator;
+                }
+                else
+                {
+                    _updateNodeStatesRequired |= updateNodeStates;
+                }
                 BeginUpdateMS();
 
                 SrmTreeNodeParent.UpdateNodes(this, Nodes, document.Children,
@@ -909,7 +963,7 @@ namespace pwiz.Skyline.Controls
         protected Point GetPickerLocation(Rectangle rectDrop)
         {
             var screen = Screen.FromControl(this);
-            Size size = PopupPickList.SizeAll;
+            Size size = DpiUtil.ScaleSize(this, PopupPickList.SizeAll);
             Point pt = PointToScreen(rectDrop.Location);
             int y = pt.Y + rectDrop.Height;
             if (y + size.Height > screen.WorkingArea.Height)
@@ -1066,7 +1120,13 @@ namespace pwiz.Skyline.Controls
             switch(e.KeyCode)
             {
                 case Keys.Space:
-                    ShowPickList();
+                    // When Space opens a pick-list it is used up: its character would otherwise start editing an
+                    // editable node's label (OnKeyPress), which takes the focus and so closes the pick-list.
+                    if (GetPicker(SelectedNode) != null)
+                    {
+                        ShowPickList();
+                        e.Handled = e.SuppressKeyPress = true;
+                    }
                     break;
 
                 case Keys.End:
@@ -1089,15 +1149,19 @@ namespace pwiz.Skyline.Controls
         {
             if (IsEditableNode(SelectedNode) && !Char.IsControl(e.KeyChar))
             {
-                BeginEdit(true);
-                string keyChar = e.KeyChar.ToString(LocalizationHelper.CurrentCulture);
-                if (IsKeyLocked(Keys.CapsLock))
-                    keyChar = keyChar.ToLower();
-                if (@"+^%~(){}[]".IndexOf(keyChar, StringComparison.Ordinal) >= 0)
+                // A character can arrive here while the label is already being edited, when it was sent
+                // to this window rather than to the one with the focus. It belongs to the edit under way.
+                if (_editTextBox == null)
+                    BeginEdit(true);
+                // Handed straight to the edit box. SendKeys would type it into whichever window is in front,
+                // which is another application whenever Skyline is not the active one. The edit can already have
+                // ended, committed by the edit box losing the focus as it opened, leaving nothing to type into.
+                var editTextBox = _editTextBox?.TextBox;
+                if (editTextBox != null)
                 {
-                    keyChar = @"{" + keyChar + @"}";
+                    User32.SendMessage(editTextBox.Handle, User32.WinMessageType.WM_CHAR,
+                        e.KeyChar, IntPtr.Zero);
                 }
-                SendKeys.Send(keyChar);
                 e.Handled = true;
             }
             else
@@ -1105,6 +1169,13 @@ namespace pwiz.Skyline.Controls
                 base.OnKeyPress(e);                
             }
         }
+
+        /// <summary>
+        /// The control a key pressed on the tree goes to, for the AI connector, which does not move the focus:
+        /// the label's edit box while a label is being edited (Down and Up move through the completion pop-up,
+        /// Enter accepts, Esc cancels), otherwise the tree itself.
+        /// </summary>
+        public Control KeyTarget => (Control) _editTextBox?.TextBox ?? this;
 
         protected override void OnBeforeLabelEdit(NodeLabelEditEventArgs e)
         {
@@ -1162,9 +1233,9 @@ namespace pwiz.Skyline.Controls
         protected override void OnNotifyMessage(Message m)
         {
             // No erasebackground to reduce flicker
-            //if (m.Msg == (int)WinMsg.WM_ERASEBKGND)
+            //if (m.Msg == (int)User32.WinMessageType.WM_ERASEBKGND)
             //    return;
-            if (m.Msg == (int) WinMsg.WM_TIMER)
+            if (m.Msg == (int) User32.WinMessageType.WM_TIMER)
             {
                 if (_triggerLabelEdit != null && !ReferenceEquals(_triggerLabelEdit, SelectedNode))
                 {
@@ -1219,7 +1290,7 @@ namespace pwiz.Skyline.Controls
                     disableCompletion = false;
                 }
             }
-            _editTextBox = new StatementCompletionTextBox(DocumentContainer)
+            _editTextBox = new StatementCompletionTextBox(DocumentContainer, commitOnLoseFocus)
                 {AutoSizeWidth = true, DisableCompletion = disableCompletion};
             _editTextBox.Attach(textBox);
             textBox.KeyDown += textBox_KeyDown;
@@ -1261,7 +1332,7 @@ namespace pwiz.Skyline.Controls
             var bounds = ((TreeNodeMS) SelectedNode).BoundsMS;
             _editTextBox.TextBox.Location = new Point(bounds.Location.X + Location.X, 
                 bounds.Location.Y + Location.Y);
-            _editTextBox.MinimumWidth = 80;
+            _editTextBox.MinimumWidth = DpiUtil.Scale(this, 80);
             _editTextBox.MaximumWidth = Bounds.Width - 1 - bounds.Left;
             _editTextBox.AutoSizeWidth = true;
             _editTextBox.AutoResize();
@@ -1479,8 +1550,143 @@ namespace pwiz.Skyline.Controls
             }
         }
 
+        private Type[] treeNodeTypes = new[] {typeof(SrmTreeNodeParent), typeof(PeptideGroupTreeNode), typeof(PeptideTreeNode), typeof(TransitionGroupTreeNode), typeof(TransitionTreeNode)};
+
+        public int GetNodeLevel(TreeNodeMS node)
+        {
+            if (node == null)
+                return -1;
+            return Array.IndexOf(treeNodeTypes, node.GetType());
+        }
+        public int GetNodeTypeLevel(Type nodeType)
+        {
+            if (nodeType == null)
+                return -1;
+            return Array.IndexOf(treeNodeTypes, nodeType);
+        }
+
+        public int GetNodeCountRecursive(SrmTreeNode node = null)
+        {
+            if (node == null)
+                return Nodes.OfType<SrmTreeNode>().Sum(GetNodeCountRecursive);
+            if (node.Nodes.Count == 0)
+                return 1;
+            else
+            {
+                return node.Nodes.OfType<SrmTreeNode>().Sum(GetNodeCountRecursive) + 1;
+            }
+
+        }
+
+        public int PredictExpansionCount(HashSet<SrmTreeNode> expandList, int stopLevel, SrmTreeNode node = null)
+        {
+            var children = new List<SrmTreeNode>();
+            if (node == null)
+                return Nodes.OfType<SrmTreeNode>().Sum(n => PredictExpansionCount(expandList, stopLevel, n));
+            else
+            {
+                if (node.FirstNode is DummyNode)
+                {
+                    if (expandList.Contains(node))
+                        return DocTreeCount(node.Model, docNodeTypes[stopLevel]) + 1;
+                    else
+                        return 1;
+                }
+                else
+                    return node.Nodes.OfType<SrmTreeNode>().Sum(n => PredictExpansionCount(expandList, stopLevel, n)) + 1;
+            }
+        }
+
+        private Type[] docNodeTypes = new[] { typeof(DocNodeParent), typeof(PeptideGroupDocNode), typeof(PeptideDocNode), typeof(TransitionGroupDocNode), typeof(TransitionDocNode) };
+        private int DocTreeCount(DocNode docNode, Type stopType)
+        {
+            if (!(docNode is DocNodeParent) || !docNodeTypes.Contains(stopType))
+                return 0;
+            if (stopType == typeof(TransitionDocNode))
+                return 1;
+            var docNodeParent = (DocNodeParent)docNode;
+            var stopLevel = Array.IndexOf(docNodeTypes, stopType);
+            var level = Array.IndexOf(docNodeTypes, docNode.GetType());
+
+            if (level < stopLevel)
+                return docNodeParent.Children.Sum(node => DocTreeCount(node, docNodeTypes[level + 1]));
+            else
+                return 1;
+
+
+        }
+
+        public void ExpandSelectionBulk(Type nodeType)
+        {
+            using (BeginLargeUpdate())
+            {
+                ExpandSelection(nodeType);
+            }
+        }
+        public void ExpandSelection(Type nodeType)
+        {
+            if (!treeNodeTypes.Contains(nodeType))
+                return;
+            var level = Array.IndexOf(treeNodeTypes, nodeType);
+            var nodeCount = GetNodeCountRecursive();
+            var newNodeCount = PredictExpansionCount(new HashSet<SrmTreeNode>(SelectedNodes.OfType<SrmTreeNode>()), level);
+            var expansionLimit = MAX_PEPTIDE_EXPANSION;
+            if (nodeType == typeof(TransitionTreeNode))
+                expansionLimit = MAX_TRANSITION_EXPANSTION;
+            if ((newNodeCount - nodeCount) > expansionLimit)
+                MessageDlg.Show(this.Parent,
+                    string.Format(ControlsResources.SequenceTree_ExpansionTooLargeMessage, (newNodeCount - nodeCount), expansionLimit));
+            else
+            {
+                var topNode = TopNode;
+                var leveledSelection = SelectedNodes.GroupBy(GetNodeLevel)
+                    .ToDictionary(grouping => grouping.Key, grouping => grouping.ToList());
+
+                BeforeExpand -= TreeViewMS_BeforeExpand;
+                for (var i = treeNodeTypes.Length - 1; i >= 0 ; i--)
+                { 
+                    if (leveledSelection.TryGetValue(i, out var selectionLevelNodes))
+                    {
+                        foreach (var node in selectionLevelNodes)
+                        {
+                            if (i > level) // if we are below the given level remove node's children from selection and collapse the node (tree grows down)
+                            {
+                                node.Nodes.OfType<TreeNodeMS>().ForEach(childNode => SelectNode(childNode, false));
+                                node.Collapse(false);
+                            }
+                            else
+                            {
+                                if (IsParentNode(node))
+                                {
+                                    EnsureChildren(node);
+                                    node.Nodes.OfType<TreeNodeMS>().ForEach(childNode => SelectNode(childNode, true));
+                                    ExpandRecursive(node, level, true);
+                                }
+                            }
+                        }
+                    }
+                }
+                BeforeExpand += TreeViewMS_BeforeExpand;
+                while (GetNodeLevel(topNode as TreeNodeMS) > level)
+                    topNode = topNode.Parent;
+                TopNode = topNode;
+            }
+        }
         public bool LockDefaultExpansion { get; set; }
+        public void ExpandRecursive(TreeNodeMS node, int level, bool select)
+        {
+            if (!IsParentNode(node))
+                return;
+            EnsureChildren(node);
+            node.Expand();
+            node.Nodes.OfType<TreeNodeMS>().ForEach(childNode => SelectNode(childNode, select));
+            if (GetNodeLevel(node) < level)
+                node.Nodes.OfType<TreeNodeMS>().ForEach(childNode => ExpandRecursive(childNode, level, select));
+            else
+                node.Nodes.OfType<TreeNodeMS>().ForEach(childNode => childNode.Collapse());     // collapse all children below the level
+        }
     }
+
 
     public class ValidateLabelEditEventArgs : CancelEventArgs
     {
@@ -1494,17 +1700,18 @@ namespace pwiz.Skyline.Controls
 
     public class ModFontHolder
     {
-        private readonly Control _control;
-
-        public ModFontHolder(Control control)
+        public ModFontHolder(Control control) : this(control.Font)
         {
-            _control = control;
+        }
 
+        public ModFontHolder(Font plain)
+        {
+            Plain = plain;
             Heavy = new Font(Plain, FontStyle.Bold);
             Light = new Font(Plain, FontStyle.Bold | FontStyle.Underline);
         }
 
-        public Font Plain { get { return _control.Font; } }
+        public Font Plain { get; }
         public Font Light { get; private set; }
         public Font Heavy { get; private set; }
         public Font LightAndHeavy { get { return Light; } }

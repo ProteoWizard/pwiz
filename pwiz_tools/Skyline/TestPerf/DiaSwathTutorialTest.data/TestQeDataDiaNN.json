@@ -1,0 +1,50 @@
+{
+  "LibraryPeptideCount": 21695,
+  "IrtSlope": 2.6,
+  "IrtIntercept": -44.875,
+  "FinalTargetCounts": [
+    13,
+    275,
+    306,
+    1836
+  ],
+  "MassErrorStats": [
+    [
+      1.78,
+      3.24
+    ],
+    [
+      1.22,
+      3.01
+    ],
+    [
+      1.76,
+      2.99
+    ],
+    [
+      2.04,
+      3.16
+    ],
+    [
+      2.08,
+      3.68
+    ],
+    [
+      1.95,
+      3.17
+    ],
+    [
+      1.64,
+      3.38
+    ]
+  ],
+  "DiffPeptideCounts": [
+    125,
+    41,
+    28,
+    45
+  ],
+  "UnpolishedProteins": 3,
+  "PolishedProteins": 11,
+  "ScoringModelCoefficients": null
+}

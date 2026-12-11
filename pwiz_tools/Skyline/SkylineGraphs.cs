@@ -23,36 +23,44 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
+using System.Xml;
 using DigitalRune.Windows.Docking;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.Caching;
+using pwiz.Common.SystemUtil.PInvoke;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Controls.Databinding;
-using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.Controls.SeqNode;
-using pwiz.Skyline.EditUI;
-using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.DocSettings.Extensions;
-using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.AuditLog;
 using pwiz.Skyline.Controls.Clustering;
+using pwiz.Skyline.Controls.Databinding;
+using pwiz.Skyline.Controls.FilesTree;
+using pwiz.Skyline.Controls.Graphs;
 using pwiz.Skyline.Controls.Graphs.Calibration;
 using pwiz.Skyline.Controls.GroupComparison;
+using pwiz.Skyline.Controls.Lists;
+using pwiz.Skyline.Controls.SeqNode;
+using pwiz.Skyline.EditUI;
+using pwiz.Skyline.Menus;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
-using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
 using pwiz.Skyline.Model.GroupComparison;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
-using ZedGraph;
 using pwiz.Skyline.Util.Extensions;
-using PeptideDocNode = pwiz.Skyline.Model.PeptideDocNode;
+using ZedGraph;
+using ReplicateValue = pwiz.Skyline.Model.Results.ReplicateValue;
 
 namespace pwiz.Skyline
 {
@@ -75,11 +83,11 @@ namespace pwiz.Skyline
         private CalibrationForm _calibrationForm;
         private AuditLogForm _auditLogForm;
         private CandidatePeakForm _candidatePeakForm;
-        public static int MAX_GRAPH_CHROM = 100; // Never show more than this many chromatograms, lest we hit the Windows handle limit
+        public static int MAX_GRAPH_CHROM => Settings.Default.MaxChromatogramGraphs; // Never show more than this many chromatograms, lest we hit the Windows handle limit
         private readonly List<GraphChromatogram> _listGraphChrom = new List<GraphChromatogram>(); // List order is MRU, with oldest in position 0
         private bool _inGraphUpdate;
-        private ChromFileInfoId _alignToFile;
         private bool _alignToPrediction;
+        private bool _shouldShowFilesTree;
 
         public RTGraphController RTGraphController
         {
@@ -93,7 +101,13 @@ namespace pwiz.Skyline
             }
         }
 
-        private GraphSummary ContextMenuGraphSummary { get; set; }
+
+
+        private void panel1_Layout(object sender, LayoutEventArgs e)
+        {
+            // Extend 1 px past panel1 on the left, right and bottom, hiding the outer borders of the docked panes.
+            dockPanel.SetBounds(-1, 0, panel1.ClientSize.Width + 2, panel1.ClientSize.Height + 1);
+        }
 
         private void dockPanel_ActiveDocumentChanged(object sender, EventArgs e)
         {
@@ -253,8 +267,7 @@ namespace pwiz.Skyline
                 {
                     // Only turn off old ion types, if new settings are not MS1-only full-scan
                     var fullScan = settingsNew.TransitionSettings.FullScan;
-                    ViewMenu.EnableProteomicIons(DocumentUI.DocumentType != SrmDocument.DOCUMENT_TYPE.small_molecules);
-                    ViewMenu.EnableSmallMoleculeIons(DocumentUI.HasSmallMolecules);
+                    ViewMenu.UpdateIonTypeMenu();
                     if (!fullScan.IsEnabled || fullScan.IsEnabledMsMs)
                     {
                         CheckIonTypes(filterOld.PeptideIonTypes, false);
@@ -311,9 +324,9 @@ namespace pwiz.Skyline
                     }
                     catch (Exception x)
                     {
-                        var message = TextUtil.LineSeparate(string.Format(Resources.SkylineWindow_UpdateGraphUI_Failure_attempting_to_load_the_window_layout_file__0__, layoutFile),
-                                                                            Resources.SkylineWindow_UpdateGraphUI_Rename_or_delete_this_file_to_restore_the_default_layout, 
-                                                                            Resources.SkylineWindow_UpdateGraphUI_Skyline_may_also_need_to_be_restarted);
+                        var message = TextUtil.LineSeparate(string.Format(SkylineResources.SkylineWindow_UpdateGraphUI_Failure_attempting_to_load_the_window_layout_file__0__, layoutFile),
+                                                                            SkylineResources.SkylineWindow_UpdateGraphUI_Rename_or_delete_this_file_to_restore_the_default_layout, 
+                                                                            SkylineResources.SkylineWindow_UpdateGraphUI_Skyline_may_also_need_to_be_restarted);
                         throw new IOException(message, x);
                     }
                 }
@@ -321,8 +334,6 @@ namespace pwiz.Skyline
                 ViewMenu.UpdateGraphUi(layoutLock.EnsureLocked, settingsNew, deserialized);
 
                 var enable = settingsNew.HasResults;
-                bool enableRunToRun = IsRetentionTimeGraphTypeEnabled(GraphTypeSummary.run_to_run_regression);
-                runToRunToolStripMenuItem.Enabled = enableRunToRun;
                 if (_graphFullScan != null && _graphFullScan.Visible && !enable)
                 {
                     layoutLock.EnsureLocked();
@@ -442,10 +453,7 @@ namespace pwiz.Skyline
             } // layoutLock.Dispose()
 
             // Do this after layout is unlocked, because it messes up the selected graph otherwise
-            if (_sequenceTreeForm == null)
-            {
-                ShowSequenceTreeForm(true);
-            }
+            EnsureApplicableForms();
 
             // Just about any change could potentially change these panes.
             if (settingsNew.HasResults)
@@ -456,7 +464,29 @@ namespace pwiz.Skyline
             }
 
             UpdateGraphPanes(listUpdateGraphs);
+        }
+
+        /// <summary>
+        /// Shows required and closes inapplicable forms.
+        /// </summary>
+        private void EnsureApplicableForms()
+        {
+            if (_sequenceTreeForm == null)
+            {
+                ShowSequenceTreeForm(true);
+            }
+            if (!DocumentUI.Settings.HasResults)
+            {
+                UpdateUIGraphRetentionTime(IsRetentionTimeGraphTypeEnabled);
+                UpdateUIGraphPeakArea(false);
+                UpdateUIGraphMassError(false);
+                UpdateUIGraphDetection(false);
+                ShowResultsGrid(false);
+                DestroyCandidatePeakForm();
+                DestroyGraphFullScan();
+            }
             FoldChangeForm.CloseInapplicableForms(this);
+            ListGridForm.CloseInapplicableForms(this);
         }
 
         public void UpdateGraphSpectrumEnabled()
@@ -469,7 +499,6 @@ namespace pwiz.Skyline
 
         private void RemoveGraphChromFromList(GraphChromatogram graphChrom)
         {
-            _listGraphChrom.Remove(graphChrom);
             DestroyGraphChrom(graphChrom);
         }
 
@@ -478,6 +507,10 @@ namespace pwiz.Skyline
         {
             using (new DockPanelLayoutLock(dockPanel, true))
             {
+                if (Program.SkylineOffscreen)
+                {
+                    layoutStream = MoveLayoutOffScreen(layoutStream);
+                }
                 LoadLayoutLocked(layoutStream);
             }
         }
@@ -489,6 +522,7 @@ namespace pwiz.Skyline
             // deserialization has problems using existing windows.
             DestroySequenceTreeForm();
             DestroyGraphSpectrum();
+            DestroyFilesTreeForm();
 
             var type = RTGraphController.GraphType;
             _listGraphRetentionTime.ToList().ForEach(DestroyGraphRetentionTime);
@@ -507,6 +541,7 @@ namespace pwiz.Skyline
             DetectionsGraphController.GraphType = type;
 
             FormUtil.OpenForms.OfType<FoldChangeForm>().ForEach(f => f.Close());
+            FormUtil.OpenForms.OfType<ListGridForm>().ForEach(f => f.Close());
 
             DestroyResultsGrid();
             DestroyDocumentGrid();
@@ -516,17 +551,111 @@ namespace pwiz.Skyline
 
             DestroyImmediateWindow();
             HideFindResults(true);
-            foreach (GraphChromatogram graphChrom in _listGraphChrom)
+            foreach (var graphChrom in _listGraphChrom.ToArray())
                 DestroyGraphChrom(graphChrom);
-            _listGraphChrom.Clear();
             DestroyGraphFullScan();
-            dockPanel.LoadFromXml(layoutStream, DeserializeForm);
-            // SequenceTree resizes often prior to display, so we must restore its scrolling after
+            // Floating-window sizes are persisted in 96-DPI logical units (files from
+            // DPI-unaware builds are logical by definition); scale to the display DPI.
+            dockPanel.LoadFromXml(DpiUtil.DenormalizeDockLayoutStream(this, layoutStream), DeserializeForm);
+
+            InsertFilesViewIntoLegacyLayout();
+
+            // TreeViews resizes often prior to display, so we must restore horizontal scrolling after
             // all resizing has occurred
-            if (SequenceTree != null)
-                SequenceTree.UpdateTopNode();
+            ResetHorizontalScroll(SequenceTree);
+            ResetHorizontalScroll(FilesTree);
 
             EnsureFloatingWindowsVisible();
+        }
+
+        private static void ResetHorizontalScroll(TreeViewMS treeView)
+        {
+            if (treeView == null)
+                return;
+            treeView.UpdateTopNode();
+            treeView.SetScrollPos(Orientation.Horizontal, 0);
+        }
+
+        private void InsertFilesViewIntoLegacyLayout()
+        {
+            if (_filesTreeForm == null && _shouldShowFilesTree)
+            {
+                // Store whatever is active now
+                var activeForm = dockPanel.ActiveContent as DockableForm;
+
+                // First time displaying FilesTree so no view state to restore
+                _filesTreeForm = CreateFilesTreeForm(null);
+            
+                // If SequenceTree exists, put FilesTree in a tab behind SequenceTree
+                if (_sequenceTreeForm != null) 
+                {
+                    var sequenceTreeDockState = _sequenceTreeForm.DockState;
+                    if (sequenceTreeDockState != DockState.Hidden)
+                    {
+                        var sequencePane = _sequenceTreeForm.Pane;
+                        // Show FilesTree in the same pane as SequenceTree - note that it is not
+                        // possible to show after the SequenceTree. So, we activate it after showing.
+                        if (sequencePane != null)
+                        {
+                            // Add as a tab in the same pane
+                            _filesTreeForm.Show(sequencePane, null);
+                        }
+                        else
+                        {
+                            // Hacky fallback that often works if pane is null
+                            _filesTreeForm.Show(dockPanel, sequenceTreeDockState);
+                        }
+
+                        // Activate SequenceTree again to keep it on top but re-activate whatever was active before
+                        _sequenceTreeForm.Activate();
+                    }
+                    // If SequenceTree is hidden, skip.
+                    // CONSIDER: if SequenceTree exists but is hidden, FilesTree cannot be added. Ignoring that case for now.
+
+                    activeForm?.Activate();
+                }
+                else
+                {
+                    // Could not find SequenceTree so put Files in its default location
+                    _filesTreeForm.Show(dockPanel, DockState.DockLeft);
+                }
+            
+                _shouldShowFilesTree = false;
+            }
+        }
+
+        /// <summary>
+        /// Change the "Bounds" attribute of the "FloatingWindow" elements in the .sky.view file
+        /// to a point offscreen.
+        /// </summary>
+        private static MemoryStream MoveLayoutOffScreen(Stream layoutStream)
+        {
+            const string attrBounds = @"Bounds";
+            var xd = new XmlDocument();
+            xd.Load(layoutStream);
+            var rectangleConverter = new RectangleConverter();
+            foreach (XmlElement el in xd.SelectNodes(@"//FloatingWindow")!)
+            {
+                var strBounds = el.GetAttribute(attrBounds);
+                if (!string.IsNullOrEmpty(strBounds))
+                {
+                    if (rectangleConverter.ConvertFromInvariantString(el.GetAttribute(attrBounds)) 
+                        is Rectangle rectBounds)
+                    {
+                        var newBounds = new Rectangle(GetOffscreenPoint(), rectBounds.Size);
+                        el.SetAttribute(attrBounds, rectangleConverter.ConvertToInvariantString(newBounds));
+                    }
+                }
+            }
+
+            var memoryStream = new MemoryStream();
+            var xmlTextWriter = new XmlTextWriter(memoryStream, new UTF8Encoding(false)) // UTF-8 without BOM
+            {
+                Formatting = Formatting.Indented
+            };
+            xd.Save(xmlTextWriter);
+            memoryStream.Position = 0;
+            return memoryStream;
         }
 
         public void DestroyAllChromatogramsGraph()
@@ -584,6 +713,11 @@ namespace pwiz.Skyline
             {
                 return _graphSpectrum ?? CreateGraphSpectrum();                
             }
+            else if (persistentString.StartsWith(typeof(FilesTreeForm).ToString()))
+            {
+                // show FilesTree if it has serialized state in the .view file
+                return FilesTreeForm ?? CreateFilesTreeForm(persistentString);
+            }
 
             var split = persistentString.Split('|');
             var splitLength = split.Length;
@@ -622,20 +756,22 @@ namespace pwiz.Skyline
                 return _listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type);
             }
 
-            if (splitLength == 3 && graphSummaryTypeName == typeof(GraphSummary).ToString())
+            if (splitLength >= 3 && graphSummaryTypeName == typeof(GraphSummary).ToString())
             {
                 var type = Helpers.ParseEnum(graphTypeName, GraphTypeSummary.invalid);
 
+                GraphSummary graphSummary = null;
                 if (controllerTypeName == typeof(RTGraphController).Name)
-                    return _listGraphRetentionTime.FirstOrDefault(g => g.Type == type) ?? CreateGraphRetentionTime(type);
+                    graphSummary = _listGraphRetentionTime.FirstOrDefault(g => g.Type == type) ?? CreateGraphRetentionTime(type);
                 else if (controllerTypeName == typeof(AreaGraphController).Name)
-                    return _listGraphPeakArea.FirstOrDefault(g => g.Type == type) ?? CreateGraphPeakArea(type);
+                    graphSummary = _listGraphPeakArea.FirstOrDefault(g => g.Type == type) ?? CreateGraphPeakArea(type);
                 else if (controllerTypeName == typeof(MassErrorGraphController).Name)
-                    return _listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type);
+                    graphSummary = _listGraphMassError.FirstOrDefault(g => g.Type == type) ?? CreateGraphMassError(type);
                 else if (controllerTypeName == typeof(DetectionsGraphController).Name)
-                    return _listGraphDetections.FirstOrDefault(g => g.Type == type) ?? CreateGraphDetections(type);
-                else
-                    return null;
+                    graphSummary = _listGraphDetections.FirstOrDefault(g => g.Type == type) ?? CreateGraphDetections(type);
+                if (graphSummary != null && splitLength > 3)
+                    graphSummary.LabelLayoutString = TextUtil.UnescapePipe(split[3]);
+                return graphSummary;
             }
 
             if (Equals(persistentString, typeof(ResultsGridForm).ToString()) || Equals(persistentString, typeof (LiveResultsGrid).ToString()))
@@ -657,6 +793,10 @@ namespace pwiz.Skyline
             if (Equals(persistentString, typeof(AuditLogForm).ToString()))
             {
                 return _auditLogForm ?? CreateAuditLogForm();
+            }
+            if (persistentString.StartsWith(typeof(ListGridForm).ToString()))
+            {
+                return CreateListForm(ListGridForm.GetListName(persistentString));
             }
             if (Equals(persistentString, typeof(ImmediateWindow).ToString()))
             {
@@ -717,10 +857,13 @@ namespace pwiz.Skyline
             listUpdateGraphs.AddRange(_listGraphRetentionTime.Where(g => g.Visible));
             listUpdateGraphs.AddRange(_listGraphPeakArea.Where(g => g.Visible));
             listUpdateGraphs.AddRange(_listGraphMassError.Where(g => g.Visible));
+            listUpdateGraphs.AddRange(_listGraphDetections.Where(g => g.Visible));
             if (_calibrationForm != null && _calibrationForm.Visible)
                 listUpdateGraphs.Add(_calibrationForm);
 
             UpdateGraphPanes(listUpdateGraphs);
+            // make sure the Volcano Plot is updated as well
+            FormUtil.OpenForms.OfType<FoldChangeVolcanoPlot>().ForEach(form => form.QueueUpdateGraph());
         }
 
         private void UpdateGraphPanes(ICollection<IUpdatable> graphPanes)
@@ -784,29 +927,51 @@ namespace pwiz.Skyline
                 if (InvokeRequired)
                 {
                     throw new InvalidOperationException(
-                        Resources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
+                        SkylineResources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
                 }
-                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending);
+                return _timerGraphs.Enabled || (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending) || ProductionFacility.DEFAULT.IsWaiting() ||
+                       LabelLayoutRunner.AnyPending;
             }
         }
 
-        public ChromFileInfoId AlignToFile
+        /// <summary>
+        /// Names which of the things <see cref="IsGraphUpdatePending"/> looks at is still pending,
+        /// and what the graph update timer still has queued. Used for testing: a wait that expires
+        /// on that property otherwise reports only that it expired, which does not say where to
+        /// look. Must be called on the event thread.
+        /// </summary>
+        public string GraphUpdatePendingDescription
         {
-            get { return _alignToFile; }
-            set 
-            { 
-                if (ReferenceEquals(value, AlignToFile))
+            get
+            {
+                if (InvokeRequired)
                 {
-                    return;
+                    throw new InvalidOperationException(
+                        SkylineResources.SkylineWindow_IsGraphUpdatePending_Must_be_called_from_event_thread);
                 }
-                _alignToFile = value;
-                UpdateGraphPanes();
+                var pending = new List<string>();
+                if (_timerGraphs.Enabled)
+                {
+                    var queued = _timerGraphs.Tag as ICollection<IUpdatable>;
+                    var names = queued == null
+                        ? @"<null>"
+                        : string.Join(@", ", queued.Select(u => u == null ? @"<null>" : u.GetType().Name));
+                    pending.Add(string.Format(@"graph update timer still enabled (interval {0} ms, {1} queued: {2})",
+                        _timerGraphs.Interval, queued?.Count ?? 0, names));
+                }
+                if (_graphSpectrum != null && _graphSpectrum.IsGraphUpdatePending)
+                    pending.Add(@"spectrum graph still updating");
+                if (ProductionFacility.DEFAULT.IsWaiting())
+                    pending.Add(@"production facility still waiting");
+                if (LabelLayoutRunner.AnyPending)
+                    pending.Add(@"label layout still running");
+                return pending.Count == 0 ? @"nothing pending" : string.Join(@", ", pending);
             }
         }
 
         public bool AlignToRtPrediction
         {
-            get { return null == AlignToFile && _alignToPrediction; }
+            get { return _alignToPrediction; }
             set
             {
                 if (value == AlignToRtPrediction)
@@ -814,30 +979,15 @@ namespace pwiz.Skyline
                     return;
                 }
                 _alignToPrediction = value;
-                if (_alignToPrediction)
-                {
-                    _alignToFile = null;
-                }
                 UpdateGraphPanes();
             }
         }
 
         public GraphValues.IRetentionTimeTransformOp GetRetentionTimeTransformOperation()
         {
-            if (null != AlignToFile)
-            {
-                return GraphValues.AlignToFileOp.GetAlignmentToFile(AlignToFile, Document.Settings);
-            }
             if (AlignToRtPrediction)
             {
-                // Only align to regressions that are auto-calculated.  Otherwise,
-                // conversion will be the same for all replicates, making this just
-                // a linear unit conversion
-                var predictRT = DocumentUI.Settings.PeptideSettings.Prediction.RetentionTime;
-                if (predictRT != null && predictRT.IsAutoCalculated)
-                {
-                    return new GraphValues.RegressionUnconversion(predictRT);
-                }
+                return new GraphValues.RetentionTimeAlignmentTransformOp(Document.Settings);
             }
             return null;
         }
@@ -969,36 +1119,16 @@ namespace pwiz.Skyline
             ShowLosses(losses);
         }
 
-        private void fragmentsMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowFragmentIons(!_graphSpectrumSettings.ShowFragmentIons);
-        }
-
-        private void precursorIonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPrecursorIon(!_graphSpectrumSettings.ShowPrecursorIon);
-        }
-
-        private void specialionsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowSpecialIons(!_graphSpectrumSettings.ShowSpecialIons);
-        }
-        
-        public void SynchMzScaleToolStripMenuItemClick(IMzScalePlot source = null)
+        public void SynchMzScaleToolStripMenuItemClick(bool syncMz, IMzScalePlot source = null)
         {
             if (ListMzScaleCopyables().Count() < 2)
                 return;
-            Settings.Default.SyncMZScale = synchMzScaleToolStripMenuItem.Checked;
+            Settings.Default.SyncMZScale = syncMz;
             if (!Settings.Default.SyncMZScale)
                 return;
 
             if (source == null)
-            {
-                // ReSharper disable once SuspiciousTypeConversion.Global
-                source = (synchMzScaleToolStripMenuItem.Owner as ContextMenuStrip)?.SourceControl?.FindForm() as IMzScalePlot;
-                if (source == null)
-                    return;
-            }
+                return;
 
             foreach (var targetGraph in ListMzScaleCopyables())
             {
@@ -1006,59 +1136,13 @@ namespace pwiz.Skyline
                     targetGraph.SetMzScale(source.Range);
             }
         }
-        private void synchMzScaleToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SynchMzScaleToolStripMenuItemClick();
-        }
 
         // Testing support
         public void SynchMzScale(IMzScalePlot source, bool setSynchMz = true)
         {
-            synchMzScaleToolStripMenuItem.Checked = setSynchMz;
-            SynchMzScaleToolStripMenuItemClick(source);
+            SynchMzScaleToolStripMenuItemClick(setSynchMz, source);
         }
 
-        public void UpdateChargesMenu()
-        {
-            if (chargesContextMenuItem.DropDownItems.Count > 0 && chargesContextMenuItem.DropDownItems[0] is MenuControl<ChargeSelectionPanel> chargeSelector)
-            {
-                chargeSelector.Update(_graphSpectrumSettings, DocumentUI.Settings.PeptideSettings);
-            }
-            else
-            {
-                chargesContextMenuItem.DropDownItems.Clear();
-                var selectorControl = new MenuControl<ChargeSelectionPanel>(_graphSpectrumSettings, DocumentUI.Settings.PeptideSettings);
-                chargesContextMenuItem.DropDownItems.Add(selectorControl);
-                selectorControl.HostedControl.OnChargeChanged += IonChargeSelector_ionChargeChanged;
-            }
-        }
-
-        public void UpdateIonTypeMenu()
-        {
-            if (ionTypesContextMenuItem.DropDownItems.Count > 0 &&
-                ionTypesContextMenuItem.DropDownItems[0] is MenuControl<IonTypeSelectionPanel> ionSelector)
-            {
-                ionSelector.Update(_graphSpectrumSettings, DocumentUI.Settings.PeptideSettings);
-            }
-            else
-            {
-                ionTypesContextMenuItem.DropDownItems.Clear();
-                var ionTypeSelector = new MenuControl<IonTypeSelectionPanel>(_graphSpectrumSettings, DocumentUI.Settings.PeptideSettings);
-                ionTypesContextMenuItem.DropDownItems.Add(ionTypeSelector);
-                ionTypeSelector.HostedControl.IonTypeChanged += IonTypeSelector_IonTypeChanges;
-                ionTypeSelector.HostedControl.LossChanged += IonTypeSelector_LossChanged;
-            }
-        }
-
-        public void chargesMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            UpdateChargesMenu();
-        }
-
-        public void ionTypeMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            UpdateIonTypeMenu();
-        }
 
         private void editToolStripMenuItem_DropDownOpening(object sender, EventArgs e)
         {
@@ -1079,191 +1163,15 @@ namespace pwiz.Skyline
             return graphChrom.GetChromFileInfoId();
         }
 
-        private void ranksMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowRanks = !Settings.Default.ShowRanks;
-            UpdateSpectrumGraph(false);
-        }
 
-        private void scoresContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowLibraryScores = !Settings.Default.ShowLibraryScores;
-            UpdateSpectrumGraph(false);
-        }
-
-        private void ionMzValuesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowIonMz = !Settings.Default.ShowIonMz;
-            UpdateSpectrumGraph(false);
-        }
-
-        private void massErrorToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowFullScanMassError = !Settings.Default.ShowFullScanMassError;
-            UpdateSpectrumGraph(false);
-        }
-
-        private void observedMzValuesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ToggleObservedMzValues();
-        }
-
-        private void showLibSpectrumPropertiesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            if (_graphSpectrum != null && _graphSpectrum.Visible)
-                _graphSpectrum.ShowPropertiesSheet = !showLibSpectrumPropertiesContextMenuItem.Checked;
-        }
-        private void showFullScanSpectrumPropertiesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            if (_graphFullScan != null && _graphFullScan.Visible)
-                _graphFullScan.ShowPropertiesSheet = !showFullScanSpectrumPropertiesContextMenuItem.Checked;
-        }
-
-        public void ToggleObservedMzValues()
-        {
-            Settings.Default.ShowObservedMz = !Settings.Default.ShowObservedMz;
-            UpdateSpectrumGraph(false);
-        }
 
         void GraphSpectrum.IStateProvider.BuildSpectrumMenu(bool isProteomic, ZedGraphControl zedGraphControl, ContextMenuStrip menuStrip)
         {
-            // Store original menuitems in an array, and insert a separator
-            ToolStripItem[] items = new ToolStripItem[menuStrip.Items.Count];
-            int iUnzoom = -1;
-            for (var i = 0; i < items.Length; i++)
-            {
-                items[i] = menuStrip.Items[i];
-                string tag = (string)items[i].Tag;
-                if (tag == @"unzoom")
-                    iUnzoom = i - 1;
-            }
-
-            if (iUnzoom != -1)
-                menuStrip.Items.Insert(iUnzoom, toolStripSeparator27);
-
-            // Insert skyline specific menus
-            var set = Settings.Default;
-            var control = FormUtil.FindParentOfType<IMzScalePlot>(menuStrip.SourceControl);
-            int iInsert = 0;
-            if (control?.IsAnnotated ?? false)
-            {
-                if (isProteomic)
-                {
-                    menuStrip.Items.Insert(iInsert++, ionTypesContextMenuItem);
-                    specialionsContextMenuItem.Checked = set.ShowSpecialIons;
-                    menuStrip.Items.Insert(iInsert++, specialionsContextMenuItem);
-                }
-                else
-                {
-                    fragmentionsContextMenuItem.Checked = set.ShowFragmentIons;
-                    menuStrip.Items.Insert(iInsert++, fragmentionsContextMenuItem);
-                }
-
-                precursorIonContextMenuItem.Checked = set.ShowPrecursorIon;
-                menuStrip.Items.Insert(iInsert++, precursorIonContextMenuItem);
-                menuStrip.Items.Insert(iInsert++, chargesContextMenuItem);
-
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator11);
-                
-                ranksContextMenuItem.Checked = set.ShowRanks;
-                menuStrip.Items.Insert(iInsert++, ranksContextMenuItem);
-
-                ionMzValuesContextMenuItem.Checked = set.ShowIonMz;
-                menuStrip.Items.Insert(iInsert++, ionMzValuesContextMenuItem);
-                observedMzValuesContextMenuItem.Checked = set.ShowObservedMz;
-                menuStrip.Items.Insert(iInsert++, observedMzValuesContextMenuItem);
-                menuStrip.Items.Insert(iInsert++, massErrorToolStripMenuItem);
-                massErrorToolStripMenuItem.Checked = set.ShowFullScanMassError;
-                duplicatesContextMenuItem.Checked = set.ShowDuplicateIons;
-                menuStrip.Items.Insert(iInsert++, duplicatesContextMenuItem);
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator13);
-            }
-            else
-            {
-                menuStrip.Items.Insert(iInsert++, massErrorToolStripMenuItem);
-                massErrorToolStripMenuItem.Checked = set.ShowFullScanMassError;
-            }
-            lockYaxisContextMenuItem.Checked = set.LockYAxis;
-            menuStrip.Items.Insert(iInsert++, lockYaxisContextMenuItem);
-            menuStrip.Items.Insert(iInsert++, toolStripSeparator14);
-
-            // Need to test small mol
-            if (isProteomic && control?.ControlType == SpectrumControlType.LibraryMatch)
-            {
-                prositLibMatchItem.Checked = Settings.Default.Prosit;
-                menuStrip.Items.Insert(iInsert++, prositLibMatchItem);
-                mirrorMenuItem.Checked = Settings.Default.LibMatchMirror;
-                menuStrip.Items.Insert(iInsert++, mirrorMenuItem);
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator61);
-            }
-
-            if (control != null)
-            {
-                menuStrip.Items.Insert(iInsert++, spectrumGraphPropsContextMenuItem);
-                if (control.ControlType == SpectrumControlType.LibraryMatch)
-                {
-                    showLibSpectrumPropertiesContextMenuItem.Checked = control.ShowPropertiesSheet;
-                    menuStrip.Items.Insert(iInsert++, showLibSpectrumPropertiesContextMenuItem);
-                }
-                else if (control.ControlType == SpectrumControlType.FullScanViewer)
-                {
-                    showFullScanSpectrumPropertiesContextMenuItem.Checked = control.ShowPropertiesSheet;
-                    menuStrip.Items.Insert(iInsert++, showFullScanSpectrumPropertiesContextMenuItem);
-                }
-            }
-
-
-            if (control is { HasChromatogramData: true }) // Don't offer to show chromatograms when there are none
-            {
-                showLibraryChromatogramsSpectrumContextMenuItem.Checked = set.ShowLibraryChromatograms;
-                menuStrip.Items.Insert(iInsert++, showLibraryChromatogramsSpectrumContextMenuItem);
-            }
-            /*
-            if(ListMzScaleCopyables().Count() >=2)
-            {
-                menuStrip.Items.Insert(iInsert++, synchMzScaleToolStripMenuItem);
-                synchMzScaleToolStripMenuItem.Checked = Settings.Default.SyncMZScale;
-            }
-            */
-            //menuStrip.Items.Insert(iInsert, toolStripSeparator15);
-
-            // Remove some ZedGraph menu items not of interest
-            foreach (var item in items)
-            {
-                string tag = (string)item.Tag;
-                if (tag == @"set_default" || tag == @"show_val")
-                    menuStrip.Items.Remove(item);
-            }
-
-            ZedGraphClipboard.AddToContextMenu(zedGraphControl, menuStrip);
-            UpdateIonTypeMenu();
-            UpdateChargesMenu();
+            PrepareZedGraphContextMenu(zedGraphControl, menuStrip);
+            using var spectrumContextMenu = new SpectrumContextMenu(this);
+            spectrumContextMenu.BuildSpectrumMenu(isProteomic, zedGraphControl, menuStrip);
         }
 
-        private void duplicatesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowDuplicateIons = duplicatesContextMenuItem.Checked;
-            UpdateSpectrumGraph(false);
-        }
-
-        private void lockYaxisContextMenuItem_Click(object sender, EventArgs e)
-        {
-            // Avoid updating the rest of the graph just to change the y-axis lock state
-            Settings.Default.LockYAxis = lockYaxisContextMenuItem.Checked;
-            _graphSpectrum?.LockYAxis(lockYaxisContextMenuItem.Checked);
-            _graphFullScan?.LockYAxis(lockYaxisContextMenuItem.Checked);
-        }
-
-        private void showChromatogramsSpectrumContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowLibraryChromatograms = !Settings.Default.ShowLibraryChromatograms;
-            UpdateGraphPanes();
-        }
-
-        private void spectrumGraphPropsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowSpectrumProperties();
-        }
 
         public void ShowSpectrumProperties()
         {
@@ -1274,11 +1182,6 @@ namespace pwiz.Skyline
             }
         }
 
-        private void zoomSpectrumContextMenuItem_Click(object sender, EventArgs e)
-        {
-            if (_graphSpectrum != null)
-                _graphSpectrum.ZoomSpectrumToSettings();
-        }
 
         public void ShowGraphSpectrum(bool show)
         {
@@ -1571,12 +1474,9 @@ namespace pwiz.Skyline
 
         void GraphChromatogram.IStateProvider.BuildChromatogramMenu(ZedGraphControl zedGraphControl, PaneKey paneKey, ContextMenuStrip menuStrip, ChromFileInfoId chromFileInfoId)
         {
-            ChromatogramContextMenu.BuildChromatogramMenu(zedGraphControl, paneKey, menuStrip, chromFileInfoId);
-        }
-
-        private void AddTransitionContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            ChromatogramContextMenu.AddTransitionContextMenu(menuStrip, iInsert);
+            PrepareZedGraphContextMenu(zedGraphControl, menuStrip);
+            using var chromatogramContextMenu = new ChromatogramContextMenu(this);
+            chromatogramContextMenu.BuildChromatogramMenu(paneKey, menuStrip, chromFileInfoId);
         }
 
         public void ShowChromatogramLegends(bool show)
@@ -1585,46 +1485,12 @@ namespace pwiz.Skyline
             UpdateChromGraphs();
         }
 
-        public void ShowMassErrors(bool show)
+        public void ShowExemplaryPeak(bool show)
         {
-            Settings.Default.ShowMassError = show;
+            Settings.Default.ShowExemplaryPeakBounds = show;
             UpdateChromGraphs();
         }
 
-        public void ShowPeakBoundaries(bool show)
-        {
-            Settings.Default.ShowPeakBoundaries = show;
-            UpdateChromGraphs();
-        }
-
-        public void ShowOriginalPeak(bool show)
-        {
-            Settings.Default.ShowOriginalPeak = show;
-            UpdateChromGraphs();
-        }
-
-        public void SetShowRetentionTimes(ShowRTChrom showRTChrom)
-        {
-            Settings.Default.ShowRetentionTimesEnum = showRTChrom.ToString();
-            UpdateChromGraphs();
-        }
-
-        public void ShowChromatogramRTThresholdDlg()
-        {
-            using (var dlg = new ChromatogramRTThresholdDlg())
-            {
-                double threshold = Settings.Default.ShowRetentionTimesThreshold;
-                if (threshold > 0)
-                    dlg.Threshold = threshold;
-
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    Settings.Default.ShowRetentionTimesThreshold = dlg.Threshold;
-                    Settings.Default.ShowRetentionTimesEnum = ShowRTChrom.threshold.ToString();
-                    UpdateChromGraphs();
-                }
-            }
-        }
 
         public void ToggleRawTimesMenuItem()
         {
@@ -1632,12 +1498,6 @@ namespace pwiz.Skyline
             UpdateChromGraphs();
         }
 
-        public void SetShowRetentionTimePred(bool showRetentionTimePred)
-        {
-            Settings.Default.ShowRetentionTimePred = showRetentionTimePred;
-            UpdateChromGraphs();
-
-        }
 
         public void ShowPeptideIDTimes(bool show)
         {
@@ -1657,13 +1517,6 @@ namespace pwiz.Skyline
             UpdateChromGraphs();
         }
 
-        public void HideAllIdTimes()
-        {
-            Settings.Default.ShowPeptideIdTimes =
-                Settings.Default.ShowAlignedPeptideIdTimes =
-                Settings.Default.ShowUnalignedPeptideIdTimes = false;
-            UpdateChromGraphs();
-        }
 
         public bool IsMultipleIonSources
         {
@@ -1681,11 +1534,6 @@ namespace pwiz.Skyline
         public void ApplyPeak(bool subsequent, bool group)
         {
             EditMenu.ApplyPeak(subsequent, group);
-        }
-
-        private void removePeakMenuItem_Click(object sender, EventArgs e)
-        {
-            EditMenu.RemovePeak(true);
         }
 
         public void RemovePeak()
@@ -1769,11 +1617,7 @@ namespace pwiz.Skyline
 
             if (zoomAll)
             {
-                var activeForm = dockPanel.ActiveContent;
-                int iActive = _listGraphChrom.IndexOf(chrom => ReferenceEquals(chrom, activeForm));
-                ZoomState zoomState = (iActive != -1 ? _listGraphChrom[iActive].ZoomState : null);
-                if (zoomState != null)
-                    graphChromatogram_ZoomAll(null, new ZoomEventArgs(zoomState));
+                (dockPanel.ActiveContent as GraphChromatogram)?.OnZoom();
             }
         }
 
@@ -1832,6 +1676,23 @@ namespace pwiz.Skyline
             {
                 if (dlg.ShowDialog(this) == DialogResult.OK)
                     UpdateChromGraphs();
+            }
+        }
+
+        public void ShowChromatogramRTThresholdDlg()
+        {
+            using (var dlg = new ChromatogramRTThresholdDlg())
+            {
+                double threshold = Settings.Default.ShowRetentionTimesThreshold;
+                if (threshold > 0)
+                    dlg.Threshold = threshold;
+
+                if (dlg.ShowDialog(this) == DialogResult.OK)
+                {
+                    Settings.Default.ShowRetentionTimesThreshold = dlg.Threshold;
+                    Settings.Default.ShowRetentionTimesEnum = ShowRTChrom.threshold.ToString();
+                    UpdateChromGraphs();
+                }
             }
         }
 
@@ -1921,20 +1782,20 @@ namespace pwiz.Skyline
             graphChrom.ClickedChromatogram += graphChromatogram_ClickedChromatogram;
             graphChrom.ChangedPeakBounds += graphChromatogram_ChangedPeakBounds;
             graphChrom.PickedSpectrum += graphChromatogram_PickedSpectrum;
-            graphChrom.ZoomAll += graphChromatogram_ZoomAll;
             _listGraphChrom.Add(graphChrom);
             return graphChrom;
         }
 
         private void DestroyGraphChrom(GraphChromatogram graphChrom)
         {
+            _listGraphChrom.Remove(graphChrom);
+
             // Detach event handlers and dispose
             graphChrom.FormClosed -= graphChromatogram_FormClosed;
             graphChrom.PickedPeak -= graphChromatogram_PickedPeak;
             graphChrom.ClickedChromatogram -= graphChromatogram_ClickedChromatogram;
             graphChrom.ChangedPeakBounds -= graphChromatogram_ChangedPeakBounds;
             graphChrom.PickedSpectrum -= graphChromatogram_PickedSpectrum;
-            graphChrom.ZoomAll -= graphChromatogram_ZoomAll;
             graphChrom.HideOnClose = false;
             graphChrom.Close();
         }
@@ -2007,12 +1868,14 @@ namespace pwiz.Skyline
 
         private void graphChromatogram_PickedPeak(object sender, PickedPeakEventArgs e)
         {
+            if (!EnsureLibrariesLoadedForPeakIntegration())
+                return;
             var graphChrom = sender as GraphChromatogram;
             if (graphChrom != null)
                 graphChrom.LockZoom();
             try
             {
-                ModifyDocument(string.Format(Resources.SkylineWindow_graphChromatogram_PickedPeak_Pick_peak__0_F01_, e.RetentionTime), 
+                ModifyDocument(string.Format(SkylineResources.SkylineWindow_graphChromatogram_PickedPeak_Pick_peak__0_F01_, e.RetentionTime),
                     doc => PickPeak(doc, e), docPair =>
                     {
                         var name = GetPropertyName(docPair.OldDoc, e.GroupPath, e.TransitionId);
@@ -2046,7 +1909,7 @@ namespace pwiz.Skyline
                 if (e.ScanIndex == -1)
                 {
                     MessageDlg.Show(this, 
-                        string.Format(Resources.SkylineWindow_graphChromatogram_ClickedChromatogram_The_raw_file_must_be_re_imported_in_order_to_show_full_scans___0_, dataFile));
+                        string.Format(SkylineResources.SkylineWindow_graphChromatogram_ClickedChromatogram_The_raw_file_must_be_re_imported_in_order_to_show_full_scans___0_, dataFile));
                     return;
                 }
             }
@@ -2125,6 +1988,9 @@ namespace pwiz.Skyline
 
         private void graphChromatogram_ChangedPeakBounds(object sender, ChangedMultiPeakBoundsEventArgs eMulti)
         {
+            if (!EnsureLibrariesLoadedForPeakIntegration())
+                return;
+
             var graphChrom = sender as GraphChromatogram;
             if (graphChrom != null)
                 graphChrom.LockZoom();
@@ -2136,17 +2002,17 @@ namespace pwiz.Skyline
                 {
                     ChangedPeakBoundsEventArgs e = eMulti.Changes[0];
                     if (Equals(e.StartTime, e.EndTime))
-                        message = Resources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Remove_peak;
+                        message = SkylineResources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Remove_peak;
                     else if (e.ChangeType == PeakBoundsChangeType.both)
-                        message = string.Format(Resources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_to__0_F01___1_F01_, e.StartTime, e.EndTime); 
+                        message = string.Format(SkylineResources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_to__0_F01___1_F01_, e.StartTime, e.EndTime); 
                     else if (e.ChangeType == PeakBoundsChangeType.start)
-                        message = string.Format(Resources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_start_to__0_F01_, e.StartTime); 
+                        message = string.Format(SkylineResources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_start_to__0_F01_, e.StartTime); 
                     else
-                        message = string.Format(Resources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_end_to__0_F01_, e.EndTime); 
+                        message = string.Format(SkylineResources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peak_end_to__0_F01_, e.EndTime); 
                 }
                 else
                 {
-                    message = Resources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peaks;
+                    message = SkylineResources.SkylineWindow_graphChromatogram_ChangedPeakBounds_Change_peaks;
                 }
                 ModifyDocument(message,
                     doc => ChangePeakBounds(doc, eMulti.Changes.SelectMany(change => GetSynchronizedPeakBoundChanges(doc, change, true))),
@@ -2251,6 +2117,22 @@ namespace pwiz.Skyline
         }
 
         /// <summary>
+        /// Checks that document libraries are loaded, which is required for peak integration
+        /// changes that need to look up peptide ID times. Shows a message to the user if not.
+        /// </summary>
+        /// <returns>True if libraries are loaded and peak integration can proceed</returns>
+        public bool EnsureLibrariesLoadedForPeakIntegration()
+        {
+            if (!DocumentUI.Settings.PeptideSettings.Libraries.IsLoaded)
+            {
+                MessageDlg.Show(this,
+                    SkylineResources.SkylineWindow_graphChromatogram_PickedPeak_Libraries_must_be_loaded);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
         /// Modifies a document in response to a user's mouse dragging on a GraphChromatogram.
         /// </summary>
         public SrmDocument ChangePeakBounds(SrmDocument document, IEnumerable<ChangedPeakBoundsEventArgs> changes)
@@ -2346,7 +2228,7 @@ namespace pwiz.Skyline
             var thisEnd = change.EndTime.MeasuredTime;
             if (transformOp != null)
             {
-                transformOp.TryGetRegressionFunction(thisFile, out var regressionThis);
+                transformOp.TryGetRegressionFunction(change.FilePath, out var regressionThis);
                 if (regressionThis != null)
                 {
                     thisStart = regressionThis.GetY(thisStart);
@@ -2377,9 +2259,9 @@ namespace pwiz.Skyline
                     var start = thisStart;
                     var end = thisEnd;
 
-                    if (transformOp != null && !ReferenceEquals(AlignToFile, info.FileId))
+                    if (transformOp != null)
                     {
-                        transformOp.TryGetRegressionFunction(info.FileId, out var regression);
+                        transformOp.TryGetRegressionFunction(info.FilePath, out var regression);
                         if (regression != null)
                         {
                             start = regression.GetX(thisStart);
@@ -2403,19 +2285,7 @@ namespace pwiz.Skyline
                 _graphSpectrum.SelectSpectrum(e.SpectrumId);
         }
 
-        private void graphChromatogram_ZoomAll(object sender, ZoomEventArgs e)
-        {
-            foreach (var graphChrom in _listGraphChrom)
-            {
-                if (!ReferenceEquals(sender, graphChrom))
-                {
-                    graphChrom.ZoomTo(e.ZoomState);
-                    graphChrom.UpdateUI();
-                }
-            }
-        }
-
-        private void UpdateChromGraphs()
+        public void UpdateChromGraphs()
         {
             foreach (var graphChrom in _listGraphChrom)
                 graphChrom.UpdateUI();
@@ -2520,19 +2390,17 @@ namespace pwiz.Skyline
                     graphs.Insert(0, graph);
                     graph.Controller.GraphTypes.Insert(0, type);
 
-                    if (graphs.Count > 1 && !graphs[1].IsHidden)
-                        graph.Show(FindPane(graphs[1]), null);
-                    else
-                        graph.Activate();
+                    graph.Activate();
                 }
                 else
                 {
                     if (graph == null)
                         graph = createGraph(type);
 
-                    if (graphs.Count > 1 && !graphs[1].IsHidden)
+                    var colocateWith = FindColocateGraph(graphs, graph, type);
+                    if (colocateWith != null)
                     {
-                        graph.Show(FindPane(graphs[1]), null);
+                        graph.Show(FindPane(colocateWith), null);
                     }
                     else
                     {
@@ -2545,6 +2413,41 @@ namespace pwiz.Skyline
             else if (graph != null)
             {
                 graph.Hide();
+            }
+        }
+
+        /// <summary>
+        /// Find the best visible graph to co-locate with. For types that have a
+        /// defined sibling (e.g., abundance and abundance_comparison), only co-locate
+        /// with the sibling -- if it's not visible, float independently so the two
+        /// abundance graphs end up in their own shared pane. For types without a
+        /// sibling, fall back to the first visible graph in the list.
+        /// </summary>
+        private static GraphSummary FindColocateGraph(List<GraphSummary> graphs, GraphSummary exclude, GraphTypeSummary type)
+        {
+            var siblingType = GetSiblingGraphType(type);
+            if (siblingType != GraphTypeSummary.invalid)
+            {
+                // Only co-locate with the sibling, not with unrelated graphs
+                return graphs.FirstOrDefault(g => g != exclude && g.Type == siblingType && !g.IsHidden);
+            }
+            return graphs.FirstOrDefault(g => g != exclude && !g.IsHidden);
+        }
+
+        private static GraphTypeSummary GetSiblingGraphType(GraphTypeSummary type)
+        {
+            switch (type)
+            {
+                case GraphTypeSummary.abundance:
+                    return GraphTypeSummary.abundance_comparison;
+                case GraphTypeSummary.abundance_comparison:
+                    return GraphTypeSummary.abundance;
+                case GraphTypeSummary.histogram:
+                    return GraphTypeSummary.histogram2d;
+                case GraphTypeSummary.histogram2d:
+                    return GraphTypeSummary.histogram;
+                default:
+                    return GraphTypeSummary.invalid;
             }
         }
 
@@ -2656,17 +2559,51 @@ namespace pwiz.Skyline
         void GraphSummary.IStateProvider.BuildGraphMenu(ZedGraphControl zedGraphControl, ContextMenuStrip menuStrip, Point mousePt,
             GraphSummary.IController controller)
         {
-            ContextMenuGraphSummary = controller.GraphSummary;
+            PrepareZedGraphContextMenu(zedGraphControl, menuStrip);
             var graphController = controller as RTGraphController;
             if (graphController != null)
-                BuildRTGraphMenu(controller.GraphSummary, menuStrip, mousePt, graphController);
+            {
+                using var retentionTimesContextMenu = new RetentionTimesContextMenu(this);
+                retentionTimesContextMenu.BuildRTGraphMenu(controller.GraphSummary, menuStrip, mousePt, graphController);
+            }
             else if (controller is AreaGraphController)
-                BuildAreaGraphMenu(controller.GraphSummary, menuStrip, mousePt);
+            {
+                using var peakAreasContextMenu = new PeakAreasContextMenu(this, controller.GraphSummary);
+                peakAreasContextMenu.BuildAreaGraphMenu(menuStrip, mousePt);
+            }
             else if (controller is MassErrorGraphController)
-                BuildMassErrorGraphMenu(controller.GraphSummary, menuStrip);
+            {
+                using var massErrorsContextMenu = new MassErrorsContextMenu(this);
+                massErrorsContextMenu.BuildMassErrorGraphMenu(controller.GraphSummary, menuStrip);
+            }
             else if (controller is DetectionsGraphController)
-                BuildDetectionsGraphMenu(controller.GraphSummary, menuStrip);
+            {
+                using var detectionsContextMenu = new DetectionsContextMenu(this);
+                detectionsContextMenu.BuildDetectionsGraphMenu(controller.GraphSummary, menuStrip);
+            }
 
+            // Translate "Peptide" to "Molecule" etc. based on UI mode (recurses into submenus)
+            Helpers.PeptideToMoleculeTextMapper.TranslateMenuItems(menuStrip.Items, Program.ModeUI, null, recurse: true);
+        }
+
+        /// <summary>
+        /// Removes "Set Scale to Default" and "Show Point Values" from ZedGraph context menu.
+        /// Adds separator before "Unzoom".
+        /// Adds "Copy Metafile" and "Copy Data" menu items. 
+        /// </summary>
+        private void PrepareZedGraphContextMenu(ZedGraphControl zedGraphControl, ContextMenuStrip menuStrip)
+        {
+            for (int i = menuStrip.Items.Count - 1; i >= 0; i--)
+            {
+                string tag = (string)menuStrip.Items[i].Tag;
+                if (tag == @"set_default" || tag == @"show_val")
+                    menuStrip.Items.RemoveAt(i);
+            }
+            int iUnzoom = menuStrip.Items.Cast<ToolStripItem>().ToList().FindIndex(item => (string)item.Tag == @"unzoom");
+            if (iUnzoom >= 0)
+            {
+                menuStrip.Items.Insert(iUnzoom, new ToolStripSeparator());
+            }
             ZedGraphClipboard.AddToContextMenu(zedGraphControl, menuStrip);
         }
 
@@ -2762,297 +2699,12 @@ namespace pwiz.Skyline
             ShowGraphSpectrum(true);
         }
 
-        private void BuildRTGraphMenu(GraphSummary graph, ToolStrip menuStrip, Point mousePt, RTGraphController controller)
-        {
-            // Store original menuitems in an array, and insert a separator
-            ToolStripItem[] items = new ToolStripItem[menuStrip.Items.Count];
-            int iUnzoom = -1;
-            for (int i = 0; i < items.Length; i++)
-            {
-                items[i] = menuStrip.Items[i];
-                string tag = (string)items[i].Tag;
-                if (tag == @"unzoom")
-                    iUnzoom = i;
-            }
+        // BuildRTGraphMenu has been moved to RetentionTimesContextMenu
 
-            if (iUnzoom != -1)
-                menuStrip.Items.Insert(iUnzoom, toolStripSeparator25);
+        // AddScopeContextMenu, AddReplicatesContextMenu, AddPeptideOrderContextMenu moved to ContextMenuControl
 
-            // Insert skyline specific menus
-            var set = Settings.Default;
-            int iInsert = 0;
-            menuStrip.Items.Insert(iInsert++, timeGraphContextMenuItem);
-            if (timeGraphContextMenuItem.DropDownItems.Count == 0)
-            {
-                timeGraphContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                {
-                    replicateComparisonContextMenuItem,
-                    timePeptideComparisonContextMenuItem,
-                    regressionContextMenuItem,
-                    schedulingContextMenuItem
-                });
-            }
-            if (regressionContextMenuItem.DropDownItems.Count == 0)
-            {
-                regressionContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                {
-                    scoreToRunToolStripMenuItem,
-                    runToRunToolStripMenuItem
-                });
-            }
-
-            GraphTypeSummary graphType = graph.Type;
-            if (graphType == GraphTypeSummary.score_to_run_regression || graphType == GraphTypeSummary.run_to_run_regression)
-            {
-                var runToRun = graphType == GraphTypeSummary.run_to_run_regression;
-                menuStrip.Items.Insert(iInsert++, timePlotContextMenuItem);
-                if (timePlotContextMenuItem.DropDownItems.Count == 0)
-                {
-                    timePlotContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        timeCorrelationContextMenuItem,
-                        timeResidualsContextMenuItem
-                    });
-                }
-                timeCorrelationContextMenuItem.Checked = RTGraphController.PlotType == PlotTypeRT.correlation;
-                timeResidualsContextMenuItem.Checked = RTGraphController.PlotType == PlotTypeRT.residuals;
-
-                menuStrip.Items.Insert(iInsert++,setRegressionMethodContextMenuItem);
-                if (setRegressionMethodContextMenuItem.DropDownItems.Count == 0)
-                {
-                    setRegressionMethodContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        linearRegressionContextMenuItem,
-                        kernelDensityEstimationContextMenuItem,
-                        loessContextMenuItem
-                    });
-                }
-                linearRegressionContextMenuItem.Checked = RTGraphController.RegressionMethod == RegressionMethodRT.linear;
-                kernelDensityEstimationContextMenuItem.Checked = RTGraphController.RegressionMethod == RegressionMethodRT.kde;
-                logRegressionContextMenuItem.Checked = RTGraphController.RegressionMethod == RegressionMethodRT.log;
-                loessContextMenuItem.Checked = RTGraphController.RegressionMethod == RegressionMethodRT.loess;
-
-                var showPointsTypeStandards = Document.GetRetentionTimeStandards().Any();
-                var showPointsTypeDecoys = Document.PeptideGroups.Any(nodePepGroup => nodePepGroup.Children.Cast<PeptideDocNode>().Any(nodePep => nodePep.IsDecoy));
-                var qvalues = Document.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained;
-                if (showPointsTypeStandards || showPointsTypeDecoys || qvalues)
-                {
-                    menuStrip.Items.Insert(iInsert++, timePointsContextMenuItem);
-                    if (timePointsContextMenuItem.DropDownItems.Count == 0)
-                    {
-                        timePointsContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                        {
-                            timeTargetsContextMenuItem,
-                            timeStandardsContextMenuItem,
-                            timeDecoysContextMenuItem
-                        });
-
-                        if (Document.Settings.HasResults &&
-                            Document.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained)
-                        {
-                            timePointsContextMenuItem.DropDownItems.Insert(1, targetsAt1FDRToolStripMenuItem);
-                        }
-                    }
-                    timeStandardsContextMenuItem.Visible = showPointsTypeStandards;
-                    timeDecoysContextMenuItem.Visible = showPointsTypeDecoys;
-                    timeTargetsContextMenuItem.Checked = RTGraphController.PointsType == PointsTypeRT.targets;
-                    targetsAt1FDRToolStripMenuItem.Checked = RTGraphController.PointsType == PointsTypeRT.targets_fdr;
-                    timeStandardsContextMenuItem.Checked = RTGraphController.PointsType == PointsTypeRT.standards;
-                    timeDecoysContextMenuItem.Checked = RTGraphController.PointsType == PointsTypeRT.decoys;
-                }
-
-                refineRTContextMenuItem.Checked = set.RTRefinePeptides;
-                //Grey out so user knows we cannot refine with current regression method
-                refineRTContextMenuItem.Enabled = RTGraphController.CanDoRefinementForRegressionMethod;
-                menuStrip.Items.Insert(iInsert++, refineRTContextMenuItem);
-                if (!runToRun)
-                {
-                    predictionRTContextMenuItem.Checked = set.RTPredictorVisible;
-                    menuStrip.Items.Insert(iInsert++, predictionRTContextMenuItem);
-                    iInsert = AddReplicatesContextMenu(menuStrip, iInsert);
-                }
-
-                menuStrip.Items.Insert(iInsert++, setRTThresholdContextMenuItem);
-                if (!runToRun)
-                {
-                    menuStrip.Items.Insert(iInsert++, toolStripSeparator22);
-                    menuStrip.Items.Insert(iInsert++, createRTRegressionContextMenuItem);
-                    menuStrip.Items.Insert(iInsert++, chooseCalculatorContextMenuItem);
-
-                    if (chooseCalculatorContextMenuItem.DropDownItems.Count == 0)
-                    {
-                        chooseCalculatorContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                        {
-                            placeholderToolStripMenuItem1,
-                            toolStripSeparatorCalculators,
-                            addCalculatorContextMenuItem,
-                            updateCalculatorContextMenuItem
-                        });
-                    }
-                }
-                var regressionRT = controller.RegressionRefined;
-                createRTRegressionContextMenuItem.Enabled = (regressionRT != null) && !runToRun;
-                updateCalculatorContextMenuItem.Visible = (regressionRT != null &&
-                    Settings.Default.RTScoreCalculatorList.CanEditItem(regressionRT.Calculator) && !runToRun);
-                bool showDelete = controller.ShowDelete(mousePt);
-                bool showDeleteOutliers = controller.ShowDeleteOutliers;
-                if (showDelete || showDeleteOutliers)
-                {
-                    menuStrip.Items.Insert(iInsert++, toolStripSeparator23);
-                    if (showDelete)
-                        menuStrip.Items.Insert(iInsert++, removeRTContextMenuItem);
-                    if (showDeleteOutliers)
-                        menuStrip.Items.Insert(iInsert++, removeRTOutliersContextMenuItem);
-                }
-            }
-            else if (graphType == GraphTypeSummary.schedule)
-            {
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator38);
-                menuStrip.Items.Insert(iInsert++, timePropsContextMenuItem);                
-            }
-            else
-            {
-                menuStrip.Items.Insert(iInsert++, new ToolStripSeparator());
-                menuStrip.Items.Insert(iInsert++, rtValueMenuItem);
-                if (rtValueMenuItem.DropDownItems.Count == 0)
-                {
-                    rtValueMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        allRTValueContextMenuItem,
-                        timeRTValueContextMenuItem,
-                        fwhmRTValueContextMenuItem,
-                        fwbRTValueContextMenuItem
-                    });
-                }
-                AddTransitionContextMenu(menuStrip, iInsert++);
-                if (graphType == GraphTypeSummary.replicate)
-                {
-                    iInsert = AddReplicateOrderAndGroupByMenuItems(menuStrip, iInsert);
-                    var rtReplicateGraphPane = graph.GraphPanes.FirstOrDefault() as RTReplicateGraphPane;
-                    if (rtReplicateGraphPane != null && rtReplicateGraphPane.CanShowRTLegend)
-                    {
-                        showRTLegendContextMenuItem.Checked = set.ShowRetentionTimesLegend;
-                        menuStrip.Items.Insert(iInsert++, showRTLegendContextMenuItem);
-                    }
-                    if (rtReplicateGraphPane != null)
-                    {
-                        ChromFileInfoId chromFileInfoId = null;
-                        if (DocumentUI.Settings.HasResults)
-                        {
-                            var chromatogramSet = DocumentUI.Settings.MeasuredResults.Chromatograms[SelectedResultsIndex];
-                            if (chromatogramSet.MSDataFileInfos.Count == 1)
-                            {
-                                chromFileInfoId = chromatogramSet.MSDataFileInfos[0].FileId;
-                            }
-                        }
-                        iInsert = InsertAlignmentMenuItems(menuStrip.Items, chromFileInfoId, iInsert);
-                    }
-                }
-                else if (graphType == GraphTypeSummary.peptide)
-                {
-                    AddPeptideOrderContextMenu(menuStrip, iInsert++);
-                    iInsert = AddReplicatesContextMenu(menuStrip, iInsert);
-                    AddScopeContextMenu(menuStrip, iInsert++);
-                    InsertAlignmentMenuItems(menuStrip.Items, null, iInsert);
-                }
-                if (graphType == GraphTypeSummary.peptide || null != SummaryReplicateGraphPane.GroupByReplicateAnnotation)
-                {
-                    menuStrip.Items.Insert(iInsert++, peptideCvsContextMenuItem);
-                    peptideCvsContextMenuItem.Checked = set.ShowPeptideCV;
-                }
-                selectionContextMenuItem.Checked = set.ShowReplicateSelection;
-                menuStrip.Items.Insert(iInsert++, selectionContextMenuItem);
-                synchronizeSummaryZoomingContextMenuItem.Checked = set.SynchronizeSummaryZooming;
-                menuStrip.Items.Insert(iInsert++, synchronizeSummaryZoomingContextMenuItem);
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator38);
-                menuStrip.Items.Insert(iInsert++, timePropsContextMenuItem);
-
-                var isotopeLabelType = graph.GraphPaneFromPoint(mousePt) != null
-                    ? graph.GraphPaneFromPoint(mousePt).PaneKey.IsotopeLabelType
-                    : null;
-                ChromatogramContextMenu.AddApplyRemovePeak(menuStrip, isotopeLabelType, -1, ref iInsert);
-            }
-
-            menuStrip.Items.Insert(iInsert, toolStripSeparator24);
-
-            // Remove some ZedGraph menu items not of interest
-            foreach (var item in items)
-            {
-                string tag = (string)item.Tag;
-                if (tag == @"set_default" || tag == @"show_val")
-                    menuStrip.Items.Remove(item);
-            }
-        }
-
-        private void AddScopeContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            menuStrip.Items.Insert(iInsert, scopeContextMenuItem);
-            if (scopeContextMenuItem.DropDownItems.Count == 0)
-            {
-                scopeContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                {
-                    documentScopeContextMenuItem,
-                    proteinScopeContextMenuItem
-                });
-            }
-        }
-
-        private int AddReplicatesContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            if (DocumentUI.Settings.HasResults &&
-                DocumentUI.Settings.MeasuredResults.Chromatograms.Count > 1)
-            {
-                menuStrip.Items.Insert(iInsert++, replicatesRTContextMenuItem);
-                if (replicatesRTContextMenuItem.DropDownItems.Count == 0)
-                {
-                    replicatesRTContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        averageReplicatesContextMenuItem,
-                        singleReplicateRTContextMenuItem,
-                        bestReplicateRTContextMenuItem
-                    });
-                }
-            }
-            return iInsert;
-        }
-
-        private void AddPeptideOrderContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            menuStrip.Items.Insert(iInsert, peptideOrderContextMenuItem);
-            if (peptideOrderContextMenuItem.DropDownItems.Count == 0)
-            {
-                peptideOrderContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                {
-                    peptideOrderDocumentContextMenuItem,
-                    peptideOrderRTContextMenuItem,
-                    peptideOrderAreaContextMenuItem
-                });
-            }
-        }
-        private void timeGraphMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            var types = Settings.Default.RTGraphTypes;
-            bool runToRunRegression = GraphChecked(_listGraphRetentionTime, types, GraphTypeSummary.run_to_run_regression);
-            bool scoreToRunRegression = GraphChecked(_listGraphRetentionTime, types, GraphTypeSummary.score_to_run_regression);
-
-            runToRunToolStripMenuItem.Checked = runToRunRegression;
-            scoreToRunToolStripMenuItem.Checked = scoreToRunRegression;
-            regressionContextMenuItem.Checked = runToRunRegression || scoreToRunRegression;
-
-            replicateComparisonContextMenuItem.Checked = GraphChecked(_listGraphRetentionTime, types, GraphTypeSummary.replicate);
-            timePeptideComparisonContextMenuItem.Checked = GraphChecked(_listGraphRetentionTime, types, GraphTypeSummary.peptide);
-            schedulingContextMenuItem.Checked = GraphChecked(_listGraphRetentionTime, types, GraphTypeSummary.schedule);
-        }
-
-        private void regressionMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTRegressionGraphScoreToRun();
-        }
-
-        private void fullReplicateComparisonToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTRegressionGraphRunToRun();
-        }
+        // timeGraphMenuItem_DropDownOpening, regressionMenuItem_Click, fullReplicateComparisonToolStripMenuItem_Click
+        // moved to RetentionTimesContextMenu
 
         public void ShowRTRegressionGraphScoreToRun()
         {
@@ -3068,68 +2720,7 @@ namespace pwiz.Skyline
             UpdateRetentionTimeGraph();
         }
 
-        private void linearRegressionContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRegressionMethod(RegressionMethodRT.linear);
-        }
-
-        private void kernelDensityEstimationContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRegressionMethod(RegressionMethodRT.kde);
-        }
-
-        private void logRegressionContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRegressionMethod(RegressionMethodRT.log);
-        }
-
-        private void loessContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRegressionMethod(RegressionMethodRT.loess);
-        }
-
-        private void timeCorrelationContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPlotType(PlotTypeRT.correlation);
-        }
-
-        private void timeResidualsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPlotType(PlotTypeRT.residuals);
-        }
-
-        private void timeTargetsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsType(PointsTypeRT.targets);
-        }
-
-        private void targetsAt1FDRToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            if (RTLinearRegressionGraphPane.ShowReplicate != ReplicateDisplay.single &&
-                RTGraphController.GraphType == GraphTypeSummary.score_to_run_regression)
-            {
-                using (var dlg = new MultiButtonMsgDlg(
-                    Resources.SkylineWindow_targetsAt1FDRToolStripMenuItem_Click_Showing_targets_at_1__FDR_will_set_the_replicate_display_type_to_single__Do_you_want_to_continue_,
-                    MultiButtonMsgDlg.BUTTON_YES, MultiButtonMsgDlg.BUTTON_NO, false))
-                {
-                    if (dlg.ShowDialog(this) != DialogResult.Yes)
-                        return;
-                }
-            }
-
-            ShowSingleReplicate();
-            ShowPointsType(PointsTypeRT.targets_fdr);
-        }
-
-        private void timeStandardsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsType(PointsTypeRT.standards);
-        }
-
-        private void timeDecoysContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsType(PointsTypeRT.decoys);
-        }
+        // RT regression/plot/points event handlers moved to RetentionTimesContextMenu
 
         public void ShowPlotType(PlotTypeRT plotTypeRT)
         {
@@ -3149,10 +2740,7 @@ namespace pwiz.Skyline
             UpdateRetentionTimeGraph();
         }
 
-        private void timePeptideComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTPeptideGraph();
-        }
+        // timePeptideComparisonMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTPeptideGraph()
         {
@@ -3162,10 +2750,7 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void showRTLegendContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTLegend(!Settings.Default.ShowRetentionTimesLegend);
-        }
+        // showRTLegendContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTLegend(bool show)
         {
@@ -3173,10 +2758,7 @@ namespace pwiz.Skyline
             UpdateRetentionTimeGraph();
         }
 
-        private void replicateComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTReplicateGraph();
-        }
+        // replicateComparisonMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTReplicateGraph()
         {
@@ -3186,10 +2768,7 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void schedulingMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTSchedulingGraph();
-        }
+        // schedulingMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTSchedulingGraph()
         {
@@ -3198,28 +2777,9 @@ namespace pwiz.Skyline
             UpdateRetentionTimeGraph();
         }
 
-        private void selectionContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowReplicateSelection = selectionContextMenuItem.Checked;
-            UpdateSummaryGraphs();
-        }
+        // refineRTContextMenuItem_Click, predictionRTContextMenuItem_Click moved to RetentionTimesContextMenu
 
-        private void refineRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.RTRefinePeptides = refineRTContextMenuItem.Checked;
-            UpdateRetentionTimeGraph();
-        }
-
-        private void predictionRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.RTPredictorVisible = predictionRTContextMenuItem.Checked;
-            UpdateRetentionTimeGraph();
-        }
-
-        private void averageReplicatesContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowAverageReplicates();
-        }
+        // averageReplicatesContextMenuItem_Click moved to ContextMenuControl
 
         public void ShowAverageReplicates()
         {
@@ -3227,10 +2787,7 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void singleReplicateRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowSingleReplicate();
-        }
+        // singleReplicateRTContextMenuItem_Click moved to ContextMenuControl
 
         public void ShowSingleReplicate()
         {
@@ -3240,26 +2797,9 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void bestReplicateRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.ShowRegressionReplicateEnum = ReplicateDisplay.best.ToString();
-            // No CVs with single replicate data views
-            Settings.Default.ShowPeptideCV = false;
-            UpdateSummaryGraphs();
-        }
+        // bestReplicateRTContextMenuItem_Click, replicatesRTContextMenuItem_DropDownOpening moved to ContextMenuControl
 
-        private void replicatesRTContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            ReplicateDisplay replicate = RTLinearRegressionGraphPane.ShowReplicate;
-            averageReplicatesContextMenuItem.Checked = (replicate == ReplicateDisplay.all);
-            singleReplicateRTContextMenuItem.Checked = (replicate == ReplicateDisplay.single);
-            bestReplicateRTContextMenuItem.Checked = (replicate == ReplicateDisplay.best);
-        }
-
-        private void setRTThresholdContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRegressionRTThresholdDlg();
-        }
+        // setRTThresholdContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRegressionRTThresholdDlg()
         {
@@ -3274,10 +2814,7 @@ namespace pwiz.Skyline
             }
         }
 
-        private void createRTRegressionContextMenuItem_Click(object sender, EventArgs e)
-        {
-            CreateRegression();               
-        }
+        // createRTRegressionContextMenuItem_Click moved to RetentionTimesContextMenu
         public void CreateRegression()
         {
             var listRegression = Settings.Default.RetentionTimeList;
@@ -3302,7 +2839,7 @@ namespace pwiz.Skyline
                     regression = dlg.Regression;
                     listRegression.Add(regression);
 
-                    ModifyDocument(string.Format(Resources.SkylineWindow_CreateRegression_Set_regression__0__, regression!.Name),
+                    ModifyDocument(string.Format(SkylineResources.SkylineWindow_CreateRegression_Set_regression__0__, regression!.Name),
                                    doc =>
                                    doc.ChangeSettings(
                                        doc.Settings.ChangePeptidePrediction(p => p.ChangeRetentionTime(regression))), AuditLogEntry.SettingsLogFunction);
@@ -3310,53 +2847,20 @@ namespace pwiz.Skyline
             }
         }
 
-        private void chooseCalculatorContextMenuItem_DropDownOpening(object sender, EventArgs e)
+        // chooseCalculatorContextMenuItem_DropDownOpening, SetupCalculatorChooser moved to RetentionTimesContextMenu
+
+        public void ChooseCalculator(RtCalculatorOption option)
         {
-            SetupCalculatorChooser();
-        }
-
-        public void SetupCalculatorChooser()
-        {
-            while (!ReferenceEquals(chooseCalculatorContextMenuItem.DropDownItems[0], toolStripSeparatorCalculators))
-                chooseCalculatorContextMenuItem.DropDownItems.RemoveAt(0);
-
-            //If no calculator has been picked for use in the graph, get the best one.
-            var autoItem = new ToolStripMenuItem(Resources.SkylineWindow_SetupCalculatorChooser_Auto, null, delegate { ChooseCalculator(string.Empty); })
-                               {
-                                   Checked = string.IsNullOrEmpty(Settings.Default.RTCalculatorName)
-                               };
-            chooseCalculatorContextMenuItem.DropDownItems.Insert(0, autoItem);
-
-            int i = 0;
-            foreach (var calculator in Settings.Default.RTScoreCalculatorList)
-            {
-                string calculatorName = calculator.Name;
-                var menuItem = new ToolStripMenuItem(calculatorName, null, delegate { ChooseCalculator(calculatorName);})
-                {
-                    Checked = Equals(calculatorName, Settings.Default.RTCalculatorName)
-                };
-                chooseCalculatorContextMenuItem.DropDownItems.Insert(i++, menuItem);
-            }
-        }
-
-        public void ChooseCalculator(string calculatorName)
-        {
-            Settings.Default.RTCalculatorName = calculatorName;
+            Settings.Default.RtCalculatorOption = option;
             UpdateRetentionTimeGraph();
         }
 
-        private void addCalculatorContextMenuItem_Click(object sender, EventArgs e)
+        public void ChooseCalculator(string irtCalc)
         {
-            var list = Settings.Default.RTScoreCalculatorList;
-            var calcNew = list.EditItem(this, null, list, null);
-            if (calcNew != null)
-                list.SetValue(calcNew);
+            ChooseCalculator(new RtCalculatorOption.Irt(irtCalc));
         }
 
-        private void updateCalculatorContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowEditCalculatorDlg();
-        }
+        // addCalculatorContextMenuItem_Click, updateCalculatorContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowEditCalculatorDlg()
         {
@@ -3374,7 +2878,7 @@ namespace pwiz.Skyline
                     if (regressionRTDoc != null && Equals(calcOld.Name, regressionRTDoc.Calculator.Name) &&
                         !Equals(calcNew, regressionRTDoc.Calculator))
                     {
-                        ModifyDocument(string.Format(Resources.SkylineWindow_ShowEditCalculatorDlg_Update__0__calculator, calcNew.Name), doc =>
+                        ModifyDocument(string.Format(SkylineResources.SkylineWindow_ShowEditCalculatorDlg_Update__0__calculator, calcNew.Name), doc =>
                             doc.ChangeSettings(doc.Settings.ChangePeptidePrediction(predict =>
                                 predict.ChangeRetentionTime(predict.RetentionTime.ChangeCalculator(calcNew)))), AuditLogEntry.SettingsLogFunction);
                     }
@@ -3382,10 +2886,7 @@ namespace pwiz.Skyline
             }
         }
 
-        private void removeRTOutliersContextMenuItem_Click(object sender, EventArgs e)
-        {
-            RemoveRTOutliers();
-        }
+        // removeRTOutliersContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void RemoveRTOutliers()
         {
@@ -3394,96 +2895,15 @@ namespace pwiz.Skyline
             foreach (var outlier in outliers)
                 outlierIds.Add(outlier.Id.GlobalIndex);
 
-            ModifyDocument(Resources.SkylineWindow_RemoveRTOutliers_Remove_retention_time_outliers,
+            ModifyDocument(SkylineResources.SkylineWindow_RemoveRTOutliers_Remove_retention_time_outliers,
                 doc => (SrmDocument) doc.RemoveAll(outlierIds),
                 docPair => AuditLogEntry.CreateCountChangeEntry(MessageType.removed_rt_outlier,
                     MessageType.removed_rt_outliers, docPair.OldDocumentType, RTGraphController.Outliers, outlier =>  MessageArgs.Create(AuditLogEntry.GetNodeName(docPair.OldDoc, outlier)), null));
         }
 
-        private void removeRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            deleteMenuItem_Click(sender, e);
-        }
-
-        private void peptideRTValueMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            RTPeptideValue rtValue = RTPeptideGraphPane.RTValue;
-            allRTValueContextMenuItem.Checked = (rtValue == RTPeptideValue.All);
-            timeRTValueContextMenuItem.Checked = (rtValue == RTPeptideValue.Retention);
-            fwhmRTValueContextMenuItem.Checked = (rtValue == RTPeptideValue.FWHM);
-            fwbRTValueContextMenuItem.Checked = (rtValue == RTPeptideValue.FWB);
-        }
-
-        /// <summary>
-        /// If the predicted retention time is auto calculated, add a "Show {Prediction} score" menu item.
-        /// If there are retention time alignments available for the specified chromFileInfoId, then adds 
-        /// a "Align Times To {Specified File}" menu item to a context menu.
-        /// </summary>
-        private int InsertAlignmentMenuItems(ToolStripItemCollection items, ChromFileInfoId chromFileInfoId, int iInsert)
-        {
-            var predictRT = Document.Settings.PeptideSettings.Prediction.RetentionTime;
-            if (predictRT != null && predictRT.IsAutoCalculated)
-            {
-                var menuItem = new ToolStripMenuItem(string.Format(Resources.SkylineWindow_ShowCalculatorScoreFormat, predictRT.Calculator.Name), null, 
-                    (sender, eventArgs)=>AlignToRtPrediction=!AlignToRtPrediction)
-                    {
-                        Checked = AlignToRtPrediction,
-                    };
-                items.Insert(iInsert++, menuItem);
-            }
-            if (null != chromFileInfoId && DocumentUI.Settings.HasResults &&
-                !DocumentUI.Settings.DocumentRetentionTimes.FileAlignments.IsEmpty)
-            {
-                foreach (var chromatogramSet in DocumentUI.Settings.MeasuredResults.Chromatograms)
-                {
-                    var chromFileInfo = chromatogramSet.MSDataFileInfos
-                                                       .FirstOrDefault(
-                                                           chromFileInfoMatch =>
-                                                           ReferenceEquals(chromFileInfoMatch.FileId, chromFileInfoId));
-                    if (null == chromFileInfo)
-                    {
-                        continue;
-                    }
-                    string fileItemName = Path.GetFileNameWithoutExtension(SampleHelp.GetFileName(chromFileInfo.FilePath));
-                    var menuItemText = string.Format(Resources.SkylineWindow_AlignTimesToFileFormat, fileItemName);
-                    var alignToFileItem = new ToolStripMenuItem(menuItemText);
-                    if (ReferenceEquals(chromFileInfoId, AlignToFile))
-                    {
-                        alignToFileItem.Click += (sender, eventArgs) => AlignToFile = null;
-                        alignToFileItem.Checked = true;
-                    }
-                    else
-                    {
-                        alignToFileItem.Click += (sender, eventArgs) => AlignToFile = chromFileInfoId;
-                        alignToFileItem.Checked = false;
-                    }
-                    items.Insert(iInsert++, alignToFileItem);
-                }
-            }
-            return iInsert;
-        }
-
-        private void allRTValueContextMenuItem_Click(object sender, EventArgs e)
-        {
-            // No CVs with all retention time values showing
-            Settings.Default.ShowPeptideCV = false;
-            ShowRTPeptideValue(RTPeptideValue.All);
-        }
-
-        private void timeRTValueContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTPeptideValue(RTPeptideValue.Retention);
-        }
-
-        private void fwhmRTValueContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTPeptideValue(RTPeptideValue.FWHM);
-        }
-
-        private void fwbRTValueContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTPeptideValue(RTPeptideValue.FWB);
-        }
+        // removeRTContextMenuItem_Click, peptideRTValueMenuItem_DropDownOpening, InsertAlignmentMenuItems,
+        // allRTValueContextMenuItem_Click, timeRTValueContextMenuItem_Click, fwhmRTValueContextMenuItem_Click,
+        // fwbRTValueContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTPeptideValue(RTPeptideValue value)
         {
@@ -3491,10 +2911,7 @@ namespace pwiz.Skyline
             UpdateRetentionTimeGraph();
         }
 
-        private void timePropsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowRTPropertyDlg(ContextMenuGraphSummary);
-        }
+        // timePropsContextMenuItem_Click moved to RetentionTimesContextMenu
 
         public void ShowRTPropertyDlg(GraphSummary graph)
         {
@@ -3650,328 +3067,7 @@ namespace pwiz.Skyline
             Settings.Default.AreaGraphTypes.Remove(graph.Type);
         }
 
-        private void BuildAreaGraphMenu(GraphSummary graphSummary, ToolStrip menuStrip, Point mousePt)
-        {
-            // Store original menuitems in an array, and insert a separator
-            ToolStripItem[] items = new ToolStripItem[menuStrip.Items.Count];
-            int iUnzoom = -1;
-            for (int i = 0; i < items.Length; i++)
-            {
-                items[i] = menuStrip.Items[i];
-                string tag = (string)items[i].Tag;
-                if (tag == @"unzoom")
-                    iUnzoom = i;
-            }
-
-            if (iUnzoom != -1)
-                menuStrip.Items.Insert(iUnzoom, toolStripSeparator25);
-
-            // Insert skyline specific menus
-            var set = Settings.Default;
-            int iInsert = 0;
-            menuStrip.Items.Insert(iInsert++, areaGraphContextMenuItem);
-            if (areaGraphContextMenuItem.DropDownItems.Count == 0)
-            {
-                areaGraphContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                {
-                    areaReplicateComparisonContextMenuItem,
-                    areaPeptideComparisonContextMenuItem,
-                    areaCVHistogramContextMenuItem,
-                    areaCVHistogram2DContextMenuItem
-                });
-            }
-            var graphType = graphSummary.Type;
-            if (graphType == GraphTypeSummary.replicate)
-            {
-                menuStrip.Items.Insert(iInsert++, graphTypeToolStripMenuItem);
-                if (graphTypeToolStripMenuItem.DropDownItems.Count == 0)
-                {
-                    graphTypeToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        barAreaGraphDisplayTypeMenuItem,
-                        lineAreaGraphDisplayTypeMenuItem
-                    });
-                }
- 
-            }
-
-            menuStrip.Items.Insert(iInsert++, new ToolStripSeparator());
-
-            var isHistogram = graphType == GraphTypeSummary.histogram || graphType == GraphTypeSummary.histogram2d;
-
-            if (isHistogram)
-                EditMenu.AddGroupByMenuItems(menuStrip, groupReplicatesByContextMenuItem, SetAreaCVGroup, true, AreaGraphController.GroupByGroup, ref iInsert);
-            else
-                AddTransitionContextMenu(menuStrip, iInsert++);
-
-            if (graphType == GraphTypeSummary.replicate)
-            {
-                iInsert = AddReplicateOrderAndGroupByMenuItems(menuStrip, iInsert);
-                var normalizeOptions = new List<NormalizeOption>();
-                normalizeOptions.Add(NormalizeOption.DEFAULT);
-                normalizeOptions.AddRange(NormalizeOption.AvailableNormalizeOptions(DocumentUI));
-                normalizeOptions.Add(NormalizeOption.MAXIMUM);
-                normalizeOptions.Add(NormalizeOption.TOTAL);
-                normalizeOptions.Add(null); // separator
-                normalizeOptions.Add(NormalizeOption.NONE);
-                areaNormalizeContextMenuItem.DropDownItems.Clear();
-                areaNormalizeContextMenuItem.DropDownItems.AddRange(MakeNormalizeToMenuItems(normalizeOptions, AreaGraphController.AreaNormalizeOption.Constrain(DocumentUI.Settings)).ToArray());
-                menuStrip.Items.Insert(iInsert++, areaNormalizeContextMenuItem);
-                AreaReplicateGraphPane areaReplicateGraphPane;
-                if (graphSummary.GraphControl.MasterPane.PaneList.Count == 1)
-                    areaReplicateGraphPane = (AreaReplicateGraphPane)graphSummary.GraphControl.MasterPane.PaneList[0];
-                else
-                    areaReplicateGraphPane = (AreaReplicateGraphPane)graphSummary.GraphControl.MasterPane.FindPane(mousePt);
-
-                if (areaReplicateGraphPane != null)
-                {
-                    // If the area replicate graph is being displayed and it shows a legend, 
-                    // display the "Legend" option
-                    if (areaReplicateGraphPane.CanShowPeakAreaLegend)
-                    {
-                        showPeakAreaLegendContextMenuItem.Checked = set.ShowPeakAreaLegend;
-                        menuStrip.Items.Insert(iInsert++, showPeakAreaLegendContextMenuItem);
-                    }
-
-                    // If the area replicate graph is being displayed and it can show a library,
-                    // display the "Show Library" option
-                    var expectedVisible = areaReplicateGraphPane.ExpectedVisible;
-                    if (expectedVisible.CanShowExpected())
-                    {
-                        showLibraryPeakAreaContextMenuItem.Checked = set.ShowLibraryPeakArea;
-                        showLibraryPeakAreaContextMenuItem.Text = expectedVisible == AreaExpectedValue.library
-                                                                      ? Resources.SkylineWindow_BuildAreaGraphMenu_Show_Library
-                                                                      : Resources.SkylineWindow_BuildAreaGraphMenu_Show_Expected;
-                        menuStrip.Items.Insert(iInsert++, showLibraryPeakAreaContextMenuItem);
-                    }
-
-                    // If the area replicate graph is being displayed and it can show dot products,
-                    // display the "Show Dot Product" option
-                    if (areaReplicateGraphPane.CanShowDotProduct)
-                    {
-                        showDotProductToolStripMenuItem.DropDownItems.Clear();
-                        var optionsList = DotProductDisplayOptionExtension.ListAll();
-                        if(areaReplicateGraphPane.IsLineGraph)
-                            optionsList = new[]{ DotProductDisplayOption.none, DotProductDisplayOption.line};
-                        showDotProductToolStripMenuItem.DropDownItems.AddRange(optionsList.Select(MakeShowDotpMenuItem).ToArray());
-                        menuStrip.Items.Insert(iInsert++, showDotProductToolStripMenuItem);
-                    }
-                } 
-            }
-            else if (graphType == GraphTypeSummary.peptide)
-            {
-                AddPeptideOrderContextMenu(menuStrip, iInsert++);
-                iInsert = AddReplicatesContextMenu(menuStrip, iInsert);
-                AddScopeContextMenu(menuStrip, iInsert++);
-            }
-
-            if (isHistogram)
-            {
-                bool trained = Document.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained;
-                bool decoys = Document.Settings.PeptideSettings.Integration.PeakScoringModel.UsesDecoys;
- 
-                if (trained || decoys)
-                {
-                    UpdateAreaPointsTypeMenuItems();
-
-                    if (pointsToolStripMenuItem.DropDownItems.Count == 0)
-                    {
-                        pointsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                        {
-                            areaCVtargetsToolStripMenuItem,
-                            areaCVdecoysToolStripMenuItem
-                        });
-                    }
-
-                    menuStrip.Items.Insert(iInsert++, pointsToolStripMenuItem);
-                }
-
-                UpdateAreaCVTransitionsMenuItems();
-
-                if (areaCVTransitionsToolStripMenuItem.DropDownItems.Count == 0)
-                {
-                    areaCVTransitionsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        areaCVAllTransitionsToolStripMenuItem,
-                        areaCVCountTransitionsToolStripMenuItem,
-                        areaCVBestTransitionsToolStripMenuItem,
-                        toolStripSeparator58,
-                        areaCVPrecursorsToolStripMenuItem,
-                        areaCVProductsToolStripMenuItem
-                    });
-                }
-
-                if (areaCVCountTransitionsToolStripMenuItem.DropDownItems.Count == 0)
-                {
-                    var maxTransCount = Document.MoleculeTransitionGroups
-                        .Select(g => g.TransitionCount).Append(0).Max();
-                    for (int i = 1; i <= maxTransCount; i++)
-                    {
-                        var tmp = new ToolStripMenuItem(i.ToString(), null,
-                            areaCVCountTransitionsToolStripMenuItem_Click)
-                        {
-                            Checked = AreaGraphController.AreaCVTransitionsCount == i
-                        };
-                        areaCVCountTransitionsToolStripMenuItem.DropDownItems.Add(tmp);
-                    }
-                }
-
-                menuStrip.Items.Insert(iInsert++, areaCVTransitionsToolStripMenuItem);
-
-
-                UpdateAreaBinWidthMenuItems();
-                if (areaCVbinWidthToolStripMenuItem.DropDownItems.Count == 0)
-                {
-                    areaCVbinWidthToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        areaCV05binWidthToolStripMenuItem,
-                        areaCV10binWidthToolStripMenuItem,
-                        areaCV15binWidthToolStripMenuItem,
-                        areaCV20binWidthToolStripMenuItem
-                    });
-                }
-                menuStrip.Items.Insert(iInsert++, areaCVbinWidthToolStripMenuItem);
-                var normalizeOptions = new List<NormalizeOption>();
-                normalizeOptions.Add(NormalizeOption.DEFAULT);
-                normalizeOptions.AddRange(NormalizeOption.AvailableNormalizeOptions(DocumentUI));
-                normalizeOptions.Add(null); // separator
-                normalizeOptions.Add(NormalizeOption.NONE);
-
-                areaCVNormalizedToToolStripMenuItem.DropDownItems.Clear();
-                areaCVNormalizedToToolStripMenuItem.DropDownItems.AddRange(MakeNormalizeToMenuItems(normalizeOptions, AreaGraphController.AreaCVNormalizeOption.Constrain(DocumentUI.Settings)).ToArray());
-                menuStrip.Items.Insert(iInsert++, areaCVNormalizedToToolStripMenuItem);
-
-                if (graphType == GraphTypeSummary.histogram2d)
-                {
-                    areaCVLogScaleToolStripMenuItem.Checked = Settings.Default.AreaCVLogScale;
-                    menuStrip.Items.Insert(iInsert++, areaCVLogScaleToolStripMenuItem);
-                }
-
-                selectionContextMenuItem.Checked = set.ShowReplicateSelection;
-                menuStrip.Items.Insert(iInsert++, selectionContextMenuItem);
-
-                menuStrip.Items.Insert(iInsert++, toolStripSeparator57);
-                menuStrip.Items.Insert(iInsert++, removeAboveCVCutoffToolStripMenuItem);
-            }
-            else
-            {
-                if (graphType == GraphTypeSummary.peptide || !string.IsNullOrEmpty(Settings.Default.GroupByReplicateAnnotation))
-                {
-                    menuStrip.Items.Insert(iInsert++, peptideCvsContextMenuItem);
-                    peptideCvsContextMenuItem.Checked = set.ShowPeptideCV;
-                }
-
-                menuStrip.Items.Insert(iInsert++, peptideLogScaleContextMenuItem);
-                peptideLogScaleContextMenuItem.Checked = set.AreaLogScale;
-                selectionContextMenuItem.Checked = set.ShowReplicateSelection;
-                menuStrip.Items.Insert(iInsert++, selectionContextMenuItem);
-
-                synchronizeSummaryZoomingContextMenuItem.Checked = set.SynchronizeSummaryZooming;
-                menuStrip.Items.Insert(iInsert++, synchronizeSummaryZoomingContextMenuItem);
-            }
-
-            menuStrip.Items.Insert(iInsert++, toolStripSeparator24);
-            menuStrip.Items.Insert(iInsert++, areaPropsContextMenuItem);
-            menuStrip.Items.Insert(iInsert, toolStripSeparator28);
-
-            if (!isHistogram)
-            {
-                var isotopeLabelType = graphSummary.GraphPaneFromPoint(mousePt) != null
-                    ? graphSummary.GraphPaneFromPoint(mousePt).PaneKey.IsotopeLabelType
-                    : null;
-                ChromatogramContextMenu.AddApplyRemovePeak(menuStrip, isotopeLabelType, -1, ref iInsert);
-            }
-
-            // Remove some ZedGraph menu items not of interest
-            foreach (var item in items)
-            {
-                string tag = (string)item.Tag;
-                if (tag == @"set_default" || tag == @"show_val")
-                    menuStrip.Items.Remove(item);
-            }
-        }
-
-        private ToolStripItem MakeNormalizeToMenuItem(NormalizeOption normalizeOption, bool isChecked)
-        {
-            if (normalizeOption == null)
-            {
-                return new ToolStripSeparator();
-            }
-
-            string caption = normalizeOption.Caption;
-            if (normalizeOption == NormalizeOption.DEFAULT)
-            {
-                var selectedNormalizationMethods =
-                    NormalizationMethod.GetMoleculeNormalizationMethods(DocumentUI, SequenceTree.SelectedPaths);
-                if (selectedNormalizationMethods.Count == 1)
-                {
-                    caption = string.Format(QuantificationStrings.SkylineWindow_MakeNormalizeToMenuItem_Default___0__, selectedNormalizationMethods.First().NormalizeToCaption);
-                }
-            }
-
-            return new ToolStripMenuItem(caption, null, NormalizeMenuItemOnClick)
-            {
-                Tag = normalizeOption,
-                Checked = isChecked,
-            };
-        }
-
-        private ToolStripItem MakeShowDotpMenuItem(DotProductDisplayOption displayOption)
-        {
-            return new ToolStripMenuItem(displayOption.GetLocalizedString(), null, DotpDisplayOptionMenuItemOnClick)
-            {
-                Checked = displayOption.IsSet(Settings.Default), Tag = displayOption
-            };
-        }
-        public void DotpDisplayOptionMenuItemOnClick(object sender, EventArgs eventArgs)
-        {
-            var displayOption = (DotProductDisplayOption)((ToolStripMenuItem)sender).Tag;
-            Settings.Default.PeakAreaDotpDisplay = displayOption.ToString();
-            UpdateSummaryGraphs();
-        }
-
-        private IEnumerable<ToolStripItem> MakeNormalizeToMenuItems(IEnumerable<NormalizeOption> normalizeOptions,
-            NormalizeOption selectedOption)
-        {
-            return normalizeOptions.Select(option=>MakeNormalizeToMenuItem(option, option == selectedOption));
-        }
-
-        public void NormalizeMenuItemOnClick(object sender, EventArgs eventArgs)
-        {
-            var normalizeOption = (NormalizeOption) ((ToolStripMenuItem) sender).Tag;
-            NormalizeAreaGraphTo(normalizeOption);
-        }
-
-        private void UpdateAreaCVTransitionsMenuItems()
-        {
-            areaCVAllTransitionsToolStripMenuItem.Checked = AreaGraphController.AreaCVTransitions == AreaCVTransitions.all;
-            areaCVBestTransitionsToolStripMenuItem.Checked = AreaGraphController.AreaCVTransitions == AreaCVTransitions.best;
-            var selectedCount = AreaGraphController.AreaCVTransitionsCount;
-            for (int i = 0; i < areaCVCountTransitionsToolStripMenuItem.DropDownItems.Count; i++)
-            {
-                ((ToolStripMenuItem)areaCVCountTransitionsToolStripMenuItem.DropDownItems[i]).Checked =
-                    selectedCount - 1 == i;
-            }
-            areaCVPrecursorsToolStripMenuItem.Checked = AreaGraphController.AreaCVMsLevel == AreaCVMsLevel.precursors;
-            areaCVProductsToolStripMenuItem.Checked = AreaGraphController.AreaCVMsLevel == AreaCVMsLevel.products;
-        }
-
-        private void areaCVAllTransitionsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVTransitions(AreaCVTransitions.all, -1);
-        }
-
-        private void areaCVCountTransitionsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var item = (ToolStripMenuItem)sender;
-            int selectedIdx = ((ToolStripMenuItem)item.OwnerItem).DropDownItems.IndexOf(item) + 1;
-            SetAreaCVTransitions(AreaCVTransitions.count, selectedIdx);
-        }
-
-        private void areaCVBestTransitionsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVTransitions(AreaCVTransitions.best, -1);
-        }
+        // BuildAreaGraphMenu and peak area event handlers moved to PeakAreasContextMenu
 
         public void SetAreaCVTransitions(AreaCVTransitions transitions, int count)
         {
@@ -3980,55 +3076,9 @@ namespace pwiz.Skyline
             UpdatePeakAreaGraph();
         }
 
-        private void areaCVPrecursorsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVMsLevel(AreaCVMsLevel.precursors);
-        }
-
-        private void areaCVProductsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVMsLevel(AreaCVMsLevel.products);
-        }
-
-        public void SetAreaCVMsLevel(AreaCVMsLevel msLevel)
-        {
-            AreaGraphController.AreaCVMsLevel = msLevel;
-            UpdatePeakAreaGraph();
-        }
-
-
-        private void UpdateAreaBinWidthMenuItems()
-        {
-            var factor = AreaGraphController.GetAreaCVFactorToPercentage();
-            var unit = Settings.Default.AreaCVShowDecimals ? string.Empty : @"%";
-
-            areaCV05binWidthToolStripMenuItem.Text = 0.5 / factor + unit;
-            areaCV10binWidthToolStripMenuItem.Text = 1.0 / factor + unit;
-            areaCV15binWidthToolStripMenuItem.Text = 1.5 / factor + unit;
-            areaCV20binWidthToolStripMenuItem.Text = 2.0 / factor + unit;
-
-            var binwidth = Settings.Default.AreaCVHistogramBinWidth;
-            areaCV05binWidthToolStripMenuItem.Checked = binwidth == 0.5 / factor;
-            areaCV10binWidthToolStripMenuItem.Checked = binwidth == 1.0 / factor;
-            areaCV15binWidthToolStripMenuItem.Checked = binwidth == 1.5 / factor;
-            areaCV20binWidthToolStripMenuItem.Checked = binwidth == 2.0 / factor;
-        }
-
-        private void barAreaGraphTypeMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaGraphDisplayType(AreaGraphDisplayType.bars);
-        }
-
-        private void lineAreaGraphTypeMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaGraphDisplayType(AreaGraphDisplayType.lines);
-        }
-
         public void SetAreaGraphDisplayType(AreaGraphDisplayType displayType)
         {
             AreaGraphController.GraphDisplayType = displayType;
-            barAreaGraphDisplayTypeMenuItem.Checked = (displayType == AreaGraphDisplayType.bars);
-            lineAreaGraphDisplayTypeMenuItem.Checked = (displayType == AreaGraphDisplayType.lines);
             UpdatePeakAreaGraph();
         }
 
@@ -4109,12 +3159,6 @@ namespace pwiz.Skyline
             }
         }
 
-        void synchronizeSummaryZoomingContextMenuItem_Click(object sender, EventArgs e)
-        {
-            Settings.Default.SynchronizeSummaryZooming = synchronizeSummaryZoomingContextMenuItem.Checked;
-            SynchronizeSummaryZooming();
-        }
-
         void GraphControl_ZoomEvent(ZedGraphControl sender, ZoomState oldState, ZoomState newState, PointF mousePosition)
         {
             // We pass in a GraphSummary here because sometimes dockPanel.ActiveContent is not the graph the user is zooming in on
@@ -4127,93 +3171,14 @@ namespace pwiz.Skyline
             Settings.Default.GroupApplyToBy = replicateValue?.ToPersistedString();
         }
 
-        private int AddReplicateOrderAndGroupByMenuItems(ToolStrip menuStrip, int iInsert)
-        {
-            ReplicateValue currentGroupBy = ReplicateValue.FromPersistedString(DocumentUI.Settings, SummaryReplicateGraphPane.GroupByReplicateAnnotation);
-            var groupByValues = ReplicateValue.GetGroupableReplicateValues(DocumentUI).ToArray();
-            if (groupByValues.Length == 0)
-                currentGroupBy = null;
-
-            // If not grouped by an annotation, show the order-by menuitem
-            if (currentGroupBy == null)
-            {
-                var orderByReplicateAnnotationDef = groupByValues.FirstOrDefault(
-                    value => SummaryReplicateGraphPane.OrderByReplicateAnnotation == value.ToPersistedString());
-                menuStrip.Items.Insert(iInsert++, replicateOrderContextMenuItem);
-                replicateOrderContextMenuItem.DropDownItems.Clear();
-                replicateOrderContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        replicateOrderDocumentContextMenuItem,
-                        replicateOrderAcqTimeContextMenuItem
-                    });
-                replicateOrderDocumentContextMenuItem.Checked
-                    = null == orderByReplicateAnnotationDef &&
-                      SummaryReplicateOrder.document == SummaryReplicateGraphPane.ReplicateOrder;
-                replicateOrderAcqTimeContextMenuItem.Checked
-                    = null == orderByReplicateAnnotationDef &&
-                      SummaryReplicateOrder.time == SummaryReplicateGraphPane.ReplicateOrder;
-                foreach (var replicateValue in groupByValues)
-                {
-                    replicateOrderContextMenuItem.DropDownItems.Add(OrderByReplicateAnnotationMenuItem(
-                        replicateValue, SummaryReplicateGraphPane.OrderByReplicateAnnotation));
-                }
-            }
-            
-            if (groupByValues.Length > 0)
-            {
-                menuStrip.Items.Insert(iInsert++, groupReplicatesByContextMenuItem);
-                groupReplicatesByContextMenuItem.DropDownItems.Clear();
-                groupReplicatesByContextMenuItem.DropDownItems.Add(groupByReplicateContextMenuItem);
-                groupByReplicateContextMenuItem.Checked = currentGroupBy == null;
-                foreach (var replicateValue in groupByValues)
-                {
-                    groupReplicatesByContextMenuItem.DropDownItems
-                        .Add(GroupByReplicateAnnotationMenuItem(replicateValue, Equals(replicateValue, currentGroupBy)));
-                }
-            }
-            return iInsert;
-        }
-
-        public ToolStripMenuItem ReplicateOrderContextMenuItem
-        {
-            get
-            {
-                return replicateOrderContextMenuItem;
-            }
-        }
-
-        public ToolStripMenuItem ReplicateGroupByContextMenuItem
-        {
-            get { return groupReplicatesByContextMenuItem; }
-        }
-
-        private ToolStripMenuItem GroupByReplicateAnnotationMenuItem(ReplicateValue replicateValue, bool isChecked)
-        {
-            return new ToolStripMenuItem(replicateValue.Title, null,
-                (sender, eventArgs) => GroupByReplicateValue(replicateValue))
-            {
-                Checked = isChecked
-            };
-        }
-
-        private ToolStripMenuItem OrderByReplicateAnnotationMenuItem(ReplicateValue replicateValue, string currentOrderBy)
-        {
-            return new ToolStripMenuItem(replicateValue.Title, null,
-                                         (sender, eventArgs) => OrderByReplicateAnnotation(replicateValue))
-                {
-                    Checked = replicateValue.ToPersistedString() == currentOrderBy
-                };
-        }
-
-        private void removeAboveCVCutoffToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            RemoveAboveCVCutoff(ContextMenuGraphSummary);
-        }
+        // AddReplicateOrderAndGroupByMenuItems, ReplicateOrderContextMenuItem, ReplicateGroupByContextMenuItem,
+        // GroupByReplicateAnnotationMenuItem, OrderByReplicateAnnotationMenuItem moved to ContextMenuControl
+        // GroupByAbundanceComparisonMenuItem moved to PeakAreasContextMenu
 
         public void RemoveAboveCVCutoff(GraphSummary graphSummary)
         {
-            var pane = graphSummary.GraphPanes.First() as IAreaCVHistogramInfo;
-            if (pane == null ||
+            var pane = graphSummary.GraphPanes.FirstOrDefault() as IAreaCVHistogramInfo;
+            if (pane?.CurrentData?.IsValid != true ||
                 (graphSummary.Type != GraphTypeSummary.histogram && graphSummary.Type != GraphTypeSummary.histogram2d))
                 return;
 
@@ -4226,7 +3191,7 @@ namespace pwiz.Skyline
 
             var nodeCount = 0;
             // Remove everything not in the set
-            ModifyDocument(Resources.SkylineWindow_RemoveAboveCVCutoff_Remove_peptides_above_CV_cutoff, doc =>
+            ModifyDocument(SkylineResources.SkylineWindow_RemoveAboveCVCutoff_Remove_peptides_above_CV_cutoff, doc =>
             {
                 var setRemove = AreaCVRefinementData.IndicesToRemove(doc, ids);
                 nodeCount = setRemove.Count;
@@ -4251,46 +3216,10 @@ namespace pwiz.Skyline
                 UpdatePeakAreaGraph();
         }
 
-        private void areaCVtargetsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVPointsType(PointsTypePeakArea.targets);
-        }
-
-        private void areaCVdecoysToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SetAreaCVPointsType(PointsTypePeakArea.decoys);
-        }
-
         public void SetAreaCVPointsType(PointsTypePeakArea pointsType)
         {
             AreaGraphController.PointsType = pointsType;
             UpdatePeakAreaGraph();
-        }
-
-        private void UpdateAreaPointsTypeMenuItems()
-        {
-            var pointsType = AreaGraphController.PointsType;
-            var shouldUseQValues = AreaGraphController.ShouldUseQValues(Document);
-            var decoys = Document.Settings.PeptideSettings.Integration.PeakScoringModel.UsesDecoys;
-
-            if (!decoys && pointsType == PointsTypePeakArea.decoys)
-            {
-                pointsType = AreaGraphController.PointsType = PointsTypePeakArea.targets;
-            }
-
-            areaCVtargetsToolStripMenuItem.Checked = pointsType == PointsTypePeakArea.targets;
-            areaCVtargetsToolStripMenuItem.Text = shouldUseQValues ? string.Format(Resources.SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets_at__0___FDR, Settings.Default.AreaCVQValueCutoff * 100.0) : Resources.SkylineWindow_UpdateAreaPointsTypeMenuItems_Targets;
-            areaCVdecoysToolStripMenuItem.Visible = decoys;
-            areaCVdecoysToolStripMenuItem.Checked = pointsType == PointsTypePeakArea.decoys;
-        }
-        private void areaGraphMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            var types = Settings.Default.AreaGraphTypes;
-            var list = _listGraphPeakArea;
-            areaReplicateComparisonContextMenuItem.Checked = GraphChecked(list, types, GraphTypeSummary.replicate);
-            areaPeptideComparisonContextMenuItem.Checked = GraphChecked(list, types, GraphTypeSummary.peptide);
-            areaCVHistogramContextMenuItem.Checked = GraphChecked(list, types, GraphTypeSummary.histogram);
-            areaCVHistogram2DContextMenuItem.Checked = GraphChecked(list, types, GraphTypeSummary.histogram2d);
         }
 
         public bool GraphChecked(GraphTypeSummary type)
@@ -4317,39 +3246,10 @@ namespace pwiz.Skyline
             return GraphChecked(list, types, type);
         }
 
-        private void areaCV05binWidthToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var factor = AreaGraphController.GetAreaCVFactorToPercentage();
-            SetAreaCVBinWidth(0.5 / factor);
-        }
-
-        private void areaCV10binWidthToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var factor = AreaGraphController.GetAreaCVFactorToPercentage();
-            SetAreaCVBinWidth(1.0 / factor);
-        }
-
-        private void areaCV15binWidthToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var factor = AreaGraphController.GetAreaCVFactorToPercentage();
-            SetAreaCVBinWidth(1.5 / factor);
-        }
-
-        private void areaCV20binWidthToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var factor = AreaGraphController.GetAreaCVFactorToPercentage();
-            SetAreaCVBinWidth(2.0 / factor);
-        }
-
         public void SetAreaCVBinWidth(double binWidth)
         {
             Settings.Default.AreaCVHistogramBinWidth = binWidth;
             UpdatePeakAreaGraph();
-        }
-
-        private void areaReplicateComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeakAreaReplicateComparison();
         }
 
         public void ShowPeakAreaReplicateComparison()
@@ -4360,36 +3260,11 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void areaPeptideComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeakAreaPeptideGraph();
-        }
-
-        private void areaCVLogScaleToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            EnableAreaCVLogScale(!Settings.Default.AreaCVLogScale);
-        }
-
-        public void EnableAreaCVLogScale(bool enabled)
-        {
-            Settings.Default.AreaCVLogScale = enabled;
-            UpdatePeakAreaGraph();
-        }
 
         public void SetNormalizationMethod(NormalizeOption normalizeOption)
         {
             Settings.Default.AreaNormalizeOption = normalizeOption;
             SequenceTree.NormalizeOption = normalizeOption;
-            if (AreaNormalizeOption == NormalizeOption.TOTAL ||
-                AreaNormalizeOption == NormalizeOption.MAXIMUM ||
-                AreaNormalizeOption == NormalizeOption.GLOBAL_STANDARDS ||
-                AreaNormalizeOption.IsRatioToLabel)
-            {
-                // Do not let the user combine Log with Ratios because
-                // the log scale does not work well with numbers that are less than 1.
-                // (this should be fixed)
-                Settings.Default.AreaLogScale = false;
-            }
             UpdatePeakAreaGraph();
         }
 
@@ -4425,9 +3300,18 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void areaCVHistogramToolStripMenuItem1_Click(object sender, EventArgs e)
+        public void ShowPeakAreaRelativeAbundanceGraph()
         {
-            ShowPeakAreaCVHistogram();
+            Settings.Default.AreaGraphTypes.Insert(0, GraphTypeSummary.abundance);
+            ShowGraphPeakArea(true, GraphTypeSummary.abundance);
+            UpdatePeakAreaGraph();
+        }
+
+        public void ShowPeakAreaAbundanceComparisonGraph()
+        {
+            Settings.Default.AreaGraphTypes.Insert(0, GraphTypeSummary.abundance_comparison);
+            ShowGraphPeakArea(true, GraphTypeSummary.abundance_comparison);
+            UpdatePeakAreaGraph();
         }
 
         public void ShowPeakAreaCVHistogram()
@@ -4437,11 +3321,6 @@ namespace pwiz.Skyline
             UpdatePeakAreaGraph();
         }
 
-        private void areaCVHistogram2DToolStripMenuItem1_Click(object sender, EventArgs e)
-        {
-            ShowPeakAreaCVHistogram2D();
-        }
-
         public void ShowPeakAreaCVHistogram2D()
         {
             Settings.Default.AreaGraphTypes.Insert(0, GraphTypeSummary.histogram2d);
@@ -4449,15 +3328,7 @@ namespace pwiz.Skyline
             UpdatePeakAreaGraph();
         }
 
-        private void replicateOrderDocumentContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowReplicateOrder(SummaryReplicateOrder.document);
-        }
-
-        private void replicateOrderAcqTimeContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowReplicateOrder(SummaryReplicateOrder.time);
-        }
+        // replicateOrderDocumentContextMenuItem_Click, replicateOrderAcqTimeContextMenuItem_Click moved to ContextMenuControl
 
         public void ShowReplicateOrder(SummaryReplicateOrder order)
         {
@@ -4466,9 +3337,14 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void groupByReplicateContextMenuItem_Click(object sender, EventArgs e)
+        // groupByReplicateContextMenuItem_Click moved to ContextMenuControl
+
+        public void GroupByAbundanceComparisonAnnotation(string annotationName)
         {
-            GroupByReplicateValue(null);
+            Settings.Default.AbundanceComparisonGroupByAnnotation = annotationName != null
+                ? DocumentAnnotations.ANNOTATION_PREFIX + annotationName
+                : null;
+            UpdateSummaryGraphs();
         }
 
         public void GroupByReplicateValue(ReplicateValue replicateValue)
@@ -4490,22 +3366,8 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void scopeContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            var areaScope = AreaGraphController.AreaScope;
-            documentScopeContextMenuItem.Checked = (areaScope == AreaScope.document);
-            proteinScopeContextMenuItem.Checked = (areaScope == AreaScope.protein);
-        }
-
-        private void documentScopeContextMenuItem_Click(object sender, EventArgs e)
-        {
-            AreaScopeTo(AreaScope.document);
-        }
-
-        private void proteinScopeContextMenuItem_Click(object sender, EventArgs e)
-        {
-            AreaScopeTo(AreaScope.protein);
-        }
+        // scopeContextMenuItem_DropDownOpening, documentScopeContextMenuItem_Click,
+        // proteinScopeContextMenuItem_Click moved to ContextMenuControl
 
         public void AreaScopeTo(AreaScope areaScope)
         {
@@ -4513,34 +3375,9 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void peptideOrderContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            SummaryPeptideOrder peptideOrder = SummaryPeptideGraphPane.PeptideOrder;
-            peptideOrderDocumentContextMenuItem.Checked = (peptideOrder == SummaryPeptideOrder.document);
-            peptideOrderRTContextMenuItem.Checked = (peptideOrder == SummaryPeptideOrder.time);
-            peptideOrderAreaContextMenuItem.Checked = (peptideOrder == SummaryPeptideOrder.area);
-            peptideOrderMassErrorContextMenuItem.Checked = (peptideOrder == SummaryPeptideOrder.mass_error);
-        }
-
-        private void peptideOrderDocumentContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeptideOrder(SummaryPeptideOrder.document);
-        }
-
-        private void peptideOrderRTContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeptideOrder(SummaryPeptideOrder.time);
-        }
-
-        private void peptideOrderAreaContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeptideOrder(SummaryPeptideOrder.area);
-        }
-
-        private void peptideOrderMassErrorContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeptideOrder(SummaryPeptideOrder.mass_error);
-        }
+        // peptideOrderContextMenuItem_DropDownOpening, peptideOrderDocumentContextMenuItem_Click,
+        // peptideOrderRTContextMenuItem_Click, peptideOrderAreaContextMenuItem_Click,
+        // peptideOrderMassErrorContextMenuItem_Click moved to ContextMenuControl
 
         public void ShowPeptideOrder(SummaryPeptideOrder order)
         {
@@ -4555,22 +3392,26 @@ namespace pwiz.Skyline
             UpdatePeakAreaGraph();
         }
 
-        private void peptideLogScaleContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeptideLogScale(peptideLogScaleContextMenuItem.Checked);
-        }
-
         public void ShowPeptideLogScale(bool isChecked)
         {
             Settings.Default.AreaLogScale = isChecked ;
-            if (isChecked)
+            if (isChecked && !AreaNormalizeOption.AllowLogScale)
+            {
                 AreaNormalizeOption = NormalizeOption.NONE;
+            }
             UpdateSummaryGraphs();
         }
 
-        private void peptideCvsContextMenuItem_Click(object sender, EventArgs e)
+
+        public void SetAreaProteinTargets(bool areaProteinTargets)
         {
-            ShowCVValues(peptideCvsContextMenuItem.Checked);
+            Settings.Default.AreaProteinTargets = areaProteinTargets;
+            UpdateSummaryGraphs();
+        }
+        public void SetExcludePeptideListsFromAbundanceGraph(bool excludePeptideLists)
+        {
+            Settings.Default.ExcludePeptideListsFromAbundanceGraph = excludePeptideLists;
+            UpdateSummaryGraphs();
         }
 
         public void ShowCVValues(bool isChecked)
@@ -4583,21 +3424,6 @@ namespace pwiz.Skyline
 //            if (RTPeptideGraphPane.RTValue == RTPeptideValue.All)
 //                Settings.Default.RTPeptideValue = RTPeptideValue.Retention.ToString();
             UpdateSummaryGraphs();
-        }
-
-        private void areaPropsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            switch (ContextMenuGraphSummary.Type)
-            {
-                case GraphTypeSummary.replicate:
-                case GraphTypeSummary.peptide:
-                    ShowAreaPropertyDlg();
-                    break;
-                case GraphTypeSummary.histogram:
-                case GraphTypeSummary.histogram2d:
-                    ShowAreaCVPropertyDlg(ContextMenuGraphSummary);
-                    break;
-            }       
         }
 
         public void ShowAreaCVPropertyDlg(GraphSummary graphSummary)
@@ -4640,18 +3466,6 @@ namespace pwiz.Skyline
             new SelectNormalizeHandler(this, index).Select();
         }
 
-        private void showLibraryPeakAreaContextMenuItem_Click(object sender, EventArgs e)
-        {
-            // Show/hide the library column in the peak area view.
-            Settings.Default.ShowLibraryPeakArea = !Settings.Default.ShowLibraryPeakArea;
-            UpdateSummaryGraphs();
-        }
-
-        private void showPeakAreaLegendContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPeakAreaLegend(!Settings.Default.ShowPeakAreaLegend);
-        }
-
         public void ShowPeakAreaLegend(bool show)
         {
             Settings.Default.ShowPeakAreaLegend = show;
@@ -4663,7 +3477,18 @@ namespace pwiz.Skyline
             _listGraphPeakArea.ForEach(g => g.UpdateUI());
         }
 
-        private void UpdateSummaryGraphs()
+        public void ShowRelativeAbundanceLogScale(bool logScale)
+        {
+            Settings.Default.RelativeAbundanceLogScale = logScale;
+            UpdateRelativeAbundanceGraphs();
+        }
+
+        public void UpdateRelativeAbundanceGraphs()
+        {
+            _listGraphPeakArea.FindAll(g => g.Type == GraphTypeSummary.abundance ||
+                                            g.Type == GraphTypeSummary.abundance_comparison).ForEach(g => g.UpdateUI());
+        }
+        internal void UpdateSummaryGraphs()
         {
             UpdateRetentionTimeGraph();
             UpdatePeakAreaGraph();    
@@ -4743,11 +3568,6 @@ namespace pwiz.Skyline
             Settings.Default.MassErrorGraphTypes.Remove(graph.Type);
         }
 
-        private void massErrorReplicateComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorReplicateComparison();
-        }
-        
         public void ShowMassErrorReplicateComparison()
         {
             Settings.Default.MassErrorGraphTypes.Insert(0, GraphTypeSummary.replicate);
@@ -4756,11 +3576,6 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void massErrorPeptideComparisonMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorPeptideGraph();
-        }
-        
         public void ShowMassErrorPeptideGraph()
         {
             Settings.Default.MassErrorGraphTypes.Insert(0, GraphTypeSummary.peptide);
@@ -4769,21 +3584,11 @@ namespace pwiz.Skyline
             SynchronizeSummaryZooming();
         }
 
-        private void massErrorHistogramMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorHistogramGraph();
-        }
-
         public void ShowMassErrorHistogramGraph()
         {
             Settings.Default.MassErrorGraphTypes.Insert(0, GraphTypeSummary.histogram);
             ShowGraphMassError(true, GraphTypeSummary.histogram);
             UpdateMassErrorGraph();
-        }
-
-        private void massErrorHistogram2DMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorHistogramGraph2D();
         }
 
         public void ShowMassErrorHistogramGraph2D()
@@ -4798,213 +3603,12 @@ namespace pwiz.Skyline
             _listGraphMassError.ForEach(g => g.UpdateUI());
         }
 
-        internal void massErrorMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            var types = Settings.Default.MassErrorGraphTypes;
-            massErrorReplicateComparisonContextMenuItem.Checked = GraphChecked(_listGraphMassError, types, GraphTypeSummary.replicate);
-            massErrorPeptideComparisonContextMenuItem.Checked = GraphChecked(_listGraphMassError, types, GraphTypeSummary.peptide);
-            massErrorHistogramContextMenuItem.Checked = GraphChecked(_listGraphMassError, types, GraphTypeSummary.histogram);
-            massErrorHistogram2DContextMenuItem.Checked = GraphChecked(_listGraphMassError, types, GraphTypeSummary.histogram2d);
-        }
 
-        private void BuildMassErrorGraphMenu(GraphSummary graph, ToolStrip menuStrip)
-        {
-            // Store original menuitems in an array, and insert a separator
-            ToolStripItem[] items = new ToolStripItem[menuStrip.Items.Count];
-            int iUnzoom = -1;
-            for (int i = 0; i < items.Length; i++)
-            {
-                items[i] = menuStrip.Items[i];
-                string tag = (string)items[i].Tag;
-                if (tag == @"unzoom")
-                    iUnzoom = i;
-            }
-
-            if (iUnzoom != -1)
-                menuStrip.Items.Insert(iUnzoom, toolStripSeparator25); // TODO: Use another separator?
-
-            // Insert skyline specific menus
-            var set = Settings.Default;
-            int iInsert = 0;
-            var graphType = graph.Type;
-            menuStrip.Items.Insert(iInsert++, massErrorGraphContextMenuItem);
-            if (massErrorGraphContextMenuItem.DropDownItems.Count == 0) {
-                massErrorGraphContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        massErrorReplicateComparisonContextMenuItem,
-                        massErrorPeptideComparisonContextMenuItem,
-                        massErrorHistogramContextMenuItem,
-                        massErrorHistogram2DContextMenuItem
-                    });
-            }
-
-            menuStrip.Items.Insert(iInsert++, new ToolStripSeparator());
-            if (graphType == GraphTypeSummary.peptide ||
-                graphType == GraphTypeSummary.replicate)
-            {
-                AddTransitionContextMenu(menuStrip, iInsert++);
-            }
-            if (graphType == GraphTypeSummary.replicate)
-            {
-                iInsert = AddReplicateOrderAndGroupByMenuItems(menuStrip, iInsert);
-                var massErrorReplicateGraphPane = graph.GraphPanes.FirstOrDefault() as MassErrorReplicateGraphPane;
-                if (massErrorReplicateGraphPane != null)
-                {
-                    // If the mass error graph is being displayed and it shows a legend, 
-                    // display the "Legend" option
-                    if (massErrorReplicateGraphPane.CanShowMassErrorLegend)
-                    {
-                        showMassErrorLegendContextMenuItem.Checked = set.ShowMassErrorLegend; // TODO: Mass error legend
-                        menuStrip.Items.Insert(iInsert++, showMassErrorLegendContextMenuItem);
-                    }
-                }
-            }
-            else if (graphType == GraphTypeSummary.peptide)
-            {
-                AddPeptideOrderContextMenu(menuStrip, iInsert++);
-                iInsert = AddReplicatesContextMenu(menuStrip, iInsert);
-                AddScopeContextMenu(menuStrip, iInsert++);
-            }
-            else if (graphType == GraphTypeSummary.histogram || graphType == GraphTypeSummary.histogram2d)
-            {
-                iInsert = AddReplicatesContextMenu(menuStrip, iInsert);
-                iInsert = AddPointsContextMenu(menuStrip, iInsert);
-                massErrorTargetsContextMenuItem.Checked = MassErrorGraphController.PointsType == PointsTypeMassError.targets;
-                massErrorDecoysContextMenuItem.Checked = MassErrorGraphController.PointsType == PointsTypeMassError.decoys;
-                bool trained = DocumentUI.Settings.PeptideSettings.Integration.PeakScoringModel.IsTrained;
-                massErrorTargets1FDRContextMenuItem.Visible = trained;
-                massErrorTargets1FDRContextMenuItem.Checked = MassErrorGraphController.PointsType == PointsTypeMassError.targets_1FDR;
-                if (!trained && massErrorTargets1FDRContextMenuItem.Checked)
-                {
-                    massErrorTargetsContextMenuItem.Checked = true;
-                }
-                iInsert = AddBinCountContextMenu(menuStrip, iInsert);
-                iInsert = AddTransitionsMassErrorContextMenu(menuStrip, iInsert);
-            }
-            if (graphType == GraphTypeSummary.histogram2d)
-            {
-                iInsert = AddXAxisContextMenu(menuStrip, iInsert);
-                menuStrip.Items.Insert(iInsert++, massErrorlogScaleContextMenuItem);
-                massErrorlogScaleContextMenuItem.Checked = Settings.Default.MassErrorHistogram2DLogScale;
-            }
-            if (graphType == GraphTypeSummary.peptide || (null != Settings.Default.GroupByReplicateAnnotation && graphType == GraphTypeSummary.replicate))
-            {
-                menuStrip.Items.Insert(iInsert++, peptideCvsContextMenuItem);
-                peptideCvsContextMenuItem.Checked = set.ShowPeptideCV;
-            }
-
-            if (graphType == GraphTypeSummary.peptide ||
-                graphType == GraphTypeSummary.replicate)
-            {
-                selectionContextMenuItem.Checked = set.ShowReplicateSelection;
-                menuStrip.Items.Insert(iInsert++, selectionContextMenuItem);
-                synchronizeSummaryZoomingContextMenuItem.Checked = set.SynchronizeSummaryZooming;
-                menuStrip.Items.Insert(iInsert++, synchronizeSummaryZoomingContextMenuItem);
-            }
-
-            menuStrip.Items.Insert(iInsert++, toolStripSeparator24);
-            menuStrip.Items.Insert(iInsert++, massErrorPropsContextMenuItem);
-            menuStrip.Items.Insert(iInsert, toolStripSeparator28);
-
-            // Remove some ZedGraph menu items not of interest
-            foreach (var item in items)
-            {
-                string tag = (string)item.Tag;
-                if (tag == @"set_default" || tag == @"show_val")
-                    menuStrip.Items.Remove(item);
-            }
-        }
-
-        private int AddPointsContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-                menuStrip.Items.Insert(iInsert++, massErrorPointsContextMenuItem);
-                if (massErrorPointsContextMenuItem.DropDownItems.Count == 0) {
-                    massErrorPointsContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        massErrorTargetsContextMenuItem,
-                        massErrorTargets1FDRContextMenuItem,
-                        massErrorDecoysContextMenuItem
-                    });
-                }
-            return iInsert;
-        }
-
-        private int AddBinCountContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            menuStrip.Items.Insert(iInsert++, binCountContextMenuItem);
-            if (binCountContextMenuItem.DropDownItems.Count == 0) {
-                binCountContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                       ppm05ContextMenuItem,
-                       ppm10ContextMenuItem,
-                       ppm15ContextMenuItem,
-                       ppm20ContextMenuItem
-                    });
-            }
-            return iInsert;
-        }
-
-        private int AddTransitionsMassErrorContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            menuStrip.Items.Insert(iInsert++, massErrorTransitionsContextMenuItem);
-            if (massErrorTransitionsContextMenuItem.DropDownItems.Count == 0) {
-                massErrorTransitionsContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                       massErrorAllTransitionsContextMenuItem,
-                       massErrorBestTransitionsContextMenuItem,
-                       toolStripSeparator55,
-                       MassErrorPrecursorsContextMenuItem,
-                       MassErrorProductsContextMenuItem
-                    });
-            }
-            return iInsert;
-        }
-        private int AddXAxisContextMenu(ToolStrip menuStrip, int iInsert)
-        {
-            menuStrip.Items.Insert(iInsert++, massErrorXAxisContextMenuItem);
-            if (massErrorXAxisContextMenuItem.DropDownItems.Count == 0) {
-                massErrorXAxisContextMenuItem.DropDownItems.AddRange(new ToolStripItem[]
-                    {
-                        massErorrRetentionTimeContextMenuItem,
-                        massErrorMassToChargContextMenuItem
-                    });
-            }
-            return iInsert;
-        }
-
-        private void massErrorTransitionsContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            massErrorAllTransitionsContextMenuItem.Checked = MassErrorGraphController.HistogramTransiton == TransitionMassError.all;
-            massErrorBestTransitionsContextMenuItem.Checked = MassErrorGraphController.HistogramTransiton == TransitionMassError.best;
-
-            MassErrorPrecursorsContextMenuItem.Checked = MassErrorGraphController.HistogramDisplayType == DisplayTypeMassError.precursors;
-            MassErrorProductsContextMenuItem.Checked = MassErrorGraphController.HistogramDisplayType == DisplayTypeMassError.products;
-        }
-
-        private void massErrorAllTransitionsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ChangeMassErrorTransition(TransitionMassError.all);
-        }
-
-        private void massErrorBestTransitionsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ChangeMassErrorTransition(TransitionMassError.best);
-        }
 
         public void ChangeMassErrorTransition(TransitionMassError transitionMassError)
         {
             MassErrorGraphController.HistogramTransiton = transitionMassError;
             UpdateMassErrorGraph();
-        }
-
-        private void MassErrorPrecursorsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ChangeMassErrorDisplayType(DisplayTypeMassError.precursors);
-        }
-
-        private void MassErrorProductsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ChangeMassErrorDisplayType(DisplayTypeMassError.products);
         }
 
         public void ChangeMassErrorDisplayType(DisplayTypeMassError displayType)
@@ -5013,32 +3617,10 @@ namespace pwiz.Skyline
             UpdateMassErrorGraph();
         }
 
-        private void massErrorXAxisContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            massErrorMassToChargContextMenuItem.Checked = MassErrorGraphController.Histogram2DXAxis == Histogram2DXAxis.mass_to_charge;
-            massErorrRetentionTimeContextMenuItem.Checked = MassErrorGraphController.Histogram2DXAxis == Histogram2DXAxis.retention_time;
-        }
-
-
-        private void massErorrRetentionTimeContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateXAxis(Histogram2DXAxis.retention_time);
-        }
-
-        private void massErrorMassToChargContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateXAxis(Histogram2DXAxis.mass_to_charge);
-        }
-
         public void UpdateXAxis(Histogram2DXAxis Xaxis)
         {
             MassErrorGraphController.Histogram2DXAxis = Xaxis;
             UpdateMassErrorGraph();
-        }
-
-        private void showMassErrorLegendContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorLegend(!Settings.Default.ShowMassErrorLegend);
         }
 
         public void ShowMassErrorLegend(bool show)
@@ -5047,49 +3629,10 @@ namespace pwiz.Skyline
             UpdateSummaryGraphs();
         }
 
-        private void massErrorlogScaleContextMenuItem_Click(object sender, EventArgs e)
-        {
-            SwitchLogScale();
-        }
-
         public void SwitchLogScale()
         {
             Settings.Default.MassErrorHistogram2DLogScale = !Settings.Default.MassErrorHistogram2DLogScale;
             UpdateMassErrorGraph();
-        }
-
-        private void binCountContextMenuItem_DropDownOpening(object sender, EventArgs e)
-        {
-            UpdatePpmMenuItem(ppm05ContextMenuItem, 0.5);
-            UpdatePpmMenuItem(ppm10ContextMenuItem, 1.0);
-            UpdatePpmMenuItem(ppm15ContextMenuItem, 1.5);
-            UpdatePpmMenuItem(ppm20ContextMenuItem, 2.0);
-        }
-
-        private void UpdatePpmMenuItem(ToolStripMenuItem toolStripMenuItem, double ppm)
-        {
-            toolStripMenuItem.Checked = Settings.Default.MassErorrHistogramBinSize == ppm;
-            toolStripMenuItem.Text = string.Format(@"{0:F01} ppm", ppm);
-        }
-
-        private void ppm05ContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateBinSize(0.5);
-        }
-
-        private void ppm10ContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateBinSize(1);
-        }
-
-        private void ppm15ContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateBinSize(1.5);
-        }
-
-        private void ppm20ContextMenuItem_Click(object sender, EventArgs e)
-        {
-            UpdateBinSize(2);
         }
 
         public void UpdateBinSize(double bin)
@@ -5098,30 +3641,10 @@ namespace pwiz.Skyline
             UpdateMassErrorGraph();
         }
 
-        private void massErrorTargetsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsTypeMassError(PointsTypeMassError.targets);
-        }
-
-        private void massErrorDecoysContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsTypeMassError(PointsTypeMassError.decoys);
-        }
-
-        private void massErrorTargets1FDRContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowPointsTypeMassError(PointsTypeMassError.targets_1FDR);
-        }
-
         public void ShowPointsTypeMassError(PointsTypeMassError pointsTypeMassError)
         {
             MassErrorGraphController.PointsType = pointsTypeMassError;
             UpdateMassErrorGraph();
-        }
-
-        private void massErrorPropsContextMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowMassErrorPropertyDlg();
         }
 
         public void ShowMassErrorPropertyDlg()
@@ -5227,80 +3750,6 @@ namespace pwiz.Skyline
 
         public GraphSummary DetectionsPlot { get { return _listGraphDetections.FirstOrDefault(); } }
 
-        private void BuildDetectionsGraphMenu(GraphSummary graph, ToolStrip menuStrip)
-        {
-            // Store original menu items in an array, and insert a separator
-            ToolStripItem[] items = new ToolStripItem[menuStrip.Items.Count];
-            int iUnzoom = -1;
-            for (int i = 0; i < items.Length; i++)
-            {
-                items[i] = menuStrip.Items[i];
-                string tag = (string)items[i].Tag;
-                if (tag == @"unzoom")
-                    iUnzoom = i;
-            }
-
-            if (iUnzoom != -1)
-                menuStrip.Items.Insert(iUnzoom, detectionsToolStripSeparator1); 
-
-            // Insert skyline specific menus
-            int iInsert = 0;
-            var graphType = graph.Type;
-
-            menuStrip.Items.Insert(iInsert++, detectionsGraphTypeToolStripMenuItem);
-            menuStrip.Items.Insert(iInsert++, detectionsTargetToolStripMenuItem);
-
-            menuStrip.Items.Insert(iInsert++, detectionsToolStripSeparator2);
-            if(graphType == GraphTypeSummary.detections)
-                menuStrip.Items.Insert(iInsert++, detectionsShowToolStripMenuItem);
-            menuStrip.Items.Insert(iInsert++, detectionsYScaleToolStripMenuItem);
-            menuStrip.Items.Insert(iInsert++, detectionsPropertiesToolStripMenuItem);
-            detectionsPropertiesToolStripMenuItem.Tag = graph;
-            menuStrip.Items.Insert(iInsert++, detectionsToolStripSeparator3);
-
-            // Remove some ZedGraph menu items not of interest
-            foreach (var item in items)
-            {
-                string tag = (string)item.Tag;
-                if (tag == @"set_default" || tag == @"show_val")
-                    menuStrip.Items.Remove(item);
-            }
-
-            //Update menu according to the current settings
-            detectionsShowMeanToolStripMenuItem.Checked = DetectionsGraphController.Settings.ShowMean;
-            detectionsShowSelectionToolStripMenuItem.Checked = DetectionsGraphController.Settings.ShowSelection;
-            detectionsShowLegendToolStripMenuItem.Checked = DetectionsGraphController.Settings.ShowLegend;
-            detectionsShowAtLeastNToolStripMenuItem.Checked = DetectionsGraphController.Settings.ShowAtLeastN;
-
-            foreach (var item in new[]
-            {
-                detectionsYScaleOneToolStripMenuItem,
-                detectionsYScalePercentToolStripMenuItem
-            })
-            {
-                item.Checked = ((int) item.Tag) == DetectionsGraphController.Settings.YScaleFactor.Value;
-                item.Text = DetectionsGraphController.YScaleFactorType.GetValues()
-                    .First((e) => ((int) item.Tag) == e.Value).ToString();
-            }
-
-
-            foreach (var item in new[]
-            {
-                detectionsTargetPrecursorToolStripMenuItem,
-                detectionsTargetPeptideToolStripMenuItem
-            })
-                item.Checked = ((int)item.Tag) == DetectionsGraphController.Settings.TargetType.Value;
-        }
-
-        private void detectionsPropertiesToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            if (sender is ToolStripMenuItem item)
-            {
-                if (item.Tag is GraphSummary graph)
-                    ShowDetectionsPropertyDlg(graph);
-            }
-        }
-
         public void ShowDetectionsPropertyDlg(GraphSummary graph)
         {
             using (var dlg = new DetectionToolbarProperties(graph))
@@ -5312,64 +3761,6 @@ namespace pwiz.Skyline
             }
         }
 
-        private void detectionsYScaleOneToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.YScaleFactor = DetectionsGraphController.YScaleFactorType.ONE;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsYScalePercentToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.YScaleFactor = DetectionsGraphController.YScaleFactorType.PERCENT;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsShowSelectionToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.ShowSelection = !DetectionsGraphController.Settings.ShowSelection;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsShowLegendToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.ShowLegend = !DetectionsGraphController.Settings.ShowLegend;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsShowMeanToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.ShowMean = !DetectionsGraphController.Settings.ShowMean;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsShowAtLeastNToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.ShowAtLeastN = !DetectionsGraphController.Settings.ShowAtLeastN;
-            UpdateDetectionsGraph();
-        }
-        private void detectionsTargetPrecursorToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.TargetType = DetectionsGraphController.TargetType.PRECURSOR;
-            UpdateDetectionsGraph();
-        }
-        private void detectionsTargetPeptideToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DetectionsGraphController.Settings.TargetType = DetectionsGraphController.TargetType.PEPTIDE;
-            detectionsTargetPrecursorToolStripMenuItem.Checked = false;
-            detectionsTargetPeptideToolStripMenuItem.Checked = true;
-            UpdateDetectionsGraph();
-        }
-
-        private void detectionsGraphTypeReplicateToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowDetectionsReplicateComparisonGraph();
-
-        }
-
-        private void detectionsGraphTypeHistogramToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            ShowDetectionsHistogramGraph();
-        }
         #endregion
 
         #region Results Grid
@@ -5553,7 +3944,7 @@ namespace pwiz.Skyline
                 {
                     var rectFloat = GetFloatingRectangleForNewWindow();
                     // Ensure the audit log window is wide enough to show the "Enable audit logging" checkbox
-                    rectFloat.Width = Math.Max(800, rectFloat.Width);
+                    rectFloat.Width = Math.Max(DpiUtil.Scale(this, 800), rectFloat.Width);
 
                     _auditLogForm.Show(dockPanel, rectFloat);
                 }
@@ -5754,9 +4145,16 @@ namespace pwiz.Skyline
         private void PlacePane(int row, int col, int count,
             DockPaneAlignment alignment, IList<List<List<DockableForm>>> listTiles)
         {
+            if (row >= listTiles.Count || col >= listTiles[row].Count)
+                return;
+            int previousIndex = alignment == DockPaneAlignment.Bottom ? row - 1 : col - 1;
+            if (previousIndex < 0)
+                return;
+            if (alignment == DockPaneAlignment.Bottom && col >= listTiles[previousIndex].Count)
+                return;
             DockableForm previousForm = alignment == DockPaneAlignment.Bottom
-                                            ? listTiles[row - 1][col][0]
-                                            : listTiles[row][col - 1][0];
+                                            ? listTiles[previousIndex][col][0]
+                                            : listTiles[row][previousIndex][0];
             DockPane previousPane = FindPane(previousForm);
             var groupForms = listTiles[row][col];
             var dockableForm = groupForms[0];

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -21,7 +21,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Xml.Serialization;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.DataAnalysis;
@@ -52,12 +51,11 @@ namespace pwiz.SkylineTest.MSstats.Normalization
             var view = ReportSharing.DeserializeReportList(OpenTestFile("MSstats_report.skyr")).First().ViewSpecLayout;
             var viewContext = new DocumentGridViewContext(skylineDataSchema);
             StringWriter stringWriter = new StringWriter();
-            IProgressStatus progressStatus = new ProgressStatus();
-            viewContext.Export(CancellationToken.None, new SilentProgressMonitor(), ref progressStatus,
-                viewContext.GetViewInfo(ViewGroup.BUILT_IN, view.ViewSpec), stringWriter,
-                TextUtil.SEPARATOR_CSV);
+            viewContext.ExportToWriter(view.ViewSpec, stringWriter, TextUtil.SEPARATOR_CSV);
             string expectedReport = new StreamReader(OpenTestFile("BrudererSubset_MSstatsInput.csv")).ReadToEnd();
-            AssertEx.NoDiff(expectedReport, stringWriter.ToString());
+            // FieldsEqual with a tolerance (rather than NoDiff) absorbs net8 vs net472
+            // float ToString() digit differences in the numeric report columns.
+            AssertEx.FieldsEqual(expectedReport, stringWriter.ToString(), 1e-4);
         }
 
         [TestMethod]
@@ -322,7 +320,7 @@ namespace pwiz.SkylineTest.MSstats.Normalization
 
         Dictionary<DataProcessedRowKey, double?> ReadDataProcessedRows(TextReader reader)
         {
-            DsvFileReader csvReader = new DsvFileReader(reader, TextUtil.SEPARATOR_CSV);
+            using var csvReader = new DsvFileReader(reader, TextUtil.SEPARATOR_CSV);
             var rows = new Dictionary<DataProcessedRowKey, double?>();
             while (null != csvReader.ReadLine())
             {
@@ -335,7 +333,7 @@ namespace pwiz.SkylineTest.MSstats.Normalization
                     Run = int.Parse(csvReader.GetFieldByName("RUN"), CultureInfo.InvariantCulture),
                 };
 
-                String strAbundance = csvReader.GetFieldByName("ABUNDANCE");
+                string strAbundance = csvReader.GetFieldByName("ABUNDANCE");
                 double? abundance = "NA" == strAbundance
                     ? default(double?)
                     : double.Parse(strAbundance, CultureInfo.InvariantCulture);
@@ -344,12 +342,34 @@ namespace pwiz.SkylineTest.MSstats.Normalization
             return rows;
         }
 
-        struct DataProcessedRowKey
+        struct DataProcessedRowKey : IEquatable<DataProcessedRowKey>
         {
             public String Protein { get; set; }
             public String Peptide { get; set; }
             public String Transition { get; set; }
             public int Run { get; set; }
+
+            public bool Equals(DataProcessedRowKey other)
+            {
+                return Protein == other.Protein && Peptide == other.Peptide && Transition == other.Transition && Run == other.Run;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is DataProcessedRowKey other && Equals(other);
+            }
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    var hashCode = (Protein != null ? Protein.GetHashCode() : 0);
+                    hashCode = (hashCode * 397) ^ (Peptide != null ? Peptide.GetHashCode() : 0);
+                    hashCode = (hashCode * 397) ^ (Transition != null ? Transition.GetHashCode() : 0);
+                    hashCode = (hashCode * 397) ^ Run;
+                    return hashCode;
+                }
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -27,21 +27,26 @@ namespace pwiz.Skyline.Alerts
     public partial class UpgradeDlg : ModeUIInvariantFormEx // This dialog is neither proteomic nor small mol
     {
         private readonly string _defaultButtonText;
+        private readonly string _downloadButtonText;
+        private readonly string _downloadDetailText;
+        private readonly string _downloadDirectionsText;
 
-        public UpgradeDlg(string versionText, bool automatic, bool updateFound)
+        public UpgradeDlg(string versionText, bool updateFound)
         {
             InitializeComponent();
 
             _defaultButtonText = btnLater.Text;
+            _downloadButtonText = btnInstall.Text;
+            _downloadDetailText = labelDetail.Text;
+            _downloadDirectionsText = labelDirections.Text;
             VersionText = versionText;
-            UpdateAutomatic = automatic;
             UpdateFound = updateFound;
 
             pictureSkyline.Image = Program.SkylineImage;
 
             if (!updateFound)
             {
-                labelRelease.Text = Resources.UpgradeDlg_UpgradeDlg_No_update_was_found_;
+                labelRelease.Text = AlertsResources.UpgradeDlg_UpgradeDlg_No_update_was_found_;
                 labelDetail.Visible = labelDirections.Visible = linkReleaseNotes.Visible = false;
                 btnLater.Visible = false;
                 btnInstall.Text = MultiButtonMsgDlg.BUTTON_OK;
@@ -49,16 +54,36 @@ namespace pwiz.Skyline.Alerts
             else
             {
                 labelRelease.Text = string.Format(labelRelease.Text, Program.Name, versionText ?? string.Empty);
-                if (automatic)
-                    labelDetail.Text = labelDetailAutomatic.Text;
             }
 
             cbAtStartup.Checked = UpgradeManager.CheckAtStartup;
         }
 
         public string VersionText { get; private set; }
-        public bool UpdateAutomatic { get; private set; }
         public bool UpdateFound { get; private set; }
+
+        /// <summary>
+        /// Whether accepting downloads and runs the installer, rather than opening the download
+        /// in the browser, which is what the dialog describes until this is set.
+        /// </summary>
+        public bool RunsInstaller
+        {
+            get { return _runsInstaller; }
+            set
+            {
+                _runsInstaller = value;
+                if (!UpdateFound)
+                    return;
+                btnInstall.Text = value ? AlertsResources.UpgradeDlg_RunsInstaller_Upgrade : _downloadButtonText;
+                labelDetail.Text = value
+                    ? string.Format(AlertsResources.UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_, Program.Name)
+                    : _downloadDetailText;
+                labelDirections.Text = value
+                    ? AlertsResources.UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_
+                    : _downloadDirectionsText;
+            }
+        }
+        private bool _runsInstaller;
 
         public bool CheckAtStartup
         {
@@ -68,7 +93,7 @@ namespace pwiz.Skyline.Alerts
 
         private void cbAtStartup_CheckedChanged(object sender, EventArgs e)
         {
-            btnLater.Text = cbAtStartup.Checked ? _defaultButtonText : Resources.UpgradeDlg_cbAtStartup_CheckedChanged_Maybe__Later;
+            btnLater.Text = cbAtStartup.Checked ? _defaultButtonText : AlertsResources.UpgradeDlg_cbAtStartup_CheckedChanged_Maybe__Later;
 
             // Make this change immediate and persistent.
             UpgradeManager.CheckAtStartup = cbAtStartup.Checked;

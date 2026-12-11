@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -19,11 +19,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+using pwiz.Common.SystemUtil.PInvoke;
 using SkylineTester.Properties;
 
 namespace SkylineTester
@@ -39,18 +38,6 @@ namespace SkylineTester
         [STAThread]
         static void Main(string[] args)
         {
-            // The current recommendation from MSFT for future-proofing HTTPS https://docs.microsoft.com/en-us/dotnet/framework/network-programming/tls
-            // is don't specify TLS levels at all, let the OS decide. But we worry that this will mess up Win7 and Win8 installs, so we continue to specify explicitly
-            try
-            {
-                var Tls13 = (SecurityProtocolType)12288; // From decompiled SecurityProtocolType - compiler has no definition for some reason
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | Tls13;
-            }
-            catch (NotSupportedException)
-            {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12; // Probably an older Windows Server
-            }
-
             if (Settings.Default.SettingsUpgradeRequired)
             {
                 Settings.Default.Upgrade();
@@ -82,7 +69,7 @@ namespace SkylineTester
             {
                 try
                 {
-                    AttachConsole(ATTACH_PARENT_PROCESS);
+                    Kernel32.AttachConsoleToParentProcess();
                     CreateZipInstallerWindow.CreateZipFile(args[0], args[0].ToLower().EndsWith("withtestdata.zip"));
                     Thread.Sleep(2000);
                 }
@@ -106,9 +93,5 @@ namespace SkylineTester
         {
             Environment.Exit(UserKilledTestRun ? 0xDEAD : 0);
         }
-
-        [DllImport("kernel32.dll")]
-        static extern bool AttachConsole(int dwProcessId);
-        private const int ATTACH_PARENT_PROCESS = -1;
     }
 }

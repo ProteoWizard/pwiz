@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -17,9 +17,11 @@
  * limitations under the License.
  */
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -27,6 +29,7 @@ using System.Xml;
 using System.Xml.Linq;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using pwiz.Common.Collections;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
@@ -35,13 +38,27 @@ using pwiz.Skyline.Util.Extensions;
 namespace pwiz.Skyline.Util
 {
     /// <summary>
+    /// A setting value that can be merged part by part, rather than taken whole, when two copies
+    /// of the settings have each changed it since they were the same.
+    /// </summary>
+    public interface IMergeable
+    {
+        /// <summary>
+        /// A new value holding this one's changes since <paramref name="baseValue"/> along with
+        /// those of <paramref name="sourceValue"/>. A part changed both here and in the source
+        /// keeps the change made here. Both arguments are values of the same setting as this one.
+        /// </summary>
+        object ThreeWayMerge(object baseValue, object sourceValue);
+    }
+
+    /// <summary>
     /// XML serializable MappedList for use with lists that must be
     /// stored in the program settings.
     /// </summary>
     /// <typeparam name="TKey">Type of the key used in the map</typeparam>
     /// <typeparam name="TValue">Type stored in the collection</typeparam>
     public class XmlMappedList<TKey, TValue>
-        : MappedList<TKey, TValue>, IXmlSerializable
+        : MappedList<TKey, TValue>, IXmlSerializable, IMergeable
         where TValue : IKeyContainer<TKey>, IXmlSerializable
     {
         /// <summary>
@@ -49,6 +66,59 @@ namespace pwiz.Skyline.Util
         /// to upgrade the elements in a settings list.
         /// </summary>
         public int RevisionIndex { get; set; }
+
+        #region IMergeable Members
+
+        /// <summary>
+        /// Items match by key. One added, changed or removed here stays that way; one left alone
+        /// here follows the source, including being removed from it; and one the source added is
+        /// added, after the items already here.
+        /// </summary>
+        public virtual object ThreeWayMerge(object baseValue, object sourceValue)
+        {
+            var baseByKey = ((IEnumerable) baseValue).Cast<TValue>().ToDictionary(item => item.GetKey());
+            var sourceList = ((IEnumerable) sourceValue).Cast<TValue>().ToList();
+            var sourceByKey = sourceList.ToDictionary(item => item.GetKey());
+            var merged = (XmlMappedList<TKey, TValue>) Activator.CreateInstance(GetType());
+            merged.RevisionIndex = RevisionIndex;
+            foreach (var item in this)
+            {
+                var key = item.GetKey();
+                if (!baseByKey.TryGetValue(key, out var baseItem) || !IsSameItem(item, baseItem))
+                    merged.Add(item);
+                else if (sourceByKey.TryGetValue(key, out var sourceItem))
+                    merged.Add(sourceItem);
+            }
+            foreach (var sourceItem in sourceList)
+            {
+                var key = sourceItem.GetKey();
+                if (!baseByKey.ContainsKey(key) && !merged.ContainsKey(key))
+                    merged.Add(sourceItem);
+            }
+            return merged;
+        }
+
+        /// <summary>
+        /// Compares what the items would save, since not every item type overrides Equals.
+        /// </summary>
+        private static bool IsSameItem(TValue item1, TValue item2)
+        {
+            return Equals(SerializeItem(item1), SerializeItem(item2));
+        }
+
+        private static string SerializeItem(TValue item)
+        {
+            var stringBuilder = new StringBuilder();
+            using (var writer = XmlWriter.Create(stringBuilder))
+            {
+                writer.WriteStartElement(@"item");
+                item.WriteXml(writer);
+                writer.WriteEndElement();
+            }
+            return stringBuilder.ToString();
+        }
+
+        #endregion
 
         #region IXmlSerializable Members
 
@@ -508,10 +578,10 @@ namespace pwiz.Skyline.Util
             foreach (TItem item in list)
             {
                 if (Equals(item, default(TItem)))
-                    throw new InvalidDataException(Resources.XmlUtil_WriteElements_Attempt_to_serialize_list_missing_an_element);
+                    throw new InvalidDataException(UtilResources.XmlUtil_WriteElements_Attempt_to_serialize_list_missing_an_element);
                 IXmlElementHelper<TItem> helper = FindHelper(item, helpers);
                 if (helper == null)
-                    throw new InvalidOperationException(string.Format(Resources.XmlUtil_WriteElements_Attempt_to_serialize_list_containing_invalid_type__0__, typeof(TItem)));
+                    throw new InvalidOperationException(string.Format(UtilResources.XmlUtil_WriteElements_Attempt_to_serialize_list_containing_invalid_type__0__, typeof(TItem)));
                 writer.WriteElement(helper.ElementNames[0], item);
             }
         }
@@ -729,6 +799,24 @@ namespace pwiz.Skyline.Util
                 }
             }
             return defaultValue;
+        }
+
+        public static TAttr GetRequiredEnumAttribute<TAttr>(this XmlReader reader, Enum name, EnumCase enumCase)
+        {
+            string value = reader.GetAttribute(name);
+            if (!string.IsNullOrEmpty(value))
+            {
+                try
+                {
+                    return (TAttr)Enum.Parse(typeof(TAttr), GetEnumString(value, enumCase));
+                }
+                catch (ArgumentException x)
+                {
+                    throw new InvalidDataException(string.Format(Resources.XmlUtil_GetAttribute_The_value__0__is_not_valid_for_the_attribute__1__, value, name), x);
+                }
+            }
+
+            throw new InvalidDataException(string.Format(Resources.XmlUtil_GetAttribute_The_value__0__is_not_valid_for_the_attribute__1__, value ?? @"<null>", name));
         }
 
         public static TAttr GetEnumAttribute<TAttr>(this XmlReader reader, string name, TAttr defaultValue)
@@ -967,18 +1055,6 @@ namespace pwiz.Skyline.Util
             return sb.ToString();
         }
 
-        // Inspect a file path for characters that must be escaped for use in XML (currently just "&")
-        // Return a suitably escaped version of the string
-        public static string EscapePath(string path)
-        {
-            if (path.Contains(@"&")) // Valid windows filename character, may need escaping
-            {
-                // But it may also be in use as an escape character - don't mess with &quot; etc
-                path = Regex.Replace(path, @"&(?!(?:apos|quot|[gl]t|amp);|#)", @"&amp;");
-            }
-            return path;
-        }
-
         public static string GetInvalidDataMessage(string path, Exception x)
         {
             StringBuilder sb = new StringBuilder();
@@ -997,12 +1073,12 @@ namespace pwiz.Skyline.Util
                 {
                     if (column == 0 && IsSmallAndWhiteSpace(path))
                     {
-                        var message = TextUtil.LineSeparate(Resources.XmlUtil_GetInvalidDataMessage_The_file_is_empty,
-                            Resources.XmlUtil_GetInvalidDataMessage_It_may_have_been_truncated_during_file_transfer);
+                        var message = TextUtil.LineSeparate(UtilResources.XmlUtil_GetInvalidDataMessage_The_file_is_empty,
+                            UtilResources.XmlUtil_GetInvalidDataMessage_It_may_have_been_truncated_during_file_transfer);
                         return message;
                     }
 
-                    return Resources.XmlUtil_GetInvalidDataMessage_The_file_does_not_appear_to_be_valid_XML;
+                    return UtilResources.XmlUtil_GetInvalidDataMessage_The_file_does_not_appear_to_be_valid_XML;
                 }
             }
             while (x != null)
@@ -1145,7 +1221,7 @@ namespace pwiz.Skyline.Util
 
                 if (attrs.Length < 1)
                     throw new InvalidOperationException(
-                        string.Format(Resources.XmlElementHelper_XmlElementHelper_The_class__0__has_no__1__,
+                        string.Format(UtilResources.XmlElementHelper_XmlElementHelper_The_class__0__has_no__1__,
                                       type.FullName, typeof (XmlRootAttribute).Name));
 
                 XmlRootAliasAttribute[] aliases = (XmlRootAliasAttribute[])

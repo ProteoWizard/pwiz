@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Matt Chambers <matt.chambers42 .at. gmail.com >
  *
  * Copyright 2021 University of Washington - Seattle, WA
@@ -18,14 +18,15 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MathNet.Numerics;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -34,7 +35,6 @@ namespace pwiz.Skyline.Model
 {
     public class DiaUmpireDdaConverter : AbstractDdaConverter, IProgressMonitor
     {
-        private const string MSCONVERT_EXE = "msconvert";
         private const string DIAUMPIRE_OUTPUT_SUFFIX = "-diaumpire";
 
         private readonly DiaUmpire.Config _diaUmpireConfig;
@@ -59,8 +59,7 @@ namespace pwiz.Skyline.Model
             if (diaUmpireConfig.WindowScheme == DiaUmpire.WindowScheme.SWATH_Variable)
                 Assume.IsTrue(diaUmpireConfig.VariableWindows.Any());
 
-            MsConvertOutputExtension = _diaUmpireConfig.UseMzMlSpillFile ? @".mzML" : @".mz5";
-            MsConvertOutputFormatParam = _diaUmpireConfig.UseMzMlSpillFile ? @"--mzML" : @"--mz5";
+            ApplyOutputFormat(_diaUmpireConfig.UseMzMlSpillFile ? @"mzML" : @"mz5");
         }
 
         public DiaUmpire.Config DiaUmpireConfig => _diaUmpireConfig;
@@ -75,18 +74,18 @@ namespace pwiz.Skyline.Model
 
             for (int i = 0; i < OriginalSpectrumSources.Length; ++i)
             {
-                // TODO/CONSIDER: source path may not be writable
-                string outputFilepath = Path.Combine(Path.GetDirectoryName(OriginalSpectrumSources[i].GetFilePath()) ?? "",
-                    OriginalSpectrumSources[i].GetFileNameWithoutExtension() + DiaUmpireFileSuffix);
+                string outputDirectory = Path.GetDirectoryName(OriginalSpectrumSources[i].GetFilePath()) ?? string.Empty;
+                if (!DirectoryEx.IsWritable(outputDirectory))
+                    outputDirectory = Path.GetDirectoryName(Program.MainWindow.DocumentFilePath) ?? string.Empty;
+
+                var outputFilepath = Path.Combine(outputDirectory, OriginalSpectrumSources[i].GetFileNameWithoutExtension() + DiaUmpireFileSuffix);
                 ConvertedSpectrumSources[i] = new MsDataFilePath(outputFilepath);
             }
         }
 
         public override void SetRequiredOutputFormat(MsdataFileFormat format)
         {
-            string formatName = Enum.GetName(typeof(MsdataFileFormat), format);
-            MsConvertOutputExtension = '.' + formatName;
-            MsConvertOutputFormatParam = @"--" + formatName;
+            ApplyOutputFormat(Enum.GetName(typeof(MsdataFileFormat), format));
             SetSpectrumFiles(OriginalSpectrumSources);
         }
 
@@ -97,7 +96,13 @@ namespace pwiz.Skyline.Model
 
             try
             {
-                progressMonitor?.UpdateProgress(_progressStatus.ChangeMessage(Resources.DiaUmpireDdaConverter_Run_Starting_DIA_Umpire_conversion));
+                progressMonitor?.UpdateProgress(_progressStatus.ChangeMessage(ModelResources.DiaUmpireDdaConverter_Run_Starting_DIA_Umpire_conversion));
+
+                // The net8 managed DIA-Umpire engine is slower than the native C++ one, so run it
+                // multithreaded; the C++ presets pin Thread=1. Peak output is byte-identical across
+                // runs at higher thread counts, so re-recorded baselines stay stable. net472 keeps
+                // the preset's Thread=1 (its native engine is fast enough single-threaded).
+                _diaUmpireConfig.Parameters[@"Thread"] = Math.Max(1, Environment.ProcessorCount / 2);
 
                 int sourceIndex = 0;
                 foreach (var spectrumSource in OriginalSpectrumSources)
@@ -130,7 +135,7 @@ namespace pwiz.Skyline.Model
                             if (equivalentConfig)
                             {
                                 progressMonitor?.UpdateProgress(status.ChangeMessage(
-                                    string.Format(Resources.DiaUmpireDdaConverter_Run_Re_using_existing_DiaUmpire_file__with_equivalent_settings__for__0_,
+                                    string.Format(ModelResources.DiaUmpireDdaConverter_Run_Re_using_existing_DiaUmpire_file__with_equivalent_settings__for__0_,
                                         spectrumSource.GetSampleOrFileName())));
                                 continue;
                             }
@@ -146,12 +151,12 @@ namespace pwiz.Skyline.Model
                     _diaUmpireConfig.WriteConfigToFile(tmpParams);
 
                     var pr = new ProcessRunner();
-                    var psi = new ProcessStartInfo(MSCONVERT_EXE)
+                    var psi = new ProcessStartInfo(MsconvertExe.Path)
                     {
                         CreateNoWindow = true,
                         UseShellExecute = false,
                         Arguments =
-                            $"-v --32 -z {MsConvertOutputFormatParam} " +
+                            $"{MsconvertExe.VERBOSE_PROGRESS_ARGS} --32 -z {MsConvertOutputFormatParam} " +
                             $"-o {Path.GetDirectoryName(tmpFilepath).Quote()} " +
                             $"--outfile {Path.GetFileName(tmpFilepath).Quote()} " +
                             " --acceptZeroLengthSpectra --simAsSpectra --combineIonMobilitySpectra" +
@@ -241,13 +246,25 @@ namespace pwiz.Skyline.Model
             return _parentProgressMonitor.UpdateProgress(status);
         }
 
+        private void ApplyOutputFormat(string formatName)
+        {
+            // msconvert does not write mz5 (it rejects --mz5), but it does write the equivalent
+            // HDF5 spill format mzMLb; use that in place of mz5. The DIA-Umpire spectra are
+            // identical either way; only the intermediate container differs.
+            if (formatName == @"mz5")
+                formatName = @"mzMLb";
+            MsConvertOutputExtension = '.' + formatName;
+            MsConvertOutputFormatParam = @"--" + formatName;
+        }
+
         private static bool AreValuesEquivalent(string lhs, string rhs)
         {
             lhs = lhs.ToLowerInvariant().Replace(@"true", @"1").Replace(@"false", @"0");
             rhs = rhs.ToLowerInvariant().Replace(@"true", @"1").Replace(@"false", @"0");
             if (int.TryParse(lhs, out int lhsInt) && int.TryParse(rhs, out int rhsInt))
                 return lhsInt == rhsInt;
-            if (double.TryParse(lhs, out double lhsDbl) && double.TryParse(rhs, out double rhsDbl))
+            if (double.TryParse(lhs.Replace(@".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator), out double lhsDbl) &&
+                double.TryParse(rhs.Replace(@".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator), out double rhsDbl))
                 return lhsDbl.AlmostEqual(rhsDbl, 5);
             return lhs == rhs;
         }

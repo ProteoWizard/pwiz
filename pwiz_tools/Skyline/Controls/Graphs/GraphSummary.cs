@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -28,6 +28,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 using ZedGraph;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -144,6 +145,8 @@ namespace pwiz.Skyline.Controls.Graphs
             }
         }
 
+        public string LabelLayoutString { get; set; }
+
         public GraphTypeSummary Type { get; set; }
 
         public GraphSummary(GraphTypeSummary type, IDocumentUIContainer documentUIContainer, IController controller, int targetResultsIndex, int originalIndex = -1)
@@ -165,9 +168,13 @@ namespace pwiz.Skyline.Controls.Graphs
                              new DefaultStateProvider();
 
             Type = type;
-            Text = Controller.Text + @" - " + Type.CustomToString();
+            Text = Controller.Text + @" - " + Type.CustomToString(Controller);
             Helpers.PeptideToMoleculeTextMapper.TranslateForm(this, _documentContainer.Document.DocumentType); // Use terminology like "Molecule Comparison" instead of "Peptide Comparison" as appropriate
 
+            // Clear ZedGraph's default pane so the control paints blank until
+            // the controller creates the real pane in the first UpdateGraph call.
+            // This prevents the jarring "Title / Y Axis / X Axis" default appearance.
+            graphControl.MasterPane.PaneList.Clear();
             UpdateUI();
         }
 
@@ -235,7 +242,10 @@ namespace pwiz.Skyline.Controls.Graphs
             if(HasToolbar)
                 Toolbar.OnDocumentChanged(e.DocumentPrevious, DocumentUIContainer.DocumentUI);
 
-            UpdateUI();
+            // Note: Do NOT call UpdateUI() here directly. Graph updates are managed by
+            // SkylineWindow.UpdateGraphPanes via timer to allow UI responsiveness during
+            // rapid selection changes (e.g., holding down-arrow key). Direct UpdateUI()
+            // calls bypass the debouncing mechanism and cause duplicate updates.
         }
 
         private void GraphSummary_VisibleChanged(object sender, EventArgs e)
@@ -245,7 +255,8 @@ namespace pwiz.Skyline.Controls.Graphs
 
         private void GraphSummary_KeyDown(object sender, KeyEventArgs e)
         {
-            if (GraphPanes.First().HandleKeyDownEvent(sender, e))
+            // No pane exists until the controller's first UpdateGraph call
+            if (GraphPanes.FirstOrDefault()?.HandleKeyDownEvent(sender, e) == true)
                 return;
 
             if (_controller.HandleKeyDownEvent(sender, e))
@@ -285,7 +296,13 @@ namespace pwiz.Skyline.Controls.Graphs
 
         protected override string GetPersistentString()
         {
-            return base.GetPersistentString() + '|' + _controller.GetType().Name + '|' + Type;
+            var res = base.GetPersistentString() + '|' + _controller.GetType().Name + '|' + Type;
+            var panelLayouts = GraphPanes.OfType<ILayoutPersistable>().FirstOrDefault()?.GetPersistentString();
+            if (panelLayouts != null)
+            {
+                res = res + '|' + TextUtil.EscapePipe(panelLayouts);
+            }
+            return res;
         }
 
         public IEnumerable<string> Categories
@@ -295,13 +312,15 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void UpdateUI(bool selectionChanged = true)
         {
-            UpdateGraph(selectionChanged);
+            UpdateUIWithoutToolbar(selectionChanged);
             UpdateToolbar();
         }
 
         public void UpdateUIWithoutToolbar(bool selectionChanged = true)
         {
             UpdateGraph(selectionChanged);
+            // Set title with awareness of UI mode (may translate "peptide" to "molecule" etc)
+            Text = Helpers.PeptideToMoleculeTextMapper.Translate(Controller.Text + @" - " + Type.CustomToString(Controller), _documentContainer.Document.DocumentType);
         }
 
         private bool SplitterDistanceValid(double distance)
@@ -428,11 +447,12 @@ namespace pwiz.Skyline.Controls.Graphs
         }
 
 
-        protected override void OnClosed(EventArgs e)
+        protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _documentContainer.UnlistenUI(OnDocumentUIChanged);
             foreach (var summaryGraphPane in GraphPanes)
                 summaryGraphPane.OnClose(e);
+            base.OnFormClosed(e);
         }
 
         private void GraphSummary_Resize(object sender, EventArgs e)
@@ -584,35 +604,45 @@ namespace pwiz.Skyline.Controls.Graphs
         histogram = 1 << 5,
         histogram2d = 1 << 6,
         detections = 1 << 7,
-        detections_histogram = 1 << 8
+        detections_histogram = 1 << 8,
+        abundance = 1 << 9,
+        abundance_comparison = 1 << 10
     }
 
     public static class Extensions
     {
-        public static string CustomToString(this GraphTypeSummary type)
+        public static string CustomToString(this GraphTypeSummary type, GraphSummary.IController controller = null)
         {
             switch (type)
             {
                 case GraphTypeSummary.invalid:
                     return string.Empty;
                 case GraphTypeSummary.replicate:
-                    return Resources.Extensions_CustomToString_Replicate_Comparison;
+                    return GraphsResources.Extensions_CustomToString_Replicate_Comparison;
                 case GraphTypeSummary.peptide:
-                    return Resources.Extensions_CustomToString_Peptide_Comparison;
+                    return GraphsResources.Extensions_CustomToString_Peptide_Comparison;
+                case GraphTypeSummary.abundance:
+                    return GraphsResources.Extensions_CustomToString_Relative_Abundance;
+                case GraphTypeSummary.abundance_comparison:
+                    return GraphsResources.Extensions_CustomToString_Relative_Abundance_Comparison;
                 case GraphTypeSummary.score_to_run_regression:
-                    return Resources.Extensions_CustomToString_Score_To_Run_Regression;
+                    return GraphsResources.Extensions_CustomToString_Score_To_Run_Regression;
                 case GraphTypeSummary.schedule:
-                    return Resources.Extensions_CustomToString_Scheduling;
+                    return GraphsResources.Extensions_CustomToString_Scheduling;
                 case GraphTypeSummary.run_to_run_regression:
-                    return Resources.Extensions_CustomToString_Run_To_Run_Regression;
+                    return GraphsResources.Extensions_CustomToString_Run_To_Run_Regression;
                 case GraphTypeSummary.histogram:
-                    return Resources.Extensions_CustomToString_Histogram;
+                    return controller is AreaGraphController
+                        ? GraphsResources.Extensions_CustomToString_CV_Histogram
+                        : GraphsResources.Extensions_CustomToString_Histogram;
                 case GraphTypeSummary.histogram2d:
-                    return Resources.Extensions_CustomToString__2D_Histogram;
+                    return controller is AreaGraphController
+                        ? GraphsResources.Extensions_CustomToString_CV_2D_Histogram
+                        : GraphsResources.Extensions_CustomToString__2D_Histogram;
                 case GraphTypeSummary.detections:
-                    return Resources.Extensions_CustomToString_Detections_Replicates;
+                    return GraphsResources.Extensions_CustomToString_Detections_Replicates;
                 case GraphTypeSummary.detections_histogram:
-                    return Resources.Extensions_CustomToString_Detections_Histogram;
+                    return GraphsResources.Extensions_CustomToString_Detections_Histogram;
                 default:
                     return string.Empty;
             }

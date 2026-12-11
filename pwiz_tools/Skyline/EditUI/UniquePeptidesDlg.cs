@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nick Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -23,6 +23,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Alerts;
@@ -44,10 +45,12 @@ namespace pwiz.Skyline.EditUI
     public partial class UniquePeptidesDlg : ModeUIInvariantFormEx,  // This dialog is inherently proteomic, never wants the "peptide"->"molecule" translation
            IAuditLogModifier<UniquePeptidesDlg.UniquePeptideSettings>
     {
+        private const int HEADER_CHECKBOX_SIZE = 18;    // 96-DPI pixels
+
         private readonly CheckBox _checkBoxPeptideIncludedColumnHeader = new CheckBox
         {
             Name = @"checkBoxPeptideIncludedColumnHeader",
-            Size = new Size(18, 18),
+            Size = new Size(HEADER_CHECKBOX_SIZE, HEADER_CHECKBOX_SIZE),
             AutoCheck = false
         };
         private List<ProteinColumn> _proteinColumns;
@@ -199,15 +202,15 @@ namespace pwiz.Skyline.EditUI
         {
             using (var longWaitDlg = new LongWaitDlg())
             {
-                longWaitDlg.Text = Resources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Querying_Background_Proteome_Database;
-                longWaitDlg.Message = Resources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Looking_for_proteins_with_matching_peptide_sequences;
+                longWaitDlg.Text = EditUIResources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Querying_Background_Proteome_Database;
+                longWaitDlg.Message = EditUIResources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Looking_for_proteins_with_matching_peptide_sequences;
                 try
                 {
                     longWaitDlg.PerformWork(this, 1000, QueryPeptideProteins);
                 }
                 catch (Exception x)
                 {
-                    var message = TextUtil.LineSeparate(string.Format(Resources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Failed_querying_background_proteome__0__,
+                    var message = TextUtil.LineSeparate(string.Format(EditUIResources.UniquePeptidesDlg_LaunchPeptideProteinsQuery_Failed_querying_background_proteome__0__,
                                                 BackgroundProteome.Name), x.Message);
                     MessageDlg.ShowWithException(this, message, x);
                 }
@@ -231,7 +234,7 @@ namespace pwiz.Skyline.EditUI
 
         private bool AddProteinRowsToGrid(ILongWaitBroker longWaitBroker)
         {
-            longWaitBroker.Message = Resources.UniquePeptidesDlg_AddProteinRowsToGrid_Adding_rows_to_grid_;
+            longWaitBroker.Message = EditUIResources.UniquePeptidesDlg_AddProteinRowsToGrid_Adding_rows_to_grid_;
             HashSet<Protein> proteinSet = new HashSet<Protein>();
             foreach (var proteins in _peptideProteins)
             {
@@ -322,13 +325,15 @@ namespace pwiz.Skyline.EditUI
             Rectangle headerRectangle = PeptideIncludedColumn.HeaderCell.ContentBounds;
             headerRectangle.X = headerRectangle.Location.X;
 
+            int checkBoxSize = DpiUtil.Scale(this, HEADER_CHECKBOX_SIZE);
+            _checkBoxPeptideIncludedColumnHeader.Size = new Size(checkBoxSize, checkBoxSize);
             _checkBoxPeptideIncludedColumnHeader.Location = headerRectangle.Location;
             _checkBoxPeptideIncludedColumnHeader.Click += CheckboxPeptideIncludedColumnHeaderOnClick;
 
             dataGridView1.Controls.Add(_checkBoxPeptideIncludedColumnHeader);
 
             PeptideIncludedColumn.HeaderCell.Style.Padding =
-                new Padding(PeptideIncludedColumn.HeaderCell.Style.Padding.Left + 18,
+                new Padding(PeptideIncludedColumn.HeaderCell.Style.Padding.Left + checkBoxSize,
                     PeptideIncludedColumn.HeaderCell.Style.Padding.Top,
                     PeptideIncludedColumn.HeaderCell.Style.Padding.Right,
                     PeptideIncludedColumn.HeaderCell.Style.Padding.Bottom);
@@ -521,7 +526,7 @@ namespace pwiz.Skyline.EditUI
                 var dubiousValues = TextUtil.LineSeparate(uniqueBy == UniquenessType.gene ? 
                     Resources.UniquePeptidesDlg_SelectPeptidesWithNumberOfMatchesAtOrBelowThreshold_Some_background_proteome_proteins_did_not_have_gene_information__this_selection_may_be_suspect_ :
                     Resources.UniquePeptidesDlg_SelectPeptidesWithNumberOfMatchesAtOrBelowThreshold_Some_background_proteome_proteins_did_not_have_species_information__this_selection_may_be_suspect_,
-                    Resources.UniquePeptidesDlg_SelectPeptidesWithNumberOfMatchesAtOrBelowThreshold_These_proteins_include_,
+                    EditUIResources.UniquePeptidesDlg_SelectPeptidesWithNumberOfMatchesAtOrBelowThreshold_These_proteins_include_,
                     TextUtil.LineSeparate(dubious));
                 MessageDlg.Show(this, dubiousValues);
             }
@@ -554,7 +559,7 @@ namespace pwiz.Skyline.EditUI
 
         public void OkDialog()
         {
-            Program.MainWindow.ModifyDocument(Resources.UniquePeptidesDlg_OkDialog_Exclude_peptides, ExcludePeptidesFromDocument, FormSettings.EntryCreator.Create);
+            Program.MainWindow.ModifyDocument(EditUIResources.UniquePeptidesDlg_OkDialog_Exclude_peptides, ExcludePeptidesFromDocument, FormSettings.EntryCreator.Create);
             Close();
         }
 
@@ -620,21 +625,21 @@ namespace pwiz.Skyline.EditUI
 
             public UniquePeptideSettings(UniquePeptidesDlg dlg)
             {
-                ProteinPeptideSelections = new Dictionary<int, ProteinPeptideSelection>();
+                ProteinPeptideSelections = new Dictionary<ReferenceValue<PeptideGroup>, ProteinPeptideSelection>();
                 for (var i = 0; i < dlg.dataGridView1.Rows.Count; ++i)
                 {
                     var row = dlg.dataGridView1.Rows[i];
                     var rowTag = (Tuple<IdentityPath, PeptideDocNode>)row.Tag;
                     if (!(bool)row.Cells[dlg.PeptideIncludedColumn.Name].Value)
                     {
-                        var id = rowTag.Item1.GetIdentity(0);
-                        if (!ProteinPeptideSelections.ContainsKey(id.GlobalIndex))
+                        var id = (PeptideGroup) rowTag.Item1.GetIdentity(0);
+                        if (!ProteinPeptideSelections.ContainsKey(id))
                         {
                             var node = (PeptideGroupDocNode)dlg.SrmDocument.FindNode(id);
-                            ProteinPeptideSelections.Add(id.GlobalIndex, new ProteinPeptideSelection(node.ProteinMetadata.Name, new List<string>()));
+                            ProteinPeptideSelections.Add(id, new ProteinPeptideSelection(node.ProteinMetadata.Name, new List<string>()));
                         }
 
-                        var item = ProteinPeptideSelections[id.GlobalIndex];
+                        var item = ProteinPeptideSelections[id];
                         item.Peptides.Add(PeptideTreeNode.GetLabel(rowTag.Item2, string.Empty));
                         ++_excludedCount;
                     }
@@ -642,7 +647,7 @@ namespace pwiz.Skyline.EditUI
             }
 
             [TrackChildren]
-            public Dictionary<int, ProteinPeptideSelection> ProteinPeptideSelections { get; private set; }
+            public Dictionary<ReferenceValue<PeptideGroup>, ProteinPeptideSelection> ProteinPeptideSelections { get; private set; }
         }
 
         private PeptideGroupDocNode ExcludePeptides(PeptideGroupDocNode peptideGroupDocNode)
@@ -705,6 +710,12 @@ namespace pwiz.Skyline.EditUI
         public DataGridView GetDataGridView()
         {
             return dataGridView1;
+        }
+
+        public int SplitHeight
+        {
+            get { return splitContainer1.SplitterDistance; }
+            set { splitContainer1.SplitterDistance = value; }
         }
 
         public void SelectUnique(UniquenessType uniquenessType)

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" type="text/css" href="SkylineStyles.css">
+    <title>Skyline AI Connector</title>
+</head>
+
+<body>
+    <h1 class="document-title">Skyline AI Connector</h1>
+    <p>
+        The AI Connector enables AI client applications to interact with a running Skyline instance through the
+        Model Context Protocol (MCP). Once configured, you can use natural language to query document data, run
+        reports, import targets, execute commands, and access documentation for reports, command-line, and
+        tutorials directly in your running Skyline instance.
+    </p>
+    <p>
+        Supported AI client applications include Claude (Claude Desktop and Claude Code), Codex (ChatGPT),
+        Gemini CLI, Antigravity, VS Code (Copilot), and Cursor.
+    </p>
+
+    <h1>Prerequisites</h1>
+    <ul>
+        <li><b>Skyline-daily 26.1.1.083</b> or later</li>
+        <li>At least one of the above supported AI client applications installed</li>
+    </ul>
+
+    <h1>Installing the AI Connector</h1>
+    <p>
+        To install the AI Connector from the Skyline Tool Store:
+    </p>
+    <ul>
+        <li>On the <b>Tools</b> menu, click <b>Tool Store</b>.</li>
+    </ul>
+    <p>
+        <img alt="Tools menu with Tool Store" src="s-01.png" />
+    </p>
+    <p>
+        This will open the <b>Install from Tool Store</b> dialog. Select <b>AI Connector</b> from the list
+        and click <b>Install</b>.
+    </p>
+    <p>
+        <img alt="Install from Tool Store dialog with AI Connector selected" src="s-02.png" />
+    </p>
+    <p>
+        After installation, <b>AI Connector</b> will appear at the top of the <b>Tools</b> menu.
+    </p>
+    <p>
+        <img alt="AI Connector in Tools menu" src="s-03.png" />
+    </p>
+
+    <h1>Connecting to an AI Client</h1>
+    <p>
+        Click <b>Tools &gt; AI Connector</b> to launch the connector. It will automatically connect to the
+        Skyline instance that launched it and display the version and current document.
+    </p>
+    <p>
+        If no AI clients have been registered yet, the setup panel will expand automatically, showing which
+        AI client applications are available on your computer.
+    </p>
+    <p>
+        <img alt="AI Connector dialog with no clients registered" src="s-04.png" />
+    </p>
+    <p>
+        Installed applications appear with enabled checkboxes. Applications that are not installed are shown
+        in gray. Check the box next to any AI client you want to use with Skyline.
+    </p>
+    <p>
+        The <b>Claude</b> checkbox registers Skyline with every Claude app on the computer: Claude Desktop's
+        chat, its <b>Code</b> tab, and the <code>claude</code> command line program (Claude Code). A Claude
+        Code session that is already open in a terminal does not see a new registration; start a new one.
+    </p>
+    <p>
+        If the <b>Claude</b> checkbox shows a filled box instead of a check mark, Skyline is registered with
+        some of the Claude apps but not all of them, as it can be after updating the AI Connector. Click the
+        checkbox to finish the registration.
+    </p>
+    <p>
+        In this example, registering with <b>Claude</b> is shown. If Claude Desktop is running when you
+        check the box, the connector offers to close it, since Claude Desktop must be restarted to pick up
+        configuration changes and keeps running in the background after its window is closed.
+    </p>
+    <p>
+        <img alt="Close Claude dialog" src="s-06.png" />
+    </p>
+    <p>
+        Once registered, the status message will confirm the registration and remind you to start the
+        AI client to activate the connection.
+    </p>
+    <p>
+        <img alt="Registration success message" src="s-07.png" />
+    </p>
+
+    <h1>Connecting at Startup</h1>
+    <p>
+        By default, the AI Connector must be launched manually from the <b>Tools</b> menu each time you
+        want to use it. To have Skyline automatically connect to AI clients at startup, check
+        <b>Configure Skyline to connect at startup</b>.
+    </p>
+    <p>
+        <img alt="Connect at startup option" src="s-08.png" />
+    </p>
+    <p>
+        With this option enabled, Skyline will register with the MCP server automatically when it launches, so
+        your AI clients can connect without opening the AI Connector form. The MCP server once registered with
+		your AI client will continue running even as Skyline sessions come and go. It will tell your AI client
+		if it cannot find a session, and it can allow your AI client to work with multiple sessions at once.
+    </p>
+
+    <h1>Verifying the Connection</h1>
+    <p>
+        The quickest check works the same way in every AI client: with Skyline running, start a new chat or
+        session and ask, for example, <i>"What version of Skyline are you connected to?"</i> The AI answers
+        with the version of your running Skyline. If it says it has no Skyline tools, see
+        <b>Troubleshooting</b> below.
+    </p>
+    <p>
+        To see the registration in Claude Desktop, click your name in the lower-left corner of the Claude
+        Desktop window and then click <b>Settings</b>.
+    </p>
+    <p>
+        <img alt="Claude Desktop menu with Settings" src="s-09.png" />
+    </p>
+    <p>
+        Click <b>Plugins</b> in the settings list. You should see <b>skyline</b> listed under <b>Active</b>
+        as a <b>Local MCP server</b>.
+    </p>
+    <p>
+        <img alt="Claude Desktop Plugins settings listing skyline as a local MCP server" src="s-10.png" />
+    </p>
+
+    <h1>Your First Interaction</h1>
+    <p>
+        Start a new chat in your AI client (here Claude Desktop). You can ask the AI to connect to your Skyline instance and
+        work with your data. For example, you might ask it to open a document:
+    </p>
+    <p>
+        <img alt="Asking Claude to open a Skyline document" src="s-11.png" />
+    </p>
+    <p>
+        The AI will use the MCP tools to interact with Skyline, opening the requested file and reporting
+        the result.
+    </p>
+    <p>
+        <img alt="Claude opens Skyline document" src="s-12.png" />
+    </p>
+
+    <h1>What You Can Do</h1>
+    <p>
+        The AI Connector gives your AI client more than 60 tools for working in your running Skyline.
+        You describe what you want in your own words, and the AI chooses the tools. You can ask it to:
+    </p>
+    <ul>
+        <li><b>Add targets</b> &mdash; import proteins and peptides from FASTA files, insert small molecule
+            transition lists, and import annotations and other properties</li>
+        <li><b>Query document data</b> &mdash; ask about proteins, peptides, molecules, precursors, transitions,
+            replicates, and their results</li>
+        <li><b>Run and add reports</b> &mdash; run any Skyline report, or have the AI design one on the fly
+            with filtering, sorting, and pivoting, read a large report a page at a time, and save a report it
+            designed into Skyline for you to use again - potentially for advanced or publication-ready plotting
+            with R or Python</li>
+        <li><b>Navigate the document</b> &mdash; select specific targets, switch replicates, and
+            explore the document tree</li>
+        <li><b>View and read graphs</b> &mdash; capture chromatograms, peak area charts, and other Skyline
+            graphs as images, read the values plotted in them, zoom to a region, and show the full-scan
+            spectrum at a retention time</li>
+        <li><b>Operate Skyline's windows</b> &mdash; open menus and forms, read what a form shows, fill in
+            fields and grids, click buttons, answer dialogs, and capture an image of any window, so the AI can
+            carry out most of what you would do by hand and show you what it did</li>
+        <li><b>Execute commands</b> &mdash; run any Skyline command-line operation in the open document, with
+            full undo support</li>
+        <li><b>Review and undo changes</b> &mdash; list what has been done to the document and step back, or
+            forward again, through the undo history</li>
+        <li><b>Manage settings</b> &mdash; inspect the document's settings, and view, add, and choose items
+            in Skyline's settings lists, such as modifications, enzymes, and reports</li>
+        <li><b>Manage documents</b> &mdash; start a new document, save your work, and switch between the
+            proteomics, small molecule, and mixed interface modes</li>
+        <li><b>Access documentation</b> &mdash; look up report columns and command-line help, and follow
+            Skyline's tutorials step by step, with their screenshots</li>
+        <li><b>Work with several Skylines</b> &mdash; see the Skyline versions installed and the Skyline
+            windows that are open, and choose which one to work in</li>
+    </ul>
+    <p>
+        The design of the AI Connector, with examples of its use, is described in the preprint
+        <a href="https://doi.org/10.64898/2026.11.26.769389">An AI Connector for Skyline Using the Model
+        Context Protocol</a> (MacLean, Shulman and MacCoss, bioRxiv 2026).
+    </p>
+
+    <h1>Troubleshooting</h1>
+    <ul>
+        <li><b>AI client does not see Skyline</b> &mdash; Make sure Skyline is running and the AI Connector
+            has been launched (or auto-connect is enabled). Restart the AI client after registering.</li>
+        <li><b>"Skyline does not support AI connections"</b> &mdash; Update to Skyline-daily 26.1.1.083 or
+            later. Older versions do not include the MCP server infrastructure.</li>
+        <li><b>Claude checkbox disabled</b> &mdash; Neither Claude Desktop nor Claude Code was found. Start
+            Claude Desktop, or run <code>claude</code>, at least once, then reopen the AI Connector.</li>
+        <li><b>Claude does not see Skyline after registering</b> &mdash; Claude Desktop keeps running in the
+            background after its window is closed, and does not read the registration until it has been
+            restarted. Uncheck and check <b>Claude</b> again and let the connector close Claude Desktop, then
+            start it again. In Claude Code, start a new session. If Claude was registered with an AI Connector
+            older than 26.1.2.341, update the AI Connector from the Tool Store: Claude Desktop has since moved
+            its configuration, and older versions do not write it where current Claude Desktop looks.</li>
+        <li><b>The AI says a tool needs a newer Skyline</b> &mdash; Every Skyline tool is offered whichever
+            Skyline is running, and some were added after Skyline-daily 26.1.1.083. Update Skyline, or, with
+            more than one Skyline running, ask the AI to switch to the newer one.</li>
+        <li><b>Codex asks before every Skyline tool call</b> &mdash; This is the Codex default for MCP servers. To
+            skip the prompts, add <code>default_tools_approval_mode = "approve"</code> under
+            <code>[mcp_servers.skyline]</code> in the Codex <code>config.toml</code>.</li>
+    </ul>
+</body>
+</html>

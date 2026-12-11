@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Dario Amodei <damodei .at. stanford.edu>,
  *                  Mallick Lab, Department of Radiology, Stanford University
  *
@@ -24,7 +24,6 @@ using System.Linq;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Results;
-using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Model
@@ -96,7 +95,7 @@ namespace pwiz.Skyline.Model
                     int percentComplete = currentReplicates++ * 100 / totalReplicates;
                     if (percentComplete < 100)
                     {
-                        longWaitBroker.UpdateProgress(status = status.ChangeMessage(string.Format(Resources.ChromatogramExporter_Export_Exporting_Chromatograms_for__0_,
+                        longWaitBroker.UpdateProgress(status = status.ChangeMessage(string.Format(ModelResources.ChromatogramExporter_Export_Exporting_Chromatograms_for__0_,
                                                                                     chromatograms.Name)).ChangePercentComplete(percentComplete));
                     }
                 }
@@ -128,7 +127,7 @@ namespace pwiz.Skyline.Model
                             extractorName,
                             TextUtil.EXCEL_NA,
                             TextUtil.EXCEL_NA,
-                            System.Convert.ToString(tic, cultureInfo)
+                            FormatFloat(tic, cultureInfo)
                         };
                         FormatChromLine(writer, fieldArray, times, intensities, cultureInfo);
 
@@ -183,7 +182,7 @@ namespace pwiz.Skyline.Model
             }
             if (arrayChromInfo.Length != chromatograms.FileCount)
             {
-                throw new InvalidDataException(string.Format(Resources.ChromatogramExporter_ExportGroupNode_One_or_more_missing_chromatograms_at_charge_state__0__of__1_,
+                throw new InvalidDataException(string.Format(ModelResources.ChromatogramExporter_ExportGroupNode_One_or_more_missing_chromatograms_at_charge_state__0__of__1_,
                                                precursorCharge, peptideModifiedSequence));
             }
             foreach (var chromGroupInfo in arrayChromInfo)
@@ -211,7 +210,7 @@ namespace pwiz.Skyline.Model
                     IList<float> intensities = chromInfo.Intensities;
                     if (times.Count != intensities.Count || intensities.Count == 0)
                     {
-                        throw new InvalidDataException(string.Format(Resources.ChromatogramExporter_Export_Bad_chromatogram_data_for_charge__0__state_of_peptide__1_,
+                        throw new InvalidDataException(string.Format(ModelResources.ChromatogramExporter_Export_Bad_chromatogram_data_for_charge__0__state_of_peptide__1_,
                                                        precursorCharge, peptideModifiedSequence));
                     }
                     float tic = CalculateTic(times, intensities);
@@ -220,11 +219,11 @@ namespace pwiz.Skyline.Model
                         fileName,
                         peptideModifiedSequence,
                         System.Convert.ToString(precursorCharge, cultureInfo),
-                        System.Convert.ToString(productMz, cultureInfo),
+                        FormatFloat(productMz, cultureInfo),
                         nodeTran.GetFragmentIonName(CultureInfo.InvariantCulture),
                         System.Convert.ToString(productCharge, cultureInfo),
                         labelType,
-                        System.Convert.ToString(tic, cultureInfo)
+                        FormatFloat(tic, cultureInfo)
                     };
                     FormatChromLine(writer, fieldArray, times, intensities, cultureInfo);
                 }
@@ -241,6 +240,15 @@ namespace pwiz.Skyline.Model
                 tic += ((double)times[i + 1] - times[i]) * 60.0 * ((double)intensities[i + 1] + intensities[i]) / 2.0;
             }
             return (float)tic;
+        }
+
+        // Preserve .NET Framework float formatting (~7 significant digits). .NET Core+ changed
+        // float.ToString() to shortest-round-trippable, which appends an 8th (noise) digit that
+        // diverges from the recorded reference files. "G7" pins the output on both frameworks;
+        // a float only carries ~7 significant digits, so nothing meaningful is lost.
+        private static string FormatFloat(float value, CultureInfo cultureInfo)
+        {
+            return value.ToString(@"G7", cultureInfo);
         }
 
         private static void FormatHeader(TextWriter writer, IList<string> fieldNames)
@@ -261,7 +269,7 @@ namespace pwiz.Skyline.Model
             {
                 if (i > 0)
                     writer.Write(intensitySeparator);
-                writer.WriteDsvField(System.Convert.ToString(floatArray[i], cultureInfo), intensitySeparator);
+                writer.WriteDsvField(FormatFloat(floatArray[i], cultureInfo), intensitySeparator);
             }
         }
 
@@ -293,7 +301,7 @@ namespace pwiz.Skyline.Model
                 case ChromExtractor.qc:
                     return @"QC";
                 default:
-                    throw new InvalidDataException(Resources.ChromatogramExporter_GetExtractorName_Invalid_extractor_name_);
+                    throw new InvalidDataException(ModelResources.ChromatogramExporter_GetExtractorName_Invalid_extractor_name_);
             }
         }
     }

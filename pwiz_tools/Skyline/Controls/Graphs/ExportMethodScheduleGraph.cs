@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Kaipo Tamura <kaipot .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -18,8 +18,9 @@
  */
 
 using System;
+using System.Drawing;
 using System.Windows.Forms;
-using pwiz.CLI.Bruker.PrmScheduling;
+using Pwiz.Vendor.Bruker.PrmScheduling;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
@@ -84,12 +85,12 @@ namespace pwiz.Skyline.Controls.Graphs
             {
                 cbGraphType.Items.AddRange(new object[]
                 {
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Concurrent_frames, SchedulingMetrics.CONCURRENT_FRAMES),
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Max_sampling_times, SchedulingMetrics.MAX_SAMPLING_TIMES),
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Mean_sampling_times, SchedulingMetrics.MEAN_SAMPLING_TIMES),
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Redundancy_of_targets, SchedulingMetrics.REDUNDANCY_OF_TARGETS),
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Targets_per_frame, SchedulingMetrics.TARGETS_PER_FRAME),
-                    new MetricDisplay(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table)
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Concurrent_frames, SchedulingMetrics.CONCURRENT_FRAMES),
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Max_sampling_times, SchedulingMetrics.MAX_SAMPLING_TIMES),
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Mean_sampling_times, SchedulingMetrics.MEAN_SAMPLING_TIMES),
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Redundancy_of_targets, SchedulingMetrics.REDUNDANCY_OF_TARGETS),
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Targets_per_frame, SchedulingMetrics.TARGETS_PER_FRAME),
+                    new MetricDisplay(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table)
                 });
                 cbGraphType.SelectedIndex = 0;
                 cbGraphType.Visible = true;
@@ -102,6 +103,11 @@ namespace pwiz.Skyline.Controls.Graphs
             }
 
             masterPane.PaneList.Add(_pane);
+            // The pane is added after the control has been laid out, so nothing resizes it
+            // and it keeps ZedGraph's default 500x375 rect - which happens to fill the dialog
+            // at 96 DPI and covers two thirds of it at 150% (issue #4599)
+            using (var g = graphControl.CreateGraphics())
+                masterPane.ReSize(g, new RectangleF(0, 0, graphControl.Width, graphControl.Height));
             UpdateGraph();
         }
 
@@ -115,7 +121,7 @@ namespace pwiz.Skyline.Controls.Graphs
             public string Name { get; }
             public SchedulingMetrics Metrics { get; }
 
-            public MetricDisplay(string name, SchedulingMetrics metrics = (SchedulingMetrics)(-1))
+            public MetricDisplay(string name, SchedulingMetrics metrics = unchecked((SchedulingMetrics)(-1)))
             {
                 Name = name;
                 Metrics = metrics;
@@ -153,7 +159,7 @@ namespace pwiz.Skyline.Controls.Graphs
         private void cbGraphType_SelectedIndexChanged(object sender, EventArgs e)
         {
             var metricDisplay = (MetricDisplay) cbGraphType.SelectedItem;
-            if (!metricDisplay.Name.Equals(Resources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table))
+            if (!metricDisplay.Name.Equals(GraphsResources.ExportMethodScheduleGraph_ExportMethodScheduleGraph_Target_table))
             {
                 graphControl.Visible = true;
                 dataGridView.Visible = false;

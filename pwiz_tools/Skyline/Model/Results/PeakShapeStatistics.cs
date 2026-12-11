@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using pwiz.Skyline.Util;
+using System.Linq;
+using pwiz.Common.SystemUtil;
 
 namespace pwiz.Skyline.Model.Results
 {
@@ -8,8 +9,39 @@ namespace pwiz.Skyline.Model.Results
     {
         public static PeakShapeStatistics Calculate(IList<double> times, IList<double> intensities)
         {
-            int count = times.Count;
-            Assume.AreEqual(count, intensities.Count);
+            Assume.AreEqual(times.Count, intensities.Count);
+            return CalculateFromSpans(times as double[] ?? times.ToArray(),
+                intensities as double[] ?? intensities.ToArray());
+        }
+
+        public static PeakShapeStatistics CalculateFromTimeIntensities(TimeIntensities timeIntensities, int startIndex,
+            int endIndex, float backgroundLevel)
+        {
+            if (endIndex < startIndex)
+            {
+                return null;
+            }
+
+            int count = endIndex - startIndex + 1;
+            // Peaks are usually a few dozen points wide, so their values fit on the stack
+            const int maxStackCount = 256;
+            Span<double> times = count <= maxStackCount ? stackalloc double[count] : new double[count];
+            Span<double> intensities = count <= maxStackCount ? stackalloc double[count] : new double[count];
+            var allTimes = timeIntensities.Times.AsSpan().Slice(startIndex, count);
+            var allIntensities = timeIntensities.Intensities.AsSpan().Slice(startIndex, count);
+            for (int i = 0; i < count; i++)
+            {
+                times[i] = allTimes[i];
+                intensities[i] = Math.Max(0, allIntensities[i] - backgroundLevel);
+            }
+
+            return CalculateFromSpans(times, intensities);
+        }
+
+        private static PeakShapeStatistics CalculateFromSpans(ReadOnlySpan<double> times, ReadOnlySpan<double> intensities)
+        {
+            int count = times.Length;
+            Assume.AreEqual(count, intensities.Length);
             if (count == 0)
             {
                 return null;
@@ -46,9 +78,11 @@ namespace pwiz.Skyline.Model.Results
 
             var meanTime = totalTimeTimesArea / totalArea;
             double medianTime = FindTimeWithAccumulatedArea(times, intensities, totalArea / 2);
-            double stdDev = Math.Sqrt(GetTotalVariance(times, intensities, meanTime) / totalArea);
-            double skewness = CalculateTotalSkewness(times, intensities, meanTime) / Math.Pow(stdDev, 3) / totalArea;
-            double kurtosis = CalculateTotalKurtosis(times, intensities, meanTime) / Math.Pow(stdDev, 4) / totalArea - 3;
+            CalculateMomentTotals(times, intensities, meanTime,
+                out double totalVariance, out double totalSkewness, out double totalKurtosis);
+            double stdDev = Math.Sqrt(totalVariance / totalArea);
+            double skewness = totalSkewness / Math.Pow(stdDev, 3) / totalArea;
+            double kurtosis = totalKurtosis / Math.Pow(stdDev, 4) / totalArea - 3;
             return new PeakShapeStatistics
             {
                 Area = totalArea,
@@ -58,25 +92,6 @@ namespace pwiz.Skyline.Model.Results
                 Skewness = skewness,
                 Kurtosis = kurtosis
             };
-        }
-
-        public static PeakShapeStatistics CalculateFromTimeIntensities(TimeIntensities timeIntensities, int startIndex,
-            int endIndex, float backgroundLevel)
-        {
-            if (endIndex < startIndex)
-            {
-                return null;
-            }
-
-            var times = new List<double>(endIndex - startIndex + 1);
-            var intensities = new List<double>(endIndex - startIndex + 1);
-            for (int i = startIndex; i <= endIndex; i++)
-            {
-                times.Add(timeIntensities.Times[i]);
-                intensities.Add(Math.Max(0, timeIntensities.Intensities[i] - backgroundLevel));
-            }
-
-            return Calculate(times, intensities);
         }
 
         private PeakShapeStatistics()
@@ -96,10 +111,10 @@ namespace pwiz.Skyline.Model.Results
 
         public double Kurtosis { get; private set; }
 
-        private static double FindTimeWithAccumulatedArea(IList<double> times, IList<double> intensities, double targetArea)
+        private static double FindTimeWithAccumulatedArea(ReadOnlySpan<double> times, ReadOnlySpan<double> intensities, double targetArea)
         {
-            int count = times.Count;
-            Assume.AreEqual(count, intensities.Count);
+            int count = times.Length;
+            Assume.AreEqual(count, intensities.Length);
             if (targetArea <= 0)
             {
                 return times[0];
@@ -133,10 +148,29 @@ namespace pwiz.Skyline.Model.Results
             return double.NaN;
         }
 
-        private static double GetTotalVariance(IList<double> times, IList<double> intensities, double mean)
+        /// <summary>
+        /// Calculates in one pass the intermediate values that determine the variance, skewness and kurtosis:
+        /// the integrals of (x - mean)^2, (x - mean)^3 and (x - mean)^4 over the piecewise linear peak.
+        /// To turn the totals into the statistics, divide the variance total by the area, the skewness total
+        /// by (area * stdDev^3), and the kurtosis total by (area * stdDev^4) and then subtract 3.
+        /// The upper end of each segment is the lower end of the next, so each point's powers of its
+        /// distance from the mean are computed once and carried to the next segment.
+        /// </summary>
+        private static void CalculateMomentTotals(ReadOnlySpan<double> times, ReadOnlySpan<double> intensities,
+            double mean, out double totalVariance, out double totalSkewness, out double totalKurtosis)
         {
-            double totalVariance = 0;
-            for (int i = 0; i < times.Count - 1; i++)
+            totalVariance = 0;
+            totalSkewness = 0;
+            totalKurtosis = 0;
+            if (times.Length < 2)
+            {
+                return;
+            }
+
+            double lowerPow3 = Math.Pow(times[0] - mean, 3);
+            double lowerPow4 = Math.Pow(times[0] - mean, 4);
+            double lowerPow5 = Math.Pow(times[0] - mean, 5);
+            for (int i = 0; i < times.Length - 1; i++)
             {
                 var time1 = times[i];
                 var time2 = times[i + 1];
@@ -144,74 +178,36 @@ namespace pwiz.Skyline.Model.Results
                 var intensity2 = intensities[i + 1];
                 var width = time2 - time1;
                 var slope = (intensity2 - intensity1) / width;
-                // Calculate the integral from time1 to time2 of:
+                double upperPow3 = Math.Pow(time2 - mean, 3);
+                double upperPow4 = Math.Pow(time2 - mean, 4);
+                double upperPow5 = Math.Pow(time2 - mean, 5);
+
+                // The integral from time1 to time2 of:
                 // (x - mean) ^ 2 * (intensity1 + slope * (x - time1)) dx
-                var lowerIntegral = Math.Pow(time1 - mean, 3) *
+                var lowerIntegral = lowerPow3 *
                     (slope * (3 * time1 + mean - 4 * time1) + 4 * intensity1) / 12;
-                var upperIntegral = Math.Pow(time2 - mean, 3) *
+                var upperIntegral = upperPow3 *
                     (slope * (3 * time2 + mean - 4 * time1) + 4 * intensity1) / 12;
                 totalVariance += upperIntegral - lowerIntegral;
-            }
 
-            return totalVariance;
-        }
-
-        /// <summary>
-        /// Calculate an intermediate value that is used to determine the skewness.
-        /// The value being calculated is the integral of (x - mean)^3.
-        /// In order to turn the value returned from this function into the actual skewness value, you need to
-        /// divide by (area * stdDev^3).
-        /// </summary>
-        private static double CalculateTotalSkewness(IList<double> times, IList<double> intensities, double mean)
-        {
-            double totalSkewness = 0;
-            for (int i = 0; i < times.Count - 1; i++)
-            {
-                var time1 = times[i];
-                var time2 = times[i + 1];
-                var intensity1 = intensities[i];
-                var intensity2 = intensities[i + 1];
-                var width = time2 - time1;
-                var slope = (intensity2 - intensity1) / width;
-                // Calculate the integral from time1 to time2 of:
-                // (x-mean)^3 * (intensity1 + slope * (x - time1)) dx
-                var lowerIntegral = Math.Pow(time1 - mean, 4) *
+                // (x - mean) ^ 3 * (intensity1 + slope * (x - time1)) dx
+                lowerIntegral = lowerPow4 *
                     (slope * (4 * time1 + mean - 5 * time1) + 5 * intensity1) / 20;
-                var upperIntegral = Math.Pow(time2 - mean, 4) *
+                upperIntegral = upperPow4 *
                     (slope * (4 * time2 + mean - 5 * time1) + 5 * intensity1) / 20;
                 totalSkewness += upperIntegral - lowerIntegral;
-            }
 
-            return totalSkewness;
-        }
-
-        /// <summary>
-        /// Calculate an intermediate value that is used to determine the kurtosis.
-        /// The value being calculated is the integral of (x - mean)^4.
-        /// In order to turn the value returned from this function into the actual kurtosis value, you need to
-        /// divide by (area * stdDev^3) and then subtract 3.
-        /// </summary>
-        private static double CalculateTotalKurtosis(IList<double> times, IList<double> intensities, double mean)
-        {
-            double totalKurtosis = 0;
-            for (int i = 0; i < times.Count - 1; i++)
-            {
-                var time1 = times[i];
-                var time2 = times[i + 1];
-                var intensity1 = intensities[i];
-                var intensity2 = intensities[i + 1];
-                var width = time2 - time1;
-                var slope = (intensity2 - intensity1) / width;
-                // Calculate the integral from time1 to time2 of:
-                // (x-mean)^4 * (intensity1 + slope * (x - time1)) dx
-                var lowerIntegral = Math.Pow(time1 - mean, 5) *
+                // (x - mean) ^ 4 * (intensity1 + slope * (x - time1)) dx
+                lowerIntegral = lowerPow5 *
                     (slope * (5 * time1 + mean - 6 * time1) + 6 * intensity1) / 30;
-                var upperIntegral = Math.Pow(time2 - mean, 5) *
+                upperIntegral = upperPow5 *
                     (slope * (5 * time2 + mean - 6 * time1) + 6 * intensity1) / 30;
                 totalKurtosis += upperIntegral - lowerIntegral;
-            }
 
-            return totalKurtosis;
+                lowerPow3 = upperPow3;
+                lowerPow4 = upperPow4;
+                lowerPow5 = upperPow5;
+            }
         }
     }
 }

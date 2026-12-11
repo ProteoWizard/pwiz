@@ -1,4 +1,4 @@
-﻿//
+//
 // $Id$
 //
 //
@@ -26,6 +26,10 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using CustomProgressCell;
+using pwiz.CommonMsData;
+using pwiz.CommonMsData.RemoteApi;
+using pwiz.CommonMsData.RemoteApi.Unifi;
+using pwiz.CommonMsData.RemoteApi.WatersConnect;
 
 namespace MSConvertGUI
 {
@@ -45,19 +49,17 @@ namespace MSConvertGUI
         private string _outputFolder;
         private string _options;
         private List<MainLogic> _tasksRunningList;
-        private Map<string, UnifiBrowserForm.Credentials> _unifiCredentialsByUrl;
         private Map<string, int> _usedOutputFilenames;
         private object _calculateSHA1Mutex = new object();
         private object _cancelMutex = new object();
 
-        public ProgressForm(IEnumerable<object> filesToProcess, string outputFolder, string options, Map<string, UnifiBrowserForm.Credentials> unifiCredentialsByUrl)
+        public ProgressForm(IEnumerable<object> filesToProcess, string outputFolder, string options)
         {
             InitializeComponent();
             _filesToProcess = filesToProcess;
             _outputFolder = outputFolder;
             _options = options;
             _tasksRunningList = new List<MainLogic>();
-            _unifiCredentialsByUrl = unifiCredentialsByUrl;
             _usedOutputFilenames = new Map<string, int>();
         }
 
@@ -129,18 +131,36 @@ namespace MSConvertGUI
             info.updateTextbox.Visible = true;
         }
 
-        private StringBuilder _stderrBuffer = new StringBuilder();
+        // One partial line per source, so pieces written by jobs converting in parallel are not
+        // spliced into each other's lines. The key is the writing job, or this form for text
+        // written outside any job.
+        private readonly Dictionary<object, StringBuilder> _stderrBuffers = new Dictionary<object, StringBuilder>();
+
+        /// <summary>Adds a line written to stderr to the log of the job that wrote it, or to every
+        /// running job's log when no job is known to have written it.</summary>
         private void ShowStderr(object sender, string stderr)
         {
-            _stderrBuffer.Append(stderr);
-            if (!stderr.EndsWith("\n"))
+            var job = sender as JobInfo;
+            string line;
+            lock (_stderrBuffers)
+            {
+                object key = (object)job ?? this;
+                if (!_stderrBuffers.TryGetValue(key, out var buffer))
+                    _stderrBuffers[key] = buffer = new StringBuilder();
+                buffer.Append(stderr);
+                if (!stderr.EndsWith("\n"))
+                    return;
+                line = buffer.ToString();
+                buffer.Clear();
+            }
+
+            if (job != null)
+            {
+                UpdateLog(line, job);
                 return;
-
-            // TODO: handle stderr coming from different threads when converting in parallel
+            }
             foreach (var item in _tasksRunningList.Where(t => t.JobInfo.Started && !t.JobInfo.Finished))
-                UpdateLog(_stderrBuffer.ToString(), item.JobInfo);
-
-            _stderrBuffer.Clear();
+                UpdateLog(line, item.JobInfo);
         }
 
         private void ProgressForm_Load(object sender, EventArgs e)
@@ -189,12 +209,20 @@ namespace MSConvertGUI
                 _tasksRunningList.Add(runProgram);
                 info.workProcess = runProgram;
 
-                string workItem = (item as INetworkSource)?.Url ?? item.ToString();
-                if (MainForm.IsNetworkSource(item))
-                    workItem = _unifiCredentialsByUrl[workItem].GetUrlWithAuthentication(workItem);
+                string workItem;
+                if (item is UnifiUrl unifiUrl)
+                    workItem = unifiUrl.GetAuthenticatedUrl();
+                else if (item is WatersConnectUrl wcUrl)
+                    workItem = wcUrl.GetAuthenticatedUrl();
+                else if (item is MsDataFilePath msDataFilePath)
+                    workItem = msDataFilePath.FilePath;
+                else if (item is CredentialUrl credentialUrl)
+                    workItem = credentialUrl.Url;
+                else
+                    workItem = item.ToString();
 
                 var config = runProgram.ParseCommandLine(_outputFolder, (workItem + "|" + _options).Trim('|'));
-                config.WriteConfig.continueOnError = true;
+                config.WriteConfig.ContinueOnError = true;
                 runProgram.QueueWork(config);
             }
 
@@ -203,6 +231,7 @@ namespace MSConvertGUI
 
         private void ProgressForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            Program.StderrCaptured -= ShowStderr;
             lock (_cancelMutex)
             {
                 MainLogic.ClearQueue();

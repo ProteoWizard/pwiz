@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!--
+    Production MSBuild port of Jamfile.jam (bjam is retired in the .NET 8 build).
+    Builds the native x64 Hardklor.exe bundled next to Skyline for the Hardklor/Bullseye
+    feature-detection pipeline. Sources, include dirs and preprocessor defines mirror
+    Jamfile.jam exactly so this artifact matches the historical bjam-built Hardklor.exe.
+
+    dotnet build (the .NET SDK MSBuild) cannot build a C++ vcxproj, so the net8 Skyline
+    build produces this exe via a separate VS MSBuild step (see pwiz_tools\Skyline\build.bat)
+    and Skyline.csproj deploys it via a Content include (see Skyline.csproj).
+  -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>16.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{f4f75477-6df1-4ba3-b97c-c52df0fd8623}</ProjectGuid>
+    <RootNamespace>Hardklor</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <!-- Prefer the VS2022 v143 toolset (the documented Skyline build requirement); fall back to
+       v145 on newer-only VS installs that don't ship v143. A command-line
+       -p:PlatformToolset=<name> still overrides both. -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset Condition="!Exists('$(VCTargetsPath)\Platforms\x64\PlatformToolsets\v143')">v145</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset Condition="!Exists('$(VCTargetsPath)\Platforms\x64\PlatformToolsets\v143')">v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <!-- Keep build artifacts inside the project's own bin\obj (both gitignored) so the
+       output path is deterministic for Skyline.csproj's Content include. -->
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;_CONSOLE;XML_STATIC;_PROTEOWIZARD;_CRT_SECURE_NO_WARNINGS;_NO_THERMORAW;_NOSQLITE;_LARGEFILE_SOURCE;_FILE_OFFSET_BITS=64;HAVE_MEMMOVE;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>MSToolkit\include;..\..\..\..\libraries\expat-2.0.1\lib;..\..\..\..\libraries\zlib-1.2.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <DisableSpecificWarnings>4131;4244;4127;4100;4189;4389;4101;4706;4505;5286;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>false</ConformanceMode>
+      <Optimization>MaxSpeed</Optimization>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;XML_STATIC;_PROTEOWIZARD;_CRT_SECURE_NO_WARNINGS;_NO_THERMORAW;_NOSQLITE;_LARGEFILE_SOURCE;_FILE_OFFSET_BITS=64;HAVE_MEMMOVE;_SCL_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>MSToolkit\include;..\..\..\..\libraries\expat-2.0.1\lib;..\..\..\..\libraries\zlib-1.2.3;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- 4267 (size_t -> smaller int) fires 16 times in the vendored MSToolkit
+           sources (RAMPface.cpp, saxmz*handler.cpp, Czran.cpp). Suppressed for
+           Release only: the Debug list above deliberately omits it so the
+           narrowing stays visible while developing. -->
+      <DisableSpecificWarnings>4131;4244;4127;4100;4189;4389;4101;4706;4505;5286;4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <!--
+    zlib-1.2.3 and expat-2.0.1 ship as tarballs under $(PWIZ_ROOT_PATH)\libraries and are
+    extracted at build time (the Jam build does this via ext-zlib.jam / expat.jam). Replicate
+    that here with the repo's bundled bsdtar so the vcxproj builds standalone, without bjam
+    having run first. Idempotent: skipped once the sources are present. The extracted trees
+    (libraries\zlib-1.2.3, libraries\expat-2.0.1) are gitignored.
+  -->
+  <Target Name="ExtractBundledLibs" BeforeTargets="ClCompile">
+    <PropertyGroup>
+      <LibrariesDir>$(ProjectDir)..\..\..\..\libraries</LibrariesDir>
+    </PropertyGroup>
+    <Exec Condition="!Exists('$(LibrariesDir)\zlib-1.2.3\zlib.h')"
+          Command="&quot;$(LibrariesDir)\bsdtar.exe&quot; -xjf &quot;$(LibrariesDir)\zlib-1.2.3.tar.bz2&quot; *.c *.h"
+          WorkingDirectory="$(LibrariesDir)" />
+    <Exec Condition="!Exists('$(LibrariesDir)\expat-2.0.1\lib\expat.h')"
+          Command="&quot;$(LibrariesDir)\bsdtar.exe&quot; -xjf &quot;$(LibrariesDir)\expat-2.0.1.tar.bz2&quot; *.c *.h"
+          WorkingDirectory="$(LibrariesDir)" />
+  </Target>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\adler32.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\compress.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\crc32.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\deflate.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\gzio.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\infback.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inffast.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inflate.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\inftrees.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\trees.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\uncompr.c" />
+    <ClCompile Include="..\..\..\..\libraries\zlib-1.2.3\zutil.c" />
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmlparse.c" />
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmlrole.c" />
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok.c" />
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok_impl.c" />
+    <ClCompile Include="..\..\..\..\libraries\expat-2.0.1\lib\xmltok_ns.c" />
+    <ClCompile Include="MSToolkit\src\MSToolkit\MSObject.cpp" />
+    <ClCompile Include="MSToolkit\src\MSToolkit\MSReader.cpp" />
+    <ClCompile Include="MSToolkit\src\MSToolkit\mzMLWriter.cpp" />
+    <ClCompile Include="MSToolkit\src\MSToolkit\pepXMLWriter.cpp" />
+    <ClCompile Include="MSToolkit\src\MSToolkit\Spectrum.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\BasicChromatogram.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\BasicSpectrum.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\Czran.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\MSNumpress.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\mzParser.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\mzp_base64.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\PWIZface.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\RAMPface.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\saxhandler.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\saxmzmlhandler.cpp" />
+    <ClCompile Include="MSToolkit\src\mzParser\saxmzxmlhandler.cpp" />
+    <ClCompile Include="Hardklor\CAveragine.cpp" />
+    <ClCompile Include="Hardklor\CHardklor.cpp" />
+    <ClCompile Include="Hardklor\CHardklor2.cpp" />
+    <ClCompile Include="Hardklor\CHardklorFileReader.cpp" />
+    <ClCompile Include="Hardklor\CHardklorOutput.cpp" />
+    <ClCompile Include="Hardklor\CHardklorParser.cpp" />
+    <ClCompile Include="Hardklor\CHardklorProtein.cpp" />
+    <ClCompile Include="Hardklor\CHardklorSetting.cpp" />
+    <ClCompile Include="Hardklor\CHardklorVariant.cpp" />
+    <ClCompile Include="Hardklor\CMercury8.cpp" />
+    <ClCompile Include="Hardklor\CModelLibrary.cpp" />
+    <ClCompile Include="Hardklor\CNoiseReduction.cpp" />
+    <ClCompile Include="Hardklor\CPeriodicTable.cpp" />
+    <ClCompile Include="Hardklor\CSpecAnalyze.cpp" />
+    <ClCompile Include="Hardklor\CSplitSpectrum.cpp" />
+    <ClCompile Include="Hardklor\FFT-HK.cpp" />
+    <ClCompile Include="Hardklor\FFT.cpp" />
+    <ClCompile Include="Hardklor\HardklorApp.cpp" />
+    <ClCompile Include="Hardklor\S2N.cpp" />
+    <ClCompile Include="Hardklor\Smooth.cpp" />
+    <ClCompile Include="Hardklor\SpecAnalyzeSupport.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Hardklor\CAveragine.h" />
+    <ClInclude Include="Hardklor\CHardklor.h" />
+    <ClInclude Include="Hardklor\CHardklor2.h" />
+    <ClInclude Include="Hardklor\CHardklorFileReader.h" />
+    <ClInclude Include="Hardklor\CHardklorOutput.h" />
+    <ClInclude Include="Hardklor\CHardklorParser.h" />
+    <ClInclude Include="Hardklor\CHardklorProtein.h" />
+    <ClInclude Include="Hardklor\CHardklorSetting.h" />
+    <ClInclude Include="Hardklor\CHardklorVariant.h" />
+    <ClInclude Include="Hardklor\CMercury8.h" />
+    <ClInclude Include="Hardklor\CModelLibrary.h" />
+    <ClInclude Include="Hardklor\CNoiseReduction.h" />
+    <ClInclude Include="Hardklor\CPeriodicTable.h" />
+    <ClInclude Include="Hardklor\CSpecAnalyze.h" />
+    <ClInclude Include="Hardklor\CSplitSpectrum.h" />
+    <ClInclude Include="Hardklor\FFT-HK.h" />
+    <ClInclude Include="Hardklor\FFT.h" />
+    <ClInclude Include="Hardklor\HardklorTypes.h" />
+    <ClInclude Include="Hardklor\mercury.h" />
+    <ClInclude Include="Hardklor\S2N.h" />
+    <ClInclude Include="Hardklor\Smooth.h" />
+    <ClInclude Include="Hardklor\SpecAnalyzeSupport.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

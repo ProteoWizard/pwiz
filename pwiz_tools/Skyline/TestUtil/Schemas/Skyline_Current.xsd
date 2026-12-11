@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="0.9">
   <!-- ================================================================== -->
   <!-- Root type -->
@@ -300,9 +300,26 @@
         <xs:complexType>
           <xs:attribute name="min_peptides_per_protein" type="xs:integer"/>
           <xs:attribute name="group_proteins" type="xs:boolean" />
+          <xs:attribute name="gene_level_parsimony" type="xs:boolean" />
           <xs:attribute name="find_minimal_protein_list" type="xs:boolean" />
           <xs:attribute name="remove_subset_proteins" type="xs:boolean" />
           <xs:attribute name="shared_peptides" type="xs:string" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="imputation" minOccurs="0" maxOccurs="1">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="alignment" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:attribute name="type" type="xs:string" />
+                <xs:attribute name="name" type="xs:string" />
+                <xs:attribute name="regression_method" type="xs:string" />
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="max_rt_shift" type="xs:double" />
+          <xs:attribute name="max_peak_width_var" type="xs:double" />
+          <xs:attribute name="impute_missing" type="xs:boolean" />
         </xs:complexType>
       </xs:element>
     </xs:sequence>
@@ -494,6 +511,7 @@
                 <xs:attribute name="windows_per_scan" type="xs:nonNegativeInteger"/>
               </xs:complexType>
             </xs:element>
+            <xs:element name="spectrum_filter" type="spectrum_filter_type" minOccurs="0" maxOccurs="unbounded"/>
           </xs:sequence>
           <xs:attribute name="precursor_filter" type="xs:double"/>
           <xs:attribute name="precursor_left_filter" type="xs:double"/>
@@ -504,6 +522,7 @@
           <xs:attribute name="product_res_mz" type="xs:double"/>
           <xs:attribute name="precursor_isotopes" type="full_scan_precursor_isotope_type"/>
           <xs:attribute name="precursor_isotope_filter" type="xs:double"/>
+          <xs:attribute name="include_minus_one_precursor" type="xs:boolean"/>
           <xs:attribute name="precursor_mass_analyzer" type="full_scan_mass_analyzer_type"/>
           <xs:attribute name="precursor_res" type="xs:double"/>
           <xs:attribute name="precursor_res_mz" type="xs:double"/>
@@ -588,15 +607,7 @@
       <xs:element name="group_comparison" minOccurs="0" maxOccurs="unbounded">
         <xs:complexType>
           <xs:sequence>
-            <xs:element name="format_detail" minOccurs="0" maxOccurs="unbounded">
-              <xs:complexType>
-                <xs:attribute name="color" type="xs:string"/>
-                <xs:attribute name="expr" type="xs:string"/>
-                <xs:attribute name="labeled" type="xs:boolean"/>
-                <xs:attribute name="symbol_type" type="xs:string"/>
-                <xs:attribute name="point_size" type="xs:string"/>
-              </xs:complexType>
-            </xs:element>
+            <xs:element name="format_detail" type="format_detail_type" minOccurs="0" maxOccurs="unbounded" />
           </xs:sequence>
           <xs:attribute name="name" type="xs:string"/>
           <xs:attribute name="control_annotation" type="xs:string"/>
@@ -763,6 +774,13 @@
           </xs:choice>
         </xs:complexType>
       </xs:element>
+      <xs:element name="relative_abundance_formatting" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="format_detail" type="format_detail_type" minOccurs="0" maxOccurs="unbounded" />
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
     </xs:sequence>
     <xs:attribute name="document_guid" type="xs:string" use="optional"/>
     <xs:attribute name="audit_logging" type="xs:boolean" use="optional"/>
@@ -804,6 +822,24 @@
             </xs:element>
           </xs:sequence>
           <xs:attribute name="name" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="alignments" maxOccurs="unbounded" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="alignment" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="measured" type="xs:base64Binary"/>
+                  <xs:element name="aligned" type="xs:base64Binary"/>
+                </xs:sequence>
+                <xs:attribute name="file" type="xs:string"/>
+                <xs:attribute name="length" type="xs:integer"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="library" type="xs:string"/>
+          <xs:attribute name="batch" type="xs:string"/>
         </xs:complexType>
       </xs:element>
     </xs:sequence>
@@ -891,6 +927,7 @@
         <xs:attribute name="internal_standard_concentration" type="xs:double" />
         <xs:attribute name="normalization_method" type="xs:string" />
         <xs:attribute name="attribute_group_id" type="xs:string" />
+        <xs:attribute name="surrogate_calibration_curve" type="xs:string" />
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
@@ -1145,19 +1182,7 @@
     <xs:complexContent>
       <xs:extension base = "doc_parent_node_type">
         <xs:sequence>
-          <xs:element name="spectrum_filter" minOccurs="0" maxOccurs="unbounded">
-            <xs:complexType>
-              <xs:sequence>
-                <xs:element name="filter" minOccurs="0" maxOccurs="unbounded">
-                  <xs:complexType>
-                    <xs:attribute name="column" type="xs:string"/>
-                    <xs:attribute name="opname" type="xs:string"/>
-                    <xs:attribute name="operand" type="xs:string"/>
-                  </xs:complexType>
-                </xs:element>
-              </xs:sequence>
-            </xs:complexType>
-          </xs:element>
+          <xs:element name="spectrum_filter" type="spectrum_filter_type" minOccurs="0" maxOccurs="unbounded" />
           <xs:element name="bibliospec_spectrum_info" minOccurs="0" maxOccurs="unbounded">
             <xs:complexType>
               <xs:complexContent>
@@ -1470,6 +1495,7 @@
       <xs:enumeration value="PRM"/>
       <xs:enumeration value="SureQuant"/>
       <xs:enumeration value="Targeted"/>
+      <xs:enumeration value="EI"/>
     </xs:restriction>
   </xs:simpleType>
   <xs:simpleType name="retention_time_filtering_type">
@@ -1715,6 +1741,12 @@
       </xs:extension>
     </xs:simpleContent>
   </xs:complexType>
+  <xs:complexType name="scored_peak">
+    <xs:attribute name="score" type="xs:double" use="required" />
+    <xs:attribute name="retention_time" type="xs:double" />
+    <xs:attribute name="start_time" type="xs:double" />
+    <xs:attribute name="end_time" type="xs:double" />
+  </xs:complexType>
   <xs:complexType name="modification_type">
     <xs:attribute name="index_aa" type="xs:nonNegativeInteger" use="required"/>
     <xs:attribute name="modification_name" type="xs:string" use="required"/>
@@ -1901,6 +1933,8 @@
           <xs:element name="note" type="note_type" minOccurs="0" maxOccurs="1"/>
           <xs:element name="annotation" type="annotation_type" minOccurs="0"
               maxOccurs="unbounded"/>
+           <xs:element name="original_peak" type="scored_peak" minOccurs="0" maxOccurs="1"/>
+           <xs:element name="reintegrated_peak"    type="scored_peak" minOccurs="0" maxOccurs="1"/>
         </xs:sequence>
         <xs:attribute name="step" type="xs:int"/>
         <xs:attribute name="start_time" type="xs:double"/>
@@ -1922,6 +1956,7 @@
         <xs:attribute name="qvalue" type="xs:float"/>
         <xs:attribute name="zscore" type="xs:float"/>
         <xs:attribute name="user_set" type="user_set" use="optional"/>
+        <xs:attribute name="original_score" type="xs:float"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
@@ -1981,4 +2016,22 @@
       <xs:enumeration value="aligned" />
     </xs:restriction>
   </xs:simpleType>
+  <xs:complexType name="format_detail_type">
+    <xs:attribute name="color" type="xs:string"/>
+    <xs:attribute name="expr" type="xs:string"/>
+    <xs:attribute name="labeled" type="xs:boolean"/>
+    <xs:attribute name="symbol_type" type="xs:string"/>
+    <xs:attribute name="point_size" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="spectrum_filter_type">
+    <xs:sequence>
+      <xs:element name="filter" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="column" type="xs:string"/>
+          <xs:attribute name="opname" type="xs:string"/>
+          <xs:attribute name="operand" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
 </xs:schema>

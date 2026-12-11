@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Don Marsh <donmarsh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -21,7 +21,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
-using pwiz.Skyline.Util;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Controls.Graphs
@@ -72,6 +72,11 @@ namespace pwiz.Skyline.Controls.Graphs
             _finished = true;
             _startBackgroundRender.Set();
         }
+
+        /// <summary>
+        /// True while a render is running on the background thread or waiting to start.
+        /// </summary>
+        public bool IsRenderPending => _rendering != 0 || !_pendingRect.IsEmpty;
 
         public void StartRender()
         {

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -73,7 +73,7 @@ namespace pwiz.SkylineTestFunctional
 
             ShowAndDismissDlg<MultiButtonMsgDlg>(()=>SkylineWindow.NewDocument(), dlg=>dlg.ClickNo());
             Assert.IsNull(FindOpenForm<AuditLogForm>());
-            RunUI(()=>SkylineWindow.LoadFile(format201SkyZip));
+            RunUI(()=>SkylineWindow.OpenDocumentFilePath(format201SkyZip));
             WaitForDocumentLoaded();
             
             // Audit log should be showing
@@ -85,7 +85,7 @@ namespace pwiz.SkylineTestFunctional
             // Saving should update the SavedDocumentFormat to the current version
             Assert.AreEqual(SkylineVersion.CURRENT.SrmDocumentVersion, SkylineWindow.SavedDocumentFormat);
 
-            RunUI(()=>SkylineWindow.LoadFile(format202SkyZip));
+            RunUI(()=>SkylineWindow.OpenDocumentFilePath(format202SkyZip));
 
             // Audit log should not be showing
             Assert.IsNull(FindOpenForm<AuditLogForm>());

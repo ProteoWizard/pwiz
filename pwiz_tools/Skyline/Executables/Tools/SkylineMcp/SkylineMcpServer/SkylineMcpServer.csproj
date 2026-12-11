@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SkylineMcpServer</RootNamespace>
+    <AssemblyName>SkylineMcpServer</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Published as one native executable that needs no .NET runtime: the chat app, not Skyline,
+         starts this server, so it cannot count on finding the runtime Skyline itself runs on. -->
+    <PublishAot>true</PublishAot>
+    <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+    <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+    <GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
+    <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+    <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+    <!-- The version attributes ARE generated: SkylineMcpTest asserts the bundled exe's
+         FileVersion equals the tool ZIP version. The values are forwarded by
+         SkylineAiConnector.csproj's BuildMcpServer target, which computes them from
+         SkylineVersion.targets. With these set to false the exe stamps 0.0.0.0 and no
+         amount of -p:Version= can override it. -->
+    <GenerateAssemblyVersionAttribute>true</GenerateAssemblyVersionAttribute>
+    <GenerateAssemblyFileVersionAttribute>true</GenerateAssemblyFileVersionAttribute>
+    <GenerateAssemblyInformationalVersionAttribute>true</GenerateAssemblyInformationalVersionAttribute>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="0.8.0-preview.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\..\SkylineTool\IJsonToolService.cs" Link="IJsonToolService.cs" />
+    <Compile Include="..\..\..\..\SkylineTool\JsonToolConstants.cs" Link="JsonToolConstants.cs" />
+    <Compile Include="..\..\..\..\SkylineTool\JsonToolModels.cs" Link="JsonToolModels.cs" />
+    <Compile Include="..\..\..\..\SkylineTool\SkylineJsonSerializerContext.cs" Link="SkylineJsonSerializerContext.cs" />
+    <Compile Include="..\..\..\..\SkylineTool\SkylineJsonToolClient.cs" Link="SkylineJsonToolClient.cs" />
+  </ItemGroup>
+
+  <!-- Raises the ILCompiler that PublishAot brings in to 10.0.14, which fixes GHSA-p3jp-9v83-76w9
+       (NU1903 on restore); the reasons for overriding KnownILCompilerPack rather than adding a
+       PackageReference are in pwiz\utility\bindings\NativeAot\MsData.NativeAot.csproj. -->
+  <ItemGroup>
+    <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler">
+      <ILCompilerPackVersion Condition="'%(TargetFramework)' == 'net10.0' and $([MSBuild]::VersionLessThan('%(ILCompilerPackVersion)', '10.0.14'))">10.0.14</ILCompilerPackVersion>
+    </KnownILCompilerPack>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\..\SkylineRunner\Binaries\SkylineRunner.exe">
+      <Link>SkylineRunner.exe</Link>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\..\SkylineRunner\Binaries\SkylineDailyRunner.exe">
+      <Link>SkylineDailyRunner.exe</Link>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

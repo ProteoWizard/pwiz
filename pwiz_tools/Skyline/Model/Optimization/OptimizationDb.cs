@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Kaipo Tamura <kaipot .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -49,23 +49,21 @@ namespace pwiz.Skyline.Model.Optimization
 
         public static string FILTER_OPTDB
         {
-            get { return TextUtil.FileDialogFilter(Resources.OptimizationDb_FILTER_OPTDB_Optimization_Libraries, EXT); }
+            get { return TextUtil.FileDialogFilter(OptimizationResources.OptimizationDb_FILTER_OPTDB_Optimization_Libraries, EXT); }
         }
 
         public const int SCHEMA_VERSION_CURRENT = 3; // Version 3 saves Charge and ProductCharge as TEXT instead of INT to accomodate adduct descriptions
                                                      // No special code needed for reading V2, SQLite is happy to present int as string
 
         private readonly string _path;
-        private readonly ISessionFactory _sessionFactory;
         private readonly ReaderWriterLock _databaseLock;
 
         private DateTime _modifiedTime;
         private OptimizationDictionary _dictLibrary;
 
-        public OptimizationDb(string path, ISessionFactory sessionFactory)
+        public OptimizationDb(string path)
         {
             _path = path;
-            _sessionFactory = sessionFactory;
             _databaseLock = new ReaderWriterLock();
         }
 
@@ -84,12 +82,34 @@ namespace pwiz.Skyline.Model.Optimization
 
         private ISession OpenWriteSession()
         {
-            return new SessionWithLock(_sessionFactory.OpenSession(), _databaseLock, true);
+            // Each session owns the factory it was opened from, so nothing retains one. NHibernate
+            // roots every SessionFactory in the static SessionFactoryObjectFactory.Instances
+            // dictionary until Dispose() removes it, so a retained factory never becomes
+            // collectible - which is what leaked once the NHibernate upgrade stopped these two
+            // disposing after Load. (IrtDb closes the same hole differently, passing a
+            // caller-scoped factory into OpenWriteSession; that shape cannot leak here at all.)
+            //
+            // Ownership does not transfer until the constructor RETURNS, so the window between
+            // has to be guarded: OpenSession() throws if SQLite cannot open the file, and
+            // AbstractSessionWithLock's constructor throws by design when this thread already
+            // holds a read lock. Without the catch the factory is registered, owned by nobody,
+            // and the leak comes back on exactly the error paths no test looks at.
+            var sessionFactory = GetSessionFactory(_path);
+            try
+            {
+                return new SessionWithLock(sessionFactory.OpenSession(), _databaseLock, true, sessionFactory);
+            }
+            catch
+            {
+                sessionFactory.Dispose();
+                throw;
+            }
         }
 
         public IEnumerable<DbOptimization> GetOptimizations()
         {
-            using (var session = new SessionWithLock(_sessionFactory.OpenSession(), _databaseLock, false))
+            using (var sessionFactory = GetSessionFactory(_path))
+            using (var session = new SessionWithLock(sessionFactory.OpenSession(), _databaseLock, false))
             {
                 return session.CreateCriteria(typeof(DbOptimization)).List<DbOptimization>();
             }
@@ -216,46 +236,43 @@ namespace pwiz.Skyline.Model.Optimization
         //Throws DatabaseOpeningException
         public static OptimizationDb GetOptimizationDb(string path, IProgressMonitor loadMonitor, SrmDocument document)
         {
-            var status = new ProgressStatus(string.Format(Resources.OptimizationDb_GetOptimizationDb_Loading_optimization_library__0_, path));
+            var status = new ProgressStatus(string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_Loading_optimization_library__0_, path));
             if (loadMonitor != null)
                 loadMonitor.UpdateProgress(status);
 
             try
             {
                 if (path == null)
-                    throw new OptimizationsOpeningException(Resources.OptimizationDb_GetOptimizationDb_Library_path_cannot_be_null_);
+                    throw new OptimizationsOpeningException(OptimizationResources.OptimizationDb_GetOptimizationDb_Library_path_cannot_be_null_);
 
                 if (!File.Exists(path))
-                    throw new OptimizationsOpeningException(String.Format(Resources.OptimizationDb_GetOptimizationDb_The_file__0__does_not_exist_, path));
+                    throw new OptimizationsOpeningException(String.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__does_not_exist_, path));
 
                 string message;
                 try
                 {
                     //Check for a valid SQLite file and that it has our schema
                     //Allow only one thread at a time to read from the same path
-                    using (var sessionFactory = GetSessionFactory(path))
-                    {
-                        lock (sessionFactory)
-                        {
-                            return new OptimizationDb(path, sessionFactory).Load(loadMonitor, status);
-                        }
-                    }
+                    // NOTE: sessionFactory ownership transfers to OptimizationDb - do
+                    // NOT `using` it. See IonMobilityDb.GetIonMobilityDb for the same
+                    // net472→net8 NHibernate lifecycle fix.
+                    return new OptimizationDb(path).Load(loadMonitor, status);
                 }
                 catch (UnauthorizedAccessException)
                 {
-                    message = string.Format(Resources.OptimizationDb_GetOptimizationDb_You_do_not_have_privilieges_to_access_the_file__0__, path);
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_You_do_not_have_privilieges_to_access_the_file__0__, path);
                 }
                 catch (DirectoryNotFoundException)
                 {
-                    message = string.Format(Resources.OptimizationDb_GetOptimizationDb_The_path_containing__0__does_not_exist_, path);
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_path_containing__0__does_not_exist_, path);
                 }
                 catch (FileNotFoundException)
                 {
-                    message = string.Format(Resources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_created__Perhaps_you_do_not_have_sufficient_privileges_, path);
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_created__Perhaps_you_do_not_have_sufficient_privileges_, path);
                 }
                 catch (SQLiteException)
                 {
-                    message = string.Format(Resources.OptimizationDb_GetOptimizationDb_The_file__0__is_not_a_valid_optimization_library_file_, path);
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__is_not_a_valid_optimization_library_file_, path);
                 }
                 catch (GenericADOException)
                 {
@@ -265,12 +282,12 @@ namespace pwiz.Skyline.Model.Optimization
                     }
                     catch (Exception e)
                     {
-                        message = string.Format(Resources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened__conversion_from_old_format_failed____1_, path, e.Message);
+                        message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened__conversion_from_old_format_failed____1_, path, e.Message);
                     }
                 }
                 catch (Exception e)
                 {
-                    message = string.Format(Resources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened___1_, path, e.Message);
+                    message = string.Format(OptimizationResources.OptimizationDb_GetOptimizationDb_The_file__0__could_not_be_opened___1_, path, e.Message);
                 }
 
                 throw new OptimizationsOpeningException(message);
@@ -337,7 +354,7 @@ namespace pwiz.Skyline.Model.Optimization
             matcher.CreateMatches(newDoc.Settings, peptideList, Settings.Default.StaticModList, Settings.Default.HeavyModList);
             FastaImporter importer = new FastaImporter(newDoc, matcher);
             // ReSharper disable LocalizableElement
-            string text = string.Format(">>{0}\r\n{1}", newDoc.GetPeptideGroupId(true), TextUtil.LineSeparate(peptideList));
+            string text = TextUtil.LineSeparate(PeptideGroupBuilder.PEPTIDE_LIST_PREFIX + newDoc.GetPeptideGroupId(true), TextUtil.LineSeparate(peptideList));
             // ReSharper restore LocalizableElement
             PeptideGroupDocNode imported = importer.Import(new StringReader(text), null, Helpers.CountLinesInString(text)).First();
 

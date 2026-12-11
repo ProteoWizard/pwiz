@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -20,8 +20,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Ionic.Zip;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Lib.BlibData;
 using pwiz.Skyline.Model.Results;
@@ -38,16 +40,18 @@ namespace pwiz.Skyline.Model
     {
         public const string EXT = ".zip";
         public const string EXT_SKY_ZIP = ".sky.zip";
+        private static readonly byte[] ZIP_SIGNATURE = { 0x50, 0x4B, 0x03, 0x04 }; // Zip local file header "PK\3\4"
         private TemporaryDirectory _tempDir;
         public static string FILTER_SHARING
         {
-            get { return TextUtil.FileDialogFilter(Resources.SrmDocumentSharing_FILTER_SHARING_Shared_Files, EXT); }
+            get { return TextUtil.FileDialogFilter(ModelResources.SrmDocumentSharing_FILTER_SHARING_Shared_Files, EXT); }
         }
 
         public SrmDocumentSharing(string sharedPath)
         {
             SharedPath = sharedPath;
             ShareType = ShareType.DEFAULT;
+            UseFileSaver = true;
         }
 
         public SrmDocumentSharing(SrmDocument document, string documentPath, string sharedPath, ShareType shareType) : this(sharedPath)
@@ -57,6 +61,25 @@ namespace pwiz.Skyline.Model
             ShareType = shareType;
         }
 
+        /// <summary>
+        /// Constructor used for publishing documents to Ardia which (1) needs to split large Skyline documents into multiple parts and
+        /// (2) does not need to use FileSaver (which also isn't aware of a multipart .sky.zip files).
+        ///
+        /// Callers using this constructor must support multipart .zip archives.
+        /// </summary>
+        /// <param name="document"></param>
+        /// <param name="documentPath"></param>
+        /// <param name="sharedPath"></param>
+        /// <param name="shareType"></param>
+        /// <param name="useFileSaver">Disables use of FileSaver when renaming a temp file to a final name is unnecessary.</param>
+        /// <param name="zipFileMaxSegmentSize">Configure the max size of a .zip file.</param>
+        public SrmDocumentSharing(SrmDocument document, string documentPath, string sharedPath, ShareType shareType, bool useFileSaver, int zipFileMaxSegmentSize) : 
+            this(document, documentPath, sharedPath, shareType)
+        {
+            UseFileSaver = useFileSaver;
+            ZipFileMaxSegmentSize = zipFileMaxSegmentSize;
+        }
+
         public SrmDocument Document { get; private set; }
         public string DocumentPath { get; private set; }
         public string ViewFilePath { get; set; }
@@ -64,6 +87,9 @@ namespace pwiz.Skyline.Model
         public string SharedPath { get; private set; }
 
         public ShareType ShareType { get; set; }
+
+        public bool UseFileSaver { get; }
+
         private IProgressMonitor ProgressMonitor { get; set; }
         private IProgressStatus _progressStatus;
         private int CountEntries { get; set; }
@@ -71,14 +97,15 @@ namespace pwiz.Skyline.Model
         private string CurrentEntry { get; set; }
         private long ExpectedSize { get; set; }
         private long ExtractedSize { get; set; }
+        private int ZipFileMaxSegmentSize { get; }
 
         private string DefaultMessage
         {
             get
             {
                 return string.Format(Document != null
-                        ? Resources.SrmDocumentSharing_DefaultMessage_Compressing_files_for_sharing_archive__0__
-                        : Resources.SrmDocumentSharing_DefaultMessage_Extracting_files_from_sharing_archive__0__,
+                        ? ModelResources.SrmDocumentSharing_DefaultMessage_Compressing_files_for_sharing_archive__0__
+                        : ModelResources.SrmDocumentSharing_DefaultMessage_Extracting_files_from_sharing_archive__0__,
                     Path.GetFileName(SharedPath));
             }
         }
@@ -132,12 +159,37 @@ namespace pwiz.Skyline.Model
 
         public static string ExtractDir(string sharedPath)
         {
-            string extractDir = Path.GetFileName(sharedPath) ?? string.Empty;
+            string fileName = Path.GetFileName(sharedPath) ?? string.Empty;
+            string extractDir = fileName;
             if (PathEx.HasExtension(extractDir, EXT_SKY_ZIP))
                 extractDir = extractDir.Substring(0, extractDir.Length - EXT_SKY_ZIP.Length);
             else if (PathEx.HasExtension(extractDir, EXT))
                 extractDir = extractDir.Substring(0, extractDir.Length - EXT.Length);
-            return extractDir;
+            else if (PathEx.HasExtension(extractDir, SrmDocument.EXT))
+                extractDir = extractDir.Substring(0, extractDir.Length - SrmDocument.EXT.Length);
+            // Windows drops trailing spaces and periods from folder names (e.g. "c18 .sky" -> "c18 ").
+            // Nothing left (e.g. a file named just ".sky") falls back to the whole file name.
+            var trimmedDir = extractDir.TrimEnd(' ', '.');
+            return trimmedDir.Length > 0 ? trimmedDir : fileName;
+        }
+
+        /// <summary>
+        /// Returns true if the file starts with a zip file header, whatever its extension. A shared
+        /// .sky.zip can lose its .zip extension on the way to a user (e.g. downloaded as "name.sky").
+        /// </summary>
+        public static bool IsZipFile(string path)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var header = new byte[ZIP_SIGNATURE.Length];
+                return stream.Read(header, 0, header.Length) == header.Length && header.SequenceEqual(ZIP_SIGNATURE);
+            }
+            catch (Exception)
+            {
+                // Missing, unreadable or malformed path - leave it to the normal open path to report
+                return false;
+            }
         }
 
         private static string GetNonExistentDir(string dirPath)
@@ -145,7 +197,8 @@ namespace pwiz.Skyline.Model
             int count = 1;
             string dirResult = dirPath;
 
-            while (Directory.Exists(dirResult))
+            // A file can also be in the way, e.g. the zip itself when it has no extension
+            while (Path.Exists(dirResult))
             {
                 // If a directory with the given name already exists, add
                 // a suffix to create a unique folder name.
@@ -174,14 +227,14 @@ namespace pwiz.Skyline.Model
                 if (!file.EndsWith(SrmDocument.EXT)) continue;
 
                 if (!string.IsNullOrEmpty(skylineFile))
-                    throw new IOException(Resources.SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_contains_multiple_Skyline_documents);
+                    throw new IOException(ModelResources.SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_contains_multiple_Skyline_documents);
 
                 skylineFile = file;
             }
 
             if (string.IsNullOrEmpty(skylineFile))
             {
-                throw new IOException(Resources.SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_does_not_contain_any_Skyline_documents);
+                throw new IOException(ModelResources.SrmDocumentSharing_FindSharedSkylineFile_The_zip_file_is_not_a_shared_file_The_file_does_not_contain_any_Skyline_documents);
             }
             return skylineFile;
         }
@@ -232,7 +285,7 @@ namespace pwiz.Skyline.Model
             ProgressMonitor = progressMonitor;
             ProgressMonitor.UpdateProgress(_progressStatus = new ProgressStatus(DefaultMessage));
 
-            using (var zip = new ZipFileShare())
+            using (var zip = new ZipFileShare(ZipFileMaxSegmentSize))
             {
                 try
                 {
@@ -376,7 +429,7 @@ namespace pwiz.Skyline.Model
                 catch (IOException x)
                 {
                     var message = TextUtil.LineSeparate(string.Format(
-                            Resources.SrmDocumentSharing_ShareMinimal_Failure_removing_temporary_directory__0__,
+                            ModelResources.SrmDocumentSharing_ShareMinimal_Failure_removing_temporary_directory__0__,
                             _tempDir.DirPath),
                         x.Message);
                     throw new IOException(message);
@@ -462,13 +515,10 @@ namespace pwiz.Skyline.Model
                     !measuredResults.CacheVersion.Equals(ShareType.SkylineVersion.CacheFormatVersion))
                 {
                     String cacheFileName = Path.GetFileName(pathCache);
-                    if (cacheFileName != null)
-                    {
-                        String newCachePath = Path.Combine(EnsureTempDir().DirPath, cacheFileName);
-                        MinimizeToFile(newCachePath, CacheFormat.FromVersion(ShareType.SkylineVersion.CacheFormatVersion));
-                        zip.AddFile(newCachePath);
-                        return;
-                    }
+                    String newCachePath = Path.Combine(EnsureTempDir().DirPath, cacheFileName);
+                    MinimizeToFile(newCachePath, CacheFormat.FromVersion(ShareType.SkylineVersion.CacheFormatVersion));
+                    zip.AddFile(newCachePath);
+                    return;
                 }
             }
             zip.AddFile(pathCache);
@@ -485,7 +535,7 @@ namespace pwiz.Skyline.Model
                 var minimizer = Document.Settings.MeasuredResults.GetChromCacheMinimizer(Document);
                 var settings = new ChromCacheMinimizer.Settings().ChangeCacheFormat(cacheFormat);
                 var lockObject = new object();
-                ProgressMonitor.UpdateProgress(_progressStatus = _progressStatus.ChangeMessage(Resources.SrmDocumentSharing_MinimizeToFile_Writing_chromatograms));
+                ProgressMonitor.UpdateProgress(_progressStatus = _progressStatus.ChangeMessage(ModelResources.SrmDocumentSharing_MinimizeToFile_Writing_chromatograms));
                 minimizer.Minimize(settings, stats =>
                 {
                     if (ProgressMonitor.IsCanceled)
@@ -507,11 +557,19 @@ namespace pwiz.Skyline.Model
         {
             CountEntries = zip.CountEntries;
 
-            using (var saver = new FileSaver(SharedPath))
+            if (UseFileSaver)
             {
-                zip.Save(saver.SafeName, SrmDocumentSharing_SaveProgress);
+                using (var saver = new FileSaver(SharedPath))
+                {
+                    zip.Save(saver.SafeName, SrmDocumentSharing_SaveProgress);
+                    ProgressMonitor.UpdateProgress(_progressStatus.Complete());
+                    saver.Commit(null);
+                }
+            }
+            else 
+            {
+                zip.Save(SharedPath, SrmDocumentSharing_SaveProgress);
                 ProgressMonitor.UpdateProgress(_progressStatus.Complete());
-                saver.Commit();
             }
         }
 
@@ -571,7 +629,7 @@ namespace pwiz.Skyline.Model
                     else
                     {
                         var message = string.Format(
-                            Resources.SrmDocumentSharing_SrmDocumentSharing_SaveProgress_Compressing__0__,
+                            ModelResources.SrmDocumentSharing_SrmDocumentSharing_SaveProgress_Compressing__0__,
                             e.CurrentEntry.FileName);
                         ProgressMonitor.UpdateProgress(_progressStatus = _progressStatus.ChangeMessage(message));
                     }
@@ -581,13 +639,15 @@ namespace pwiz.Skyline.Model
 
         private class ZipFileShare : IDisposable
         {
+            private const int DISABLE_SEGMENTS = 0;
+
             private readonly ZipFile _zip;
             private readonly IDictionary<string, string> _dictNameToPath;
 
-            public ZipFileShare()
+            public ZipFileShare(int maxOutputSegmentSize = DISABLE_SEGMENTS)
             {
                 // Make sure large files don't cause this to fail.
-                _zip = new ZipFile { UseZip64WhenSaving = Zip64Option.AsNecessary };
+                _zip = new ZipFile (Encoding.UTF8) { UseZip64WhenSaving = Zip64Option.AsNecessary, MaxOutputSegmentSize = maxOutputSegmentSize};
 
                 _dictNameToPath = new Dictionary<string, string>();
             }
@@ -602,8 +662,8 @@ namespace pwiz.Skyline.Model
                 {
                     if (path != existingPath)
                     {
-                        throw new IOException(TextUtil.LineSeparate(string.Format(Resources.ZipFileShare_AddFile_Failed_attempting_to_add_the_file__0_, path),
-                            string.Format(Resources.ZipFileShare_AddFile_The_name___0___is_already_in_use_from_the_path__1_, fileName, existingPath)));
+                        throw new IOException(TextUtil.LineSeparate(string.Format(ModelResources.ZipFileShare_AddFile_Failed_attempting_to_add_the_file__0_, path),
+                            string.Format(ModelResources.ZipFileShare_AddFile_The_name___0___is_already_in_use_from_the_path__1_, fileName, existingPath)));
                     }
 
                     // No need to add exactly the same path twice

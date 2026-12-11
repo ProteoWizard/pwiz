@@ -144,6 +144,36 @@
   <data name="Analyzer">
     <value>アナライザー</value>
   </data>
+  <data name="ApexAnalyteIonCount">
+    <value>頂点アナライトイオンカウント</value>
+  </data>
+  <data name="ApexAnalyteIonCountFragment">
+    <value>頂点アナライトイオンカウントフラグメント</value>
+  </data>
+  <data name="ApexAnalyteIonCountMS1">
+    <value>頂点アナライトイオンカウントMS1</value>
+  </data>
+  <data name="ApexSpectrumId">
+    <value>頂点スペクトルID</value>
+  </data>
+  <data name="ApexSpectrumIdFragment">
+    <value>頂点スペクトルIDフラグメント</value>
+  </data>
+  <data name="ApexSpectrumIdMS1">
+    <value>頂点スペクトルID MS1</value>
+  </data>
+  <data name="ApexTotalIonCount">
+    <value>頂点総イオンカウント</value>
+  </data>
+  <data name="ApexTotalIonCountFragment">
+    <value>頂点総イオンカウントフラグメント</value>
+  </data>
+  <data name="ApexTotalIonCountMS1">
+    <value>頂点総イオンカウントMS1</value>
+  </data>
+  <data name="ApexTransitionIonCount">
+    <value>ピーク頂点時のトランジションイオン数</value>
+  </data>
   <data name="Area">
     <value>面積</value>
   </data>
@@ -219,6 +249,15 @@
   <data name="CalculatedConcentration">
     <value>計算濃度</value>
   </data>
+  <data name="CalculatedConcentrationMessage">
+    <value>計算濃度（メッセージ）</value>
+  </data>
+  <data name="CalculatedConcentrationRaw">
+    <value>計算濃度（生データ）</value>
+  </data>
+  <data name="CalculatedConcentrationStrict">
+    <value>計算濃度（厳密なデータ）</value>
+  </data>
   <data name="CalibrationCurve">
     <value>校正曲線</value>
   </data>
@@ -285,6 +324,9 @@
   <data name="ConfidenceLevel">
     <value>信頼度レベル</value>
   </data>
+  <data name="ConstantNeutralLoss">
+    <value>コンスタントニュートラルロス</value>
+  </data>
   <data name="CountTruncated">
     <value>切断数</value>
   </data>
@@ -348,6 +390,9 @@
   <data name="DetectionZScore">
     <value>検知Zスコア</value>
   </data>
+  <data name="DissociationMethod">
+    <value>解離メソッド</value>
+  </data>
   <data name="DriftTimeFragment">
     <value>ドリフト時間断片</value>
   </data>
@@ -371,6 +416,30 @@
   </data>
   <data name="ExcludeFromCalibration">
     <value>校正から除外</value>
+  </data>
+  <data name="ExemplaryEndTime">
+    <value>代表ピーク終了時間</value>
+  </data>
+  <data name="ExemplaryFilePath">
+    <value>代表ファイルのパス</value>
+  </data>
+  <data name="ExemplaryLibraryName">
+    <value>代表ライブラリ名</value>
+  </data>
+  <data name="ExemplaryPeak">
+    <value>代表ピーク</value>
+  </data>
+  <data name="ExemplaryReplicateName">
+    <value>代表繰り返し測定名</value>
+  </data>
+  <data name="ExemplaryRetentionTime">
+    <value>代表保持時間</value>
+  </data>
+  <data name="ExemplaryScore">
+    <value>代表スコア</value>
+  </data>
+  <data name="ExemplaryStartTime">
+    <value>代表開始時間</value>
   </data>
   <data name="ExplicitAnalyteConcentration">
     <value>表示されたアナライト濃度</value>
@@ -468,6 +537,9 @@
   <data name="Group">
     <value>グループ</value>
   </data>
+  <data name="GroupComparison">
+    <value>グループ比較</value>
+  </data>
   <data name="Height">
     <value>高さ</value>
   </data>
@@ -476,6 +548,15 @@
   </data>
   <data name="Identified">
     <value>同定済み</value>
+  </data>
+  <data name="ImputedEndTime">
+    <value>補完終了時間</value>
+  </data>
+  <data name="ImputedPeak">
+    <value>補完ピーク</value>
+  </data>
+  <data name="ImputedStartTime">
+    <value>補完開始時間</value>
   </data>
   <data name="InChI">
     <value>InChI</value>
@@ -540,6 +621,9 @@
   <data name="IsDecoy">
     <value>同位体デコイ</value>
   </data>
+  <data name="IsolationWindowWidth">
+    <value>単離ウィンドウ幅</value>
+  </data>
   <data name="IsotopeDistIndex">
     <value>同位体分布インデックス</value>
   </data>
@@ -566,6 +650,42 @@
   </data>
   <data name="LastPosition">
     <value>最後の位置</value>
+  </data>
+  <data name="LcPeakAnalyteIonCount">
+    <value>LCピークアナライトイオンカウント</value>
+  </data>
+  <data name="LcPeakAnalyteIonCountFragment">
+    <value>LCピークアナライトイオンカウントフラグメント</value>
+  </data>
+  <data name="LcPeakAnalyteIonCountMS1">
+    <value>LCピークアナライトイオンカウントMS1</value>
+  </data>
+  <data name="LcPeakIonMetricsFragment">
+    <value>LCピークイオンメトリクスフラグメント</value>
+  </data>
+  <data name="LcPeakIonMetricsMS1">
+    <value>LCピークイオンメトリクスMS1</value>
+  </data>
+  <data name="LcPeakTotalIonCount">
+    <value>LCピーク総イオンカウント</value>
+  </data>
+  <data name="LcPeakTotalIonCountFragment">
+    <value>LCピーク総イオンカウントフラグメント</value>
+  </data>
+  <data name="LcPeakTotalIonCountMS1">
+    <value>LCピーク総イオンカウントMS1</value>
+  </data>
+  <data name="LcPeakTotalIonCurrentArea">
+    <value>LCピーク総イオン電流面積</value>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaFragment">
+    <value>LCピーク総イオン電流面積フラグメント</value>
+  </data>
+  <data name="LcPeakTotalIonCurrentAreaMS1">
+    <value>LCピーク総イオン電流面積MS1</value>
+  </data>
+  <data name="LcPeakTransitionIonCount">
+    <value>LCピークにおけるトランジションイオン数</value>
   </data>
   <data name="LibraryCollisionCrossSection">
     <value>ライブラリ衝突断面積</value>
@@ -708,6 +828,9 @@
   <data name="MedianPeakArea">
     <value>ピーク面積の中央値</value>
   </data>
+  <data name="Message">
+    <value>メッセージ</value>
+  </data>
   <data name="Min">
     <value>最小</value>
   </data>
@@ -767,6 +890,21 @@
   </data>
   <data name="MoleculeListAbundance">
     <value>分子リスト存在量</value>
+  </data>
+  <data name="MoleculeListAbundanceMessage">
+    <value>分子リスト存在量（メッセージ）</value>
+  </data>
+  <data name="MoleculeListAbundanceRaw">
+    <value>分子リスト存在量生データ</value>
+  </data>
+  <data name="MoleculeListAbundanceStrict">
+    <value>分子リスト存在量（厳密なデータ）</value>
+  </data>
+  <data name="MoleculeListAbundanceTransitionAveraged">
+    <value>分子リスト存在量（トランジション平均）</value>
+  </data>
+  <data name="MoleculeListAbundanceTransitionSummed">
+    <value>分子リスト存在量（トランジション合計）</value>
   </data>
   <data name="MoleculeListLocator">
     <value>分子リストロケーター</value>
@@ -837,6 +975,15 @@
   <data name="NormalizedArea">
     <value>正規化面積</value>
   </data>
+  <data name="NormalizedAreaMessage">
+    <value>正規化面積（メッセージ）</value>
+  </data>
+  <data name="NormalizedAreaRaw">
+    <value>正規化面積（生データ）</value>
+  </data>
+  <data name="NormalizedAreaStrict">
+    <value>正規化面積（厳密なデータ）</value>
+  </data>
   <data name="NumberOfPoints">
     <value>ポイント数</value>
   </data>
@@ -851,6 +998,21 @@
   </data>
   <data name="OptStep">
     <value>最適ステップ</value>
+  </data>
+  <data name="OriginalEndTime">
+    <value>初期終了時間</value>
+  </data>
+  <data name="OriginalPeak">
+    <value>初期ピーク</value>
+  </data>
+  <data name="OriginalRetentionTime">
+    <value>初期保持時間</value>
+  </data>
+  <data name="OriginalScore">
+    <value>初期スコア</value>
+  </data>
+  <data name="OriginalStartTime">
+    <value>初期開始時間</value>
   </data>
   <data name="PeakGroupEndTime">
     <value>ピークグループ終了時間</value>
@@ -933,6 +1095,9 @@
   <data name="PeptideSequenceLength">
     <value>ペプチドシーケンス長</value>
   </data>
+  <data name="PeptideSpectrumMatchCount">
+    <value>ペプチドスペクトルマッチ数</value>
+  </data>
   <data name="PointCount">
     <value>点数</value>
   </data>
@@ -950,6 +1115,15 @@
   </data>
   <data name="PrecursorCalculatedConcentration">
     <value>プリカーサー計算濃度</value>
+  </data>
+  <data name="PrecursorCalculatedConcentrationMessage">
+    <value>プリカーサー計算濃度（メッセージ）</value>
+  </data>
+  <data name="PrecursorCalculatedConcentrationRaw">
+    <value>プリカーサー計算濃度（生データ）</value>
+  </data>
+  <data name="PrecursorCalculatedConcentrationStrict">
+    <value>プリカーサー計算濃度（厳密なデータ）</value>
   </data>
   <data name="PrecursorCharge">
     <value>プリカーサー電荷</value>
@@ -980,6 +1154,15 @@
   </data>
   <data name="PrecursorNormalizedArea">
     <value>プリカーサー正規化面積</value>
+  </data>
+  <data name="PrecursorNormalizedAreaMessage">
+    <value>プリカーサー正規化面積（メッセージ）</value>
+  </data>
+  <data name="PrecursorNormalizedAreaRaw">
+    <value>プリカーサー正規化面積（生データ）</value>
+  </data>
+  <data name="PrecursorNormalizedAreaStrict">
+    <value>プリカーサー正規化面積（厳密なデータ）</value>
   </data>
   <data name="PrecursorNote">
     <value>プリカーサーメモ</value>
@@ -1041,11 +1224,29 @@
   <data name="ProductNeutralMass">
     <value>プロダクトニュートラル質量</value>
   </data>
+  <data name="ProportionTruncated">
+    <value>切断比</value>
+  </data>
   <data name="Protein">
     <value>タンパク質</value>
   </data>
   <data name="ProteinAbundance">
     <value>タンパク質存在量</value>
+  </data>
+  <data name="ProteinAbundanceMessage">
+    <value>タンパク質存在量（メッセージ）</value>
+  </data>
+  <data name="ProteinAbundanceRaw">
+    <value>タンパク質存在量の生データ</value>
+  </data>
+  <data name="ProteinAbundanceStrict">
+    <value>タンパク質存在量（厳密なデータ）</value>
+  </data>
+  <data name="ProteinAbundanceTransitionAveraged">
+    <value>タンパク質存在量（トランジション平均）</value>
+  </data>
+  <data name="ProteinAbundanceTransitionSummed">
+    <value>タンパク質存在量（トランジション合計）</value>
   </data>
   <data name="ProteinAccession">
     <value>タンパク質アクセッション</value>
@@ -1119,6 +1320,9 @@
   <data name="RatioToStandard">
     <value>標準に対する比率</value>
   </data>
+  <data name="Raw">
+    <value>生データ</value>
+  </data>
   <data name="RawData">
     <value>生データ</value>
   </data>
@@ -1139,6 +1343,21 @@
   </data>
   <data name="Reason">
     <value>理由</value>
+  </data>
+  <data name="ReintegratedEndTime">
+    <value>再積分後の終了時間</value>
+  </data>
+  <data name="ReintegratedPeak">
+    <value>再積分後のピーク</value>
+  </data>
+  <data name="ReintegratedRetentionTime">
+    <value>再積分後の保持時間</value>
+  </data>
+  <data name="ReintegratedScore">
+    <value>再積分後のスコア</value>
+  </data>
+  <data name="ReintegratedStartTime">
+    <value>再積分後の開始時間</value>
   </data>
   <data name="Replicate">
     <value>繰り返し測定</value>
@@ -1299,8 +1518,14 @@
   <data name="StdevTotalAreaRatio">
     <value>Stdev総面積比</value>
   </data>
+  <data name="Strict">
+    <value>厳密なデータ</value>
+  </data>
   <data name="SummaryMessage">
     <value>概要に関するメッセージ</value>
+  </data>
+  <data name="SurrogateExternalStandard">
+    <value>サロゲート外部標準</value>
   </data>
   <data name="TargetQualitativeIonRatio">
     <value>ターゲット定性イオン比</value>
@@ -1349,6 +1574,9 @@
   </data>
   <data name="TransitionCount">
     <value>トランジション数</value>
+  </data>
+  <data name="TransitionIonMetrics">
+    <value>トランジションイオン指標</value>
   </data>
   <data name="TransitionIsDecoy">
     <value>トランジション同位体デコイ</value>

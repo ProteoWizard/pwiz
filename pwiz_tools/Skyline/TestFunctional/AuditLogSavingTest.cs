@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.AuditLog;
+using pwiz.Skyline.Controls.Databinding.AuditLog;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.AuditLog.Databinding;
@@ -25,23 +26,19 @@ namespace pwiz.SkylineTestFunctional
         public void TestAuditLogSaving()
         {
             TestFilesZip = "TestFunctional/AuditLogSavingTest.zip";
-            AuditLogList.IgnoreTestChecks = true;
-            RunFunctionalTest();
-            AuditLogList.IgnoreTestChecks = false;
+            using (new AuditLogList.IgnoreTestChecksScope())
+                RunFunctionalTest();
 
             Assert.IsFalse(IsRecordMode, "Successfully recorded data");
         }
 
-        public bool IsRecordMode
-        {
-            get { return false; }
-        }
+        protected override bool IsRecordMode => false;
 
         protected override void DoTest()
         {
             OpenDocument("Rat_plasma.sky");
 
-            var blockHash = new BlockHash(new SHA1CryptoServiceProvider());
+            var blockHash = new BlockHash(SHA1.Create());
             var fileHashBytes = blockHash.HashFile(TestFilesDir.GetTestPath("Rat_plasma.sky"));
             var fileHashB64 = BlockHash.SafeToBase64(fileHashBytes);
 
@@ -206,7 +203,7 @@ namespace pwiz.SkylineTestFunctional
 
         private static string Hash(byte[] bytes)
         {
-            using (var sha1 = new SHA1CryptoServiceProvider())
+            using (var sha1 = SHA1.Create())
             {
                 return BlockHash.SafeToBase64(sha1.ComputeHash(bytes));
             }

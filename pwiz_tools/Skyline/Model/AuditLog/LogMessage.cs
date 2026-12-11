@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Original author: Tobias Rohde <tobiasr .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  *
@@ -29,6 +29,8 @@ using System.Xml.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
+using pwiz.CommonMsData;
+using pwiz.CommonMsData.RemoteApi;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Util;
 
@@ -110,6 +112,7 @@ namespace pwiz.Skyline.Model.AuditLog
         imported_spectral_library_intensities,
         imported_transition_list,
         imported_transition_list_from_file,
+        imputed_boundaries,
         inserted_data,
         inserted_peptide,
         inserted_peptides,
@@ -135,6 +138,7 @@ namespace pwiz.Skyline.Model.AuditLog
         picked_child,
         picked_children,
         picked_peak,
+        ran_command_line,
         refined_targets,
         reintegrated_peaks,
         removed_all_libraries,
@@ -147,6 +151,7 @@ namespace pwiz.Skyline.Model.AuditLog
         removed_empty_peptides,
         removed_empty_protein,
         removed_empty_proteins,
+        removed_library,
         removed_library_run,
         removed_missing_results,
         removed_peak_from,
@@ -183,7 +188,22 @@ namespace pwiz.Skyline.Model.AuditLog
         edited_ion_mobility_library,
         permuted_isotope_label_simple,
         permuted_isotope_label_complete,
-        added_spectrum_filter
+        added_spectrum_filter,
+        files_tree_node_renamed,
+        files_tree_node_drag_and_drop,
+        files_tree_nodes_drag_and_drop,
+        files_tree_replicates_remove_one,
+        files_tree_replicates_remove_several,
+        files_tree_replicates_remove_all,
+        files_tree_libraries_remove_one,
+        files_tree_libraries_remove_several,
+        files_tree_libraries_remove_all,
+        files_tree_background_proteome_update,
+        files_tree_rt_calculator_update,
+        files_tree_optimization_library_update,
+        files_tree_ion_mobility_library_update,
+        files_tree_spectral_library_update,
+        reordered_elements
     } // N.B. as you add to this, consider whether or not the human-readable message may want to refuse the "peptide"->"molecule" translation for small molecule UI (see ModeUIInvariantMesdsageTypes below)
 
     /// <summary>
@@ -360,6 +380,11 @@ namespace pwiz.Skyline.Model.AuditLog
         {
             if (logLevel == LogLevel.all_info && !AuditLogEntry.ConvertPathsToFileNames)
                 return s;
+
+            // Remote URLs (e.g. waters_connect:, unifi:, ardia:) are not filesystem paths and can
+            // exceed the Windows MAX_PATH limit, so DirectoryInfo would throw. Use the remote file name.
+            if (MsDataFileUri.IsRemoteUrl(s))
+                return ((RemoteUrl) MsDataFileUri.Parse(s)).GetFileName();
 
             return new DirectoryInfo(s).Name;
         }

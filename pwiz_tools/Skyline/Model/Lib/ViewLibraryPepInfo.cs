@@ -17,9 +17,11 @@
  * limitations under the License.
  */
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
@@ -236,8 +238,19 @@ namespace pwiz.Skyline.Model.Lib
         {
             TypedMass massH;
             if (Target != null)
-                massH = settings.GetPrecursorCalc(transitionGroup.TransitionGroup.LabelType, mods)
-                    .GetPrecursorMass(Target);
+            {
+                if (!Target.IsProteomic)
+                {
+                    massH = SequenceMassCalc.FormulaMass(BioMassCalc.MONOISOTOPIC,
+                        transitionGroup.PrecursorAdduct.ApplyToMolecule(Target.Molecule.ParsedMolecule));
+                    return SequenceMassCalc.PersistentMZ(SequenceMassCalc.GetMZ(massH, transitionGroup.PrecursorAdduct.AdductCharge));
+                }
+                else
+                {
+                    massH = settings.GetPrecursorCalc(transitionGroup.TransitionGroup.LabelType, mods)
+                        .GetPrecursorMass(Target);
+                }
+            }
             else
                 massH = new TypedMass(Key.PrecursorMz ?? 0, MassType.Monoisotopic);
             return SequenceMassCalc.PersistentMZ(SequenceMassCalc.GetMZ(massH, transitionGroup.PrecursorAdduct));
@@ -278,12 +291,8 @@ namespace pwiz.Skyline.Model.Lib
                 {
                     var aa = modInfo.ModifiedAminoAcid;
                     var smod = new StaticMod(@"temp",
-                                             aa != 'X' ? aa.ToString(CultureInfo.InvariantCulture) : string.Join(@",", AminoAcid.All),
-                                             null,
-                                             null,
-                                             LabelAtoms.None,
-                                             modInfo.ModifiedMass,
-                                             modInfo.ModifiedMass);
+                        AminoAcid.IsAA(aa) ? aa.ToString() : null,
+                        null, null, LabelAtoms.None, modInfo.ModifiedMass, modInfo.ModifiedMass);
                     var exmod = new ExplicitMod(modInfo.IndexMod, smod);
                     staticModList.Add(exmod);
                 }
@@ -370,6 +379,21 @@ namespace pwiz.Skyline.Model.Lib
                 ModifiedAminoAcid = modifiedAminoAcid;
                 ModifiedMass = modifiedMass;
             }
+        }
+
+        public override string ToString()
+        {
+            return KeyString; // For debugging convenience, not user facing
+        }
+
+        /// <summary>
+        /// Key for sorting library entries in natural order: by unmodified target, then adduct, then the full key.
+        /// </summary>
+        public static Tuple<NaturalStringComparer.CompareKey, Adduct, NaturalStringComparer.CompareKey> MakeCompareKey(
+            ViewLibraryPepInfo info)
+        {
+            return Tuple.Create(NaturalStringComparer.MakeCompareKey(info.UnmodifiedTargetText), info.Adduct,
+                NaturalStringComparer.MakeCompareKey(info.KeyString));
         }
     }
 }
