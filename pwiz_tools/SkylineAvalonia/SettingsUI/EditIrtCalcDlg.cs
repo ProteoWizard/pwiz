@@ -127,10 +127,12 @@ internal sealed class EditIrtCalcDlg : Window
         fields.Children.Add(_gridStandard);
         fields.Children.Add(new TextBlock { Text = "Other iRT values:", Margin = new Thickness(0, 6, 0, 0) });
         fields.Children.Add(_gridLibrary);
-        // Add, as btnAddResults_Click: its menu adds iRT values from the document's results
+        // Add, as btnAddResults_Click: its menu adds iRT values from the document's results or a spectral library
         var addResults = new MenuItem { Header = "Add Results..." };
         addResults.Click += (_, _) => AddResults();
-        var add = new Button { Content = "Add...", Flyout = new MenuFlyout { Items = { addResults } } };
+        var addLibrary = new MenuItem { Header = "Add Spectral Library..." };
+        addLibrary.Click += (_, _) => AddSpectralLibrary();
+        var add = new Button { Content = "Add...", Flyout = new MenuFlyout { Items = { addResults, addLibrary } } };
         var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         libraryRow.Children.Add(add);
         _numPeptides.VerticalAlignment = VerticalAlignment.Center;
@@ -399,6 +401,74 @@ internal sealed class EditIrtCalcDlg : Window
         {
             ShowError(TextUtil.LineSeparate("An error occurred attempting to add results from current document.", x.Message));
             return;
+        }
+        AddToLibrary(irtAverages);
+    }
+
+    /// <summary>
+    /// Add Spectral Library, as LibraryGridViewDriver.AddSpectralLibrary: the retention times of a library chosen
+    /// in an <see cref="AddIrtSpectralLibrary"/>, regressed against the standards, added to the other peptides.
+    /// With no standards, the library's median times are added as they are.
+    /// </summary>
+    private void AddSpectralLibrary()
+    {
+        new AddIrtSpectralLibrary(Settings.Default.SpectralLibraryList).ShowDialog<LibrarySpec?>(this).ContinueWith(task =>
+        {
+            if (task.Result is { } librarySpec)
+                AddSpectralLibrary(librarySpec);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void AddSpectralLibrary(LibrarySpec librarySpec)
+    {
+        Library? library = null;
+        ProcessedIrtAverages? irtAverages = null;
+        try
+        {
+            var monitor = new SilentProgressMonitor();
+            library = librarySpec.LoadLibrary(new DefaultFileLoadMonitor(monitor));
+            if (library == null)
+            {
+                ShowError(string.Format(CultureInfo.CurrentCulture, "An error occurred attempting to load the library file {0}.", librarySpec.FilePath));
+                return;
+            }
+            IRetentionTimeProvider[] providers = Array.Empty<IRetentionTimeProvider>();
+            if (_standardPeptides.Count == 0)
+            {
+                // When adding library retention times to an empty iRT database, just use the median raw retention times
+                // from the library without doing any alignment
+                var medianRetentionTimes = library.GetMedianRetentionTimes();
+                if (medianRetentionTimes != null)
+                    providers = new IRetentionTimeProvider[] { LibraryRetentionTimes.FromRetentionTimes(string.Empty, TimeSource.scan, medianRetentionTimes) };
+            }
+            else
+            {
+                providers = library.RetentionTimeProvidersIrt.ToArray();
+            }
+            if (providers.Length == 0)
+            {
+                if ((library.FileCount ?? 0) == 0)
+                {
+                    ShowError(string.Format(CultureInfo.CurrentCulture, "The library {0} does not contain retention time information.", librarySpec.FilePath));
+                    return;
+                }
+                providers = library.RetentionTimeProviders.ToArray();
+            }
+            irtAverages = ProcessRetentionTimes(providers, _standardPeptides.ToArray());
+        }
+        catch (Exception x)
+        {
+            ShowError(TextUtil.LineSeparate(string.Format(CultureInfo.CurrentCulture,
+                "An error occurred attempting to load the library file {0}.", librarySpec.FilePath), x.Message));
+            return;
+        }
+        finally
+        {
+            if (library != null)
+            {
+                foreach (var pooledStream in library.ReadStreams)
+                    pooledStream.CloseStream();
+            }
         }
         AddToLibrary(irtAverages);
     }

@@ -319,6 +319,13 @@ internal sealed class RetentionTimeRegressionView : GraphView
         options.Add(createRegression);
         if (!_runToRun)
             options.Add(CreateCalculatorMenu());
+        // As RetentionTimesContextMenu: Remove Outliers shows when the regression leaves points out
+        if (!_runToRun && _snapshot is { Outliers.Count: > 0 })
+        {
+            var removeOutliers = new MenuItem { Header = "Remove Outliers" };
+            removeOutliers.Click += (_, _) => RemoveOutliers();
+            options.Add(removeOutliers);
+        }
         options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
         options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
                                value => Settings.Default.RTPredictorVisible = value));
@@ -332,6 +339,24 @@ internal sealed class RetentionTimeRegressionView : GraphView
             }
             options.Add(origin);
         }
+    }
+
+    /// <summary>
+    /// Remove Outliers, as SkylineWindow.RemoveRTOutliers: the peptides the regression leaves out deleted from the document.
+    /// </summary>
+    private void RemoveOutliers()
+    {
+        if (_state is not { } state || _snapshot is not { } snapshot)
+            return;
+        var outlierPaths = snapshot.Outliers.Select(point => point.IdentityPath).ToList();
+        var outlierIds = new HashSet<int>(outlierPaths.Select(path => path.Child.GlobalIndex));
+        state.DataSchema.SkylineWindow.ModifyDocument("Remove retention time outliers",
+            doc => (SrmDocument)doc.RemoveAll(outlierIds),
+            docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                pwiz.Skyline.Model.AuditLog.MessageType.removed_rt_outlier, pwiz.Skyline.Model.AuditLog.MessageType.removed_rt_outliers,
+                docPair.OldDocumentType, outlierPaths,
+                path => pwiz.Skyline.Model.AuditLog.MessageArgs.Create(pwiz.Skyline.Model.AuditLog.AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(path))),
+                null));
     }
 
     /// <summary>
