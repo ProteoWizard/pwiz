@@ -445,34 +445,74 @@ namespace pwiz.SkylineTestPortable
         }
 
         // p. 22: the step with the largest peak of a precursor's transition, which for some molecules is not the
-        // predicted collision energy. The WinForms test reads the curves of the graphs; here the areas behind them.
+        // predicted collision energy, as the WinForms test's TestAsymmetricOptimization reads it from the graphs
         private void VerifyOptimizationSteps()
         {
-            AssertBestStep(SrmDocument.Level.TransitionGroups, 1, 0);
-            AssertBestStep(SrmDocument.Level.TransitionGroups, 2, 2);
-            AssertBestStep(SrmDocument.Level.Transitions, 2, 2);
+            AssertBestStep(SrmDocument.Level.TransitionGroups, 1, 0.95, 0);
+            AssertBestStep(SrmDocument.Level.TransitionGroups, 2, 0.99, 2);
+            AssertBestStep(SrmDocument.Level.Transitions, 2, 0.99, 2);
             // Pentose-P, p. 23
             App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 6);
         }
 
-        private void AssertBestStep(SrmDocument.Level level, int index, int expectedStep)
+        // As the WinForms test's TestSelectedAsymOpt: a curve per optimization step in the optimization replicate's
+        // chromatogram graph and in the Peak Areas graph, named alike; the tallest chromatogram of each step goes with
+        // the step's peak area in the optimization replicate, and both peak at the expected step
+        private void AssertBestStep(SrmDocument.Level level, int index, double expectedMinCorr, int expectedStep)
         {
-            var document = App.Document;
-            App.SelectedPath = document.GetPathTo((int)level, index);
-            var transitionGroupPath = level == SrmDocument.Level.Transitions ? App.SelectedPath.Parent : App.SelectedPath;
-            var transitionGroup = (TransitionGroupDocNode)document.FindNode(transitionGroupPath);
-            var transition = level == SrmDocument.Level.Transitions
-                ? (TransitionDocNode)document.FindNode(App.SelectedPath)
-                : transitionGroup.Transitions.First();
-            int replicateIndex = Chromatograms.Count - 1;
-            var areaByStep = transition.Results[replicateIndex]
-                .GroupBy(chromInfo => chromInfo.OptimizationStep)
-                .ToDictionary(step => step.Key, step => step.Max(chromInfo => chromInfo.Area));
-            // Steps whose collision energy would not be positive were not measured
-            Assert.AreNotEqual(0, areaByStep.Count, transitionGroup.ToString());
-            Assert.IsTrue(areaByStep.Keys.All(step => -5 <= step && step <= 5), transitionGroup.ToString());
-            int bestStep = areaByStep.OrderByDescending(step => step.Value).First().Key;
-            Assert.AreEqual(expectedStep, bestStep, transitionGroup.ToString());
+            App.SelectedPath = App.Document.GetPathTo((int)level, index);
+            var chromCurves = LegendCurves(OptimizationChromatogramGraph());
+            Assert.AreEqual(11, chromCurves.Count, CurveLabels(chromCurves));
+            var areaCurves = LegendCurves(ShowPeakAreaReplicateComparison());
+            Assert.AreEqual(chromCurves.Count, areaCurves.Count, CurveLabels(areaCurves));
+            var chromIntensities = new List<double>();
+            var areaIntensities = new List<double>();
+            for (int i = 0; i < chromCurves.Count; i++)
+            {
+                Assert.AreEqual(chromCurves[i].Label, areaCurves[i].Label);
+                chromIntensities.Add(ToIntensities(chromCurves[i].Y).Max());
+                areaIntensities.Add(ToIntensities(areaCurves[i].Y).Last());
+            }
+            var statChrom = new Statistics(chromIntensities);
+            var statArea = new Statistics(areaIntensities);
+            double corr = statChrom.R(statArea);
+            Assert.IsTrue(corr >= expectedMinCorr, @"Correlation between chromatogram and area intensities {0} expected to be >= {1}: {2}",
+                corr, expectedMinCorr, string.Join(@", ", chromCurves.Select((curve, i) =>
+                    string.Format(CultureInfo.CurrentCulture, @"{0} {1:F0}/{2:F0}", curve.Label, chromIntensities[i], areaIntensities[i]))));
+            Assert.AreEqual(expectedStep, areaIntensities.IndexOf(statArea.Max()) - 5);
+            Assert.AreEqual(expectedStep, chromIntensities.IndexOf(statChrom.Max()) - 5);
+        }
+
+        // The curves of a graph's first pane its legend names, as the WinForms test's CurveList holds them: the
+        // chromatogram graph also draws curves the legend leaves out
+        private static IList<GraphCurveInfo> LegendCurves(IUiWindow graph)
+        {
+            return graph.GetGraphPanes().First().Curves.Where(curve => curve.Label.Length > 0).ToList();
+        }
+
+        private static string CurveLabels(IEnumerable<GraphCurveInfo> curves)
+        {
+            return string.Join(@", ", curves.Select(curve => curve.Label));
+        }
+
+        // As the WinForms test's ToIntensities: no value is 0, and a curve with no points one 0
+        private static IEnumerable<double> ToIntensities(IList<double> values)
+        {
+            if (values.Count == 0)
+                return new[] { 0.0 };
+            return values.Select(value => double.IsNaN(value) || value == double.MaxValue ? 0 : value);
+        }
+
+        // The chromatogram graph of the optimization replicate, the last the WinForms test reads, shown or brought
+        // forward from View > Chromatograms
+        private IUiWindow OptimizationChromatogramGraph()
+        {
+            Completed(App.ClickMainMenuItem(TreePath("View", "Chromatograms", CE_OPTIMIZATION)));
+            var graphs = App.OpenWindows.Where(window => window.FormId.StartsWith(@"GraphChromatogram:") &&
+                                                         window.FormId.EndsWith(CE_OPTIMIZATION)).ToList();
+            Assert.AreEqual(1, graphs.Count, @"Expecting one chromatogram graph of {0} among {1}", CE_OPTIMIZATION,
+                string.Join(@", ", App.OpenWindows.Select(window => window.FormId)));
+            return graphs[0];
         }
 
         // Exporting the final list, p. 24: one scheduled list with the best collision energy of each transition

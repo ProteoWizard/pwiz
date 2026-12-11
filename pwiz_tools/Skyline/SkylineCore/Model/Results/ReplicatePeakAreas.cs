@@ -20,6 +20,7 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Skyline.Model.GroupComparison;
@@ -130,7 +131,13 @@ namespace pwiz.Skyline.Model.Results
             var normalizationMethod = calculator.NormalizationMethodForMolecule(peptide, normalizeOption);
             YAxisTitle = GetYAxisTitle(normalizationMethod);
             var series = new List<ReplicateSeries>();
-            if (precursor != null && Transitions == TransitionDisplay.Total)
+            int stepCount = measuredResults.Chromatograms.Max(chrom => chrom.OptimizationFunction?.StepCount ?? -1);
+            if (precursor != null && Transitions == TransitionDisplay.Single && stepCount >= 0)
+            {
+                // A replicate that optimized a parameter: the areas at each step side by side, as Skyline shows them
+                series.AddRange(GetStepSeries(selection, calculator, normalizeOption, precursor, selectedTransition, stepCount));
+            }
+            else if (precursor != null && Transitions == TransitionDisplay.Total)
             {
                 // The precursor's own area, as Skyline totals its transitions
                 series.Add(GetPrecursorSeries(selection, calculator, normalizeOption, precursor));
@@ -177,6 +184,39 @@ namespace pwiz.Skyline.Model.Results
             Series = ImmutableList.ValueOf(series);
             Status = GraphStatus.Ok;
         }
+
+        /// <summary>
+        /// The areas of the selected transition, or else of the precursor, at each optimization step, one series a
+        /// step, the middle one named for the node and picked out, the others "Step n", as Skyline names them.
+        /// </summary>
+        private IEnumerable<ReplicateSeries> GetStepSeries(GraphSelection selection, NormalizedValueCalculator calculator,
+            NormalizeOption normalizeOption, TransitionGroupDocNode precursor, TransitionDocNode selectedTransition, int stepCount)
+        {
+            var measuredResults = Document.Settings.MeasuredResults;
+            var peptide = selection.Peptide;
+            var precursorPath = selection.GetPrecursorPath(precursor);
+            var identityPath = selectedTransition != null ? new IdentityPath(precursorPath, selectedTransition.Id) : precursorPath;
+            string title = selectedTransition != null ? GraphNodeStyle.GetTitle(selectedTransition) : GraphNodeStyle.GetTitle(precursor);
+            var colors = ColorScheme.CurrentColorScheme.TransitionColors;
+            for (int step = -stepCount; step <= stepCount; step++)
+            {
+                int stepNow = step;
+                var values = selectedTransition != null
+                    ? TransitionChromInfoData.GetTransitionChromInfoDatas(measuredResults, peptide, precursor, selectedTransition)
+                        .Select(datas => Mean(datas.Where(data => data.OptimizationStep == stepNow)
+                            .Select(data => calculator.GetTransitionDataValue(normalizeOption, data))))
+                    : TransitionGroupChromInfoData.GetTransitionGroupChromInfoDatas(measuredResults, peptide, precursor)
+                        .Select(datas => Mean(datas.Where(data => data.OptimizationStep == stepNow)
+                            .Select(data => calculator.GetTransitionGroupDataValue(normalizeOption, data))));
+                bool isCenter = step == 0;
+                yield return new ReplicateSeries(isCenter ? title : StepTitle(step),
+                    isCenter ? ColorScheme.ChromGraphItemSelected : colors[(step + stepCount) % colors.Count],
+                    identityPath, isCenter, values.ToList());
+            }
+        }
+
+        /// <summary>An optimization step's name, as Skyline's graphs give it.</summary>
+        public static string StepTitle(int step) => string.Format(CultureInfo.CurrentCulture, @"Step {0}", step);
 
         /// <summary>A precursor's own areas, one series, in its color among the peptide's precursors.</summary>
         private ReplicateSeries GetPrecursorSeries(GraphSelection selection, NormalizedValueCalculator calculator,

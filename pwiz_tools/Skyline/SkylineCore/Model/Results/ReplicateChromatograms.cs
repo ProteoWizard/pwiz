@@ -20,7 +20,6 @@
 
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
@@ -141,6 +140,9 @@ namespace pwiz.Skyline.Model.Results
                 var transitions = Transitions.GetTransitions(Document.Settings, group);
                 if (selectedTransition != null && Transitions == TransitionDisplay.Single)
                     curves.AddRange(GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction));
+                else if (precursor != null && Transitions == TransitionDisplay.Single && chromatogramSet.OptimizationFunction != null)
+                    curves.AddRange(GetStepTotalCurves(group, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction,
+                        replicateIndex, fileId));
                 else if (precursor != null && Transitions != TransitionDisplay.Total)
                     curves.AddRange(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition));
                 else
@@ -362,18 +364,55 @@ namespace pwiz.Skyline.Model.Results
                 yield break;
             }
             var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, TransformChrom.raw);
-            var colors = ColorScheme.CurrentColorScheme.TransitionColors;
-            for (int step = -steps.StepCount; step <= steps.StepCount; step++)
+            for (int step = -regression.StepCount; step <= regression.StepCount; step++)
+                yield return StepCurve(title, path, step, regression.StepCount, steps.GetChromatogramForStep(step)?.TimeIntensities);
+        }
+
+        /// <summary>
+        /// The precursor's transitions summed at each step of the parameter its replicate optimized, as Skyline
+        /// shows them for Transitions > Single with a precursor selected: a curve a step, the middle one picked out.
+        /// </summary>
+        private static IEnumerable<ChromatogramCurve> GetStepTotalCurves(TransitionGroupDocNode group, IdentityPath groupPath,
+            ChromatogramGroupInfo groupInfo, float tolerance, OptimizableRegression regression, int replicateIndex, ChromFileInfoId fileId)
+        {
+            var transitionSteps = group.Transitions
+                .Select(transition => groupInfo.GetAllTransitionInfo(transition, tolerance, regression, TransformChrom.raw))
+                .Where(steps => steps != null).ToList();
+            string title = GraphNodeStyle.GetTitle(group);
+            for (int step = -regression.StepCount; step <= regression.StepCount; step++)
             {
-                var timeIntensities = steps.GetChromatogramForStep(step)?.TimeIntensities;
-                if (timeIntensities == null)
+                // A step none of whose transitions has a result in the document, such as one whose collision energy
+                // would not be positive, is left empty, as Skyline leaves it
+                int stepNow = step;
+                if (!group.Transitions.Any(transition => transition.GetSafeChromInfo(replicateIndex)
+                        .Any(info => ReferenceEquals(info.FileId, fileId) && info.OptimizationStep == stepNow)))
+                {
+                    yield return StepCurve(title, groupPath, step, regression.StepCount, null);
                     continue;
-                bool isCenter = step == 0;
-                string label = string.Format(CultureInfo.CurrentCulture, @"{0} (step {1})", title, step);
-                yield return new ChromatogramCurve(label,
-                    isCenter ? ColorScheme.ChromGraphItemSelected : colors[(step + steps.StepCount) % colors.Count],
-                    path, isCenter, timeIntensities);
+                }
+                // Summed and put on the precursor's interpolated times, as Skyline totals the steps
+                var infos = transitionSteps.Select(steps => steps.GetChromatogramForStep(stepNow))
+                    .Where(info => info != null).ToList();
+                TimeIntensities sum = null;
+                if (infos.Count > 0)
+                {
+                    var total = infos[0];
+                    total.SumIntensities(infos);
+                    total.Transform(TransformChrom.interpolated);
+                    sum = total.TimeIntensities;
+                }
+                yield return StepCurve(title, groupPath, step, regression.StepCount, sum);
             }
+        }
+
+        // Every step has its curve, empty where nothing was measured at it, so the steps line up with the areas
+        private static ChromatogramCurve StepCurve(string title, IdentityPath path, int step, int stepCount, TimeIntensities timeIntensities)
+        {
+            bool isCenter = step == 0;
+            var colors = ColorScheme.CurrentColorScheme.TransitionColors;
+            return new ChromatogramCurve(isCenter ? title : ReplicatePeakAreas.StepTitle(step),
+                isCenter ? ColorScheme.ChromGraphItemSelected : colors[(step + stepCount) % colors.Count],
+                path, isCenter, timeIntensities ?? TimeIntensities.EMPTY);
         }
 
         private static ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
