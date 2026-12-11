@@ -1,6 +1,7 @@
 /*
  * Original author: Shannon Joyner <saj9191 .at. gmail.com>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2012 University of Washington - Seattle, WA
  * 
@@ -27,10 +28,6 @@ using Grpc.Core;
 using pwiz.Common.Controls;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Model;
-using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.DocSettings.Extensions;
-using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Koina;
 using pwiz.Skyline.Model.Koina.Communication;
 using pwiz.Skyline.Model.Koina.Config;
@@ -54,23 +51,12 @@ namespace pwiz.Skyline.ToolsUI
         private SettingsListBoxDriver<RemoteAccount> _driverRemoteAccounts;
         private SettingsListComboDriver<ColorScheme> _driverColorSchemes;
 
-        // For Koina pinging
-        private readonly SrmSettings _settingsNoMod;
-        private readonly KoinaIntensityModel.PeptidePrecursorNCE _pingInput;
-        public ToolOptionsUI(SrmSettings settings)
+        public ToolOptionsUI()
         {
             InitializeComponent();
             Icon = Resources.Skyline;
             FindInstallations = () => new SkylineInstallations().ListOtherInstallations();
             RunUninstall = SettingsImporter.RunCommand;
-
-            var pingPep = new Peptide(@"PING");
-            var peptide = new PeptideDocNode(pingPep);
-            var precursor = new TransitionGroupDocNode(new TransitionGroup(pingPep, Adduct.SINGLY_PROTONATED, IsotopeLabelType.light),
-                new TransitionDocNode[0]);
-            _pingInput = new KoinaIntensityModel.PeptidePrecursorNCE(peptide, precursor, IsotopeLabelType.light, 32);
-            _settingsNoMod = settings.ChangePeptideModifications(
-                pm => new PeptideModifications(new StaticMod[0], new TypedModifications[0]));
 
             // Hide ability to turn off live reports
             //tabControl.TabPages.Remove(tabMisc);
@@ -166,9 +152,8 @@ namespace pwiz.Skyline.ToolsUI
                 _channel = _koinaConfig.CreateChannel();
             }
 
-            public KoinaPingRequest(string ms2Model, string rtModel, SrmSettings settings,
-                PeptideDocNode peptide, TransitionGroupDocNode precursor, int nce, Action updateCallback) : base(null,
-                null, null, settings, peptide, precursor, null, nce, updateCallback)
+            public KoinaPingRequest(string ms2Model, string rtModel, Action updateCallback) : base(null,
+                null, null, null, null, null, null, 0, updateCallback)
             {
                 Client = KoinaPredictionClient.CreateClient(_channel, _koinaConfig.Server);
                 IntensityModel = KoinaIntensityModel.GetInstance(ms2Model);
@@ -178,25 +163,20 @@ namespace pwiz.Skyline.ToolsUI
                     throw new KoinaNotConfiguredException();
             }
 
+            /// <summary>
+            /// True once both models have answered a ping.
+            /// </summary>
+            public bool Answered { get; private set; }
+
             public override KoinaHelpers.KoinaRequest Predict()
             {
                 ActionUtil.RunAsync(() =>
                 {
                     try
                     {
-                        var labelType = Precursor.LabelType;
-                        var ms = IntensityModel.PredictSingle(Client, Settings,
-                            new KoinaIntensityModel.PeptidePrecursorNCE(Peptide, Precursor, labelType, NCE),
-                            _tokenSource.Token);
-
-                        var iRTMap = RTModel.PredictSingle(Client,
-                            Settings,
-                            Peptide, _tokenSource.Token);
-
-                        var spectrumInfo = new SpectrumInfoKoina(ms, Precursor, labelType, NCE);
-                        var irt = iRTMap[Peptide];
-                        Spectrum = new SpectrumDisplayInfo(
-                            spectrumInfo, Precursor, irt);
+                        IntensityModel.Ping(Client, _tokenSource.Token);
+                        RTModel.Ping(Client, _tokenSource.Token);
+                        Answered = true;
                     }
                     catch (Exception ex)
                     {
@@ -273,12 +253,8 @@ namespace pwiz.Skyline.ToolsUI
                     return;
                 }
 
-                var nodePep = new PeptideDocNode(new Peptide(_pingInput.Sequence), _pingInput.ExplicitMods);
-                var nodeGroup = new TransitionGroupDocNode(new TransitionGroup(nodePep.Peptide,
-                    Adduct.FromChargeProtonated(_pingInput.PrecursorCharge), _pingInput.LabelType), Array.Empty<TransitionDocNode>());
                 var pr = new KoinaPingRequest(KoinaIntensityModelCombo,
                     KoinaRetentionTimeModelCombo,
-                    _settingsNoMod, nodePep, nodeGroup, _pingInput.NCE.Value,
                     () => { ControlUtil.SafeBeginInvoke(this, UpdateServerStatus); });
                 if (_pingRequest == null || !_pingRequest.Equals(pr))
                 {
@@ -288,7 +264,7 @@ namespace pwiz.Skyline.ToolsUI
                     koinaServerStatusLabel.ForeColor = Color.Black;
 
                 }
-                else if (_pingRequest.Spectrum == null)
+                else if (!_pingRequest.Answered)
                 {
                     SetServerStatus(_pingRequest.Exception == null ? ServerStatus.QUERYING : ServerStatus.UNAVAILABLE);
                 }

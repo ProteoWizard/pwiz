@@ -1,5 +1,6 @@
 /*
  * Original author: Matt Chambers <matt.chambers42 .at. gmail.com >
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2022 University of Washington - Seattle, WA
  * 
@@ -54,6 +55,9 @@ namespace pwiz.SkylineTestFunctional
                 Console.Error.WriteLine("NOTE: skipping EncyclopeDIA test because Koina is not configured (replace KoinaConfig.xml in Skyline\\Model\\Koina\\Config - see https://skyline.ms/wiki/home/development/page.view?name=Prosit)");
                 return;
             }
+            // Only with UseOriginalURLs does the test ask Koina for predictions, instead of using its cached library
+            if (Program.UseOriginalURLs)
+                AssertKoinaServerResponding();
 
             PrepareDocument("EncyclopeDiaSearchTest.sky");
             string fastaFilepath = TestFilesDir.GetTestPath("pan_human_library_690to705.fasta");
