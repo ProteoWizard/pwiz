@@ -842,5 +842,32 @@ namespace pwiz.Skyline.Alerts {
                 return ResourceManager.GetString("UpgradeDlg_UpgradeDlg_No_update_was_found_", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} will close to install the upgrade, then start again..
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_ {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Click the Upgrade button to download and install it..
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_ {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Upgrade.
+        /// </summary>
+        public static string UpgradeDlg_RunsInstaller_Upgrade {
+            get {
+                return ResourceManager.GetString("UpgradeDlg_RunsInstaller_Upgrade", resourceCulture);
+            }
+        }
     }
 }

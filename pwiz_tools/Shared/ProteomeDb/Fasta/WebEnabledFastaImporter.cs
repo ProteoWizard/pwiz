@@ -1809,11 +1809,13 @@ namespace pwiz.ProteomeDatabase.Fasta
         public static readonly TimeSpan DEFAULT_RATE_LIMIT_DELAY = TimeSpan.FromSeconds(60);
 
         /// <summary>
-        /// Least time between the starts of two Entrez requests. NCBI refuses a fourth request
-        /// within a second when no API key is sent; a third of a second exactly can still put four
-        /// in one second.
+        /// Least time between the starts of two Entrez requests. Without an API key NCBI allows
+        /// three requests, counted over a window somewhat longer than a second: requests 400 ms
+        /// apart leave its X-RateLimit-Remaining at zero, so a little network jitter brings an
+        /// HTTP 429, while 600 ms apart left one request to spare when measured from a single
+        /// process. Another process sending from the same IP shares the same limit.
         /// </summary>
-        public static readonly TimeSpan ENTREZ_REQUEST_INTERVAL = TimeSpan.FromMilliseconds(400);
+        public static readonly TimeSpan ENTREZ_REQUEST_INTERVAL = TimeSpan.FromMilliseconds(600);
 
         /// <summary>
         /// Shortest wait after a refusal, even when Retry-After says zero or names a time already

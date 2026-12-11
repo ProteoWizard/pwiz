@@ -2276,7 +2276,7 @@ namespace pwiz.Skyline.ToolsUI
                 bool success = false;
                 InvokeOnMainWindow(mainWindow =>
                 {
-                    success = mainWindow.LoadFile(skylineFile);
+                    success = mainWindow.OpenDocumentFilePath(skylineFile);
                 });
                 if (!success)
                     return null;

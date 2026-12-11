@@ -171,10 +171,11 @@
        build\PwizVersion.targets); the placeholder below (DDD sentinel 000) is what a
        design-time/eval-only build sees before that target runs.
        "(automated build)" for CI (build.bat sets AutomatedBuild=true), else
-       "(developer build)". -->
+       "(developer build)". A release (OfficialBuild=true) has no suffix. -->
   <PropertyGroup>
-    <_BuildKindSuffix Condition="'$(AutomatedBuild)' == 'true'">automated build</_BuildKindSuffix>
-    <_BuildKindSuffix Condition="'$(AutomatedBuild)' != 'true'">developer build</_BuildKindSuffix>
+    <_BuildKindSuffix Condition="'$(AutomatedBuild)' == 'true'"> (automated build)</_BuildKindSuffix>
+    <_BuildKindSuffix Condition="'$(AutomatedBuild)' != 'true'"> (developer build)</_BuildKindSuffix>
+    <_BuildKindSuffix Condition="'$(OfficialBuild)' == 'true'"></_BuildKindSuffix>
     <PwizSharpVersionMajor>4</PwizSharpVersionMajor>
     <PwizSharpVersionMinor>0</PwizSharpVersionMinor>
     <Version Condition="'$(Version)' == ''">$(PwizSharpVersionMajor).$(PwizSharpVersionMinor).0</Version>

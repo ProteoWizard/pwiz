@@ -16,7 +16,7 @@
           BeforeTargets="GetAssemblyVersion">
     <PropertyGroup>
       <Version>$(PwizSharpVersionMajor).$(PwizSharpVersionMinor).$(PwizVersionYear2)$(PwizVersionDayOfYear)</Version>
-      <InformationalVersion>$(Version)-$(PwizVersionGitHash) ($(_BuildKindSuffix))</InformationalVersion>
+      <InformationalVersion>$(Version)-$(PwizVersionGitHash)$(_BuildKindSuffix)</InformationalVersion>
     </PropertyGroup>
   </Target>
 
@@ -60,7 +60,7 @@
        Setting it on Shimadzu.csproj does nothing: it is a RuntimeHostConfigurationOption,
        which lands only in the current project's runtimeconfig.json, and a library emits
        none. Transitive collection through ProjectReference proved unreliable - msconvert,
-       bullseye-sharp and MsData.Hosted picked it up while BlibBuild and msbenchmark-sharp
+       bullseye-sharp and MsData.Hosted picked it up while BlibBuild and msbenchmark
        did not, despite BlibBuild having a direct ProjectReference - so set it here, once,
        for every executable. Any exe using DefaultReaderList can open a Shimadzu .lcd and
        reach Tool.DeepCopy<T> -> LSSDetChInfo.Clone(), which throws without this.

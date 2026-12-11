@@ -164,7 +164,7 @@ namespace pwiz.Skyline.Controls.Startup
                     FilePath = filePath,
                     Width = recentFilesPanel.Width - DpiUtil.Scale(this, 20),
                     Top = distanceFromTop,
-                    EventAction = () => DoAction(skylineWindow=>skylineWindow.LoadFile(filePath, this))
+                    EventAction = () => DoAction(skylineWindow=>skylineWindow.OpenFile(filePath, this))
                 };
                 modeUIHandler.SetUIMode(recentFileControl, Helpers.ModeUIExtender.MODE_UI_HANDLING_TYPE.invariant);
                 toolTip.SetToolTip(recentFileControl, filePath);
@@ -372,7 +372,7 @@ namespace pwiz.Skyline.Controls.Startup
         // Click Actions
         public void OpenRecentFile(String path)
         {
-            DoAction(skylineWindow => skylineWindow.LoadFile(path, this));
+            DoAction(skylineWindow => skylineWindow.OpenFile(path, this));
         }
         private void openFile_Click(object sender, EventArgs e)
         {
@@ -392,7 +392,7 @@ namespace pwiz.Skyline.Controls.Startup
 
             DialogResult = DialogResult.OK;
 
-            DoAction(skylineWindow => skylineWindow.LoadFile(fileToOpen, this));
+            DoAction(skylineWindow => skylineWindow.OpenDocumentFilePath(fileToOpen, this));
         }
 
         private void Import(ActionImport.DataType type)
