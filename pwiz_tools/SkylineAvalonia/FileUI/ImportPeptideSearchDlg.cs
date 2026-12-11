@@ -37,6 +37,7 @@ using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineAvalonia.Alerts;
 using pwiz.SkylineAvalonia.Controls;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.FileUI;
@@ -104,8 +105,12 @@ internal sealed class ImportPeptideSearchDlg : Window
     private readonly TextBox _maxMz = new() { Width = 80 };
 
     // Full-scan settings page
+    private readonly TextBox _fullScanPrecursorCharges = new() { Width = 120 };
     private readonly ComboBox _precursorIsotopes = new() { MinWidth = 120 };
+    private readonly TextBox _precursorIsotopeFilter = new() { Width = 60 };
     private readonly ComboBox _precursorAnalyzer = new() { MinWidth = 120 };
+    private readonly TextBlock _precursorResLabel = new() { Text = "Resolving power:" };
+    private readonly TextBox _precursorRes = new() { Width = 90 };
     private readonly ComboBox _acquisitionMethod = new() { MinWidth = 120 };
     private readonly ComboBox _productAnalyzer = new() { MinWidth = 120 };
     private readonly RadioButton _keepAllTime = new() { Content = "Include all matching scans", GroupName = "RetentionTime" };
@@ -114,6 +119,8 @@ internal sealed class ImportPeptideSearchDlg : Window
 
     // FASTA page
     private readonly TextBox _fastaFile = new() { MinWidth = 420 };
+    private readonly ComboBox _enzyme = new() { MinWidth = 220 };
+    private readonly ComboBox _maxMissedCleavages = new() { MinWidth = 60 };
 
     public ImportPeptideSearchDlg(MainWindow mainWindow, ResultsMemoryDocumentContainer container, string documentPath)
     {
@@ -128,6 +135,7 @@ internal sealed class ImportPeptideSearchDlg : Window
         ShowInTaskbar = false;
 
         _next.Click += (_, _) => NextPage();
+        _precursorAnalyzer.SelectionChanged += (_, _) => UpdatePrecursorAnalyzerType();
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
@@ -689,9 +697,26 @@ internal sealed class ImportPeptideSearchDlg : Window
         _precursorAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
         _productAnalyzer.ItemsSource = TransitionFullScan.MASS_ANALYZERS;
         _acquisitionMethod.ItemsSource = FullScanAcquisitionMethod.AVAILABLE.Select(method => method.Label).ToList();
+        _fullScanPrecursorCharges.Text = string.Join(@", ",
+            _document.Settings.TransitionSettings.Filter.PeptidePrecursorCharges.Select(adduct => adduct.ToString()));
         _precursorIsotopes.SelectedItem = FullScanPrecursorIsotopes.Count.GetLocalizedString();
-        _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(
-            fullScan.PrecursorMassAnalyzer != FullScanMassAnalyzerType.none ? fullScan.PrecursorMassAnalyzer : FullScanMassAnalyzerType.qit);
+        // As FullScanSettingsControl.comboPrecursorIsotopes_SelectedIndexChanged when the wizard selects Count: the
+        // document's values when it counts isotope peaks already, otherwise 3 peaks on the product analyzer, or
+        // centroided when MS/MS filtering is off
+        if (fullScan.PrecursorIsotopes == FullScanPrecursorIsotopes.Count)
+        {
+            _precursorIsotopeFilter.Text = fullScan.PrecursorIsotopeFilter?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+            _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(fullScan.PrecursorMassAnalyzer);
+        }
+        else
+        {
+            _precursorIsotopeFilter.Text = TransitionFullScan.DEFAULT_ISOTOPE_COUNT.ToString(CultureInfo.CurrentCulture);
+            _precursorAnalyzer.SelectedItem = TransitionFullScan.MassAnalyzerToString(
+                fullScan.PrecursorMassAnalyzer != FullScanMassAnalyzerType.none ? fullScan.PrecursorMassAnalyzer
+                : fullScan.AcquisitionMethod != FullScanAcquisitionMethod.None ? fullScan.ProductMassAnalyzer
+                : FullScanMassAnalyzerType.centroided);
+        }
+        UpdatePrecursorAnalyzerType();
         _timeAroundMs2Ids.IsChecked = true;
         _timeAroundMs2IdsText.Text = (fullScan.RetentionTimeFilterType == RetentionTimeFilterType.ms2_ids
             ? fullScan.RetentionTimeFilterLength
@@ -708,11 +733,39 @@ internal sealed class ImportPeptideSearchDlg : Window
             : TransitionFullScan.MassAnalyzerToString(fullScan.ProductMassAnalyzer);
     }
 
+    /// <summary>
+    /// As FullScanSettingsControl.UpdatePrecursorAnalyzerType and SetAnalyzerType: the resolution of the analyzer
+    /// chosen, the document's when it is the document's analyzer, else its default; a QIT counts one peak only.
+    /// </summary>
+    private void UpdatePrecursorAnalyzerType()
+    {
+        var fullScan = _document.Settings.TransitionSettings.FullScan;
+        var analyzer = TransitionFullScan.ParseMassAnalyzer(_precursorAnalyzer.SelectedItem as string);
+        if (analyzer == FullScanMassAnalyzerType.none)
+        {
+            _precursorRes.Text = string.Empty;
+            return;
+        }
+        double? res = analyzer == fullScan.PrecursorMassAnalyzer && fullScan.PrecursorRes.HasValue
+            ? fullScan.PrecursorRes
+            : analyzer == FullScanMassAnalyzerType.centroided
+                ? TransitionFullScan.DEFAULT_CENTROIDED_PPM
+                : TransitionFullScan.DEFAULT_RES_VALUES[(int)analyzer];
+        _precursorRes.Text = res?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+        _precursorResLabel.Text = analyzer == FullScanMassAnalyzerType.centroided ? "Mass Accuracy:"
+            : analyzer == FullScanMassAnalyzerType.qit ? "Resolution:" : "Resolving power:";
+        if (analyzer == FullScanMassAnalyzerType.qit)
+            _precursorIsotopeFilter.Text = 1.ToString(CultureInfo.CurrentCulture);
+    }
+
     private Control CreateFullScanPage()
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        if (IsDdaWorkflow)
+            panel.Children.Add(Field("Precursor charges:", _fullScanPrecursorCharges));
         panel.Children.Add(new TextBlock { Text = "MS1 filtering", FontWeight = FontWeight.SemiBold });
         panel.Children.Add(Row(Field("Isotope peaks included:", _precursorIsotopes), Field("Precursor mass analyzer:", _precursorAnalyzer)));
+        panel.Children.Add(Row(Field("Peaks:", _precursorIsotopeFilter), Field(_precursorResLabel, _precursorRes)));
         if (!IsDdaWorkflow)
         {
             panel.Children.Add(new TextBlock { Text = "MS/MS filtering", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
@@ -756,20 +809,50 @@ internal sealed class ImportPeptideSearchDlg : Window
             precursorMassType = MassType.Monoisotopic;
         }
 
+        // As FullScanSettingsControl.ValidateFullScanSettings for the MS1 fields the wizard shows
+        double? isotopeFilter = null;
+        double? precursorRes = null;
+        if (precursorIsotopes != FullScanPrecursorIsotopes.None)
+        {
+            bool count = precursorIsotopes == FullScanPrecursorIsotopes.Count;
+            if (!TryParseDouble(_precursorIsotopeFilter, count ? "Peaks" : "Min % of base peak",
+                    count ? TransitionFullScan.MIN_ISOTOPE_COUNT : TransitionFullScan.MIN_ISOTOPE_PERCENT,
+                    count ? TransitionFullScan.MAX_ISOTOPE_COUNT : TransitionFullScan.MAX_ISOTOPE_PERCENT, out double filterValue))
+                return false;
+            isotopeFilter = filterValue;
+            if (!TryParseDouble(_precursorRes, (_precursorResLabel.Text ?? string.Empty).TrimEnd(':'), double.Epsilon,
+                    double.MaxValue, out double res))
+                return false;
+            precursorRes = res;
+        }
+        Adduct[]? precursorCharges = null;
+        if (IsDdaWorkflow)
+        {
+            precursorCharges = ParseCharges(_fullScanPrecursorCharges, TransitionGroup.MIN_PRECURSOR_CHARGE, TransitionGroup.MAX_PRECURSOR_CHARGE);
+            if (precursorCharges == null)
+                return false;
+        }
+
         TransitionFullScan fullScan;
         try
         {
             fullScan = fullScanOld;
-            if (precursorIsotopes != fullScan.PrecursorIsotopes)
+            if (precursorIsotopes != fullScan.PrecursorIsotopes || isotopeFilter != fullScan.PrecursorIsotopeFilter)
             {
-                double? isotopeFilter = precursorIsotopes == FullScanPrecursorIsotopes.None ? null
-                    : precursorIsotopes == FullScanPrecursorIsotopes.Count
-                        ? precursorAnalyzer == FullScanMassAnalyzerType.qit ? 1 : TransitionFullScan.DEFAULT_ISOTOPE_COUNT
-                        : TransitionFullScan.DEFAULT_ISOTOPE_PERCENT;
-                fullScan = fullScan.ChangePrecursorIsotopes(precursorIsotopes, isotopeFilter, fullScan.IsotopeEnrichments);
+                // The wizard does not show isotope labeling enrichment: the default one for high resolution analyzers
+                var enrichments = fullScan.IsotopeEnrichments;
+                if (enrichments == null && precursorIsotopes != FullScanPrecursorIsotopes.None && precursorAnalyzer != FullScanMassAnalyzerType.qit)
+                    enrichments = IsotopeEnrichmentsList.GetDefault();
+                fullScan = fullScan.ChangePrecursorIsotopes(precursorIsotopes, isotopeFilter, enrichments);
             }
-            if (precursorIsotopes != FullScanPrecursorIsotopes.None && precursorAnalyzer != fullScan.PrecursorMassAnalyzer)
-                fullScan = fullScan.ChangePrecursorResolution(precursorAnalyzer, DefaultResolution(precursorAnalyzer), DefaultResolutionMz(precursorAnalyzer));
+            if (precursorIsotopes != FullScanPrecursorIsotopes.None &&
+                (precursorAnalyzer != fullScan.PrecursorMassAnalyzer || precursorRes != fullScan.PrecursorRes))
+            {
+                double? resMz = precursorAnalyzer == fullScan.PrecursorMassAnalyzer && fullScan.PrecursorResMz.HasValue
+                    ? fullScan.PrecursorResMz
+                    : DefaultResolutionMz(precursorAnalyzer);
+                fullScan = fullScan.ChangePrecursorResolution(precursorAnalyzer, precursorRes, resMz);
+            }
             if (acquisitionMethod != fullScan.AcquisitionMethod)
                 fullScan = fullScan.ChangeAcquisitionMethod(acquisitionMethod, fullScan.IsolationScheme);
             if (acquisitionMethod != FullScanAcquisitionMethod.None && productAnalyzer != fullScan.ProductMassAnalyzer)
@@ -793,6 +876,8 @@ internal sealed class ImportPeptideSearchDlg : Window
         }
 
         var filter = transitionSettings.Filter;
+        if (precursorCharges != null)
+            filter = filter.ChangePeptidePrecursorCharges(precursorCharges);
         var libraries = transitionSettings.Libraries;
         if (IsDdaWorkflow)
         {
@@ -844,8 +929,37 @@ internal sealed class ImportPeptideSearchDlg : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         row.Children.Add(_fastaFile);
         row.Children.Add(browse);
+
+        // As ImportFastaControl: the enzyme and missed cleavages the FASTA is digested with
+        var peptideSettings = _document.Settings.PeptideSettings;
+        var enzymeNames = Settings.Default.EnzymeList.Select(enzyme => enzyme.GetKey()).ToList();
+        if (!enzymeNames.Contains(peptideSettings.Enzyme.GetKey()))
+            enzymeNames.Insert(0, peptideSettings.Enzyme.GetKey());
+        _enzyme.ItemsSource = enzymeNames;
+        _enzyme.SelectedItem = peptideSettings.Enzyme.GetKey();
+        _maxMissedCleavages.ItemsSource = Enumerable.Range(DigestSettings.MIN_MISSED_CLEAVAGES,
+            DigestSettings.MAX_MISSED_CLEAVAGES - DigestSettings.MIN_MISSED_CLEAVAGES + 1).ToList();
+        _maxMissedCleavages.SelectedItem = peptideSettings.DigestSettings.MaxMissedCleavages;
+
+        panel.Children.Add(Row(Field("Enzyme:", _enzyme), Field("Max missed cleavages:", _maxMissedCleavages)));
         panel.Children.Add(Field("FASTA file:", row));
         return panel;
+    }
+
+    /// <summary>As ImportFastaControl.UpdateDigestSettings: the enzyme and digestion chosen, on the document.</summary>
+    private SrmDocument UpdateDigestSettings(SrmDocument document)
+    {
+        var peptideSettings = document.Settings.PeptideSettings;
+        var enzymeName = _enzyme.SelectedItem as string;
+        var enzyme = Equals(enzymeName, peptideSettings.Enzyme.GetKey())
+            ? peptideSettings.Enzyme
+            : Settings.Default.GetEnzymeByName(enzymeName) ?? peptideSettings.Enzyme;
+        int maxMissedCleavages = _maxMissedCleavages.SelectedItem as int? ?? peptideSettings.DigestSettings.MaxMissedCleavages;
+        var digest = new DigestSettings(maxMissedCleavages, peptideSettings.DigestSettings.ExcludeRaggedEnds);
+        if (Equals(enzyme, peptideSettings.Enzyme) && Equals(digest, peptideSettings.DigestSettings))
+            return document;
+        return document.ChangeSettings(document.Settings.ChangePeptideSettings(
+            peptideSettings.ChangeEnzyme(enzyme).ChangeDigestSettings(digest)));
     }
 
     #endregion
@@ -861,7 +975,7 @@ internal sealed class ImportPeptideSearchDlg : Window
             .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new MsDataFileUri[] { new MsDataFilePath(file.Path) }))
             .ToList();
         string? fastaPath = _pagesToSkip.Contains(Pages.import_fasta_page) || string.IsNullOrWhiteSpace(_fastaFile.Text) ? null : _fastaFile.Text;
-        var document = _document;
+        var document = fastaPath != null ? UpdateDigestSettings(_document) : _document;
         _next.IsEnabled = false;
         var monitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
         Task.Run(() =>
@@ -879,13 +993,34 @@ internal sealed class ImportPeptideSearchDlg : Window
                 return;
             }
             var docNew = task.Result;
-            _mainWindow.DocumentWindow.ModifyDocument("Import results",
-                _ => namedResults.Count > 0
-                    ? ResultsImport.AddResults(docNew, _documentPath, namedResults, ExportOptimize.NONE, false)
-                    : docNew,
-                AuditLogEntry.SettingsLogFunction);
-            Close();
+            if (fastaPath == null)
+            {
+                AddResults(docNew, namedResults);
+                return;
+            }
+            // As ImportFastaControl.ImportFasta: no proteins is an error, else the peptides are associated with them
+            if (!docNew.PeptideGroups.Any(nodePepGroup => nodePepGroup.IsProtein))
+            {
+                _ = MessageDlg.Show(this, "Importing the FASTA did not create any target proteins.");
+                return;
+            }
+            new AssociateProteinsDlg(docNew, fastaPath).ShowDialog<SrmDocument?>(this).ContinueWith(associateTask =>
+            {
+                if (associateTask.Result is { } docAssociated)
+                    AddResults(docAssociated, namedResults);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>The document becomes the open one with the results files added as replicates, as one change.</summary>
+    private void AddResults(SrmDocument docNew, IList<KeyValuePair<string, MsDataFileUri[]>> namedResults)
+    {
+        _mainWindow.DocumentWindow.ModifyDocument("Import results",
+            _ => namedResults.Count > 0
+                ? ResultsImport.AddResults(docNew, _documentPath, namedResults, ExportOptimize.NONE, false)
+                : docNew,
+            AuditLogEntry.SettingsLogFunction);
+        Close();
     }
 
     private bool ShowError(string message, Control control)
@@ -917,10 +1052,12 @@ internal sealed class ImportPeptideSearchDlg : Window
         return true;
     }
 
-    private static Control Field(string label, Control control)
+    private static Control Field(string label, Control control) => Field(new TextBlock { Text = label }, control);
+
+    private static Control Field(TextBlock label, Control control)
     {
         var field = new StackPanel { Spacing = 2, Margin = new Thickness(0, 6, 0, 0) };
-        field.Children.Add(new TextBlock { Text = label });
+        field.Children.Add(label);
         control.HorizontalAlignment = HorizontalAlignment.Left;
         field.Children.Add(control);
         return field;

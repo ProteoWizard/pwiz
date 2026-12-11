@@ -129,6 +129,19 @@ namespace pwiz.Skyline.Model.Proteome
         }
 
 
+        /// <summary>
+        /// The results for the parameters, produced on the calling thread, for a UI that has no
+        /// Control to receive them from <see cref="PRODUCER"/> with.
+        /// </summary>
+        public static AssociateProteinsResults Produce(Parameters parameters, CancellationToken cancellationToken,
+            Action<int> progressChange)
+        {
+            var productionMonitor = new ProductionMonitor(cancellationToken, progressChange ?? (_ => { }));
+            var parsimonyIndependentResults = ProduceParsimonyIndependentResults(productionMonitor,
+                new ParsimonyIndependentParameters(parameters.Document, parameters.FastaFilePath, parameters.BackgroundProteome));
+            return ((ResultsProducer)PRODUCER).ProduceResults(productionMonitor, parameters, parsimonyIndependentResults);
+        }
+
         public AssociateProteinsResults(Parameters parameters)
         {
             Params = parameters;
