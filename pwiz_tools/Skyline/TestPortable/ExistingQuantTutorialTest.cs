@@ -49,6 +49,7 @@ namespace pwiz.SkylineTestPortable
         private const string HEAVY_K = "Label:13C(6)15N(2) (C-term K)";
         private const string HEAVY_R_13C = "Label:13C(6) (C-term R)";
         private const string LABEL_13C = "Label:13C";
+        private static readonly string[] STUDY7_REPLICATES = { "A_01", "A_02", "C_03", "C_04" };
         private const string LIBRARY_LIST = "Libraries";
         private const string ISOTOPE_LIST = "Isotope modifications";
         private const string MRMER_REPLICATE = "silac_1_to_4";
@@ -95,6 +96,68 @@ namespace pwiz.SkylineTestPortable
             AdjustModifications("IVGGWECEK", true, 'V', 541.763);
             AdjustModifications("YEVQGEVFTKPQLWP", false, 'L', 913.974);
             App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
+            ImportStudy7Results();
+            InspectPeakIntegration();
+        }
+
+        // Importing Data from a Multiple Sample WIFF file, p. 23, from the mzML files of its samples: the four runs,
+        // named without the start all their names share
+        private void ImportStudy7Results()
+        {
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            Completed(openDataSource.SetValue("Source name", GetTestPath(@"Study 7")));
+            Completed(openDataSource.ClickButton("Open"));
+            var runs = openDataSource.GetOptions(LIST_BOX).Where(name => name.EndsWith(".mzML")).ToList();
+            Assert.AreEqual(STUDY7_REPLICATES.Length, runs.Count);
+            Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+            var importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
+            TakeScreenshot(importResultsName, 22);
+            importResultsName.DismissWithAcceptButton();
+            WaitForCondition(() => App.Document.Settings.HasResults, message: @"Expecting the import to start");
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+            var chromatograms = App.Document.Settings.MeasuredResults.Chromatograms;
+            CollectionAssert.AreEqual(STUDY7_REPLICATES, chromatograms.Select(chromatogram => chromatogram.Name).ToArray());
+            Assert.IsTrue(chromatograms.All(chromatogram => chromatogram.IsLoaded));
+        }
+
+        // Inspecting and Adjusting Peak Integration, p. 24: YEVQGEVFTKPQLWP deleted, the heavy precursor of
+        // IVGGWECEK found by a wider method match tolerance, and every peptide's peaks once all are integrated
+        private void InspectPeakIntegration()
+        {
+            FindTarget("YEVQGEVFTKPQLWP");
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            Assert.IsFalse(App.Document.Peptides.Any(peptide => peptide.Peptide.Sequence == "YEVQGEVFTKPQLWP"));
+
+            FindTarget("IVGGWECEK");
+            var peptidePath = App.SelectedPath;
+            TransitionGroupDocNode SecondPrecursor() => (TransitionGroupDocNode)((PeptideDocNode)App.Document.FindNode(peptidePath)).Children[1];
+            Assert.AreEqual(PeakState.peak_blank, PrecursorPeakState(App.Document, SecondPrecursor(), App.SelectedResultsIndex));
+
+            var transitionSettings = Opened(App.ClickMainMenuItem("Settings > Transition Settings..."), "TransitionSettingsUI");
+            Completed(transitionSettings.ClickButton("Instrument"));
+            Completed(transitionSettings.SetValue("Method match tolerance m/z", 0.065.ToString(CultureInfo.CurrentCulture)));
+            Completed(transitionSettings.DismissWithAcceptButton());
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+            Assert.AreEqual(0.065, App.Document.Settings.TransitionSettings.Instrument.MzMatchTolerance);
+            Assert.AreEqual(PeakState.peak, PrecursorPeakState(App.Document, SecondPrecursor(), App.SelectedResultsIndex));
+
+            Completed(App.ClickMainMenuItem("Settings > Integrate All"));
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+            var document = App.Document;
+            Assert.IsTrue(document.Settings.TransitionSettings.Integration.IsIntegrateAll);
+            int resultsIndex = App.SelectedResultsIndex;
+            foreach (var peptide in document.Peptides)
+            {
+                string sequence = peptide.Peptide.Sequence;
+                var peakState = PeptidePeakState(document, peptide, resultsIndex);
+                if (sequence != null && (sequence.StartsWith("YLA") || sequence.StartsWith("YEV")))
+                    Assert.AreEqual(PeakState.keep, peakState, @"Expected keep icon for the peptide " + sequence);
+                else if (sequence != null)
+                    Assert.AreEqual(PeakState.peak, peakState, @"Expected peak icon for the peptide " + sequence);
+                else
+                    Assert.AreEqual(PeakState.peak_blank, peakState, @"Expected peak_blank icon for the custom ion " + peptide.ModifiedTarget);
+            }
         }
 
         // A peptide's heavy arginine moved from its C-terminus to one of its amino acids, as 13C alone, in Edit >
@@ -449,11 +512,22 @@ namespace pwiz.SkylineTestPortable
         // The peak icons the Targets tree shows, as SequenceTree.StateImageId names them
         private enum PeakState { peak, keep, no_peak, peak_blank }
 
-        // As PeptideTreeNode.GetPeakImageIndex, for the first replicate
-        private static PeakState PeptidePeakState(SrmDocument document, PeptideDocNode peptide)
+        // As PeptideTreeNode.GetPeakImageIndex, for the replicate the tree shows (the first, unless given)
+        private static PeakState PeptidePeakState(SrmDocument document, PeptideDocNode peptide, int resultsIndex = 0)
         {
             Assert.IsTrue(document.Settings.HasResults);
-            float? ratio = peptide.HasResults ? peptide.GetPeakCountRatio(0) : null;
+            return RatioPeakState(peptide.HasResults ? peptide.GetPeakCountRatio(resultsIndex) : null);
+        }
+
+        // As TransitionGroupTreeNode.GetPeakImageIndex, for the replicate the tree shows
+        private static PeakState PrecursorPeakState(SrmDocument document, TransitionGroupDocNode precursor, int resultsIndex)
+        {
+            Assert.IsTrue(document.Settings.HasResults);
+            return RatioPeakState(precursor.HasResults ? precursor.GetPeakCountRatio(resultsIndex) : null);
+        }
+
+        private static PeakState RatioPeakState(float? ratio)
+        {
             if (ratio == null)
                 return PeakState.peak_blank;
             if (ratio < 0.5)
