@@ -1,0 +1,303 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil.Caching;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.RetentionTimes;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestPortable
+{
+    /// <summary>
+    /// The iRT Retention Time Prediction tutorial, as TestTutorial's IrtTutorialTest walks it, through
+    /// <see cref="ISkylineApp"/> alone, on the tutorial's mzML files, up to the regression of the calibrated
+    /// calculator (p. 2-9): the standard document's two runs imported, an iRT calculator created and its standard
+    /// calibrated from the results, the iRT values pasted from their definition, and the regression of each
+    /// replicate against it. The calculator is added through the predictor's editor, Add in its calculator list,
+    /// rather than the Prediction tab's Calculator button, which has no text for a user, or a test, to find it by;
+    /// the predictor named for the calculator that button makes is made there too. No verb reads a graph's points or
+    /// a peak the chromatogram graph marks, so the regression is checked against the snapshot the regression graph
+    /// draws, and the peaks against the document's results. The method is not named TestIrtTutorial because
+    /// TestRunner requires test names to be unique.
+    /// </summary>
+    [TestClass]
+    public class IrtTutorialTest : AbstractTutorialAppTest
+    {
+        private const string LIST_BOX = "ListBox";
+        private const string MZML = ".mzML";
+        private const int IMPORT_WAIT_MILLIS = 5 * 60 * 1000;
+        private const string IRT_CALC_NAME = "iRT-C18";
+        private const string IRT_PREDICTOR_NAME = "iRT-C18";
+        private const string STANDARD_NAME = "Biognosys (30 min cal)";
+        private const string GRID_STANDARD = "gridViewStandard";
+        private const string UNSCHED_HUMAN1_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_1_30min-5-35";
+        private const string UNSCHED_HUMAN2_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_2_30min-5-35";
+        private const int PEPTIDE_COUNT = 11, TRANSITION_COUNT = 33;
+        // The iRT values grids show, which is all a user, or a test, can read of them
+        private const double DISPLAY_TOLERANCE = 0.005;
+
+        [TestMethod]
+        public void TestIrtTutorialPortable()
+        {
+            TutorialName = "iRT";
+            TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/iRTMzml.zip" };
+            RunSkylineAppTest();
+        }
+
+        private string GetTestPath(string relativePath)
+        {
+            return TestFilesDirs[0].GetTestPath(Path.Combine(@"iRTMzml", relativePath));
+        }
+
+        protected override void DoTest()
+        {
+            ImportCalibrationRuns();
+            var listTimes = CheckPeakTimes();
+            CreateCalculator(listTimes);
+            CheckRegressions();
+        }
+
+        // Load raw files for iRT calculator calibration, p. 2: the standard document's two runs, each a replicate
+        // named for the end of its name, the five last characters of the suffix the runs share kept
+        private void ImportCalibrationRuns()
+        {
+            App.OpenDocument(GetTestPath("iRT-C18 Standard.sky"));
+            WaitForDocumentLoaded();
+            App.SaveDocument(GetTestPath("iRT-C18 Calibrate.sky"));
+
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            Completed(importResults.SetValue("Add single-injection replicates in files", true.ToString()));
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            Completed(openDataSource.SetValue("Source name", GetTestPath(string.Empty)));
+            Completed(openDataSource.ClickButton("Open"));
+            var runs = new[] { UNSCHED_HUMAN1_FILEROOT + MZML, UNSCHED_HUMAN2_FILEROOT + MZML };
+            CollectionAssert.IsSubsetOf(runs, openDataSource.GetOptions(LIST_BOX));
+            Completed(openDataSource.SetValue(LIST_BOX, TextUtil.LineSeparate(runs)));
+            var importResultsName = OpenedNext(openDataSource.ClickButton("Open"), "ImportResultsNameDlg");
+            TakeScreenshot(importResultsName, 2);
+            string suffix = importResultsName.GetValue("Common suffix");
+            Completed(importResultsName.SetValue("Common suffix", suffix.Substring(suffix.Length - 5)));
+            importResultsName.DismissWithAcceptButton();
+            WaitForCondition(() => App.Document.Settings.HasResults &&
+                                   App.Document.Settings.MeasuredResults.Chromatograms.Count == 2,
+                IMPORT_WAIT_MILLIS, @"Expecting a replicate for each run");
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+
+            var document = App.Document;
+            string unschedHuman1Name = UNSCHED_HUMAN1_FILEROOT.Substring(41, 7);
+            string unschedHuman2Name = UNSCHED_HUMAN2_FILEROOT.Substring(41, 7);
+            CollectionAssert.AreEqual(new[] { unschedHuman1Name, unschedHuman2Name },
+                document.Settings.MeasuredResults.Chromatograms.Select(chromatograms => chromatograms.Name).ToArray());
+            AssertEx.IsDocumentState(document, null, 1, PEPTIDE_COUNT, PEPTIDE_COUNT, TRANSITION_COUNT);
+            AssertResult.IsDocumentResultsState(document, unschedHuman1Name, PEPTIDE_COUNT, PEPTIDE_COUNT, 0, TRANSITION_COUNT, 0);
+            AssertResult.IsDocumentResultsState(document, unschedHuman2Name, PEPTIDE_COUNT, PEPTIDE_COUNT, 0, TRANSITION_COUNT, 0);
+        }
+
+        // The peaks of the two runs, p. 3-5: the first peptide's best peaks at 11.3 and 11.2 minutes, and each
+        // peptide's two peaks within 0.2 minutes of each other. The WinForms test reads the times from the
+        // chromatogram graph's best peak markers; these are the times of the peaks the markers mark.
+        private List<double> CheckPeakTimes()
+        {
+            var document = App.Document;
+            Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Replicate Comparison")));
+            App.SelectedPath = document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            var firstTimes = PeakTimes(document.Peptides.First());
+            Assert.AreEqual(11.3, firstTimes[0], 0.05);
+            Assert.AreEqual(11.2, firstTimes[1], 0.05);
+
+            var listTimes = new List<double>();
+            foreach (var nodePep in document.Peptides)
+            {
+                var times = PeakTimes(nodePep);
+                Assert.AreEqual(2, times.Length);
+                Assert.AreEqual(times[0], times[1], 0.2, nodePep.Peptide.Sequence);
+                listTimes.Add((times[0] + times[1]) / 2);
+            }
+            return listTimes;
+        }
+
+        // The time of the peak of each replicate, as the chromatogram graph marks it the best peak
+        private static double[] PeakTimes(PeptideDocNode nodePep)
+        {
+            var nodeGroup = nodePep.TransitionGroups.Single();
+            return Enumerable.Range(0, nodeGroup.Results.Count)
+                .Select(i => (double)nodeGroup.Results[i].Single(chromInfo => chromInfo.OptimizationStep == 0).RetentionTime.Value)
+                .ToArray();
+        }
+
+        // Calibrate a calculator, p. 6-8: a new iRT calculator with a new database, its standard calibrated from
+        // the results with the second and last peptides by retention time fixed at 0 and 100, then its iRT values
+        // replaced with those of the iRT-C18 definition
+        private void CreateCalculator(List<double> listTimes)
+        {
+            string irtCalcPath = GetTestPath(IRT_CALC_NAME + IrtDb.EXT);
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Prediction"));
+            var editRT = Opened(peptideSettings.SetValue("Retention time predictor", @"<Add...>"), "EditRTDlg");
+            var editIrtCalc = Opened(editRT.SetValue("Calculator", @"<Add...>"), "EditIrtCalcDlg");
+            Completed(editIrtCalc.SetValue("Name", IRT_CALC_NAME));
+            var createDb = Opened(editIrtCalc.ClickButton("Create..."), "Dialog:");
+            Completed(createDb.SetValue("File name", irtCalcPath));
+            Completed(createDb.DismissWithAcceptButton());
+            WaitForCondition(() => File.Exists(irtCalcPath), message: @"Expecting " + irtCalcPath);
+            Assert.AreEqual(irtCalcPath, editIrtCalc.GetValue("iRT database"));
+
+            var calibrate = Opened(editIrtCalc.ClickButton("Calibrate..."), "CalibrateIrtDlg");
+            Completed(calibrate.SetValue("Name", STANDARD_NAME));
+            Completed(calibrate.ClickButton("Use Results"));
+            var calibrationRows = Rows(calibrate);
+            Assert.AreEqual(PEPTIDE_COUNT, calibrationRows.Length);
+            // The fixed points are chosen among the peptides in order of retention time
+            var minPeptides = calibrate.GetOptions("Min fixed peptide");
+            Assert.AreEqual(PEPTIDE_COUNT, minPeptides.Length);
+            Completed(calibrate.SetValue("Min fixed peptide", minPeptides[1]));
+            Completed(calibrate.SetValue("Max fixed peptide", calibrate.GetOptions("Max fixed peptide")[10]));
+            calibrationRows = Rows(calibrate);
+            int timeColumn = ColumnIndex(calibrate, null, "Retention time (min)");
+            for (int i = 0; i < PEPTIDE_COUNT; i++)
+                Assert.AreEqual(listTimes[i], ParseDouble(calibrationRows[i][timeColumn]), 0.2);
+            TakeScreenshot(calibrate, 7);
+            Completed(calibrate.DismissWithAcceptButton());
+
+            // Check iRT values and update to defined values, p. 7-8
+            string irtDefText = ExcelTestUtil.GetExcelFileText(GetTestPath("iRT definition.xlsx"), "iRT-C18", 2, true);
+            var standardIrts = StandardIrts(editIrtCalc);
+            Assert.AreEqual(PEPTIDE_COUNT, standardIrts.Length);
+            Assert.AreEqual(0, standardIrts[1], DISPLAY_TOLERANCE);
+            Assert.AreEqual(100, standardIrts[10], DISPLAY_TOLERANCE);
+            CheckIrtStandardPeptides(standardIrts, irtDefText, 6);
+            TakeScreenshot(editIrtCalc, 8);
+
+            Completed(editIrtCalc.SetCurrentCellAddress(GRID_STANDARD, 0, 0));
+            Completed(editIrtCalc.SetGridText(GRID_STANDARD, irtDefText));
+            standardIrts = StandardIrts(editIrtCalc);
+            Assert.AreEqual(PEPTIDE_COUNT, standardIrts.Length);
+            Assert.AreEqual(0, standardIrts[1], DISPLAY_TOLERANCE);
+            Assert.AreEqual(100, standardIrts[10], DISPLAY_TOLERANCE);
+            CheckIrtStandardPeptides(standardIrts, irtDefText, DISPLAY_TOLERANCE);
+            Completed(editIrtCalc.DismissWithAcceptButton());
+
+            // The predictor the Calculator button would make, named for the calculator, with Skyline's window
+            Completed(editRT.SetValue("Name", IRT_PREDICTOR_NAME));
+            Assert.AreEqual(IRT_CALC_NAME, editRT.GetValue("Calculator"));
+            Assert.AreEqual(true.ToString(), editRT.GetValue("Auto-calculate regression"));
+            Completed(editRT.SetValue("Time window", ImportPeptideSearch.DEFAULT_RT_WINDOW.ToString(CultureInfo.CurrentCulture)));
+            Completed(editRT.DismissWithAcceptButton());
+            Assert.AreEqual(IRT_PREDICTOR_NAME, peptideSettings.GetValue("Retention time predictor"));
+            Completed(peptideSettings.DismissWithAcceptButton());
+
+            var prediction = App.Document.Settings.PeptideSettings.Prediction.RetentionTime;
+            Assert.IsNotNull(prediction);
+            Assert.AreEqual(IRT_PREDICTOR_NAME, prediction.Name);
+            Assert.AreEqual(IRT_CALC_NAME, prediction.Calculator.Name);
+            // The values saved, exactly as the WinForms test checks them in the calculator's editor
+            var savedStandards = IrtDb.GetIrtDb(irtCalcPath).ReadPeptides().Where(peptide => peptide.Standard).ToArray();
+            Assert.AreEqual(PEPTIDE_COUNT, savedStandards.Length);
+            Assert.AreEqual(0, savedStandards[1].Irt, 0.001);
+            Assert.AreEqual(100, savedStandards[10].Irt, 0.005);
+            CheckIrtStandardPeptides(savedStandards.Select(peptide => peptide.Irt).ToArray(), irtDefText, 0.00001);
+            CollectionAssert.AreEqual(DefinitionTargets(irtDefText), savedStandards.Select(peptide => peptide.ModifiedTarget.Sequence).ToArray());
+        }
+
+        // The iRT values of the standards grid, in its order
+        private static double[] StandardIrts(IUiWindow editIrtCalc)
+        {
+            int irtColumn = ColumnIndex(editIrtCalc, GRID_STANDARD, "iRT Value");
+            return Rows(editIrtCalc, GRID_STANDARD).Where(row => row.Length > irtColumn && row[0].Length > 0)
+                .Select(row => ParseDouble(row[irtColumn])).ToArray();
+        }
+
+        private static int ColumnIndex(IUiWindow window, string gridId, string header)
+        {
+            int column = Header(window, gridId).ToList().IndexOf(header);
+            Assert.IsTrue(column >= 0, @"No column {0} in {1}", header, string.Join(@", ", Header(window, gridId)));
+            return column;
+        }
+
+        private static double ParseDouble(string text)
+        {
+            return double.Parse(text, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.CurrentCulture);
+        }
+
+        // As the WinForms test's CheckIrtStandardPeptides: each value within the threshold of its definition, in order
+        private static void CheckIrtStandardPeptides(double[] irts, string irtDefText, double threshold)
+        {
+            var definitions = irtDefText.Split(new[] { "\r\n", "\n" }, System.StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => double.Parse(line.Split(TextUtil.SEPARATOR_TSV)[1], CultureInfo.CurrentCulture)).ToArray();
+            for (int i = 0; i < definitions.Length; i++)
+                Assert.AreEqual(irts[i], definitions[i], threshold);
+        }
+
+        private static string[] DefinitionTargets(string irtDefText)
+        {
+            return irtDefText.Split(new[] { "\r\n", "\n" }, System.StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Split(TextUtil.SEPARATOR_TSV)[0]).ToArray();
+        }
+
+        // Inspect RT regression graph, p. 9: the regression of the replicates' average, then each replicate's
+        private void CheckRegressions()
+        {
+            Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
+            WaitForCondition(() => App.OpenWindows.Any(IsRegressionGraph), message: @"Expecting the regression graph");
+            TakeScreenshot(App.OpenWindows.Single(IsRegressionGraph), 9);
+            VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
+            App.SelectedResultsIndex = 0;
+            VerifyRTRegression(0, 0.15, 15.15, 0.9991);
+            App.SelectedResultsIndex = 1;
+            VerifyRTRegression(1, 0.15, 15.04, 0.9991);
+            App.SaveDocument(GetTestPath("iRT-C18 Calibrate.sky"));
+        }
+
+        private static bool IsRegressionGraph(IUiWindow window)
+        {
+            return window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Score To Run");
+        }
+
+        // As the WinForms test's VerifyRTRegression, of the regression the graph computes to draw it, for a replicate
+        // or, with -1, the average of the replicates
+        private void VerifyRTRegression(int replicateIndex, double slope, double intercept, double r)
+        {
+            var settings = new RetentionTimeRegressionSettings(App.Document, replicateIndex, -1, false,
+                Settings.Default.RTResidualRThreshold, Settings.Default.RTRefinePeptides, PointsTypeRT.targets,
+                RegressionMethodRT.linear, Settings.Default.RtCalculatorOption, false);
+            var snapshot = RetentionTimeRegressionGraphData.ComputeSnapshot(settings,
+                new ProductionMonitor(System.Threading.CancellationToken.None, _ => { }));
+            // The refined regression, which is the one through all the points when refinement leaves none out
+            var regression = snapshot.RegressionRefined ?? snapshot.RegressionAll;
+            var statistics = snapshot.StatisticsRefined ?? snapshot.StatisticsAll;
+            Assert.IsNotNull(regression, @"No regression of replicate {0}, calculator {1}, {2} points",
+                replicateIndex, Settings.Default.RTCalculatorName, snapshot.AllPoints.Count);
+            var regressionRT = (RegressionLineElement)regression.Conversion;
+            Assert.AreEqual(slope, regressionRT.Slope, 0.005);
+            Assert.AreEqual(intercept, regressionRT.Intercept, 0.005);
+            Assert.AreEqual(r, statistics.R, 0.00005);
+        }
+    }
+}
