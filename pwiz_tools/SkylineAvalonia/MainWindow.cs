@@ -541,6 +541,7 @@ internal sealed class MainWindow : Window
         var view = new MenuItem { Header = "_View" };
         view.Items.Add(expandAll);
         view.Items.Add(collapseAll);
+        view.Items.Add(CreateProteinsDisplayMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
         view.Items.Add(CreateRetentionTimesMenu());
@@ -1510,6 +1511,43 @@ internal sealed class MainWindow : Window
     /// against the background proteome, those the user excludes removed from the document. A proteome in the older
     /// format, which cannot find peptide sequences quickly, is not upgraded here.
     /// </summary>
+    /// <summary>
+    /// View > Proteins, as ViewMenu's: whether the Targets tree names proteins by name, accession, preferred name
+    /// or gene.
+    /// </summary>
+    private MenuItem CreateProteinsDisplayMenu()
+    {
+        var proteins = new MenuItem { Header = "_Proteins" };
+        var modes = new[]
+        {
+            (ProteinMetadataManager.ProteinDisplayMode.ByName, "By _Name"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByAccession, "By _Accession"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByPreferredName, "By _Preferred Name"),
+            (ProteinMetadataManager.ProteinDisplayMode.ByGene, "By _Gene"),
+        };
+        foreach (var (mode, header) in modes)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio };
+            item.Click += (_, _) => UpdateTargetsDisplayMode(mode);
+            proteins.Items.Add(item);
+        }
+        proteins.SubmenuOpened += (_, _) =>
+        {
+            var current = ProteinMetadataManager.ProteinsDisplayMode(Settings.Default.ShowPeptidesDisplayMode);
+            for (int i = 0; i < modes.Length; i++)
+                ((MenuItem)proteins.Items[i]!).IsChecked = modes[i].Item1 == current;
+        };
+        return proteins;
+    }
+
+    // As ViewMenu.UpdateTargetsDisplayMode: the tree shows the proteins named again
+    private void UpdateTargetsDisplayMode(ProteinMetadataManager.ProteinDisplayMode mode)
+    {
+        Settings.Default.ShowPeptidesDisplayMode = mode.ToString();
+        if (Document is { } document)
+            _tree.ReplaceRoots(TargetNode.ForDocument(document));
+    }
+
     /// <summary>
     /// Edit > Edit Note, as SkylineWindow.EditNote: the note, color and annotations an <see cref="EditNoteDlg"/>
     /// gives the selected targets, as one change of the document.
