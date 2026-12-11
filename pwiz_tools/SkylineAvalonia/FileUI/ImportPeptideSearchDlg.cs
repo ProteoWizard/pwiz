@@ -163,6 +163,10 @@ internal sealed class ImportPeptideSearchDlg : Window
 
     private bool IsDdaWorkflow => WorkflowType == Workflow.dda;
 
+    // As ImportPeptideSearchDlg.FastaOptional: the FASTA page shows only when not filtering for the document's
+    // peptides, and a document without peptides needs the FASTA's
+    private bool FastaOptional => _document.PeptideCount > 0;
+
     private Pages LastPage => Enum.GetValues<Pages>().Last(page => !_pagesToSkip.Contains(page));
 
     private void ShowPage(Pages page)
@@ -175,7 +179,7 @@ internal sealed class ImportPeptideSearchDlg : Window
             Pages.match_modifications_page => ("Add Modifications", CreateModificationsPage()),
             Pages.transition_settings_page => ("Configure Transition Settings", CreateTransitionSettingsPage()),
             Pages.full_scan_settings_page => ("Configure Full-Scan Settings", CreateFullScanPage()),
-            _ => ("Import FASTA (optional)", CreateFastaPage()),
+            _ => (FastaOptional ? "Import FASTA (optional)" : "Import FASTA (required)", CreateFastaPage()),
         };
         _pageTitle.Text = title;
         _pageHost.Content = content;
@@ -472,7 +476,7 @@ internal sealed class ImportPeptideSearchDlg : Window
             Text = "The imported search results appear to contain the modifications listed below. Please select the ones you wish to add to the document:",
             TextWrapping = TextWrapping.Wrap,
         });
-        _modifications.SetItems(_matchedMods.Select(mod => mod.Name), new HashSet<string>());
+        _modifications.SetItems(_matchedMods.Select(ModificationText), new HashSet<string>());
         panel.Children.Add(_modifications);
         // As MatchModificationsControl.cbSelectAll_CheckedChanged
         var selectAll = new CheckBox { Content = "Select / deselect _all" };
@@ -489,13 +493,25 @@ internal sealed class ImportPeptideSearchDlg : Window
         return panel;
     }
 
+    /// <summary>
+    /// As MatchModificationsControl.ListBoxModification.ToString for a search result's modification: its name,
+    /// then its residues and mass, as "Phospho (ST) = ST[80]".
+    /// </summary>
+    private static string ModificationText(StaticMod mod)
+    {
+        char aa = mod.AAs?.FirstOrDefault() ?? '\0';
+        double modMass = AbstractModificationMatcher.GetDefaultModMass(aa, mod);
+        string residues = mod.AAs + @"[" + Math.Round(modMass, 1) + @"]";
+        return string.Format(pwiz.Skyline.Properties.Resources.AbstractModificationMatcherFoundMatches__0__equals__1__, mod.Name, residues);
+    }
+
     /// <summary>As MatchModificationsControl.AddCheckedModifications for search results: only adds what is checked.</summary>
     private void UpdateModificationSettings()
     {
-        var checkedNames = _modifications.CheckedTexts.ToHashSet();
-        if (checkedNames.Count == 0)
+        var checkedTexts = _modifications.CheckedTexts.ToHashSet();
+        if (checkedTexts.Count == 0)
             return;
-        var checkedMods = _matchedMods.Where(mod => checkedNames.Contains(mod.Name)).ToList();
+        var checkedMods = _matchedMods.Where(mod => checkedTexts.Contains(ModificationText(mod))).ToList();
         var structuralMods = _importPeptideSearch.MatcherPepMods.StaticModifications
             .Where(mod => checkedMods.Any(checkedMod => mod.Equivalent(checkedMod))).ToList();
         var heavyMods = _importPeptideSearch.MatcherHeavyMods
@@ -975,6 +991,13 @@ internal sealed class ImportPeptideSearchDlg : Window
             .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new MsDataFileUri[] { new MsDataFilePath(file.Path) }))
             .ToList();
         string? fastaPath = _pagesToSkip.Contains(Pages.import_fasta_page) || string.IsNullOrWhiteSpace(_fastaFile.Text) ? null : _fastaFile.Text;
+        // As ImportFastaControl.ImportFasta without FASTA content: a document without peptides needs the FASTA's
+        if (fastaPath == null && !_pagesToSkip.Contains(Pages.import_fasta_page) && _document.PeptideCount == 0)
+        {
+            ShowError(TextUtil.LineSeparate("The document does not contain any peptides.",
+                "Please import FASTA to add peptides to the document."), _fastaFile);
+            return;
+        }
         var document = fastaPath != null ? UpdateDigestSettings(_document) : _document;
         _next.IsEnabled = false;
         var monitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
