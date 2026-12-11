@@ -239,6 +239,10 @@ namespace pwiz.Skyline.Model.Proteome
             do
             {
                 docCurrent = container.Document;
+                // A document that already has this background proteome is left as it is, rather than replaced by
+                // an equal one that a change begun on it would then be refused for
+                if (ReferenceEquals(GetBackgroundProteome(docCurrent), backgroundProteomeWithDigestions))
+                    return;
                 docNew = ChangeBackgroundProteome(docCurrent, backgroundProteomeWithDigestions);
             }
             while (!CompleteProcessing(container, docNew, docCurrent));

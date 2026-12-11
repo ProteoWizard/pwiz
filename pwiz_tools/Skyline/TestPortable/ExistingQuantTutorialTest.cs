@@ -1,0 +1,344 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util.Extensions;
+using pwiz.SkylineTestUtil;
+
+namespace pwiz.SkylineTestPortable
+{
+    /// <summary>
+    /// The Existing and Quantitative Experiments tutorial, as TestTutorial's ExistingExperimentsTutorialTest walks
+    /// it, through <see cref="ISkylineApp"/> alone. The MRMer part: the library, the background proteome, the heavy
+    /// modifications, the transition list inserted with its peptides associated with the proteins of the proteome,
+    /// the results imported, the interfering transitions made non-quantitative with the Targets tree's right-click
+    /// menu and that taken back, and the peak integrated by hand. The method is not named
+    /// TestExistingExperimentsTutorial because TestRunner requires test names to be unique.
+    /// </summary>
+    [TestClass]
+    public class ExistingQuantTutorialTest : AbstractTutorialAppTest
+    {
+        private const string YEAST_MINI = "Yeast_mini";
+        private const string HEAVY_R = "Label:13C(6)15N(4) (C-term R)";
+        private const string HEAVY_K = "Label:13C(6)15N(2) (C-term K)";
+        private const string LIBRARY_LIST = "Libraries";
+        private const string ISOTOPE_LIST = "Isotope modifications";
+        private const string MRMER_REPLICATE = "silac_1_to_4";
+        private const string TARGETS_FORM = "SequenceTreeForm";
+        private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
+        // The list of files in the data source dialog, a ListView in WinForms Skyline
+        private const string LIST_BOX = "ListBox";
+        private const int IMPORT_WAIT_MILLIS = 10 * 60 * 1000;
+        // The ratios are checked to this, as the WinForms test checks them
+        private const double RATIO_TOLERANCE = 0.005;
+
+        [TestMethod]
+        public void TestExistingQuantTutorialPortable()
+        {
+            TutorialName = "ExistingQuant";
+            TestFilesZipPaths = new[] { @"https://skyline.ms/tutorials/ExistingQuantMzml.zip" };
+            RunSkylineAppTest();
+        }
+
+        // The "Edit list..." button of the isotope modifications, the second of the two on the Modifications tab
+        private string EditIsotopeList
+        {
+            get { return UiName == UI_WINFORMS ? "Button[1]" : "btnEditHeavyMods"; }
+        }
+
+        // The box of the Insert Transition List form, which says how to paste into it
+        private string TransitionListText => UiName == UI_WINFORMS ? "TextBox" : "Press Ctrl-V to paste here.";
+
+        private string GetTestPath(string relativePath) =>
+            Path.Combine(TestFilesDirs[0].FullPath, @"ExistingQuantMzml", relativePath);
+
+        protected override void DoTest()
+        {
+            App.NewDocument();
+            PrepareMrmerDocument();
+            InsertMrmerTransitionList();
+            ImportMrmerResults();
+            RemoveInterferingTransitions();
+            AdjustPeakBoundaries();
+        }
+
+        // Preparing a Document to Accept a Transition List, p. 2: the library, the background proteome and the
+        // heavy modifications
+        private void PrepareMrmerDocument()
+        {
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Library"));
+            var editList = Opened(peptideSettings.ClickButton("Edit list..."), "EditListDlg");
+            var editLibrary = Opened(editList.ClickButton("Add..."), "EditLibraryDlg");
+            Completed(editLibrary.SetValue("Name", YEAST_MINI));
+            Completed(editLibrary.SetValue("Path", GetTestPath(@"MRMer\Yeast_MRMer_min.blib")));
+            Completed(editLibrary.DismissWithAcceptButton());
+            Completed(editList.DismissWithAcceptButton());
+            Completed(peptideSettings.CheckItem(LIBRARY_LIST, YEAST_MINI, true));
+            TakeScreenshot(peptideSettings, 2);
+
+            Completed(peptideSettings.ClickButton("Digestion"));
+            var buildProteome = Opened(peptideSettings.SetValue("Background proteome", @"<Add...>"), "BuildBackgroundProteomeDlg");
+            Completed(buildProteome.SetValue("Name", YEAST_MINI));
+            Completed(buildProteome.SetValue("Proteome file", GetTestPath(@"MRMer\Yeast_MRMer_mini.protdb")));
+            Completed(buildProteome.DismissWithAcceptButton());
+            Assert.AreEqual(YEAST_MINI, peptideSettings.GetValue("Background proteome"));
+            TakeScreenshot(peptideSettings, 3);
+
+            Completed(peptideSettings.ClickButton("Modifications"));
+            foreach (var heavyMod in new[] { HEAVY_K, HEAVY_R })
+            {
+                var editMods = Opened(peptideSettings.ClickButton(EditIsotopeList), "EditListDlg");
+                var editMod = Opened(editMods.ClickButton("Add..."), "EditStaticModDlg");
+                // The name is that of a Unimod modification, which fills in the rest
+                Completed(editMod.SetValue("Name", heavyMod));
+                Completed(editMod.DismissWithAcceptButton());
+                Completed(editMods.DismissWithAcceptButton());
+            }
+            Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_K, true));
+            Completed(peptideSettings.CheckItem(ISOTOPE_LIST, HEAVY_R, true));
+            Completed(peptideSettings.DismissWithAcceptButton());
+            WaitForDocumentLoaded();
+
+            var settings = App.Document.Settings.PeptideSettings;
+            Assert.AreEqual(YEAST_MINI, settings.Libraries.LibrarySpecs.Single().Name);
+            Assert.AreEqual(YEAST_MINI, settings.BackgroundProteome.Name);
+            var heavyMods = settings.Modifications.GetModifications(IsotopeLabelType.heavy);
+            CollectionAssert.AreEquivalent(new[] { HEAVY_K, HEAVY_R }, heavyMods.Select(mod => mod.Name).ToArray());
+            foreach (var mod in heavyMods)
+            {
+                Assert.AreEqual(ModTerminus.C, mod.Terminus);
+                Assert.AreEqual(LabelAtoms.C13 | LabelAtoms.N15, mod.LabelAtoms);
+            }
+        }
+
+        // Inserting a Transition List With Associated Proteins, p. 6: the Fixed sheet of the list, with the proteins
+        // of the background proteome put in front of its peptides
+        private void InsertMrmerTransitionList()
+        {
+            var document = App.Document;
+            string text = ExcelTestUtil.GetExcelFileText(GetTestPath(@"MRMer\silac_1_to_4.xls"), "Fixed", 3, false);
+            var insertDialog = Opened(App.ClickMainMenuItem("Edit > Insert > Transition List..."), "InsertTransitionListDlg");
+            var columnSelect = OpenedNext(insertDialog.SetValue(TransitionListText, text), "ImportTransitionListColumnSelectDlg");
+            Assert.IsTrue(bool.Parse(columnSelect.GetValue("Associate proteins")), @"Expecting proteins to be associated");
+            TakeScreenshot(columnSelect, 5);
+            Completed(columnSelect.DismissWithAcceptButton());
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transition list to be inserted");
+            WaitForDocumentLoaded();
+
+            var docTargets = App.Document;
+            AssertEx.IsDocumentState(docTargets, null, 24, 44, 88, 296);
+            Assert.IsTrue(docTargets.Children.All(child => child.Id is FastaSequence),
+                string.Format(@"Found {0} proteins without FASTA information", docTargets.Children.Count(child => !(child.Id is FastaSequence))));
+
+            FindTarget("LWDVAT");
+            var peptide = (PeptideDocNode)App.Document.FindNode(App.SelectedPath);
+            Assert.IsTrue(peptide.HasChildType(IsotopeLabelType.heavy));
+        }
+
+        // Importing Data, p. 10: the document saved and its one run imported, with a peak in some of the transitions
+        // of ETFPILVEEK and none in its third light one
+        private void ImportMrmerResults()
+        {
+            App.SaveDocument(GetTestPath(@"MRMer\MRMer.sky"));
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            Completed(importResults.SetValue("Add one new replicate", true.ToString()));
+            Completed(importResults.SetValue("Name", MRMER_REPLICATE));
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            Completed(openDataSource.SetValue("Source name", GetTestPath(@"MRMer")));
+            Completed(openDataSource.ClickButton("Open"));
+            Completed(openDataSource.SetValue(LIST_BOX, MRMER_REPLICATE + ".mzXML"));
+            openDataSource.ClickButton("Open");
+            WaitForCondition(() => App.Document.Settings.HasResults &&
+                                   App.Document.Settings.MeasuredResults.Chromatograms.Sum(chromatograms => chromatograms.FileCount) == 1,
+                IMPORT_WAIT_MILLIS, @"Expecting the results of " + MRMER_REPLICATE);
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+
+            FindTarget("ETFP");
+            var document = App.Document;
+            var peptide = (PeptideDocNode)document.FindNode(App.SelectedPath);
+            Assert.IsTrue(peptide.ModifiedSequence.Contains("ETFPILVEEK"), peptide.ModifiedSequence);
+            Assert.IsTrue(peptide.HasResults);
+            Assert.AreEqual(PeakState.keep, PeptidePeakState(document, peptide));
+            var transition = (TransitionDocNode)((TransitionGroupDocNode)peptide.Children[0]).Children[2];
+            Assert.AreEqual(PeakState.no_peak, TransitionPeakState(document, transition));
+        }
+
+        // Removing a Transition with Interference, p. 13: the light y4 and y3 of the precursor at 504.2664 and their
+        // heavy ones made non-quantitative in the Targets tree's right-click menu, which changes the ratio to heavy
+        private void RemoveInterferingTransitions()
+        {
+            FindTarget(string.Format(CultureInfo.CurrentCulture, "{0:F04}", 504.2664));
+            var document = App.Document;
+            var transitionPath = App.SelectedPath;
+            var groupPath = transitionPath.Parent;
+            var peptidePath = groupPath.Parent;
+            var peptide = (PeptideDocNode)document.FindNode(peptidePath);
+            var lightGroup = (TransitionGroupDocNode)document.FindNode(groupPath);
+            var heavyGroup = (TransitionGroupDocNode)peptide.Children[1];
+            VerifyPrecursorRatio(document, peptide, lightGroup, 0.31);
+
+            var lightY4 = (TransitionDocNode)document.FindNode(transitionPath);
+            var lightY3 = NextTransition(lightGroup, lightY4);
+            var heavyY4 = (TransitionDocNode)heavyGroup.Children[1];
+            var heavyY3 = NextTransition(heavyGroup, heavyY4);
+            VerifyTransitionRatio(document, peptide, lightGroup, lightY4, "y4", 0.37);
+            VerifyTransitionRatio(document, peptide, lightGroup, lightY3, "y3", 0.59);
+            VerifyTransitionRatio(document, peptide, heavyGroup, heavyY4, "y4", null);
+            VerifyTransitionRatio(document, peptide, heavyGroup, heavyY3, "y3", null);
+
+            var heavyGroupPath = new IdentityPath(peptidePath, heavyGroup.Id);
+            App.SelectedPaths = new[]
+            {
+                transitionPath,
+                new IdentityPath(groupPath, lightY3.Id),
+                new IdentityPath(heavyGroupPath, heavyY4.Id),
+                new IdentityPath(heavyGroupPath, heavyY3.Id),
+            };
+            Completed(App.GetWindow(TargetsFormId).ClickMenuItem("Targets", "Quantitative"));
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the transitions to be made non-quantitative");
+
+            var docNonQuant = App.Document;
+            var peptideNonQuant = (PeptideDocNode)docNonQuant.FindNode(peptidePath);
+            var groupNonQuant = (TransitionGroupDocNode)docNonQuant.FindNode(groupPath);
+            VerifyPrecursorRatio(docNonQuant, peptideNonQuant, groupNonQuant, 0.24);
+        }
+
+        // Adjusting Peak Boundaries to Exclude Interference, p. 15: the change taken back, and the peak of ETFPILVEEK
+        // integrated from 29.8 to 30.4 minutes
+        private void AdjustPeakBoundaries()
+        {
+            App.UndoRedo(-1);
+            FindTarget("ETFP");
+            var document = App.Document;
+            var peptidePath = App.SelectedPath;
+            var peptide = (PeptideDocNode)document.FindNode(peptidePath);
+            var group = (TransitionGroupDocNode)peptide.Children[0];
+            VerifyPrecursorRatio(document, peptide, group, 0.31);
+
+            const double peakStart = 29.8;
+            const double peakEnd = 30.4;
+            var groupPath = new IdentityPath(peptidePath, group.Id);
+            App.SelectedResultsIndex = 0;
+            App.SelectedPath = groupPath;
+            if (UiName != UI_WINFORMS)
+            {
+                // WinForms Skyline shows a graph for each replicate once the document has results; Avalonia's
+                // View > Chromatogram shows the graph of the replicate chosen, where the peak is dragged out
+                Completed(App.ClickMainMenuItem("View > Chromatogram"));
+                string chromatogramFormId = CHROMATOGRAM_GRAPH + ":" + MRMER_REPLICATE;
+                WaitForCondition(() => App.OpenWindows.Any(window => window.FormId == chromatogramFormId),
+                    message: @"Expecting " + chromatogramFormId);
+                Completed(App.ClickMainMenuItem("View > Auto-Zoom > Best Peak"));
+                Completed(FindWindow(CHROMATOGRAM_GRAPH).DragGraphXAxis(peakStart, peakEnd));
+            }
+            else
+            {
+                // As the WinForms test, which changes the peak as the graph does when the peak is dragged out
+                var filePath = document.Settings.MeasuredResults.Chromatograms[0].MSDataFilePaths.First();
+                App.ModifyDocument(@"Change peak",
+                    doc => doc.ChangePeak(groupPath, MRMER_REPLICATE, filePath, null, peakStart, peakEnd, UserSet.TRUE, null, false),
+                    docPair => AuditLogEntry.CreateSimpleEntry(MessageType.changed_peak_bounds_of, docPair.OldDocumentType,
+                        AuditLogEntry.GetNodeName(docPair.OldDoc, docPair.OldDoc.FindNode(groupPath))));
+            }
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the peak to change");
+            var groupChanged = (TransitionGroupDocNode)App.Document.FindNode(groupPath);
+            var chromInfo = groupChanged.Results[0][0];
+            Assert.AreEqual(peakStart, chromInfo.StartRetentionTime.Value, 0.05);
+            Assert.AreEqual(peakEnd, chromInfo.EndRetentionTime.Value, 0.05);
+            foreach (var transition in groupChanged.Transitions)
+                Assert.IsTrue(transition.HasResults);
+
+            FindTarget("YVDP");
+            var docYvdp = App.Document;
+            var yvdp = (PeptideDocNode)docYvdp.FindNode(App.SelectedPath);
+            var yvdpTransition = (TransitionDocNode)((TransitionGroupDocNode)yvdp.Children[0]).Children[2];
+            Assert.AreEqual(PeakState.peak_blank, TransitionPeakState(docYvdp, yvdpTransition));
+            App.SaveDocument(GetTestPath(@"MRMer\MRMer.sky"));
+        }
+
+        private string TargetsFormId => App.OpenWindows.First(window => window.FormId.StartsWith(TARGETS_FORM)).FormId;
+
+        private static TransitionDocNode NextTransition(TransitionGroupDocNode group, TransitionDocNode transition)
+        {
+            var transitions = group.Transitions.ToList();
+            return transitions[transitions.IndexOf(transition) + 1];
+        }
+
+        // As the WinForms test's VerifyPrecursorRatio: the ratio to heavy of the first replicate
+        private static void VerifyPrecursorRatio(SrmDocument document, PeptideDocNode peptide, TransitionGroupDocNode group, double expected)
+        {
+            var calculator = new NormalizedValueCalculator(document);
+            var ratio = calculator.GetTransitionGroupValue(calculator.GetFirstRatioNormalizationMethod(), peptide, group, 0, group.Results[0][0]);
+            Assert.IsTrue(ratio.HasValue);
+            Assert.AreEqual(expected, ratio.Value, RATIO_TOLERANCE);
+        }
+
+        // As the WinForms test's VerifyTransitionRatio: the ion, and its ratio to heavy, or none for a heavy one
+        private static void VerifyTransitionRatio(SrmDocument document, PeptideDocNode peptide, TransitionGroupDocNode group,
+            TransitionDocNode transition, string ionName, double? expected)
+        {
+            Assert.AreEqual(ionName, transition.FragmentIonName);
+            var calculator = new NormalizedValueCalculator(document);
+            var ratio = calculator.GetTransitionValue(calculator.GetFirstRatioNormalizationMethod(), peptide, group, transition, 0,
+                transition.Results[0][0]);
+            if (expected.HasValue)
+                Assert.AreEqual(expected.Value, ratio.Value, RATIO_TOLERANCE);
+            else
+                Assert.IsFalse(ratio.HasValue);
+        }
+
+        // The peak icons the Targets tree shows, as SequenceTree.StateImageId names them
+        private enum PeakState { peak, keep, no_peak, peak_blank }
+
+        // As PeptideTreeNode.GetPeakImageIndex, for the first replicate
+        private static PeakState PeptidePeakState(SrmDocument document, PeptideDocNode peptide)
+        {
+            Assert.IsTrue(document.Settings.HasResults);
+            float? ratio = peptide.HasResults ? peptide.GetPeakCountRatio(0) : null;
+            if (ratio == null)
+                return PeakState.peak_blank;
+            if (ratio < 0.5)
+                return PeakState.no_peak;
+            return ratio < 1.0 ? PeakState.keep : PeakState.peak;
+        }
+
+        // As TransitionTreeNode.GetPeakImageIndex, for the first replicate
+        private static PeakState TransitionPeakState(SrmDocument document, TransitionDocNode transition)
+        {
+            var settings = document.Settings;
+            Assert.IsTrue(settings.HasResults);
+            float? ratio = transition.HasResults ? transition.GetPeakCountRatio(0, settings.TransitionSettings.Integration.IsIntegrateAll) : null;
+            if (ratio == null)
+                return PeakState.peak_blank;
+            if (ratio == 0)
+                return PeakState.no_peak;
+            return ratio < 1.0 ? PeakState.keep : PeakState.peak;
+        }
+    }
+}
