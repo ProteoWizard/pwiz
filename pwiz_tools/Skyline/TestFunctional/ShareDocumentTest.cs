@@ -330,6 +330,21 @@ namespace pwiz.SkylineTestFunctional
             File.Move(zipOnlyFailPath, zipOnlyIgnoreFolder);
             RunUI(() => SkylineWindow.OpenDocumentFilePath(zipOnlyIgnoreFolder));
             var docFromZip = WaitForDocumentLoaded();
+            string extractedDocPath = null;
+            RunUI(() =>
+            {
+                extractedDocPath = SkylineWindow.DocumentFilePath;
+                SkylineWindow.NewDocument();
+            });
+
+            // A document with an audit log, at a path Windows can open but System.Uri cannot parse,
+            // should still open. The extended-length prefix stands in for the other such paths a
+            // file dialog can return, like \\wsl$\ or a WebDAV share \\host@SSL\DavWWWRoot\
+            Assert.IsTrue(File.Exists(SrmDocument.GetAuditLogPath(extractedDocPath)));
+            RunUI(() => Assert.IsTrue(SkylineWindow.OpenDocumentFilePath(@"\\?\" + extractedDocPath)));
+            var docExtendedPath = WaitForDocumentLoaded();
+            AssertEx.IsDocumentState(docExtendedPath, null, docFromZip.MoleculeGroupCount, docFromZip.MoleculeCount,
+                docFromZip.MoleculeTransitionGroupCount, docFromZip.MoleculeTransitionCount);
             RunUI(() => SkylineWindow.NewDocument());
 
             // A .sky.zip that lost its .zip extension (as can happen with a browser download)
