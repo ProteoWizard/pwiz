@@ -2162,6 +2162,10 @@ namespace pwiz.Skyline.ToolsUI
 
         private SequenceTree SequenceTree => (SequenceTree) Control;
 
+        // The tree has no label before it: a user knows it by the caption of the window it fills, "Targets"
+        public override bool MatchesText(string text, bool strict) =>
+            TextMatches(Control.FindForm()?.Text, text, strict) || base.MatchesText(text, strict);
+
         // Pasting into the Targets tree pastes into the document (a transition list, peptides, or FASTA) --
         // the same as Ctrl+V with the tree focused -- without the clipboard.
         public void PasteNow(string text) => Program.MainWindow.Paste(text);

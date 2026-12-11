@@ -20,6 +20,7 @@
 
 using Avalonia;
 using Avalonia.Threading;
+using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Ui;
@@ -69,6 +70,15 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
         set => OnUiThread(() => _mainWindow.FileDialogs.InApp = value);
     }
 
+    /// <summary>
+    /// Where protein details missing from a background proteome are looked up, as a functional test sets
+    /// SkylineWindow.BackgroundProteomeManager.FastaImporter to keep it off the web. Null for the web.
+    /// </summary>
+    public WebEnabledFastaImporter? ProteinMetadataImporter
+    {
+        set => OnUiThread(() => _mainWindow.ProteinMetadataImporter = value);
+    }
+
     /// <summary>Closes the main window without offering to save changes.</summary>
     // Not through OnUiThread, which gives up when the window closes, as this closes it
     public void Close() => Dispatcher.UIThread.Invoke(_mainWindow.CloseDiscardingChanges);
@@ -110,6 +120,12 @@ public sealed class AvaloniaSkylineApp : ISkylineApp
     {
         get => OnUiThread(() => _mainWindow.DocumentWindow.SelectedPath);
         set => OnUiThread(() => _mainWindow.DocumentWindow.SelectedPath = value);
+    }
+
+    public IList<IdentityPath> SelectedPaths
+    {
+        get => OnUiThread(() => _mainWindow.SelectedPaths);
+        set => OnUiThread(() => _mainWindow.Select(value.ToList()));
     }
 
     public int SelectedResultsIndex

@@ -110,6 +110,17 @@ namespace pwiz.Skyline.ToolsUI
             set => JsonUiService.InvokeOnUiThread(() => Window.SelectedPath = value);
         }
 
+        public IList<IdentityPath> SelectedPaths
+        {
+            get => JsonUiService.InvokeOnUiThread(() => Window.SequenceTree.SelectedPaths.ToList());
+            set => JsonUiService.InvokeOnUiThread(() =>
+            {
+                // The first is the node a user clicks, the rest are Ctrl+clicked
+                Window.SelectedPath = value.FirstOrDefault();
+                Window.SequenceTree.SelectedPaths = value.ToList();
+            });
+        }
+
         public int SelectedResultsIndex
         {
             get => JsonUiService.InvokeOnUiThread(() => Window.SelectedResultsIndex);

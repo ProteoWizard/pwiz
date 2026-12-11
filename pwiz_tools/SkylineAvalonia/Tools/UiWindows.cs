@@ -644,6 +644,7 @@ internal sealed class UiWindows
         /// <summary>
         /// Clicks an item of a menu, opened as a user opens it, and posts the click:
         /// a graph's right-click menu, the only menu a graph has, so the control may be empty or name the graph;
+        /// the Targets tree's right-click menu, for the selected nodes, which the control may leave out or name "Targets";
         /// a form's drop-down menu, which the control names, as "Reports", or may leave out when the form has
         /// one, or, when the control is empty, the path's first item names, as "Reports > Peptides";
         /// a live report's column menu, the one a click on the column's header shows, which the control names
@@ -659,6 +660,15 @@ internal sealed class UiWindows
                 if (new OpenForms(_windows._mainWindow).FindGraph(FormId) is { } graph)
                 {
                     new MenuClicker(graph.BuildContextMenu(), @"the graph's right-click menu").Click(menuPath);
+                    return;
+                }
+                // The Targets tree, the only control of its panel, as a graph is, is named by the panel's caption
+                var openForms = new OpenForms(_windows._mainWindow);
+                if (openForms.FindForm(FormId) is TargetTree &&
+                    (string.IsNullOrEmpty(control) ||
+                     string.Equals(control.Trim(), openForms.FindDockable(FormId)?.Title, StringComparison.CurrentCultureIgnoreCase)))
+                {
+                    new MenuClicker(_windows._mainWindow.TargetsMenu.Build(), @"the Targets tree's right-click menu").Click(menuPath);
                     return;
                 }
                 var controls = _windows.Controls(FormId);

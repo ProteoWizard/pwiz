@@ -83,6 +83,12 @@ namespace pwiz.Skyline.Ui
         /// <summary>The selected node of the Targets tree, or null.</summary>
         IdentityPath SelectedPath { get; set; }
 
+        /// <summary>
+        /// The selected nodes of the Targets tree, as a user selects several with Ctrl+click: setting them selects
+        /// those nodes and no others.
+        /// </summary>
+        IList<IdentityPath> SelectedPaths { get; set; }
+
         /// <summary>The replicate the window shows.</summary>
         int SelectedResultsIndex { get; set; }
 

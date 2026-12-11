@@ -22,6 +22,7 @@ using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
@@ -58,6 +59,8 @@ public class AvaloniaAppHost : ISkylineAppHost
         app.UiThreadTimeoutMillis = UI_THREAD_TIMEOUT_MILLIS;
         // A test drives file dialogs as it drives the WinForms Skyline's native ones, headless too
         app.InAppFileDialogs = true;
+        // As a functional test of Skyline, protein details are never looked up on the web
+        app.ProteinMetadataImporter = new WebEnabledFastaImporter(new WebEnabledFastaImporter.FakeWebSearchProvider());
         try
         {
             doTest(app);

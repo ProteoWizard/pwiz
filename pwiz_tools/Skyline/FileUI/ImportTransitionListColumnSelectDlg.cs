@@ -24,6 +24,7 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -295,7 +296,7 @@ namespace pwiz.Skyline.FileUI
             }
 
             // Go through each line of the import
-            var associateHelper = new PasteDlg.AssociateProteinsHelper(_docCurrent);
+            var associateHelper = new AssociateProteinsHelper(_docCurrent);
             foreach (var line in _originalLines.Take(count))
             {
                 var fields = line.ParseDsvFields(Importer.Separator);
@@ -304,7 +305,7 @@ namespace pwiz.Skyline.FileUI
                 var action = associateHelper.DetermineAssociateAction(null,
                     peptideSequence, seenPepSeq, false, dictSequenceProteins);
 
-                if (action == PasteDlg.AssociateProteinsHelper.AssociateAction.all_occurrences)
+                if (action == AssociateProteinsHelper.AssociateAction.all_occurrences)
                 {
                     // Add a separate transition for each protein on our list of matches
                     for (var j = 0; j < associateHelper.proteinNames.Count; j++)
@@ -312,13 +313,13 @@ namespace pwiz.Skyline.FileUI
                         AddAssociatedProtein(fields, lines, associateHelper.proteinNames[j], associateHelper.proteins[j], true);
                     }
                 }
-                else if (action == PasteDlg.AssociateProteinsHelper.AssociateAction.first_occurrence)
+                else if (action == AssociateProteinsHelper.AssociateAction.first_occurrence)
                 {
                     // If we found at least one match, edit the line to include the name
                     AddAssociatedProtein(fields, lines, associateHelper.proteinNames[0], associateHelper.proteins[0], true);
                 }
-                else if (action == PasteDlg.AssociateProteinsHelper.AssociateAction.do_not_associate ||
-                         action == PasteDlg.AssociateProteinsHelper.AssociateAction.throw_exception)
+                else if (action == AssociateProteinsHelper.AssociateAction.do_not_associate ||
+                         action == AssociateProteinsHelper.AssociateAction.throw_exception)
                 {
                     // If there are no matches or the sequence is invalid, add an empty string in place of the protein name
                     // so that spacing is consistent

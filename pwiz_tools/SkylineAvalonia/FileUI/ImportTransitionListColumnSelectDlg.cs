@@ -44,8 +44,8 @@ internal sealed record TransitionListImport(SrmDocument Document, IdentityPath? 
 /// its header and a drop-down list that says what the column means for the import, which starts as what
 /// Skyline found in the list. Peptides or Molecules says which kind of list it is, and which meanings the
 /// drop-down lists offer. Check For Errors says what an import would refuse; OK imports the list, offering to
-/// leave out the transitions with errors. Closes with the import, or null when cancelled. Skyline's association
-/// of peptides with the proteins of a background proteome is not here yet.
+/// leave out the transitions with errors. Closes with the import, or null when cancelled. Associate proteins puts
+/// first a column of the proteins of the background proteome that hold the peptides.
 /// </summary>
 internal sealed class ImportTransitionListColumnSelectDlg : Window
 {
@@ -61,6 +61,7 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
     private readonly RadioButton _peptides = new() { Content = "Peptides", GroupName = "TransitionListType" };
     private readonly RadioButton _molecules = new() { Content = "Molecules", GroupName = "TransitionListType" };
     private readonly CheckBox _showUnused = new() { Content = "Show unused columns", IsChecked = true };
+    private readonly CheckBox _associateProteins = new() { Content = "Associate proteins" };
     private bool _updating;
 
     public ImportTransitionListColumnSelectDlg(MassListImporter importer, SrmDocument document, IdentityPath? insertPath)
@@ -79,9 +80,11 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
         _peptides.IsCheckedChanged += (_, _) =>
         {
             _selections.IsPeptideList = _peptides.IsChecked == true;
+            ShowAssociateProteins();
             ShowColumns();
         };
         _showUnused.IsCheckedChanged += (_, _) => ShowColumns();
+        _associateProteins.IsCheckedChanged += (_, _) => AssociateProteinsChanged();
 
         var checkForErrors = new Button { Content = "Check For Errors", MinWidth = 80 };
         checkForErrors.Click += async (_, _) => await CheckForErrorsAsync(false);
@@ -107,6 +110,7 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
         options.Children.Add(_peptides);
         options.Children.Add(_molecules);
         options.Children.Add(_showUnused);
+        options.Children.Add(_associateProteins);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(checkForErrors);
         buttons.Children.Add(ok);
@@ -122,11 +126,53 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
         panel.Children.Add(new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = _scrollViewer });
         Content = panel;
         ShowColumns();
+        // As Skyline, which checks the box when it first shows the list
+        ShowAssociateProteins();
+        if (_associateProteins.IsVisible)
+            _associateProteins.IsChecked = true;
     }
 
     private MassListImporter Importer => _selections.Importer;
 
     private static string IgnoreColumn => TransitionListColumnType.IgnoreColumnName;
+
+    // As Skyline, the box is there for a list of peptides in a document with a background proteome
+    private void ShowAssociateProteins()
+    {
+        _updating = true;
+        try
+        {
+            _associateProteins.IsVisible = _selections.CanAssociateProteins || _selections.IsProteinsAssociated;
+            _associateProteins.IsChecked = _selections.IsProteinsAssociated;
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
+    // Associates the peptides with the proteins that hold them in a first column of protein names, or takes that back
+    private void AssociateProteinsChanged()
+    {
+        if (_updating)
+            return;
+        if (_associateProteins.IsChecked == true)
+        {
+            if (!_selections.AssociateProteins(CancellationToken.None))
+            {
+                ShowAssociateProteins();
+                _ = MessageDialog.ShowAsync(this,
+                    "These filters cannot be applied as they would result in an empty transition list.", Title ?? string.Empty);
+                return;
+            }
+        }
+        else
+        {
+            _selections.UnassociateProteins();
+        }
+        ShowAssociateProteins();
+        ShowColumns();
+    }
 
     // Lays the list out again: its headers, a drop-down list for each column, then its first lines
     private void ShowColumns()
@@ -172,6 +218,7 @@ internal sealed class ImportTransitionListColumnSelectDlg : Window
                     if (_updating || combo.SelectedItem is not string columnType)
                         return;
                     _selections.SetColumnType(comboColumn, columnType);
+                    ShowAssociateProteins();
                     ShowColumnTypes();
                 };
                 Grid.SetColumn(combo, column);

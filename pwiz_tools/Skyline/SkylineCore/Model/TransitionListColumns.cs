@@ -23,10 +23,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
+using pwiz.ProteomeDatabase.API;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util.Extensions;
 
@@ -307,8 +310,11 @@ namespace pwiz.Skyline.Model
         private readonly bool _isAssayLibraryImport;
         private readonly List<TransitionListHeaderDocType> _knownHeaderTypes;
         private readonly Dictionary<string, string> _explicitVsLibraryColumnHeaders;
-        private readonly string[] _columnTypes;
+        private string[] _columnTypes;
         private bool _isPeptideList;
+        // The list as it was before its peptides were associated with proteins, while they are
+        private UnassociatedList _unassociated;
+        private Dictionary<string, FastaSequence> _proteinAssociations = new Dictionary<string, FastaSequence>();
         // The choices made for the kind of list not chosen, which come back when the user chooses it again
         private List<string> _smallMolColSelections;
         private List<string> _peptideColSelections;
@@ -372,6 +378,8 @@ namespace pwiz.Skyline.Model
             {
                 if (_isPeptideList == value)
                     return;
+                // Only peptides are associated with proteins
+                UnassociateProteins();
                 var selections = _columnTypes.ToList();
                 if (_isPeptideList)
                     _peptideColSelections = selections;
@@ -440,7 +448,134 @@ namespace pwiz.Skyline.Model
             var readerType = _isPeptideList ? SrmDocument.DOCUMENT_TYPE.proteomic : SrmDocument.DOCUMENT_TYPE.small_molecules;
             return _document.ImportMassList(Importer.Inputs, Importer, progressMonitor, _insertPath, out selectPath,
                 out irtPeptides, out librarySpectra, out errorList, out peptideGroups, true, _columnTypes.ToList(),
-                readerType, hasHeaders, new Dictionary<string, FastaSequence>());
+                readerType, hasHeaders, IsProteinsAssociated ? _proteinAssociations : new Dictionary<string, FastaSequence>());
+        }
+
+        /// <summary>
+        /// True when the peptides of the list can be associated with the proteins of the document's background
+        /// proteome: a list of peptides, with a peptide column, in a document that has one.
+        /// </summary>
+        public bool CanAssociateProteins
+        {
+            get
+            {
+                return _isPeptideList && !_document.Settings.PeptideSettings.BackgroundProteome.IsNone &&
+                       (IsProteinsAssociated || Importer.RowReader.Indices.PeptideColumn != -1);
+            }
+        }
+
+        /// <summary>True while the peptides of the list are associated with proteins, in a first column of protein names.</summary>
+        public bool IsProteinsAssociated
+        {
+            get { return _unassociated != null; }
+        }
+
+        /// <summary>
+        /// As Skyline's Associate Proteins check box: puts a Protein Name column first, with the protein of the
+        /// background proteome that holds the peptide of each line, a line for each protein a peptide is in,
+        /// and a line left out when its peptide is in none, as a paste of peptides does with the user's choices
+        /// of what to do with them. A column that already held protein names is then ignored. Returns false,
+        /// with nothing changed, when no line would be left.
+        /// </summary>
+        public bool AssociateProteins(CancellationToken cancellationToken)
+        {
+            if (IsProteinsAssociated)
+                return true;
+            var columns = Importer.RowReader.Indices;
+            int peptideColumn = columns.PeptideColumn;
+            var separator = Importer.Separator;
+            var lineFields = Importer.RowReader.Lines.Select(line => line.ParseDsvFields(separator)).ToList();
+            var peptides = lineFields.Select(fields => fields.Length > peptideColumn ? fields[peptideColumn] : string.Empty).ToList();
+            var stripped = peptides.Distinct().Select(FastaSequence.StripModifications).Where(FastaSequence.IsExSequence).Distinct().ToList();
+            var backgroundProteome = _document.Settings.PeptideSettings.BackgroundProteome;
+            IDictionary<string, List<Protein>> dictSequenceProteins;
+            using (var proteomeDb = backgroundProteome.OpenProteomeDb())
+            {
+                dictSequenceProteins = proteomeDb.GetDigestion().GetProteinsWithSequences(stripped, cancellationToken);
+            }
+
+            var associateHelper = new AssociateProteinsHelper(_document);
+            var proteinAssociations = new Dictionary<string, FastaSequence>();
+            var lines = new List<string>();
+            for (int i = 0; i < lineFields.Count; i++)
+            {
+                var action = associateHelper.DetermineAssociateAction(null, peptides[i], new HashSet<string>(), false, dictSequenceProteins);
+                IEnumerable<string> proteinNames;
+                if (action == AssociateProteinsHelper.AssociateAction.all_occurrences)
+                    proteinNames = associateHelper.proteinNames;
+                else if (action == AssociateProteinsHelper.AssociateAction.first_occurrence)
+                    proteinNames = associateHelper.proteinNames.Take(1);
+                else if (action == AssociateProteinsHelper.AssociateAction.remove)
+                    proteinNames = Array.Empty<string>();
+                else
+                    proteinNames = new[] { string.Empty };
+                foreach (var proteinName in proteinNames)
+                {
+                    lines.Add(string.Join(separator.ToString(), lineFields[i].Prepend(proteinName)));
+                    if (proteinName.Length > 0 && !proteinAssociations.ContainsKey(proteinName))
+                    {
+                        var fastaSequence = backgroundProteome.GetFastaSequence(proteinName);
+                        if (fastaSequence != null)
+                            proteinAssociations.Add(proteinName, fastaSequence);
+                    }
+                }
+            }
+            if (lines.Count == 0)
+                return false;
+
+            _unassociated = new UnassociatedList(Importer.RowReader.Lines, columns.Headers, _columnTypes);
+            _proteinAssociations = proteinAssociations;
+            var columnTypes = _columnTypes.Select(columnType => columnType == ProteinNameColumn ? TransitionListColumnType.IgnoreColumnName : columnType)
+                .Prepend(ProteinNameColumn).ToArray();
+            if (columns.Headers != null)
+                columns.Headers = columns.Headers.Prepend(ProteinNameColumn).ToArray();
+            Importer.RowReader.Lines = lines;
+            SetAllColumnTypes(columnTypes);
+            return true;
+        }
+
+        /// <summary>Takes back <see cref="AssociateProteins"/>: the list and the meanings of its columns as they were.</summary>
+        public void UnassociateProteins()
+        {
+            if (!IsProteinsAssociated)
+                return;
+            var unassociated = _unassociated;
+            _unassociated = null;
+            _proteinAssociations = new Dictionary<string, FastaSequence>();
+            Importer.RowReader.Indices.Headers = unassociated.Headers;
+            Importer.RowReader.Lines = unassociated.Lines;
+            SetAllColumnTypes(unassociated.ColumnTypes);
+        }
+
+        private static string ProteinNameColumn
+        {
+            get { return Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name; }
+        }
+
+        // Gives every column a meaning anew, for a list whose columns have changed
+        private void SetAllColumnTypes(IList<string> columnTypes)
+        {
+            var columns = Importer.RowReader.Indices;
+            for (int i = 0; i < Math.Max(_columnTypes.Length, columnTypes.Count); i++)
+                columns.ResetDuplicateColumns(i);
+            _columnTypes = Enumerable.Repeat(string.Empty, columnTypes.Count).ToArray();
+            for (int i = 0; i < columnTypes.Count; i++)
+                SetColumnTypeCore(i, columnTypes[i]);
+            IgnoreAllEmptyColumns();
+        }
+
+        private sealed class UnassociatedList
+        {
+            public UnassociatedList(IList<string> lines, string[] headers, IList<string> columnTypes)
+            {
+                Lines = lines;
+                Headers = headers;
+                ColumnTypes = columnTypes.ToArray();
+            }
+
+            public IList<string> Lines { get; }
+            public string[] Headers { get; }
+            public string[] ColumnTypes { get; }
         }
 
         /// <summary>

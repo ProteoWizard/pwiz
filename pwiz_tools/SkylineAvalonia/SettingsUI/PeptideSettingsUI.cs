@@ -72,6 +72,9 @@ internal sealed class PeptideSettingsUI : Window
     private readonly ComboBox _backgroundProteome = new() { MinWidth = 220 };
     private readonly TextBlock _uniquenessLabel = new() { Text = "Enforce peptide uniqueness by:", Margin = new Thickness(0, 6, 0, 0) };
     private readonly ComboBox _uniqueness = new() { MinWidth = 160 };
+    private const string ADD_ITEM = "<Add...>";
+    private const string EDIT_LIST = "<Edit list...>";
+    private string _backgroundProteomeLast = string.Empty;
 
     // Prediction
     private readonly ComboBox _retentionTime = new() { MinWidth = 220 };
@@ -164,7 +167,7 @@ internal sealed class PeptideSettingsUI : Window
         }
         _regressionFit.SelectionChanged += (_, _) => RegressionFitChanged();
         _labelType.SelectionChanged += (_, _) => LabelTypeChanged();
-        _backgroundProteome.SelectionChanged += (_, _) => UpdatePeptideUniquenessEnabled();
+        _backgroundProteome.SelectionChanged += (_, _) => BackgroundProteomeChosen();
         _libraries.ItemCheckChanged += (_, _) => LibrariesChanged();
         _pick.SelectionChanged += (_, _) => PickChanged();
         _rank.SelectionChanged += (_, _) => RankChanged();
@@ -209,13 +212,91 @@ internal sealed class PeptideSettingsUI : Window
         _missedCleavages.SelectedItem = _peptideSettings.DigestSettings.MaxMissedCleavages;
         if (_missedCleavages.SelectedIndex < 0)
             _missedCleavages.SelectedIndex = 0;
-        _backgroundProteome.ItemsSource = WithName(Settings.Default.BackgroundProteomeList.Select(spec => spec.Name),
-            _peptideSettings.BackgroundProteome.Name);
-        _backgroundProteome.SelectedItem = _peptideSettings.BackgroundProteome.Name;
+        LoadBackgroundProteomes(_peptideSettings.BackgroundProteome.Name);
         // In the order of PeptideFilter.PeptideUniquenessConstraint
         _uniqueness.ItemsSource = new[] { "None", "Proteins", "Genes", "Species" };
         _uniqueness.SelectedIndex = (int)_peptideSettings.Filter.PeptideUniqueness;
         UpdatePeptideUniquenessEnabled();
+    }
+
+    /// <summary>
+    /// The saved background proteomes, with <paramref name="selected"/> chosen, then the items that add or edit
+    /// them, as SettingsListComboDriver.LoadList.
+    /// </summary>
+    private void LoadBackgroundProteomes(string selected)
+    {
+        _backgroundProteomeLast = selected;
+        _backgroundProteome.ItemsSource = WithName(Settings.Default.BackgroundProteomeList.Select(spec => spec.Name), selected)
+            .Concat(new[] { ADD_ITEM, EDIT_LIST }).ToList();
+        _backgroundProteome.SelectedItem = selected;
+    }
+
+    /// <summary>
+    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the proteome chosen before
+    /// it, and opens its editor once the drop-down has closed.
+    /// </summary>
+    private void BackgroundProteomeChosen()
+    {
+        if (_backgroundProteome.SelectedItem is not string chosen)
+            return;
+        if (chosen != ADD_ITEM && chosen != EDIT_LIST)
+        {
+            _backgroundProteomeLast = chosen;
+            UpdatePeptideUniquenessEnabled();
+            return;
+        }
+        _backgroundProteome.SelectedItem = _backgroundProteomeLast;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (chosen == ADD_ITEM)
+                AddBackgroundProteome();
+            else
+                EditBackgroundProteomeList();
+        });
+    }
+
+    /// <summary>Adds a background proteome in a <see cref="BuildBackgroundProteomeDlg"/>, and chooses it.</summary>
+    private void AddBackgroundProteome()
+    {
+        var list = Settings.Default.BackgroundProteomeList;
+        new BuildBackgroundProteomeDlg(null, list.ToList()) { FileDialogs = FileDialogs }
+            .ShowDialog<BackgroundProteomeSpec?>(this).ContinueWith(task =>
+            {
+                if (task.Result is not { } spec)
+                    return;
+                Settings.Default.BackgroundProteomeList = (BackgroundProteomeList)list.ChangeItemsWith(items => items.Add(spec));
+                LoadBackgroundProteomes(spec.Name);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Edits the background proteomes in an <see cref="EditListDlg{TList,TItem}"/>, as SettingsListComboDriver.EditList.</summary>
+    private void EditBackgroundProteomeList()
+    {
+        var list = Settings.Default.BackgroundProteomeList;
+        var dlg = new EditListDlg<SettingsListBase<BackgroundProteomeSpec>, BackgroundProteomeSpec>(list)
+        {
+            ItemEditor = (owner, spec, existing) =>
+                new BuildBackgroundProteomeDlg(spec, existing.ToList()) { FileDialogs = FileDialogs }
+                    .ShowDialog<BackgroundProteomeSpec?>(owner),
+            CopyItemFunc = list.CopyItem,
+        };
+        dlg.ShowDialog<IReadOnlyList<BackgroundProteomeSpec>?>(this).ContinueWith(task =>
+        {
+            var listNew = task.Result;
+            if (listNew == null)
+                return;
+            // The list leaves out None, which stays first
+            Settings.Default.BackgroundProteomeList = (BackgroundProteomeList)list.ChangeItemsWith(items =>
+            {
+                var excluded = items.Take(list.ExcludeDefaults).ToList();
+                items.Clear();
+                items.AddRange(excluded.Concat(listNew));
+            });
+            string selected = _backgroundProteomeLast;
+            if (!listNew.Any(spec => Equals(spec.Name, selected)))
+                selected = BackgroundProteome.NONE.Name;
+            LoadBackgroundProteomes(selected);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>The names of a list, with <paramref name="name"/> added when the list lacks it.</summary>

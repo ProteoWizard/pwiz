@@ -36,6 +36,7 @@ using Ionic.Zip;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.ProteomeDatabase.Fasta;
 using pwiz.Skyline;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
@@ -45,6 +46,7 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
 using pwiz.Skyline.Properties;
@@ -79,6 +81,9 @@ internal sealed class MainWindow : Window
     private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
     private readonly TargetTree _tree = new();
+
+    /// <summary>The right-click menu of the Targets tree.</summary>
+    internal TargetsContextMenu TargetsMenu { get; }
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
@@ -148,6 +153,8 @@ internal sealed class MainWindow : Window
                 e.Handled = true;
             }
         };
+        TargetsMenu = new TargetsContextMenu(this, _tree);
+        TargetsMenu.Attach(_tree);
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedNode);
@@ -357,6 +364,9 @@ internal sealed class MainWindow : Window
 
     /// <summary>The text of the selected node in the Targets tree. UI thread only.</summary>
     public string? SelectedNodeText => _tree.SelectedNode?.Text;
+
+    /// <summary>The paths of the nodes selected in the Targets tree. UI thread only.</summary>
+    public IList<IdentityPath> SelectedPaths => _tree.SelectedNodes.Select(node => node.Path).ToList();
 
     /// <summary>Selects these nodes of the Targets tree, the first as the one the properties show. UI thread only.</summary>
     public void Select(IReadOnlyList<IdentityPath> paths)
@@ -1293,7 +1303,7 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>Edit > Delete, as SkylineWindow.EditDelete: removes the targets selected in the tree, as one change.</summary>
-    private void DeleteSelectedTargets()
+    internal void DeleteSelectedTargets()
     {
         var paths = _tree.SelectedNodes.Select(node => node.Path).ToHashSet();
         if (Document == null || paths.Count == 0)
@@ -2369,12 +2379,46 @@ internal sealed class MainWindow : Window
         _status.Text = "New document";
     }
 
+    /// <summary>
+    /// Where the background proteome manager looks up protein details it cannot read from a protein's
+    /// description. Null for the web, as SkylineWindow's BackgroundProteomeManager.FastaImporter.
+    /// </summary>
+    public WebEnabledFastaImporter? ProteinMetadataImporter
+    {
+        get => _fastaImporter;
+        set
+        {
+            _fastaImporter = value;
+            foreach (var manager in _documentContainer?.BackgroundLoaders.OfType<BackgroundProteomeManager>() ??
+                                    Enumerable.Empty<BackgroundProteomeManager>())
+            {
+                manager.FastaImporter = value ?? new WebEnabledFastaImporter();
+            }
+        }
+    }
+    private WebEnabledFastaImporter? _fastaImporter;
+
+    /// <summary>
+    /// A container for a document, with its loaders: those of ResultsMemoryDocumentContainer and, as
+    /// SkylineWindow has, the background proteome's, without which a document with one never loads.
+    /// </summary>
+    private ResultsMemoryDocumentContainer NewDocumentContainer(string? path)
+    {
+        var container = new ResultsMemoryDocumentContainer(null, path);
+        var backgroundProteomeManager = new BackgroundProteomeManager();
+        if (_fastaImporter != null)
+            backgroundProteomeManager.FastaImporter = _fastaImporter;
+        backgroundProteomeManager.Register(container);
+        container.Register(backgroundProteomeManager);
+        return container;
+    }
+
     /// <summary>Makes a new document, never saved, with the settings Skyline starts one with: the user's default settings. UI thread only.</summary>
     public SrmDocument CreateNewDocument()
     {
         var document = new SrmDocument(SrmSettingsList.GetNewDocumentSettings(Settings.Default.SrmSettingsList[0]));
         document.Settings.UpdateLists(null);
-        var container = new ResultsMemoryDocumentContainer(null, null);
+        var container = NewDocumentContainer(null);
         container.SetDocument(document, container.Document);
         ReplaceDocument(container, TargetNode.ForDocument(container.Document), null);
         return container.Document;
@@ -2579,7 +2623,7 @@ internal sealed class MainWindow : Window
     /// iRT and optimization databases - which the grids' results and spectra need. The container
     /// holds the cache open, so it is kept until the next document replaces it.
     /// </summary>
-    private static (SrmDocument, ResultsMemoryDocumentContainer) LoadDocument(string path)
+    private (SrmDocument, ResultsMemoryDocumentContainer) LoadDocument(string path)
     {
         var output = new StringWriter();
         SrmDocument? document;
@@ -2589,7 +2633,7 @@ internal sealed class MainWindow : Window
         }
         if (document == null)
             throw new IOException(output.ToString().Trim());
-        var container = new ResultsMemoryDocumentContainer(null, path);
+        var container = NewDocumentContainer(path);
         try
         {
             container.SetDocument(document, container.Document, !document.IsLoaded);
