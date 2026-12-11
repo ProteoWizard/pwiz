@@ -1,0 +1,155 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using Avalonia.Controls;
+using Pwiz.Gui.Dialogs;
+using pwiz.Common.SystemUtil;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
+
+namespace pwiz.SkylineAvalonia.Menus;
+
+/// <summary>
+/// Edit > Integration, as the Integration menu of Skyline's EditMenu: the peak of the selected peptides in the
+/// selected replicate applied to the other replicates, all of them or those after it.
+/// </summary>
+internal sealed class IntegrationMenu
+{
+    private readonly MainWindow _mainWindow;
+
+    public IntegrationMenu(MainWindow mainWindow)
+    {
+        _mainWindow = mainWindow;
+    }
+
+    public MenuItem CreateMenu()
+    {
+        var integration = new MenuItem { Header = "Inte_gration" };
+        var applyAll = new MenuItem { Header = "Apply Peak to _All" };
+        applyAll.Click += (_, _) => ApplyPeak(false);
+        var applySubsequent = new MenuItem { Header = "Apply Peak to _Subsequent" };
+        applySubsequent.Click += (_, _) => ApplyPeak(true);
+        integration.Items.Add(applyAll);
+        integration.Items.Add(applySubsequent);
+        // As EditMenu.integrationToolStripMenuItem_DropDownOpening: a peak can be applied only from a document with results
+        integration.SubmenuOpened += (_, _) =>
+            applyAll.IsEnabled = applySubsequent.IsEnabled = _mainWindow.Document?.Settings.HasResults ?? false;
+        return integration;
+    }
+
+    /// <summary>
+    /// As EditMenu.ApplyPeak: for each peptide selected, the peak of its selected precursor, or the one
+    /// PeakMatcher picks, in the selected replicate's file applied to the other replicates, all of them or only
+    /// those after it. One change of the document, whose audit log names the peptide changed or counts them.
+    /// The work runs on another thread with its progress in the status bar. Synchronized integration is not
+    /// ported, so its peaks are applied as without it.
+    /// </summary>
+    public void ApplyPeak(bool subsequent)
+    {
+        var documentWindow = _mainWindow.DocumentWindow;
+        if (_mainWindow.Document is not { Settings.HasResults: true } document)
+            return;
+        int resultsIndex = documentWindow.SelectedResultsIndex;
+        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+        if (resultsIndex < 0 || resultsIndex >= chromatograms.Count)
+            return;
+        var chromSet = chromatograms[resultsIndex];
+        var filePath = _mainWindow.ChromatogramFilePath(chromSet.Name) ?? chromSet.MSDataFilePaths.First();
+        var resultsFile = chromSet.FindFile(filePath);
+        if (resultsFile == null)
+            return;
+        var selectedPath = documentWindow.SelectedPath;
+        IdentityPath? currentTransitionGroupPath = null;
+        IdentityPath? currentPeptidePath = null;
+        if (selectedPath != null && selectedPath.Depth >= (int)SrmDocument.Level.Molecules)
+            currentPeptidePath = selectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
+        if (selectedPath != null && selectedPath.Depth >= (int)SrmDocument.Level.TransitionGroups)
+            currentTransitionGroupPath = selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups);
+        var peptidePaths = _mainWindow.SelectedPaths
+            .SelectMany(path => document.EnumeratePathsAtLevel(path, SrmDocument.Level.Molecules)).Distinct().ToList();
+        if (peptidePaths.Count == 0)
+            return;
+
+        var progressMonitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
+        Task.Run(() =>
+        {
+            var changedPaths = new List<PropertyName>();
+            var progressStatus = new ProgressStatus("Applying Peak").ChangeSegments(0, peptidePaths.Count);
+            var documentNew = document;
+            for (int iPeptide = 0; iPeptide < peptidePaths.Count; iPeptide++)
+            {
+                var peptidePath = peptidePaths[iPeptide];
+                progressStatus = progressStatus.ChangeSegments(iPeptide, peptidePaths.Count);
+                progressMonitor.UpdateProgress(progressStatus);
+                if (documentNew.FindNode(peptidePath.GetIdentity((int)SrmDocument.Level.MoleculeGroups)) is not PeptideGroupDocNode peptideGroupDocNode ||
+                    peptideGroupDocNode.FindNode(peptidePath.GetIdentity((int)SrmDocument.Level.Molecules)) is not PeptideDocNode peptideDocNode)
+                {
+                    continue;
+                }
+                var auditLogProperty = PropertyName.ROOT.SubProperty(peptideGroupDocNode.AuditLogText)
+                    .SubProperty(peptideDocNode.AuditLogText);
+                TransitionGroupDocNode? transitionGroupDocNode = null;
+                if (currentTransitionGroupPath != null && Equals(currentPeptidePath, peptidePath))
+                    transitionGroupDocNode = peptideDocNode.FindNode(currentTransitionGroupPath.Child) as TransitionGroupDocNode;
+                if (transitionGroupDocNode != null)
+                    auditLogProperty = auditLogProperty.SubProperty(transitionGroupDocNode.AuditLogText);
+                else
+                    transitionGroupDocNode = PeakMatcher.PickTransitionGroup(documentNew, peptideDocNode, resultsIndex);
+                if (transitionGroupDocNode == null ||
+                    TransitionGroupDocNode.FindChromInfo(documentNew, transitionGroupDocNode, chromSet.Name, filePath) == null)
+                {
+                    continue;
+                }
+                documentNew = PeakMatcher.ApplyPeak(progressMonitor, progressStatus, documentNew, peptideGroupDocNode.PeptideGroup,
+                    peptideDocNode, transitionGroupDocNode, resultsIndex, resultsFile, subsequent, null, false);
+                if (!Equals(peptideDocNode, documentNew.FindNode(peptidePath)))
+                    changedPaths.Add(auditLogProperty);
+            }
+            return (documentNew, changedPaths);
+        }).ContinueWith(task =>
+        {
+            _mainWindow.ShowStatus(string.Empty);
+            if (task.Exception != null)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, "Failed to apply the peak: " + task.Exception.GetBaseException().Message,
+                    MainWindow.AppName);
+                return;
+            }
+            var (documentNew, changedPaths) = task.Result;
+            var messageType = subsequent ? MessageType.applied_peak_subsequent : MessageType.applied_peak_all;
+            var auditLogEntry = changedPaths.Count == 1
+                ? AuditLogEntry.CreateSimpleEntry(messageType, documentNew.DocumentType, changedPaths[0].ToString())
+                : AuditLogEntry.CreateSimpleEntry(messageType, documentNew.DocumentType, MessageArgs.Create(changedPaths.Count).Args);
+            try
+            {
+                documentWindow.ModifyDocument("Apply picked peak", doc =>
+                {
+                    if (!ReferenceEquals(doc, document))
+                        throw new InvalidDataException("Unexpected document change during operation.");
+                    return documentNew;
+                }, _ => auditLogEntry);
+            }
+            catch (Exception e)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, "Failed to apply the peak: " + e.Message, MainWindow.AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+}

@@ -74,6 +74,12 @@ internal sealed class ChromatogramView : GraphView
     /// <summary>Raised when the user changes or removes the integrated peak of the precursors shown.</summary>
     public event Action<PeakChange>? PeakChangeRequested;
 
+    /// <summary>Raised to apply the peak shown to the other replicates, all of them or, when true, those after it.</summary>
+    public event Action<bool>? ApplyPeakRequested;
+
+    /// <summary>The file whose chromatograms the graph shows, or null when it shows none.</summary>
+    public MsDataFileUri? FilePath => _chromatograms?.Status == ReplicateChromatograms.GraphStatus.Ok ? _chromatograms.FilePath : null;
+
     private void RequestPeakChange(double? startTime, double? endTime)
     {
         if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0 } chromatograms)
@@ -223,7 +229,13 @@ internal sealed class ChromatogramView : GraphView
             return;
         if (_chromatograms is { Status: ReplicateChromatograms.GraphStatus.Ok, PrecursorPaths.Count: > 0, PeakStartTime: not null })
         {
-            // As the Remove Peak of GraphChromatogram's context menu
+            // As the Apply Peak and Remove Peak items of GraphChromatogram's context menu
+            var applyAll = new MenuItem { Header = "Apply Peak to All" };
+            applyAll.Click += (_, _) => ApplyPeakRequested?.Invoke(false);
+            options.Add(applyAll);
+            var applySubsequent = new MenuItem { Header = "Apply Peak to Subsequent" };
+            applySubsequent.Click += (_, _) => ApplyPeakRequested?.Invoke(true);
+            options.Add(applySubsequent);
             var removePeak = new MenuItem { Header = "Remove Peak" };
             removePeak.Click += (_, _) => RequestPeakChange(null, null);
             options.Add(removePeak);

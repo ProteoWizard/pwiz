@@ -111,6 +111,7 @@ internal sealed class MainWindow : Window
     private const string CHROMATOGRAM_GRAPH = "GraphChromatogram";
     // As SkylineWindow._listGraphChrom: the open chromatogram graphs, one to a replicate, the most recently shown last
     private readonly List<Document> _chromatogramGraphs = new();
+    private readonly Menus.IntegrationMenu _integrationMenu;
     private readonly MenuItem _chromatogramItem = new() { Header = "C_hromatogram", IsEnabled = false };
     private readonly MenuItem _chromatogramsMenu = new() { Header = "Chr_omatograms", IsEnabled = false };
     private bool _arrangingGraphs;
@@ -140,6 +141,7 @@ internal sealed class MainWindow : Window
 
     public MainWindow(string? startupPath)
     {
+        _integrationMenu = new Menus.IntegrationMenu(this);
         Title = AppName;
         Width = 1400;
         Height = 900;
@@ -508,6 +510,7 @@ internal sealed class MainWindow : Window
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
         edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
         edit.Items.Add(new Separator());
+        edit.Items.Add(_integrationMenu.CreateMenu());
         var insert = new MenuItem { Header = "_Insert" };
         var insertProteins = new MenuItem { Header = "Pr_oteins..." };
         insertProteins.Click += (_, _) => ShowPasteDlg(EditUI.PasteDlg.TABS.ProteinList);
@@ -1919,6 +1922,7 @@ internal sealed class MainWindow : Window
             if (view is ChromatogramView chromatogram)
             {
                 chromatogram.PeakChangeRequested += ChangePeak;
+                chromatogram.ApplyPeakRequested += subsequent => _integrationMenu.ApplyPeak(subsequent);
                 _chromatogramGraphs.Add(dockable);
             }
             if (view is GroupComparisonView groupComparison)
@@ -2065,6 +2069,11 @@ internal sealed class MainWindow : Window
     /// precursors is integrated between the new times in the replicate's file, or removed, as one change of the
     /// document.
     /// </summary>
+    /// <summary>The file whose chromatograms the replicate's chromatogram graph shows, or null without one.</summary>
+    public MsDataFileUri? ChromatogramFilePath(string replicateName) =>
+        _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
+            .FirstOrDefault(view => view.ReplicateName == replicateName)?.FilePath;
+
     private void ChangePeak(ChromatogramView.PeakChange change)
     {
         bool remove = !change.StartTime.HasValue;
