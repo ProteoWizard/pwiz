@@ -52,6 +52,8 @@ namespace pwiz.SkylineTestPortable
     public class IrtTutorialTest : AbstractTutorialAppTest
     {
         private const string LIST_BOX = "ListBox";
+        // The legend's name for the points a regression leaves out
+        private const string OUTLIERS = "Outliers";
         private const string MZML = ".mzML";
         private const int IMPORT_WAIT_MILLIS = 5 * 60 * 1000;
         private const string IRT_CALC_NAME = "iRT-C18";
@@ -378,6 +380,7 @@ namespace pwiz.SkylineTestPortable
             Completed(regression.ClickMenuItem(null, TreePath("Calculator", IRT_CALC_NAME)));
             TakeScreenshot(regression, 13);
             VerifyRTRegression(-1, 0.15, 15.09, 0.9991);
+            Assert.AreEqual(11, App.Document.PeptideCount - OutlierCount(regression));
         }
 
         // Find all unintegrated transitions, p. 14-15: 6 of them; then Integrate All. Choosing an item in Find Results
@@ -431,7 +434,15 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(148, IrtDb.GetIrtDb(GetTestPath(IRT_CALC_NAME + IrtDb.EXT)).ReadPeptides().Count(peptide => !peptide.Standard));
             TakeScreenshot(regression, 19);
             VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
+            Assert.AreEqual(0, OutlierCount(regression));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
+        }
+
+        // As the WinForms test's RTGraphController.Outliers: the points the regression graph draws as its outliers,
+        // which it leaves out of the legend when there are none
+        private static int OutlierCount(IUiWindow regression)
+        {
+            return regression.GetGraphPanes().Single().CurvesLabeled(OUTLIERS).Sum(curve => curve.X.Count);
         }
 
         private static bool IsRegressionGraph(IUiWindow window)

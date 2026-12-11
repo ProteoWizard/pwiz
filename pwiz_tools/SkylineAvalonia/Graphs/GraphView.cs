@@ -23,6 +23,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -140,6 +141,56 @@ internal abstract class GraphView : PlotView, ILiveReport
         if (HasPlot)
             WriteData(writer);
         return writer.ToString();
+    }
+
+    /// <summary>
+    /// What the graph shows a user: its titles, its curves with their legend labels and points, and the text on
+    /// its plot; nothing when it shows a message.
+    /// </summary>
+    public IList<GraphPaneInfo> DescribePanes()
+    {
+        if (!HasPlot)
+            return new List<GraphPaneInfo>();
+        var annotations = Plot.GetPlottables().OfType<AnnotationPlot>().SelectMany(plot => plot.Annotations);
+        return new List<GraphPaneInfo>
+        {
+            new GraphPaneInfo
+            {
+                Title = Plot.Axes.Title.Label.Text ?? string.Empty,
+                XAxisTitle = Plot.Axes.Bottom.Label.Text ?? string.Empty,
+                YAxisTitle = Plot.Axes.Left.Label.Text ?? string.Empty,
+                Curves = DescribeCurves(),
+                Labels = annotations.OfType<GraphText>().Select(text => text.Text).ToList()
+            }
+        };
+    }
+
+    /// <summary>
+    /// The curves the graph draws, in the order its legend lists them: by default its scatter plots and curves, as
+    /// labelled in the legend. A graph whose legend does not come from its plottables says what it draws itself.
+    /// </summary>
+    protected virtual IList<GraphCurveInfo> DescribeCurves()
+    {
+        var curves = new List<GraphCurveInfo>();
+        foreach (var plottable in Plot.GetPlottables())
+        {
+            switch (plottable)
+            {
+                case ScottPlot.Plottables.Scatter scatter:
+                    var points = scatter.Data.GetScatterPoints();
+                    curves.Add(new GraphCurveInfo
+                    {
+                        Label = scatter.LegendText ?? string.Empty,
+                        X = points.Select(point => point.X).ToList(),
+                        Y = points.Select(point => point.Y).ToList()
+                    });
+                    break;
+                case CurvePlot curve:
+                    curves.Add(new GraphCurveInfo { Label = curve.LegendText ?? string.Empty, X = curve.Points.X, Y = curve.Points.Y });
+                    break;
+            }
+        }
+        return curves;
     }
 
     /// <summary>What the graph depends on, so it is drawn again only when that changes.</summary>

@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System.Collections.Generic;
 using SkylineTool;
 
 namespace pwiz.Skyline.Ui
@@ -88,6 +89,12 @@ namespace pwiz.Skyline.Ui
         /// a user does who integrates the peak between two retention times of a chromatogram graph.
         /// </summary>
         ActionResult DragGraphXAxis(double xMin, double xMax);
+
+        /// <summary>
+        /// What the window's graph shows, pane by pane, once it has computed what it draws: the titles, the curves
+        /// with their legend labels and points, and the text on the plot.
+        /// </summary>
+        IList<GraphPaneInfo> GetGraphPanes();
 
         /// <summary>Clicks the button, check box, radio button or tab showing this text.</summary>
         ActionResult ClickButton(string button);

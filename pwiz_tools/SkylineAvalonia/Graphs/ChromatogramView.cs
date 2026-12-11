@@ -25,6 +25,7 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -228,6 +229,19 @@ internal sealed class ChromatogramView : GraphView
             options.Add(removePeak);
         }
         options.Add(TransitionsMenu(_chromatograms.Document));
+    }
+
+    // The legend is made by hand, so the curves are named from what it names, in its order
+    protected override IList<GraphCurveInfo> DescribeCurves()
+    {
+        if (_chromatograms?.Status != ReplicateChromatograms.GraphStatus.Ok)
+            return new List<GraphCurveInfo>();
+        return _chromatograms.Curves.Select(curve => new GraphCurveInfo
+        {
+            Label = curve.Label,
+            X = curve.Times.Select(time => (double)time).ToList(),
+            Y = curve.Intensities.Select(intensity => (double)intensity).ToList()
+        }).ToList();
     }
 
     protected override void WriteData(TextWriter writer)

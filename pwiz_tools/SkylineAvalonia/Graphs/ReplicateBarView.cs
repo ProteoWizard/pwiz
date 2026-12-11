@@ -24,6 +24,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Ui;
 using ScottPlot;
 
 namespace pwiz.SkylineAvalonia.Graphs;
@@ -288,6 +289,20 @@ internal abstract class ReplicateBarView : GraphView
     }
 
     /// <summary>A line per replicate, a column per series, as the bars show them.</summary>
+    // The bars of every series are one plottable, so a series is named from the legend: a point per replicate, at
+    // the replicate's place along the X axis, with no value where it has no bar
+    protected override IList<GraphCurveInfo> DescribeCurves()
+    {
+        var curves = _series.Select(series => new GraphCurveInfo
+        {
+            Label = series.Label,
+            X = Enumerable.Range(0, series.Values.Count).Select(i => (double)i).ToList(),
+            Y = series.Values.Select(value => value ?? double.NaN).ToList()
+        }).ToList();
+        curves.AddRange(base.DescribeCurves());
+        return curves;
+    }
+
     protected override void WriteData(TextWriter writer)
     {
         if (_series.Count == 0)

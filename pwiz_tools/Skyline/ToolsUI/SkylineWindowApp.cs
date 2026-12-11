@@ -31,6 +31,8 @@ using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Ui;
 using pwiz.Skyline.Util.Extensions;
 using SkylineTool;
+using ZedGraph;
+using Label = ZedGraph.Label;
 
 namespace pwiz.Skyline.ToolsUI
 {
@@ -258,6 +260,39 @@ namespace pwiz.Skyline.ToolsUI
                 return new ActionResult { Completed = true };
             });
         }
+
+        public IList<GraphPaneInfo> GetGraphPanes()
+        {
+            // As a user waits for the graph to draw what the document and selection now ask of it
+            WhenFormReady(form => form.IsGraphComplete && !(Program.MainWindow?.IsGraphUpdatePending ?? false));
+            IList<GraphPaneInfo> panes = null;
+            DialogWatcher.EnsureCompleted(InvokeOnForm(form =>
+                panes = form.FindGraph().Control.MasterPane.PaneList.Select(DescribePane).ToList()));
+            return panes;
+        }
+
+        private static GraphPaneInfo DescribePane(GraphPane pane)
+        {
+            return new GraphPaneInfo
+            {
+                Title = VisibleText(pane.Title),
+                XAxisTitle = VisibleText(pane.XAxis.Title),
+                YAxisTitle = VisibleText(pane.YAxis.Title),
+                Curves = pane.CurveList.Where(curve => curve.IsVisible).Select(curve =>
+                {
+                    var points = Enumerable.Range(0, curve.Points.Count).Select(i => curve.Points[i]).ToList();
+                    return new GraphCurveInfo
+                    {
+                        Label = curve.Label.Text ?? string.Empty,
+                        X = points.Select(point => point.X).ToList(),
+                        Y = points.Select(point => point.Y).ToList()
+                    };
+                }).ToList(),
+                Labels = pane.GraphObjList.OfType<TextObj>().Where(text => text.IsVisible).Select(text => text.Text).ToList()
+            };
+        }
+
+        private static string VisibleText(Label label) => label.IsVisible ? label.Text ?? string.Empty : string.Empty;
 
         public ActionResult ClickButton(string button)
         {

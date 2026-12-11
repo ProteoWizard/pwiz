@@ -615,6 +615,18 @@ internal sealed class UiWindows
             });
         }
 
+        public IList<GraphPaneInfo> GetGraphPanes()
+        {
+            // The graphs draw what the document and selection ask of them in the passes after a change
+            _windows.WaitForUiIdle();
+            return _windows.OnUiThread(() =>
+            {
+                var graph = new OpenForms(_windows._mainWindow).FindGraph(FormId)
+                            ?? throw new ArgumentException(@"The form " + FormId + @" has no graph.");
+                return graph.DescribePanes();
+            });
+        }
+
         public ActionResult ZoomGraphX(double xMin, double xMax)
         {
             return _windows.Gesture(() =>
