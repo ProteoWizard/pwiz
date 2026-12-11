@@ -22,6 +22,8 @@ using Avalonia.Controls;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
@@ -70,6 +72,7 @@ internal sealed class RefineMenu
             new RefinementSettings { RemoveRepeatedPeptides = true },
             MessageType.removed_repeated_peptide, MessageType.removed_repeated_peptides)));
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("Permute Isotope Modi_fications...", ShowPermuteIsotopeModificationsDlg));
         refine.Items.Add(Item("_Advanced...", ShowRefineDlg));
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("_Reintegrate...", ShowReintegrateDialog));
@@ -236,6 +239,56 @@ internal sealed class RefineMenu
                 doc = (SrmDocument)doc.ReplaceChild(node.ChangeName(pair.Value));
         }
         return doc;
+    }
+
+    /// <summary>
+    /// Refine > Permute Isotope Modifications, as PermuteIsotopeModificationsDlg.OkDialog: the isotope modification
+    /// the <see cref="EditUI.PermuteIsotopeModificationsDlg"/> chooses permuted on another thread, its progress in
+    /// the status bar, and the document that results made the open one, unless the document changed meanwhile.
+    /// </summary>
+    public void ShowPermuteIsotopeModificationsDlg()
+    {
+        if (_mainWindow.Document == null)
+            return;
+        new EditUI.PermuteIsotopeModificationsDlg().ShowDialog<EditUI.PermuteIsotopeModificationsDlg.Choice?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } choice || _mainWindow.Document is not { } originalDocument)
+                return;
+            var globalStaticMods = Settings.Default.StaticModList.ToList();
+            var globalIsotopeMods = Settings.Default.HeavyModList.ToList();
+            var progressMonitor = new MainWindow.StatusBarProgressMonitor(_mainWindow);
+            var deferSettingsChangeDoc = originalDocument.BeginDeferSettingsChanges();
+            Task.Run(() =>
+            {
+                var permuter = new IsotopeModificationPermuter(choice.IsotopeModification, choice.SimplePermutation,
+                    IsotopeLabelType.heavy, globalStaticMods, globalIsotopeMods);
+                var newDocument = permuter.PermuteIsotopeModifications(progressMonitor, deferSettingsChangeDoc);
+                if (ReferenceEquals(newDocument, deferSettingsChangeDoc))
+                    return null;
+                return newDocument.EndDeferSettingsChanges(originalDocument,
+                    new SrmSettingsChangeMonitor(progressMonitor, "Updating settings"));
+            }).ContinueWith(permuteTask =>
+            {
+                _mainWindow.ShowStatus(string.Empty);
+                if (permuteTask.Exception != null)
+                {
+                    _ = MessageDialog.ShowAsync(_mainWindow, "Failed to permute isotope modifications: " +
+                        permuteTask.Exception.GetBaseException().Message, MainWindow.AppName);
+                    return;
+                }
+                if (permuteTask.Result is not { } newDocument)
+                    return;
+                Modify("Permute isotope modifications", doc =>
+                {
+                    if (!ReferenceEquals(doc, originalDocument))
+                        throw new InvalidDataException("Unexpected document change during operation.");
+                    return newDocument;
+                }, docPair => AuditLogEntry.CreateSimpleEntry(choice.SimplePermutation
+                        ? MessageType.permuted_isotope_label_simple
+                        : MessageType.permuted_isotope_label_complete,
+                    docPair.NewDocumentType, choice.IsotopeModification.Name));
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>Refine > Advanced, as RefineMenu.ShowRefineDlg.</summary>
