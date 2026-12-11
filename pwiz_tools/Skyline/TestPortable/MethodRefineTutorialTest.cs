@@ -42,7 +42,8 @@ namespace pwiz.SkylineTestPortable
     /// retention time window, and the scheduled replicates. The multi-injection replicates are imported as one new
     /// replicate for each folder, which makes the same document as Add multi-injection replicates in directories,
     /// whose folder browser neither user interface can drive. The window layouts the WinForms test restores and its
-    /// graph assertions are left out. The method is not named TestMethodRefinementTutorial because TestRunner
+    /// check of the regression graph's axis titles are left out: the Avalonia regression graph shows one replicate,
+    /// which its title names, where the WinForms one shows them all. The method is not named TestMethodRefinementTutorial because TestRunner
     /// requires test names to be unique.
     /// </summary>
     [TestClass]
@@ -359,6 +360,13 @@ namespace pwiz.SkylineTestPortable
             Completed(exportDlg.SetValue("Max transitions per sample injection", 130.ToString(CultureInfo.CurrentCulture)));
             ExportTo(exportDlg, Path.Combine(DataFolder, @"unscheduled"), Path.Combine(DataFolder, @"unscheduled_0001.csv"));
             Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Scheduling")));
+            // As the WinForms test: the most transitions measured at once for each of the 3 windows the graph shows
+            var scheduling = App.OpenWindows.Single(window => window.FormId.StartsWith(@"GraphSummary:") && window.FormId.Contains(@"Scheduling"));
+            var curves = scheduling.GetGraphPanes().Single().Curves;
+            Assert.AreEqual(3, curves.Count, string.Join(@", ", curves.Select(curve => curve.Label)));
+            Assert.AreEqual(33, (int)curves[0].Y.Max());
+            Assert.AreEqual(57, (int)curves[1].Y.Max());
+            Assert.AreEqual(93, (int)curves[2].Y.Max());
         }
 
         // Creating a Scheduled Transition List, p. 22: a 4 minute window around each measured retention time
