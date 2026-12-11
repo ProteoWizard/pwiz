@@ -23,6 +23,7 @@ using Newtonsoft.Json.Serialization;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.DataBinding.Controls;
+using pwiz.Common.DataBinding.Controls.Editor;
 using pwiz.Common.DataBinding.Layout;
 using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.PInvoke;
@@ -1002,21 +1003,37 @@ namespace pwiz.Skyline.ToolsUI
 
         public ActionResult ClickFormButton(string formId, string button)
         {
-            return ResolveForm(formId).ClickButton(button);
+            var window = ResolveForm(formId);
+            if (window is StandaloneForm { Form: FindColumnDlg findColumnDlg })
+            {
+                // Find Column searches on a timer, showing a wait cursor on Find Next until it knows the next
+                // match, and a click before then finds nothing
+                WaitUntilReady(() => JsonUiService.InvokeOnUiThread(() => findColumnDlg.IsReadyToSearch()),
+                    @"{0} is still searching after {1} seconds. Try again in a few seconds.", formId);
+            }
+            return window.ClickButton(button);
         }
 
         public ActionResult ClickControlMenuItem(string formId, string control, string menuPath)
         {
+            // A column's menu is there once the report shows its columns, as a user sees them
+            if (!string.IsNullOrEmpty(control))
+                WaitUntilFormReady(formId, form => form.AreGridsComplete);
             return InvokeOnForm<StandaloneForm>(formId, form =>
             {
                 // Which menu is meant follows from what "control" names, and MainToolStrip is exactly that dispatch:
                 // the form itself gives its menu bar (else its first toolbar, else its right-click menu), a toolstrip
-                // gives itself, and any other control gives its right-click menu -- the only menu it has. Look the
-                // control up by GetChildren, not Click: what OWNS a menu (a grid, a tree, a graph) need not itself
-                // be clickable.
+                // gives itself, a toolbar or menu item gives the menu it drops down, a column's caption gives the
+                // menu a click on the column's header shows, and any other control gives its right-click menu -
+                // the only menu it has. Look the control up by GetChildren, not Click: what OWNS a menu (a grid, a
+                // tree, a graph) need not itself be clickable. A column is looked for first, since the menus of
+                // the form hold items named for columns too (Group/Total > Freeze columns up to).
                 var element = string.IsNullOrEmpty(control)
                     ? form
-                    : form.FindElement(control, UiActions.GetChildren);
+                    : (UiElement) form.FindColumnHeader(control, true)
+                      ?? form.FindElementOrNull(control, UiActions.GetChildren)
+                      ?? form.FindColumnHeader(control, false)
+                      ?? FindMenuOwner(form, control);
                 var menuStrip = element.MainToolStrip;
                 if (menuStrip == null)
                 {
@@ -1052,13 +1069,70 @@ namespace pwiz.Skyline.ToolsUI
 
         public ActionResult SetCurrentCellAddress(string formId, string controlId, int column, int row)
         {
+            // A click waits, as a user does, for rows a sort or filter is still putting in order
+            WaitUntilFormReady(formId, form => form.FindGrid(controlId).IsComplete);
             return InvokeOnForm<StandaloneForm>(formId, form =>
                 UiActions.SetCurrentCellAddress.InvokeNow(form.FindGrid(controlId), new[] { column, row }));
         }
 
         public string GetGridText(string formId, string gridId)
         {
-            return CallOnForm(formId, (StandaloneForm form) => form.FindGrid(gridId).GetGridText());
+            // The rows once the report has finished running, as a user waits for them to appear, read in the same
+            // trip to the UI thread that sees the report complete
+            string text = null;
+            WaitUntilFormReady(formId, form =>
+            {
+                var grid = form.FindGrid(gridId);
+                if (!grid.IsComplete)
+                    return false;
+                text = grid.GetGridText();
+                return true;
+            });
+            return text;
+        }
+
+        private const int FORM_READY_TIMEOUT_MILLIS = 10000;
+        private const int FORM_READY_POLL_MILLIS = 100;
+
+        // The control whose menu ClickControlMenuItem clicks, when it is neither a column nor a control with that
+        // label: a control named by its type, or the error that names nothing on the form, with the columns that
+        // could have been meant
+        private static UiElement FindMenuOwner(StandaloneForm form, string control)
+        {
+            try
+            {
+                return form.FindElement(control, UiActions.GetChildren);
+            }
+            catch (ArgumentException e)
+            {
+                var captions = form.ColumnCaptions.ToList();
+                if (captions.Count == 0)
+                    throw;
+                throw new ArgumentException(LlmInstruction.Format(@"{0} A grid column's caption also names its menu; the columns are: {1}.",
+                    e.Message, string.Join(@", ", captions)));
+            }
+        }
+
+        // Asks the form, on its UI thread, until it says it is ready (a report showing its rows), released between
+        // polls. Throws when it is still not ready well inside the MCP call timeout.
+        private void WaitUntilFormReady(string formId, Func<StandaloneForm, bool> isReady)
+        {
+            WaitUntilReady(() => CallOnForm(formId, isReady),
+                @"The report in {0} is still running after {1} seconds. Try again in a few seconds.", formId);
+        }
+
+        private static void WaitUntilReady(Func<bool> isReady, string timeoutMessageFormat, string formId)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            while (!isReady())
+            {
+                if (stopwatch.ElapsedMilliseconds > FORM_READY_TIMEOUT_MILLIS)
+                {
+                    throw new TimeoutException(LlmInstruction.Format(timeoutMessageFormat,
+                        formId, FORM_READY_TIMEOUT_MILLIS / 1000));
+                }
+                Thread.Sleep(FORM_READY_POLL_MILLIS);
+            }
         }
 
 
