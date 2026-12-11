@@ -1,6 +1,7 @@
 /*
  * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -16,6 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+using System;
 using System.Data.SQLite;
 using System.IO;
 using System.Linq;
@@ -55,12 +57,20 @@ namespace pwiz.SkylineTestFunctional
             AssertAllLibInfoNames(SkylineWindow.Document, "ManageLibraryRunsTest");
 
             // Save the document to a new name. This renames the document library.
+            string originalPath = SkylineWindow.DocumentFilePath;
+            var originalLibrary = GetDocumentLibrary(SkylineWindow.Document);
             const string newName = "Renamed";
             string renamedPath = TestFilesDir.GetTestPath(newName + SrmDocument.EXT);
             RunUI(() => Assert.IsTrue(SkylineWindow.SaveDocument(renamedPath)));
 
             // The document library files should have been copied to the new name.
             Assert.IsTrue(File.Exists(BiblioSpecLiteSpec.GetLibraryFileName(renamedPath)));
+
+            // The renamed document must read the copied library files, so that deleting or replacing the
+            // original files does not break it, and the original document's library must still read the
+            // original files.
+            AssertReadsLibraryFiles(GetDocumentLibrary(SkylineWindow.Document), renamedPath);
+            AssertReadsLibraryFiles(originalLibrary, originalPath);
 
             // The in-memory document should now refer to the library by its new name on every node.
             Assert.AreEqual(newName, GetDocumentLibraryName(SkylineWindow.Document));
@@ -129,6 +139,23 @@ namespace pwiz.SkylineTestFunctional
         private static string GetDocumentLibraryName(SrmDocument document)
         {
             return GetDocumentLibrarySpec(document).Name;
+        }
+
+        private static Library GetDocumentLibrary(SrmDocument document)
+        {
+            return document.Settings.PeptideSettings.Libraries.GetLibrary(GetDocumentLibraryName(document));
+        }
+
+        /// <summary>
+        /// Asserts that the library reads the document library and redundant library files that
+        /// belong beside the document at <paramref name="documentPath"/>.
+        /// </summary>
+        private static void AssertReadsLibraryFiles(Library library, string documentPath)
+        {
+            string libraryPath = BiblioSpecLiteSpec.GetLibraryFileName(documentPath);
+            var expectedPaths = new[] { libraryPath, BiblioSpecLiteSpec.GetRedundantName(libraryPath) };
+            Assert.AreEqual(string.Join(Environment.NewLine, expectedPaths),
+                string.Join(Environment.NewLine, library.ReadStreams.Select(stream => stream.FilePath)));
         }
 
         /// <summary>
