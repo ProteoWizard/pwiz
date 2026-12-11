@@ -1,7 +1,6 @@
 /*
  * Original author: Brendan MacLean <brendanx .at. u.washington.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
- * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
  *
  * Copyright 2009 University of Washington - Seattle, WA
  * 
@@ -261,25 +260,6 @@ namespace pwiz.Skyline.Controls
             }
             UpdateTaskbarProgress(TaskbarProgress.TaskbarStates.NoProgress, null);
             base.OnFormClosing(e);
-        }
-
-        /// <summary>
-        /// The window can be destroyed without <see cref="OnFormClosing"/> clearing
-        /// <see cref="_windowShown"/>: closing is refused while the work is still running, but
-        /// destroying the owner window or disposing this form takes the handle anyway. The work
-        /// thread would then call <see cref="Control.BeginInvoke(Delegate)"/> on a form with no
-        /// handle, which throws on that thread and is reported against whatever runs next.
-        /// </summary>
-        protected override void OnHandleDestroyed(EventArgs e)
-        {
-            if (!RecreatingHandle)
-            {
-                lock (_lock)
-                {
-                    _windowShown = false;
-                }
-            }
-            base.OnHandleDestroyed(e);
         }
 
 
