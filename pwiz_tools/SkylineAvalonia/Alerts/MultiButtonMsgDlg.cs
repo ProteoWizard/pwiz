@@ -57,6 +57,7 @@ internal sealed class MultiButtonMsgDlg : MessageDialog
     /// <summary>Asks the question over <paramref name="owner"/>; the task gives true for OK.</summary>
     public static Task<bool> ShowOkCancel(Window owner, string message)
     {
-        return new MultiButtonMsgDlg(message).ShowMessage(owner).ContinueWith(task => task.Result == MessageResult.Ok);
+        return new MultiButtonMsgDlg(message).ShowMessage(owner).ContinueWith(task => task.Result == MessageResult.Ok,
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 }

@@ -2579,6 +2579,9 @@ internal sealed class MainWindow : Window
         var container = (ResultsMemoryDocumentContainer)sender!;
         Dispatcher.UIThread.Post(() =>
         {
+            // A change posted as the window closed has no window left to show it in
+            if (_closed.Task.IsCompleted)
+                return;
             var document = container.Document;
             if (!ReferenceEquals(container, _documentContainer) || !document.IsLoaded ||
                 ReferenceEquals(document, _state?.Document))

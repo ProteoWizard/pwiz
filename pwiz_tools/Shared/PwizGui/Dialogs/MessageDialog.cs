@@ -152,11 +152,13 @@ public class MessageDialog : Window
 
     /// <summary>
     /// Shows this message modally over <paramref name="owner"/>; the task gives the button pressed. A subclass,
-    /// named for the kind of message it is, shows itself this way.
+    /// named for the kind of message it is, shows itself this way. The task completes as the dialog closes, on
+    /// the UI thread, so what the caller does with the answer is queued there before the UI next goes idle.
     /// </summary>
     public Task<MessageResult> ShowMessage(Window owner)
     {
-        return ShowDialog(owner).ContinueWith(_ => _result, TaskScheduler.Default);
+        return ShowDialog(owner).ContinueWith(_ => _result, CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     /// <summary>Asks a Yes/No question; true for Yes.</summary>
