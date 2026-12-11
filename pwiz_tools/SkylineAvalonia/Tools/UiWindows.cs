@@ -394,12 +394,16 @@ internal sealed class UiWindows
         return form as ReportGridView ?? form.GetLogicalDescendants().OfType<ReportGridView>().FirstOrDefault();
     }
 
-    /// <summary>The grid a user types into in a dialog, as the List Designer's, or null when the form has none.</summary>
+    /// <summary>
+    /// The grid a user types into in a dialog, as the List Designer's, or null when the form has none. A grid on
+    /// a tab that is not showing is passed over.
+    /// </summary>
     // UI thread only
     private EditableGrid? FindEditableGrid(string formId)
     {
         var form = FindFormControl(formId);
-        return form as EditableGrid ?? form.GetLogicalDescendants().OfType<EditableGrid>().FirstOrDefault();
+        return form as EditableGrid ?? form.GetLogicalDescendants().OfType<EditableGrid>().FirstOrDefault(grid =>
+            !grid.GetLogicalAncestors().Any(ancestor => ancestor is TabItem { IsSelected: false }));
     }
 
     /// <summary>The read-only grid of a dialog that has no grid to type into, as the Rule Editor's preview, or null.</summary>

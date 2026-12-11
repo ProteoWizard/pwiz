@@ -25,6 +25,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Pwiz.Gui.Dialogs;
+using pwiz.Common.Chemistry;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Properties;
@@ -46,7 +47,7 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 internal sealed class TransitionSettingsUI : Window
 {
     /// <summary>The tabs this dialog has, of Skyline's.</summary>
-    public enum TABS { Prediction, Filter, Instrument, FullScan }
+    public enum TABS { Prediction, Filter, Library, Instrument, FullScan }
 
     private const double SURE_QUANT_MZ_MATCH_TOLERANCE = 0.007;
 
@@ -82,6 +83,17 @@ internal sealed class TransitionSettingsUI : Window
     private readonly CheckBox _autoSelect = new() { Content = "Auto-select all matching transitions" };
     private readonly TextBlock _exclusionWindowLabel = new() { Text = "Precursor m/z exclusion window:", Margin = new Thickness(0, 6, 0, 0) };
     private readonly StackPanel _exclusionWindowRow = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+
+    // Library
+    private readonly TextBox _ionMatchTolerance = new() { Width = 70 };
+    private readonly ComboBox _toleranceUnits = new() { Width = 90 };
+    private readonly CheckBox _libraryPick = new() { Content = "If a library spectrum is available, pick its most intense ions" };
+    private readonly StackPanel _pickPanel = new() { Spacing = 3, Margin = new Thickness(16, 0, 0, 0) };
+    private readonly TextBox _ionCount = new() { Width = 70 };
+    private readonly TextBox _minIonCount = new() { Width = 70 };
+    private readonly RadioButton _pickAll = new() { Content = "From filtered ion charges and types", GroupName = "LibraryPick" };
+    private readonly RadioButton _pickAllPlus = new() { Content = "From filtered ion charges and types plus filtered product ions", GroupName = "LibraryPick" };
+    private readonly RadioButton _pickFiltered = new() { Content = "From filtered product ions", GroupName = "LibraryPick" };
 
     // Instrument
     private readonly TextBox _minMz = new() { Width = 70 };
@@ -144,6 +156,10 @@ internal sealed class TransitionSettingsUI : Window
         _initialIonTypes = _transitionSettings.Filter.PeptideIonTypes;
         LoadPrediction(_transitionSettings.Prediction);
         LoadFilter(_transitionSettings.Filter);
+        // As Skyline's, the range the filter ends with decides first which ions can be picked from a library
+        UpdateLibraryPickForRange();
+        LoadLibraries(_transitionSettings.Libraries);
+        _rangeTo.SelectionChanged += (_, _) => UpdateLibraryPickForRange();
         _useOptimized.IsCheckedChanged += (_, _) => UpdateOptimizeType();
         LoadInstrument(_transitionSettings.Instrument);
         LoadFullScan();
@@ -153,6 +169,7 @@ internal sealed class TransitionSettingsUI : Window
         {
             new TabItem { Header = "Prediction", Content = CreatePredictionTab() },
             new TabItem { Header = "Filter", Content = CreateFilterTab(modeUI) },
+            new TabItem { Header = "Library", Content = CreateLibraryTab() },
             new TabItem { Header = "Instrument", Content = CreateInstrumentTab() },
             new TabItem { Header = "Full-Scan", Content = CreateFullScanTab() },
         };
@@ -191,6 +208,9 @@ internal sealed class TransitionSettingsUI : Window
         var filter = GetFilter();
         if (filter == null)
             return null;
+        var libraries = GetLibraries();
+        if (libraries == null)
+            return null;
         var instrument = GetInstrument();
         if (instrument == null)
             return null;
@@ -201,11 +221,13 @@ internal sealed class TransitionSettingsUI : Window
             prediction = _transitionSettings.Prediction;
         if (Equals(filter, _transitionSettings.Filter))
             filter = _transitionSettings.Filter;
+        if (Equals(libraries, _transitionSettings.Libraries))
+            libraries = _transitionSettings.Libraries;
         if (Equals(instrument, _transitionSettings.Instrument))
             instrument = _transitionSettings.Instrument;
         if (Equals(fullScan, _transitionSettings.FullScan))
             fullScan = _transitionSettings.FullScan;
-        return new TransitionSettings(prediction, filter, _transitionSettings.Libraries,
+        return new TransitionSettings(prediction, filter, libraries,
             _transitionSettings.Integration, instrument, fullScan, _transitionSettings.IonMobilityFiltering);
     }
 
@@ -561,6 +583,135 @@ internal sealed class TransitionSettingsUI : Window
             page.IsSelected = true;
         control.Focus();
         _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
+    }
+
+    private void LoadLibraries(TransitionLibraries libraries)
+    {
+        _toleranceUnits.ItemsSource = new[] { "m/z", "ppm" };
+        _toleranceUnits.SelectedIndex = (int)libraries.IonMatchMzTolerance.Unit;
+        _ionMatchTolerance.Text = libraries.IonMatchMzTolerance.Value.ToString(CultureInfo.CurrentCulture);
+        _libraryPick.IsChecked = libraries.Pick != TransitionLibraryPick.none;
+        _pickPanel.IsVisible = _libraryPick.IsChecked == true;
+        _libraryPick.IsCheckedChanged += (_, _) => _pickPanel.IsVisible = _libraryPick.IsChecked == true;
+        _minIonCount.Text = libraries.MinIonCount != 0 ? libraries.MinIonCount.ToString(CultureInfo.CurrentCulture) : string.Empty;
+        _ionCount.Text = libraries.IonCount.ToString(CultureInfo.CurrentCulture);
+        CheckLibraryPick(libraries.Pick);
+    }
+
+    private void CheckLibraryPick(TransitionLibraryPick pick)
+    {
+        switch (pick)
+        {
+            case TransitionLibraryPick.filter:
+                _pickFiltered.IsChecked = true;
+                break;
+            case TransitionLibraryPick.all_plus:
+                _pickAllPlus.IsChecked = true;
+                break;
+            default:
+                _pickAll.IsChecked = true;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// As TransitionSettingsUI.comboRangeTo_SelectedIndexChanged: a range that ends after a count of ions sets
+    /// the count of ions picked from a library to it, and they cannot then be picked from the filtered
+    /// product ions alone.
+    /// </summary>
+    private void UpdateLibraryPickForRange()
+    {
+        var fragmentRangeLastName = TransitionFilter.GetEndFragmentNameFromLabel(SelectedName(_rangeTo));
+        if (TransitionFilter.GetEndFragmentFinder(fragmentRangeLastName) is IEndCountFragmentFinder countFinder)
+        {
+            _ionCount.Text = countFinder.Count.ToString(CultureInfo.CurrentCulture);
+            if (_pickAllPlus.IsChecked != true)
+                _pickAll.IsChecked = true;
+            _pickFiltered.IsEnabled = false;
+        }
+        else
+        {
+            _ionCount.Text = _transitionSettings.Libraries.IonCount.ToString(CultureInfo.CurrentCulture);
+            _pickFiltered.IsEnabled = true;
+        }
+    }
+
+    private Control CreateLibraryTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 3 };
+        var tolerance = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        tolerance.Children.Add(Field("Ion match tolerance:", _ionMatchTolerance));
+        tolerance.Children.Add(Field("Tolerance units:", _toleranceUnits));
+        panel.Children.Add(tolerance);
+        _libraryPick.Margin = new Thickness(0, 10, 0, 0);
+        panel.Children.Add(_libraryPick);
+        _pickPanel.Children.Add(new TextBlock { Text = "Pick:" });
+        // As in Skyline's tab order, the text after each count comes before it, so that the counts are named
+        // "product ions" and "minimum product ions" as Skyline names them; the columns put the text after
+        var counts = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto"),
+            ColumnSpacing = 6,
+            RowSpacing = 3,
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        AddCell(counts, new TextBlock { Text = "product ions", VerticalAlignment = VerticalAlignment.Center }, 0, 1);
+        AddCell(counts, _ionCount, 0, 0);
+        AddCell(counts, new TextBlock { Text = "minimum product ions", VerticalAlignment = VerticalAlignment.Center }, 1, 1);
+        AddCell(counts, _minIonCount, 1, 0);
+        _pickPanel.Children.Add(counts);
+        _pickPanel.Children.Add(_pickAll);
+        _pickPanel.Children.Add(_pickAllPlus);
+        _pickPanel.Children.Add(_pickFiltered);
+        panel.Children.Add(_pickPanel);
+        return panel;
+    }
+
+    private static void AddCell(Grid grid, Control control, int row, int column)
+    {
+        Grid.SetRow(control, row);
+        Grid.SetColumn(control, column);
+        grid.Children.Add(control);
+    }
+
+    /// <summary>As TransitionSettingsUI.OkDialog for the Library tab.</summary>
+    private TransitionLibraries? GetLibraries()
+    {
+        var pick = TransitionLibraryPick.none;
+        if (_libraryPick.IsChecked == true)
+        {
+            if (_pickAll.IsChecked == true)
+                pick = TransitionLibraryPick.all;
+            else if (_pickAllPlus.IsChecked == true)
+                pick = TransitionLibraryPick.all_plus;
+            else
+                pick = TransitionLibraryPick.filter;
+        }
+        var unit = (MzTolerance.Units)Math.Max(0, _toleranceUnits.SelectedIndex);
+        if (!TryGetDecimal(TABS.Library, _ionMatchTolerance, "Ion match tolerance", TransitionLibraries.MIN_MATCH_TOLERANCE,
+                TransitionLibraries.GetMaxMatchTolerance(unit), out double ionMatchTolerance))
+        {
+            return null;
+        }
+        int minIonCount = _transitionSettings.Libraries.MinIonCount;
+        int ionCount = _transitionSettings.Libraries.IonCount;
+        if (pick != TransitionLibraryPick.none)
+        {
+            if (string.IsNullOrEmpty(_minIonCount.Text))
+                minIonCount = 0;
+            else if (!TryGetInteger(TABS.Library, _minIonCount, "Minimum product ions", 0, TransitionLibraries.MAX_ION_COUNT, out minIonCount))
+                return null;
+            if (!TryGetInteger(TABS.Library, _ionCount, "Product ions", TransitionLibraries.MIN_ION_COUNT, TransitionLibraries.MAX_ION_COUNT, out ionCount))
+                return null;
+            if (minIonCount > ionCount)
+            {
+                ShowError(TABS.Library, string.Format(CultureInfo.CurrentCulture,
+                    "Library ion count value {0} must not be less than min ion count value {1}.", ionCount, minIonCount), _ionCount);
+                return null;
+            }
+        }
+        return new TransitionLibraries(new MzTolerance(ionMatchTolerance, unit), minIonCount, ionCount, pick);
     }
 
     private void LoadInstrument(TransitionInstrument instrument)

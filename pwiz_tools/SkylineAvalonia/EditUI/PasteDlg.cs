@@ -18,6 +18,7 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -28,32 +29,49 @@ using pwiz.SkylineAvalonia.Controls;
 namespace pwiz.SkylineAvalonia.EditUI;
 
 /// <summary>
-/// Takes a list of peptides to add to the document, as the Peptide List tab of Skyline's PasteDlg (Insert):
-/// a grid of peptide sequences, which may have modifications, each with the name of the protein or peptide
-/// list it goes into, which may be empty. The list can be typed or pasted. Check for Errors says whether the
-/// list can be added. Insert closes the dialog with the list, as a <see cref="PeptideListInserter"/>, when it
-/// can be added to the document; Cancel gives null.
+/// Takes a list of proteins or of peptides to add to the document, as the Protein List and Peptide List tabs
+/// of Skyline's PasteDlg (Insert). The protein list is a grid of protein names, each with its description,
+/// sequence, accession, preferred name, gene and species, which may be empty for a protein the background
+/// proteome has. The peptide list is a grid of peptide sequences, which may have modifications, each with the
+/// name of the protein or peptide list it goes into, which may be empty. Either list can be typed or pasted.
+/// Check for Errors says whether the list on the tab showing can be added. Insert closes the dialog with that
+/// list, as a <see cref="ProteinListInserter"/> or a <see cref="PeptideListInserter"/>, when it can be added
+/// to the document; Cancel gives null.
 /// </summary>
 internal sealed class PasteDlg : Window
 {
+    public enum TABS { ProteinList, PeptideList }
+
     private const int COLUMN_SEQUENCE = 0;
     private const int COLUMN_PROTEIN = 1;
 
     private readonly SrmDocument _document;
     private readonly IdentityPath? _selectedPath;
-    private readonly EditableGrid _grid;
+    private readonly TabControl _tabs = new();
+    private readonly EditableGrid _proteinGrid;
+    private readonly EditableGrid _peptideGrid;
 
-    public PasteDlg(SrmDocument document, IdentityPath? selectedPath)
+    public PasteDlg(SrmDocument document, IdentityPath? selectedPath, TABS tab = TABS.PeptideList)
     {
         _document = document;
         _selectedPath = selectedPath;
         Title = "Insert";
-        Width = 560;
+        Width = 640;
         Height = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        _grid = new EditableGrid(new[]
+        _proteinGrid = new EditableGrid(new[]
+        {
+            new EditableGridColumn("Name"),
+            new EditableGridColumn("Description"),
+            new EditableGridColumn("Sequence"),
+            new EditableGridColumn("Accession"),
+            new EditableGridColumn("Preferred Name"),
+            new EditableGridColumn("Gene"),
+            new EditableGridColumn("Species"),
+        });
+        _peptideGrid = new EditableGrid(new[]
         {
             new EditableGridColumn("Peptide Sequence"),
             new EditableGridColumn("Protein Name"),
@@ -70,31 +88,82 @@ internal sealed class PasteDlg : Window
         buttons.Children.Add(insert);
         buttons.Children.Add(cancel);
 
-        var title = new TextBlock { Text = "Peptide List", Margin = new Thickness(8, 8, 8, 4) };
+        _proteinGrid.Margin = _peptideGrid.Margin = new Thickness(0, 4, 0, 0);
+        _tabs.ItemsSource = new[]
+        {
+            new TabItem { Header = "Protein List", Content = _proteinGrid },
+            new TabItem { Header = "Peptide List", Content = _peptideGrid },
+        };
+        _tabs.SelectedIndex = (int)tab;
+        _tabs.Margin = new Thickness(8, 8, 8, 0);
         var panel = new DockPanel();
         DockPanel.SetDock(buttons, PanelDock.Bottom);
-        DockPanel.SetDock(title, PanelDock.Top);
         panel.Children.Add(buttons);
-        panel.Children.Add(title);
-        _grid.Margin = new Thickness(8, 0, 8, 0);
-        panel.Children.Add(_grid);
+        panel.Children.Add(_tabs);
         Content = panel;
     }
 
-    /// <summary>The rows of the grid as text, as it would be copied.</summary>
-    public string GridText => _grid.GetText();
+    /// <summary>The tab that is showing.</summary>
+    public TABS SelectedTab
+    {
+        get => (TABS)Math.Max(0, _tabs.SelectedIndex);
+        set => _tabs.SelectedIndex = (int)value;
+    }
 
-    /// <summary>The list as it is in the grid.</summary>
+    /// <summary>The rows of the grid showing as text, as it would be copied.</summary>
+    public string GridText => SelectedTab == TABS.ProteinList ? _proteinGrid.GetText() : _peptideGrid.GetText();
+
+    /// <summary>The protein list as it is in its grid.</summary>
+    private ProteinListInserter CreateProteinInserter()
+    {
+        return new ProteinListInserter(_proteinGrid.Rows);
+    }
+
+    /// <summary>
+    /// True if the protein list can be added to the document. If not, says why and makes the cell at fault
+    /// the current one.
+    /// </summary>
+    private bool Validate(ProteinListInserter inserter)
+    {
+        var selectedPath = _selectedPath;
+        if (inserter.AddProteins(_document, ref selectedPath) != null)
+            return true;
+        if (inserter.ErrorRow >= 0)
+        {
+            int column = inserter.Error == ProteinListInserter.ErrorType.invalid_sequence
+                ? (int)ProteinListInserter.Column.sequence
+                : (int)ProteinListInserter.Column.name;
+            _proteinGrid.SetCurrentCell(column, inserter.ErrorRow);
+        }
+        _proteinGrid.Focus();
+        _ = MessageDialog.ShowAsync(this, ErrorText(inserter), MainWindow.AppName);
+        return false;
+    }
+
+    private static string ErrorText(ProteinListInserter inserter)
+    {
+        switch (inserter.Error)
+        {
+            case ProteinListInserter.ErrorType.missing_sequence:
+                return "Missing protein sequence";
+            case ProteinListInserter.ErrorType.not_in_background_proteome:
+                return "This protein was not found in the background proteome database.";
+            default:
+                return string.Format(CultureInfo.CurrentCulture, "Invalid protein sequence: {0}", inserter.ErrorMessage);
+        }
+    }
+
+    /// <summary>The peptide list as it is in its grid.</summary>
     private PeptideListInserter CreateInserter()
     {
-        return new PeptideListInserter(_grid.Rows.Select(row => new KeyValuePair<string, string>(
+        return new PeptideListInserter(_peptideGrid.Rows.Select(row => new KeyValuePair<string, string>(
             row.Count > COLUMN_SEQUENCE ? row[COLUMN_SEQUENCE].Trim() : string.Empty,
             row.Count > COLUMN_PROTEIN ? row[COLUMN_PROTEIN].Trim() : string.Empty)));
     }
 
     /// <summary>
-    /// True if the list can be added to the document. If not, says why and makes the cell at fault the
-    /// current one.
+    /// True if the peptide list can be added to the document. If not, says why and makes the cell at fault
+    /// the current one.
     /// </summary>
     private bool Validate(PeptideListInserter inserter)
     {
@@ -102,8 +171,8 @@ internal sealed class PasteDlg : Window
         if (inserter.AddPeptides(_document, true, ref selectedPath) != null)
             return true;
         if (inserter.ErrorRow >= 0)
-            _grid.SetCurrentCell(COLUMN_SEQUENCE, inserter.ErrorRow);
-        _grid.Focus();
+            _peptideGrid.SetCurrentCell(COLUMN_SEQUENCE, inserter.ErrorRow);
+        _peptideGrid.Focus();
         _ = MessageDialog.ShowAsync(this, ErrorText(inserter), MainWindow.AppName);
         return false;
     }
@@ -129,16 +198,24 @@ internal sealed class PasteDlg : Window
 
     private void CheckForErrors()
     {
-        if (Validate(CreateInserter()))
+        bool valid = SelectedTab == TABS.ProteinList ? Validate(CreateProteinInserter()) : Validate(CreateInserter());
+        if (valid)
             _ = MessageDialog.ShowAsync(this, "No errors", MainWindow.AppName);
     }
 
     /// <summary>
-    /// As PasteDlg.OkDialog for a peptide list: closes with the list if it can be added, after asking
-    /// whether to use the Unimod definitions of the modifications that only Unimod has.
+    /// As PasteDlg.OkDialog: closes with the list on the tab showing if it can be added, after asking, for a
+    /// peptide list, whether to use the Unimod definitions of the modifications that only Unimod has.
     /// </summary>
     private void OkDialog()
     {
+        if (SelectedTab == TABS.ProteinList)
+        {
+            var proteinInserter = CreateProteinInserter();
+            if (Validate(proteinInserter))
+                Close(proteinInserter);
+            return;
+        }
         var inserter = CreateInserter();
         if (!Validate(inserter))
             return;

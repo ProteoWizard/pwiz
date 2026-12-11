@@ -954,6 +954,40 @@ namespace pwiz.Skyline.Model.AuditLog
         }
 
         /// <summary>
+        /// Creates an entry for targets removed from a document, with <paramref name="singular"/> when one
+        /// was removed and <paramref name="plural"/>, which names how many, when more were.
+        /// </summary>
+        public static AuditLogEntry CreateRemoveNodesEntry(SrmDocumentPair docPair, MessageType singular, MessageType plural)
+        {
+            var count = CountNodeDiff(docPair);
+            return CreateSimpleEntry(count == 1 ? singular : plural, docPair.NewDocumentType, count);
+        }
+
+        /// <summary>
+        /// The number of targets the old document of the pair has which the new one does not, less the number
+        /// the new one has which the old one does not.
+        /// </summary>
+        public static int CountNodeDiff(SrmDocumentPair docPair)
+        {
+            var property = RootProperty.Create(typeof(Targets));
+            var objInfo = new ObjectInfo<object>(docPair.OldDoc.Targets, docPair.NewDoc.Targets,
+                docPair.OldDoc, docPair.NewDoc, docPair.OldDoc, docPair.NewDoc);
+            var enumerator = Reflector<Targets>.EnumerateDiffNodes(objInfo, property, docPair.OldDocumentType, false);
+
+            var count = 0;
+            while (enumerator.MoveNext())
+            {
+                var node = enumerator.Current as ElementDiffNode;
+                if (node == null)
+                    continue;
+
+                count += node.Removed ? 1 : -1;
+            }
+
+            return count;
+        }
+
+        /// <summary>
         /// Creates a simple entry only containing one message in each category with the given type and names
         /// extra info
         /// </summary>

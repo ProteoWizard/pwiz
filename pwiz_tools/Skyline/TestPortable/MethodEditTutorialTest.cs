@@ -22,8 +22,10 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Util;
 
 namespace pwiz.SkylineTestPortable
 {
@@ -31,10 +33,11 @@ namespace pwiz.SkylineTestPortable
     /// The parts of the Targeted Method Editing tutorial that every user interface has, as TestTutorial's
     /// MethodEditTutorialTest walks them, through <see cref="ISkylineApp"/> alone: the public spectral library
     /// added to the libraries with the Library tab's Edit list, the Digestion tab, the proteins of a FASTA file
-    /// added with File > Import > FASTA, keeping the proteins with no peptides, and the peptides per protein
-    /// limited by their rank in the library. The library the tutorial builds from search results, and the
+    /// added with File > Import > FASTA, keeping the proteins with no peptides, the transition settings, the
+    /// peptides per protein limited by their rank in the library, Refine > Remove Empty Proteins, a peptide list
+    /// added with Edit > Insert, and Refine > Advanced. The library the tutorial builds from search results, and the
     /// background proteome it builds, are left out, so the FASTA proteins are picked by the public library
-    /// alone. The method is not named TestMethodEditTutorial because TestRunner requires test names to be
+    /// alone, and the protein list, which names proteins of the background proteome, is left out too. The method is not named TestMethodEditTutorial because TestRunner requires test names to be
     /// unique.
     /// </summary>
     [TestClass]
@@ -61,7 +64,23 @@ namespace pwiz.SkylineTestPortable
             App.NewDocument();
             AddPublicLibrary();
             ImportFasta();
+            ChangeTransitionSettings();
             LimitPeptidesPerProtein();
+            RemoveEmptyProteins();
+            InsertPeptideList();
+            RefineMinTransitions();
+        }
+
+        // Proteins, peptides, precursors and transitions in the document, as one text, so that an assertion
+        // shows them all
+        private string DocumentCounts
+        {
+            get
+            {
+                var document = App.Document;
+                return string.Join(@"/", document.MoleculeGroupCount, document.MoleculeCount,
+                    document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount);
+            }
         }
 
         // Using a Public Spectral Library, p. 9: the GPM library added to the libraries and checked, with the
@@ -108,6 +127,28 @@ namespace pwiz.SkylineTestPortable
             Assert.AreEqual(481, document.MoleculeTransitionCount);
         }
 
+        // Transition Settings, p. 7: precursors of charge 2 and 3, singly charged b and y ions, and the 5 most
+        // intense of them in the library spectrum
+        private void ChangeTransitionSettings()
+        {
+            var transitionSettings = Opened(App.ClickMainMenuItem("Settings > Transition Settings..."), "TransitionSettingsUI");
+            Completed(transitionSettings.ClickButton("Filter"));
+            Completed(transitionSettings.SetValue("Precursor charges", @"2, 3"));
+            Completed(transitionSettings.SetValue("Ion charges", 1.ToString(CultureInfo.CurrentCulture)));
+            Completed(transitionSettings.SetValue("Ion types", @"y, b"));
+            Completed(transitionSettings.ClickButton("Library"));
+            Completed(transitionSettings.SetValue("product ions", 5.ToString(CultureInfo.CurrentCulture)));
+            Completed(transitionSettings.DismissWithAcceptButton());
+            WaitForDocumentLoaded();
+
+            var settings = App.Document.Settings.TransitionSettings;
+            CollectionAssert.AreEqual(new[] { Adduct.DOUBLY_PROTONATED, Adduct.TRIPLY_PROTONATED }, settings.Filter.PeptidePrecursorCharges.ToArray());
+            CollectionAssert.AreEqual(new[] { Adduct.SINGLY_PROTONATED }, settings.Filter.PeptideProductCharges.ToArray());
+            CollectionAssert.AreEqual(new[] { IonType.y, IonType.b }, settings.Filter.PeptideIonTypes.ToArray());
+            Assert.AreEqual(5, settings.Libraries.IonCount);
+            Assert.AreEqual(@"35/180/216/1036", DocumentCounts);
+        }
+
         // Limiting Peptides per Protein, p. 11: the peptides ranked by their expect scores in the library, at
         // most 3 for each protein
         private void LimitPeptidesPerProtein()
@@ -124,11 +165,40 @@ namespace pwiz.SkylineTestPortable
             var libraries = document.Settings.PeptideSettings.Libraries;
             Assert.AreEqual(XHunterLibSpec.PEP_RANK_EXPECT, libraries.RankId);
             Assert.AreEqual(3, libraries.PeptideCount);
-            Assert.AreEqual(35, document.MoleculeGroupCount);
-            Assert.AreEqual(45, document.MoleculeCount);
-            Assert.AreEqual(45, document.MoleculeTransitionGroupCount);
-            Assert.AreEqual(135, document.MoleculeTransitionCount);
+            Assert.AreEqual(@"35/47/47/223", DocumentCounts);
             Assert.IsTrue(document.MoleculeGroups.All(protein => protein.MoleculeCount <= 3));
+        }
+
+        // Limiting Peptides per Protein, p. 11: the proteins left with no peptides removed
+        private void RemoveEmptyProteins()
+        {
+            Completed(App.ClickMainMenuItem("Refine > Remove Empty Proteins"));
+            Assert.AreEqual(@"19/47/47/223", DocumentCounts);
+            Assert.IsTrue(App.Document.MoleculeGroups.All(protein => protein.MoleculeCount > 0));
+        }
+
+        // Inserting a Peptide List, p. 13: the peptides listed added in front of the first protein
+        private void InsertPeptideList()
+        {
+            int peptideCount = App.Document.MoleculeCount;
+            App.SelectedPath = new IdentityPath(App.Document.MoleculeGroups.First().PeptideGroup);
+            var pasteDlg = Opened(App.ClickMainMenuItem("Edit > Insert > Peptides..."), "PasteDlg");
+            Completed(pasteDlg.SetCurrentCellAddress(null, 0, 0));
+            Completed(pasteDlg.SetGridText(null, File.ReadAllText(GetTestPath(@"FASTA\Peptide List.txt"))));
+            Completed(pasteDlg.DismissWithAcceptButton());
+            WaitForCondition(() => App.Document.MoleculeCount > peptideCount, message: @"Expecting the peptides");
+            WaitForDocumentLoaded();
+            Assert.AreEqual(@"20/59/59/283", DocumentCounts);
+        }
+
+        // Simple Refinement, p. 16: the precursors with fewer than 5 transitions removed
+        private void RefineMinTransitions()
+        {
+            var refineDlg = Opened(App.ClickMainMenuItem("Refine > Advanced..."), "RefineDlg");
+            Completed(refineDlg.SetValue("Min transitions per precursor", 5.ToString(CultureInfo.CurrentCulture)));
+            Completed(refineDlg.DismissWithAcceptButton());
+            Assert.AreEqual(@"20/53/53/265", DocumentCounts);
+            Assert.IsTrue(App.Document.MoleculeTransitionGroups.All(precursor => precursor.TransitionCount >= 5));
         }
     }
 }

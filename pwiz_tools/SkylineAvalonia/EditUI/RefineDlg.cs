@@ -1,0 +1,325 @@
+/*
+ * Original author: Nicholas Shulman <nicksh .at. u.washington.edu>,
+ *                  MacCoss Lab, Department of Genome Sciences, UW
+ * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ *
+ * Copyright 2026 University of Washington - Seattle, WA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.DocSettings;
+
+namespace pwiz.SkylineAvalonia.EditUI;
+
+/// <summary>
+/// Refine > Advanced, as Skyline's RefineDlg with its Document and Results tabs: the rules by which targets
+/// are removed from the document, or picked again. The Results tab shows only when the document has results.
+/// OK closes the dialog with the rules, as a <see cref="RefinementSettings"/>, when every field is valid;
+/// Cancel gives null.
+/// </summary>
+internal sealed class RefineDlg : Window
+{
+    private const string REMOVE_LABEL_TYPE = "Remove label type:";
+    private const string ADD_LABEL_TYPE = "Add label type:";
+
+    private readonly SrmDocument _document;
+    private readonly SrmSettings _settings;
+
+    private readonly TabControl _tabs = new();
+
+    // Document tab
+    private readonly TextBox _minPeptides = new() { Width = 70 };
+    private readonly CheckBox _removeRepeatedPeptides = new() { Content = "Remove repeated peptides" };
+    private readonly CheckBox _removeDuplicatePeptides = new() { Content = "Remove duplicate peptides" };
+    private readonly CheckBox _removeMissingLibrary = new() { Content = "Remove peptides missing library match" };
+    private readonly TextBox _minTransitions = new() { Width = 70 };
+    private readonly TextBlock _labelTypeLabel = new() { Text = REMOVE_LABEL_TYPE };
+    private readonly ComboBox _labelType = new() { Width = 150 };
+    private readonly CheckBox _addLabelType = new() { Content = "Add" };
+    private readonly CheckBox _autoPeptides = new() { Content = "Peptides" };
+    private readonly CheckBox _autoPrecursors = new() { Content = "Precursors" };
+    private readonly CheckBox _autoTransitions = new() { Content = "Transitions" };
+
+    // Results tab
+    private readonly TextBox _minPeakFoundRatio = new() { Width = 70 };
+    private readonly TextBox _maxPeakFoundRatio = new() { Width = 70 };
+    private readonly TextBox _maxPepPeakRank = new() { Width = 70 };
+    private readonly TextBox _maxPeakRank = new() { Width = 70 };
+    private readonly CheckBox _preferLarger = new() { Content = "Prefer larger product ions", IsEnabled = false };
+    private readonly CheckBox _maxPrecursorOnly = new() { Content = "Max precursor peak only" };
+    private readonly RadioButton _removeMissing = new() { Content = "Remove nodes missing results", GroupName = "RefineMissing" };
+    private readonly RadioButton _ignoreMissing = new() { Content = "Ignore nodes missing results", GroupName = "RefineMissing", IsChecked = true };
+    private readonly TextBox _rtRegressionThreshold = new() { Width = 70 };
+    private readonly TextBox _minDotProduct = new() { Width = 70, IsEnabled = false };
+    private readonly TextBox _minIdotProduct = new() { Width = 70, IsEnabled = false };
+    private readonly ComboBox _replicateUse = new() { Width = 100 };
+
+    public RefineDlg(SrmDocument document)
+    {
+        _document = document;
+        _settings = document.Settings;
+        Title = "Refine";
+        Width = 420;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+
+        _labelType.ItemsSource = new[] { string.Empty, IsotopeLabelType.LIGHT_NAME }
+            .Concat(_settings.PeptideSettings.Modifications.GetHeavyModifications().Select(mods => mods.LabelType.Name))
+            .ToList();
+        _labelType.SelectedIndex = 0;
+        _addLabelType.IsCheckedChanged += (_, _) =>
+            _labelTypeLabel.Text = _addLabelType.IsChecked == true ? ADD_LABEL_TYPE : REMOVE_LABEL_TYPE;
+        _removeMissingLibrary.IsEnabled = _settings.PeptideSettings.Libraries.HasLibraries;
+
+        _tabs.Items.Add(new TabItem { Header = "Document", Content = CreateDocumentTab() });
+        if (_settings.HasResults)
+        {
+            _replicateUse.ItemsSource = new[] { "All", "Best" };
+            _replicateUse.SelectedIndex = 0;
+            _maxPeakRank.TextChanged += (_, _) =>
+            {
+                _preferLarger.IsEnabled = !string.IsNullOrEmpty(_maxPeakRank.Text);
+                if (!_preferLarger.IsEnabled)
+                    _preferLarger.IsChecked = false;
+            };
+            _minDotProduct.IsEnabled = _settings.PeptideSettings.Libraries.HasLibraries;
+            _minIdotProduct.IsEnabled = _settings.TransitionSettings.FullScan.IsHighResPrecursor;
+            _tabs.Items.Add(new TabItem { Header = "Results", Content = CreateResultsTab() });
+        }
+
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
+        ok.Click += (_, _) => OkDialog();
+        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        cancel.Click += (_, _) => Close(null);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+
+        var panel = new DockPanel();
+        DockPanel.SetDock(buttons, PanelDock.Bottom);
+        panel.Children.Add(buttons);
+        _tabs.Margin = new Thickness(8, 8, 8, 0);
+        panel.Children.Add(_tabs);
+        Content = panel;
+        Opened += (_, _) => _minPeptides.Focus();
+    }
+
+    public string MinPeptides
+    {
+        get => _minPeptides.Text ?? string.Empty;
+        set => _minPeptides.Text = value;
+    }
+
+    public string MinTransitions
+    {
+        get => _minTransitions.Text ?? string.Empty;
+        set => _minTransitions.Text = value;
+    }
+
+    private Control CreateDocumentTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        panel.Children.Add(Field("Min peptides per protein:", _minPeptides));
+        panel.Children.Add(_removeRepeatedPeptides);
+        panel.Children.Add(_removeDuplicatePeptides);
+        panel.Children.Add(_removeMissingLibrary);
+        panel.Children.Add(Field("Min transitions per precursor:", _minTransitions));
+        var labelTypeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        labelTypeRow.Children.Add(_labelType);
+        labelTypeRow.Children.Add(_addLabelType);
+        panel.Children.Add(Field(_labelTypeLabel, labelTypeRow));
+        var autoRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        autoRow.Children.Add(_autoPeptides);
+        autoRow.Children.Add(_autoPrecursors);
+        autoRow.Children.Add(_autoTransitions);
+        panel.Children.Add(Field("Auto-select all:", autoRow));
+        return panel;
+    }
+
+    private Control CreateResultsTab()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        var ratios = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        ratios.Children.Add(Field("Min peak found ratio:", _minPeakFoundRatio));
+        ratios.Children.Add(Field("Max peak found ratio:", _maxPeakFoundRatio));
+        panel.Children.Add(ratios);
+        panel.Children.Add(Field("Max peptide peak rank:", _maxPepPeakRank));
+        panel.Children.Add(Field("Max transition peak rank:", _maxPeakRank));
+        panel.Children.Add(_preferLarger);
+        panel.Children.Add(_maxPrecursorOnly);
+        panel.Children.Add(_removeMissing);
+        panel.Children.Add(_ignoreMissing);
+        panel.Children.Add(Field("Retention time outliers, target r value for linear regression:", _rtRegressionThreshold));
+        var correlation = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        correlation.Children.Add(Field("Min dotp:", _minDotProduct));
+        correlation.Children.Add(Field("Min idotp:", _minIdotProduct));
+        panel.Children.Add(Field("Expected relative intensity correlation:", correlation));
+        panel.Children.Add(Field("Replicate inclusion:", _replicateUse));
+        return panel;
+    }
+
+    private static Control Field(string label, Control control)
+    {
+        return Field(new TextBlock { Text = label }, control);
+    }
+
+    private static Control Field(TextBlock label, Control control)
+    {
+        var field = new StackPanel { Spacing = 2 };
+        field.Children.Add(label);
+        control.HorizontalAlignment = HorizontalAlignment.Left;
+        field.Children.Add(control);
+        return field;
+    }
+
+    /// <summary>As RefineDlg.OkDialog for the Document and Results tabs.</summary>
+    public void OkDialog()
+    {
+        if (!TryGetOptionalInteger(_minPeptides, "Min peptides per protein", 0, 10, out int? minPeptidesPerProtein))
+            return;
+        if (!TryGetOptionalInteger(_minTransitions, "Min transitions per precursor", 0, 100, out int? minTransitionsPerPrecursor))
+            return;
+
+        IsotopeLabelType? refineLabelType = null;
+        if (_labelType.SelectedItem is string typeName && !string.IsNullOrEmpty(typeName))
+            refineLabelType = _settings.PeptideSettings.Modifications.GetModificationsByName(typeName).LabelType;
+        bool addLabelType = _addLabelType.IsChecked == true;
+        // If adding, make sure there is something to add
+        if (addLabelType && refineLabelType != null && !CanAddLabelType(refineLabelType))
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture,
+                "The label type '{0}' cannot be added. There are no modifications for this type.", refineLabelType.Name), _labelType);
+            return;
+        }
+
+        if (!TryGetOptionalDecimal(_minPeakFoundRatio, "Min peak found ratio", 0, 1, out double? minPeakFoundRatio))
+            return;
+        if (!TryGetOptionalDecimal(_maxPeakFoundRatio, "Max peak found ratio", 0, 1, out double? maxPeakFoundRatio))
+            return;
+        if (minPeakFoundRatio.HasValue && maxPeakFoundRatio.HasValue && minPeakFoundRatio.Value > maxPeakFoundRatio.Value)
+        {
+            ShowError("Max peak found ratio must be less than min peak found ratio.", _maxPeakFoundRatio);
+            return;
+        }
+        if (!TryGetOptionalInteger(_maxPepPeakRank, "Max peptide peak rank", 1, 20, out int? maxPepPeakRank))
+            return;
+        if (!TryGetOptionalInteger(_maxPeakRank, "Max transition peak rank", 1, 20, out int? maxPeakRank))
+            return;
+        if (!TryGetOptionalDecimal(_rtRegressionThreshold, "Target r value for linear regression", 0, 1, out double? rtRegressionThreshold))
+            return;
+        if (!TryGetOptionalDecimal(_minDotProduct, "Min dotp", 0, 1, out double? dotProductThreshold))
+            return;
+        if (!TryGetOptionalDecimal(_minIdotProduct, "Min idotp", 0, 1, out double? idotProductThreshold))
+            return;
+
+        Close(new RefinementSettings
+        {
+            MinPeptidesPerProtein = minPeptidesPerProtein,
+            RemoveRepeatedPeptides = _removeRepeatedPeptides.IsChecked == true,
+            RemoveDuplicatePeptides = _removeDuplicatePeptides.IsChecked == true,
+            RemoveMissingLibrary = _removeMissingLibrary.IsChecked == true,
+            MinTransitionsPepPrecursor = minTransitionsPerPrecursor,
+            RefineLabelType = refineLabelType,
+            AddLabelType = addLabelType,
+            MinPeakFoundRatio = minPeakFoundRatio,
+            MaxPeakFoundRatio = maxPeakFoundRatio,
+            MaxPepPeakRank = maxPepPeakRank,
+            MaxPrecursorPeakOnly = _maxPrecursorOnly.IsChecked == true,
+            MaxPeakRank = maxPeakRank,
+            PreferLargeIons = _preferLarger.IsChecked == true,
+            RemoveMissingResults = _removeMissing.IsChecked == true,
+            RTRegressionThreshold = rtRegressionThreshold,
+            DotProductThreshold = dotProductThreshold,
+            IdotProductThreshold = idotProductThreshold,
+            UseBestResult = _replicateUse.SelectedIndex > 0,
+            AutoPickChildrenAll = (_autoPeptides.IsChecked == true ? PickLevel.peptides : 0) |
+                                  (_autoPrecursors.IsChecked == true ? PickLevel.precursors : 0) |
+                                  (_autoTransitions.IsChecked == true ? PickLevel.transitions : 0),
+        });
+    }
+
+    private bool CanAddLabelType(IsotopeLabelType labelType)
+    {
+        if (_settings.TryGetPrecursorCalc(labelType, null) != null)
+            return true;
+
+        return _document.Molecules.Any(nodePep => _settings.TryGetPrecursorCalc(labelType, nodePep.ExplicitMods) != null);
+    }
+
+    /// <summary>As MessageBoxHelper.ValidateNumberTextBox for a field that may be left empty, which gives null.</summary>
+    private bool TryGetOptionalInteger(TextBox textBox, string name, int min, int max, out int? value)
+    {
+        value = null;
+        if (string.IsNullOrEmpty(textBox.Text))
+            return true;
+        if (!int.TryParse(textBox.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out int number))
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain an integer.", name), textBox);
+            return false;
+        }
+        if (!IsInRange(textBox, name, number, min, max))
+            return false;
+        value = number;
+        return true;
+    }
+
+    /// <summary>As MessageBoxHelper.ValidateDecimalTextBox for a field that may be left empty, which gives null.</summary>
+    private bool TryGetOptionalDecimal(TextBox textBox, string name, double min, double max, out double? value)
+    {
+        value = null;
+        if (string.IsNullOrEmpty(textBox.Text))
+            return true;
+        if (!double.TryParse(textBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out double number))
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
+            return false;
+        }
+        if (!IsInRange(textBox, name, number, min, max))
+            return false;
+        value = number;
+        return true;
+    }
+
+    private bool IsInRange(TextBox textBox, string name, double value, double min, double max)
+    {
+        if (value < min)
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, min), textBox);
+            return false;
+        }
+        if (value > max)
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "{0} must be less than or equal to {1}.", name, max), textBox);
+            return false;
+        }
+        return true;
+    }
+
+    private void ShowError(string message, Control control)
+    {
+        foreach (var page in control.GetLogicalAncestors().OfType<TabItem>())
+            page.IsSelected = true;
+        control.Focus();
+        _ = MessageDialog.ShowAsync(this, message, MainWindow.AppName);
+    }
+}

@@ -486,8 +486,11 @@ internal sealed class MainWindow : Window
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
         var insert = new MenuItem { Header = "_Insert" };
+        var insertProteins = new MenuItem { Header = "Pr_oteins..." };
+        insertProteins.Click += (_, _) => ShowPasteDlg(EditUI.PasteDlg.TABS.ProteinList);
+        insert.Items.Add(insertProteins);
         var insertPeptides = new MenuItem { Header = "_Peptides..." };
-        insertPeptides.Click += (_, _) => ShowPastePeptidesDlg();
+        insertPeptides.Click += (_, _) => ShowPasteDlg(EditUI.PasteDlg.TABS.PeptideList);
         insert.Items.Add(insertPeptides);
         var insertTransitionList = new MenuItem { Header = "_Transition List..." };
         insertTransitionList.Click += (_, _) => ShowInsertTransitionListDlg();
@@ -550,8 +553,7 @@ internal sealed class MainWindow : Window
         var menu = new Menu();
         menu.Items.Add(file);
         menu.Items.Add(edit);
-        // The rest of Skyline's menu bar, for the look of it.
-        menu.Items.Add(new MenuItem { Header = "_Refine", IsEnabled = false });
+        menu.Items.Add(new Menus.RefineMenu(this).CreateMenu());
         menu.Items.Add(view);
         _peptideSettingsItem.Click += (_, _) => ShowPeptideSettingsUI();
         var documentSettings = new MenuItem { Header = "_Document Settings..." };
@@ -569,6 +571,7 @@ internal sealed class MainWindow : Window
         settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
+        // Skyline's Help menu, for the look of it
         menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
         return menu;
     }
@@ -648,39 +651,52 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// Edit > Insert > Peptides, as SkylineWindow.ShowPastePeptidesDlg: on Insert the peptides listed go into
-    /// the document, as one change, and the protein or peptide list they went into is selected.
+    /// Edit > Insert > Proteins or Peptides, as SkylineWindow.ShowPasteProteinsDlg and ShowPastePeptidesDlg:
+    /// on Insert the proteins or peptides listed go into the document, as one change, and the first protein,
+    /// or the protein or peptide list the peptides went into, is selected.
     /// </summary>
-    private void ShowPastePeptidesDlg()
+    private void ShowPasteDlg(EditUI.PasteDlg.TABS tab)
     {
         if (Document == null)
             CreateNewDocument();
         if (Document is not { } document)
             return;
         var selectedPath = _documentWindow.SelectedPath;
-        var dlg = new EditUI.PasteDlg(document, selectedPath);
-        dlg.ShowDialog<PeptideListInserter?>(this).ContinueWith(task =>
+        var dlg = new EditUI.PasteDlg(document, selectedPath, tab);
+        dlg.ShowDialog<object?>(this).ContinueWith(task =>
         {
-            var inserter = task.Result;
-            if (inserter == null || Document == null)
+            if (task.Result == null || Document == null)
                 return;
             var gridText = dlg.GridText;
-            var sequences = inserter.Sequences.ToList();
             try
             {
-                _documentWindow.ModifyDocument("Insert peptide list",
-                    doc => inserter.AddPeptides(doc, false, ref selectedPath) ??
-                           throw new InvalidOperationException("The peptides could not be added to the document."),
-                    docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
-                        pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptide,
-                        pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptides,
-                        docPair.NewDocumentType, sequences, sequences.Count).ChangeExtraInfo(gridText));
+                switch (task.Result)
+                {
+                    case ProteinListInserter proteinInserter:
+                        var names = proteinInserter.Names.ToList();
+                        _documentWindow.ModifyDocument("Insert protein list",
+                            doc => proteinInserter.AddProteins(doc, ref selectedPath) ??
+                                   throw new InvalidOperationException("The proteins could not be added to the document."),
+                            docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                                pwiz.Skyline.Model.AuditLog.MessageType.inserted_protein,
+                                pwiz.Skyline.Model.AuditLog.MessageType.inserted_proteins, docPair.NewDocumentType, names, names.Count).ChangeExtraInfo(gridText));
+                        break;
+                    case PeptideListInserter peptideInserter:
+                        var sequences = peptideInserter.Sequences.ToList();
+                        _documentWindow.ModifyDocument("Insert peptide list",
+                            doc => peptideInserter.AddPeptides(doc, false, ref selectedPath) ??
+                                   throw new InvalidOperationException("The peptides could not be added to the document."),
+                            docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+                                pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptide,
+                                pwiz.Skyline.Model.AuditLog.MessageType.inserted_peptides, docPair.NewDocumentType, sequences, sequences.Count).ChangeExtraInfo(gridText));
+                        break;
+                }
                 if (selectedPath != null)
                     _documentWindow.SelectedPath = selectedPath;
             }
             catch (Exception e)
             {
-                _status.Text = "Failed to insert the peptides: " + e.Message;
+                _status.Text = "Failed to insert the list: " + e.Message;
             }
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }
