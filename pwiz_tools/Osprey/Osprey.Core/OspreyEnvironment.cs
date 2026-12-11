@@ -459,15 +459,45 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
 
+        private static readonly EnvVar ENV_RESCORE_READ_AHEAD = new EnvVar(@"OSPREY_RESCORE_READ_AHEAD", EnvVarGroup.performance,
+            @"OSPREY_READ_AHEAD for the second-pass re-score, when larger: how many files' spectra its reader of " +
+            @"input files without a .spectra.bin may hold beyond one per file lane.")
+            { DefaultValue = @"1" };
+
+        /// <summary>
+        /// <see cref="ReadAhead"/> for the second-pass re-score, when larger. The re-score takes a file's
+        /// windows more than once, so it gives a file's spectra back only when its lane is done with the
+        /// file; with one file per lane the next file's decode would not start until then, and the lane
+        /// would wait for all of it. The re-score holds far less than scoring does (about 25 GB against
+        /// 52 GB at 12 CHS files), so one more file's spectra there does not move a run's peak.
+        /// </summary>
+        public static double RescoreReadAhead { get; set; } = ParseDoubleOrNull(ENV_RESCORE_READ_AHEAD) ?? 1;
+
         private static readonly EnvVar ENV_READ_THREADS = new EnvVar(@"OSPREY_READ_THREADS", EnvVarGroup.performance,
-            @"How many input files without a .spectra.bin are read at once.")
-            { DefaultValue = @"2" };
+            @"How many input files without a .spectra.bin are read at once. Unset, 1: two vendor files read " +
+            @"at once from one spinning disk each took about three times as long as one.")
+            { DefaultValue = @"1" };
 
         /// <summary>
         /// How many input files the reader of files with no <c>.spectra.bin</c> reads at once, each on
-        /// its own thread.
+        /// its own thread; null for the default (<see cref="READ_THREADS_DEFAULT"/>).
         /// </summary>
-        public static int ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS) ?? 2;
+        public static int? ReadThreads { get; set; } = ParseIntOrNull(ENV_READ_THREADS);
+
+        /// <summary>
+        /// Default for <see cref="ReadThreads"/>, for every format. Two Thermo files read at once from
+        /// one spinning disk each took about 90 s against about 27 s for one read alone, so the second
+        /// thread lost more than it gained (8 SEA-AD files, one lane: 42.5 min with one reader, 45.7
+        /// with two). An mzML read has threads of its own (<see cref="MzmlDecodeThreads"/>) and is
+        /// likewise bound by the disk: about 18 s for a 3.85 GiB file from a spinning disk.
+        /// </summary>
+        public const int READ_THREADS_DEFAULT = 1;
+
+        /// <summary><see cref="ReadThreads"/>, or its default when unset.</summary>
+        public static int ReadThreadsInEffect
+        {
+            get { return Math.Max(1, ReadThreads ?? READ_THREADS_DEFAULT); }
+        }
 
         /// <summary>
         /// The log line naming the window-read switches when either is set, so a timing run records
@@ -475,10 +505,12 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static string DescribeWindowReads()
         {
-            string readAhead = ReadAhead != 1 || ReadThreads != 2
+            string readAhead = ReadAhead != 0 || RescoreReadAhead != 1 || ReadThreads.HasValue
                 ? string.Format(CultureInfo.InvariantCulture,
-                    @"; uncached inputs read {0} file(s) ahead of the lanes on {1} thread(s) (OSPREY_READ_AHEAD, OSPREY_READ_THREADS)",
-                    ReadAhead, ReadThreads)
+                    @"; uncached inputs read {0} file(s) ahead of the lanes ({2} in the re-score) on {1} thread(s) " +
+                    @"(OSPREY_READ_AHEAD, OSPREY_RESCORE_READ_AHEAD, OSPREY_READ_THREADS)",
+                    ReadAhead, ReadThreads.HasValue ? ReadThreads.Value.ToString(CultureInfo.InvariantCulture) : @"default",
+                    Math.Max(ReadAhead, RescoreReadAhead))
                 : string.Empty;
             if (SerialWindowReads && !SerialReadsProcessWide && readAhead.Length == 0)
                 return null;
@@ -1676,19 +1708,18 @@ namespace pwiz.Osprey.Core
             ParseIntOrNull(ENV_GBT_PATIENCE) is { } patience && patience > 0 ? patience : GBT_PATIENCE_DEFAULT;
 
         private static readonly EnvVar ENV_MZML_DECODE_THREADS = new EnvVar(@"OSPREY_MZML_DECODE_THREADS", EnvVarGroup.performance,
-            @"Threads that decode mzML binary arrays. 1 is the serial decode, the A/B arm.")
+            @"Threads that read and parse an mzML ahead of the read loop. 1 parses on the read thread, the A/B arm.")
             { ValueExample = @"<N>", DefaultValue = @"8" };
 
-        /// <summary>Threads pwiz-sharp uses to decode mzML binary arrays
-        /// (OSPREY_MZML_DECODE_THREADS, default 8). The library ships this OFF (1, decode
-        /// inline on the read thread) because a host processing several FILES at once should
-        /// not also go wide underneath its own parallelism. Osprey is the other shape: it
-        /// funnels reads through a one-permit gate, so the read phase has the machine to
-        /// itself. Measured on a 5.99 GB Astral mzML, 1 thread takes 83.4s and 8 takes 54.6s,
-        /// after which the curve is flat -- 16, 24 and 32 all land within a second of 8,
-        /// because the floor is the XML parse, which stays serial. Past the knee extra threads
-        /// only add memory pressure, so this does NOT scale off core count or --threads.
-        /// Set to 1 to A/B against the serial decode without a rebuild.</summary>
+        /// <summary>Threads pwiz-sharp uses to read and parse an mzML ahead of the read loop
+        /// (OSPREY_MZML_DECODE_THREADS, default 8): each reads a run of spectra and parses
+        /// it - XML and binary arrays both - while the next reads the run after. Left alone,
+        /// the library chooses a count from the processor count, up to 8; Osprey passes its
+        /// own so that it is the same on every machine. Measured on a 3.85 GiB Astral mzML
+        /// held in memory, the read alone takes 15 s at 1 thread, 8.4 s at 2, 5.5 s at 4 and
+        /// 4.2 s at 8, and no less at 16; from a spinning disk it takes about 18 s at any
+        /// count, the disk being the limit. So this does NOT scale off core count or
+        /// --threads. Set to 1 to A/B against the one-thread read without a rebuild.</summary>
         public static readonly int MzmlDecodeThreads = ParseIntOrNull(ENV_MZML_DECODE_THREADS) ?? 8;
 
         /// <summary>The <see cref="OspreyConfig.Pass2QValue"/> confidence-transfer mode: do NOT retrain

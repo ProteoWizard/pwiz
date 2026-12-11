@@ -118,7 +118,9 @@ each run's parquet and sidecars from the input stem plus `--output-dir`. Which p
 reads is a property of the task — `FirstPassFDR` and `PerFileRescoring` read `<stem>.scores.parquet`,
 `SecondPassFDR` reads `<stem>.scores-reconciled.parquet` — not of what happens to be in the
 directory. The data file itself need not still exist: a node whose `.spectra.bin` or scores
-parquet is staged is accepted without it.
+parquet is staged is accepted without it. The two per-file tasks read spectra, though: a
+`PerFileRescoring` node needs the data file or a `.spectra.bin`, and a search writes that
+cache only with `--spectra-cache on` (`--task SpectraCache` always writes it).
 
 Every output carries a validity stamp inside itself (the task that wrote it, the Osprey
 version and the task's validity key); re-running a task whose outputs already exist with a

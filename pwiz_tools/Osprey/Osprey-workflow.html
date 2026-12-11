@@ -702,7 +702,7 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
   <text x="1060" y="22" text-anchor="end" class="phase-owner">Osprey: the tuning runs, the training library</text>
   <text x="140" y="40" class="task-hdr-io"><tspan class="task-hdr-key">in&#160;&#160;</tspan><tspan class="sc-exp">out.predicted/initial.blib</tspan>, the --training-input runs (in -i or not)</text>
   <text x="140" y="56" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-run">out.predicted/training/&lt;stem&gt;.training.parquet</tspan> (the per-ion evidence), <tspan class="sc-exp">training.blib</tspan>, that analysis's sidecars</text>
-  <text x="140" y="72" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-cache">&lt;stem&gt;.spectra.bin</tspan> (--cache-dir; the final search reuses it, so a tuning run also in -i is parsed once)</text>
+  <text x="140" y="72" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-cache">&lt;stem&gt;.spectra.bin</tspan> (--spectra-cache on; --cache-dir; the final search reuses it, so a tuning run also in -i is parsed once)</text>
   <text x="1060" y="88" text-anchor="end" class="task-hdr-role">--training-export implied; per-run stages fan out as in part 2</text>
 </g>
 
@@ -1147,12 +1147,12 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
 <!-- ================================================================= -->
 <g transform="translate(0, 286)">
   <rect class="task-hdr-bg" x="120" y="0" width="960" height="96" rx="8"/>
-  <text x="140" y="22" class="task-hdr-name">&#9656; --task PerFileScoring<tspan class="task-hdr-count">   &#183; out: 3 files/run, 4 with features saved<title>Per run: the stub .scores.parquet, .calibration.json and the run's own .1st-pass.model.json; .features.parquet with the features-saving flag. Plus caches outside the output directory: 1 .spectra.bin per run and, for a .tsv library, 1 derived .blib.</title></tspan></text>
+  <text x="140" y="22" class="task-hdr-name">&#9656; --task PerFileScoring<tspan class="task-hdr-count">   &#183; out: 3 files/run, 4 with features saved<title>Per run: the stub .scores.parquet, .calibration.json and the run's own .1st-pass.model.json; .features.parquet with the features-saving flag. Plus caches outside the output directory: 1 .spectra.bin per run with --spectra-cache on (none by default) and, for a .tsv library, 1 derived .blib.</title></tspan></text>
   <text x="1060" y="22" text-anchor="end" class="task-hdr-role">per-run fan-out &#183; trains the run's own model &#183; 1..N nodes</text>
   <text x="140" y="40" class="task-hdr-io"><tspan class="task-hdr-key">in&#160;&#160;</tspan>spectral library (.blib / DIA-NN TSV), DIA mzML / .raw file(s) via -i, or the run's <tspan class="sc-cache">.spectra.bin</tspan></text>
   <text x="140" y="56" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-run">&lt;stem&gt;.scores.parquet</tspan> (STUB), <tspan class="sc-run">&lt;stem&gt;.calibration.json</tspan>, <tspan class="sc-run">&lt;stem&gt;.1st-pass.model.json</tspan></text>
   <text x="140" y="72" class="task-hdr-io"><tspan class="task-hdr-key">opt&#160;</tspan><tspan class="sc-run">&lt;stem&gt;.features.parquet</tspan>  (--keep-scores-parquet)</text>
-  <text x="140" y="88" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-cache">&lt;stem&gt;.spectra.bin</tspan>, <tspan class="sc-cache">&lt;library-leaf&gt;.blib</tspan>  &#183;  caches, --work-dir</text>
+  <text x="140" y="88" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-cache">&lt;stem&gt;.spectra.bin</tspan> (--spectra-cache on), <tspan class="sc-cache">&lt;library-leaf&gt;.blib</tspan>  &#183;  caches, --work-dir</text>
   <text x="1060" y="88" text-anchor="end" class="task-hdr-relay">relay: each node needs only its own runs</text>
 </g>
 
@@ -1413,7 +1413,7 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
   <rect class="task-hdr-bg" x="120" y="0" width="960" height="110" rx="8"/>
   <text x="140" y="22" class="task-hdr-name">&#9656; --task PerFileRescoring<tspan class="task-hdr-count">   &#183; out: 2 files/run<title>Per run: .reconciliation.json (the run's plan) and .scores-reconciled.parquet (the stub layout, carrying the run's second-pass scores and run q-values; no .2nd-pass.fdr_scores.bin). With the features-saving flag, .features-reconciled.parquet. --model-diagnostics adds .fragment-mass-errors.json, --training-export adds .training.parquet. Protein-compact is refused.</title></tspan></text>
   <text x="1060" y="22" text-anchor="end" class="task-hdr-role">per-run fan-out &#183; rescores with the run's own model</text>
-  <text x="140" y="40" class="task-hdr-io"><tspan class="task-hdr-key">in&#160;&#160;</tspan><tspan class="sc-run">&lt;stem&gt;.scores.parquet</tspan> (stub), <tspan class="sc-run">.1st-pass.model.json</tspan>, <tspan class="sc-run">.calibration.json</tspan>, <tspan class="sc-cache">.spectra.bin</tspan>, + <tspan class="sc-run">.features.parquet</tspan> (features saved: required)</text>
+  <text x="140" y="40" class="task-hdr-io"><tspan class="task-hdr-key">in&#160;&#160;</tspan><tspan class="sc-run">&lt;stem&gt;.scores.parquet</tspan> (stub), <tspan class="sc-run">.1st-pass.model.json</tspan>, <tspan class="sc-run">.calibration.json</tspan>, <tspan class="sc-cache">.spectra.bin</tspan> / data file, + <tspan class="sc-run">.features.parquet</tspan> (features saved: required)</text>
   <text x="140" y="56" class="task-hdr-io"><tspan class="task-hdr-key">in&#160;&#160;</tspan><tspan class="sc-exp">&lt;blib-stem&gt;.1st-pass.{fdr_experiment.bin, retained_base_ids.bin, consensus.json}</tspan></text>
   <text x="140" y="72" class="task-hdr-io"><tspan class="task-hdr-key">out&#160;</tspan><tspan class="sc-run">&lt;stem&gt;.reconciliation.json</tspan>, <tspan class="sc-run">.scores-reconciled.parquet</tspan> (stub layout: the second-pass scores and run q-values)</text>
   <text x="140" y="88" class="task-hdr-io"><tspan class="task-hdr-key">opt&#160;</tspan><tspan class="sc-run">.features-reconciled.parquet</tspan> (features saved), <tspan class="sc-run">.fragment-mass-errors.json</tspan>, <tspan class="sc-run">.training.parquet</tspan> (implies features saved)</text>
@@ -1957,7 +1957,7 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
     <strong>Expected, not yet measured.</strong> PerFileScoring should get much faster than measured
     wherever it used to read the full scores parquet back, since it now reads a 264 MB stub or
     nothing. PerFileRescoring is I/O-bound and should gain from reading the stub instead of the
-    2 GB parquet, though it still streams the run's <code>.spectra.bin</code>.
+    2 GB parquet, though it still reads the run's spectra (its <code>.spectra.bin</code>, or the data file).
   </p>
   <p>
     <strong>Two validity keys.</strong> The stub <code>&lt;stem&gt;.scores.parquet</code> carries the

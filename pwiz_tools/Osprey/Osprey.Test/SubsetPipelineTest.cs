@@ -164,8 +164,11 @@ namespace pwiz.Osprey.Test
 
             // Mode 1: straight-through. The second-pass worker verifier needs the features the
             // run saves only with --keep-scores-parquet, so it runs on the straight legs of the HPC
-            // chains (AssertHpcChainMatchesStraight), not here.
-            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(false));
+            // chains (AssertHpcChainMatchesStraight), not here. It writes the spectra caches, which
+            // the resume below runs from with no mzML; a cache that exists is read whatever the
+            // setting, so the re-runs do not repeat it.
+            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON);
             string log = straightLog;
             ValidateStraightThrough(straightDir, log);
             AssertFirstPassExperimentTotal(straightDir, log, DataInputs().Count());
@@ -420,7 +423,10 @@ namespace pwiz.Osprey.Test
             AssertMeasures(Path.Combine(ExtractAstral(), ASTRAL_RUN_NAMES[0] + MZML_EXTENSION), ResolutionMode.HRAM);
 
             var logs = new Dictionary<string, string>();
-            var detected = new Subset(_dataDir, LIBRARY_FILE, null, new[] { run });
+            // With --spectra-cache on, so the chain ships the PerFileScoring node's cache to the
+            // rescore node in place of the mzML.
+            var detected = new Subset(_dataDir, LIBRARY_FILE, null, new[] { run },
+                moreArgs: new[] { OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON });
             AssertHpcChainMatchesStraight(detected, @"detect-", logs);
             string measuredUnit = string.Format(CultureInfo.InvariantCulture, @"spectra {0}", ResolutionMode.UnitResolution);
             foreach (string measuring in new[] { @"straight", PerFileScoringTask.TASK_NAME, PerFileRescoreTask.TASK_NAME })
@@ -665,7 +671,10 @@ namespace pwiz.Osprey.Test
         public void TestSubsetRescoreResume()
         {
             string workDir = CreateDir(@"rescore-resume");
-            var args = LibDecoyDiagnosticsArgs();
+            // With the spectra caches written: the resumed command names its inputs in the work
+            // directory, where there is no mzML to read again.
+            var args = LibDecoyDiagnosticsArgs()
+                .Concat(new[] { OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON }).ToArray();
             RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, Verifier(false), args);
             string blib = Path.Combine(workDir, BLIB_FILE);
             string uninterruptedBlib = Path.Combine(workDir, @"output_uninterrupted.blib");
@@ -938,8 +947,22 @@ namespace pwiz.Osprey.Test
             string baseLog = RunAnalysis(baseDir, DataInputs(), FdrLanes(1),
                 OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1");
             string baseBlib = Path.Combine(baseDir, BLIB_FILE);
-            // The read-ahead reader is for --spectra-cache off only.
-            StringAssert.DoesNotMatch(baseLog, new Regex(@"Read ahead: peak"));
+            // The default writes no spectra cache: each input is read in full by a reader running
+            // ahead of the lanes, scored from memory, and read again for the re-score.
+            StringAssert.Contains(baseLog, @"Read ahead: peak");
+            Assert.AreEqual(0, Directory.GetFiles(baseDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                @"the default wrote a spectra cache");
+
+            // --spectra-cache on writes each run's cache while scoring, re-scores from it without the
+            // read-ahead reader, and gives the same answer.
+            string cachedDir = CreateDir(@"spectra-cache-on");
+            string cachedLog = RunAnalysis(cachedDir, DataInputs(), FdrLanes(1),
+                OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1",
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON);
+            StringAssert.DoesNotMatch(cachedLog, new Regex(@"Read ahead: peak"));
+            Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(cachedDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText + @" on did not write a spectra cache per run");
+            AssertBlibsEqual(baseBlib, Path.Combine(cachedDir, BLIB_FILE));
 
             // Files scored and re-scored concurrently must give the sequential answer. The subset's
             // three runs reach the second-pass worker together, so a race there shows every time
@@ -968,12 +991,11 @@ namespace pwiz.Osprey.Test
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(RUN_NAMES.Length, OspreyArgNames.PARALLEL_FILES_SCORING));
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(rescoringLanes, OspreyArgNames.PARALLEL_FILES_RESCORING));
 
-            // --spectra-cache off: each input read in full by a reader running ahead of the lanes,
-            // scored from memory with each window freed as it is scored, and read again for the
-            // re-score, gives the cached answer and writes no cache - on one lane with no read-ahead
-            // (the default), on one lane and on a lane per file reading a file ahead, and on one lane
-            // with a budget of a file and a half, where the reader must wait part-way through a file
-            // for scoring to free windows.
+            // --spectra-cache off given explicitly, with each window freed as it is scored, gives
+            // the same answer and writes no cache - on one lane with no read-ahead (the default), on
+            // one lane and on a lane per file reading a file ahead, and on one lane with a budget of a
+            // file and a half, where the reader must wait part-way through a file for scoring to free
+            // windows.
             foreach (var (lanes, ahead) in new[] { (1, 0.0), (1, 1.0), (RUN_NAMES.Length, 1.0), (1, 0.5) })
             {
                 string noCacheDir = CreateDir(string.Format(CultureInfo.InvariantCulture, @"no-spectra-cache-{0}-{1}", lanes, ahead));
@@ -1112,7 +1134,7 @@ namespace pwiz.Osprey.Test
             foreach (string run in RUN_NAMES)
             {
                 CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(cacheDir, run + SPECTRA_CACHE_EXTENSION)),
-                    File.ReadAllBytes(Path.Combine(baseDir, run + SPECTRA_CACHE_EXTENSION)),
+                    File.ReadAllBytes(Path.Combine(cachedDir, run + SPECTRA_CACHE_EXTENSION)),
                     @"the search's cache differs from the one the spectra-cache task wrote: " + run);
             }
 
@@ -1722,8 +1744,13 @@ namespace pwiz.Osprey.Test
                 string phaseDir = CreateDir(dirPrefix + @"phase3_" + run);
                 // The run's stub holds its first-pass records and protein-best column, and its own
                 // model scores the rows the rescore moves.
-                ShipFiles(dirPrefix + @"phase1_" + run, phaseDir, run + SPECTRA_CACHE_EXTENSION, run + ParquetScoreCache.EXT_SCORES,
+                ShipFiles(dirPrefix + @"phase1_" + run, phaseDir, run + ParquetScoreCache.EXT_SCORES,
                     run + CalibrationIO.EXT, run + FirstPassModelIO.EXT_MODEL);
+                // The run's spectra: its cache where the scoring node wrote one (--spectra-cache on),
+                // else its data file, which the rescore reads again.
+                ShipFilesIfPresent(dirPrefix + @"phase1_" + run, phaseDir, run + SPECTRA_CACHE_EXTENSION);
+                if (!File.Exists(Path.Combine(phaseDir, run + SPECTRA_CACHE_EXTENSION)))
+                    File.Copy(Path.Combine(data.DataDir, run + MZML_EXTENSION), Path.Combine(phaseDir, run + MZML_EXTENSION));
                 // No reconciliation.json: the worker plans its run from the consensus and writes
                 // the run's plan itself.
                 ShipFiles(dirPrefix + @"phase2", phaseDir,

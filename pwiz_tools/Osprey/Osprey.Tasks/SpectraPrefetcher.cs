@@ -35,12 +35,17 @@ namespace pwiz.Osprey.Tasks
     /// Reads a per-file stage's input files that have no spectra cache in full, in input order,
     /// ahead of the lanes that score them, so a file's read overlaps the scoring of the files before
     /// it. A forward read completes no isolation window until it reaches the end of the file, so the
-    /// overlap is across files, never within one. Used with <c>--spectra-cache off</c>, where no
-    /// cache is written and the second-pass re-score reads each file again.
+    /// overlap is across files, never within one. Used unless the run writes spectra caches
+    /// (<c>--spectra-cache off</c>, the default), where the second-pass re-score reads each file
+    /// again.
     ///
-    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreads"/> threads at
+    /// <para>Files are read by <see cref="OspreyEnvironment.ReadThreadsInEffect"/> threads at
     /// above-normal priority: one decode thread competing with every scoring thread fell behind
-    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).</para>
+    /// four scoring lanes (77-120 s per 6 GB Astral file, against 37-41 s on an idle machine).
+    /// The default is nonetheless one file at a time, for every format: two Thermo files read at
+    /// once from one spinning disk each took about 90 s against about 27 s for one, which cost
+    /// more than the second thread gained, and an mzML read parses ahead on threads of its own
+    /// (<see cref="OspreyEnvironment.MzmlDecodeThreads"/>).</para>
     ///
     /// <para>Memory is bounded by a byte budget over every file's resident peaks: (lanes +
     /// <see cref="OspreyEnvironment.ReadAhead"/>) times the first file's, which is unknown
@@ -63,6 +68,7 @@ namespace pwiz.Osprey.Tasks
     internal sealed class SpectraPrefetcher : IDisposable
     {
         private readonly List<string> _inputs;
+        private readonly int _readThreads;
         private readonly double _budgetFiles;
         private readonly PipelineContext _ctx;
         private readonly SpectrumListDemux.Params _demultiplex;
@@ -84,12 +90,14 @@ namespace pwiz.Osprey.Tasks
         /// <param name="demultiplex">The demultiplexing settings the stage's own read would use, so
         /// a run is read here exactly as it would be there.</param>
         /// <param name="ctx">For the read-ahead log lines.</param>
+        /// <param name="readAhead">How many files' spectra beyond one per lane may be resident.</param>
         public SpectraPrefetcher(IEnumerable<string> inputs, int lanes, SpectrumListDemux.Params demultiplex,
-            PipelineContext ctx)
+            PipelineContext ctx, double readAhead)
         {
             _inputs = new List<string>(inputs);
+            _readThreads = OspreyEnvironment.ReadThreadsInEffect;
             _demultiplex = demultiplex;
-            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, OspreyEnvironment.ReadAhead);
+            _budgetFiles = Math.Max(1, lanes) + Math.Max(0, readAhead);
             _ctx = ctx;
         }
 
@@ -117,7 +125,7 @@ namespace pwiz.Osprey.Tasks
                 if (_worker == null && !_disposed)
                 {
                     _worker = new QueueWorker<PrefetchedFile>(ReadNext, Publish);
-                    _worker.RunAsync(1, @"Spectra handoff", Math.Max(1, OspreyEnvironment.ReadThreads), @"Spectra read");
+                    _worker.RunAsync(1, @"Spectra handoff", _readThreads, @"Spectra read");
                 }
                 while (true)
                 {
