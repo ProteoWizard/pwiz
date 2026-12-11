@@ -2646,6 +2646,8 @@ namespace pwiz.Skyline
                         else
                             focusStart.Focus();
                     }
+                    TrackReplicateInSummaryZooming();
+                    SynchronizeSummaryZooming();
                 }
             }
         }
@@ -3078,6 +3080,40 @@ namespace pwiz.Skyline
             UpdatePeakAreaGraph();
         }
 
+        /// <summary>
+        /// Scrolls each zoomed replicate graph just far enough to keep the selected replicate in view.
+        /// </summary>
+        public void TrackReplicateInSummaryZooming()
+        {
+            var graphSummaries = _listGraphMassError.Concat(_listGraphPeakArea).Concat(_listGraphRetentionTime);
+            foreach (var graphSummary in graphSummaries.Where(g => g.Visible))
+            {
+                bool changed = false;
+                foreach (var pane in graphSummary.GraphPanes.OfType<SummaryReplicateGraphPane>())
+                {
+                    if (pane.SelectedIndex < 0)
+                        continue;
+                    var scale = pane.XAxis.Scale;
+                    // Replicate i is drawn at x = i + 1
+                    var replicateXCoord = pane.SelectedIndex + 1;
+                    double shift = 0;
+                    if (replicateXCoord > scale.Max)
+                        shift = replicateXCoord - Math.Floor(scale.Max);
+                    else if (replicateXCoord < scale.Min)
+                        shift = replicateXCoord - Math.Ceiling(scale.Min);
+                    // Setting Min or Max turns off auto-scaling, so leave an axis that needs no shift alone
+                    if (shift != 0)
+                    {
+                        scale.Min += shift;
+                        scale.Max += shift;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    graphSummary.GraphControl.Invalidate();
+            }
+        }
+
         public void SynchronizeSummaryZooming(GraphSummary graphSummary = null, ZoomState zoomState = null)
         {
             var activeGraphSummary = graphSummary ?? dockPanel.ActiveContent as GraphSummary;
@@ -3093,6 +3129,8 @@ namespace pwiz.Skyline
             
             // Find the correct GraphSummary
             int index = graphSummaries.IndexOf(g => ReferenceEquals(g, activeGraphSummary));
+            if (index < 0)
+                return; // e.g. a detections graph, which does not take part in synchronized zooming
 
             // If zoomstate is null, we use the current state of the active pane
             var xScaleState = zoomState == null ? new ScaleState(activePane.XAxis) : zoomState.XAxis;

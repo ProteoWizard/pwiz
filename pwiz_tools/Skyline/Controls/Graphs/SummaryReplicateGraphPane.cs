@@ -88,7 +88,7 @@ namespace pwiz.Skyline.Controls.Graphs
             _replicateGroups = graphData.ReplicateGroups;
         }
 
-        protected override int SelectedIndex
+        public override int SelectedIndex
         {
             get
             {

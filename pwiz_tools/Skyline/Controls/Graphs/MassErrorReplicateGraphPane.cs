@@ -207,7 +207,10 @@ namespace pwiz.Skyline.Controls.Graphs
                });
            }
 
-            XAxis.Scale.MinAuto = XAxis.Scale.MaxAuto = selectionChanged;
+            // Reset the scale when the parent node changes
+            if (_parentNode == null || !ReferenceEquals(_parentNode.Id, parentNode.Id))
+                XAxis.Scale.MinAuto = XAxis.Scale.MaxAuto = true;
+            _parentNode = parentNode;
             YAxis.Scale.MinAuto = YAxis.Scale.MaxAuto = true;
             if (Settings.Default.MinMassError != 0)
                 YAxis.Scale.Min = Settings.Default.MinMassError;

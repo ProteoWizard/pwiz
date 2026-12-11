@@ -267,7 +267,7 @@ namespace pwiz.Skyline.Controls.Graphs
             return JsonConvert.SerializeObject(_labelsLayout);
         }
 
-        protected override int SelectedIndex
+        public override int SelectedIndex
         {
             get { return _graphData != null ? _graphData.SelectedIndex : -1; }
         }
