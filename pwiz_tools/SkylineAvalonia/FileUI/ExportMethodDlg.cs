@@ -55,6 +55,7 @@ internal sealed class ExportMethodDlg : Window
     private readonly RadioButton _protein = new() { Content = "One method per protein", GroupName = "strategy" };
     private readonly RadioButton _buckets = new() { Content = "Multiple methods", GroupName = "strategy" };
     private readonly CheckBox _ignoreProteins = new() { Content = "Ignore proteins" };
+    private readonly TextBlock _maxTransitionsLabel = new() { Margin = new Thickness(0, 6, 0, 0) };
     private readonly TextBox _maxTransitions = new() { Width = 100 };
     private readonly ComboBox _optimizing = new() { MinWidth = 220 };
     private readonly ComboBox _methodType = new() { MinWidth = 220 };
@@ -67,6 +68,9 @@ internal sealed class ExportMethodDlg : Window
         _mainWindow = mainWindow;
         _document = document;
         Title = "Export Transition List";
+        // As the mode helper of Skyline's dialogs: "molecule lists" for proteins in the small molecule interface
+        _protein.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_protein.Content!, mainWindow.ModeUI);
+        _ignoreProteins.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_ignoreProteins.Content!, mainWindow.ModeUI);
         Width = 400;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -111,7 +115,9 @@ internal sealed class ExportMethodDlg : Window
         panel.Children.Add(_protein);
         panel.Children.Add(_buckets);
         panel.Children.Add(_ignoreProteins);
-        AddField(panel, "Max transitions per sample injection:", _maxTransitions);
+        panel.Children.Add(_maxTransitionsLabel);
+        _maxTransitions.HorizontalAlignment = HorizontalAlignment.Left;
+        panel.Children.Add(_maxTransitions);
         AddField(panel, "Optimizing:", _optimizing);
         AddField(panel, "Method type:", _methodType);
         panel.Children.Add(_dwellLabel);
@@ -216,6 +222,8 @@ internal sealed class ExportMethodDlg : Window
         _dwellTime.IsVisible = showDwell;
         _runLength.IsVisible = showRunLength;
 
+        // As ExportMethodDlg.UpdateMaxLabel: a scheduled method limits the transitions measured at once
+        _maxTransitionsLabel.Text = standard ? "Max transitions per sample injection:" : "Max concurrent transitions:";
         bool buckets = Strategy == ExportStrategy.Buckets;
         _maxTransitions.IsEnabled = buckets;
         // As ExportMethodDlg.UpdateMaxTransitions and comboTargetType_SelectedIndexChanged: proteins are ignored

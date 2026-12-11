@@ -27,8 +27,9 @@ namespace pwiz.SkylineAvalonia.FileUI;
 
 /// <summary>
 /// Edit > Manage Results, as Skyline's ManageResultsDlg with its Replicates tab: the document's replicates,
-/// which are removed or put in another order. Closes with the replicates kept, in their new order, or null
-/// when cancelled. Renaming, re-importing, minimizing and the Library Runs tab are not here yet.
+/// which are removed, renamed or put in another order. Closes with the replicates kept, in their new order and
+/// with their new names, or null when cancelled. Re-importing, minimizing and the Library Runs tab are not here
+/// yet.
 /// </summary>
 internal sealed class ManageResultsDlg : Window
 {
@@ -36,6 +37,7 @@ internal sealed class ManageResultsDlg : Window
     private readonly ListBox _list = new() { SelectionMode = SelectionMode.Multiple, MinHeight = 220, MinWidth = 260 };
     private readonly Button _remove = new() { Content = "Remove" };
     private readonly Button _removeAll = new() { Content = "Remove All" };
+    private readonly Button _rename = new() { Content = "Rename..." };
     private readonly Button _up = new() { Content = "Up" };
     private readonly Button _down = new() { Content = "Down" };
 
@@ -53,6 +55,8 @@ internal sealed class ManageResultsDlg : Window
         _list.SelectionChanged += (_, _) => UpdateButtons();
         _remove.Click += (_, _) => RemoveReplicates();
         _removeAll.Click += (_, _) => RemoveAllReplicates();
+        _rename.Click += (_, _) => RenameResult();
+        _list.DoubleTapped += (_, _) => RenameResult();
         _up.Click += (_, _) => Move(-1);
         _down.Click += (_, _) => Move(1);
 
@@ -62,12 +66,12 @@ internal sealed class ManageResultsDlg : Window
         cancel.Click += (_, _) => Close(null);
 
         var buttons = new StackPanel { Spacing = 4, Width = 90, Margin = new Thickness(8, 0, 0, 0) };
-        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll })
+        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll, _rename })
         {
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             buttons.Children.Add(button);
         }
-        _up.Margin = _remove.Margin = new Thickness(0, 12, 0, 0);
+        _up.Margin = _remove.Margin = _rename.Margin = new Thickness(0, 12, 0, 0);
 
         var replicates = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, PanelDock.Right);
@@ -92,7 +96,7 @@ internal sealed class ManageResultsDlg : Window
     private void UpdateButtons()
     {
         var selected = SelectedIndices;
-        _remove.IsEnabled = selected.Count > 0;
+        _remove.IsEnabled = _rename.IsEnabled = selected.Count > 0;
         _removeAll.IsEnabled = _chromatograms.Count > 0;
         _up.IsEnabled = selected.Count > 0 && selected[0] > 0;
         _down.IsEnabled = selected.Count > 0 && selected[^1] < _chromatograms.Count - 1;
@@ -114,6 +118,31 @@ internal sealed class ManageResultsDlg : Window
     {
         _chromatograms.Clear();
         ShowItems(Array.Empty<int>());
+    }
+
+    /// <summary>
+    /// As ManageResultsDlg.RenameResult: the first of the selected replicates, which is left the only one
+    /// selected, gets a name no other replicate has.
+    /// </summary>
+    private void RenameResult()
+    {
+        var selected = SelectedIndices;
+        if (selected.Count == 0)
+            return;
+        int first = selected[0];
+        ShowItems(new[] { first });
+        var chromatograms = _chromatograms[first];
+        var existingNames = _chromatograms.Where(other => !ReferenceEquals(other, chromatograms)).Select(other => other.Name);
+        new RenameResultDlg(chromatograms.Name, existingNames).ShowDialog<string?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } name)
+                return;
+            int index = _chromatograms.IndexOf(chromatograms);
+            if (index < 0)
+                return;
+            _chromatograms[index] = (ChromatogramSet)chromatograms.ChangeName(name);
+            ShowItems(new[] { index });
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void Move(int step)
