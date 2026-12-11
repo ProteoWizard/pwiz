@@ -466,6 +466,9 @@ internal sealed class MainWindow : Window
         importResults.Click += (_, _) => ImportResults();
         var import = new MenuItem { Header = "_Import" };
         import.Items.Add(importResults);
+        var importPeptideSearch = new MenuItem { Header = "_Peptide Search..." };
+        importPeptideSearch.Click += (_, _) => ShowImportPeptideSearchDlg();
+        import.Items.Add(importPeptideSearch);
         var importFasta = new MenuItem { Header = "_FASTA..." };
         importFasta.Click += async (_, _) => await ImportFastaAsync();
         import.Items.Add(importFasta);
@@ -936,6 +939,22 @@ internal sealed class MainWindow : Window
             // As the toolbar's replicate choice, which the grids and graphs follow
             _replicates.SelectedItem = namedResults[0].Key;
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// File > Import > Peptide Search..., as SkylineWindow.ShowImportPeptideSearchDlg: the wizard needs a saved
+    /// document, since the library it builds and the results it imports go beside its file.
+    /// </summary>
+    private void ShowImportPeptideSearchDlg()
+    {
+        if (Document == null || DocumentContainer is not { } container)
+            return;
+        if (DocumentFilePath is not { } documentPath)
+        {
+            _ = MessageDialog.ShowAsync(this, "You must save this document before importing a peptide search.", AppName);
+            return;
+        }
+        new FileUI.ImportPeptideSearchDlg(this, container, documentPath) { FileDialogs = FileDialogs }.ShowDialog(this);
     }
 
     /// <summary>
@@ -1487,14 +1506,31 @@ internal sealed class MainWindow : Window
     internal void ShowPickChildren()
     {
         var path = _tree.SelectedNode?.Path;
-        if (Document is not { } document || path == null || document.FindNode(path) is not PeptideDocNode nodePep)
+        if (Document is not { } document || path == null)
             return;
-        new PopupPickList(document.Settings, nodePep).ShowDialog<PopupPickList.PickedList?>(this).ContinueWith(task =>
+        PopupPickList popup;
+        DocNodeParent nodeParent;
+        if (document.FindNode(path) is PeptideDocNode nodePep)
+        {
+            popup = new PopupPickList(document.Settings, nodePep);
+            nodeParent = nodePep;
+        }
+        else if (document.FindNode(path) is TransitionGroupDocNode nodeGroup &&
+                 document.FindNode(path.Parent) is PeptideDocNode nodeGroupPep)
+        {
+            popup = new PopupPickList(document.Settings, nodeGroupPep, nodeGroup);
+            nodeParent = nodeGroup;
+        }
+        else
+        {
+            return;
+        }
+        popup.ShowDialog<PopupPickList.PickedList?>(this).ContinueWith(task =>
         {
             if (task.Result is not { } picked || Document is not { } docCurrent)
                 return;
-            // As SrmTreeNode.Pick: nothing to do when the pick is what the peptide has
-            if (ArrayUtil.EqualsDeep(picked.Chosen.ToArray(), nodePep.Children.ToArray()) && nodePep.AutoManageChildren == picked.AutoManageChildren)
+            // As SrmTreeNode.Pick: nothing to do when the pick is what the node has
+            if (ArrayUtil.EqualsDeep(picked.Chosen.ToArray(), nodeParent.Children.ToArray()) && nodeParent.AutoManageChildren == picked.AutoManageChildren)
                 return;
             ModifyDocument("Pick children", (SrmDocument)docCurrent.PickChildren(docCurrent.Settings, path, picked, false));
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -2326,6 +2362,9 @@ internal sealed class MainWindow : Window
     /// <summary>The file of the open document, or null for a new one never saved. UI thread only.</summary>
     public string? DocumentFilePath => _state?.DocumentPath;
 
+    /// <summary>The container of the open document, whose library manager loads and builds its libraries.</summary>
+    internal ResultsMemoryDocumentContainer? DocumentContainer => _documentContainer;
+
     /// <summary>
     /// True when the document and its results and libraries have loaded and the window shows it so, or no
     /// document is open. UI thread only.
@@ -2790,7 +2829,7 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>Shows the progress of work on another thread in the status bar.</summary>
-    private sealed class StatusBarProgressMonitor : IProgressMonitor
+    internal sealed class StatusBarProgressMonitor : IProgressMonitor
     {
         private readonly MainWindow _mainWindow;
 

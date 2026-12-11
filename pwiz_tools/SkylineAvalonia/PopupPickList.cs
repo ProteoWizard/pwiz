@@ -28,10 +28,10 @@ using pwiz.SkylineAvalonia.Controls;
 namespace pwiz.SkylineAvalonia;
 
 /// <summary>
-/// The Pick Children pop-up of the Targets tree, as Skyline's PopupPickList, for a peptide: the precursors it
-/// could have, checked for the ones it has. Closing with OK gives the precursors left checked (see
-/// <see cref="PickedList"/>); Cancel gives null. Only a peptide's children are picked here; Skyline also picks a
-/// protein's peptides and a precursor's transitions, and has a filter toggle and Select All.
+/// The Pick Children pop-up of the Targets tree, as Skyline's PopupPickList, for a peptide or a precursor: the
+/// precursors or transitions it could have, checked for the ones it has. Closing with OK gives the children left
+/// checked (see <see cref="PickedList"/>); Cancel gives null. Skyline also picks a protein's peptides, and has a
+/// filter toggle and Select All.
 /// </summary>
 internal sealed class PopupPickList : Window
 {
@@ -41,6 +41,18 @@ internal sealed class PopupPickList : Window
     private bool _autoManageChildren;
 
     public PopupPickList(SrmSettings settings, PeptideDocNode nodePeptide)
+        : this(nodePeptide, useFilter => GetChoices(settings, nodePeptide, useFilter),
+            choice => GetPickLabel((TransitionGroupDocNode)choice))
+    {
+    }
+
+    public PopupPickList(SrmSettings settings, PeptideDocNode nodePeptide, TransitionGroupDocNode nodeGroup)
+        : this(nodeGroup, useFilter => GetChoices(settings, nodePeptide, nodeGroup, useFilter),
+            choice => TransitionDocNode.GetLabel((TransitionDocNode)choice, string.Empty))
+    {
+    }
+
+    private PopupPickList(DocNodeParent parent, Func<bool, List<DocNode>> getChoices, Func<DocNode, string> getLabel)
     {
         Title = "Pick Children";
         Width = 320;
@@ -48,14 +60,14 @@ internal sealed class PopupPickList : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var chosenAtStart = nodePeptide.Children.ToList();
-        // As PopupPickList: the filtered choices, unless they leave out a child the peptide has
-        var choices = GetChoices(settings, nodePeptide, true);
+        var chosenAtStart = parent.Children.ToList();
+        // As PopupPickList: the filtered choices, unless they leave out a child the node has
+        var choices = getChoices(true);
         if (chosenAtStart.Any(chosen => !choices.Any(choice => ReferenceEquals(choice, chosen))))
-            choices = GetChoices(settings, nodePeptide, false);
+            choices = getChoices(false);
         _choices = choices;
-        _labels = choices.Select(choice => GetPickLabel((TransitionGroupDocNode)choice)).ToList();
-        _autoManageChildren = nodePeptide.AutoManageChildren;
+        _labels = choices.Select(getLabel).ToList();
+        _autoManageChildren = parent.AutoManageChildren;
         var checkedLabels = new HashSet<string>(Enumerable.Range(0, choices.Count)
             .Where(i => chosenAtStart.Any(chosen => ReferenceEquals(chosen, choices[i]))).Select(i => _labels[i]));
         _list.SetItems(_labels, checkedLabels, _labels.FirstOrDefault());
@@ -78,7 +90,7 @@ internal sealed class PopupPickList : Window
     }
 
     /// <summary>Whether the pop-up picks the children of this node.</summary>
-    public static bool CanPick(DocNode? node) => node is PeptideDocNode;
+    public static bool CanPick(DocNode? node) => node is PeptideDocNode || node is TransitionGroupDocNode;
 
     private static string GetPickLabel(TransitionGroupDocNode choice) =>
         TransitionGroupDocNode.GetLabel(choice.TransitionGroup, choice.PrecursorMz, string.Empty);
@@ -112,13 +124,34 @@ internal sealed class PopupPickList : Window
         var nodePep = (PeptideDocNode)nodePeptide.ChangeChildren(listChildrenNew);
         nodePep.ChangeSettings(settings, SrmSettingsDiff.PROPS);
         var choices = new List<DocNode>(nodePep.Children);
-        MergeChosen(choices, nodePeptide.Children, useFilter);
+        MergeChosen(choices, nodePeptide.Children, useFilter, node => node.Id);
         return choices;
     }
 
-    // As SrmTreeNode.MergeChosen: a choice the node already has is that child, and unless the choices are filtered,
-    // a child that is none of the choices goes after the choice before it
-    private static void MergeChosen(IList<DocNode> choices, IList<DocNode> listChosen, bool useFilter)
+    // As TransitionGroupTreeNode.GetChoices: the transitions the settings allow, merged with the ones the precursor
+    // has before and after its results are brought up to date, so that peak boundaries set by hand are kept
+    private static List<DocNode> GetChoices(SrmSettings settings, PeptideDocNode nodePeptide,
+        TransitionGroupDocNode nodeGroup, bool useFilter)
+    {
+        var listChildrenNew = nodeGroup.GetPrecursorChoices(settings, nodePeptide.ExplicitMods, useFilter).ToList();
+        MergeChosen(listChildrenNew, nodeGroup.Children, useFilter, node => ((TransitionDocNode)node).Key(nodeGroup));
+        var nodeGroupNew = (TransitionGroupDocNode)nodeGroup.ChangeChildrenChecked(listChildrenNew);
+        var diff = new SrmSettingsDiff(settings, true);
+        nodeGroupNew = nodeGroupNew.UpdateResults(settings, diff, nodePeptide, nodeGroup);
+        var nodePep = (PeptideDocNode)nodePeptide.ReplaceChild(nodeGroupNew);
+        nodePep = nodePep.ChangeSettings(settings, new SrmSettingsDiff(diff, SrmSettingsDiff.PROPS));
+        var id = nodeGroupNew.Id;
+        if (nodePep.Children.FirstOrDefault(node => ReferenceEquals(node.Id, id)) is TransitionGroupDocNode updated)
+            nodeGroupNew = updated;
+        var choices = new List<DocNode>(nodeGroupNew.Children);
+        MergeChosen(choices, nodeGroup.Children, useFilter, node => ((TransitionDocNode)node).Key(nodeGroupNew));
+        return choices;
+    }
+
+    // As SrmTreeNode.MergeChosen: a choice the node already has, by its identity or else its key, is that child, and
+    // unless the choices are filtered, a child that is none of the choices goes after the choice before it
+    private static void MergeChosen<TKey>(IList<DocNode> choices, IList<DocNode> listChosen, bool useFilter,
+        Func<DocNode, TKey> keySelector)
     {
         var locations = new int[listChosen.Count];
         for (int iChosen = 0; iChosen < listChosen.Count; iChosen++)
@@ -126,7 +159,7 @@ internal sealed class PopupPickList : Window
             var chosen = listChosen[iChosen];
             int i = choices.ToList().FindIndex(choice => choice.Id.GlobalIndex == chosen.Id.GlobalIndex);
             if (i < 0)
-                i = choices.ToList().FindIndex(choice => Equals(choice.Id, chosen.Id));
+                i = choices.ToList().FindIndex(choice => Equals(keySelector(choice), keySelector(chosen)));
             if (i >= 0)
                 choices[i] = chosen;
             locations[iChosen] = i;
