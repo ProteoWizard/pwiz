@@ -50,7 +50,7 @@ namespace pwiz.SkylineTestConnected
             Assert.IsNotNull(zipUri, "No WebDAV address for the zip of {0}", tool.Name);
 
             var zipReader = new HttpZipReader(httpClient, zipUri);
-            var infoProperties = zipReader.FindEntry(ToolInstaller.TOOL_INF + "/" + ToolInstaller.INFO_PROPERTIES);
+            var infoProperties = zipReader.FindEntry(ToolManifest.TOOL_INF + "/" + ToolInstaller.INFO_PROPERTIES);
             Assert.IsNotNull(infoProperties, "{0} has no {1}", zipUri, ToolInstaller.INFO_PROPERTIES);
             StringAssert.Contains(Encoding.UTF8.GetString(zipReader.ReadEntry(infoProperties, ToolManifest.MAX_FILE_LENGTH)), AI_CONNECTOR_IDENTIFIER);
 

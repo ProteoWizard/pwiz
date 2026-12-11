@@ -232,7 +232,6 @@ namespace pwiz.Skyline.Model.Tools
     
     public static class ToolInstaller
     {
-        public const string TOOL_INF = "tool-inf";
         public const string INFO_PROPERTIES = "info.properties";
         private const string INSTALL_R_PACKAGES = "InstallPackages.r";
 
@@ -300,51 +299,67 @@ namespace pwiz.Skyline.Model.Tools
                     // Case where they try to load tools from an empty zipfile then the folder is never created.
                     dirInfo.Create();
 
-                var toolInfDir = new DirectoryInfo(Path.Combine(tempToolPath, TOOL_INF));
+                var toolInfDir = new DirectoryInfo(Path.Combine(tempToolPath, ToolManifest.TOOL_INF));
                 if (!toolInfDir.Exists)
                 {
                     throw new ToolExecutionException(TextUtil.LineSeparate(
                             ToolsResources.ToolInstaller_UnpackZipTool_The_selected_zip_file_is_not_an_installable_tool_,
-                            string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__It_does_not_contain_the_required__0__directory_, TOOL_INF)));
+                            string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__It_does_not_contain_the_required__0__directory_, ToolManifest.TOOL_INF)));
                 }
 
-                var skylineVersion = GetSkylineVersion();
+                var skylineVersion = ToolManifest.CurrentSkylineVersion;
+                var platform = ToolManifestMenuItem.CurrentPlatform;
                 var manifest = ReadManifest(toolInfDir, retval);
-                var toolInfo = new ToolInfo(manifest);
-                // Before anything installed is touched
-                string incompatibilityMessage = manifest.GetIncompatibilityMessage(toolInfo.PackageName);
+                string toolName = manifest.Name.Text;
+                string incompatibilityMessage = manifest.GetIncompatibilityMessage(toolName, skylineVersion, platform);
                 if (incompatibilityMessage != null)
                     throw new ToolExecutionException(incompatibilityMessage);
-                var platform = ToolManifestMenuItem.CurrentPlatform;
+                var menuItems = manifest.GetMenuItems(skylineVersion, platform).ToList();
 
                 // Reinstalling or updating a tool deletes the installed copy, which for a tool
                 // installed for all users belongs to the owner of the installation folder.
-                var toolsToBeOverwritten = GetToolsToBeOverwritten(toolInfo.PackageIdentifier);
+                var toolsToBeOverwritten = GetToolsToBeOverwritten(manifest.Identifier);
                 if (toolsToBeOverwritten.Any(tool => tool.IsReadOnly))
                 {
                     throw new ToolExecutionException(string.Format(
                         ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__was_installed_for_all_users_of_this_Skyline_installation__Only_the_owner_of_the_installation_folder_can_reinstall_or_update_it_,
-                        toolInfo.PackageName));
+                        toolName));
                 }
 
-                if (!HandleAnnotations(unpackSupport.ShouldOverwriteAnnotations,
-                        GetToolInfFiles(toolInfDir, manifest.AnnotationFiles, toolInfo)))
+                // Every question is asked, and every program the tool needs installed, before any
+                // setting changes, so that an installation canceled or failed by then changes nothing
+                var newAnnotations = GetAnnotationsToAdd(unpackSupport.ShouldOverwriteAnnotations,
+                    GetToolInfFiles(toolInfDir, manifest.AnnotationFiles, toolName));
+                if (newAnnotations == null)
                 {
+                    // User canceled installation.
                     return null;
                 }
 
-                HandleLegacyQuaSAR(toolInfo);
-
                 List<ReportOrViewSpec> newReports;
-                var existingReports = FindReportConflicts(GetToolInfFiles(toolInfDir, manifest.ReportFiles, toolInfo),
+                var existingReports = FindReportConflicts(GetToolInfFiles(toolInfDir, manifest.ReportFiles, toolName),
                     out newReports);
 
-                bool? overwrite = IsOverwrite(unpackSupport.ShouldOverwrite, toolsToBeOverwritten, existingReports, toolInfo);
+                bool? overwrite = IsOverwrite(unpackSupport.ShouldOverwrite, toolsToBeOverwritten, existingReports, manifest);
                 if (!overwrite.HasValue)
                 {
                     // User canceled installation.
                     return null;
                 }
+
+                AddPrograms(retval, manifest, menuItems);
+                if (!InstallPrograms(retval, manifest, tempToolPath, name, unpackSupport))
+                {
+                    // User canceled installation.
+                    return null;
+                }
+
+                foreach (AnnotationDef annotation in newAnnotations)
+                {
+                    Settings.Default.AnnotationDefList.SetValue(annotation);
+                }
+                HandleLegacyQuaSAR(manifest.Identifier);
+
                 string DirectoryToRemove = null;
                 if (overwrite.Value)
                 {
@@ -385,49 +400,12 @@ namespace pwiz.Skyline.Model.Tools
                     }
                 }
 
-                foreach (var menuItem in manifest.GetMenuItems(skylineVersion, platform))
+                foreach (var menuItem in menuItems)
                 {
                     // We will replace the tool Directory value (null below) later when we know the import is sucessful.
-                    AddTool(menuItem, manifest.Programs, retval, toolInfo, null, tempToolPath, reportRenameMapping);
-                }
-                foreach (var program in manifest.Programs.Where(p => p.InstallWithTool))
-                {
-                    AddProgram(retval, new ProgramPathContainer(program.Name, program.Version), program.Packages.ToList());
+                    AddTool(menuItem, retval, manifest, null, tempToolPath, reportRenameMapping);
                 }
 
-                // Check if we need to install a program
-                if (retval.Installations.Count > 0)
-                {
-                    foreach (var ppc in retval.Installations.Keys)
-                    {
-                        string pathToPackageInstallScript = null;
-                        if (ppc.ProgramName.Equals(@"R") && retval.Installations[ppc].Count != 0)
-                        {
-                            string installScript = manifest.Programs.FirstOrDefault(program =>
-                                Equals(new ProgramPathContainer(program.Name, program.Version), ppc))?.InstallScript ?? INSTALL_R_PACKAGES;
-                            pathToPackageInstallScript = Path.Combine(tempToolPath, TOOL_INF, installScript);
-                            if (!File.Exists(pathToPackageInstallScript))
-                            {
-                                throw new ToolExecutionException(TextUtil.LineSeparate(string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__There_is_a_file_missing_the__0__zip, name),
-                                                                        string.Empty,
-                                                                        string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_, installScript)));
-                            }
-                        }
-
-                        string path = unpackSupport.InstallProgram(ppc, retval.Installations[ppc], pathToPackageInstallScript);
-                        if (path == null)
-                        {
-                            // Cancel installation
-                            return null;
-                        }
-                        else if (path != string.Empty)
-                        {
-                            if (Settings.Default.ToolFilePaths.ContainsKey(ppc))
-                                Settings.Default.ToolFilePaths.Remove(ppc);
-                            Settings.Default.ToolFilePaths.Add(ppc, path);
-                        }
-                    }
-                }
                 // We don't decide the final toolDirPath until we make it to here.
                 // This will require some fixing of the tooldir and path to dll in each of the tools in retval.validtoolsfound
                 // It also enables us to not delete the tools from the tool list unless we have a sucessful installation.
@@ -508,26 +486,60 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// The version of this Skyline, or the highest possible version when it cannot be read,
-        /// since a build that cannot report its version is not older than this code.
+        /// Asks for the programs the menu items run through a $(ProgramPath(...)) macro, and those
+        /// installed with the tool whether or not a menu item runs them, with their packages.
         /// </summary>
-        public static Version GetSkylineVersion()
+        private static void AddPrograms(UnzipToolReturnAccumulator accumulator, ToolManifest manifest,
+            IEnumerable<ToolManifestMenuItem> menuItems)
         {
-            return Version.TryParse(Install.BareVersion, out var version) ? version : new Version(int.MaxValue, int.MaxValue);
+            foreach (var menuItem in menuItems)
+            {
+                var programPathContainer = ToolMacros.GetProgramPathContainer(menuItem.Command.Trim());
+                if (programPathContainer == null)
+                    continue;
+                var program = manifest.Programs.FirstOrDefault(p => Equals(new ProgramPathContainer(p.Name, p.Version), programPathContainer));
+                AddProgram(accumulator, programPathContainer, program?.Packages.ToList() ?? new List<ToolPackage>());
+            }
+            foreach (var program in manifest.Programs.Where(p => p.InstallWithTool))
+            {
+                AddProgram(accumulator, new ProgramPathContainer(program.Name, program.Version), program.Packages.ToList());
+            }
         }
 
-        private class ToolInfo
+        /// <summary>
+        /// Finds or installs each program in <see cref="UnzipToolReturnAccumulator.Installations"/>
+        /// and remembers where it is. Returns false if the user canceled.
+        /// </summary>
+        private static bool InstallPrograms(UnzipToolReturnAccumulator accumulator, ToolManifest manifest,
+            string tempToolPath, string zipName, IUnpackZipToolSupport unpackSupport)
         {
-            public ToolInfo(ToolManifest manifest)
+            foreach (var ppc in accumulator.Installations.Keys)
             {
-                PackageVersion = manifest.Version;
-                PackageName = manifest.Name.Text;
-                PackageIdentifier = manifest.Identifier;
-            }
+                string pathToPackageInstallScript = null;
+                if (ppc.ProgramName.Equals(@"R") && accumulator.Installations[ppc].Count != 0)
+                {
+                    string installScript = manifest.Programs.FirstOrDefault(program =>
+                        Equals(new ProgramPathContainer(program.Name, program.Version), ppc))?.InstallScript ?? INSTALL_R_PACKAGES;
+                    pathToPackageInstallScript = Path.Combine(tempToolPath, ToolManifest.TOOL_INF, installScript);
+                    if (!File.Exists(pathToPackageInstallScript))
+                    {
+                        throw new ToolExecutionException(TextUtil.LineSeparate(string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Error__There_is_a_file_missing_the__0__zip, zipName),
+                                                                string.Empty,
+                                                                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_Tool_Uses_R_and_specifies_Packages_without_an__0__file_in_the_tool_inf_directory_, installScript)));
+                    }
+                }
 
-            public string PackageVersion { get; }
-            public string PackageName { get; }
-            public string PackageIdentifier { get; }
+                string path = unpackSupport.InstallProgram(ppc, accumulator.Installations[ppc], pathToPackageInstallScript);
+                if (path == null)
+                    return false;
+                if (path != string.Empty)
+                {
+                    if (Settings.Default.ToolFilePaths.ContainsKey(ppc))
+                        Settings.Default.ToolFilePaths.Remove(ppc);
+                    Settings.Default.ToolFilePaths.Add(ppc, path);
+                }
+            }
+            return true;
         }
 
         /// <summary>
@@ -559,20 +571,8 @@ namespace pwiz.Skyline.Model.Tools
             {
                 throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME));
             }
-            // ReSharper disable LocalizableElement
-            CheckNonEmptyValue(manifest.Identifier, ToolManifest.FILE_NAME, "identifier");
-            CheckNonEmptyValue(Version.TryParse(manifest.Version, out _) ? manifest.Version : null, ToolManifest.FILE_NAME, "version");
-            CheckNonEmptyValue(manifest.Name?.Text, ToolManifest.FILE_NAME, "name");
-            // ReSharper restore LocalizableElement
-            var validMenuItems = new List<ToolManifestMenuItem>();
-            foreach (var menuItem in manifest.MenuItems)
-            {
-                if (string.IsNullOrWhiteSpace(menuItem.Title?.Text) || string.IsNullOrWhiteSpace(menuItem.Command))
-                    accumulator.AddMessage(GetMissingTitleOrCommandMessage(ToolManifest.FILE_NAME));
-                else
-                    validMenuItems.Add(menuItem);
-            }
-            manifest.MenuItems = validMenuItems;
+            for (int i = 0; i < manifest.InvalidMenuItemCount; i++)
+                accumulator.AddMessage(GetMissingTitleOrCommandMessage(ToolManifest.FILE_NAME));
             return manifest;
         }
 
@@ -584,7 +584,7 @@ namespace pwiz.Skyline.Model.Tools
                 throw new ToolExecutionException(TextUtil.LineSeparate(
                     Resources.ToolInstaller_UnpackZipTool_The_selected_zip_file_is_not_a_valid_installable_tool_,
                     string.Format(ToolsResources.ToolInstaller_GetToolInfo_Error__It_does_not_contain_the_required__0__in_the__1__directory_,
-                                  INFO_PROPERTIES, TOOL_INF)));
+                                  INFO_PROPERTIES, ToolManifest.TOOL_INF)));
             }
             ExternalToolProperties info;
             try
@@ -707,7 +707,7 @@ namespace pwiz.Skyline.Model.Tools
         /// <summary>
         /// The files in tool-inf with the given names, which must all exist.
         /// </summary>
-        private static IList<FileInfo> GetToolInfFiles(DirectoryInfo toolInfDir, IEnumerable<string> fileNames, ToolInfo toolInfo)
+        private static IList<FileInfo> GetToolInfFiles(DirectoryInfo toolInfDir, IEnumerable<string> fileNames, string toolName)
         {
             var files = new List<FileInfo>();
             foreach (var fileName in fileNames)
@@ -717,14 +717,19 @@ namespace pwiz.Skyline.Model.Tools
                 if (fileName != Path.GetFileName(fileName) || !file.Exists)
                 {
                     throw new ToolExecutionException(string.Format(ToolsResources.ToolInstaller_AddToolFromProperties_Missing_the_file__0___Tool__1__import_failed,
-                        Path.Combine(TOOL_INF, fileName), toolInfo.PackageName));
+                        Path.Combine(ToolManifest.TOOL_INF, fileName), toolName));
                 }
                 files.Add(file);
             }
             return files;
         }
 
-        private static bool HandleAnnotations(Func<List<AnnotationDef>, bool?> shouldOverwriteAnnotations, IEnumerable<FileInfo> skyFiles)
+        /// <summary>
+        /// The annotation definitions in <paramref name="skyFiles"/> to add to Skyline: the new
+        /// ones, and the ones that differ from Skyline's if the user agrees to replace them. Null
+        /// if the user canceled.
+        /// </summary>
+        private static List<AnnotationDef> GetAnnotationsToAdd(Func<List<AnnotationDef>, bool?> shouldOverwriteAnnotations, IEnumerable<FileInfo> skyFiles)
         {
             var srmSerialzer = new XmlSerializer(typeof(SrmDocument));
             var conflictAnnotations = new List<AnnotationDef>();
@@ -766,24 +771,19 @@ namespace pwiz.Skyline.Model.Tools
             if (!overwriteAnnotations.HasValue)
             {
                 // Cancelled by user
-                return false;
+                return null;
             }
 
             if (overwriteAnnotations == true)
             {
                 newAnnotations.AddRange(conflictAnnotations);
             }
-
-            foreach (AnnotationDef annotation in newAnnotations)
-            {
-                Settings.Default.AnnotationDefList.SetValue(annotation);
-            }
-            return true;
+            return newAnnotations;
         }
 
-        private static void HandleLegacyQuaSAR(ToolInfo info)
+        private static void HandleLegacyQuaSAR(string packageIdentifier)
         {
-            if (info.PackageIdentifier.Equals(@"URN:LSID:carr.broadinstitute.org:quasar"))
+            if (packageIdentifier.Equals(@"URN:LSID:carr.broadinstitute.org:quasar"))
             {
                 var deprecatedQuaSAR = Settings.Default.ToolList.FirstOrDefault(toolDesc =>
                    toolDesc.Title.Equals(ToolList.DEPRECATED_QUASAR.Title) &&
@@ -946,7 +946,7 @@ namespace pwiz.Skyline.Model.Tools
         private static bool? IsOverwrite(ShouldOverwrite shouldOverwrite,
                                         List<ToolDescription> toolsToBeOverwritten,
                                         List<ReportOrViewSpec> existingReports,
-                                        ToolInfo toolInfo)
+                                        ToolManifest manifest)
         {
             if (toolsToBeOverwritten.Count > 0)
             {
@@ -958,26 +958,25 @@ namespace pwiz.Skyline.Model.Tools
                 string toolCollectionVersion = tool.PackageVersion;
 
                 return shouldOverwrite(toolCollectionName, toolCollectionVersion, existingReports,
-                                            toolInfo.PackageVersion, toolInfo.PackageName);
+                                            manifest.Version, manifest.Name.Text);
             }
             else if (existingReports.Count > 0)
             {
-                return shouldOverwrite(null, null, existingReports, toolInfo.PackageVersion, toolInfo.PackageName);
+                return shouldOverwrite(null, null, existingReports, manifest.Version, manifest.Name.Text);
             }
             // No conflicts
             return true;
         }
 
         private static void AddTool(ToolManifestMenuItem menuItem,
-                                    IList<ToolManifestProgram> programs,
                                     UnzipToolReturnAccumulator accumulator,
-                                    ToolInfo toolInfo,
+                                    ToolManifest manifest,
                                     string placeHolderToolPath,
                                     string tempToolPath,
                                     IDictionary<string, string> reportRenameMapping)
         {
             string title = menuItem.Title.Text.Trim();
-            string command = ProcessCommand(menuItem.Command, title, programs, tempToolPath, accumulator);
+            string command = ProcessCommand(menuItem.Command, title, tempToolPath, accumulator);
             if (string.IsNullOrEmpty(command))
                 return;
 
@@ -1042,21 +1041,23 @@ namespace pwiz.Skyline.Model.Tools
                                                menuItem.ArgsCollectorType ?? string.Empty,
                                                placeHolderToolPath,
                                                annotations,
-                                               toolInfo.PackageVersion,
-                                               toolInfo.PackageIdentifier,
-                                               toolInfo.PackageName)
+                                               manifest.Version,
+                                               manifest.Identifier,
+                                               manifest.Name.Text)
             {
                 TitleTranslations = titleTranslations,
                 Hidden = menuItem.Hidden
             });
         }
 
-        private static string ProcessCommand(string command, string title, IList<ToolManifestProgram> programs,
-            string tempToolPath, UnzipToolReturnAccumulator accumulator)
+        /// <summary>
+        /// The command a menu item runs, relative to $(ToolDir) when it is a file in the tool, or null,
+        /// with a message, when that file is missing.
+        /// </summary>
+        private static string ProcessCommand(string command, string title, string tempToolPath, UnzipToolReturnAccumulator accumulator)
         {
             command = command.Trim();
-            var programPathContainer = ToolMacros.GetProgramPathContainer(command);
-            if (!ToolDescription.IsWebPageCommand(command) && programPathContainer == null)
+            if (!ToolDescription.IsWebPageCommand(command) && ToolMacros.GetProgramPathContainer(command) == null)
             {
                 // ReSharper disable once LocalizableElement
                 if (command.StartsWith(ToolMacros.TOOL_DIR + "\\"))
@@ -1069,12 +1070,6 @@ namespace pwiz.Skyline.Model.Tools
                     return null;
                 }
                 command = Path.Combine(ToolMacros.TOOL_DIR, command);
-            }
-            else if (programPathContainer != null) // If it is a ProgramPath macro
-            {
-                // Only a command that is installed asks for its program and that program's packages
-                var program = programs.FirstOrDefault(p => Equals(new ProgramPathContainer(p.Name, p.Version), programPathContainer));
-                AddProgram(accumulator, programPathContainer, program?.Packages.ToList() ?? new List<ToolPackage>());
             }
             return command;
         }

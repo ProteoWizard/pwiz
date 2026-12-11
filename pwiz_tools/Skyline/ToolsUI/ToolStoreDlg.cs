@@ -249,17 +249,13 @@ namespace pwiz.Skyline.ToolsUI
         /// </summary>
         private static string GetSkylineVersionText(ToolManifest manifest)
         {
-            var skylineVersion = ToolInstaller.GetSkylineVersion();
-            var platform = ToolManifestMenuItem.CurrentPlatform;
             var lines = new List<string>();
             if (manifest.MinSkylineVersion != null)
             {
                 lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
                     Program.Name, manifest.MinSkylineVersion));
             }
-            var newerMenuItemVersion = manifest.MenuItems.Where(item => item.RunsOn(platform))
-                .Select(item => item.MinSkylineVersion)
-                .Where(version => version != null && version > skylineVersion).Min();
+            var newerMenuItemVersion = manifest.GetNextMenuItemVersion(ToolManifest.CurrentSkylineVersion, ToolManifestMenuItem.CurrentPlatform);
             if (newerMenuItemVersion != null)
             {
                 lines.Add(string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
@@ -626,7 +622,8 @@ namespace pwiz.Skyline.ToolsUI
         /// <summary>
         /// Why this Skyline cannot install the tool, which only its tool.json can say, or null.
         /// </summary>
-        public string IncompatibilityMessage => Manifest?.GetIncompatibilityMessage(DisplayName);
+        public string IncompatibilityMessage => Manifest?.GetIncompatibilityMessage(DisplayName,
+            ToolManifest.CurrentSkylineVersion, ToolManifestMenuItem.CurrentPlatform);
 
         public bool IsCompatible => IncompatibilityMessage == null;
 

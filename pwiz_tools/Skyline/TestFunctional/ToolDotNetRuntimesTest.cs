@@ -175,7 +175,7 @@ namespace pwiz.SkylineTestFunctional
         private string MakeToolZip(string name, string netCoreVersion)
         {
             string folder = TestFilesDir.GetTestPath(name);
-            string toolInf = Path.Combine(folder, ToolInstaller.TOOL_INF);
+            string toolInf = Path.Combine(folder, ToolManifest.TOOL_INF);
             Directory.CreateDirectory(toolInf);
             File.WriteAllLines(Path.Combine(toolInf, @"info.properties"), new[]
             {

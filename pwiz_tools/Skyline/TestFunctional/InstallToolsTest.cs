@@ -27,6 +27,7 @@ using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
@@ -93,6 +94,8 @@ namespace pwiz.SkylineTestFunctional
                 TestHiddenToolManifestItem();
 
                 TestInvalidToolManifest();
+
+                TestCanceledProgramInstall();
 
                 ClearAllTools();
                 if (Skyline.Program.StressTest)
@@ -432,7 +435,7 @@ namespace pwiz.SkylineTestFunctional
         /// </summary>
         private void TestToolManifest()
         {
-            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            var skylineVersion = ToolManifest.CurrentSkylineVersion;
             var nextMajorVersion = new Version(skylineVersion.Major + 1, 0);
             var manifest = new ToolManifest
             {
@@ -569,9 +572,57 @@ namespace pwiz.SkylineTestFunctional
             };
         }
 
+        /// <summary>
+        /// Canceling the installation of a program the tool needs, the last question installing asks,
+        /// leaves Skyline's tools and reports as they were.
+        /// </summary>
+        private void TestCanceledProgramInstall()
+        {
+            const string reportName = "CanceledInstallReport";
+            string toolPath = TestFilesDir.GetTestPath("CanceledProgramInstall");
+            var manifest = new ToolManifest
+            {
+                Identifier = "CanceledProgramInstall",
+                Version = "1.0",
+                Name = new LocalizedText("CanceledProgramInstall"),
+                ReportFiles = { "Report.skyr" },
+                Programs = { new ToolManifestProgram { Name = "BogusProgram", Version = "4.0", Packages = { new ToolPackage { Name = "BogusPackage" } } } },
+                MenuItems = { new ToolManifestMenuItem { Title = new LocalizedText("CanceledTool"), Command = "$(ProgramPath(BogusProgram,4.0))" } }
+            };
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, "Report.skyr",
+                File.ReadAllText(TestFilesDir.GetTestPath("TestReport.skyr")).Replace("Test Report", reportName));
+            var reportKey = PersistedViews.ExternalToolsGroup.Id.ViewName(reportName);
+            Assert.IsFalse(ReportSharing.GetExistingReports().ContainsKey(reportKey));
+            int toolCount = Settings.Default.ToolList.Count;
+
+            Assert.IsNull(ToolInstaller.UnpackZipTool(toolPath, new CancelProgramInstallSupport()));
+            Assert.IsFalse(ReportSharing.GetExistingReports().ContainsKey(reportKey));
+            Assert.AreEqual(toolCount, Settings.Default.ToolList.Count);
+        }
+
+        private class CancelProgramInstallSupport : IUnpackZipToolSupport
+        {
+            public bool? ShouldOverwriteAnnotations(List<AnnotationDef> annotations)
+            {
+                return true;
+            }
+
+            public bool? ShouldOverwrite(string toolCollectionName, string toolCollectionVersion, List<ReportOrViewSpec> reportList, string foundVersion,
+                string newCollectionName)
+            {
+                return true;
+            }
+
+            public string InstallProgram(ProgramPathContainer ppc, ICollection<ToolPackage> packages, string pathToInstallScript)
+            {
+                return null;
+            }
+        }
+
         private static void WriteToolInfFile(string toolPath, string fileName, params string[] lines)
         {
-            string toolInfDir = Path.Combine(toolPath, ToolInstaller.TOOL_INF);
+            string toolInfDir = Path.Combine(toolPath, ToolManifest.TOOL_INF);
             Directory.CreateDirectory(toolInfDir);
             File.WriteAllLines(Path.Combine(toolInfDir, fileName), lines);
         }

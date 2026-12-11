@@ -29,6 +29,8 @@ using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json.Serialization;
 using pwiz.Common.SystemUtil.Zip;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 
 namespace pwiz.Skyline.Model.Tools
 {
@@ -42,6 +44,11 @@ namespace pwiz.Skyline.Model.Tools
     public class ToolManifest
     {
         public const string FILE_NAME = "tool.json";
+
+        /// <summary>
+        /// The folder of a tool zip that holds tool.json and the other files that describe the tool.
+        /// </summary>
+        public const string TOOL_INF = "tool-inf";
 
         /// <summary>
         /// The longest tool.json that is read from a tool zip that has not been downloaded, where
@@ -58,15 +65,20 @@ namespace pwiz.Skyline.Model.Tools
         };
 
         /// <summary>
-        /// Reads a tool.json. A tool author's mistake in it, such as a trailing comma or a version
-        /// that is not a version, throws <see cref="InvalidDataException"/>, which callers treat as
-        /// bad data rather than as a defect in Skyline.
+        /// Reads a tool.json as installing it would, or returns null for one that is just "null".
+        /// A tool author's mistake in it, such as a trailing
+        /// comma, a version that is not a version, or no identifier, throws
+        /// <see cref="InvalidDataException"/>, which callers treat as bad data rather than as a defect
+        /// in Skyline. A menu item without a title or a command is left out, and counted in
+        /// <see cref="InvalidMenuItemCount"/>, so that the Tool Store and installation agree on which
+        /// items the tool has.
         /// </summary>
         public static ToolManifest Deserialize(string json)
         {
+            ToolManifest manifest;
             try
             {
-                var manifest = JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
+                manifest = JsonConvert.DeserializeObject<ToolManifest>(json, SERIALIZER_SETTINGS);
                 if (manifest == null)
                     return null;
                 // A null list is the same as an empty one, but a null in a list is a mistake
@@ -82,13 +94,32 @@ namespace pwiz.Skyline.Model.Tools
                     if (menuItem.Platforms != null)
                         CheckNoNulls(menuItem.Platforms, @"platforms");
                 }
-                return manifest;
             }
             catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
                                               exception is FormatException || exception is InvalidCastException ||
                                               exception is OverflowException)
             {
                 throw new InvalidDataException(exception.Message, exception);
+            }
+            // ReSharper disable LocalizableElement
+            CheckRequired(manifest.Identifier, "identifier");
+            CheckRequired(System.Version.TryParse(manifest.Version, out _) ? manifest.Version : null, "version");
+            CheckRequired(manifest.Name?.Text, "name");
+            // ReSharper restore LocalizableElement
+            var validMenuItems = manifest.MenuItems.Where(item =>
+                !string.IsNullOrWhiteSpace(item.Title?.Text) && !string.IsNullOrWhiteSpace(item.Command)).ToList();
+            manifest.InvalidMenuItemCount = manifest.MenuItems.Count - validMenuItems.Count;
+            manifest.MenuItems = validMenuItems;
+            return manifest;
+        }
+
+        private static void CheckRequired(string value, string propertyName)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                throw new InvalidDataException(string.Format(
+                    Resources.ToolInstaller_UnpackZipTool_Error__The__0__does_not_contain_a_valid__1__attribute_,
+                    FILE_NAME, propertyName));
             }
         }
 
@@ -112,7 +143,7 @@ namespace pwiz.Skyline.Model.Tools
         /// </summary>
         public static ToolManifest ReadFromZip(PartialZipReader zipReader)
         {
-            string entryName = ToolInstaller.TOOL_INF + @"/" + FILE_NAME;
+            string entryName = TOOL_INF + @"/" + FILE_NAME;
             var entry = zipReader.Entries.FirstOrDefault(e =>
                 string.Equals(e.Name.Replace('\\', '/'), entryName, StringComparison.OrdinalIgnoreCase));
             if (entry == null)
@@ -163,6 +194,19 @@ namespace pwiz.Skyline.Model.Tools
         public List<ToolManifestProgram> Programs { get; set; } = new List<ToolManifestProgram>();
         public List<ToolManifestMenuItem> MenuItems { get; set; } = new List<ToolManifestMenuItem>();
 
+        /// <summary>
+        /// The menu items <see cref="Deserialize"/> left out because they have no title or command.
+        /// </summary>
+        [JsonIgnore]
+        public int InvalidMenuItemCount { get; private set; }
+
+        /// <summary>
+        /// The version of this Skyline, or the highest possible version when it cannot be read,
+        /// since a build that cannot report its version is not older than this code.
+        /// </summary>
+        public static Version CurrentSkylineVersion =>
+            System.Version.TryParse(Install.BareVersion, out var version) ? version : new Version(int.MaxValue, int.MaxValue);
+
         public bool AppliesTo(Version skylineVersion)
         {
             return MinSkylineVersion == null || MinSkylineVersion <= skylineVersion;
@@ -198,12 +242,22 @@ namespace pwiz.Skyline.Model.Tools
         }
 
         /// <summary>
-        /// Why this Skyline cannot install the tool, or null if it can. <paramref name="toolName"/>
-        /// is what the message calls the tool.
+        /// The first version of Skyline after <paramref name="skylineVersion"/> that installs more of
+        /// the menu items that run on <paramref name="platform"/>, or null if no later version does.
         /// </summary>
-        public string GetIncompatibilityMessage(string toolName)
+        public Version GetNextMenuItemVersion(Version skylineVersion, string platform)
         {
-            var skylineVersion = ToolInstaller.GetSkylineVersion();
+            return MenuItems.Where(item => item.RunsOn(platform))
+                .Select(item => item.MinSkylineVersion)
+                .Where(version => version != null && version > skylineVersion).Min();
+        }
+
+        /// <summary>
+        /// Why a version of Skyline on a platform cannot install the tool, or null if it can.
+        /// <paramref name="toolName"/> is what the message calls the tool.
+        /// </summary>
+        public string GetIncompatibilityMessage(string toolName, Version skylineVersion, string platform)
+        {
             if (!AppliesTo(skylineVersion))
             {
                 return string.Format(
@@ -216,7 +270,6 @@ namespace pwiz.Skyline.Model.Tools
                     ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
                     toolName, Program.Name, skylineVersion);
             }
-            var platform = ToolManifestMenuItem.CurrentPlatform;
             if (!RunsOn(platform, skylineVersion))
             {
                 return string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
