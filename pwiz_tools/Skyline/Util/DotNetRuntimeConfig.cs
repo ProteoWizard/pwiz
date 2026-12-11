@@ -189,17 +189,8 @@ namespace pwiz.Skyline.Util
     /// <summary>
     /// A shared framework, such as Microsoft.NETCore.App, and the version a program was built for.
     /// </summary>
-    public class DotNetFramework
+    public sealed record DotNetFramework(string Name, Version Version)
     {
-        public DotNetFramework(string name, Version version)
-        {
-            Name = name;
-            Version = version;
-        }
-
-        public string Name { get; }
-        public Version Version { get; }
-
         public override string ToString()
         {
             return Name + @" " + Version;
