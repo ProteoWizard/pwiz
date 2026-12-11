@@ -29,9 +29,18 @@ namespace pwiz.SkylineAvalonia.Alerts;
 /// </summary>
 internal sealed class MultiButtonMsgDlg : MessageDialog
 {
-    private MultiButtonMsgDlg(string message)
-        : base(message, MainWindow.AppName, MessageButtons.OkCancel, MessageResult.Ok)
+    private MultiButtonMsgDlg(string message, MessageButtons buttons = MessageButtons.OkCancel, MessageResult defaultResult = MessageResult.Ok)
+        : base(message, MainWindow.AppName, buttons, defaultResult)
     {
+    }
+
+    /// <summary>
+    /// Asks a question with Yes, No and Cancel over <paramref name="owner"/>, as MultiButtonMsgDlg with BUTTON_YES,
+    /// BUTTON_NO and a cancel button asks it; the task gives the button pressed.
+    /// </summary>
+    public static Task<MessageResult> ShowYesNoCancel(Window owner, string message)
+    {
+        return new MultiButtonMsgDlg(message, MessageButtons.YesNoCancel, MessageResult.Yes).ShowMessage(owner);
     }
 
     /// <summary>Asks the question over <paramref name="owner"/>; the task gives true for OK.</summary>

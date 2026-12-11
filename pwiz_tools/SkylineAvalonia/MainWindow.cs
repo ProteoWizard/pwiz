@@ -469,6 +469,9 @@ internal sealed class MainWindow : Window
         var importFasta = new MenuItem { Header = "_FASTA..." };
         importFasta.Click += async (_, _) => await ImportFastaAsync();
         import.Items.Add(importFasta);
+        var importDocument = new MenuItem { Header = "_Document..." };
+        importDocument.Click += (_, _) => ImportDocument();
+        import.Items.Add(importDocument);
         file.Items.Add(import);
         var exportReport = new MenuItem { Header = "_Report..." };
         exportReport.Click += (_, _) => ShowExportReportDialog();
@@ -1085,6 +1088,69 @@ internal sealed class MainWindow : Window
             if (import.SelectPath != null)
                 Select(new[] { import.SelectPath });
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// File > Import > Document..., as SkylineWindow.importDocumentMenuItem_Click and ImportFiles: the targets of
+    /// Skyline documents added after the selected target, as one change, selecting the first added. A document
+    /// with results, for which Skyline asks how to merge them, is not supported yet.
+    /// </summary>
+    private void ImportDocument()
+    {
+        if (Document == null)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        FileDialogs.ShowOpenFileDialog(this, new FileDialogOptions
+        {
+            Title = "Import Skyline Document",
+            DefaultExt = SrmDocument.EXT,
+            Filter = TextUtil.FileDialogFiltersAll(SrmDocument.FILTER_DOC),
+        }).ContinueWith(task =>
+        {
+            if (task.IsCompletedSuccessfully && task.Result is { } path)
+                ImportDocumentFile(path);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void ImportDocumentFile(string path)
+    {
+        if (Document is not { } docCurrent)
+            return;
+        if (MeasuredResults.HasResults(new[] { path }))
+        {
+            _ = MessageDialog.ShowAsync(this, "Importing a document with results is not supported yet.", AppName);
+            return;
+        }
+        SrmDocument docNew;
+        IdentityPath? firstAdded;
+        try
+        {
+            using var reader = new StreamReader(PathEx.SafePath(path));
+            docNew = docCurrent.ImportDocumentXml(reader, path, MeasuredResults.MergeAction.remove, false,
+                (_, _) => null, _tree.SelectedNode?.Path, out firstAdded, out _, false);
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(this, string.Format(CultureInfo.CurrentCulture, "Failed importing file {0}. {1}",
+                path, e.Message), AppName);
+            return;
+        }
+        if (ReferenceEquals(docNew, docCurrent))
+            return;
+        _documentWindow.ModifyDocument("Import Skyline document data", doc =>
+        {
+            docNew.ValidateResults();
+            if (!ReferenceEquals(doc, docCurrent))
+                throw new InvalidDataException("Unexpected document change during operation.");
+            return docNew;
+        }, docPair => pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateCountChangeEntry(
+            pwiz.Skyline.Model.AuditLog.MessageType.imported_doc, pwiz.Skyline.Model.AuditLog.MessageType.imported_docs,
+            docPair.NewDocumentType, new[] { pwiz.Skyline.Model.AuditLog.AuditLogPath.Create(path) }, 1,
+            pwiz.Skyline.Model.AuditLog.MessageArgs.DefaultSingular, null));
+        if (firstAdded != null)
+            _documentWindow.SelectedPath = firstAdded;
     }
 
     /// <summary>File > Import > FASTA..., as SkylineWindow.importFASTAMenuItem_Click.</summary>

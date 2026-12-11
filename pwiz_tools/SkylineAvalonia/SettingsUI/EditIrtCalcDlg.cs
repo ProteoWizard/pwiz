@@ -23,10 +23,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
@@ -123,7 +127,15 @@ internal sealed class EditIrtCalcDlg : Window
         fields.Children.Add(_gridStandard);
         fields.Children.Add(new TextBlock { Text = "Other iRT values:", Margin = new Thickness(0, 6, 0, 0) });
         fields.Children.Add(_gridLibrary);
-        fields.Children.Add(_numPeptides);
+        // Add, as btnAddResults_Click: its menu adds iRT values from the document's results
+        var addResults = new MenuItem { Header = "Add Results..." };
+        addResults.Click += (_, _) => AddResults();
+        var add = new Button { Content = "Add...", Flyout = new MenuFlyout { Items = { addResults } } };
+        var libraryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        libraryRow.Children.Add(add);
+        _numPeptides.VerticalAlignment = VerticalAlignment.Center;
+        libraryRow.Children.Add(_numPeptides);
+        fields.Children.Add(libraryRow);
         var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(0, 6, 0, 0) };
         var regressionType = new StackPanel { Spacing = 2 };
         regressionType.Children.Add(new TextBlock { Text = "Regression type:" });
@@ -358,6 +370,203 @@ internal sealed class EditIrtCalcDlg : Window
     {
         _calibrate.Content = _libraryPeptides.Count != 0 ? "Recalibrate..." : "Calibrate...";
         _numPeptides.Text = string.Format(CultureInfo.CurrentCulture, _libraryPeptides.Count == 1 ? "{0} Peptide" : "{0} Peptides", _libraryPeptides.Count);
+    }
+
+    /// <summary>
+    /// Add Results, as LibraryGridViewDriver.AddResults: the iRT values of the document's peptides, from their
+    /// measured times in each run regressed against the standards, added to the other peptides.
+    /// </summary>
+    private void AddResults()
+    {
+        if (_standardPeptides.Count < CalibrateIrtDlg.MIN_STANDARD_PEPTIDES && AllPeptides.Any())
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "Please enter at least {0} standard peptides.", CalibrateIrtDlg.MIN_STANDARD_PEPTIDES));
+            return;
+        }
+        if (!_document.Settings.HasResults)
+        {
+            ShowError("The active document must contain results in order to add iRT values.");
+            return;
+        }
+        ProcessedIrtAverages irtAverages;
+        try
+        {
+            var providers = _document.Settings.MeasuredResults.MSDataFileInfos
+                .Select(fileInfo => (IRetentionTimeProvider)new DocumentRetentionTimeProvider(_document, fileInfo)).ToArray();
+            irtAverages = ProcessRetentionTimes(providers, _standardPeptides.ToArray());
+        }
+        catch (Exception x)
+        {
+            ShowError(TextUtil.LineSeparate("An error occurred attempting to add results from current document.", x.Message));
+            return;
+        }
+        AddToLibrary(irtAverages);
+    }
+
+    private ProcessedIrtAverages ProcessRetentionTimes(IRetentionTimeProvider[] providers, DbIrtPeptide[] standards) =>
+        RCalcIrt.ProcessRetentionTimes(new SilentProgressMonitor(), providers, standards, _libraryPeptides.ToArray(), SelectedRegressionType);
+
+    /// <summary>
+    /// As LibraryGridViewDriver.AddToLibrary: asks in an <see cref="AddIrtPeptidesDlg"/> what to do with the
+    /// peptides already there, offers to recalibrate the standards to the peptides added, and adds them.
+    /// </summary>
+    private void AddToLibrary(ProcessedIrtAverages irtAverages)
+    {
+        if (IsRedundant)
+        {
+            AskRecalibrate(irtAverages, AddIrtPeptidesAction.replace);
+            return;
+        }
+        GetPeptideLists(irtAverages.DbIrtPeptides, out _, out var changed, out var overwrite, out var keep);
+        new AddIrtPeptidesDlg(irtAverages, changed, overwrite, keep).ShowDialog<AddIrtPeptidesAction?>(this).ContinueWith(task =>
+        {
+            if (task.Result is { } action)
+                AskRecalibrate(irtAverages, action);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void AskRecalibrate(ProcessedIrtAverages irtAverages, AddIrtPeptidesAction action)
+    {
+        if (!irtAverages.CanRecalibrateStandards(_standardPeptides))
+        {
+            AddPeptides(irtAverages, action, null);
+            return;
+        }
+        string message = TextUtil.LineSeparate(
+            pwiz.Skyline.Properties.Resources.LibraryGridViewDriver_AddToLibrary_Do_you_want_to_recalibrate_the_iRT_standard_values_relative_to_the_peptides_being_added_,
+            pwiz.Skyline.Properties.Resources.LibraryGridViewDriver_AddToLibrary_This_can_improve_retention_time_alignment_under_stable_chromatographic_conditions_);
+        Alerts.MultiButtonMsgDlg.ShowYesNoCancel(this, message).ContinueWith(task =>
+        {
+            switch (task.Result)
+            {
+                case MessageResult.Yes:
+                    List<DbIrtPeptide> newStandards;
+                    ProcessedIrtAverages recalibrated;
+                    try
+                    {
+                        newStandards = irtAverages.RecalibrateStandards(_standardPeptides.ToArray());
+                        recalibrated = ProcessRetentionTimes(irtAverages.ProviderData.Select(data => data.RetentionTimeProvider).ToArray(),
+                            newStandards.ToArray());
+                    }
+                    catch (Exception x)
+                    {
+                        ShowError(TextUtil.LineSeparate("An error occurred while recalibrating.", x.Message));
+                        return;
+                    }
+                    AddPeptides(recalibrated, action, newStandards);
+                    break;
+                case MessageResult.No:
+                    AddPeptides(irtAverages, action, null);
+                    break;
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void AddPeptides(ProcessedIrtAverages irtAverages, AddIrtPeptidesAction action, List<DbIrtPeptide>? newStandards)
+    {
+        var peptidesNew = irtAverages.DbIrtPeptides.ToList();
+        if (newStandards != null)
+        {
+            _standardPeptides.Clear();
+            _standardPeptides.AddRange(newStandards);
+            ShowPeptides(_gridStandard, _standardPeptides);
+        }
+        GetPeptideLists(peptidesNew, out var libraryIndices, out _, out var overwrite, out var keep);
+        var setOverwrite = new HashSet<Target>(overwrite);
+        var setKeep = new HashSet<Target>(keep);
+        foreach (var peptide in peptidesNew)
+        {
+            var target = peptide.ModifiedTarget;
+            if (!libraryIndices.TryGetValue(target, out int index))
+            {
+                _libraryPeptides.Add(peptide);
+                continue;
+            }
+            if (setKeep.Contains(target))
+                continue;
+            var existing = _libraryPeptides[index];
+            if (IsRedundant || action == AddIrtPeptidesAction.replace || setOverwrite.Contains(target))
+            {
+                existing.Irt = peptide.Irt;
+                existing.TimeSource = peptide.TimeSource;
+            }
+            else if (action == AddIrtPeptidesAction.average && !Equals(peptide, existing))
+            {
+                existing.Irt = (peptide.Irt + existing.Irt) / 2;
+            }
+        }
+        ShowPeptides(_gridLibrary, _libraryPeptides);
+        if (newStandards != null)
+            HandleStandardsChanged();
+    }
+
+    /// <summary>
+    /// As LibraryGridViewDriver.GetPeptideLists: where each new peptide already is among the others, and which of
+    /// those change, are replaced because their values came from MS/MS scans, or kept because theirs came from peaks.
+    /// </summary>
+    private void GetPeptideLists(IEnumerable<DbIrtPeptide> peptidesNew, out LibKeyMap<int> libraryIndices,
+        out List<Target> changed, out List<Target> overwrite, out List<Target> keep)
+    {
+        var indices = ImmutableList.ValueOf(Enumerable.Range(0, _libraryPeptides.Count)
+            .Where(i => _libraryPeptides[i].ModifiedTarget != null));
+        libraryIndices = new LibKeyMap<int>(indices, indices.Select(i => _libraryPeptides[i].ModifiedTarget.GetLibKey(Adduct.EMPTY).LibraryKey));
+        changed = new List<Target>();
+        overwrite = new List<Target>();
+        keep = new List<Target>();
+        foreach (var peptide in peptidesNew)
+        {
+            if (!libraryIndices.TryGetValue(peptide.ModifiedTarget, out int index))
+                continue;
+            var existing = _libraryPeptides[index];
+            if (Equals(peptide, existing))
+                continue;
+            if (peptide.TimeSource != existing.TimeSource && existing.TimeSource.HasValue)
+            {
+                if (existing.TimeSource.Value == (int)TimeSource.scan)
+                {
+                    overwrite.Add(peptide.ModifiedTarget);
+                    continue;
+                }
+                if (existing.TimeSource.Value == (int)TimeSource.peak)
+                {
+                    keep.Add(peptide.ModifiedTarget);
+                    continue;
+                }
+            }
+            changed.Add(peptide.ModifiedTarget);
+        }
+        changed.Sort();
+        overwrite.Sort();
+        keep.Sort();
+    }
+
+    /// <summary>As LibraryGridViewDriver.DocumentRetentionTimeProvider: the measured times of the document's peptides in one run.</summary>
+    private sealed class DocumentRetentionTimeProvider : IRetentionTimeProvider
+    {
+        private readonly Dictionary<Target, double> _times = new();
+
+        public DocumentRetentionTimeProvider(SrmDocument document, ChromFileInfo fileInfo)
+        {
+            Name = fileInfo.FilePath.ToString();
+            foreach (var nodePep in document.Molecules)
+            {
+                var modSeq = document.Settings.GetModifiedSequence(nodePep);
+                if (_times.ContainsKey(modSeq))
+                    continue;
+                var centerTime = nodePep.GetSchedulingTime(fileInfo.FileId);
+                if (centerTime.HasValue)
+                    _times.Add(modSeq, centerTime.Value);
+            }
+        }
+
+        public string Name { get; }
+
+        public double? GetRetentionTime(Target sequence) => _times.TryGetValue(sequence, out var time) ? time : null;
+
+        public TimeSource? GetTimeSource(Target sequence) => TimeSource.peak;
+
+        public IEnumerable<MeasuredRetentionTime> PeptideRetentionTimes =>
+            _times.Select(pepTime => new MeasuredRetentionTime(pepTime.Key, pepTime.Value));
     }
 
     private bool DatabaseChanged

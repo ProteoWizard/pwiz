@@ -26,6 +26,7 @@ using Pwiz.Graph;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
+using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -374,7 +375,49 @@ internal sealed class RetentionTimeRegressionView : GraphView
         }
         calculator.Items.Add(ChoiceItem("Auto", string.IsNullOrEmpty(Settings.Default.RTCalculatorName),
             () => Settings.Default.RtCalculatorOption = new RtCalculatorOption.Irt(string.Empty)));
+        calculator.Items.Add(new Separator());
+        var add = new MenuItem { Header = "Add..." };
+        add.Click += (_, _) => EditCalculator(null);
+        calculator.Items.Add(add);
+        // As RetentionTimesContextMenu: Edit Current shows only for a calculator of the regression the user can edit
+        if ((_snapshot?.RegressionRefined ?? _snapshot?.RegressionAll)?.Calculator is RCalcIrt current)
+        {
+            var editCurrent = new MenuItem { Header = "Edit Current..." };
+            editCurrent.Click += (_, _) => EditCalculator(current);
+            calculator.Items.Add(editCurrent);
+        }
         return calculator;
+    }
+
+    /// <summary>
+    /// Calculator > Add and Edit Current, as RetentionTimesContextMenu.addCalculatorContextMenuItem_Click and
+    /// SkylineWindow.ShowEditCalculatorDlg: an iRT calculator added to the user's, or the regression's edited, and
+    /// the document's predictor given the edited one when it used the calculator before.
+    /// </summary>
+    private void EditCalculator(RCalcIrt? calcOld)
+    {
+        if (_state is not { } state || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+        var list = Settings.Default.RTScoreCalculatorList;
+        var existing = list.Where(calc => !Equals(calc.Name, calcOld?.Name)).ToList();
+        new SettingsUI.EditIrtCalcDlg(state.Document, calcOld, existing).ShowDialog<RCalcIrt?>(owner).ContinueWith(task =>
+        {
+            if (task.Result is not { } calcNew || Equals(calcNew, calcOld))
+                return;
+            Settings.Default.RTScoreCalculatorList = Settings.Default.RTScoreCalculatorList.ChangeValue(calcNew);
+            if (calcOld == null)
+                return;
+            state.DataSchema.SkylineWindow.ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Update {0} calculator", calcNew.Name),
+                doc =>
+                {
+                    var regressionDoc = doc.Settings.PeptideSettings.Prediction.RetentionTime;
+                    if (regressionDoc == null || !Equals(calcOld.Name, regressionDoc.Calculator.Name) || Equals(calcNew, regressionDoc.Calculator))
+                        return doc;
+                    return doc.ChangeSettings(doc.Settings.ChangePeptidePrediction(predict =>
+                        predict.ChangeRetentionTime(predict.RetentionTime.ChangeCalculator(calcNew))));
+                },
+                pwiz.Skyline.Model.AuditLog.AuditLogEntry.SettingsLogFunction);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>Set Threshold, as SkylineWindow.ShowRegressionRTThresholdDlg: the least r of the refined regression.</summary>
