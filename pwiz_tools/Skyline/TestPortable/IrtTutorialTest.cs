@@ -66,6 +66,8 @@ namespace pwiz.SkylineTestPortable
         private const string SHOW_ADVANCED = "Show Advanced >>";
         private const string UNSCHED_HUMAN1_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_1_30min-5-35";
         private const string UNSCHED_HUMAN2_FILEROOT = "A_D110907_SiRT_HELA_11_nsMRM_150selected_2_30min-5-35";
+        private const string UNSCHED_90MIN_FILEROOT = "A_D110913_SiRT_HELA_11_nsMRM_150selected_90min-5-40_TRID2215_01";
+        private const string SCHED_90MIN_FILEROOT = "A_D110913_SiRT_HELA_11_sMRM_150selected_90min-5-40_SIMPLE";
         private const int PEPTIDE_COUNT = 11, TRANSITION_COUNT = 33;
         // The iRT values grids show, which is all a user, or a test, can read of them
         private const double DISPLAY_TOLERANCE = 0.005;
@@ -95,6 +97,13 @@ namespace pwiz.SkylineTestPortable
             ImportHumanCalibrationRuns();
             FindUnintegratedTransitions();
             AddHumanIrtValues();
+            Recalibrate90MinuteGradient();
+            ExportScheduledList();
+            ImportScheduledRun();
+            ReviewPredictedPeak();
+            AddLibraryIrtValues();
+            InspectYeastDocument();
+            AddYeastResults();
         }
 
         // Load raw files for iRT calculator calibration, p. 2: the standard document's two runs, each a replicate
@@ -468,6 +477,222 @@ namespace pwiz.SkylineTestPortable
             VerifyRTRegression(-1, 0.15, 15.09, 0.99985);
             Assert.AreEqual(0, OutlierCount(regression));
             App.SaveDocument(GetTestPath("iRT Human+Standard Calibrate.sky"));
+        }
+
+        // Recalibrate method to 90-minute gradient, p. 20: the human document with its standards, NSAQ... deleted,
+        // the predictor using measured times in a 5 minute window; p. 19: the unscheduled 90-minute run imported,
+        // its regression against the calculator, all but the standards outliers
+        private void Recalibrate90MinuteGradient()
+        {
+            App.OpenDocument(GetTestPath("iRT Human+Standard.sky"));
+            WaitForDocumentLoaded();
+            var find = Shown(() => App.ClickMainMenuItem("Edit > Find..."), "FindNodeDlg");
+            // The Find form remembers Unintegrated transitions from p. 14, which would find a transition first
+            Completed(find.CheckItem(ALSO_SEARCH_FOR, FindResources.UnintegratedTransitionFinder_DisplayName_Unintegrated_transitions, false));
+            Completed(find.SetValue("Find what", "NSAQ"));
+            Completed(find.ClickButton("Find Next"));
+            Completed(find.DismissWithButton("Close"));
+            var selected = App.Document.FindNode(App.SelectedPath) as PeptideDocNode;
+            Assert.IsNotNull(selected, App.SelectedPath.ToString());
+            StringAssert.StartsWith(selected.Peptide.Sequence, "NSAQ");
+            int peptideCount = App.Document.PeptideCount;
+            Completed(App.ClickMainMenuItem("Edit > Delete"));
+            Assert.AreEqual(peptideCount - 1, App.Document.PeptideCount);
+
+            var peptideSettings = Opened(App.ClickMainMenuItem("Settings > Peptide Settings..."), "PeptideSettingsUI");
+            Completed(peptideSettings.ClickButton("Prediction"));
+            Completed(peptideSettings.SetValue("Retention time predictor", IRT_PREDICTOR_NAME));
+            Completed(peptideSettings.SetValue("Use measured retention times when present", true.ToString()));
+            Completed(peptideSettings.SetValue("Time window", 5.ToString(CultureInfo.CurrentCulture)));
+            Completed(peptideSettings.DismissWithAcceptButton());
+            var prediction = App.Document.Settings.PeptideSettings.Prediction;
+            Assert.AreEqual(IRT_PREDICTOR_NAME, prediction.RetentionTime?.Name);
+            Assert.IsTrue(prediction.UseMeasuredRTs);
+            Assert.AreEqual(5, prediction.MeasuredRTWindow);
+
+            ImportSingleRun(UNSCHED_90MIN_FILEROOT);
+            var regression = ShowRegressionGraph();
+            VerifyRTRegression(-1, 0.40, 24.77, 0.9998);
+            Assert.AreEqual(147, OutlierCount(regression));
+        }
+
+        // Export new 90-minute scheduled transition list, p. 22: one scheduled list of at most 265 concurrent transitions
+        private void ExportScheduledList()
+        {
+            const string scheduledBasename = "iRT Human+Standard";
+            var exportDlg = Opened(App.ClickMainMenuItem("File > Export > Transition List..."), "ExportMethodDlg");
+            Completed(exportDlg.SetValue("Multiple methods", true.ToString()));
+            Completed(exportDlg.SetValue("Method type", ExportMethodType.Scheduled.GetLocalizedString()));
+            Completed(exportDlg.SetValue("Max concurrent transitions", 265.ToString(CultureInfo.CurrentCulture)));
+            string firstPath = GetTestPath(scheduledBasename + "_0001.csv");
+            var saveDialog = OpenedNext(exportDlg.ClickButton("OK"), "Dialog");
+            Completed(saveDialog.SetValue("File name", GetTestPath(scheduledBasename + TextUtil.EXT_CSV)));
+            Completed(saveDialog.DismissWithAcceptButton());
+            WaitForCondition(() => File.Exists(firstPath), message: @"Expecting " + firstPath);
+            WaitForCondition(() => !App.OpenWindows.Any(window => window.FormId == exportDlg.FormId),
+                message: @"Expecting the export dialog to close");
+            Assert.AreEqual(1223, File.ReadAllLines(firstPath).Length);
+            Assert.IsFalse(File.Exists(GetTestPath(scheduledBasename + "_0002.csv")));
+        }
+
+        // Import scheduled data, p. 23: the unscheduled run removed, the scheduled one imported; p. 24: its regression,
+        // then with a threshold of 0.998; p. 25: the 2 outliers it leaves out removed, and the residuals shown
+        private void ImportScheduledRun()
+        {
+            var manageResults = Opened(App.ClickMainMenuItem("Edit > Manage Results..."), "ManageResultsDlg");
+            Completed(manageResults.ClickButton("Remove All"));
+            Completed(manageResults.DismissWithAcceptButton());
+            WaitForCondition(() => !App.Document.Settings.HasResults, message: @"Expecting the replicates removed");
+            App.SaveDocument(GetTestPath("iRT Human+Standard.sky"));
+            ImportSingleRun(SCHED_90MIN_FILEROOT);
+
+            var regression = ShowRegressionGraph();
+            VerifyRTRegression(-1, 0.358, 25.920, 0.91606);
+            Assert.AreEqual(0, OutlierCount(regression));
+
+            var threshold = Opened(regression.ClickMenuItem(null, "Set Threshold..."), "RegressionRTThresholdDlg");
+            Completed(threshold.SetValue("Threshold", 0.998.ToString(CultureInfo.CurrentCulture)));
+            Completed(threshold.DismissWithAcceptButton());
+            Assert.AreEqual(2, OutlierCount(regression));
+            VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
+
+            int peptideCount = App.Document.PeptideCount;
+            Completed(regression.ClickMenuItem(null, "Remove Outliers"));
+            Assert.AreEqual(peptideCount - 2, App.Document.PeptideCount);
+            Completed(regression.ClickMenuItem(null, "Plot > Residuals"));
+            VerifyRTRegression(-1, 0.393, 24.85, 0.9989);
+            Assert.AreEqual(0, OutlierCount(regression));
+            Completed(regression.ClickMenuItem(null, "Plot > Correlation"));
+        }
+
+        // Review a peak and its predicted retention time, p. 26: DATNVGDEGGFAPNILENK's best peak at 47.3 minutes,
+        // predicted at 47.6. The WinForms test reads both from the chromatogram graph; no verb reads the peak the
+        // graph marks, so the peak is the document's, and the prediction is the one the graph draws, of the
+        // document's predictor for the peptide in the run.
+        private void ReviewPredictedPeak()
+        {
+            FindTarget("DATNVG");
+            var document = App.Document;
+            var nodePep = document.FindNode(App.SelectedPath) as PeptideDocNode;
+            Assert.IsNotNull(nodePep, App.SelectedPath.ToString());
+            var bestPeak = nodePep.TransitionGroups.First().Results[0].Single().RetentionTime;
+            Assert.IsNotNull(bestPeak);
+            Assert.AreEqual(47.3, bestPeak.Value, 0.05);
+            var settings = document.Settings;
+            var modSeq = settings.GetModifiedSequence(nodePep.SourceUnmodifiedTarget, IsotopeLabelType.light, nodePep.ExplicitMods);
+            var fileId = settings.MeasuredResults.Chromatograms[0].MSDataFileInfos[0].FileId;
+            var predictedRT = settings.PeptideSettings.Prediction.RetentionTime.GetRetentionTime(modSeq, fileId);
+            Assert.IsTrue(predictedRT.HasValue);
+            Assert.AreEqual(47.6, predictedRT.Value, 0.05);
+        }
+
+        // Import retention times from a spectral library, p. 31: the yeast library's peptides added to the calculator,
+        // 558 new, its one run converted, 3 already there from peaks kept, the standards not recalibrated: 706 in all
+        private void AddLibraryIrtValues()
+        {
+            var regression = ShowRegressionGraph();
+            var editIrtCalc = Opened(regression.ClickMenuItem(null, TreePath("Calculator", "Edit Current...")), "EditIrtCalcDlg");
+            // The 148 human peptides of p. 18
+            Assert.AreEqual(148, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            Completed(editIrtCalc.ClickButton("Add..."));
+            var addLibrary = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Spectral Library..."), "AddIrtSpectralLibrary");
+            Completed(addLibrary.SetValue("A spectral library file", true.ToString()));
+            Completed(addLibrary.SetValue("File path", GetTestPath(Path.Combine("Yeast+Standard", "Yeast_iRT_C18_0_00001.blib"))));
+            var addPeptides = OpenedNext(addLibrary.DismissWithAcceptButton(), "AddIrtPeptidesDlg");
+            // As the WinForms test's PeptidesCount, RunsConvertedCount and KeepPeptidesCount, as the dialog tells them
+            var texts = addPeptides.GetTexts();
+            AssertTextShown(texts, @"558 new peptides will be added");
+            // Libraries now convert through internal alignment to single RT scale
+            AssertTextShown(texts, @"1 run was successfully converted");
+            AssertTextShown(texts, @"3 peptide iRT values calculated from chromatogram peaks will be kept");
+            var recalibrate = OpenedNext(addPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
+            Completed(recalibrate.DismissWithButton("No"));
+            Assert.AreEqual(706, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            CommitIrtCalc(editIrtCalc);
+        }
+
+        // Inspect MS1 filtered Skyline file created from library DDA data, p. 32: the yeast document's regression
+        // against the calculator, and its first peptide's best peaks in the two runs. The WinForms test also checks
+        // the times of the MS/MS IDs the chromatogram graphs mark, which no verb reads.
+        private void InspectYeastDocument()
+        {
+            App.OpenDocument(GetTestPath(Path.Combine("Yeast+Standard", "Yeast+Standard (refined) - 2min.sky")));
+            WaitForDocumentLoaded();
+            App.SelectedPath = App.Document.GetPathTo((int)SrmDocument.Level.Molecules, 0);
+            var regression = ShowRegressionGraph();
+            VerifyRTRegression(-1, 0.3, 19.37, 0.9998);
+            var nodePep = App.Document.Molecules.First();
+            Assert.AreEqual(37.6, BestPeakTime(nodePep, "Velos_2011_1110_RJ_16"), 0.05);
+            Assert.AreEqual(37.4, BestPeakTime(nodePep, "Velos_2011_1110_RJ_14"), 0.05);
+        }
+
+        private double BestPeakTime(PeptideDocNode nodePep, string replicateName)
+        {
+            Assert.IsTrue(App.Document.Settings.MeasuredResults.TryGetChromatogramSet(replicateName, out _, out int replicateIndex), replicateName);
+            var retentionTime = nodePep.TransitionGroups.First().Results[replicateIndex].Single().RetentionTime;
+            Assert.IsNotNull(retentionTime, replicateName);
+            return retentionTime.Value;
+        }
+
+        // Add results and verify add dialog counts, p. 33: the yeast document's two runs, no new peptides, 558 values
+        // from MS/MS scans replaced with values from peaks, 3 already there; the standards not recalibrated
+        private void AddYeastResults()
+        {
+            var regression = ShowRegressionGraph();
+            var editIrtCalc = Opened(regression.ClickMenuItem(null, TreePath("Calculator", "Edit Current...")), "EditIrtCalcDlg");
+            // The 706 peptides of p. 31
+            Assert.AreEqual(706, Rows(editIrtCalc, GRID_LIBRARY).Length);
+            Completed(editIrtCalc.ClickButton("Add..."));
+            var addPeptides = Opened(editIrtCalc.ClickMenuItem("Add...", "Add Results..."), "AddIrtPeptidesDlg");
+            // As the WinForms test's PeptidesCount, RunsConvertedCount, OverwritePeptidesCount and ExistingPeptidesCount
+            var texts = addPeptides.GetTexts();
+            AssertTextShown(texts, @"No new peptides will be added");
+            AssertTextShown(texts, @"2 runs were successfully converted");
+            AssertTextShown(texts, @"558 peptide iRT values calculated from MS/MS scans will be replaced");
+            AssertTextShown(texts, @"3 peptides already have values in the library");
+            var recalibrate = OpenedNext(addPeptides.DismissWithAcceptButton(), "MultiButtonMsgDlg");
+            Completed(recalibrate.DismissWithButton("No"));
+            // As the WinForms test, OK alone: the yeast document's predictor does not change with the calculator
+            Completed(editIrtCalc.DismissWithAcceptButton());
+            WaitForCondition(() => !App.OpenWindows.Any(window => window.FormId == editIrtCalc.FormId),
+                message: @"Expecting the calculator's editor to close");
+            // No new peptides: the database still has the 706 of p. 31
+            Assert.AreEqual(706, IrtDb.GetIrtDb(GetTestPath(IRT_CALC_NAME + IrtDb.EXT)).ReadPeptides().Count(peptide => !peptide.Standard));
+            App.SaveDocument(GetTestPath(Path.Combine("Yeast+Standard", "Yeast+Standard (refined) - 2min.sky")));
+        }
+
+        // As the WinForms test's CommitIrtCalcChange: OK in the calculator's editor, which updates the document's predictor
+        private void CommitIrtCalc(IUiWindow editIrtCalc)
+        {
+            var docBefore = App.Document;
+            Completed(editIrtCalc.DismissWithAcceptButton());
+            WaitForCondition(() => !ReferenceEquals(docBefore, App.Document), message: @"Expecting the predictor's calculator updated");
+            WaitForDocumentLoaded();
+        }
+
+        // A run imported as a new replicate named for it, as the WinForms test's ImportNewResults of one file
+        private void ImportSingleRun(string fileRoot)
+        {
+            var importResults = Opened(App.ClickMainMenuItem("File > Import > Results..."), "ImportResultsDlg");
+            Completed(importResults.SetValue("Add single-injection replicates in files", true.ToString()));
+            var openDataSource = Opened(importResults.ClickButton("OK"), "OpenDataSourceDialog");
+            Completed(openDataSource.SetValue("Source name", GetTestPath(string.Empty)));
+            Completed(openDataSource.ClickButton("Open"));
+            Completed(openDataSource.SetValue(LIST_BOX, fileRoot + MZML));
+            openDataSource.ClickButton("Open");
+            WaitForCondition(() => App.Document.Settings.HasResults &&
+                                   App.Document.Settings.MeasuredResults.Chromatograms.Any(chromatograms => chromatograms.Name == fileRoot),
+                IMPORT_WAIT_MILLIS, @"Expecting a replicate for " + fileRoot);
+            WaitForDocumentLoaded(IMPORT_WAIT_MILLIS);
+        }
+
+        // View > Retention Times > Regression > Score To Run, shown or brought forward
+        private IUiWindow ShowRegressionGraph()
+        {
+            if (!App.OpenWindows.Any(IsRegressionGraph))
+                Completed(App.ClickMainMenuItem(TreePath("View", "Retention Times", "Regression", "Score To Run")));
+            WaitForCondition(() => App.OpenWindows.Any(IsRegressionGraph), message: @"Expecting the regression graph");
+            return App.OpenWindows.Single(IsRegressionGraph);
         }
 
         private static void AssertTextShown(IList<string> texts, string expected)
