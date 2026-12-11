@@ -48,6 +48,9 @@ internal sealed class TargetsContextMenu
         if (document == null)
             return menu;
         var selected = _tree.SelectedNodes;
+        // As SequenceTree.CanPickChildren, for the children picked here
+        if (selected.Count == 1 && PopupPickList.CanPick(selected[0].DocNode))
+            menu.Items.Add(Item("Pick Children", (_, _) => _mainWindow.ShowPickChildren()));
         if (selected.Count > 0)
             menu.Items.Add(Item("Delete", (_, _) => _mainWindow.DeleteSelectedTargets()));
         if (selected.Any(node => node.DocNode is PeptideDocNode { IsDecoy: false }))

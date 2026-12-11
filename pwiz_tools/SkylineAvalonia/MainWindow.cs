@@ -496,6 +496,8 @@ internal sealed class MainWindow : Window
         delete.Click += (_, _) => DeleteSelectedTargets();
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
+        edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
+        edit.Items.Add(new Separator());
         var insert = new MenuItem { Header = "_Insert" };
         var insertProteins = new MenuItem { Header = "Pr_oteins..." };
         insertProteins.Click += (_, _) => ShowPasteDlg(EditUI.PasteDlg.TABS.ProteinList);
@@ -1312,6 +1314,59 @@ internal sealed class MainWindow : Window
         DocNodeDeleter.DeleteIdentityPaths(_documentWindow, "Delete", paths);
         if (selectAfter != null && Document?.FindNode(selectAfter) != null)
             Select(new[] { selectAfter });
+    }
+
+    /// <summary>The path of the peptide the selected node is or is in, as SequenceTree.GetNodeOfType, or null.</summary>
+    private IdentityPath? SelectedPeptidePath
+    {
+        get
+        {
+            var path = _tree.SelectedNode?.Path;
+            if (path == null || path.Length <= (int)SrmDocument.Level.Molecules)
+                return null;
+            return path.GetPathTo((int)SrmDocument.Level.Molecules);
+        }
+    }
+
+    /// <summary>
+    /// Edit > Modify Peptide, as SkylineWindow.ModifyPeptide for a peptide: its modifications, chosen in an
+    /// <see cref="EditPepModsDlg"/>. A small molecule is not modified here.
+    /// </summary>
+    private void ModifyPeptide()
+    {
+        var path = SelectedPeptidePath;
+        if (Document is not { } document || path == null || document.FindNode(path) is not PeptideDocNode { Peptide.IsCustomMolecule: false } nodePep)
+            return;
+        new EditPepModsDlg(document.Settings, nodePep).ShowDialog<object?>(this).ContinueWith(task =>
+        {
+            if (ReferenceEquals(task.Result, EditPepModsDlg.Cancelled) || Document is not { } docCurrent)
+                return;
+            var explicitMods = (ExplicitMods?)task.Result;
+            var listStaticMods = Settings.Default.StaticModList.ToArray();
+            var listHeavyMods = Settings.Default.HeavyModList.ToArray();
+            ModifyDocument(string.Format(CultureInfo.CurrentCulture, "Modify {0}", nodePep.ModifiedSequenceDisplay),
+                docCurrent.ChangePeptideMods(path, explicitMods, false, listStaticMods, listHeavyMods));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Pick Children on the Targets tree's right-click menu, as SrmTreeNode.ShowPickList: the children of the
+    /// selected node, chosen in a <see cref="PopupPickList"/>.
+    /// </summary>
+    internal void ShowPickChildren()
+    {
+        var path = _tree.SelectedNode?.Path;
+        if (Document is not { } document || path == null || document.FindNode(path) is not PeptideDocNode nodePep)
+            return;
+        new PopupPickList(document.Settings, nodePep).ShowDialog<PopupPickList.PickedList?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } picked || Document is not { } docCurrent)
+                return;
+            // As SrmTreeNode.Pick: nothing to do when the pick is what the peptide has
+            if (ArrayUtil.EqualsDeep(picked.Chosen.ToArray(), nodePep.Children.ToArray()) && nodePep.AutoManageChildren == picked.AutoManageChildren)
+                return;
+            ModifyDocument("Pick children", (SrmDocument)docCurrent.PickChildren(docCurrent.Settings, path, picked, false));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>

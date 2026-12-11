@@ -48,6 +48,7 @@ namespace pwiz.SkylineTestPortable
         private const string HEAVY_R = "Label:13C(6)15N(4) (C-term R)";
         private const string HEAVY_K = "Label:13C(6)15N(2) (C-term K)";
         private const string HEAVY_R_13C = "Label:13C(6) (C-term R)";
+        private const string LABEL_13C = "Label:13C";
         private const string LIBRARY_LIST = "Libraries";
         private const string ISOTOPE_LIST = "Isotope modifications";
         private const string MRMER_REPLICATE = "silac_1_to_4";
@@ -89,8 +90,62 @@ namespace pwiz.SkylineTestPortable
             AdjustPeakBoundaries();
             PrepareStudy7Document();
             InsertStudy7TransitionList();
-            // Adjusting Modifications Manually, p. 19, is where this port stops: Edit > Modify, the Edit
-            // Modifications form and the Pick Children pop-up are not in Avalonia Skyline yet
+            // Adjusting Modifications Manually, p. 19
+            AdjustModifications("AGLCQTFVYGGCR", true, 'V', 747.348);
+            AdjustModifications("IVGGWECEK", true, 'V', 541.763);
+            AdjustModifications("YEVQGEVFTKPQLWP", false, 'L', 913.974);
+            App.SaveDocument(GetTestPath(@"Study 7\Study7.sky"));
+        }
+
+        // A peptide's heavy arginine moved from its C-terminus to one of its amino acids, as 13C alone, in Edit >
+        // Modify Peptide, and the precursor that gives picked with Pick Children
+        private void AdjustModifications(string peptideSeq, bool removeCTerminalMod, char aa13C, double expectedPrecursorMz)
+        {
+            FindTarget(peptideSeq);
+            var editPepMods = Opened(App.ClickMainMenuItem("Edit > Modify Peptide..."), "EditPepModsDlg");
+            // The rows all read alike, so a combo box is picked out by its place: in reading order, each amino
+            // acid has its structural one, then its heavy one
+            string HeavyCombo(int indexAA) => string.Format(CultureInfo.InvariantCulture, "{0}[{1}]",
+                UiName == UI_WINFORMS ? "LiteDropDownList" : "ComboBox", 2 * indexAA + 1);
+            if (removeCTerminalMod)
+                Completed(editPepMods.SetValue(HeavyCombo(peptideSeq.Length - 1), string.Empty));
+            string label13C = HeavyCombo(peptideSeq.IndexOf(aa13C));
+            if (editPepMods.GetOptions(label13C).Contains(LABEL_13C))
+                Completed(editPepMods.SetValue(label13C, LABEL_13C));
+            else
+            {
+                var editMod = Opened(editPepMods.SetValue(label13C, @"<Add...>"), "EditStaticModDlg");
+                Completed(editMod.SetValue("Name", LABEL_13C));
+                Completed(editMod.SetValue("13C", true.ToString()));
+                TakeScreenshot(editMod, 20);
+                Completed(editMod.DismissWithAcceptButton());
+                Assert.AreEqual(LABEL_13C, editPepMods.GetValue(label13C));
+                TakeScreenshot(editPepMods, 21);
+            }
+            var document = App.Document;
+            Completed(editPepMods.DismissWithAcceptButton());
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the modifications to change");
+
+            var nodePep = App.Document.Peptides.Single(peptide => peptide.Peptide.Sequence == peptideSeq);
+            var heavyMods = nodePep.ExplicitMods.GetModifications(IsotopeLabelType.heavy);
+            var mod13C = heavyMods.Single(mod => mod.IndexAA == peptideSeq.IndexOf(aa13C)).Modification;
+            Assert.AreEqual(LABEL_13C, mod13C.Name);
+            Assert.AreEqual(LabelAtoms.C13, mod13C.LabelAtoms);
+            if (removeCTerminalMod)
+                Assert.IsFalse(heavyMods.Any(mod => mod.IndexAA == peptideSeq.Length - 1));
+
+            // As the original: among the precursors the peptide could have is one with the m/z the tutorial expects,
+            // which the pick adds
+            var pickList = Shown(() => App.GetWindow(TargetsFormId).ClickMenuItem("Targets", "Pick Children"), "PopupPickList");
+            string mzText = expectedPrecursorMz.ToString(CultureInfo.CurrentCulture);
+            string choice = pickList.GetOptions(string.Empty).Single(option => option.Contains(mzText));
+            Completed(pickList.CheckItem(string.Empty, choice, true));
+            document = App.Document;
+            Completed(pickList.ClickButton("OK"));
+            WaitForCondition(() => !ReferenceEquals(document, App.Document), message: @"Expecting the precursor to be picked");
+            nodePep = App.Document.Peptides.Single(peptide => peptide.Peptide.Sequence == peptideSeq);
+            Assert.IsTrue(nodePep.TransitionGroups.Any(group => group.PrecursorMz.Value.ToString(CultureInfo.CurrentCulture).Contains(mzText)),
+                string.Format(@"Expecting a precursor of m/z {0} for {1}", mzText, peptideSeq));
         }
 
         // Preparing a Document to Accept the Study 7 Transition List, p. 18: heavy arginine labeled with 13C alone
