@@ -154,9 +154,6 @@
   <data name="PercolatorQValues_ComputePepWinnerMap_Population_target_decoy_competition" xml:space="preserve">
     <value>Population target/decoy competition</value>
   </data>
-  <data name="PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values" xml:space="preserve">
-    <value>Per-run peptide q-values</value>
-  </data>
   <data name="PercolatorQValues_ComputePerRunPrecursorQvalues_Per_run_precursor_q_values" xml:space="preserve">
     <value>Per-run precursor q-values</value>
   </data>

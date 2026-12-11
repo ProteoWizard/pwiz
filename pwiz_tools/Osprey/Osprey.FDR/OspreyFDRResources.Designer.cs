@@ -241,15 +241,6 @@ namespace pwiz.Osprey.FDR {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Per-run peptide q-values.
-        /// </summary>
-        public static string PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values {
-            get {
-                return ResourceManager.GetString("PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Per-run precursor q-values.
         /// </summary>
         public static string PercolatorQValues_ComputePerRunPrecursorQvalues_Per_run_precursor_q_values {

@@ -464,7 +464,6 @@ namespace pwiz.Osprey.Tasks
                     continue;
                 var record = TrainingEvidence.Compute(target.Entry, target.Row, target.RunQ, target.Score,
                     evidenceWindow, claimants, windowSettings);
-                record.RunPeptideQ = target.RunPeptideQ;
                 result.Add(record);
             }
             return result;
@@ -538,7 +537,7 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// A reconciled target row with its library entry and the three run values the export
+        /// A reconciled target row with its library entry and the two run values the export
         /// reads from its q-value record. The row is the export projection's
         /// (<see cref="ParquetScoreCache.LoadTrainingExportRows"/>): scalars, PIN features and
         /// the reference XIC, with no CWT candidates or fragment arrays.
@@ -550,7 +549,6 @@ namespace pwiz.Osprey.Tasks
                 Row = row;
                 Entry = entry;
                 RunQ = record?.RunPrecursorQvalue ?? double.NaN;
-                RunPeptideQ = record?.RunPeptideQvalue ?? double.NaN;
                 Score = record?.Score ?? double.NaN;
             }
 
@@ -559,7 +557,6 @@ namespace pwiz.Osprey.Tasks
 
             /// <summary>Run precursor q; NaN when the run has no record, which no threshold admits.</summary>
             public double RunQ { get; }
-            public double RunPeptideQ { get; }
             public double Score { get; }
         }
     }

@@ -14,18 +14,18 @@ one-run-per-precursor training selection, `OSPREY_TRAIN_PICK_RUN` (maccoss/ospre
 | Classification | Count |
 |---|---:|
 | STALE-RUST-DOC | 49 |
-| INTENTIONAL-CSHARP-DESIGN | 50 |
+| INTENTIONAL-CSHARP-DESIGN | 51 |
 | UNVERIFIED | 7 (+1 resolved) |
 | FLAG-GATED | 2 |
 | PORT-ERROR | 1 |
-| **Total** | **110** |
+| **Total** | **111** |
 
 ### Count by severity
 
 | Severity | Count |
 |---|---:|
 | major | 6 |
-| minor | 49 |
+| minor | 50 |
 | info | 55 |
 
 The 6 `major` items are: the sparse-library calibration retry omission (doc 04), the reconciliation RT-tolerance formula (doc 05, C# tracks current Rust — doc stale), the missing `FdrLevel::Protein` variant (doc 07), the `--task` CLI redesign (doc 15), the Razor determinism concern (doc 16), and the absence of the `OSPREY_TRACE_PEPTIDE` facility (doc 18). Only the first and fifth of those are substantive behavioral concerns; the rest are intentional redesigns or doc-lag.
@@ -239,6 +239,7 @@ Legend — Classification: **STALE** = STALE-RUST-DOC, **INTENT** = INTENTIONAL-
 | STALE | Default `--fdr-level` is Precursor, not Peptide | Default Peptide | Defaults Precursor (matches Rust `FdrLevel::default()`; doc prose stale) | `OspreyConfig.cs:284` | minor |
 | STALE | No gbdt/FastTree method in either impl | Lab memory mentions Rust `--fdr-method gbdt` | At generation, no gbdt symbol anywhere. Since then C# gained the experimental gbdt classifier (`OSPREY_FDR_MODEL=gbdt`, a C#-only addition); Rust still has none | `OspreyConfig.cs` (`FdrClassifier`) | info |
 | UNVER | Simple scores on coelution_sum, not ROC-AUC best feature (**U4**) | Best single feature by ROC AUC | Resolved: Simple was deleted (#4543) | - | minor |
+| INTENT | One run q-value, the precursor's | Computes and stores `run_peptide_qvalue` beside `run_precursor_qvalue`; gates first-pass compaction, consensus and protein FDR on it; floors experiment q and writes the blib per-run q as max(precursor, peptide) | No run peptide q-value: every such gate reads the run precursor q, the floor and the blib per-run q are the run precursor q, and `--fdr-level` selects at the experiment level only. The sidecar record is 28 bytes (v10), not 36 | `IFdrRow.cs`; `FdrScoresSidecar.cs`; `PercolatorQValues.cs` | minor |
 | INTENT | Streaming-only Percolator (matches Rust v26.7.0) | Direct path removed v26.7.0 | `DispatchSvm` always streams; former direct branch removed for parity | `PercolatorEngine.cs:336` | info |
 | INTENT | Experiment peptide PEP | One experiment precursor PEP per base_id | Also a peptide-level PEP from the experiment peptide competition, both passes (`FdrExperimentRecord.PeptidePep`, experiment sidecar v4), written to the blib as `RefSpectra.PeptidePep` | `PercolatorQValues.ComputeWinnerPeps`; `StreamedCompetitionState.CompetePeptides` | minor |
 

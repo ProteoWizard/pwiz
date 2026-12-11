@@ -898,7 +898,6 @@ namespace pwiz.Osprey.Test
                 CoelutionSum = 123.456,
                 Score = -2.5,
                 RunPrecursorQvalue = 0.011,
-                RunPeptideQvalue = 0.022,
                 ExperimentProteinQvalue = 0.033,
                 ExperimentPrecursorQvalue = 0.044,
                 ExperimentPeptideQvalue = 0.055,
@@ -1054,7 +1053,7 @@ namespace pwiz.Osprey.Test
                         }
                         Accept(f, r, rows.EntryIds[r], rows.IsDecoys[r], rows.Charges[r], rows.Peptides[r],
                             rows.Scores[r], exp.Aggregate, rows.ApexRts[r],
-                            new FdrQValues(rows.RunPrecursorQvalues[r], rows.RunPeptideQvalues[r],
+                            new FdrQValues(rows.RunPrecursorQvalues[r],
                                 exp.PrecursorQ, exp.PeptideQ, exp.Pep, exp.PeptidePep));
                     }
                 }
@@ -1086,7 +1085,6 @@ namespace pwiz.Osprey.Test
             private static bool SameQValues(FdrQValues a, FdrQValues b)
             {
                 return a.RunPrecursorQvalue.Equals(b.RunPrecursorQvalue) &&
-                       a.RunPeptideQvalue.Equals(b.RunPeptideQvalue) &&
                        a.ExperimentPrecursorQvalue.Equals(b.ExperimentPrecursorQvalue) &&
                        a.ExperimentPeptideQvalue.Equals(b.ExperimentPeptideQvalue) &&
                        a.Pep.Equals(b.Pep);
@@ -1182,11 +1180,11 @@ namespace pwiz.Osprey.Test
         ///
         /// A THIRD arm runs the streaming path with pass 1's run-scope output captured and served
         /// back to pass 2, which is how a cold production run behaves once pass 1 has written each
-        /// file's sidecar. Pass 2 then reads both run q-values instead of re-deriving them, and
+        /// file's sidecar. Pass 2 then reads the run q-value instead of re-deriving it, and
         /// this arm is what holds that read-back to the same byte-identity as the sort: it is
         /// compared against the resident oracle, so it cannot pass by agreeing with a streaming
         /// arm that is itself wrong. It also counts the read-backs, and a marked variant serves
-        /// sentinel q-values, so the arm observes pass 2 reading - and emitting - what pass 1
+        /// a sentinel q-value, so the arm observes pass 2 reading - and emitting - what pass 1
         /// stored rather than inferring it from an output a recompute would also produce.
         ///
         /// A FOURTH arm serves a sidecar with one record too many, placed first so that accepting
@@ -1244,7 +1242,7 @@ namespace pwiz.Osprey.Test
 
             // Third arm: the same streaming path, but pass 1's finished run-scope output is
             // captured and handed back to the --model-diagnostics row walk instead of the walk
-            // recomputing it. On this arm the walk takes BOTH run q-values off the sidecar rather
+            // recomputing it. On this arm the walk takes the run q-value off the sidecar rather
             // than sorting the file again, so a divergence here - measured against the SAME
             // resident oracle, not merely against the other streaming arm - is the read-back
             // disagreeing with the sort it replaces.
@@ -1260,14 +1258,13 @@ namespace pwiz.Osprey.Test
             AssertSinkMatchesOracle(sinkRes, sinkSide, fixtureSide, projSet);
             Assert.AreEqual(projSet.TotalRows, sinkSide.RowFoldsChecked);
 
-            // The read-back must also be what the walk FOLDS. Served q-values replaced by sentinels
+            // The read-back must also be what the walk FOLDS. A served q-value replaced by a sentinel
             // no computation could produce must arrive at the fold unchanged; a walk that read the
             // sidecar but still folded a recompute would match the oracle above and fail here.
             const double markedPrecursorQ = 0.123456789;
-            const double markedPeptideQ = 0.987654321;
             var fixtureMarked = BuildMultiObservationEquivFixture(nFeat, out var featuresMarked);
             var marked = new SidecarStandIn(records => records.ConvertAll(rec =>
-                (rec.EntryId, rec.Score, markedPrecursorQ, markedPeptideQ)));
+                (rec.EntryId, rec.Score, markedPrecursorQ)));
             var sinkMarked = RunStreamingArm(fixtureMarked, featuresMarked, percConfig, marked, foldRows: true);
             Assert.AreEqual(fixtureMarked.Count, marked.ReadBacks);
             for (int f = 0; f < fixtureMarked.Count; f++)
@@ -1275,7 +1272,6 @@ namespace pwiz.Osprey.Test
                 for (int r = 0; r < fixtureMarked[f].Value.Count; r++)
                 {
                     Assert.AreEqual(markedPrecursorQ, sinkMarked.FoldQAt(f, r).RunPrecursorQvalue, 0.0);
-                    Assert.AreEqual(markedPeptideQ, sinkMarked.FoldQAt(f, r).RunPeptideQvalue, 0.0);
                 }
             }
 
@@ -1290,7 +1286,7 @@ namespace pwiz.Osprey.Test
             var fixtureLong = BuildMultiObservationEquivFixture(nFeat, out var featuresLong);
             var oneTooMany = new SidecarStandIn(records =>
             {
-                var served = new List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>(records);
+                var served = new List<(uint EntryId, double Score, double RunPrecQ)>(records);
                 // A zero-row file has no record to repeat; it is served as stored.
                 if (records.Count > 0)
                     served.Insert(0, records[0]);
@@ -2235,7 +2231,7 @@ namespace pwiz.Osprey.Test
             public List<string> FileNames => _flushes.ConvertAll(fl => fl.FileName);
 
             public void Flush(string fileName, int fileIndex, int rowCount, uint[] entryIds,
-                double[] scores, double[] runPrecursorQvalues, double[] runPeptideQvalues,
+                double[] scores, double[] runPrecursorQvalues,
                 double[] apexRts, FeatureSums featureSums)
             {
                 _flushes.Add(new Flushed
@@ -2245,7 +2241,6 @@ namespace pwiz.Osprey.Test
                     EntryIds = entryIds.Take(rowCount).ToArray(),
                     Scores = scores.Take(rowCount).ToArray(),
                     RunPrecursorQvalues = runPrecursorQvalues.Take(rowCount).ToArray(),
-                    RunPeptideQvalues = runPeptideQvalues.Take(rowCount).ToArray(),
                     ApexRts = apexRts.Take(rowCount).ToArray(),
                     FeatureSums = featureSums
                 });
@@ -2260,7 +2255,7 @@ namespace pwiz.Osprey.Test
 
             /// <summary>Feed one flushed file back as <c>tryStreamCompletedScores</c> would read
             /// it off that file's sidecar; false when the file was never flushed.</summary>
-            public bool Replay(string fileName, Action<uint, double, double, double> onRecord)
+            public bool Replay(string fileName, Action<uint, double, double> onRecord)
             {
                 int i = _flushes.FindIndex(fl => fl.FileName == fileName);
                 if (i < 0)
@@ -2268,8 +2263,7 @@ namespace pwiz.Osprey.Test
                 var flushed = _flushes[i];
                 for (int r = 0; r < flushed.Scores.Length; r++)
                 {
-                    onRecord(flushed.EntryIds[r], flushed.Scores[r],
-                        flushed.RunPrecursorQvalues[r], flushed.RunPeptideQvalues[r]);
+                    onRecord(flushed.EntryIds[r], flushed.Scores[r], flushed.RunPrecursorQvalues[r]);
                 }
                 return true;
             }
@@ -2291,7 +2285,6 @@ namespace pwiz.Osprey.Test
                         Assert.AreEqual(sink.ScoreAt(f, r), flushed.Scores[r], 0.0);
                         var q = sink.QAt(f, r);
                         Assert.AreEqual(q.RunPrecursorQvalue, flushed.RunPrecursorQvalues[r], 0.0);
-                        Assert.AreEqual(q.RunPeptideQvalue, flushed.RunPeptideQvalues[r], 0.0);
                         Assert.AreEqual(sink.ApexRtAt(f, r), flushed.ApexRts[r], 0.0);
                     }
                 }
@@ -2304,7 +2297,6 @@ namespace pwiz.Osprey.Test
                 public uint[] EntryIds;
                 public double[] Scores;
                 public double[] RunPrecursorQvalues;
-                public double[] RunPeptideQvalues;
                 public double[] ApexRts;
                 public FeatureSums FeatureSums;
             }
@@ -2350,7 +2342,7 @@ namespace pwiz.Osprey.Test
 
         /// <summary>
         /// Positional, bit-exact comparison of two sinks fed the same <paramref name="fixture"/>
-        /// rows in the same (file, row) order: score, the five q-values, the experiment aggregate,
+        /// rows in the same (file, row) order: score, the four q-values, the experiment aggregate,
         /// identity and apex RT. Returns the number of rows compared.
         /// </summary>
         private static int AssertSinksIdentical(List<KeyValuePair<string, List<FdrEntry>>> fixture,
@@ -2368,7 +2360,6 @@ namespace pwiz.Osprey.Test
                     var qExp = expected.QAt(f, r);
                     var qAct = actual.QAt(f, r);
                     Assert.AreEqual(qExp.RunPrecursorQvalue, qAct.RunPrecursorQvalue, 0.0);
-                    Assert.AreEqual(qExp.RunPeptideQvalue, qAct.RunPeptideQvalue, 0.0);
                     Assert.AreEqual(qExp.ExperimentPrecursorQvalue, qAct.ExperimentPrecursorQvalue, 0.0);
                     Assert.AreEqual(qExp.ExperimentPeptideQvalue, qAct.ExperimentPeptideQvalue, 0.0);
                     Assert.AreEqual(qExp.Pep, qAct.Pep, 0.0);
@@ -2456,14 +2447,14 @@ namespace pwiz.Osprey.Test
         /// </summary>
         private sealed class SidecarStandIn
         {
-            private readonly Dictionary<string, List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>> _files =
-                new Dictionary<string, List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>>(StringComparer.Ordinal);
-            private readonly Func<List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>,
-                List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>> _serve;
+            private readonly Dictionary<string, List<(uint EntryId, double Score, double RunPrecQ)>> _files =
+                new Dictionary<string, List<(uint EntryId, double Score, double RunPrecQ)>>(StringComparer.Ordinal);
+            private readonly Func<List<(uint EntryId, double Score, double RunPrecQ)>,
+                List<(uint EntryId, double Score, double RunPrecQ)>> _serve;
             private int _readBacks;
 
-            public SidecarStandIn(Func<List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>,
-                List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>> serve = null)
+            public SidecarStandIn(Func<List<(uint EntryId, double Score, double RunPrecQ)>,
+                List<(uint EntryId, double Score, double RunPrecQ)>> serve = null)
             {
                 _serve = serve;
             }
@@ -2485,13 +2476,13 @@ namespace pwiz.Osprey.Test
             public int ReadBacks => Volatile.Read(ref _readBacks);
 
             public FileRunScopeSink Write =>
-                (fileName, fileIndex, rowCount, entryIds, scores, runPrecQ, runPeptQ, apexRts, featureSums) =>
+                (fileName, fileIndex, rowCount, entryIds, scores, runPrecQ, apexRts, featureSums) =>
                 {
                     // Copied out, not retained: the sink contract says these arrays are the
                     // pass's own scratch and are reused after this returns.
-                    var records = new List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)>(rowCount);
+                    var records = new List<(uint EntryId, double Score, double RunPrecQ)>(rowCount);
                     for (int r = 0; r < rowCount; r++)
-                        records.Add((entryIds[r], scores[r], runPrecQ[r], runPeptQ[r]));
+                        records.Add((entryIds[r], scores[r], runPrecQ[r]));
                     lock (_files)
                         _files[fileName] = records;
                 };
@@ -2499,7 +2490,7 @@ namespace pwiz.Osprey.Test
             public CompletedScoreStreamer Read =>
                 (fileName, onRecord) =>
                 {
-                    List<(uint EntryId, double Score, double RunPrecQ, double RunPeptQ)> records;
+                    List<(uint EntryId, double Score, double RunPrecQ)> records;
                     lock (_files)
                     {
                         if (!_files.TryGetValue(fileName, out records))
@@ -2507,7 +2498,7 @@ namespace pwiz.Osprey.Test
                     }
                     Interlocked.Increment(ref _readBacks);
                     foreach (var rec in _serve == null ? records : _serve(records))
-                        onRecord(rec.EntryId, rec.Score, rec.RunPrecQ, rec.RunPeptQ);
+                        onRecord(rec.EntryId, rec.Score, rec.RunPrecQ);
                     return true;
                 };
         }
@@ -3562,7 +3553,7 @@ namespace pwiz.Osprey.Test
 
         /// <summary>
         /// The core case: an experiment-level q artifactually below every run's q (the
-        /// thinner-null selection advantage) is raised to the entry's best (min) run-Both
+        /// thinner-null selection advantage) is raised to the entry's best (min) run
         /// q, for both the precursor floor (by <see cref="FdrEntry.EntryId"/>) and the
         /// peptide floor (by <see cref="FdrEntry.ModifiedSequence"/>).
         /// </summary>
@@ -3570,11 +3561,11 @@ namespace pwiz.Osprey.Test
         public void TestClampRaisesExperimentQToBestRun()
         {
             // One precursor (EntryId 1) observed in two files. Raw experiment q = 0.001,
-            // below both runs. Best run-Both q across files is 0.3 (file2).
+            // below both runs. Best run q across files is 0.3 (file2).
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
-                MakeFile("file1", MakeEntry(1, "PEPTIDEA", runPrec: 0.5, runPept: 0.5, expPrec: 0.001, expPept: 0.001)),
-                MakeFile("file2", MakeEntry(1, "PEPTIDEA", runPrec: 0.3, runPept: 0.3, expPrec: 0.001, expPept: 0.001))
+                MakeFile("file1", MakeEntry(1, "PEPTIDEA", runPrec: 0.5, expPrec: 0.001, expPept: 0.001)),
+                MakeFile("file2", MakeEntry(1, "PEPTIDEA", runPrec: 0.3, expPrec: 0.001, expPept: 0.001))
             };
 
             ClampExperimentQToBestRun(perFileEntries);
@@ -3583,9 +3574,9 @@ namespace pwiz.Osprey.Test
             foreach (var e in kvp.Value)
             {
                 Assert.AreEqual(0.3, e.ExperimentPrecursorQvalue, 1e-12,
-                    "experiment precursor q should be raised to the min run-Both (0.3)");
+                    "experiment precursor q should be raised to the min run q (0.3)");
                 Assert.AreEqual(0.3, e.ExperimentPeptideQvalue, 1e-12,
-                    "experiment peptide q should be raised to the min run-Both (0.3)");
+                    "experiment peptide q should be raised to the min run q (0.3)");
             }
         }
 
@@ -3598,7 +3589,7 @@ namespace pwiz.Osprey.Test
         {
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
-                MakeFile("file1", MakeEntry(1, "PEPTIDEA", runPrec: 0.001, runPept: 0.001, expPrec: 0.01, expPept: 0.01))
+                MakeFile("file1", MakeEntry(1, "PEPTIDEA", runPrec: 0.001, expPrec: 0.01, expPept: 0.01))
             };
 
             ClampExperimentQToBestRun(perFileEntries);
@@ -3613,27 +3604,6 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// The floor is the run-<see cref="FdrLevel.Both"/> q = max(runPrecursor, runPeptide),
-        /// matching the blib ID line -- NOT the run-precursor q alone. A precursor whose
-        /// run-peptide q (0.02) exceeds its run-precursor q (0.002) is floored to 0.02.
-        /// </summary>
-        [TestMethod]
-        public void TestClampFloorsByRunBothNotPrecursorAlone()
-        {
-            var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
-            {
-                MakeFile("file1", MakeEntry(1, "PEPTIDEA", runPrec: 0.002, runPept: 0.02, expPrec: 0.001, expPept: 0.001))
-            };
-
-            ClampExperimentQToBestRun(perFileEntries);
-            var e1 = perFileEntries[0].Value[0];
-            Assert.AreEqual(0.02, e1.ExperimentPrecursorQvalue, 1e-12,
-                "floor must be run-Both (0.02), not run-precursor alone (0.002)");
-            Assert.AreEqual(0.02, e1.ExperimentPeptideQvalue, 1e-12,
-                "floor must be run-Both (0.02), not run-precursor alone (0.002)");
-        }
-
-        /// <summary>
         /// The Stage-6 / SecondPassFDR scenario: after the pass-1 clamp lets a precursor pass on
         /// its one good run, reconciliation zeroes that run's q (moved peak -> run q back to
         /// the 1.0 default). Re-clamping against the final run q's raises the experiment q
@@ -3643,8 +3613,8 @@ namespace pwiz.Osprey.Test
         public void TestClampReClampAfterStage6Zeroing()
         {
             // Good run in file1 (0.005), weak run in file2 (0.5).
-            var good = MakeEntry(1, "PEPTIDEA", runPrec: 0.005, runPept: 0.005, expPrec: 0.001, expPept: 0.001);
-            var weak = MakeEntry(1, "PEPTIDEA", runPrec: 0.5, runPept: 0.5, expPrec: 0.001, expPept: 0.001);
+            var good = MakeEntry(1, "PEPTIDEA", runPrec: 0.005, expPrec: 0.001, expPept: 0.001);
+            var weak = MakeEntry(1, "PEPTIDEA", runPrec: 0.5, expPrec: 0.001, expPept: 0.001);
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
                 MakeFile("file1", good),
@@ -3657,7 +3627,6 @@ namespace pwiz.Osprey.Test
 
             // Stage 6 relocates the good peak: its run q's reset to the 1.0 default.
             good.RunPrecursorQvalue = 1.0;
-            good.RunPeptideQvalue = 1.0;
 
             ClampExperimentQToBestRun(perFileEntries);
             Assert.AreEqual(0.5, good.ExperimentPrecursorQvalue, 1e-12,
@@ -3676,8 +3645,8 @@ namespace pwiz.Osprey.Test
         {
             const uint decoyBit = 0x80000000;
             // Target has only a weak run (0.8); its paired decoy has a strong run (0.001).
-            var target = MakeEntry(1, "PEPTIDEA", runPrec: 0.8, runPept: 0.8, expPrec: 0.001, expPept: 0.001);
-            var decoy = MakeEntry(1 | decoyBit, "DECOYA", runPrec: 0.001, runPept: 0.001, expPrec: 0.001, expPept: 0.001);
+            var target = MakeEntry(1, "PEPTIDEA", runPrec: 0.8, expPrec: 0.001, expPept: 0.001);
+            var decoy = MakeEntry(1 | decoyBit, "DECOYA", runPrec: 0.001, expPrec: 0.001, expPept: 0.001);
             decoy.IsDecoy = true;
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
@@ -3702,8 +3671,8 @@ namespace pwiz.Osprey.Test
         {
             const uint decoyBit = 0x80000000;
             // Target: only a weak run (0.8). Decoy (same ModifiedSequence): a strong run (0.001).
-            var target = MakeEntry(1, "PEPTIDER", runPrec: 0.8, runPept: 0.8, expPrec: 0.001, expPept: 0.001);
-            var decoy = MakeEntry(1 | decoyBit, "PEPTIDER", runPrec: 0.001, runPept: 0.001, expPrec: 0.001, expPept: 0.001);
+            var target = MakeEntry(1, "PEPTIDER", runPrec: 0.8, expPrec: 0.001, expPept: 0.001);
+            var decoy = MakeEntry(1 | decoyBit, "PEPTIDER", runPrec: 0.001, expPrec: 0.001, expPept: 0.001);
             decoy.IsDecoy = true;
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
@@ -3727,9 +3696,9 @@ namespace pwiz.Osprey.Test
         public void TestClampSkipsNullOrEmptyModifiedSequence()
         {
             // Two entries with empty ModifiedSequence and good runs, plus a real peptide.
-            var emptyA = MakeEntry(1, "", runPrec: 0.5, runPept: 0.5, expPrec: 0.001, expPept: 0.001);
-            var emptyB = MakeEntry(2, "", runPrec: 0.4, runPept: 0.4, expPrec: 0.002, expPept: 0.002);
-            var nullSeq = MakeEntry(3, null, runPrec: 0.3, runPept: 0.3, expPrec: 0.003, expPept: 0.003);
+            var emptyA = MakeEntry(1, "", runPrec: 0.5, expPrec: 0.001, expPept: 0.001);
+            var emptyB = MakeEntry(2, "", runPrec: 0.4, expPrec: 0.002, expPept: 0.002);
+            var nullSeq = MakeEntry(3, null, runPrec: 0.3, expPrec: 0.003, expPept: 0.003);
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
                 MakeFile("file1", emptyA, emptyB, nullSeq)
@@ -3748,7 +3717,7 @@ namespace pwiz.Osprey.Test
         }
 
         /// <summary>
-        /// The peptide floor is peptide-wide (min run-Both over every charge sharing a
+        /// The peptide floor is peptide-wide (min run q over every charge sharing a
         /// <see cref="FdrEntry.ModifiedSequence"/>), while the precursor floor stays per-EntryId.
         /// A two-charge peptide gets both charges' peptide q floored to the peptide-wide min,
         /// but each charge's precursor q floored to its own run.
@@ -3757,8 +3726,8 @@ namespace pwiz.Osprey.Test
         public void TestClampPeptideFloorSpansCharges()
         {
             // Same ModifiedSequence, two charges (distinct EntryIds), distinct run q's.
-            var z2 = MakeEntry(1, "PEPTIDEA", runPrec: 0.5, runPept: 0.5, expPrec: 0.001, expPept: 0.001);
-            var z3 = MakeEntry(2, "PEPTIDEA", runPrec: 0.2, runPept: 0.2, expPrec: 0.001, expPept: 0.001);
+            var z2 = MakeEntry(1, "PEPTIDEA", runPrec: 0.5, expPrec: 0.001, expPept: 0.001);
+            var z3 = MakeEntry(2, "PEPTIDEA", runPrec: 0.2, expPrec: 0.001, expPept: 0.001);
             var perFileEntries = new List<KeyValuePair<string, List<FdrEntry>>>
             {
                 MakeFile("file1", z2, z3)
@@ -3766,7 +3735,7 @@ namespace pwiz.Osprey.Test
 
             ClampExperimentQToBestRun(perFileEntries);
 
-            // Peptide floor is the peptide-wide min run-Both (0.2) for BOTH charges.
+            // Peptide floor is the peptide-wide min run q (0.2) for BOTH charges.
             Assert.AreEqual(0.2, z2.ExperimentPeptideQvalue, 1e-12, "peptide floor spans charges (min 0.2)");
             Assert.AreEqual(0.2, z3.ExperimentPeptideQvalue, 1e-12, "peptide floor spans charges (min 0.2)");
             // Precursor floor is per-EntryId: each charge floored to its own run.
@@ -3786,11 +3755,11 @@ namespace pwiz.Osprey.Test
             var floors = new ExperimentQFloors();
             floors.ObserveIdentities(new[]
             {
-                MakeEntry(1, "PEPTIDEA", runPrec: 1, runPept: 1, expPrec: 0.001, expPept: 0.001),
-                MakeEntry(2, "PEPTIDEA", runPrec: 1, runPept: 1, expPrec: 0.5, expPept: 0.001),
+                MakeEntry(1, "PEPTIDEA", runPrec: 1, expPrec: 0.001, expPept: 0.001),
+                MakeEntry(2, "PEPTIDEA", runPrec: 1, expPrec: 0.5, expPept: 0.001),
             });
-            floors.Observe(1, 0.004, 0.003);   // reported z2: run-Both 0.004
-            floors.Observe(2, 0.0001, 0.0001); // unreported z3: run-Both 0.0001
+            floors.Observe(1, 0.004);  // reported z2: run q 0.004
+            floors.Observe(2, 0.0001); // unreported z3: run q 0.0001
 
             floors.DerivePeptideFloors();
             Assert.AreEqual(0.0001, floors.FloorsFor(1).Peptide, 1e-12, "every charge state sets the floor");
@@ -3830,14 +3799,13 @@ namespace pwiz.Osprey.Test
 
         private static FdrEntry MakeEntry(
             uint entryId, string modifiedSequence,
-            double runPrec, double runPept, double expPrec, double expPept)
+            double runPrec, double expPrec, double expPept)
         {
             return new FdrEntry
             {
                 EntryId = entryId,
                 ModifiedSequence = modifiedSequence,
                 RunPrecursorQvalue = runPrec,
-                RunPeptideQvalue = runPept,
                 ExperimentPrecursorQvalue = expPrec,
                 ExperimentPeptideQvalue = expPept
             };
@@ -4063,7 +4031,7 @@ namespace pwiz.Osprey.Test
             FdrEntry Pass(uint id, string seq, bool decoy) => new FdrEntry
             {
                 EntryId = id, ModifiedSequence = seq, Charge = 2, IsDecoy = decoy,
-                Score = 5.0, RunPrecursorQvalue = 0.001, RunPeptideQvalue = 0.001,
+                Score = 5.0, RunPrecursorQvalue = 0.001,
                 ExperimentPrecursorQvalue = 0.001, ExperimentPeptideQvalue = 0.001,
             };
             var fileA = new KeyValuePair<string, List<FdrEntry>>("fileA",

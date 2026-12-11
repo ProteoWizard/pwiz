@@ -1790,13 +1790,12 @@ namespace pwiz.Osprey.Tasks
                 rows.Add(entry.EntryId, entry.Charge, entry.IsDecoy, coelutionSum, entry.ModifiedSequence ?? string.Empty);
                 rows.FeatureRows.Add(features);
             }
-            double[] scores = ScoreWithOwnModel(rows, fileName, ctx, out double[] runPrecursorQ, out double[] runPeptideQ,
+            double[] scores = ScoreWithOwnModel(rows, fileName, ctx, out double[] runPrecursorQ,
                 out var runModel);
             for (int r = 0; r < n; r++)
             {
                 byRow[r].Score = scores[r];
                 byRow[r].RunPrecursorQvalue = runPrecursorQ[r];
-                byRow[r].RunPeptideQvalue = runPeptideQ[r];
             }
             // Log text for developers, not displayed in the default output
             ctx.LogInfo(LogTag.TIMING, @"{0}: own first-pass model over {1} rows, for its stub scores parquet ({2:F1}s)",
@@ -1852,18 +1851,18 @@ namespace pwiz.Osprey.Tasks
 
         /// <summary>
         /// The run's own model over <paramref name="rows"/>: every row's calibrated score and the
-        /// two run q-values. The model takes the RUN's configuration, not a file's copy:
+        /// run q-values. The model takes the RUN's configuration, not a file's copy:
         /// <c>ProcessFile</c>'s copy has its threads already divided between the concurrent files,
         /// and the model divides them itself by the same count.
         /// </summary>
         private double[] ScoreWithOwnModel(OwnModelRows rows, string fileName, PipelineContext ctx,
-            out double[] runPrecursorQ, out double[] runPeptideQ, out RunFirstPassModel runModel)
+            out double[] runPrecursorQ, out RunFirstPassModel runModel)
         {
             var config = ctx.Config;
             return PercolatorEngine.ScoreRunWithOwnModel(fileName, rows.EntryIds, rows.Charges, rows.IsDecoys,
                 rows.CoelutionSums, rows.Peptides, rows.FeatureRows, config, ScoringTaskShared.FdrFeatureInfos(config),
                 _ownModelProteinBest.Value, _ownModelProteinBonus.Value, ctx.RunPlan.ScoringFileParallelism, ctx,
-                out runPrecursorQ, out runPeptideQ, out runModel);
+                out runPrecursorQ, out runModel);
         }
 
         private static double FiniteOrZero(double v)

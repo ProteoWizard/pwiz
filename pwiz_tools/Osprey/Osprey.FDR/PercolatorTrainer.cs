@@ -405,8 +405,6 @@ namespace pwiz.Osprey.FDR
 
             var runPrecursorQvalues = PercolatorQValues.ComputePerRunPrecursorQvalues(
                 finalScores, labels, entryIds, fileNames);
-            var runPeptideQvalues = PercolatorQValues.ComputePerRunPeptideQvalues(
-                finalScores, labels, entryIds, fileNames, peptides);
 
             // The peptide PEP comes from the experiment peptide competition either way; with
             // one file that competition is the run's own.
@@ -417,7 +415,7 @@ namespace pwiz.Osprey.FDR
             if (isSingleFile)
             {
                 expPrecursorQvalues = (double[])runPrecursorQvalues.Clone();
-                expPeptideQvalues = (double[])runPeptideQvalues.Clone();
+                expPeptideQvalues = expPeptideCompetitionQvalues;
             }
             else
             {
@@ -432,7 +430,7 @@ namespace pwiz.Osprey.FDR
             // Identical floors to PercolatorEngine.AccumulateExperimentQFloors, over the flat
             // score-pass arrays (no resident FdrEntry buffer). Covers the direct dispatch.
             PercolatorQValues.ClampExperimentQToBestRunFlat(
-                entryIds, labels, peptides, runPrecursorQvalues, runPeptideQvalues,
+                entryIds, labels, peptides, runPrecursorQvalues,
                 expPrecursorQvalues, expPeptideQvalues);
 
             // 8b. Feature weight + percent-contribution report (reporting only).
@@ -469,7 +467,6 @@ namespace pwiz.Osprey.FDR
                 {
                     Score = finalScores[i],
                     RunPrecursorQvalue = runPrecursorQvalues[i],
-                    RunPeptideQvalue = runPeptideQvalues[i],
                     ExperimentPrecursorQvalue = expPrecursorQvalues[i],
                     ExperimentPeptideQvalue = expPeptideQvalues[i],
                     Pep = peps[i],

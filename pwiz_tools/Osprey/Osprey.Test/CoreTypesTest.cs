@@ -265,25 +265,6 @@ namespace pwiz.Osprey.Test
 
         #endregion
 
-        #region FdrEntry Tests
-
-        [TestMethod]
-        public void TestFdrEntryEffectiveQvalue()
-        {
-            var entry = new FdrEntry
-            {
-                RunPrecursorQvalue = 0.005,
-                RunPeptideQvalue = 0.015
-            };
-
-            Assert.AreEqual(0.005, entry.EffectiveRunQvalue(FdrLevel.Precursor), TOLERANCE);
-            Assert.AreEqual(0.015, entry.EffectiveRunQvalue(FdrLevel.Peptide), TOLERANCE);
-            // Both = max(precursor, peptide) = 0.015
-            Assert.AreEqual(0.015, entry.EffectiveRunQvalue(FdrLevel.Both), TOLERANCE);
-        }
-
-        #endregion
-
         #region LibraryEntry Tests
 
         [TestMethod]

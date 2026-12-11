@@ -126,7 +126,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_reconciliation_compaction_fdr" xml:space="preserve">
-    <value>为跨运行协调和第二轮保留第一轮肽段的肽段 q 值阈值（默认：0.01 =“{0}”；可放宽，例如到 0.05，以扩大协调池）</value>
+    <value>为跨运行协调和第二轮保留第一轮母离子的运行 q 值阈值（默认：0.01 =“{0}”；可放宽，例如到 0.05，以扩大协调池）</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_threads" xml:space="preserve">

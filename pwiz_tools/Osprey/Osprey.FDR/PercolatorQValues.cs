@@ -155,7 +155,7 @@ namespace pwiz.Osprey.FDR
         /// <summary>
         /// Memory-bounded flat form of the experiment-q clamp
         /// (<see cref="PercolatorEngine.AccumulateExperimentQFloors"/>, issue #4378): floor each experiment q up to the entry's best (min-over-runs)
-        /// combined run q (<c>runBoth = max(runPrecursorQ, runPeptideQ)</c>), keyed by EntryId
+        /// run q, keyed by EntryId
         /// for the precursor floor and by <c>(peptide, isDecoy)</c> for the peptide floor (an
         /// empty peptide is skipped). Operates on the flat score-pass scalar arrays the FDR math
         /// already holds -- no resident FdrEntry buffer -- so the streaming path clamps without
@@ -164,25 +164,25 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         internal static void ClampExperimentQToBestRunFlat(
             uint[] entryIds, bool[] labels, string[] peptides,
-            double[] runPrecursorQvalues, double[] runPeptideQvalues,
+            double[] runPrecursorQvalues,
             double[] expPrecursorQvalues, double[] expPeptideQvalues)
         {
             BuildExperimentQClampFloors(
-                entryIds, labels, peptides, runPrecursorQvalues, runPeptideQvalues,
-                out var minRunBothByEntryId, out var minRunBothByPeptide);
+                entryIds, labels, peptides, runPrecursorQvalues,
+                out var minRunQByEntryId, out var minRunQByPeptide);
 
             int n = entryIds.Length;
             for (int i = 0; i < n; i++)
             {
                 double floorPrec;
-                if (minRunBothByEntryId.TryGetValue(entryIds[i], out floorPrec) &&
+                if (minRunQByEntryId.TryGetValue(entryIds[i], out floorPrec) &&
                     floorPrec > expPrecursorQvalues[i])
                     expPrecursorQvalues[i] = floorPrec;
 
                 if (!string.IsNullOrEmpty(peptides[i]))
                 {
                     double floorPept;
-                    if (minRunBothByPeptide.TryGetValue((peptides[i], labels[i]), out floorPept) &&
+                    if (minRunQByPeptide.TryGetValue((peptides[i], labels[i]), out floorPept) &&
                         floorPept > expPeptideQvalues[i])
                         expPeptideQvalues[i] = floorPept;
                 }
@@ -190,36 +190,33 @@ namespace pwiz.Osprey.FDR
         }
 
         /// <summary>
-        /// Builds the min-over-runs combined-run-q floors that
+        /// Builds the min-over-runs run-q floors that
         /// <see cref="ClampExperimentQToBestRunFlat"/> applies:
-        /// <c>minRunBothByEntryId[entryId]</c> and <c>minRunBothByPeptide[(peptide, isDecoy)]</c>
-        /// = the minimum over that entry's / peptide's rows of
-        /// <c>max(runPrecursorQ, runPeptideQ)</c>. Bounded (O(distinct entryIds) +
+        /// <c>minRunQByEntryId[entryId]</c> and <c>minRunQByPeptide[(peptide, isDecoy)]</c>
+        /// = the minimum over that entry's / peptide's rows of the run q-value. Bounded (O(distinct entryIds) +
         /// O(distinct peptides)), shared with the projection score pass
         /// (<see cref="PercolatorScorer.ScoreProjectionAndComputeFdrInPlace"/>) so both clamp identically
         /// without a resident per-row experiment-q array (issue #4355 Part B).
         /// </summary>
         private static void BuildExperimentQClampFloors(
             uint[] entryIds, bool[] labels, string[] peptides,
-            double[] runPrecursorQvalues, double[] runPeptideQvalues,
-            out Dictionary<uint, double> minRunBothByEntryId,
-            out Dictionary<(string, bool), double> minRunBothByPeptide)
+            double[] runPrecursorQvalues,
+            out Dictionary<uint, double> minRunQByEntryId,
+            out Dictionary<(string, bool), double> minRunQByPeptide)
         {
             int n = entryIds.Length;
-            minRunBothByEntryId = new Dictionary<uint, double>();
-            minRunBothByPeptide = new Dictionary<(string, bool), double>();
+            minRunQByEntryId = new Dictionary<uint, double>();
+            minRunQByPeptide = new Dictionary<(string, bool), double>();
             for (int i = 0; i < n; i++)
             {
-                double runBoth = Math.Max(runPrecursorQvalues[i], runPeptideQvalues[i]);
                 UpdateExperimentQClampFloor(
-                    minRunBothByEntryId, minRunBothByPeptide, entryIds[i], peptides[i], labels[i], runBoth);
+                    minRunQByEntryId, minRunQByPeptide, entryIds[i], peptides[i], labels[i], runPrecursorQvalues[i]);
             }
         }
 
         /// <summary>
         /// Folds one row into the best-of-runs clamp floors (issue #4390): tracks the minimum over
-        /// an entry's / peptide's rows of <paramref name="runBoth"/> = <c>max(runPrecursorQ,
-        /// runPeptideQ)</c>, keyed by <paramref name="entryId"/> and by
+        /// an entry's / peptide's rows of <paramref name="runQ"/>, the row's run q-value, keyed by <paramref name="entryId"/> and by
         /// <c>(<paramref name="peptide"/>, <paramref name="isDecoy"/>)</c>. Shared by
         /// <see cref="BuildExperimentQClampFloors"/> (flat path) and the projection score pass's
         /// floor reduction so the two cannot drift on a byte-identity-locked path (issue #4355
@@ -227,26 +224,25 @@ namespace pwiz.Osprey.FDR
         /// identity is (sequence, isDecoy) so a decoy's good run never lowers its target's floor.
         /// </summary>
         internal static void UpdateExperimentQClampFloor(
-            Dictionary<uint, double> minRunBothByEntryId,
-            Dictionary<(string, bool), double> minRunBothByPeptide,
-            uint entryId, string peptide, bool isDecoy, double runBoth)
+            Dictionary<uint, double> minRunQByEntryId,
+            Dictionary<(string, bool), double> minRunQByPeptide,
+            uint entryId, string peptide, bool isDecoy, double runQ)
         {
             double curPrec;
-            if (!minRunBothByEntryId.TryGetValue(entryId, out curPrec) || runBoth < curPrec)
-                minRunBothByEntryId[entryId] = runBoth;
+            if (!minRunQByEntryId.TryGetValue(entryId, out curPrec) || runQ < curPrec)
+                minRunQByEntryId[entryId] = runQ;
 
             if (string.IsNullOrEmpty(peptide))
                 return;
             var pkey = (peptide, isDecoy);
             double curPept;
-            if (!minRunBothByPeptide.TryGetValue(pkey, out curPept) || runBoth < curPept)
-                minRunBothByPeptide[pkey] = runBoth;
+            if (!minRunQByPeptide.TryGetValue(pkey, out curPept) || runQ < curPept)
+                minRunQByPeptide[pkey] = runQ;
         }
 
         /// <summary>
         /// The experiment-wide best-of-runs clamp floors of the streaming first pass: per entry
-        /// and per (peptide, label), the minimum over every run of max(run precursor q, run
-        /// peptide q). Files are folded in from several file lanes at once, each having reduced
+        /// and per (peptide, label), the minimum over every run of the run q-value. Files are folded in from several file lanes at once, each having reduced
         /// its own rows with <see cref="UpdateExperimentQClampFloor"/>.
         ///
         /// <para>That needs no ordering, and so no in-order consumer: a floor is a minimum, which
@@ -554,65 +550,21 @@ namespace pwiz.Osprey.FDR
         }
 
         /// <summary>
-        /// One file's per-run PEPTIDE q-values, competing directly over the global arrays via the
-        /// file's contiguous global index range <paramref name="indices"/> (<c>[off, off+count)</c>)
-        /// -- no per-file slice copy (issue #4355 Part B). Byte-identical to the per-file group body
-        /// of <see cref="ComputePerRunPeptideQvalues"/>: best-per-peptide over the file, competition,
-        /// then the peptide's q propagated to every row of that peptide (others stay 1.0).
-        /// <see cref="PercolatorSampling.BestPrecursorPerPeptide"/> returns global indices, which
-        /// <see cref="TargetDecoyCompetition.CompeteFromIndices"/> then competes directly (both take an index subset).
-        /// Returns a local array indexed 0..count-1.
+        /// Computes one file's run q-values from its contiguous slice <c>[off, off+count)</c> of
+        /// the flat score-pass arrays (nested (file, row) order, so a file's rows are contiguous).
+        /// Used by the projection score pass in place of a full double[n] per-run array
+        /// (issue #4355 Part B); bounded to one file. Returns a local array indexed 0..count-1.
         /// </summary>
-        private static double[] ComputePerRunPeptideQvaluesForFile(
-            double[] scores, bool[] labels, uint[] entryIds, string[] peptides, int[] indices, int off)
-        {
-            int count = indices.Length;
-            var qvalues = new double[count];
-            for (int i = 0; i < count; i++)
-                qvalues[i] = 1.0;
-
-            var bestPerPeptide = PercolatorSampling.BestPrecursorPerPeptide(indices, scores, labels, peptides);
-
-            int[] wi;
-            double[] ws;
-            bool[] wd;
-            TargetDecoyCompetition.CompeteFromIndices(scores, labels, entryIds, bestPerPeptide, out wi, out ws, out wd);
-
-            var q = new double[wi.Length];
-            ComputeConservativeQvalues(ws, wd, q);
-
-            var peptideQvalue = new Dictionary<string, double>();
-            for (int rank = 0; rank < wi.Length; rank++)
-                peptideQvalue[peptides[wi[rank]]] = q[rank];   // wi[rank] is a global index
-
-            for (int r = 0; r < count; r++)
-            {
-                double qv;
-                if (peptideQvalue.TryGetValue(peptides[off + r], out qv))
-                    qvalues[r] = qv;
-            }
-            return qvalues;
-        }
-
-        /// <summary>
-        /// Computes one file's per-run precursor + peptide q-values from its contiguous slice
-        /// <c>[off, off+count)</c> of the flat score-pass arrays (nested (file, row) order, so a
-        /// file's rows are contiguous). Used by the projection score pass in place of the full
-        /// double[n] per-run arrays (issue #4355 Part B); bounded to one file.
-        /// </summary>
-        internal static void ComputePerFileRunQvalues(
-            double[] scores, bool[] labels, uint[] entryIds, string[] peptides,
-            int off, int count,
-            out double[] runPrecursorQvalues, out double[] runPeptideQvalues)
+        internal static double[] ComputePerFileRunQvalues(
+            double[] scores, bool[] labels, uint[] entryIds, int off, int count)
         {
             // A file's rows are the contiguous global range [off, off+count); compete directly over
-            // the global arrays through this index buffer instead of copying four per-file slices
-            // (issue #4355 Part B, Copilot review). One int[count] shared by both per-run passes.
+            // the global arrays through this index buffer instead of copying per-file slices
+            // (issue #4355 Part B, Copilot review).
             var indices = new int[count];
             for (int r = 0; r < count; r++)
                 indices[r] = off + r;
-            runPrecursorQvalues = ComputePerRunPrecursorQvaluesForFile(scores, labels, entryIds, indices, off);
-            runPeptideQvalues = ComputePerRunPeptideQvaluesForFile(scores, labels, entryIds, peptides, indices, off);
+            return ComputePerRunPrecursorQvaluesForFile(scores, labels, entryIds, indices, off);
         }
 
         internal static double[] ComputePerRunPrecursorQvalues(
@@ -666,76 +618,6 @@ namespace pwiz.Osprey.FDR
                     {
                         int globalIdx = group[wi[rank]];
                         qvalues[globalIdx] = q[rank];
-                    }
-                }
-            });
-
-            return qvalues;
-        }
-
-        internal static double[] ComputePerRunPeptideQvalues(
-            double[] scores, bool[] labels, uint[] entryIds,
-            string[] fileNames, string[] peptides)
-        {
-            int n = scores.Length;
-            var qvalues = new double[n];
-            for (int i = 0; i < n; i++)
-                qvalues[i] = 1.0;
-
-            var fileGroups = new Dictionary<string, List<int>>();
-            for (int i = 0; i < n; i++)
-            {
-                List<int> list;
-                if (!fileGroups.TryGetValue(fileNames[i], out list))
-                {
-                    list = new List<int>();
-                    fileGroups[fileNames[i]] = list;
-                }
-                list.Add(i);
-            }
-
-            QRun(OspreyFDRResources.PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values, fileGroups.Count, n, progress =>
-            {
-                int fileDone = 0;
-                foreach (var group in fileGroups.Values)
-                {
-                    progress?.Report(++fileDone);
-                    var bestPerPeptide = PercolatorSampling.BestPrecursorPerPeptide(
-                        group.ToArray(), scores, labels, peptides);
-
-                    var peptScores = new double[bestPerPeptide.Length];
-                    var peptLabels = new bool[bestPerPeptide.Length];
-                    var peptEntryIds = new uint[bestPerPeptide.Length];
-                    var allIndices = new int[bestPerPeptide.Length];
-                    for (int i = 0; i < bestPerPeptide.Length; i++)
-                    {
-                        peptScores[i] = scores[bestPerPeptide[i]];
-                        peptLabels[i] = labels[bestPerPeptide[i]];
-                        peptEntryIds[i] = entryIds[bestPerPeptide[i]];
-                        allIndices[i] = i;
-                    }
-
-                    int[] wi;
-                    double[] ws;
-                    bool[] wd;
-                    TargetDecoyCompetition.CompeteFromIndices(peptScores, peptLabels, peptEntryIds, allIndices,
-                        out wi, out ws, out wd);
-
-                    var q = new double[wi.Length];
-                    ComputeConservativeQvalues(ws, wd, q);
-
-                    var peptideQvalue = new Dictionary<string, double>();
-                    for (int rank = 0; rank < wi.Length; rank++)
-                    {
-                        int globalIdx = bestPerPeptide[wi[rank]];
-                        peptideQvalue[peptides[globalIdx]] = q[rank];
-                    }
-
-                    foreach (int idx in group)
-                    {
-                        double qv;
-                        if (peptideQvalue.TryGetValue(peptides[idx], out qv))
-                            qvalues[idx] = qv;
                     }
                 }
             });

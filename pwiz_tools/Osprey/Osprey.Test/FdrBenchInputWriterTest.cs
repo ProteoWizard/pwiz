@@ -70,7 +70,7 @@ namespace pwiz.Osprey.Test
         /// directly with <see cref="FdrBenchInputWriter.Row"/>s built off the per-file sidecar,
         /// while the resident path goes through the <c>FdrEntry</c> overload. The two must be
         /// byte-identical for every mode and level, on data that can tell them apart: an entry
-        /// whose peptide q differs from its precursor q (so a level mix-up shows), and an exact
+        /// whose experiment peptide q differs from its experiment precursor q (so a level mix-up shows), and an exact
         /// (q, score) tie between two library entries sharing a modseq / charge (so the
         /// first-seen rule shows, through the protein column).
         /// </summary>
@@ -87,12 +87,13 @@ namespace pwiz.Osprey.Test
             {
                 Run(@"run_b",
                     MakeEntry(1, false, @"PEPTIDEK", 2, 0.03, 0.02, 1.5),
-                    // Peptide q differs from precursor q: Peptide and Precursor levels must
-                    // pick different columns (Both collapses to Precursor before the lookup).
+                    // Experiment peptide q differs from experiment precursor q: Peptide and
+                    // Precursor levels must pick different experiment columns (Both collapses
+                    // to Precursor before the lookup). A run has the one precursor q.
                     new FdrEntry
                     {
                         EntryId = 2, ModifiedSequence = @"PEPTIDEK", Charge = 3, Score = 2.5,
-                        RunPrecursorQvalue = 0.01, RunPeptideQvalue = 0.04,
+                        RunPrecursorQvalue = 0.01,
                         ExperimentPrecursorQvalue = 0.02, ExperimentPeptideQvalue = 0.05,
                     },
                     MakeEntry(1 | LibraryEntry.DECOY_ID_BIT, true, @"KEDITPEP", 2, 0.5, 0.5, -1.0),
@@ -332,7 +333,6 @@ namespace pwiz.Osprey.Test
                 ModifiedSequence = modSeq,
                 Score = score,
                 RunPrecursorQvalue = runQPrecursor,
-                RunPeptideQvalue = runQPrecursor,
                 ExperimentPrecursorQvalue = expQPrecursor,
                 ExperimentPeptideQvalue = expQPrecursor,
             };
@@ -421,7 +421,7 @@ namespace pwiz.Osprey.Test
                             if (entry.IsDecoy)
                                 continue;
                             var record = new FdrScoreRecord(entry.EntryId, entry.Score,
-                                entry.RunPrecursorQvalue, entry.RunPeptideQvalue, entry.ApexRt);
+                                entry.RunPrecursorQvalue, entry.ApexRt);
                             var experiment = new FdrExperimentRecord(entry.EntryId,
                                 entry.ExperimentPrecursorQvalue, entry.ExperimentPeptideQvalue,
                                 1.0, 0.0, 1.0, 1.0);

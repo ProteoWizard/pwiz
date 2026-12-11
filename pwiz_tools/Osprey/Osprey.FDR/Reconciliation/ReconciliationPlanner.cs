@@ -185,8 +185,7 @@ namespace pwiz.Osprey.FDR.Reconciliation
             {
                 if (entry.IsDecoy)
                     continue;
-                double bestQ = Math.Min(
-                    Math.Min(entry.RunPrecursorQvalue, entry.RunPeptideQvalue),
+                double bestQ = Math.Min(entry.RunPrecursorQvalue,
                     Math.Min(entry.ExperimentPrecursorQvalue, entry.ExperimentPeptideQvalue));
                 if (bestQ <= experimentFdr)
                     passingBaseIds.Add((entry.EntryId & 0x7FFFFFFFu, entry.Charge));

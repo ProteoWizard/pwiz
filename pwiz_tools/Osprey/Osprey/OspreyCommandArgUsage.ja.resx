@@ -126,7 +126,7 @@
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_reconciliation_compaction_fdr" xml:space="preserve">
-    <value>ラン間整合と第2パスのために第1パスのペプチドを保持する、ペプチドQ値閾値（デフォルト：0.01 = {0}。整合のプールを広げるには、例えば0.05に緩めます）</value>
+    <value>ラン間整合と第2パスのために第1パスのプリカーサーを保持する、ランQ値閾値（デフォルト：0.01 = {0}。整合のプールを広げるには、例えば0.05に緩めます）</value>
     <comment>Needs Review:New resource</comment>
   </data>
   <data name="_threads" xml:space="preserve">

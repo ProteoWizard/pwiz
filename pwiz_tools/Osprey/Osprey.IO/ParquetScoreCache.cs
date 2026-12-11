@@ -260,13 +260,12 @@ namespace pwiz.Osprey.IO
         // and as one of the 21 PIN features). Not added to the write
         // schema -- it's already there via the PIN feature fields.
         private const string COLUMN_COELUTION_SUM = @"fragment_coelution_sum";
-        // A stub's scores: each row's score and the two run q-values, of
+        // A stub's scores: each row's score and run q-value, of
         // the pass the file belongs to - the run's own calibrated first-pass score in .scores.parquet,
         // the second pass's in .scores-reconciled.parquet. The records FdrScoresSidecar otherwise
         // writes per run and per pass.
         private const string COLUMN_SCORE = @"score";
         private const string COLUMN_RUN_PRECURSOR_Q = @"run_precursor_q";
-        private const string COLUMN_RUN_PEPTIDE_Q = @"run_peptide_q";
         // A stub's protein-best value per row (--protein-boost best): what the row's siblings
         // scored in round 1 of the run's own model, which the second pass appends when it scores
         // a moved row of the same entry. The run's floor is in its model file.
@@ -332,7 +331,6 @@ namespace pwiz.Osprey.IO
                 {
                     Score = new DataField<double>(COLUMN_SCORE);
                     RunPrecursorQ = new DataField<double>(COLUMN_RUN_PRECURSOR_Q);
-                    RunPeptideQ = new DataField<double>(COLUMN_RUN_PEPTIDE_Q);
                     if (proteinBest)
                         ProteinBest = new DataField<double>(COLUMN_PROTEIN_BEST);
                 }
@@ -399,7 +397,7 @@ namespace pwiz.Osprey.IO
                 fields.AddRange(Features.Where(field => field != null));
                 // A stub's scores, last, where BuildFdrEntryColumns appends their columns.
                 if (Score != null)
-                    fields.AddRange(new[] { Score, RunPrecursorQ, RunPeptideQ });
+                    fields.AddRange(new[] { Score, RunPrecursorQ });
                 if (ProteinBest != null)
                     fields.Add(ProteinBest);
                 Schema = new ParquetSchema(fields.ToArray());
@@ -435,10 +433,9 @@ namespace pwiz.Osprey.IO
             public DataField ScoreIndex { get; }
             /// <summary>Per PIN feature, its field, or null for a feature that is not recorded (<see cref="PinFeatureSelection.IsRecorded"/>).</summary>
             public DataField[] Features { get; }
-            /// <summary>Null, with the two run q-value fields, unless the write is a stub.</summary>
+            /// <summary>Null, with the run q-value field, unless the write is a stub.</summary>
             public DataField Score { get; }
             public DataField RunPrecursorQ { get; }
-            public DataField RunPeptideQ { get; }
             /// <summary>Null unless the write is a stub carrying the run's protein-best column.</summary>
             public DataField ProteinBest { get; }
         }
@@ -1067,16 +1064,13 @@ namespace pwiz.Osprey.IO
             {
                 var scores = new double[count];
                 var runPrecursorQs = new double[count];
-                var runPeptideQs = new double[count];
                 for (int j = 0; j < count; j++)
                 {
                     scores[j] = entries[j].Score;
                     runPrecursorQs[j] = entries[j].RunPrecursorQvalue;
-                    runPeptideQs[j] = entries[j].RunPeptideQvalue;
                 }
                 columns.Add(Column(fields.Score, scores));
                 columns.Add(Column(fields.RunPrecursorQ, runPrecursorQs));
-                columns.Add(Column(fields.RunPeptideQ, runPeptideQs));
             }
             if (fields.ProteinBest != null)
             {
@@ -1108,7 +1102,7 @@ namespace pwiz.Osprey.IO
 
         /// <summary>
         /// Streams a stub layout parquet's score records - entry_id, the run's own score, the
-        /// two run q-values and apex RT - in row order, the records <c>FdrScoresSidecar</c> holds
+        /// run q-value and apex RT - in row order, the records <c>FdrScoresSidecar</c> holds
         /// for a run whose scores live in its stub. False, with nothing handed over, when the file
         /// is missing or carries no scores.
         /// </summary>
@@ -1132,10 +1126,9 @@ namespace pwiz.Osprey.IO
                         var entryIds = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_ENTRY_ID);
                         var scores = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
                         var runPrecursorQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
-                        var runPeptideQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                         var apexRts = ReadPeakColumns(groupReader, fieldsByName, rtTable, false, true, false).ApexRts;
                         for (int row = 0; row < entryIds.Length; row++)
-                            onRecord(new FdrScoreRecord(entryIds[row], scores[row], runPrecursorQs[row], runPeptideQs[row], apexRts[row]));
+                            onRecord(new FdrScoreRecord(entryIds[row], scores[row], runPrecursorQs[row], apexRts[row]));
                     }
                 }
             }
@@ -1230,14 +1223,13 @@ namespace pwiz.Osprey.IO
         public readonly struct StubScoreRow
         {
             public StubScoreRow(uint entryId, uint scoreIndex, double score, double runPrecursorQvalue,
-                double runPeptideQvalue, uint scanNumber, double apexRt, double startRt, double endRt,
+                uint scanNumber, double apexRt, double startRt, double endRt,
                 double coelutionSum)
             {
                 EntryId = entryId;
                 ScoreIndex = scoreIndex;
                 Score = score;
                 RunPrecursorQvalue = runPrecursorQvalue;
-                RunPeptideQvalue = runPeptideQvalue;
                 ScanNumber = scanNumber;
                 ApexRt = apexRt;
                 StartRt = startRt;
@@ -1250,7 +1242,6 @@ namespace pwiz.Osprey.IO
             public uint ScoreIndex { get; }
             public double Score { get; }
             public double RunPrecursorQvalue { get; }
-            public double RunPeptideQvalue { get; }
             public uint ScanNumber { get; }
             public double ApexRt { get; }
             public double StartRt { get; }
@@ -1305,7 +1296,6 @@ namespace pwiz.Osprey.IO
                         var scoreIndexCol = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCORE_INDEX);
                         var scores = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
                         var runPrecursorQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
-                        var runPeptideQs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                         var peaks = ReadPeakColumns(groupReader, fieldsByName, rtTable, true, true, true);
                         var scans = peaks.Scans;
                         var apexRts = peaks.ApexRts;
@@ -1318,7 +1308,7 @@ namespace pwiz.Osprey.IO
                             if (keepScoreIndex != null && !keepScoreIndex(scoreIndex))
                                 continue;
                             onRow(new StubScoreRow(entryIds[row], scoreIndex, scores[row], runPrecursorQs[row],
-                                runPeptideQs[row], scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
+                                scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
                                 endRts?[row] ?? 0.0, coelutions?[row] ?? 0.0));
                         }
                         position += scores.Length;
@@ -2797,7 +2787,6 @@ namespace pwiz.Osprey.IO
                             {
                                 row.Score = values.Score;
                                 row.RunPrecursorQvalue = values.RunPrecursorQvalue;
-                                row.RunPeptideQvalue = values.RunPeptideQvalue;
                             }
                             // Emit gap-fill rows that sort strictly before this original
                             // row; a key tie keeps the original first (stable-sort order).
@@ -2917,7 +2906,6 @@ namespace pwiz.Osprey.IO
                 // carries across for a row it does not replace.
                 var scoreCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_SCORE);
                 var runPrecursorQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PRECURSOR_Q);
-                var runPeptideQCol = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_RUN_PEPTIDE_Q);
                 // The heavy columns: read only when the caller wants the payload.
                 var refXicRtsCol = scalarsOnly
                     ? null
@@ -2983,7 +2971,6 @@ namespace pwiz.Osprey.IO
                     {
                         entry.Score = scoreCol[row];
                         entry.RunPrecursorQvalue = runPrecursorQCol != null ? runPrecursorQCol[row] : 1.0;
-                        entry.RunPeptideQvalue = runPeptideQCol != null ? runPeptideQCol[row] : 1.0;
                     }
                     entries.Add(entry);
                 }

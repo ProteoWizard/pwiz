@@ -1330,7 +1330,7 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
   <rect class="pf-new" x="80" y="234" width="1040" height="62" rx="4"/>
   <text class="stage-title" x="600" y="254" text-anchor="middle">Write &lt;stem&gt;.scores.parquet as a STUB: scalar columns + the run's calibrated scores</text>
   <text class="stage-desc"  x="600" y="270" text-anchor="middle">entry_id, is_decoy, charge, scan_number, apex_rt, start_rt, end_rt, bounds_area, bounds_snr, fragment_coelution_sum</text>
-  <text class="stage-desc"  x="600" y="284" text-anchor="middle">+ score, run_precursor_q, run_peptide_q, protein_best  &#183;  no features, no sequence / protein_ids / file_name (from the library by entry_id)</text>
+  <text class="stage-desc"  x="600" y="284" text-anchor="middle">+ score, run_precursor_q, protein_best  &#183;  no features, no sequence / protein_ids / file_name (from the library by entry_id)</text>
 
   <path class="flow" d="M 600 296 L 600 312" marker-end="url(#arrow)"/>
 
@@ -1920,7 +1920,7 @@ Osprey &lt;cmd&gt; --task PerFileScoring ... SecondPassFDR        out.blib and i
         <td>written by PerFileScoring with <code>--keep-scores-parquet</code> (or <code>--training-export</code>, which implies it): the full former scores layout, a Stages 1-4 checkpoint; read by PerFileScoring, to re-train under <code>--task FirstPass</code>, and by PerFileRescoring when pass-2 features are saved (below)</td></tr>
       <tr><td><strong>changed</strong></td><td><code>&lt;stem&gt;.scores.parquet</code></td>
         <td>full layout: scalars, every feature column, sequence / modified_sequence / precursor_mz / protein_ids / file_name; about 2,026 MB per SEA-AD run</td>
-        <td>a STUB: entry_id, is_decoy, charge, scan_number, apex_rt, start_rt, end_rt, bounds_area, bounds_snr, fragment_coelution_sum + <code>score</code>, <code>run_precursor_q</code>, <code>run_peptide_q</code>, <code>protein_best</code>; footer <code>osprey.feature_columns=stub</code>; about 264 MB</td></tr>
+        <td>a STUB: entry_id, is_decoy, charge, the coded peak location (apex_index, start_span, end_span against the file's own retention time table), fragment_coelution_sum + <code>score</code>, <code>run_precursor_q</code>, <code>protein_best</code>; footer <code>osprey.feature_columns=stub</code>; about 264 MB</td></tr>
       <tr><td><strong>changed</strong></td><td>PerFileScoring</td>
         <td>Stages 1-4; out: scores parquet, calibration</td>
         <td>Stages 1-4 + the run's own model; out: stub, calibration, the run's model, optional checkpoint</td></tr>

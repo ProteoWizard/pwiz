@@ -67,7 +67,7 @@ namespace pwiz.Osprey.FDR
             double[] finalScores, bool[] labels, uint[] entryIds,
             string[] peptides, string[] fileNames,
             out double[] peps, out double[] runPrecursorQvalues,
-            out double[] runPeptideQvalues, out double[] expPrecursorQvalues,
+            out double[] expPrecursorQvalues,
             out double[] expPeptideQvalues, out double[] peptidePeps)
         {
             int n = finalScores.Length;
@@ -87,11 +87,9 @@ namespace pwiz.Osprey.FDR
             for (int i = 0; i < n; i++)
                 peps[i] = pepByEntryId.TryGetValue(entryIds[i], out double pv) ? pv : 1.0;
 
-            // Per-run precursor + peptide q-values (each file independently).
+            // Run q-values (each file independently).
             runPrecursorQvalues = PercolatorQValues.ComputePerRunPrecursorQvalues(
                 finalScores, labels, entryIds, fileNames);
-            runPeptideQvalues = PercolatorQValues.ComputePerRunPeptideQvalues(
-                finalScores, labels, entryIds, fileNames, peptides);
 
             // Experiment-level q-values: single-file shortcut matches
             // direct-path semantics. The peptide PEP comes from the experiment peptide
@@ -103,7 +101,7 @@ namespace pwiz.Osprey.FDR
             if (isSingleFile)
             {
                 expPrecursorQvalues = (double[])runPrecursorQvalues.Clone();
-                expPeptideQvalues = (double[])runPeptideQvalues.Clone();
+                expPeptideQvalues = expPeptideCompetitionQvalues;
             }
             else
             {
@@ -117,7 +115,7 @@ namespace pwiz.Osprey.FDR
             // the FdrEntry streaming path and the projection score pass, so both clamp
             // identically without a resident FdrEntry buffer.
             PercolatorQValues.ClampExperimentQToBestRunFlat(
-                entryIds, labels, peptides, runPrecursorQvalues, runPeptideQvalues,
+                entryIds, labels, peptides, runPrecursorQvalues,
                 expPrecursorQvalues, expPeptideQvalues);
         }
 

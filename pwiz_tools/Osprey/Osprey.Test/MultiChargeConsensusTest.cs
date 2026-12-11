@@ -133,7 +133,7 @@ namespace pwiz.Osprey.Test
             FdrEntry Mk(byte charge, double start, double end) => new FdrEntry
             {
                 ModifiedSequence = seq, Charge = charge,
-                RunPrecursorQvalue = 1.0, RunPeptideQvalue = 1.0,
+                RunPrecursorQvalue = 1.0,
                 ApexRt = (start + end) / 2.0, StartRt = start, EndRt = end
             };
 
@@ -149,7 +149,7 @@ namespace pwiz.Osprey.Test
                 var passingEntries = list
                     .Select(e => new PassingObservation(
                         "file1", e.ModifiedSequence, e.Charge,
-                        e.EffectiveRunQvalue(FdrLevel.Both), e.ExperimentPrecursorQvalue,
+                        e.RunPrecursorQvalue, e.ExperimentPrecursorQvalue,
                         e.ApexRt, e.StartRt, e.EndRt))
                     .ToList();
 

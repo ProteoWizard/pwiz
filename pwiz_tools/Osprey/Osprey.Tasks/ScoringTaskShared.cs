@@ -1203,7 +1203,7 @@ namespace pwiz.Osprey.Tasks
             {
                 accumulator.Add(fileIdx, entry.ModifiedSequence, entry.Charge, entry.EntryId,
                     entry.IsDecoy, entry.Score,
-                    new FdrQValues(entry.RunPrecursorQvalue, entry.RunPeptideQvalue,
+                    new FdrQValues(entry.RunPrecursorQvalue,
                         entry.ExperimentPrecursorQvalue, entry.ExperimentPeptideQvalue, entry.Pep,
                         entry.ExperimentPeptidePep));
             }
@@ -1223,7 +1223,7 @@ namespace pwiz.Osprey.Tasks
                 ref readonly var row = ref rows[i];
                 accumulator.Add(fileIdx, row.ModifiedSequence, row.Charge, row.EntryId,
                     row.IsDecoy, row.Score,
-                    new FdrQValues(row.RunPrecursorQvalue, row.RunPeptideQvalue,
+                    new FdrQValues(row.RunPrecursorQvalue,
                         row.ExperimentPrecursorQvalue, row.ExperimentPeptideQvalue, 1.0, 1.0));
             }
         }
@@ -1231,7 +1231,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Report the first-pass compaction: what was kept, for the person watching, and the
         /// admission detail behind <c>--verbose</c>. The base_id count mixes three admission
-        /// rules (run-level peptide q, protein q, and proteins with 2 or more detections), so it
+        /// rules (run q, protein q, and proteins with 2 or more detections), so it
         /// does not belong in a one-line summary. <paramref name="droppedActions"/> is null where
         /// the caller has no reconciliation plan to trim.
         /// </summary>

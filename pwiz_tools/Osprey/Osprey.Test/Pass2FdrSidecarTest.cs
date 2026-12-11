@@ -123,20 +123,18 @@ namespace pwiz.Osprey.Test
         public void TestAssignPerRunQCarriesExperimentQ()
         {
             // Per-file tables: score DESCENDING, q non-decreasing along it (a better score ->
-            // a lower q). Distinct precursor/peptide tables prove the two levels stay separate.
+            // a lower q).
             var precScoresDesc = new[] { 10.0, 5.0, 0.0 };
             var precQDesc = new[] { 0.001, 0.01, 0.5 };
-            var pepScoresDesc = new[] { 10.0, 5.0, 0.0 };
-            var pepQDesc = new[] { 0.002, 0.02, 0.6 };
 
-            // A well-identified 1st-pass record for a precursor: high score, low q at every level.
+            // A well-identified 1st-pass record for a precursor: high score, low run q.
             // rec.Score is the averaged-model score the pass-2 recomputation reproduces bit-exact.
             // experimentAggregateScore is deliberately DIFFERENT from score: it is the
             // cross-run roll-up, not the per-row discriminant, so a carry that confused the
             // two would show up here.
             var rec = new FdrScoreRecord(
                 entryId: 1, score: 10.0,
-                runPrecursorQvalue: 0.001, runPeptideQvalue: 0.002, apexRt: 21.75);
+                runPrecursorQvalue: 0.001, apexRt: 21.75);
             // The EXPERIMENT-scope half is one analysis-wide record per entry_id (format v5,
             // issue #4486), so it arrives beside the run-scope record rather than inside it.
             var exp = new FdrExperimentRecord(
@@ -147,12 +145,11 @@ namespace pwiz.Osprey.Test
             // (a) UNCHANGED: recomputed score == the record's score -> carry the whole record.
             var unchanged = new FdrEntry { EntryId = 1 };
             var clsU = Pass2FdrSidecar.AssignPerRunQ(unchanged, 10.0, rec, exp,
-                precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                precScoresDesc, precQDesc);
             Assert.AreEqual(Pass2FdrSidecar.PerRunClass.Unchanged, clsU);
             Assert.AreEqual(12.5, unchanged.ExperimentAggregateScore, 1e-12);
             Assert.AreEqual(10.0, unchanged.Score, 1e-12);
             Assert.AreEqual(0.001, unchanged.RunPrecursorQvalue, 1e-12);
-            Assert.AreEqual(0.002, unchanged.RunPeptideQvalue, 1e-12);
             Assert.AreEqual(0.0005, unchanged.ExperimentPrecursorQvalue, 1e-12);
             Assert.AreEqual(0.0006, unchanged.ExperimentPeptideQvalue, 1e-12);
             Assert.AreEqual(0.03, unchanged.Pep, 1e-12);
@@ -163,11 +160,10 @@ namespace pwiz.Osprey.Test
             // invariant: only per-run q moves, and only toward higher (less confident) values.
             var moved = new FdrEntry { EntryId = 1 };
             var clsM = Pass2FdrSidecar.AssignPerRunQ(moved, 5.0, rec, exp,
-                precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                precScoresDesc, precQDesc);
             Assert.AreEqual(Pass2FdrSidecar.PerRunClass.Moved, clsM);
             Assert.AreEqual(5.0, moved.Score, 1e-12);
             Assert.AreEqual(0.01, moved.RunPrecursorQvalue, 1e-12);   // table lookup at score 5
-            Assert.AreEqual(0.02, moved.RunPeptideQvalue, 1e-12);     // peptide table, distinct value
             Assert.AreEqual(0.0005, moved.ExperimentPrecursorQvalue, 1e-12); // CARRIED, not re-mapped
             Assert.AreEqual(0.0006, moved.ExperimentPeptideQvalue, 1e-12);   // CARRIED, not re-mapped
             Assert.AreEqual(0.04, moved.ExperimentPeptidePep, 1e-12);       // CARRIED with it
@@ -187,11 +183,10 @@ namespace pwiz.Osprey.Test
                 experimentPeptideQvalue: 0.006, experimentProteinQvalue: 0.5,
                 experimentAggregateScore: 7.25, pep: 1.0, peptidePep: 1.0);
             var clsG = Pass2FdrSidecar.AssignPerRunQ(gap, 5.0, null, gapExp,
-                precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                precScoresDesc, precQDesc);
             Assert.AreEqual(Pass2FdrSidecar.PerRunClass.GapFill, clsG);
             Assert.AreEqual(5.0, gap.Score, 1e-12);
             Assert.AreEqual(0.01, gap.RunPrecursorQvalue, 1e-12);
-            Assert.AreEqual(0.02, gap.RunPeptideQvalue, 1e-12);
             Assert.AreEqual(0.004, gap.ExperimentPrecursorQvalue, 1e-12);
             Assert.AreEqual(0.006, gap.ExperimentPeptideQvalue, 1e-12);
             Assert.AreEqual(7.25, gap.ExperimentAggregateScore, 1e-12);
@@ -201,7 +196,7 @@ namespace pwiz.Osprey.Test
             var orphan = new FdrEntry { EntryId = 3 };
             orphan.ResetScores();
             Pass2FdrSidecar.AssignPerRunQ(orphan, 5.0, null, null,
-                precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                precScoresDesc, precQDesc);
             Assert.AreEqual(1.0, orphan.ExperimentPrecursorQvalue, 1e-12);
             Assert.AreEqual(1.0, orphan.ExperimentPeptideQvalue, 1e-12);
             Assert.AreEqual(0.0, orphan.ExperimentAggregateScore, 1e-12);
@@ -244,7 +239,7 @@ namespace pwiz.Osprey.Test
                     double firstPassScore = scorer.Score(features);
                     if (id == movedId)
                         firstPassScore += 1.0;
-                    records.Add(new FdrScoreRecord(id, firstPassScore, 0.001 * id, 0.002 * id, 10.0 + id));
+                    records.Add(new FdrScoreRecord(id, firstPassScore, 0.001 * id, 10.0 + id));
                     survivors.Add(new FdrEntry { EntryId = id, Features = features });
                 }
                 FdrScoresSidecar.Write(pass1Path, records, FdrScoresSidecar.Pass.FirstPass, TestStamps.Any);
@@ -263,7 +258,6 @@ namespace pwiz.Osprey.Test
                         continue;
                     // Carried verbatim from the first-pass record it reproduced.
                     Assert.AreEqual(0.001 * entry.EntryId, entry.RunPrecursorQvalue, 0.0);
-                    Assert.AreEqual(0.002 * entry.EntryId, entry.RunPeptideQvalue, 0.0);
                 }
             }
             finally
@@ -337,7 +331,7 @@ namespace pwiz.Osprey.Test
                     {
                         // The score the first pass wrote: this model, the raw features at its own
                         // peak and the column it computed.
-                        records.Add(new FdrScoreRecord(id, scorer.Score(raw, 0.1 * id), 0.001 * id, 0.002 * id, 10.0 + id));
+                        records.Add(new FdrScoreRecord(id, scorer.Score(raw, 0.1 * id), 0.001 * id, 10.0 + id));
                     }
                     // Reconciliation moved one peak: new raw features, the same column.
                     var features = id == movedId ? raw.Select(v => v + 0.5).ToArray() : raw;
@@ -403,7 +397,7 @@ namespace pwiz.Osprey.Test
 
         private static FdrScoreRecord Record(uint entryId, double score)
         {
-            return new FdrScoreRecord(entryId, score, 1.0, 1.0, 0.0);
+            return new FdrScoreRecord(entryId, score, 1.0, 0.0);
         }
     }
 }

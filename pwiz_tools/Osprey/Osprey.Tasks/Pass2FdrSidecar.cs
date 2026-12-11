@@ -844,8 +844,6 @@ namespace pwiz.Osprey.Tasks
             {
                 AssertVerifiedValue(fileName, reconciledPath, answers[i], @"run precursor q-value",
                     recomputed[i].RunPrecursorQvalue, answers[i].RunPrecursorQvalue);
-                AssertVerifiedValue(fileName, reconciledPath, answers[i], @"run peptide q-value",
-                    recomputed[i].RunPeptideQvalue, answers[i].RunPeptideQvalue);
             }
             return (answers.Count, rescoredRows, rescoredInPlace);
         }
@@ -996,8 +994,7 @@ namespace pwiz.Osprey.Tasks
                     if (!FdrScoresSidecar.ReadRecords(pass2Path, FdrScoresSidecar.Pass.SecondPass,
                             rec =>
                             {
-                                floors.Observe(rec.EntryId,
-                                    rec.RunPrecursorQvalue, rec.RunPeptideQvalue);
+                                floors.Observe(rec.EntryId, rec.RunPrecursorQvalue);
                                 staged.Add(finishRecord(rec));
                             }))
                     {
@@ -1072,7 +1069,7 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Transfer ONE run's per-run q-values: build that run's own score->q tables from its own
+        /// Transfer ONE run's per-run q-values: build that run's own score->q table from its own
         /// first-pass records, then classify and re-map its survivors, each by its second-pass
         /// score from <paramref name="scoreOf"/>, null for a survivor that has none and keeps its
         /// q-values.
@@ -1083,7 +1080,7 @@ namespace pwiz.Osprey.Tasks
         ///
         /// <para>Classifies every survivor by its score against its first-pass record -
         /// UNCHANGED (bit-exact score match: carry the first-pass record), MOVED (re-map run q
-        /// through this file's tables) or GAP-FILL (no record: run q from the tables) - and gives
+        /// through this file's table) or GAP-FILL (no record: run q from the table) - and gives
         /// each the precursor's pass-1 experiment values; see <see cref="AssignPerRunQ"/>. Under
         /// per-run first-pass models a survivor's score is the one its reconciled parquet carries:
         /// the first-pass score of a row that did not move, which then matches its first-pass
@@ -1096,20 +1093,16 @@ namespace pwiz.Osprey.Tasks
             IReadOnlyDictionary<uint, FdrExperimentRecord> globalExperiment,
             Action<string> logWarning, ref TransferTally tally)
         {
-            // Build this file's per-run tables + record map from its own 1st-pass sidecar.
+            // Build this file's per-run table + record map from its own 1st-pass sidecar.
             var firstPassByEntryId = new Dictionary<uint, FdrScoreRecord>();
             var precScores = new List<double>();
             var precQs = new List<double>();
-            var pepScores = new List<double>();
-            var pepQs = new List<double>();
             bool ok = FdrScoresSidecar.ReadRecords(
                 pass1Path, FdrScoresSidecar.Pass.FirstPass, rec =>
             {
                 firstPassByEntryId[rec.EntryId] = rec; // entry_id is unique per file (DeduplicatePairs)
                 precScores.Add(rec.Score);
                 precQs.Add(rec.RunPrecursorQvalue);
-                pepScores.Add(rec.Score);
-                pepQs.Add(rec.RunPeptideQvalue);
             });
             if (!ok || precScores.Count == 0)
             {
@@ -1120,7 +1113,6 @@ namespace pwiz.Osprey.Tasks
                 return;
             }
             BuildScoreToQTable(precScores, precQs, out double[] precScoresDesc, out double[] precQDesc);
-            BuildScoreToQTable(pepScores, pepQs, out double[] pepScoresDesc, out double[] pepQDesc);
             // OSPREY_DUMP_RUN_PEP (experiment): this run's own score-to-PEP curve from its first-pass
             // competition, read at each survivor's final score - the per-replicate PEP of a peak.
             PepEstimator runPep = OspreyEnvironment.RunPepDumpDir != null ? FitRunPep(firstPassByEntryId.Values) : null;
@@ -1154,7 +1146,7 @@ namespace pwiz.Osprey.Tasks
                 if (globalExperiment.TryGetValue(entry.EntryId, out var expFound))
                     exp1 = expFound;
                 var perRunClass = AssignPerRunQ(entry, newScore, rec1, exp1,
-                    precScoresDesc, precQDesc, pepScoresDesc, pepQDesc);
+                    precScoresDesc, precQDesc);
                 runPepRows?.Add(RunPepRow(entry, perRunClass, runPep));
                 switch (perRunClass)
                 {
@@ -1278,7 +1270,7 @@ namespace pwiz.Osprey.Tasks
         /// Assign one survivor's pass-2 q-values per the per-run-only invariant and return its
         /// classification. Pure (no I/O): the caller supplies the recomputed frozen-model score
         /// (<paramref name="newScore"/>), the entry's 1st-pass sidecar record
-        /// (<paramref name="firstPass"/>, null for a gap-fill), that file's per-run lookup tables,
+        /// (<paramref name="firstPass"/>, null for a gap-fill), that file's per-run lookup table,
         /// and the precursor's analysis-wide pass-1 experiment record
         /// (<paramref name="firstPassExperiment"/>). The experiment values are NEVER derived from
         /// a table -- they are the pass-1 carry, frozen by the best-peak anchor, and every
@@ -1286,8 +1278,8 @@ namespace pwiz.Osprey.Tasks
         /// <list type="bullet">
         /// <item>UNCHANGED (<paramref name="newScore"/> == the record's Score, bit-exact): carry the
         /// 1st-pass run-scope record verbatim.</item>
-        /// <item>MOVED: run q re-mapped from the tables; PEP carried from the record.</item>
-        /// <item>GAP-FILL (no run-scope record): run q from the tables.</item>
+        /// <item>MOVED: run q re-mapped from the table; PEP carried from the record.</item>
+        /// <item>GAP-FILL (no run-scope record): run q from the table.</item>
         /// </list>
         /// </summary>
         internal static PerRunClass AssignPerRunQ(
@@ -1296,9 +1288,7 @@ namespace pwiz.Osprey.Tasks
             FdrScoreRecord? firstPass,
             FdrExperimentRecord? firstPassExperiment,
             double[] precScoresDesc,
-            double[] precQDesc,
-            double[] pepScoresDesc,
-            double[] pepQDesc)
+            double[] precQDesc)
         {
             // The EXPERIMENT-scope half is one record per entry_id for the whole analysis
             // (format v5, issue #4486), so every disposition below reads the same three values -
@@ -1324,7 +1314,6 @@ namespace pwiz.Osprey.Tasks
                 {
                     entry.Score = rec1.Score;
                     entry.RunPrecursorQvalue = rec1.RunPrecursorQvalue;
-                    entry.RunPeptideQvalue = rec1.RunPeptideQvalue;
                     entry.ExperimentPrecursorQvalue = expPrecQ;
                     entry.ExperimentPeptideQvalue = expPepQ;
                     entry.Pep = expPep;
@@ -1334,7 +1323,6 @@ namespace pwiz.Osprey.Tasks
                 }
                 entry.Score = newScore;
                 entry.RunPrecursorQvalue = LookupQForScore(newScore, precScoresDesc, precQDesc);
-                entry.RunPeptideQvalue = LookupQForScore(newScore, pepScoresDesc, pepQDesc);
                 // Experiment q is a pass-1 property (best-peak anchor) -- carry it, never re-map.
                 entry.ExperimentPrecursorQvalue = expPrecQ;
                 entry.ExperimentPeptideQvalue = expPepQ;
@@ -1349,7 +1337,6 @@ namespace pwiz.Osprey.Tasks
             }
             entry.Score = newScore;
             entry.RunPrecursorQvalue = LookupQForScore(newScore, precScoresDesc, precQDesc);
-            entry.RunPeptideQvalue = LookupQForScore(newScore, pepScoresDesc, pepQDesc);
             entry.ExperimentPrecursorQvalue = expPrecQ;
             entry.ExperimentPeptideQvalue = expPepQ;
             // Carried for the same reason as the experiment q beside it, and from the same

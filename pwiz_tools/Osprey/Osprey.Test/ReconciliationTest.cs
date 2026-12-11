@@ -92,8 +92,7 @@ namespace pwiz.Osprey.Test
             var result = ConsensusRts.Compute(
                 new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>(),
                 new Dictionary<string, RTCalibration>(),
-                consensusFdr: 0.01,
-                proteinFdrThreshold: 0.0);
+                consensusFdr: 0.01);
 
             Assert.AreEqual(0, result.Count);
         }
@@ -118,7 +117,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f3", PassingTarget(@"PEPTIDE1", apexRt: 9.9,  score: 3.0)),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(1, consensus.Count);
             var entry = consensus[0];
@@ -151,7 +150,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f3", Decoy(@"DECOY_PEPTIDE1", apexRt: 15.0, score: -1.0)),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(2, consensus.Count);
             Assert.IsFalse(consensus[0].IsDecoy);
@@ -179,12 +178,12 @@ namespace pwiz.Osprey.Test
 
             const uint baseId = 7u;
             var target1 = MakeEntry(@"PEPTIDEK", apexRt: 10.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+                isDecoy: false, precursorQ: 0.0, entryId: baseId);
             var target2 = MakeEntry(@"PEPTIDEK", apexRt: 10.1, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+                isDecoy: false, precursorQ: 0.0, entryId: baseId);
             // Library decoy: no DECOY_ prefix, high bit set, same base_id as target.
             var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 15.0, score: -1.0,
-                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+                isDecoy: true, precursorQ: 1.0, entryId: baseId | 0x80000000u);
 
             var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
             {
@@ -193,7 +192,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f3", new[] { libraryDecoy }),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(2, consensus.Count,
                 @"target + its no-prefix library decoy (paired by base_id) should both be in consensus");
@@ -205,12 +204,12 @@ namespace pwiz.Osprey.Test
         }
 
         [TestMethod]
-        public void TestComputeRejectsLowPrecursorQvalueDespiteProteinRescue()
+        public void TestComputeRejectsFailingPrecursorQvalueDespiteProteinQvalue()
         {
-            // Mirrors Rust test_consensus_rejects_low_precursor_q_despite_protein_rescue.
-            // Hard precursor-q gate must reject a target even when its protein
-            // q-value would otherwise rescue it. Consensus is driven by the
-            // detection's own apex_rt, so poor precursor-level evidence cannot
+            // Descends from Rust test_consensus_rejects_low_precursor_q_despite_protein_rescue.
+            // The run precursor q is the only consensus gate: a target that fails it
+            // is rejected even when its protein q-value passes. Consensus is driven
+            // by the detection's own apex_rt, so poor precursor-level evidence cannot
             // be rescued by protein-level aggregate evidence.
             var cal = IdentityCalibration();
             var cals = new Dictionary<string, RTCalibration>
@@ -228,9 +227,8 @@ namespace pwiz.Osprey.Test
                 EndRt = 10.5,
                 CoelutionSum = 1.0,
                 Score = 3.0,
-                RunPrecursorQvalue = 0.20,  // fails hard gate
-                RunPeptideQvalue = 0.02,    // fails peptide too
-                ExperimentProteinQvalue = 0.001,   // would rescue if allowed
+                RunPrecursorQvalue = 0.20,  // fails the gate
+                ExperimentProteinQvalue = 0.001,   // passes, but does not rescue
                 ModifiedSequence = @"PEPTIDE1",
             };
             var goodTarget = PassingTarget(@"PEPTIDE2", apexRt: 20.0, score: 3.0);
@@ -243,57 +241,10 @@ namespace pwiz.Osprey.Test
 
             var consensus = ConsensusRts.Compute(
                 perFile, cals,
-                consensusFdr: 0.01,
-                proteinFdrThreshold: 0.01);
+                consensusFdr: 0.01);
 
             Assert.AreEqual(1, consensus.Count);
             Assert.AreEqual(@"PEPTIDE2", consensus[0].ModifiedSequence);
-        }
-
-        [TestMethod]
-        public void TestComputeProteinRescueUpgradesBorderlinePeptideQvalue()
-        {
-            // Precursor-q passes the hard gate, peptide-q is borderline but
-            // fails consensus_fdr, protein-q passes protein threshold →
-            // detection should be included.
-            var cal = IdentityCalibration();
-            var cals = new Dictionary<string, RTCalibration> { { @"f1", cal } };
-
-            var borderline = new FdrEntry
-            {
-                EntryId = 1,
-                IsDecoy = false,
-                Charge = 2,
-                ApexRt = 10.0,
-                StartRt = 9.5,
-                EndRt = 10.5,
-                CoelutionSum = 1.0,
-                Score = 3.0,
-                RunPrecursorQvalue = 0.005, // passes hard gate
-                RunPeptideQvalue = 0.05,    // fails borderline
-                ExperimentProteinQvalue = 0.005,   // rescues
-                ModifiedSequence = @"PEPTIDE1",
-            };
-
-            var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
-            {
-                Pair(@"f1", new[] { borderline }),
-            };
-
-            var consensus = ConsensusRts.Compute(
-                perFile, cals,
-                consensusFdr: 0.01,
-                proteinFdrThreshold: 0.01);
-
-            Assert.AreEqual(1, consensus.Count);
-            Assert.AreEqual(@"PEPTIDE1", consensus[0].ModifiedSequence);
-
-            // Repeat with protein rescue disabled — same detection must be rejected.
-            var consensusNoRescue = ConsensusRts.Compute(
-                perFile, cals,
-                consensusFdr: 0.01,
-                proteinFdrThreshold: 0.0);
-            Assert.AreEqual(0, consensusNoRescue.Count);
         }
 
         [TestMethod]
@@ -317,7 +268,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f3", PassingTarget(@"PEPTIDE1", apexRt: 20.0, score: -4.0)),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(1, consensus.Count);
             Assert.AreEqual(10.0, consensus[0].ConsensusLibraryRt, TOLERANCE);
@@ -342,7 +293,7 @@ namespace pwiz.Osprey.Test
                 ApexRt = 30.0, StartRt = 29.0, EndRt = 31.0,
                 CoelutionSum = 0.0,
                 Score = 3.0,
-                RunPrecursorQvalue = 0.0, RunPeptideQvalue = 0.0,
+                RunPrecursorQvalue = 0.0,
                 ModifiedSequence = @"PEPTIDE1",
             };
             var good = PassingTarget(@"PEPTIDE1", apexRt: 10.0, score: 3.0);
@@ -353,7 +304,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f2", good),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(1, consensus.Count);
             Assert.AreEqual(1, consensus[0].NRunsDetected);
@@ -375,7 +326,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f2", PassingTarget(@"PEPTIDE1", apexRt: 11.0, score: 3.0)),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
             Assert.AreEqual(1, consensus.Count);
             Assert.AreEqual(2, consensus[0].NRunsDetected);
             Assert.IsFalse(consensus[0].ApexLibraryRtMad.HasValue);
@@ -393,14 +344,14 @@ namespace pwiz.Osprey.Test
             {
                 Pair(@"f1", new[]
                 {
-                    MakeEntry(@"ZETA",  apexRt: 10.0, score: 3.0, isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
-                    MakeEntry(@"ALPHA", apexRt: 10.0, score: 3.0, isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
+                    MakeEntry(@"ZETA",  apexRt: 10.0, score: 3.0, isDecoy: false, precursorQ: 0.0),
+                    MakeEntry(@"ALPHA", apexRt: 10.0, score: 3.0, isDecoy: false, precursorQ: 0.0),
                     MakeEntry(@"DECOY_ZETA", apexRt: 15.0, score: -1.0, isDecoy: true,
-                              precursorQ: 1.0, peptideQ: 1.0),
+                              precursorQ: 1.0),
                 }),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
 
             Assert.AreEqual(3, consensus.Count);
             Assert.AreEqual(@"ALPHA", consensus[0].ModifiedSequence);
@@ -426,7 +377,7 @@ namespace pwiz.Osprey.Test
                 Pair(@"f_no_cal", PassingTarget(@"PEPTIDE1", apexRt: 99.0, score: 3.0)),
             };
 
-            var consensus = ConsensusRts.Compute(perFile, cals, 0.01, 0.0);
+            var consensus = ConsensusRts.Compute(perFile, cals, 0.01);
             Assert.AreEqual(1, consensus.Count);
             Assert.AreEqual(1, consensus[0].NRunsDetected);
             Assert.AreEqual(10.0, consensus[0].ConsensusLibraryRt, TOLERANCE);
@@ -663,7 +614,7 @@ namespace pwiz.Osprey.Test
 
             // Entry ParquetIndex = 0 → look up CWT at index 0.
             var entry = MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             entry.ParquetIndex = 0;
 
             var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
@@ -721,7 +672,7 @@ namespace pwiz.Osprey.Test
                 EntryId = 1, IsDecoy = false, Charge = 2,
                 ApexRt = 20.0, StartRt = 19.5, EndRt = 20.5,
                 CoelutionSum = 1.0, Score = 1.0,
-                RunPrecursorQvalue = 0.9, RunPeptideQvalue = 0.9,
+                RunPrecursorQvalue = 0.9,
                 ExperimentPrecursorQvalue = 0.9, ExperimentPeptideQvalue = 0.9,
                 ModifiedSequence = @"PEPTIDE1",
             };
@@ -764,9 +715,9 @@ namespace pwiz.Osprey.Test
             };
 
             var target = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             var decoy = MakeEntry(@"DECOY_PEPTIDE1", apexRt: 25.0, score: -1.0,
-                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0);
+                isDecoy: true, precursorQ: 1.0);
 
             var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
             {
@@ -813,8 +764,8 @@ namespace pwiz.Osprey.Test
             };
             var entries = new[]
             {
-                MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 3.0, isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
-                MakeEntry(@"DECOY_PEPTIDE1", apexRt: 25.0, score: -1.0, isDecoy: true, precursorQ: 1.0, peptideQ: 1.0),
+                MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 3.0, isDecoy: false, precursorQ: 0.0),
+                MakeEntry(@"DECOY_PEPTIDE1", apexRt: 25.0, score: -1.0, isDecoy: true, precursorQ: 1.0),
             };
             var passing = new HashSet<(uint, byte)>();
             ReconciliationPlanner.CollectPassingBaseIds(entries, 0.01, passing);
@@ -852,7 +803,6 @@ namespace pwiz.Osprey.Test
                     Charge = charge,
                     ModifiedSequence = peptide,
                     RunPrecursorQvalue = runQ,
-                    RunPeptideQvalue = runQ,
                     ExperimentPrecursorQvalue = expPrecursorQ,
                     ExperimentPeptideQvalue = expPeptideQ,
                 };
@@ -920,9 +870,9 @@ namespace pwiz.Osprey.Test
             };
 
             var target = MakeEntry(@"PEPTIDEK", apexRt: 10.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: baseId);
+                isDecoy: false, precursorQ: 0.0, entryId: baseId);
             var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 25.0, score: -1.0,
-                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+                isDecoy: true, precursorQ: 1.0, entryId: baseId | 0x80000000u);
 
             var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
             {
@@ -976,9 +926,9 @@ namespace pwiz.Osprey.Test
             // Target FAILS experiment-FDR (high q-values); its library decoy is
             // off consensus RT but must stay unreconciled.
             var failingTarget = MakeEntry(@"PEPTIDEK", apexRt: 20.0, score: 0.5,
-                isDecoy: false, precursorQ: 0.9, peptideQ: 0.9, entryId: baseId);
+                isDecoy: false, precursorQ: 0.9, entryId: baseId);
             var libraryDecoy = MakeEntry(@"EDITPEPK", apexRt: 25.0, score: -1.0,
-                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: baseId | 0x80000000u);
+                isDecoy: true, precursorQ: 1.0, entryId: baseId | 0x80000000u);
 
             var perFile = new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>>
             {
@@ -1074,7 +1024,7 @@ namespace pwiz.Osprey.Test
             for (int i = 0; i < 30; i++)
             {
                 entries.Add(MakeEntry(@"DECOY_PEP_" + i, apexRt: i, score: 1.0,
-                    isDecoy: true, precursorQ: 0.0, peptideQ: 0.0));
+                    isDecoy: true, precursorQ: 0.0));
             }
 
             var cal = CalibrationRefit.Refit(consensus, entries, consensusFdr: 0.01);
@@ -1089,7 +1039,7 @@ namespace pwiz.Osprey.Test
             for (int i = 0; i < 30; i++)
             {
                 var e = MakeEntry(@"PEP_" + i, apexRt: i, score: 1.0,
-                    isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                    isDecoy: false, precursorQ: 0.0);
                 e.ExperimentPrecursorQvalue = 0.5;
                 e.ExperimentPeptideQvalue = 0.5;
                 entries.Add(e);
@@ -1127,7 +1077,7 @@ namespace pwiz.Osprey.Test
             for (int i = 0; i < 5; i++)
             {
                 var decoy = MakeEntry(@"DECOY_PEP_" + i, apexRt: 1e6, score: -1.0,
-                    isDecoy: true, precursorQ: 1.0, peptideQ: 1.0);
+                    isDecoy: true, precursorQ: 1.0);
                 decoy.ExperimentPrecursorQvalue = 1.0;
                 decoy.ExperimentPeptideQvalue = 1.0;
                 entries.Add(decoy);
@@ -1175,7 +1125,7 @@ namespace pwiz.Osprey.Test
             var entries = new List<FdrEntry>
             {
                 MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 3.0,
-                          isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
+                          isDecoy: false, precursorQ: 0.0),
             };
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(entries, fdrThreshold: 0.01);
@@ -1187,10 +1137,10 @@ namespace pwiz.Osprey.Test
         {
             // Two charges of the same peptide, both with q > threshold.
             var e1 = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 0.0,
-                isDecoy: false, precursorQ: 0.5, peptideQ: 0.5);
+                isDecoy: false, precursorQ: 0.5);
             e1.Charge = 2;
             var e2 = MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 0.0,
-                isDecoy: false, precursorQ: 0.5, peptideQ: 0.5);
+                isDecoy: false, precursorQ: 0.5);
             e2.Charge = 3;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1204,10 +1154,10 @@ namespace pwiz.Osprey.Test
         {
             // Both charges pass FDR and are within tolerance of each other.
             var e1 = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             e1.Charge = 2;
             var e2 = MakeEntry(@"PEPTIDE1", apexRt: 10.05, score: 2.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             e2.Charge = 3;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1222,10 +1172,10 @@ namespace pwiz.Osprey.Test
             // z=2 is the leader (highest SVM score). z=3 is at 20.0, way
             // outside tolerance of leader's consensus apex 10.0.
             var leader = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 5.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             leader.Charge = 2;
             var wrong = MakeEntry(@"PEPTIDE1", apexRt: 20.0, score: 2.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             wrong.Charge = 3;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1244,13 +1194,13 @@ namespace pwiz.Osprey.Test
             // z=2 is leader at apex 10.0. z=3 is at 10.02 (within tolerance).
             // z=4 is at 25.0 (way off). Only z=4 is a rescore target.
             var z2 = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 5.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             z2.Charge = 2;
             var z3 = MakeEntry(@"PEPTIDE1", apexRt: 10.02, score: 3.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             z3.Charge = 3;
             var z4 = MakeEntry(@"PEPTIDE1", apexRt: 25.0, score: 1.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             z4.Charge = 4;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1267,13 +1217,13 @@ namespace pwiz.Osprey.Test
             // Lower q-value should win. Third entry has a wrong apex and
             // should be a rescore target anchored at the winner's RT.
             var tieHighQ = MakeEntry(@"PEPTIDE1", apexRt: 30.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.009, peptideQ: 0.009);
+                isDecoy: false, precursorQ: 0.009);
             tieHighQ.Charge = 2;
             var tieLowQ = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 3.0,
-                isDecoy: false, precursorQ: 0.001, peptideQ: 0.001);
+                isDecoy: false, precursorQ: 0.001);
             tieLowQ.Charge = 3;
             var wrong = MakeEntry(@"PEPTIDE1", apexRt: 50.0, score: 1.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             wrong.Charge = 4;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1296,16 +1246,16 @@ namespace pwiz.Osprey.Test
             // separate groups (different modified_sequence keys), so they
             // do not interfere.
             var t2 = MakeEntry(@"PEPTIDE1", apexRt: 10.0, score: 5.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             t2.Charge = 2;
             var t3 = MakeEntry(@"PEPTIDE1", apexRt: 25.0, score: 1.0,
-                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: false, precursorQ: 0.0);
             t3.Charge = 3;
             var d2 = MakeEntry(@"DECOY_PEPTIDE1", apexRt: 40.0, score: 3.0,
-                isDecoy: true, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: true, precursorQ: 0.0);
             d2.Charge = 2;
             var d3 = MakeEntry(@"DECOY_PEPTIDE1", apexRt: 60.0, score: 1.0,
-                isDecoy: true, precursorQ: 0.0, peptideQ: 0.0);
+                isDecoy: true, precursorQ: 0.0);
             d3.Charge = 3;
 
             var targets = MultiChargeConsensus.SelectRescoreTargets(
@@ -1366,7 +1316,7 @@ namespace pwiz.Osprey.Test
             return new[]
             {
                 MakeEntry(modifiedSequence, apexRt, score,
-                          isDecoy: false, precursorQ: 0.0, peptideQ: 0.0),
+                          isDecoy: false, precursorQ: 0.0),
             };
         }
 
@@ -1376,13 +1326,13 @@ namespace pwiz.Osprey.Test
             return new[]
             {
                 MakeEntry(modifiedSequence, apexRt, score,
-                          isDecoy: true, precursorQ: 1.0, peptideQ: 1.0),
+                          isDecoy: true, precursorQ: 1.0),
             };
         }
 
         private static FdrEntry MakeEntry(
             string modifiedSequence, double apexRt, double score,
-            bool isDecoy, double precursorQ, double peptideQ, uint entryId = 1)
+            bool isDecoy, double precursorQ, uint entryId = 1)
         {
             return new FdrEntry
             {
@@ -1395,7 +1345,6 @@ namespace pwiz.Osprey.Test
                 CoelutionSum = 1.0,
                 Score = score,
                 RunPrecursorQvalue = precursorQ,
-                RunPeptideQvalue = peptideQ,
                 ExperimentProteinQvalue = 1.0,
                 ModifiedSequence = modifiedSequence,
             };
@@ -1438,7 +1387,7 @@ namespace pwiz.Osprey.Test
                 var e = MakeEntry(@"PEP_" + i,
                     apexRt: scale * i + intercept + measuredOffset,
                     score: 3.0, isDecoy: false,
-                    precursorQ: 0.0, peptideQ: 0.0);
+                    precursorQ: 0.0);
                 // Experiment q-values default to 1.0 in the FdrEntry constructor,
                 // so set them explicitly for the refit gate.
                 e.ExperimentPrecursorQvalue = 0.0;

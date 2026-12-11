@@ -40,7 +40,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
     /// small survivor set after compaction, issue #4355).</para>
     ///
     /// <para>It comes off the <c>.1st-pass.fdr_scores.bin</c> sidecar, which carries
-    /// <c>apex_rt</c> beside the score and the two run q-values from format v7 (issue #4522). So
+    /// <c>apex_rt</c> beside the score and the run q-value from format v7 (issue #4522). So
     /// this source reads ONE artifact per file and joins nothing.</para>
     ///
     /// <para>It used to read two. The sidecar has no RT column before v7, so the panel opened
@@ -499,7 +499,7 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
 
         /// <summary>
         /// The q-value for the configured FDR control level at one scope, off a sidecar record.
-        /// Mirrors <see cref="FdrRowExtensions.EffectiveRunQvalue{T}"/> /
+        /// A run has one q-value, so the level selects only at experiment scope, where this mirrors
         /// <see cref="FdrRowExtensions.EffectiveExperimentQvalue{T}"/>, which cannot be used here because
         /// this path never materializes an <see cref="FdrEntry"/>.
         /// </summary>
@@ -510,16 +510,16 @@ namespace pwiz.Osprey.Tasks.ModelDiagnostics
         private static double EffectiveQvalue(in FdrScoreRecord rec, in FdrExperimentRecord exp,
             FdrLevel level, bool runScope)
         {
+            if (runScope)
+                return rec.RunPrecursorQvalue;
             switch (level)
             {
                 case FdrLevel.Precursor:
-                    return runScope ? rec.RunPrecursorQvalue : exp.ExperimentPrecursorQvalue;
+                    return exp.ExperimentPrecursorQvalue;
                 case FdrLevel.Peptide:
-                    return runScope ? rec.RunPeptideQvalue : exp.ExperimentPeptideQvalue;
+                    return exp.ExperimentPeptideQvalue;
                 case FdrLevel.Both:
-                    return runScope
-                        ? Math.Max(rec.RunPrecursorQvalue, rec.RunPeptideQvalue)
-                        : Math.Max(exp.ExperimentPrecursorQvalue, exp.ExperimentPeptideQvalue);
+                    return Math.Max(exp.ExperimentPrecursorQvalue, exp.ExperimentPeptideQvalue);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(level));
             }

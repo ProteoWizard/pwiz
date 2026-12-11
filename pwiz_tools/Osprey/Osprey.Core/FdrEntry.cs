@@ -135,7 +135,6 @@ namespace pwiz.Osprey.Core
         public double CoelutionSum { get; set; }
         public double Score { get; set; }
         public double RunPrecursorQvalue { get; set; }
-        public double RunPeptideQvalue { get; set; }
         public double ExperimentPrecursorQvalue { get; set; }
         public double ExperimentPeptideQvalue { get; set; }
         public double Pep { get; set; }
@@ -217,7 +216,6 @@ namespace pwiz.Osprey.Core
         public FdrEntry()
         {
             RunPrecursorQvalue = 1.0;
-            RunPeptideQvalue = 1.0;
             ExperimentPrecursorQvalue = 1.0;
             ExperimentPeptideQvalue = 1.0;
             ExperimentProteinQvalue = 1.0;
@@ -241,7 +239,6 @@ namespace pwiz.Osprey.Core
             Score = 0.0;
             ExperimentAggregateScore = 0.0;
             RunPrecursorQvalue = 1.0;
-            RunPeptideQvalue = 1.0;
             ExperimentPrecursorQvalue = 1.0;
             ExperimentPeptideQvalue = 1.0;
             ExperimentProteinQvalue = 1.0;

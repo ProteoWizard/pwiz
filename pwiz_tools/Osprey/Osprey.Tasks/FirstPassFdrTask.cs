@@ -1659,16 +1659,16 @@ namespace pwiz.Osprey.Tasks
 
             // Pass 1 hands each file's finished run-scope output straight to the sidecar writer -
             // the only writer of this file on this path, empty files included. Nothing about it is
-            // provisional: the score and both run q-values are final the moment that file's rows
+            // provisional: the score and run q-value are final the moment that file's rows
             // have been walked, and no later phase revises them.
             int pass1WriteFailures = 0;
             FileRunScopeSink flushFileRunScope =
-                (fileName, fileIndex, rowCount, entryIds, scores, runPrecQ, runPeptQ, apexRts, featureSums) =>
+                (fileName, fileIndex, rowCount, entryIds, scores, runPrecQ, apexRts, featureSums) =>
                 {
                     var records = new List<FdrScoreRecord>(rowCount);
                     for (int r = 0; r < rowCount; r++)
                         records.Add(new FdrScoreRecord(
-                            entryIds[r], scores[r], runPrecQ[r], runPeptQ[r], apexRts[r]));
+                            entryIds[r], scores[r], runPrecQ[r], apexRts[r]));
                     int failures = FlushPartialSidecar(fileName, records, featureSums);
                     if (failures == 0)
                     {
@@ -1723,13 +1723,12 @@ namespace pwiz.Osprey.Tasks
                         fileName, perFileParquetPaths, config);
                     if (string.IsNullOrEmpty(doneBase))
                         return false;
-                    // Both run q-values travel with the score. The record carries them
-                    // already - it is the record pass 1 wrote - so handing them on costs
+                    // The run q-value travels with the score. The record carries it
+                    // already - it is the record pass 1 wrote - so handing it on costs
                     // nothing here and saves the reader a sort per file.
                     return FdrScoresSidecar.ReadRecords(
                         FdrScoresSidecar.Pass1Path(doneBase), FdrScoresSidecar.Pass.FirstPass,
-                        rec => onRecord(rec.EntryId, rec.Score,
-                            rec.RunPrecursorQvalue, rec.RunPeptideQvalue));
+                        rec => onRecord(rec.EntryId, rec.Score, rec.RunPrecursorQvalue));
                 };
             // A resumed file's share of the feature report, off the same sidecar its scores came
             // from, so the report covers every run whether or not this process scored it.
@@ -1795,7 +1794,7 @@ namespace pwiz.Osprey.Tasks
             }
 
             // First-pass protein FDR streamed off the per-file sidecar + parquet scalars
-            // (issue #4355 struct-shrink S2): read each file's Score / run_peptide_qvalue
+            // (issue #4355 struct-shrink S2): read each file's Score / run_precursor_qvalue
             // from the just-written .1st-pass.fdr_scores.bin, joined by entry_id with the
             // modseq / IsDecoy from the parquet scalars, run the identical parsimony +
             // picked-protein FDR, and patch each row's experiment_protein_qvalue [52..60] straight
@@ -1932,7 +1931,7 @@ namespace pwiz.Osprey.Tasks
             if (firstPassBaseIds.Count == 0)
             {
                 ctx.LogError(string.Format(
-                    OspreyTasksResources.FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_level_peptide_q_value_at_or_below__1_,
+                    OspreyTasksResources.FirstPassFdrTask_CompactFromSidecars_No_precursor_passed_the_first_pass_against__0___none_has_a_run_q_value_at_or_below__1_,
                     config.LibrarySource?.Path, config.ReconciliationCompactionFdr,
                     OspreyArgNames.Text(OspreyArgNames.RECONCILIATION_COMPACTION_FDR),
                     config.EffectiveProteinFdr, OspreyArgNames.Text(OspreyArgNames.PROTEIN_FDR)));
@@ -1990,8 +1989,8 @@ namespace pwiz.Osprey.Tasks
             FdrExperimentAccumulator experiment, OspreyConfig config, PipelineContext ctx)
         {
             // Read the per-file passing-target counts the sink accumulated during the
-            // score pass (!IsDecoy && EffectiveRunQvalue <= RunFdr) rather than
-            // recomputing EffectiveRunQvalue off the resident q-value array: at S1
+            // score pass (!IsDecoy && RunPrecursorQvalue <= RunFdr) rather than
+            // reading it off the resident q-value array: at S1
             // RunPrecursorQvalue is no longer resident, so it cannot be recomputed for
             // FdrLevel.Precursor. The tally is the identical predicate the tail [COUNT]
             // block uses, so the logged counts are unchanged.
@@ -2033,7 +2032,7 @@ namespace pwiz.Osprey.Tasks
         /// the resident-projection overload + the separate phase-2 sidecar patch. Pass 1
         /// builds the detected-peptide set + per-peptide best scores by streaming, per file in
         /// projection order, the just-written <c>.1st-pass.fdr_scores.bin</c> (Score +
-        /// run_peptide_qvalue keyed by entry_id) joined with the parquet scalars (the modseq
+        /// run_precursor_qvalue keyed by entry_id) joined with the parquet scalars (the modseq
         /// PeptideById was interned from + IsDecoy) into a pure
         /// <see cref="FirstPassProteinFdrAccumulator"/>, which runs the identical parsimony +
         /// picked-protein FDR. Each entry's <c>experiment_protein_qvalue</c> is then set from
@@ -2070,7 +2069,7 @@ namespace pwiz.Osprey.Tasks
                     var fileAccumulator = new FirstPassProteinFdrAccumulator(config.RunFdr);
                     string error = TryStreamFirstPassFileScores(projections.PerFile[f].Key, perFileParquetPaths, config, stubIdentity,
                         projections.RowCount(f), (modseq, charge, isDecoy, record) =>
-                            fileAccumulator.Add(modseq, isDecoy, record.Score, record.RunPeptideQvalue));
+                            fileAccumulator.Add(modseq, isDecoy, record.Score, record.RunPrecursorQvalue));
                     return (Accumulator: fileAccumulator, Error: error);
                 }, (f, file) =>
                 {
@@ -2234,8 +2233,7 @@ namespace pwiz.Osprey.Tasks
         /// <summary>
         /// Compute the post-first-pass passing base_id set by streaming the finalized per-file
         /// <c>.1st-pass.fdr_scores.bin</c> sidecar, using the compaction predicate (targets
-        /// whose run peptide
-        /// q-value passes the compaction peptide gate, or whose run protein q-value passes the
+        /// whose run q-value passes the compaction gate, or whose protein q-value passes the
         /// always-active protein-rescue gate; risk #7). entry_id carries the target/decoy flag
         /// (<see cref="LibraryEntry.DECOY_ID_BIT"/>) + base_id
         /// (<see cref="ScoringTaskShared.BASE_ID_MASK"/>): decoys minted
@@ -2261,11 +2259,10 @@ namespace pwiz.Osprey.Tasks
             // every record and computes every base_id.
             rowsPerBaseId = new Dictionary<uint, int>();
             var rowCounts = rowsPerBaseId;
-            // Peptide-q compaction gate: the dedicated field (default 0.01 = RunFdr)
-            // loosenable to broaden the reconciliation pool, mirroring Rust
-            // config.reconciliation_compaction_fdr (pipeline.rs:4650), not hardwired to
+            // Run-q compaction gate: the dedicated field (default 0.01 = RunFdr)
+            // loosenable to broaden the reconciliation pool, not hardwired to
             // config.RunFdr.
-            double peptideGate = config.ReconciliationCompactionFdr;
+            double runGate = config.ReconciliationCompactionFdr;
             // Protein-rescue gate is always active (default 0.01), matching Rust
             // pipeline.rs:4651/4658 (protein_compaction_gate = config.protein_fdr, a
             // plain f64, never a null switch). First-pass protein FDR runs unconditionally
@@ -2325,7 +2322,7 @@ namespace pwiz.Osprey.Tasks
                                     experimentByEntryId.TryGetValue(record.EntryId, out var exp)
                                         ? exp.ExperimentProteinQvalue
                                         : 1.0;
-                                if (record.RunPeptideQvalue <= peptideGate || proteinQ <= proteinGate)
+                                if (record.RunPrecursorQvalue <= runGate || proteinQ <= proteinGate)
                                     filePassing.Add(rowBaseId);
                             }))
                     {

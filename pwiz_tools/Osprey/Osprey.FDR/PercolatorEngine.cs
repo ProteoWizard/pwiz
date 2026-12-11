@@ -298,13 +298,12 @@ namespace pwiz.Osprey.FDR
         /// <param name="lanes">How many runs train at once, which divides the threads between them.</param>
         /// <param name="log">Where the training reports.</param>
         /// <param name="runPrecursorQvalues">Each row's run precursor q-value under the returned scores.</param>
-        /// <param name="runPeptideQvalues">Each row's run peptide q-value under the returned scores.</param>
         /// <param name="runModel">What the run's second pass scores its moved rows with; null for a run with no rows.</param>
         public static double[] ScoreRunWithOwnModel(string fileName, IReadOnlyList<uint> entryIds,
             IReadOnlyList<byte> charges, IReadOnlyList<bool> isDecoys, IReadOnlyList<double> coelutionSums,
             IReadOnlyList<string> peptides, IReadOnlyList<double[]> featureRows, OspreyConfig config,
             OspreyFeatureInfo[] featureInfos, ProteinBestRequest proteinBest, ProteinBonusRequest proteinBonus, int lanes,
-            IOspreyLog log, out double[] runPrecursorQvalues, out double[] runPeptideQvalues, out RunFirstPassModel runModel)
+            IOspreyLog log, out double[] runPrecursorQvalues, out RunFirstPassModel runModel)
         {
             var percConfig = BuildProjectionPercolatorConfig(config, featureInfos, null);
             percConfig.ProteinBest = proteinBest;
@@ -315,17 +314,14 @@ namespace pwiz.Osprey.FDR
                 featureRows, nFeatures, out runModel);
             var labels = isDecoys.ToArray();
             var ids = entryIds.ToArray();
-            var seqs = peptides.ToArray();
-            PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
-                out runPrecursorQvalues, out runPeptideQvalues);
+            runPrecursorQvalues = PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, 0, scores.Length);
             if (proteinBonus != null && runModel != null)
             {
                 scores = ProteinBonus.Apply(proteinBonus, ids, labels, scores, runPrecursorQvalues,
                     out double[] bonusByRow, out double threshold);
                 runModel = runModel.WithProteinBonus(bonusByRow, threshold);
                 LogProteinBonus(log, proteinBonus.SetQ, config.RunFdr, fileName, labels, runPrecursorQvalues, bonusByRow, threshold, scores);
-                PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
-                    out runPrecursorQvalues, out runPeptideQvalues);
+                runPrecursorQvalues = PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, 0, scores.Length);
             }
             return scores;
         }
@@ -857,24 +853,17 @@ namespace pwiz.Osprey.FDR
         /// run-level ID (the blib ID-line artifact Mike observed) and an anti-conservative
         /// experiment-wide FDP calibration.
         ///
-        /// The run floor is the entry's best (min) <em>combined</em> run q-value
-        /// (<see cref="FdrLevel.Both"/> = max(precursor, peptide)), matching the blib ID line
-        /// and <c>RetentionTimes.score</c> (both <c>EffectiveRunQvalue(Both)</c>): so
-        /// "reported =&gt; some run passes at BOTH the precursor and peptide granularity",
-        /// which is the exact invariant a Skyline ID line represents. Both floors key on the
-        /// target/decoy-specific identity (never the shared base_id / bare sequence -- a target
-        /// must not inherit its paired decoy's good run):
-        ///   ExperimentPrecursorQvalue &lt;- max(ExperimentPrecursorQvalue, min-over-runs runBoth)   [by EntryId]
-        ///   ExperimentPeptideQvalue   &lt;- max(ExperimentPeptideQvalue,   min-over-runs runBoth)   [by (ModifiedSequence, IsDecoy)]
+        /// The run floor is the entry's best (min) run q-value, the value the blib ID line and
+        /// <c>RetentionTimes.score</c> carry: so "reported =&gt; some run passes run-level
+        /// FDR", which is the invariant a Skyline ID line represents. A run has one q-value,
+        /// the precursor's. Both floors key on the target/decoy-specific identity (never the
+        /// shared base_id / bare sequence -- a target must not inherit its paired decoy's good
+        /// run):
+        ///   ExperimentPrecursorQvalue &lt;- max(ExperimentPrecursorQvalue, min-over-runs run q)   [by EntryId]
+        ///   ExperimentPeptideQvalue   &lt;- max(ExperimentPeptideQvalue,   min-over-runs run q)   [by (ModifiedSequence, IsDecoy)]
         /// Run-level q is winner-only per file, so a losing run contributes 1.0 and the min
-        /// naturally picks the entry's best genuine run.
-        ///
-        /// The floor is run-Both at BOTH experiment levels even when <c>--fdr-level</c> is
-        /// <see cref="FdrLevel.Precursor"/> (the default): the reported gate and the blib ID
-        /// line are always Both, so flooring by run-Both is what makes "reported =&gt; a run
-        /// has an ID line" hold. A precursor can therefore be raised out of the reported set
-        /// because no run cleared run-<em>peptide</em> FDR, even under precursor-level control
-        /// -- intended, matching blib fidelity rather than the run-precursor gate alone.
+        /// naturally picks the entry's best genuine run. The peptide floor is the best run q
+        /// of any of the peptide's precursors.
         ///
         /// <para>The in-pass clamp (first/second-pass Percolator) runs in the memory-bounded
         /// FLAT form, <see cref="PercolatorQValues.ClampExperimentQToBestRunFlat"/>, over the
@@ -883,16 +872,16 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         public static void AccumulateExperimentQFloors(
             IReadOnlyList<FdrEntry> entries,
-            Dictionary<uint, double> minRunBothByEntryId,
-            Dictionary<(string ModifiedSequence, bool IsDecoy), double> minRunBothByPeptide)
+            Dictionary<uint, double> minRunQByEntryId,
+            Dictionary<(string ModifiedSequence, bool IsDecoy), double> minRunQByPeptide)
         {
             {
                 foreach (var e in entries)
                 {
-                    double runBoth = e.EffectiveRunQvalue(FdrLevel.Both);
+                    double runQ = e.RunPrecursorQvalue;
                     double curPrec;
-                    if (!minRunBothByEntryId.TryGetValue(e.EntryId, out curPrec) || runBoth < curPrec)
-                        minRunBothByEntryId[e.EntryId] = runBoth;
+                    if (!minRunQByEntryId.TryGetValue(e.EntryId, out curPrec) || runQ < curPrec)
+                        minRunQByEntryId[e.EntryId] = runQ;
 
                     // Treat a null/empty ModifiedSequence as missing (a Parquet stub loaded
                     // without the modified_sequence column can be string.Empty): it has no
@@ -904,8 +893,8 @@ namespace pwiz.Osprey.FDR
                     // let a decoy's good run lower the target's peptide floor (anti-conservative).
                     var pkey = (e.ModifiedSequence, e.IsDecoy);
                     double curPept;
-                    if (!minRunBothByPeptide.TryGetValue(pkey, out curPept) || runBoth < curPept)
-                        minRunBothByPeptide[pkey] = runBoth;
+                    if (!minRunQByPeptide.TryGetValue(pkey, out curPept) || runQ < curPept)
+                        minRunQByPeptide[pkey] = runQ;
                 }
             }
         }
@@ -927,15 +916,15 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         public static int ApplyExperimentQFloors(
             IReadOnlyList<FdrEntry> entries,
-            IReadOnlyDictionary<uint, double> minRunBothByEntryId,
-            IReadOnlyDictionary<(string ModifiedSequence, bool IsDecoy), double> minRunBothByPeptide)
+            IReadOnlyDictionary<uint, double> minRunQByEntryId,
+            IReadOnlyDictionary<(string ModifiedSequence, bool IsDecoy), double> minRunQByPeptide)
         {
             int raised = 0;
             {
                 foreach (var e in entries)
                 {
                     double floorPrec;
-                    if (minRunBothByEntryId.TryGetValue(e.EntryId, out floorPrec) &&
+                    if (minRunQByEntryId.TryGetValue(e.EntryId, out floorPrec) &&
                         floorPrec > e.ExperimentPrecursorQvalue)
                     {
                         e.ExperimentPrecursorQvalue = floorPrec;
@@ -945,7 +934,7 @@ namespace pwiz.Osprey.FDR
                     if (!string.IsNullOrEmpty(e.ModifiedSequence))
                     {
                         double floorPept;
-                        if (minRunBothByPeptide.TryGetValue((e.ModifiedSequence, e.IsDecoy), out floorPept) &&
+                        if (minRunQByPeptide.TryGetValue((e.ModifiedSequence, e.IsDecoy), out floorPept) &&
                             floorPept > e.ExperimentPeptideQvalue)
                         {
                             e.ExperimentPeptideQvalue = floorPept;
@@ -991,9 +980,9 @@ namespace pwiz.Osprey.FDR
 
         /// <summary>
         /// A file's already-computed scores, in parquet row order, or null when the caller has
-        /// nothing on disk for it. The two run q-values pass 1 stored with each score come back
-        /// through <paramref name="runPrecursorQvalues"/> and <paramref name="runPeptideQvalues"/>
-        /// in the same row order, and are null exactly when the return is.
+        /// nothing on disk for it. The run q-value pass 1 stored with each score comes back
+        /// through <paramref name="runPrecursorQvalues"/> in the same row order, and is null
+        /// exactly when the return is.
         ///
         /// <para>Taking the q-values from disk rather than recomputing them is byte-identical,
         /// not a second opinion: whichever path wrote the sidecar produced all three together
@@ -1010,11 +999,9 @@ namespace pwiz.Osprey.FDR
         /// </summary>
         private static double[] TryLoadCompletedScores(
             CompletedScoreStreamer tryStream, string fileName, int expectedCount,
-            IReadOnlyList<uint> expectedEntryIds, out double[] runPrecursorQvalues,
-            out double[] runPeptideQvalues)
+            IReadOnlyList<uint> expectedEntryIds, out double[] runPrecursorQvalues)
         {
             runPrecursorQvalues = null;
-            runPeptideQvalues = null;
             if (tryStream == null)
                 return null;
             var read = new CompletedScoreRecords(expectedCount);
@@ -1031,7 +1018,6 @@ namespace pwiz.Osprey.FDR
             double[] scores = read.Scores ?? Array.Empty<double>();
             uint[] entryIds = read.EntryIds ?? Array.Empty<uint>();
             double[] runPrec = read.RunPrecursorQvalues ?? Array.Empty<double>();
-            double[] runPept = read.RunPeptideQvalues ?? Array.Empty<double>();
             // And the ROWS must line up, not just the count. This binds the sidecar's records
             // to parquet rows by POSITION, while every other reader of the file matches by
             // entry_id - so a sidecar that is complete but ordered differently (the resident
@@ -1044,10 +1030,9 @@ namespace pwiz.Osprey.FDR
                     return null;
             }
             // Published only now that count and row identity have both checked out, so a
-            // rejected sidecar hands back three nulls together rather than q-values a caller
+            // rejected sidecar hands back both nulls together rather than q-values a caller
             // could pair with scores it was told not to use.
             runPrecursorQvalues = runPrec;
-            runPeptideQvalues = runPept;
             return scores;
         }
 
@@ -1066,7 +1051,6 @@ namespace pwiz.Osprey.FDR
             private double[] _scores;
             private uint[] _entryIds;
             private double[] _runPrec;
-            private double[] _runPept;
 
             public CompletedScoreRecords(int expectedCount)
             {
@@ -1079,16 +1063,14 @@ namespace pwiz.Osprey.FDR
             public double[] Scores => _scores;
             public uint[] EntryIds => _entryIds;
             public double[] RunPrecursorQvalues => _runPrec;
-            public double[] RunPeptideQvalues => _runPept;
 
-            public void Add(uint entryId, double score, double runPrecQ, double runPeptQ)
+            public void Add(uint entryId, double score, double runPrecQ)
             {
                 if (_scores == null)
                 {
                     _scores = new double[_expectedCount];
                     _entryIds = new uint[_expectedCount];
                     _runPrec = new double[_expectedCount];
-                    _runPept = new double[_expectedCount];
                 }
                 // A sidecar holding MORE records than the parquet has rows would run off the
                 // end of these arrays. Keep counting past it and let the caller's length check
@@ -1098,7 +1080,6 @@ namespace pwiz.Osprey.FDR
                     _entryIds[Count] = entryId;
                     _scores[Count] = score;
                     _runPrec[Count] = runPrecQ;
-                    _runPept[Count] = runPeptQ;
                 }
                 Count++;
             }
@@ -1652,7 +1633,7 @@ namespace pwiz.Osprey.FDR
                     // so the saving would be confined to a resume while the blast radius would be
                     // global state rather than one row's output.
                     double[] scores = TryLoadCompletedScores(
-                        tryStreamCompletedScores, fileName, count, rows.EntryIds, out _, out _);
+                        tryStreamCompletedScores, fileName, count, rows.EntryIds, out _);
                     var file = new Pass1File { Rows = rows, Scores = scores };
                     bool scoredHere = scores == null;
                     if (!scoredHere)
@@ -1699,9 +1680,7 @@ namespace pwiz.Osprey.FDR
                     var labels = rows.IsDecoys.ToArray();
                     var entryIds = rows.EntryIds.ToArray();
                     var peptides = rows.Peptides.ToArray();
-                    PercolatorQValues.ComputePerFileRunQvalues(
-                        scores, labels, entryIds, peptides, 0, count,
-                        out double[] runPrecFile, out double[] runPeptFile);
+                    double[] runPrecFile = PercolatorQValues.ComputePerFileRunQvalues(scores, labels, entryIds, 0, count);
                     t = lane1.Stop(LANE1_RUN_Q, t);
                     // The clamp floors are minimums: this file's rows reduce to one value per key
                     // here, and fold into the shared floors from this lane, in whatever order the
@@ -1710,18 +1689,17 @@ namespace pwiz.Osprey.FDR
                     var fileFloorByPeptide = new Dictionary<(string, bool), double>();
                     for (int r = 0; r < count; r++)
                     {
-                        double runBoth = Math.Max(runPrecFile[r], runPeptFile[r]);
                         PercolatorQValues.UpdateExperimentQClampFloor(fileFloorByEntryId,
-                            fileFloorByPeptide, entryIds[r], peptides[r], labels[r], runBoth);
+                            fileFloorByPeptide, entryIds[r], peptides[r], labels[r], runPrecFile[r]);
                     }
                     clampFloors.Merge(fileFloorByEntryId, fileFloorByPeptide);
                     // Merged from the lane, like the floors, and for the same reason: one map of
                     // millions of random keys, filled from every row of the cohort.
-                    entries.MergeFile(f, entryIds, peptides, labels, runPrecFile, runPeptFile);
+                    entries.MergeFile(f, entryIds, peptides, labels, runPrecFile);
                     t = lane1.Stop(LANE1_FLOORS, t);
 
-                    // This file's run-scope output is COMPLETE here - score, run precursor q and run
-                    // peptide q are all final, and none of them depends on another file. Hand it to
+                    // This file's run-scope output is COMPLETE here - score and run q-value are
+                    // both final, and neither depends on another file. Hand it to
                     // the caller so it lands on disk now rather than one phase later, which is what
                     // makes an interrupted run lose one file instead of every file (see
                     // FileRunScopeSink). Skipped when the scores came off an existing sidecar: that
@@ -1731,13 +1709,13 @@ namespace pwiz.Osprey.FDR
                     if (scoredHere)
                     {
                         flushFileRunScope?.Invoke(fileName, f, count, entryIds, file.Scores,
-                            runPrecFile, runPeptFile, apexRts, file.Sums);
+                            runPrecFile, apexRts, file.Sums);
                     }
                     t = lane1.Stop(LANE1_FLUSH, t);
                     // The sink's run-scope share - the passing tallies - reads only these values,
                     // so it is done here rather than after the experiment barrier.
                     file.RunScope = sink.PrepareRunScope(f, new FdrRunScopeRows(entryIds, labels,
-                        rows.Charges, peptides, file.Scores, runPrecFile, runPeptFile, apexRts));
+                        rows.Charges, peptides, file.Scores, runPrecFile, apexRts));
                     lane1.Stop(LANE1_SINK, t);
                     rowProgress.Add(count);
                     return file;
@@ -1792,17 +1770,16 @@ namespace pwiz.Osprey.FDR
                 : null;
             captureContributions?.Invoke(contributions);
 
-            // Finalize the bounded lookups. PEP is global (built always); the experiment maps use
-            // the single-file shortcut (exp == per-run) so they are built only when multi-file --
+            // Finalize the bounded lookups. PEP and the peptide competition are global (built
+            // always); the experiment precursor map uses the single-file shortcut (exp == per-run)
+            // so it is built only when multi-file --
             // matching PercolatorScorer.ScoreProjectionAndComputeFdrInPlace exactly.
             var pepByEntryId = streamingQ.BuildPepWinnerMap();
             bool isSingleFile = nonEmptyFiles <= 1;
             Dictionary<uint, double> expPrecByWinnerId = isSingleFile
                 ? null : streamingQ.BuildExperimentPrecursorQMap();
-            // The peptide competition runs either way, for its PEP; its q is used only when
-            // multi-file, as before.
-            var expPeptCompetition = streamingQ.BuildExperimentPeptideQMap(out var peptidePepByPeptide);
-            Dictionary<string, double> expPeptByPeptide = isSingleFile ? null : expPeptCompetition;
+            // The peptide competition runs either way: with one file it is the run's own.
+            var expPeptByPeptide = streamingQ.BuildExperimentPeptideQMap(out var peptidePepByPeptide);
 
             // The score those competitions ranked each entry on (sidecar v4, issue #4522).
             // Built unconditionally -- see PercolatorScorer.ScoreProjectionAndComputeFdrInPlace for why the
@@ -1833,7 +1810,7 @@ namespace pwiz.Osprey.FDR
                         @"entry_id {0} has more than one row in its run, with different run q-values, " +
                         @"so it has no single experiment q-value.", entryId));
                 }
-                experimentScope.Resolve(entryId, facts.Peptide, facts.IsDecoy, facts.RunPrecursorQ, facts.RunPeptideQ,
+                experimentScope.Resolve(entryId, facts.Peptide, facts.IsDecoy, facts.RunPrecursorQ,
                     out double ep, out double epe, out double pep, out double peptidePep, out double ea);
                 sink.AcceptExperimentEntry(entryId, facts.Peptide, ea, ep, epe, pep, peptidePep);
             }
@@ -1892,7 +1869,7 @@ namespace pwiz.Osprey.FDR
                     int count = rows.Count;
                     double[] scores = TryLoadCompletedScores(
                         tryStreamCompletedScores, fileName, count, rows.EntryIds,
-                        out double[] runPrecFile, out double[] runPeptFile);
+                        out double[] runPrecFile);
                     t = lane.Stop(FOLD_SIDECAR, t);
                     // Keyed on the scores, which TryLoadCompletedScores returns null exactly when
                     // it returns no q-values.
@@ -1913,9 +1890,8 @@ namespace pwiz.Osprey.FDR
                                     featureRows, r, rows.CoelutionSums[r], nFeatures);
                             }
                         }
-                        PercolatorQValues.ComputePerFileRunQvalues(
-                            scores, rows.IsDecoys.ToArray(), rows.EntryIds.ToArray(), rows.Peptides.ToArray(),
-                            0, count, out runPrecFile, out runPeptFile);
+                        runPrecFile = PercolatorQValues.ComputePerFileRunQvalues(
+                            scores, rows.IsDecoys.ToArray(), rows.EntryIds.ToArray(), 0, count);
                         t = lane.Stop(FOLD_RESCORE, t);
                     }
                     var expPrec = new double[count];
@@ -1925,11 +1901,11 @@ namespace pwiz.Osprey.FDR
                     for (int r = 0; r < count; r++)
                     {
                         experimentScope.Resolve(rows.EntryIds[r], rows.Peptides[r], rows.IsDecoys[r],
-                            runPrecFile[r], runPeptFile[r], out expPrec[r], out expPept[r], out peps[r], out peptidePeps[r], out _);
+                            runPrecFile[r], out expPrec[r], out expPept[r], out peps[r], out peptidePeps[r], out _);
                     }
                     t = lane.Stop(FOLD_LOOKUPS, t);
                     var fileRows = new FdrFileRows(rows.EntryIds, rows.IsDecoys, rows.Charges, rows.Peptides, scores,
-                        runPrecFile, runPeptFile, expPrec, expPept, peps, peptidePeps);
+                        runPrecFile, expPrec, expPept, peps, peptidePeps);
                     var file = new FoldFile(count, sink.PrepareRowFold(f, fileRows));
                     lane.Stop(FOLD_PREPARE, t);
                     return file;
@@ -2391,19 +2367,18 @@ namespace pwiz.Osprey.FDR
 
         /// <summary>
         /// What the experiment scope needs to know about one distinct entry_id: its peptide and
-        /// side, for the peptide q-value and its floor, and its run q-values in the file it was
-        /// taken from, which ARE the experiment q-values on a single-file run.
+        /// side, for the peptide q-value and its floor, and its run q-value in the file it was
+        /// taken from, which IS the experiment precursor q-value on a single-file run.
         /// </summary>
         private readonly struct EntryFacts
         {
-            public EntryFacts(int fileIdx, string peptide, bool isDecoy, double runPrecursorQ, double runPeptideQ,
+            public EntryFacts(int fileIdx, string peptide, bool isDecoy, double runPrecursorQ,
                 bool runQDisagrees = false)
             {
                 FileIdx = fileIdx;
                 Peptide = peptide;
                 IsDecoy = isDecoy;
                 RunPrecursorQ = runPrecursorQ;
-                RunPeptideQ = runPeptideQ;
                 RunQDisagrees = runQDisagrees;
             }
 
@@ -2411,7 +2386,6 @@ namespace pwiz.Osprey.FDR
             public string Peptide { get; }
             public bool IsDecoy { get; }
             public double RunPrecursorQ { get; }
-            public double RunPeptideQ { get; }
 
             /// <summary>
             /// The entry has more than one row in <see cref="FileIdx"/> and their run q-values
@@ -2422,7 +2396,7 @@ namespace pwiz.Osprey.FDR
 
             public EntryFacts WithRunQDisagreement()
             {
-                return new EntryFacts(FileIdx, Peptide, IsDecoy, RunPrecursorQ, RunPeptideQ, true);
+                return new EntryFacts(FileIdx, Peptide, IsDecoy, RunPrecursorQ, true);
             }
         }
 
@@ -2453,7 +2427,7 @@ namespace pwiz.Osprey.FDR
 
             /// <summary>Folds in one file's rows; safe to call from several lanes at once.</summary>
             public void MergeFile(int fileIdx, uint[] entryIds, string[] peptides, bool[] isDecoys,
-                double[] runPrecursorQ, double[] runPeptideQ)
+                double[] runPrecursorQ)
             {
                 var batches = new List<int>[_shards.Length];
                 for (int r = 0; r < entryIds.Length; r++)
@@ -2494,7 +2468,7 @@ namespace pwiz.Osprey.FDR
                                 if (cur.FileIdx == fileIdx)
                                 {
                                     if (!cur.RunQDisagrees &&
-                                        (!cur.RunPrecursorQ.Equals(runPrecursorQ[r]) || !cur.RunPeptideQ.Equals(runPeptideQ[r])))
+                                        !cur.RunPrecursorQ.Equals(runPrecursorQ[r]))
                                     {
                                         shard[entryId] = cur.WithRunQDisagreement();
                                     }
@@ -2504,7 +2478,7 @@ namespace pwiz.Osprey.FDR
                                     continue;
                             }
                             shard[entryId] = new EntryFacts(fileIdx, peptides[r], isDecoys[r],
-                                runPrecursorQ[r], runPeptideQ[r]);
+                                runPrecursorQ[r]);
                         }
                     }
                 }
@@ -2571,11 +2545,11 @@ namespace pwiz.Osprey.FDR
             }
 
             /// <summary>
-            /// The entry's experiment-scope values: its precursor and peptide q (the run's own on a
-            /// single-file run), its precursor PEP, its peptide PEP (from the peptide competition,
-            /// which runs on a single-file run too, where it is the run's own) and its aggregate score.
+            /// The entry's experiment-scope values: its precursor q (the run's own on a single-file
+            /// run), its peptide q and peptide PEP (from the peptide competition, which runs on a
+            /// single-file run too), its precursor PEP and its aggregate score.
             /// </summary>
-            public void Resolve(uint entryId, string peptide, bool isDecoy, double runPrecursorQ, double runPeptideQ,
+            public void Resolve(uint entryId, string peptide, bool isDecoy, double runPrecursorQ,
                 out double precursorQ, out double peptideQ, out double pep, out double peptidePep, out double aggregateScore)
             {
                 precursorQ = _isSingleFile
@@ -2584,9 +2558,7 @@ namespace pwiz.Osprey.FDR
                 if (_clampFloors.TryGetByEntryId(entryId, out double floorPrec) && floorPrec > precursorQ)
                     precursorQ = floorPrec;
 
-                peptideQ = _isSingleFile
-                    ? runPeptideQ
-                    : (_peptideQByPeptide.TryGetValue(peptide, out double epev) ? epev : 1.0);
+                peptideQ = _peptideQByPeptide.TryGetValue(peptide, out double epev) ? epev : 1.0;
                 if (!string.IsNullOrEmpty(peptide) &&
                     _clampFloors.TryGetByPeptide((peptide, isDecoy), out double floorPept) && floorPept > peptideQ)
                     peptideQ = floorPept;

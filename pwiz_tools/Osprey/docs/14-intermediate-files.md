@@ -31,7 +31,7 @@ experiment-wide. There is no third scope: experiment-wide content is written onc
 | `<stem>.scores.parquet`, stub | run | Apache Parquet (ZSTD), footer `osprey.feature_columns=stub` | `Osprey.IO/ParquetScoreCache.cs` | The run's only first-pass scores file, written by `PerFileScoring` after the run's own model is trained: boundary scalars, `fragment_coelution_sum` and the run's own first-pass scores, no identity or other feature columns. It holds the run's first-pass records; no `.1st-pass.fdr_scores.bin` is written beside it (section 3, "The stub scores parquet") |
 | `<stem>.features.parquet` | run | Apache Parquet (ZSTD) | `Osprey.IO/ParquetScoreCache.cs` | `--keep-scores-parquet` (or `--training-export`, which implies it) only: the features checkpoint, the full scores layout taken before the run's own model is trained (section 3) |
 | `<stem>.scores-reconciled.parquet`, stub | run | Apache Parquet (ZSTD) | `Osprey.Tasks/ReconciledParquetWriter.cs` | Stage 6 reconciled rewrite (separate file, not in-place), in the stub layout: the run's second-pass records; no `.2nd-pass.fdr_scores.bin` is written beside it. With feature writing on, `<stem>.features-reconciled.parquet` holds the full layout of the same rows |
-| `<stem>.1st-pass.fdr_scores.bin` (not written; an earlier build's, or read in place of a stub) | run | Custom binary **v9**, 32-byte header + 36-byte records + feature sums + validity stamp trailer | `Osprey.IO/FdrScoresSidecar.cs` | entry_id, SVM score, run precursor q, run peptide q, detection apex RT. The experiment-scope columns moved OUT at v5 (#4486) - see the experiment sidecar row; apex RT arrived at v7 (#4522), so the diagnostics co-assignment panel stops opening every `.scores.parquet` a second time for it; the embedded validity stamp at v8 (section 8). At v9 the run's `FeatureSums` (`Osprey.Core/FeatureSums.cs`, ~10 KB): its share of the report's Model tab - class counts, standardized feature sums in row order, fixed-bin histograms - written on every run, so a report asked for later, or over runs that resumed, adds the shares in run order and needs no re-scoring (00, P16) |
+| `<stem>.1st-pass.fdr_scores.bin` (not written; an earlier build's, or read in place of a stub) | run | Custom binary **v10**, 32-byte header + 28-byte records + feature sums + validity stamp trailer | `Osprey.IO/FdrScoresSidecar.cs` | entry_id, SVM score, run precursor q, detection apex RT (the run peptide q left at v10). The experiment-scope columns moved OUT at v5 (#4486) - see the experiment sidecar row; apex RT arrived at v7 (#4522), so the diagnostics co-assignment panel stops opening every `.scores.parquet` a second time for it; the embedded validity stamp at v8 (section 8). At v9 the run's `FeatureSums` (`Osprey.Core/FeatureSums.cs`, ~10 KB): its share of the report's Model tab - class counts, standardized feature sums in row order, fixed-bin histograms - written on every run, so a report asked for later, or over runs that resumed, adds the shares in run order and needs no re-scoring (00, P16) |
 | `<stem>.2nd-pass.fdr_scores.bin` (not written; the reconciled stub is read in its place) | run | Custom binary **v9**, same layout, no feature sums | `Osprey.IO/FdrScoresSidecar.cs` | Same record shape after second-pass Percolator |
 | `<stem>.reconciliation.json` | run | JSON (Newtonsoft) v4 | `Osprey.IO/ReconciliationFile.cs` | The run's Stage 6 plan, written by `PerFileRescoring` as it plans the run: actions, gap-fill targets, refined RT calibration (section 5) |
 | `<blib-stem>.1st-pass.consensus.json` | exp | JSON | `Osprey.Tasks/Stage6ConsensusFile.cs` | The cross-run consensus every run's plan reads: consensus RTs and the two passing sets (section 5a) |
@@ -439,9 +439,9 @@ full parquet used to go. The full layout above is written only as the features c
   `end_rt` bit for bit. A write whose rows cannot be coded (times not finite or out of order,
   two scan numbers at one apex time, more distinct times than rows) keeps those four columns
   instead, as `<stem>.scores-reconciled.parquet` always does.
-- **Scores (3)**, then `protein_best`: `score` (the run's calibrated out-of-fold
-  first-pass score: run precursor q 1% maps to 0, the median best decoy to -1), `run_precursor_q`,
-  `run_peptide_q` - the record a `.1st-pass.fdr_scores.bin` used to carry per run - and,
+- **Scores (2)**, then `protein_best`: `score` (the run's calibrated out-of-fold
+  first-pass score: run precursor q 1% maps to 0, the median best decoy to -1) and
+  `run_precursor_q` - the record a `.1st-pass.fdr_scores.bin` used to carry per run - and,
   under `--protein-boost best`, `protein_best`, the run's protein-best value of the row. Under
   `--protein-boost bonus` the same column holds the row's protein bonus before the threshold gate,
   and `score` is the bonused score the run's q-values were computed from.
@@ -524,9 +524,9 @@ second-pass FDR. Carries the SVM discriminant plus every q-value needed for down
 and protein-FDR-aware compaction.
 
 > **STALE - do not implement a reader from the layout below.** It documents v4: a 68-byte
-> record carrying the experiment-scope columns. The current format is **v9 with 36-byte
+> record carrying the experiment-scope columns. The current format is **v10 with 28-byte
 > records** (`FdrScoresSidecar.FormatVersion`, `RecordLength`), holding entry_id, SVM
-> score, run precursor q, run peptide q and the detection apex RT - the experiment columns moved to
+> score, run precursor q and the detection apex RT - the experiment columns moved to
 > `<blib-stem>.{1st,2nd}-pass.fdr_experiment.bin` at v5 (issue #4486). The header is still
 > 32 bytes; since v8 its bytes [24..28] hold the length of the validity stamp that follows
 > the records (Section 8), and since v9 bytes [28..32] the length of the run's feature sums,

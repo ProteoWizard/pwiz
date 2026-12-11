@@ -33,13 +33,12 @@ namespace pwiz.Osprey.Tasks
     /// <summary>
     /// The tail <c>[COUNT]</c> tally both projection passes report (issue #4355 struct-shrink
     /// S0): per-file passing target/decoy counts and the distinct passing precursors, where
-    /// passing is <c>EffectiveRunQvalue &lt;= RunFdr</c>. It reads RUN-scope q-values only, so
+    /// passing is <c>RunPrecursorQvalue &lt;= RunFdr</c>. It reads RUN-scope q-values only, so
     /// the first pass tallies a file as soon as its run q-values exist, and the second pass as
     /// rows stream to its sidecar.
     /// </summary>
     internal sealed class FdrPassingTally
     {
-        private readonly FdrLevel _fdrLevel;
         private readonly double _runFdr;
         private readonly string _passLabel;
         private readonly int[] _fileTargets;
@@ -51,7 +50,6 @@ namespace pwiz.Osprey.Tasks
 
         public FdrPassingTally(int nFiles, OspreyConfig config, string passLabel)
         {
-            _fdrLevel = config.FdrLevel;
             _runFdr = config.RunFdr;
             _passLabel = passLabel;
             _fileTargets = new int[nFiles];
@@ -70,9 +68,9 @@ namespace pwiz.Osprey.Tasks
             return _passingPrecursors != null ? new HashSet<string>(StringComparer.Ordinal) : null;
         }
 
-        public bool Passes(double runPrecursorQvalue, double runPeptideQvalue)
+        public bool Passes(double runQvalue)
         {
-            return FdrQValues.EffectiveRunQvalue(_fdrLevel, runPrecursorQvalue, runPeptideQvalue) <= _runFdr;
+            return runQvalue <= _runFdr;
         }
 
         /// <summary>Count one row; a passing target also joins the distinct-precursor set unless
@@ -178,7 +176,7 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
-        /// Per-file passing-target counts (<c>!IsDecoy &amp;&amp; EffectiveRunQvalue &lt;=
+        /// Per-file passing-target counts (<c>!IsDecoy &amp;&amp; RunPrecursorQvalue &lt;=
         /// RunFdr</c>), in <see cref="FdrProjectionSet.PerFile"/> order, for the 1st-pass
         /// per-file passing-count logging. Fully populated once the score pass ends.
         /// </summary>
@@ -189,7 +187,7 @@ namespace pwiz.Osprey.Tasks
             var file = new RunScopeTally(rows.Count, _tally.NewPassingSet());
             for (int r = 0; r < rows.Count; r++)
             {
-                if (!_tally.Passes(rows.RunPrecursorQvalues[r], rows.RunPeptideQvalues[r]))
+                if (!_tally.Passes(rows.RunPrecursorQvalues[r]))
                     continue;
                 if (rows.IsDecoys[r])
                 {

@@ -22,7 +22,7 @@ Primary C# code:
 | `Osprey.ML/LinearSvmClassifier.cs` | L2-regularized linear SVM via dual coordinate descent + grid search for C |
 | `Osprey.ML/PepEstimator.cs` | Posterior error probability (KDE + isotonic/PAVA), Sage-derived |
 | `Osprey.ML/QValueCalculator.cs`, `MlMath.cs` | Conservative q-value helpers and math primitives |
-| `Osprey.Core/FdrEntry.cs` | The FDR result stub with the six q-value fields + `EffectiveRunQvalue`/`EffectiveExperimentQvalue` |
+| `Osprey.Core/FdrEntry.cs` | The FDR result stub with the q-value fields; `IFdrRow.cs` holds `EffectiveExperimentQvalue` |
 | `Osprey.Tasks/FirstPassFdrTask.cs` | Stage 5 first-pass FDR driver (HPC `--task FirstPassFDR`) |
 | `Osprey.Tasks/Pass2FdrSidecar.cs`, `SecondPassFdrTask.cs` | Stage 7 second-pass FDR driver (HPC `--task SecondPassFDR`) |
 
@@ -477,40 +477,48 @@ non-associative (`PercolatorQValues.ComputePepWinnerMap`, `PercolatorQValues.cs:
 Sage-derived (MIT-licensed header at `PepEstimator.cs:31`), the same origin as the Rust
 implementation.
 
-### 3i. Q-values at four levels
+### 3i. Q-values at three levels
 
 All q-values use the conservative `(decoys + 1) / targets` estimate with a backward
 monotonicity sweep (`ComputeQvaluesCore`, `PercolatorQValues.cs:374`,
-`decoyOffset = 1` for conservative). The four levels
+`decoyOffset = 1` for conservative). The three levels
 (`ComputeStreamingCompetitionQvalues`,
 `StreamingFdr.cs:102-121`):
 
 | Level | Scope | Method |
 |-------|-------|--------|
 | Run precursor | within each file, per precursor | `ComputePerRunPrecursorQvalues` |
-| Run peptide | within each file, best precursor per peptide | `ComputePerRunPeptideQvalues` |
 | Experiment precursor | across files, the best (max) obs per precursor | `ComputeExperimentPrecursorQvalues` |
 | Experiment peptide | across files, the best (max) obs per peptide | `ComputeExperimentPeptideQvalues` |
 
 Each experiment unit's per-run observations collapse to their single best (max) score,
 which competes against the decoy null.
 
-**Single-file shortcut**: when only one file is present, experiment q-values are a clone
-of the run q-values (`PercolatorTrainer.cs:348-349`, `StreamingFdr.cs:113-114`) — no separate
-aggregation.
+**A run has one q-value, the precursor's.** Experiment-wide and protein-level control answer
+real accumulation - more runs or longer proteins give more chances for a false hit - so each
+re-competes its own decoy pool. Rolling a run's precursors up to peptides adds almost none in
+bottom-up data, where charge 2 dominates and charges other than 2 and 3 are rare, and neither
+DIA-NN nor Spectronaut reports a run-level peptide q-value. Osprey computed and stored one
+until 2026-12; every gate that read it now reads the run precursor q-value, and Rust osprey
+still carries it (`run_peptide_qvalue`).
+
+**Single-file shortcut**: when only one file is present, the experiment precursor q-values
+are a clone of the run q-values - no separate aggregation. The experiment peptide competition
+runs either way.
 
 ### 3j. Best-of-runs clamp on experiment q-values
 
 Experiment-level FDR competes each precursor's single best observation against a thinner
 de-duplicated decoy null, so the raw experiment q can fall **below** every per-run q,
 producing reported peptides with no run-level ID line. The clamp floors each entry's
-experiment q up to its own best (min-over-runs) **combined** run q
-(`runBoth = max(runPrecursorQ, runPeptideQ)`, i.e. `FdrLevel.Both`):
+experiment q up to its own best (min-over-runs) run q:
 
 ```text
-ExperimentPrecursorQvalue <- max(ExperimentPrecursorQvalue, min-over-runs runBoth)  [by EntryId]
-ExperimentPeptideQvalue   <- max(ExperimentPeptideQvalue,   min-over-runs runBoth)  [by (ModifiedSequence, IsDecoy)]
+ExperimentPrecursorQvalue <- max(ExperimentPrecursorQvalue, min-over-runs run q)  [by EntryId]
+ExperimentPeptideQvalue   <- max(ExperimentPeptideQvalue,   min-over-runs run q)  [by (ModifiedSequence, IsDecoy)]
 ```
+
+The peptide floor is the best run q of any of the peptide's precursors.
 
 Both floors key on the target/decoy-specific identity (never the shared `base_id` or bare
 sequence), so a decoy's good run cannot lower its paired target's floor. Two identical
@@ -541,8 +549,8 @@ where both the value and its floor are in hand. The transfer carries every recor
 second row is the one that applies now:
 
 * the per-entry floor is folded out of the per-file `.2nd-pass.fdr_scores.bin` records the
-  experiment sweep is **already reading** - each carries `run_precursor_qvalue` and
-  `run_peptide_qvalue`, so the min-over-runs costs one comparison per record and no IO of its own
+  experiment sweep is **already reading** - each carries `run_precursor_qvalue`,
+  so the min-over-runs costs one comparison per record and no IO of its own
 * the peptide floor is derived from those entry floors, grouped through identities taken from the
   survivor walk that sweep already performs. Exact rather than approximate, because `min` is
   associative. **Not** from `LibraryById`: a `--task SecondPassFDR` node loads a library with no
@@ -621,21 +629,21 @@ on real proteins against the bonus's 149 after the cut). See
 
 ## Step 4 — Dual precursor + peptide FDR (the effective q-value)
 
-A precursor must pass at **both** the precursor level (`ModifiedSequence` + `Charge`) and
-the peptide level (`ModifiedSequence` only). This is the `FdrLevel.Both` selection —
-`max(precursor_q, peptide_q)` — implemented in `FdrEntry.EffectiveRunQvalue` /
-`EffectiveExperimentQvalue` (`FdrEntry.cs:136`, `FdrEntry.cs:154`):
+At the experiment level a precursor can be required to pass at the precursor level
+(`ModifiedSequence` + `Charge`), the peptide level (`ModifiedSequence` only), or **both** -
+`max(precursor_q, peptide_q)` - implemented in `FdrRowExtensions.EffectiveExperimentQvalue`
+(`Osprey.Core/IFdrRow.cs`):
 
 ```csharp
-case FdrLevel.Precursor: return RunPrecursorQvalue;
-case FdrLevel.Peptide:   return RunPeptideQvalue;
-case FdrLevel.Both:      return Math.Max(RunPrecursorQvalue, RunPeptideQvalue);
+case FdrLevel.Precursor: return ExperimentPrecursorQvalue;
+case FdrLevel.Peptide:   return ExperimentPeptideQvalue;
+case FdrLevel.Both:      return Math.Max(ExperimentPrecursorQvalue, ExperimentPeptideQvalue);
 ```
 
-Which level actually gates the reported output is controlled by `--fdr-level`
-(default **Precursor** — see Flags). Note that the best-of-runs clamp above always floors
-by run-**Both** regardless of `--fdr-level`, so "reported ⇒ some run has an ID line" holds
-even under precursor-level control (`PercolatorEngine.cs:850` comment).
+Which level gates the reported output is controlled by `--fdr-level` (default
+**Precursor** - see Flags). The level selects at the experiment level only: a run has one
+q-value, and the best-of-runs clamp above floors by it regardless of `--fdr-level`, so
+"reported => some run has an ID line" always holds.
 
 ---
 
@@ -687,7 +695,7 @@ All defaults are from `Osprey.Core/OspreyConfig.cs` and `Osprey/OspreyCommandArg
 |--------------|---------|----------------------|
 | `OSPREY_FDR_MODEL` | unset (linear SVM) | **Experimental** when set to `gbdt`. Selects the classifier inside the Percolator framework: unset, empty or `svm` = linear SVM; `gbdt` = gradient-boosted trees (**C#-only**). Any other value fails the run at startup. Replaced the removed `--fdr-method`. See [Step 2](#step-2--classifier-selection-osprey_fdr_model). |
 | `OSPREY_GBT_MAX_ITERATIONS` / `OSPREY_GBT_*` | `30` / classifier defaults | Iteration cap and hyperparameters for `OSPREY_FDR_MODEL=gbdt` (max-depth, n-trees, learning-rate, subsample, lambda/alpha/gamma, min-child-weight, inner folds). Apply only under gbdt; ignored by the SVM path. Under gbdt every one is part of the FirstPassFDR, PerFileRescoring and SecondPassFDR validity keys, so one sweep point is never adopted by the next. |
-| `--fdr-level {precursor\|peptide\|both}` | `precursor` (`OspreyConfig.cs:284`) | Which q-value gates reported output via `EffectiveRunQvalue`/`EffectiveExperimentQvalue`. `protein` is **not** a valid value (`OspreyCommandArgs.cs:138`). |
+| `--fdr-level {precursor\|peptide\|both}` | `precursor` (`OspreyConfig.cs:284`) | Which experiment-level q-value gates reported output via `EffectiveExperimentQvalue`. `protein` is **not** a valid value (`OspreyCommandArgs.cs:138`). |
 | `--run-fdr <threshold>` | `0.01` (`OspreyConfig.cs:120`) | Run-level q-value threshold; also the Percolator `TrainFdr`/`TestFdr` (`PercolatorEngine.cs:302`). |
 | `--experiment-fdr <threshold>` | `0.01` (`OspreyConfig.cs:123`) | Experiment-level q-value threshold. |
 | `--reconciliation-compaction-fdr <threshold>` | `0.01` (`OspreyConfig.cs:135`) | Peptide q-value gate for first-pass compaction; loosen (e.g. 0.05) to broaden the reconciliation pool. Protein rescue is additive. |
@@ -744,8 +752,8 @@ calibration LDA, not Percolator.
   reads `experiment_protein_qvalue`. The C# `FdrLevel` enum has only
   `{Precursor, Peptide, Both}` (`OspreyConfig.cs:411`) and `--fdr-level` accepts only
   `precursor | peptide | both` (`OspreyCommandArgs.cs:138`).
-  `FdrEntry.EffectiveRunQvalue`/`EffectiveExperimentQvalue` have no `Protein` case and
-  would throw `ArgumentOutOfRangeException` on one (`FdrEntry.cs:136`). Protein q-values
+  `EffectiveExperimentQvalue` has no `Protein` case and
+  would throw `ArgumentOutOfRangeException` on one (`IFdrRow.cs`). Protein q-values
   are still computed and written to the protein report, but there is **no CLI path to
   gate the blib output by protein-level FDR**. Two stale in-code comments still reference
   "`--fdr-level protein` output filtering" (`OspreyConfig.cs:258`, `SecondPassFdrTask.cs:157`)

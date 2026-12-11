@@ -94,11 +94,9 @@ namespace pwiz.Osprey.FDR
         public bool IsDecoy { get; set; }
 
         /// <summary>
-        /// Best (lowest) run-level <b>peptide</b> q-value for this peptide across all files.
+        /// Best (lowest) run q-value of any of this peptide's precursors across all files.
         /// Used as the target-side gate in picked-protein FDR (Savitski 2015 convention):
         /// only targets with <c>BestQvalue &lt;= gate</c> are eligible to contribute.
-        /// Rust's <c>collect_best_peptide_scores</c> uses <c>run_peptide_qvalue</c>
-        /// (not precursor q-value) for the same reason.
         /// </summary>
         public double BestQvalue { get; set; }
     }
@@ -146,7 +144,7 @@ namespace pwiz.Osprey.FDR
     /// </summary>
     public class FirstPassProteinFdrResult
     {
-        /// <summary>Target peptides passing peptide-level run FDR (the detected set).</summary>
+        /// <summary>Target peptides with a precursor passing run FDR (the detected set).</summary>
         public HashSet<string> DetectedPeptides { get; }
 
         /// <summary>Parsimony grouping built from the detected peptides.</summary>
@@ -176,8 +174,8 @@ namespace pwiz.Osprey.FDR
     /// detected-peptide set + per-peptide best scores from rows fed one at a time, then runs
     /// the identical parsimony + picked-protein FDR the buffer overloads run. Lets the
     /// bounded per-file consumer stream each row's <c>(modifiedSequence, isDecoy, score,
-    /// runPeptideQvalue)</c> straight off the <c>.1st-pass.fdr_scores.bin</c> sidecar
-    /// (score / run_peptide_q) + the parquet scalars (modseq / isDecoy) -- read in the Tasks
+    /// runQvalue)</c> straight off the <c>.1st-pass.fdr_scores.bin</c> sidecar
+    /// (score / run_precursor_q) + the parquet scalars (modseq / isDecoy) -- read in the Tasks
     /// layer, which owns the disk I/O -- WITHOUT holding the resident <see cref="FdrProjection"/>
     /// buffer + the parallel <c>FdrProjectionOutputs</c> array. Both reductions
     /// (detected-gate + best max-score / min-q) are order-independent and a modified sequence
@@ -230,14 +228,14 @@ namespace pwiz.Osprey.FDR
         }
 
         /// <summary>
-        /// Fold one row into the detected-peptide set (targets passing peptide-level run FDR,
-        /// matching Rust pipeline.rs:4301) and the per-peptide best (max) score / best (min)
-        /// run peptide q-value reduction (matching
+        /// Fold one row into the detected-peptide set (targets with a precursor passing run FDR)
+        /// and the per-peptide best (max) score / best (min)
+        /// run q-value reduction (matching
         /// <see cref="ProteinFdr.CollectBestPeptideScores(IList{KeyValuePair{string, List{FdrEntry}}})"/>).
         /// </summary>
-        public void Add(string modifiedSequence, bool isDecoy, double score, double runPeptideQvalue)
+        public void Add(string modifiedSequence, bool isDecoy, double score, double runQvalue)
         {
-            if (!isDecoy && runPeptideQvalue <= _runFdr)
+            if (!isDecoy && runQvalue <= _runFdr)
                 _detectedPeptides.Add(modifiedSequence);
 
             PeptideScore ps;
@@ -245,8 +243,8 @@ namespace pwiz.Osprey.FDR
             {
                 if (score > ps.Score)
                     ps.Score = score;
-                if (runPeptideQvalue < ps.BestQvalue)
-                    ps.BestQvalue = runPeptideQvalue;
+                if (runQvalue < ps.BestQvalue)
+                    ps.BestQvalue = runQvalue;
             }
             else
             {
@@ -254,7 +252,7 @@ namespace pwiz.Osprey.FDR
                 {
                     Score = score,
                     IsDecoy = isDecoy,
-                    BestQvalue = runPeptideQvalue
+                    BestQvalue = runQvalue
                 };
             }
         }
@@ -1209,8 +1207,8 @@ namespace pwiz.Osprey.FDR
                 {
                     if (entry.Score > ps.Score)
                         ps.Score = entry.Score;
-                    if (entry.RunPeptideQvalue < ps.BestQvalue)
-                        ps.BestQvalue = entry.RunPeptideQvalue;
+                    if (entry.RunPrecursorQvalue < ps.BestQvalue)
+                        ps.BestQvalue = entry.RunPrecursorQvalue;
                 }
                 else
                 {
@@ -1218,7 +1216,7 @@ namespace pwiz.Osprey.FDR
                     {
                         Score = entry.Score,
                         IsDecoy = entry.IsDecoy,
-                        BestQvalue = entry.RunPeptideQvalue
+                        BestQvalue = entry.RunPrecursorQvalue
                     };
                 }
             }
@@ -1257,8 +1255,8 @@ namespace pwiz.Osprey.FDR
                     {
                         if (entry.Score > ps.Score)
                             ps.Score = entry.Score;
-                        if (entry.RunPeptideQvalue < ps.BestQvalue)
-                            ps.BestQvalue = entry.RunPeptideQvalue;
+                        if (entry.RunPrecursorQvalue < ps.BestQvalue)
+                            ps.BestQvalue = entry.RunPrecursorQvalue;
                     }
                     else
                     {
@@ -1266,7 +1264,7 @@ namespace pwiz.Osprey.FDR
                         {
                             Score = entry.Score,
                             IsDecoy = entry.IsDecoy,
-                            BestQvalue = entry.RunPeptideQvalue
+                            BestQvalue = entry.RunPrecursorQvalue
                         };
                     }
                 }
@@ -1331,14 +1329,13 @@ namespace pwiz.Osprey.FDR
             IList<LibraryEntry> fullLibrary,
             OspreyConfig config)
         {
-            // Detected-peptide gate: targets passing peptide-level run FDR.
-            // Matches Rust pipeline.rs:4301 (e.run_peptide_qvalue <= config.run_fdr).
+            // Detected-peptide gate: targets with a precursor passing run FDR.
             var detectedPeptides = new HashSet<string>(StringComparer.Ordinal);
             foreach (var kvp in perFileEntries)
             {
                 foreach (var entry in kvp.Value)
                 {
-                    if (!entry.IsDecoy && entry.RunPeptideQvalue <= config.RunFdr)
+                    if (!entry.IsDecoy && entry.RunPrecursorQvalue <= config.RunFdr)
                         detectedPeptides.Add(entry.ModifiedSequence);
                 }
             }

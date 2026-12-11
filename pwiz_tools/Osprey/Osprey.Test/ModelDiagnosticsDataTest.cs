@@ -64,7 +64,6 @@ namespace pwiz.Osprey.Test
             TestDensityRatioFlatness();
             TestIdYieldPerScope();
             TestCrossRunDetection();
-            TestPassingSetHonorsFdrLevel();
             TestCalibrationBuildCalFile();
             TestStreamingAccumulatorMatchesBatch();
             TestStreamingAccumulatorMatchesBatchPass2();
@@ -814,7 +813,7 @@ namespace pwiz.Osprey.Test
                 foreach (var e in perFileEntries[fi].Value)
                 {
                     acc.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                        new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        new FdrQValues(e.RunPrecursorQvalue,
                             e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
             }
@@ -850,7 +849,7 @@ namespace pwiz.Osprey.Test
             for (int fi = 0; fi < perFileEntries.Count; fi++)
                 foreach (var e in perFileEntries[fi].Value)
                     accNM.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                        new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        new FdrQValues(e.RunPrecursorQvalue,
                             e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
             Assert.AreEqual(
                 JsonConvert.SerializeObject(batchNM, settings),
@@ -937,7 +936,7 @@ namespace pwiz.Osprey.Test
                 foreach (var e in perFileEntries[fi].Value)
                 {
                     acc.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                        new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        new FdrQValues(e.RunPrecursorQvalue,
                             e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
                 ModelDiagnosticsData.ObserveCoAssignmentRun(coAssign, fi,
@@ -988,7 +987,7 @@ namespace pwiz.Osprey.Test
                 foreach (var e in perFileEntries[fi].Value)
                 {
                     accT.Add(fi, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                        new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                        new FdrQValues(e.RunPrecursorQvalue,
                             e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
                 }
                 ModelDiagnosticsData.ObserveCoAssignmentRun(coAssignT, fi,
@@ -1145,33 +1144,6 @@ namespace pwiz.Osprey.Test
             Assert.IsNull(row2.Fdp);
             Assert.IsNotNull(row2.Yield);
             Assert.IsTrue(double.IsNaN(row2.AnchorFdp));
-        }
-
-        // The "passing at run FDR" set (per-file Summary counts AND cross-run detection)
-        // must gate on the run q for the CONFIGURED FDR level via EffectiveRunQvalue,
-        // not a hardcoded peptide q -- otherwise a precursor- or both-controlled run is
-        // miscounted. Three precursors whose precursor and peptide q straddle the
-        // threshold differently make the passing set depend on the level.
-        private static void TestPassingSetHonorsFdrLevel()
-        {
-            var f = new List<FdrEntry>
-            {
-                EntryPP(1, 0.005, 0.05, "A"),   // passes at precursor q, fails at peptide q
-                EntryPP(2, 0.005, 0.05, "B"),   // passes at precursor q, fails at peptide q
-                EntryPP(3, 0.05, 0.005, "C"),   // fails at precursor q, passes at peptide q
-            };
-            // Precursor level -> A, B pass (gated on RunPrecursorQvalue).
-            var prec = ModelDiagnosticsData.Build(WrapFiles(f), null, null, null, 1.0, 0.01, FdrLevel.Precursor);
-            Assert.AreEqual(2, prec.PerFile[0].Targets);
-            CollectionAssert.AreEqual(new[] { 2 }, prec.CrossRun.PerRun.PerRunCount);
-            // Peptide level -> only C passes (gated on RunPeptideQvalue).
-            var pep = ModelDiagnosticsData.Build(WrapFiles(f), null, null, null, 1.0, 0.01, FdrLevel.Peptide);
-            Assert.AreEqual(1, pep.PerFile[0].Targets);
-            CollectionAssert.AreEqual(new[] { 1 }, pep.CrossRun.PerRun.PerRunCount);
-            // Both level -> max(prec, pep) q; every precursor's max is 0.05 > 0.01 -> none pass.
-            var both = ModelDiagnosticsData.Build(WrapFiles(f), null, null, null, 1.0, 0.01, FdrLevel.Both);
-            Assert.AreEqual(0, both.PerFile[0].Targets);
-            CollectionAssert.AreEqual(new[] { 0 }, both.CrossRun.PerRun.PerRunCount);
         }
 
         // The identification-yield curve carries BOTH precursor-q scopes over one
@@ -1985,7 +1957,7 @@ namespace pwiz.Osprey.Test
             foreach (var e in entries)
             {
                 acc.Add(0, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                    new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                    new FdrQValues(e.RunPrecursorQvalue,
                         e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
             }
             Assert.AreEqual(JsonConvert.SerializeObject(data, settings),
@@ -1997,7 +1969,7 @@ namespace pwiz.Osprey.Test
             foreach (var e in entries)
             {
                 acc2.Add(0, e.ModifiedSequence, e.Charge, e.EntryId, e.IsDecoy, e.Score,
-                    new FdrQValues(e.RunPrecursorQvalue, e.RunPeptideQvalue,
+                    new FdrQValues(e.RunPrecursorQvalue,
                         e.ExperimentPrecursorQvalue, e.ExperimentPeptideQvalue, 0.0, 0.0));
             }
             // No precursor m/z lookup, so neither arm builds the co-assignment panel.
@@ -2302,7 +2274,6 @@ namespace pwiz.Osprey.Test
                 EntryId = id,
                 IsDecoy = decoy,
                 Score = score,
-                RunPeptideQvalue = q,
                 // The FDR-calibration views use precursor-level q; set both scopes.
                 RunPrecursorQvalue = q,
                 ExperimentPrecursorQvalue = q,
@@ -2347,28 +2318,10 @@ namespace pwiz.Osprey.Test
                 EntryId = id,
                 IsDecoy = decoy,
                 Score = score,
-                RunPeptideQvalue = Math.Min(qRun, qExp),
                 RunPrecursorQvalue = qRun,
                 ExperimentPrecursorQvalue = qExp,
                 ModifiedSequence = seq,
                 Charge = charge,
-            };
-        }
-
-        // A non-decoy entry with distinct run precursor / peptide q, for testing that
-        // the passing set follows the configured FDR level (EffectiveRunQvalue).
-        private static FdrEntry EntryPP(uint id, double runPrecursorQ, double runPeptideQ, string seq)
-        {
-            return new FdrEntry
-            {
-                EntryId = id,
-                IsDecoy = false,
-                Score = 5,
-                RunPrecursorQvalue = runPrecursorQ,
-                RunPeptideQvalue = runPeptideQ,
-                ExperimentPrecursorQvalue = runPrecursorQ,
-                ModifiedSequence = seq,
-                Charge = 2,
             };
         }
 
@@ -2383,7 +2336,6 @@ namespace pwiz.Osprey.Test
                 IsDecoy = false,
                 Score = 5,
                 RunPrecursorQvalue = runQ,
-                RunPeptideQvalue = runQ,
                 ExperimentPrecursorQvalue = expQ,
                 ExperimentPeptideQvalue = expQ,
                 ModifiedSequence = seq,

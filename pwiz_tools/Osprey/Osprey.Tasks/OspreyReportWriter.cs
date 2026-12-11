@@ -391,7 +391,7 @@ namespace pwiz.Osprey.Tasks
                     continue;
                 if (excludedPeptides != null && excludedPeptides.Contains(e.ModifiedSequence))
                     continue;
-                double q = runLevel ? e.EffectiveRunQvalue(level) : e.EffectiveExperimentQvalue(level);
+                double q = runLevel ? e.RunPrecursorQvalue : e.EffectiveExperimentQvalue(level);
                 if (q > gate)
                     continue;
                 precSet.Add(e.ModifiedSequence + @"|" + e.Charge.ToString(CultureInfo.InvariantCulture));

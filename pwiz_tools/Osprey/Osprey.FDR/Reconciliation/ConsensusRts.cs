@@ -53,13 +53,6 @@ namespace pwiz.Osprey.FDR.Reconciliation
         /// <param name="consensusFdr">
         /// FDR threshold for selecting consensus peptides (typically 0.01).
         /// </param>
-        /// <param name="proteinFdrThreshold">
-        /// If &gt; 0, rescue borderline peptides whose first-pass protein
-        /// q-value is &lt;= this threshold. Lets peptides from strong proteins
-        /// contribute to consensus RT computation even if their own peptide
-        /// q-value is borderline. Typically set to <c>config.EffectiveProteinFdr</c>.
-        /// Pass 0.0 to disable.
-        /// </param>
         /// <param name="invPredictTrace">
         /// If non-null, populated with one <see cref="InvPredictRecord"/> per
         /// detection contributing to a consensus computation, capturing the
@@ -71,13 +64,12 @@ namespace pwiz.Osprey.FDR.Reconciliation
             IReadOnlyList<KeyValuePair<string, IReadOnlyList<FdrEntry>>> perFileEntries,
             IReadOnlyDictionary<string, RTCalibration> perFileCalibrations,
             double consensusFdr,
-            double proteinFdrThreshold,
             IList<InvPredictRecord> invPredictTrace = null)
         {
             if (perFileEntries == null)
                 throw new ArgumentNullException(nameof(perFileEntries));
 
-            var accumulator = new Accumulator(consensusFdr, proteinFdrThreshold);
+            var accumulator = new Accumulator(consensusFdr);
             foreach (var kvp in perFileEntries)
                 accumulator.AddFile(kvp.Key, kvp.Value);
             return accumulator.Build(perFileCalibrations, invPredictTrace);
@@ -106,7 +98,6 @@ namespace pwiz.Osprey.FDR.Reconciliation
         public sealed class Accumulator
         {
             private readonly double _consensusFdr;
-            private readonly double _proteinFdrThreshold;
             private readonly HashSet<string> _targetPeptides = new HashSet<string>(StringComparer.Ordinal);
             private readonly HashSet<uint> _targetBaseIds = new HashSet<uint>();
             // Every decoy sequence seen, with the base ids it was seen under. O(distinct decoy
@@ -117,10 +108,9 @@ namespace pwiz.Osprey.FDR.Reconciliation
             private readonly Dictionary<(string, bool), List<Detection>> _detections =
                 new Dictionary<(string, bool), List<Detection>>();
 
-            public Accumulator(double consensusFdr, double proteinFdrThreshold)
+            public Accumulator(double consensusFdr)
             {
                 _consensusFdr = consensusFdr;
-                _proteinFdrThreshold = proteinFdrThreshold;
             }
 
             /// <summary>
@@ -164,7 +154,7 @@ namespace pwiz.Osprey.FDR.Reconciliation
                     // A target's own qualification is the whole test. The all-files variant also
                     // asks whether the sequence is in the qualifying set, but a target that
                     // qualifies is what PUT it there, so that clause can never fail for one.
-                    if (!Qualifies(entry, _consensusFdr, _proteinFdrThreshold))
+                    if (!Qualifies(entry, _consensusFdr))
                         continue;
                     _targetPeptides.Add(entry.ModifiedSequence);
                     _targetBaseIds.Add(entry.EntryId & 0x7FFFFFFFu);
@@ -310,7 +300,7 @@ namespace pwiz.Osprey.FDR.Reconciliation
                 var qualifyingPeptides = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var entry in entries)
                 {
-                    if (!entry.IsDecoy && Qualifies(entry, _consensusFdr, _proteinFdrThreshold))
+                    if (!entry.IsDecoy && Qualifies(entry, _consensusFdr))
                         qualifyingPeptides.Add(entry.ModifiedSequence);
                 }
                 var baseIds = new HashSet<uint>();
@@ -341,14 +331,11 @@ namespace pwiz.Osprey.FDR.Reconciliation
             }
         }
 
-        private static bool Qualifies(FdrEntry entry, double consensusFdr, double proteinFdrThreshold)
+        private static bool Qualifies(FdrEntry entry, double consensusFdr)
         {
             if (entry.IsDecoy)
                 return false;
-            if (entry.RunPrecursorQvalue > consensusFdr)
-                return false;
-            return entry.RunPeptideQvalue <= consensusFdr ||
-                   (proteinFdrThreshold > 0.0 && entry.ExperimentProteinQvalue <= proteinFdrThreshold);
+            return entry.RunPrecursorQvalue <= consensusFdr;
         }
 
         private static bool IsFinite(double d)

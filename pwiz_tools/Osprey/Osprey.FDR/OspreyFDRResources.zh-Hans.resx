@@ -165,10 +165,6 @@
     <value>总体目标/诱饵竞争</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="PercolatorQValues_ComputePerRunPeptideQvalues_Per_run_peptide_q_values" xml:space="preserve">
-    <value>每次运行肽段 q 值</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="PercolatorQValues_ComputePerRunPrecursorQvalues_Per_run_precursor_q_values" xml:space="preserve">
     <value>每次运行母离子 q 值</value>
     <comment>Needs Review:New resource</comment>

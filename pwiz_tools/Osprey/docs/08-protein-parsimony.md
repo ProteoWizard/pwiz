@@ -146,7 +146,7 @@ pass (see "Second pass" below).
 
 `ProteinFdr.CollectBestPeptideScores` (`ProteinFdr.cs:726`) reduces the
 per-file `FdrEntry` pool to one `PeptideScore` per modified sequence, keeping the
-**max** SVM `Score` and the **min** `RunPeptideQvalue` across all files
+**max** SVM `Score` and the **min** `RunPrecursorQvalue` across all files
 (`ProteinFdr.cs:735-750`). This is per-peptide **best** — never a sum. A
 projection-buffer overload exists for the lean `FdrProjection` path
 (`ProteinFdr.cs:850`), documented as byte-identical because max/min are
@@ -191,9 +191,9 @@ collapse the decoy null.
 compaction (`Osprey.Tasks/FirstPassFdrTask.cs:305-313`; the comment confirms it is
 "not gated on --protein-fdr").
 
-- Detected set = targets with `RunPeptideQvalue <= config.RunFdr`
-  (`ProteinFdr.cs:816`) — peptide-level, symmetric with Rust
-  `pipeline.rs` (`e.run_peptide_qvalue <= config.run_fdr`).
+- Detected set = peptides with a target precursor at `RunPrecursorQvalue <= config.RunFdr`
+  (Rust gates on its run peptide q-value, `e.run_peptide_qvalue <= config.run_fdr`,
+  which C# does not compute).
 - `CollectBestPeptideScores` runs over the **full pre-compaction**
   `perFileEntries` (targets and decoys, regardless of whether their base_id
   passed precursor FDR), giving a symmetric target+decoy null.
@@ -204,7 +204,7 @@ compaction (`Osprey.Tasks/FirstPassFdrTask.cs:305-313`; the comment confirms it 
   property of the peptide, not of a detection.
 
 There is ONE protein q-value field, and it is experiment-scope in both passes: the detected
-set is gated on run-level peptide q, but it is pooled over every file, one picked-protein FDR
+set is gated on the run q-value, but it is pooled over every file, one picked-protein FDR
 runs, and one value per peptide reaches every entry in every file. The field was called
 `RunProteinQvalue` until issue #4559, which was a misnomer — measured over a Stellar 3-file
 run, 483,820 of 483,820 precursors appearing in 2+ files carried an identical value in all of

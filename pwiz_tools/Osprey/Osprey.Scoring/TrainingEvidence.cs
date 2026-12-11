@@ -259,7 +259,6 @@ namespace pwiz.Osprey.Scoring
                 SharedApexN = new byte[nSlots],
                 SharedCoeluteN = new byte[nSlots],
                 MinClaimantQ = NaNs(nSlots),
-                RunPeptideQ = double.NaN,
             };
             return record;
         }

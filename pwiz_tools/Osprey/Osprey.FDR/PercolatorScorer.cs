@@ -238,11 +238,9 @@ namespace pwiz.Osprey.FDR
             Dictionary<uint, double> expPrecByWinnerId = isSingleFile
                 ? null : PercolatorQValues.ComputeExperimentPrecursorQMap(
                     finalScores, labels, entryIds);
-            // The peptide competition runs either way, for its PEP; its q is used only when
-            // multi-file, as before.
-            var expPeptCompetition = PercolatorQValues.ComputeExperimentPeptideQMap(
+            // The peptide competition runs either way: with one file it is the run's own.
+            var expPeptByPeptide = PercolatorQValues.ComputeExperimentPeptideQMap(
                 finalScores, labels, entryIds, peptides, out var peptidePepByPeptide);
-            Dictionary<string, double> expPeptByPeptide = isSingleFile ? null : expPeptCompetition;
 
             // The score those experiment competitions ranked each entry on (sidecar v4, issue
             // #4522), persisted beside the q-values they produced. Built even on the
@@ -258,8 +256,8 @@ namespace pwiz.Osprey.FDR
             // so a first pass computes each file's per-run q-values (bounded, one file at a time)
             // and reduces them into the floor maps; the emit pass below recomputes them per file
             // to assign. min/max are order-independent -> byte-identical to the flat clamp.
-            var minRunBothByEntryId = new Dictionary<uint, double>();
-            var minRunBothByPeptide = new Dictionary<(string, bool), double>();
+            var minRunQByEntryId = new Dictionary<uint, double>();
+            var minRunQByPeptide = new Dictionary<(string, bool), double>();
             PercolatorQValues.QRun(OspreyFDRResources.PercolatorScorer_ScoreProjectionAndComputeFdrInPlace_Per_run_q_value_floors, perFile.Count, n, floorProgress =>
             {
                 int off = 0;
@@ -267,15 +265,13 @@ namespace pwiz.Osprey.FDR
                 foreach (var kvp in perFile)
                 {
                     int count = kvp.Value.Count;
-                    PercolatorQValues.ComputePerFileRunQvalues(
-                        finalScores, labels, entryIds, peptides, off, count,
-                        out double[] runPrecFile, out double[] runPeptFile);
+                    double[] runPrecFile = PercolatorQValues.ComputePerFileRunQvalues(
+                        finalScores, labels, entryIds, off, count);
                     for (int r = 0; r < count; r++)
                     {
                         int g = off + r;
-                        double runBoth = Math.Max(runPrecFile[r], runPeptFile[r]);
                         PercolatorQValues.UpdateExperimentQClampFloor(
-                            minRunBothByEntryId, minRunBothByPeptide, entryIds[g], peptides[g], labels[g], runBoth);
+                            minRunQByEntryId, minRunQByPeptide, entryIds[g], peptides[g], labels[g], runPrecFile[r]);
                     }
                     off += count;
                     floorProgress?.Report(++floorFile);
@@ -298,34 +294,30 @@ namespace pwiz.Osprey.FDR
                 // (EntryId, Charge, ParquetIndex) before scoring. Read through the same
                 // ReadFdrStubScalars the ordinal is defined by, so the two cannot drift.
                 double[] fileApexRts = count > 0 ? loadFileApexRts(kvp.Key) : null;
-                PercolatorQValues.ComputePerFileRunQvalues(
-                    finalScores, labels, entryIds, peptides, wgi, count,
-                    out double[] runPrecFile, out double[] runPeptFile);
+                double[] runPrecFile = PercolatorQValues.ComputePerFileRunQvalues(
+                    finalScores, labels, entryIds, wgi, count);
                 for (int r = 0; r < count; r++)
                 {
                     int g = wgi + r;
                     double rp = runPrecFile[r];
-                    double rpe = runPeptFile[r];
 
                     // Experiment precursor: base_id map (or per-run on the single-file
-                    // shortcut), floored up to the entry's min-over-runs combined run q.
+                    // shortcut), floored up to the entry's min-over-runs run q.
                     double ep = isSingleFile
                         ? rp
                         : (expPrecByWinnerId.TryGetValue(entryIds[g], out double epv)
                             ? epv : 1.0);
-                    if (minRunBothByEntryId.TryGetValue(entryIds[g], out double floorPrec) &&
+                    if (minRunQByEntryId.TryGetValue(entryIds[g], out double floorPrec) &&
                         floorPrec > ep)
                         ep = floorPrec;
 
-                    // Experiment peptide: peptide map (or per-run on the shortcut), floored up
-                    // to the (peptide, isDecoy) min-over-runs combined run q. An empty peptide
+                    // Experiment peptide: peptide map, floored up
+                    // to the (peptide, isDecoy) min-over-runs run q. An empty peptide
                     // has no peptide identity and is not floored (matches the flat clamp).
                     string pept = peptides[g];
-                    double epe = isSingleFile
-                        ? rpe
-                        : (expPeptByPeptide.TryGetValue(pept, out double epev) ? epev : 1.0);
+                    double epe = expPeptByPeptide.TryGetValue(pept, out double epev) ? epev : 1.0;
                     if (!string.IsNullOrEmpty(pept) &&
-                        minRunBothByPeptide.TryGetValue((pept, labels[g]), out double floorPept) &&
+                        minRunQByPeptide.TryGetValue((pept, labels[g]), out double floorPept) &&
                         floorPept > epe)
                         epe = floorPept;
 
@@ -342,7 +334,7 @@ namespace pwiz.Osprey.FDR
                         : double.NaN;
                     sink.Accept(fileIdx, r, projRows[r].EntryId, projRows[r].IsDecoy,
                         projRows[r].Charge, pept, finalScores[g], ea, apexRt,
-                        new FdrQValues(rp, rpe, ep, epe, pep, peptidePep));
+                        new FdrQValues(rp, ep, epe, pep, peptidePep));
                 }
                 wgi += count;
                 fileIdx++;

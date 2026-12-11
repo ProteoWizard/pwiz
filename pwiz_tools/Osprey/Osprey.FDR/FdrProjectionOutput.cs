@@ -38,7 +38,6 @@ namespace pwiz.Osprey.FDR
     public readonly struct FdrQValues
     {
         public readonly double RunPrecursorQvalue;
-        public readonly double RunPeptideQvalue;
         public readonly double ExperimentPrecursorQvalue;
         public readonly double ExperimentPeptideQvalue;
         public readonly double Pep;
@@ -46,45 +45,15 @@ namespace pwiz.Osprey.FDR
         public readonly double ExperimentPeptidePep;
 
         public FdrQValues(
-            double runPrecursorQvalue, double runPeptideQvalue,
+            double runPrecursorQvalue,
             double experimentPrecursorQvalue, double experimentPeptideQvalue, double pep,
             double experimentPeptidePep)
         {
             RunPrecursorQvalue = runPrecursorQvalue;
-            RunPeptideQvalue = runPeptideQvalue;
             ExperimentPrecursorQvalue = experimentPrecursorQvalue;
             ExperimentPeptideQvalue = experimentPeptideQvalue;
             Pep = pep;
             ExperimentPeptidePep = experimentPeptidePep;
-        }
-
-        /// <summary>
-        /// Effective run-level q-value for the FDR control level, matching
-        /// <see cref="FdrRowExtensions.EffectiveRunQvalue{T}"/> (and the retired
-        /// <c>FdrProjection.EffectiveRunQvalue</c>) exactly.
-        /// </summary>
-        public double EffectiveRunQvalue(FdrLevel level)
-        {
-            return EffectiveRunQvalue(level, RunPrecursorQvalue, RunPeptideQvalue);
-        }
-
-        /// <summary>
-        /// <see cref="EffectiveRunQvalue(FdrLevel)"/> from the two run q-values alone, for a
-        /// caller that holds only the run scope (<see cref="FdrRunScopeRows"/>).
-        /// </summary>
-        public static double EffectiveRunQvalue(FdrLevel level, double runPrecursorQvalue, double runPeptideQvalue)
-        {
-            switch (level)
-            {
-                case FdrLevel.Precursor:
-                    return runPrecursorQvalue;
-                case FdrLevel.Peptide:
-                    return runPeptideQvalue;
-                case FdrLevel.Both:
-                    return Math.Max(runPrecursorQvalue, runPeptideQvalue);
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(level));
-            }
         }
 
         /// <summary>
@@ -116,7 +85,6 @@ namespace pwiz.Osprey.FDR
     public sealed class FdrFileRows
     {
         private readonly double[] _runPrecursorQvalues;
-        private readonly double[] _runPeptideQvalues;
         private readonly double[] _experimentPrecursorQvalues;
         private readonly double[] _experimentPeptideQvalues;
         private readonly double[] _peps;
@@ -124,7 +92,7 @@ namespace pwiz.Osprey.FDR
 
         public FdrFileRows(IReadOnlyList<uint> entryIds, IReadOnlyList<bool> isDecoys,
             IReadOnlyList<byte> charges, IReadOnlyList<string> peptides, double[] scores,
-            double[] runPrecursorQvalues, double[] runPeptideQvalues,
+            double[] runPrecursorQvalues,
             double[] experimentPrecursorQvalues, double[] experimentPeptideQvalues, double[] peps,
             double[] peptidePeps)
         {
@@ -134,7 +102,6 @@ namespace pwiz.Osprey.FDR
             Peptides = peptides;
             Scores = scores;
             _runPrecursorQvalues = runPrecursorQvalues;
-            _runPeptideQvalues = runPeptideQvalues;
             _experimentPrecursorQvalues = experimentPrecursorQvalues;
             _experimentPeptideQvalues = experimentPeptideQvalues;
             _peps = peps;
@@ -151,7 +118,7 @@ namespace pwiz.Osprey.FDR
         /// <summary>The q-values Accept receives for row <paramref name="row"/>.</summary>
         public FdrQValues QAt(int row)
         {
-            return new FdrQValues(_runPrecursorQvalues[row], _runPeptideQvalues[row],
+            return new FdrQValues(_runPrecursorQvalues[row],
                 _experimentPrecursorQvalues[row], _experimentPeptideQvalues[row], _peps[row],
                 _peptidePeps[row]);
         }
@@ -159,14 +126,14 @@ namespace pwiz.Osprey.FDR
 
     /// <summary>
     /// One file's complete RUN-scope first-pass output, as pass 1 finishes the file: identity,
-    /// score, both run q-values and the detection apex RT - the same values
+    /// score, run q-value and the detection apex RT - the same values
     /// <see cref="FileRunScopeSink"/> persists. Nothing here depends on another file.
     /// </summary>
     public sealed class FdrRunScopeRows
     {
         public FdrRunScopeRows(IReadOnlyList<uint> entryIds, IReadOnlyList<bool> isDecoys,
             IReadOnlyList<byte> charges, IReadOnlyList<string> peptides, double[] scores,
-            double[] runPrecursorQvalues, double[] runPeptideQvalues, double[] apexRts)
+            double[] runPrecursorQvalues, double[] apexRts)
         {
             EntryIds = entryIds;
             IsDecoys = isDecoys;
@@ -174,7 +141,6 @@ namespace pwiz.Osprey.FDR
             Peptides = peptides;
             Scores = scores;
             RunPrecursorQvalues = runPrecursorQvalues;
-            RunPeptideQvalues = runPeptideQvalues;
             ApexRts = apexRts;
         }
 
@@ -185,7 +151,6 @@ namespace pwiz.Osprey.FDR
         public IReadOnlyList<string> Peptides { get; }
         public double[] Scores { get; }
         public double[] RunPrecursorQvalues { get; }
-        public double[] RunPeptideQvalues { get; }
         public double[] ApexRts { get; }
     }
 
@@ -332,9 +297,9 @@ namespace pwiz.Osprey.FDR
 
     /// <summary>
     /// Hand one file's COMPLETE run-scope first-pass output to the caller, at the moment
-    /// pass 1 finishes that file. The five values are exactly what the per-file
-    /// <c>.1st-pass.fdr_scores.bin</c> stores, and pass 1 has all five - the score from the
-    /// averaged fold model, the two run q-values from
+    /// pass 1 finishes that file. The four values are exactly what the per-file
+    /// <c>.1st-pass.fdr_scores.bin</c> stores, and pass 1 has all four - the score from the
+    /// averaged fold model, the run q-values from
     /// <see cref="PercolatorQValues.ComputePerFileRunQvalues"/> over this file's own rows, and
     /// <paramref name="apexRts"/> straight off the parquet row the score was computed from
     /// (format v7, issue #4522 - it is not computed here, it is carried).
@@ -360,17 +325,17 @@ namespace pwiz.Osprey.FDR
     /// the report without re-scoring the file.</para>
     /// </summary>
     public delegate void FileRunScopeSink(string fileName, int fileIndex, int rowCount,
-        uint[] entryIds, double[] scores, double[] runPrecursorQvalues, double[] runPeptideQvalues,
+        uint[] entryIds, double[] scores, double[] runPrecursorQvalues,
         double[] apexRts, FeatureSums featureSums);
 
     /// <summary>
     /// Streams one file's finished first-pass run-scope record back off the sidecar
-    /// <see cref="FileRunScopeSink"/> wrote: the entry id, the score, and BOTH run q-values.
+    /// <see cref="FileRunScopeSink"/> wrote: the entry id, the score, and the run q-value.
     /// Returns false when that file has nothing on disk, which leaves the caller to score it
     /// normally.
     ///
-    /// <para>The two q-values ride along with the score because the pass that reads this back
-    /// would otherwise recompute them, and recomputing them is a sort per file. The reason that
+    /// <para>The q-value rides along with the score because the pass that reads this back
+    /// would otherwise recompute it, and recomputing it is a sort per file. The reason that
     /// sort looks free is that it is normally weighed against loading the file's feature vectors
     /// and re-running the dot product - but on the path that reads a sidecar neither of those
     /// happens, so there is nothing left for it to hide behind and it becomes the dominant cost
@@ -379,7 +344,7 @@ namespace pwiz.Osprey.FDR
     /// <para>More than one path writes a 1st-pass sidecar - the streaming score pass's
     /// <see cref="FileRunScopeSink"/>, the projection sink when the score pass leaves the write to
     /// it (the resident path), and the resident task's own sidecar writer - and every one writes a
-    /// file's score and both run q-values together, computed from the same rows. What protects a
+    /// file's score and run q-value together, computed from the same rows. What protects a
     /// reader is therefore not who wrote the file but two checks the reader makes itself: the
     /// record count must equal the file's parquet row count, and each record's entry_id must equal
     /// its parquet row's, position by position. A file's entry ids are unique and ascending (one
@@ -388,5 +353,5 @@ namespace pwiz.Osprey.FDR
     /// stamp's question, not this reader's.</para>
     /// </summary>
     public delegate bool CompletedScoreStreamer(string fileName,
-        Action<uint, double, double, double> onRecord);
+        Action<uint, double, double> onRecord);
 }

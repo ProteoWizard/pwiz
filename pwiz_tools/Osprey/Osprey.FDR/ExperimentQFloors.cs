@@ -120,7 +120,7 @@ namespace pwiz.Osprey.FDR
         }
 
         /// <summary>
-        /// Fold ONE per-run observation into the ENTRY floor, from the two run q-values a
+        /// Fold ONE per-run observation into the ENTRY floor, from the run q-value a
         /// per-file FDR record carries. The streaming half of this type: a caller already
         /// reading those records for another purpose gets the floor for nothing, instead of
         /// re-materialising every run to recover a number that was in its hand at the time.
@@ -129,16 +129,13 @@ namespace pwiz.Osprey.FDR
         /// identity - so it is DERIVED afterwards by
         /// <see cref="DerivePeptideFloors"/>, from identities the survivor walk supplies.</para>
         /// </summary>
-        public void Observe(uint entryId, double runPrecursorQvalue, double runPeptideQvalue)
+        public void Observe(uint entryId, double runQvalue)
         {
-            // FdrLevel.Both: the combined run q the blib ID line and RetentionTimes.score
-            // both use, so "reported => some run passes at BOTH granularities" is the invariant
-            // this floor enforces. See PercolatorEngine.AccumulateExperimentQFloors.
-            double runBoth = runPrecursorQvalue > runPeptideQvalue
-                ? runPrecursorQvalue
-                : runPeptideQvalue;
-            if (!_minRunQByEntryId.TryGetValue(entryId, out double cur) || runBoth < cur)
-                _minRunQByEntryId[entryId] = runBoth;
+            // The run q the blib ID line and RetentionTimes.score both carry, so "reported =>
+            // some run passes run-level FDR" is the invariant this floor enforces. See
+            // PercolatorEngine.AccumulateExperimentQFloors.
+            if (!_minRunQByEntryId.TryGetValue(entryId, out double cur) || runQvalue < cur)
+                _minRunQByEntryId[entryId] = runQvalue;
         }
 
         /// <summary>

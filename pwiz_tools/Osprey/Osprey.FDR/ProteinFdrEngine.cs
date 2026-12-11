@@ -49,7 +49,7 @@ namespace pwiz.Osprey.FDR
     {
         /// <summary>
         /// First-pass protein FDR (pre-Stage-6, full pre-compaction pool): builds
-        /// parsimony from peptides passing peptide-level run FDR, runs picked-protein
+        /// parsimony from peptides with a precursor passing run FDR, runs picked-protein
         /// FDR at <see cref="OspreyConfig.RunFdr"/>, and writes
         /// <see cref="FdrEntry.ExperimentProteinQvalue"/> on every stub. The pure computation
         /// lives in <c>ProteinFdr.RunFirstPassProteinFdr</c>; this adds the
@@ -239,7 +239,7 @@ namespace pwiz.Osprey.FDR
                     if (entry.IsDecoy)
                         continue;
                     double q = runLevel
-                        ? entry.EffectiveRunQvalue(gateLevel)
+                        ? entry.RunPrecursorQvalue
                         : entry.EffectiveExperimentQvalue(gateLevel);
                     if (q <= gate)
                         detectedPeptides.Add(entry.ModifiedSequence);

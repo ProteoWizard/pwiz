@@ -34,7 +34,7 @@ namespace pwiz.Osprey.IO
     /// <summary>
     /// Reader / writer for the per-file <c>.&lt;phase&gt;-pass.fdr_scores.bin</c>
     /// sidecar: the v7 binary format that persists the RUN-scope FDR statistics
-    /// for one OBSERVATION (SVM discriminant, the two run q-values, the detection
+    /// for one OBSERVATION (SVM discriminant, the run q-value, the detection
     /// apex RT). Used
     /// at the Stage 5 → Stage 6 boundary so a Stage 6 worker can run without
     /// re-running first-pass Percolator AND apply the same protein-rescue
@@ -53,18 +53,17 @@ namespace pwiz.Osprey.IO
     /// records + the validity stamp, all little-endian; see <see cref="BinarySidecarStamp"/>):
     /// <code>
     ///   magic         [0..8]   = b"OSPRYFDR"
-    ///   version       [8]      = u8 (= 9)
+    ///   version       [8]      = u8 (= 10)
     ///   pass          [9]      = u8 (1 = first-pass, 2 = second-pass)
     ///   reserved      [10..16] = 6 bytes (zero)
     ///   entry_count   [16..24] = u64
     ///   stamp_length  [24..28] = u32
     ///   sums_length   [28..32] = u32, the length of feature_sums (0 when absent)
-    ///   body          [32..]   = entry_count * 36 bytes:
+    ///   body          [32..]   = entry_count * 28 bytes:
     ///                            [0..4]   u32 entry_id
     ///                            [4..12]  f64 svm_score
     ///                            [12..20] f64 run_precursor_qvalue
-    ///                            [20..28] f64 run_peptide_qvalue
-    ///                            [28..36] f64 apex_rt
+    ///                            [20..28] f64 apex_rt
     ///   feature_sums  [..]     = sums_length bytes, the run's <see cref="FeatureSums"/>
     ///   stamp         [..end]  = stamp_length bytes, the writing task's <see cref="ArtifactStamp"/>
     /// </code>
@@ -164,6 +163,11 @@ namespace pwiz.Osprey.IO
     /// Model tab without it (doc 00, P16). Written on every first-pass write, with or without
     /// <c>--model-diagnostics</c>; about 10 KB at 21 features. Second-pass sidecars carry none.
     ///
+    /// v9 -> v10 (2026-12-10): dropped <c>run_peptide_qvalue</c>. A run has one q-value, the
+    /// precursor's; the peptide roll-up within a run added a second calibration over nearly the
+    /// same pool, and every gate that read it now reads <c>run_precursor_qvalue</c>. The record
+    /// shrinks from 36 to 28 bytes and <c>apex_rt</c> moves to offset 20.
+    ///
     /// No conversion path is written: pre-first-public-release, an older sidecar
     /// simply fails <see cref="IsCurrentFormat"/> and is recomputed, which
     /// costs a re-run rather than risking a misread record. A version bump is
@@ -189,14 +193,14 @@ namespace pwiz.Osprey.IO
         private static readonly byte[] Magic =
             { (byte)'O', (byte)'S', (byte)'P', (byte)'R', (byte)'Y', (byte)'F', (byte)'D', (byte)'R' };
 
-        public const byte FormatVersion = 9;
+        public const byte FormatVersion = 10;
         public const int HeaderLength = BinarySidecarStamp.HEADER_LENGTH;
-        public const int RecordLength = 36;
+        public const int RecordLength = 28;
 
         /// <summary>
-        /// Records per buffered body read in <see cref="TryWalkRecords"/>. 2,048 x 36 B =
-        /// 73,728 B, still under the 85,000-byte large-object threshold at format v7's wider
-        /// record, so a reader walks a 137 MB sidecar through one Gen0 buffer instead of
+        /// Records per buffered body read in <see cref="TryWalkRecords"/>. 2,048 x 28 B =
+        /// 57,344 B, under the 85,000-byte large-object threshold, so a reader walks a whole
+        /// sidecar through one Gen0 buffer instead of
         /// allocating the whole file on the LOH. Any further column added here has to be
         /// checked against that threshold: 2,048 x 42 B would cross it and put every sidecar
         /// read back on the large object heap.
@@ -360,7 +364,7 @@ namespace pwiz.Osprey.IO
                 foreach (var e in entries)
                 {
                     WriteRecord(bw, e.EntryId, e.Score,
-                        e.RunPrecursorQvalue, e.RunPeptideQvalue, e.ApexRt);
+                        e.RunPrecursorQvalue, e.ApexRt);
                 }
             });
         }
@@ -390,7 +394,7 @@ namespace pwiz.Osprey.IO
                 foreach (var r in records)
                 {
                     WriteRecord(bw, r.EntryId, r.Score,
-                        r.RunPrecursorQvalue, r.RunPeptideQvalue, r.ApexRt);
+                        r.RunPrecursorQvalue, r.ApexRt);
                 }
             }, featureSums);
         }
@@ -507,8 +511,8 @@ namespace pwiz.Osprey.IO
         }
 
         /// <summary>
-        /// Write one <see cref="RecordLength"/>-byte record (entry_id + 4 f64s, little-endian)
-        /// in the exact v7 field order. Single-sourced so the FdrEntry and FdrProjection write
+        /// Write one <see cref="RecordLength"/>-byte record (entry_id + 3 f64s, little-endian)
+        /// in the exact v10 field order. Single-sourced so the FdrEntry and FdrProjection write
         /// paths cannot drift on byte layout.
         /// </summary>
         /// <summary>
@@ -571,13 +575,12 @@ namespace pwiz.Osprey.IO
 
         private static void WriteRecord(
             BinaryWriter bw, uint entryId, double score,
-            double runPrecursorQvalue, double runPeptideQvalue, double apexRt)
+            double runPrecursorQvalue, double apexRt)
         {
             bw.Write(entryId);                          // [0..4]
             bw.Write(score);                            // [4..12]
             bw.Write(runPrecursorQvalue);               // [12..20]
-            bw.Write(runPeptideQvalue);                 // [20..28]
-            bw.Write(apexRt);                           // [28..36]
+            bw.Write(apexRt);                           // [20..28]
         }
 
         /// <summary>
@@ -656,7 +659,6 @@ namespace pwiz.Osprey.IO
                     var e = entries[row];
                     e.Score              = record.Score;
                     e.RunPrecursorQvalue = record.RunPrecursorQvalue;
-                    e.RunPeptideQvalue   = record.RunPeptideQvalue;
                     // apex_rt (format v7) is deliberately NOT overlaid. Every caller of this
                     // overload builds its entries from a parquet that already carries the column,
                     // so the sidecar's copy is the same number arriving by a second route; writing
@@ -770,7 +772,6 @@ namespace pwiz.Osprey.IO
                 }
                 e.Score                       = BitConverter.ToDouble(chunk, off + 4);
                 e.RunPrecursorQvalue          = BitConverter.ToDouble(chunk, off + 12);
-                e.RunPeptideQvalue            = BitConverter.ToDouble(chunk, off + 20);
                 // The EXPERIMENT-scope half, for the records THIS file's sidecar carries and no
                 // others (format v5, issue #4486). Scoping it to the matched records is the
                 // whole point: those columns are keyed by entry_id for the analysis, so applying
@@ -981,7 +982,7 @@ namespace pwiz.Osprey.IO
                         return false;
 
                     // Read in RECORDS_PER_CHUNK-record blocks, as TryWalkRecords does: one read call
-                    // per 36-byte record was most of what this reader cost, and it now serves
+                    // per 28-byte record was most of what this reader cost, and it now serves
                     // every per-file consumer of the first pass.
                     var chunk = new byte[RECORDS_PER_CHUNK * RecordLength];
                     while (remaining > 0)
@@ -1078,7 +1079,7 @@ namespace pwiz.Osprey.IO
                 {
                     bw.Seek(0, SeekOrigin.Begin);
                     WriteRecord(bw, record.EntryId, record.Score, record.RunPrecursorQvalue,
-                        record.RunPeptideQvalue, record.ApexRt);
+                        record.ApexRt);
                     if (!onRecord(buffer, 0))
                         return delivered == 0 ? false : ThrowPartialWalk(stubPath, delivered);
                     delivered++;
@@ -1089,7 +1090,7 @@ namespace pwiz.Osprey.IO
 
         /// <summary>
         /// Decode one <see cref="RecordLength"/>-byte record into a
-        /// <see cref="FdrScoreRecord"/>, reading the exact v7 field order
+        /// <see cref="FdrScoreRecord"/>, reading the exact v10 field order
         /// <see cref="WriteRecord"/> wrote (little-endian). Single-sourced with the writer so
         /// the read/write byte layout cannot drift.
         /// </summary>
@@ -1099,8 +1100,7 @@ namespace pwiz.Osprey.IO
                 BitConverter.ToUInt32(rec, offset),        // [0..4]   entry_id
                 BitConverter.ToDouble(rec, offset + 4),    // [4..12]  svm_score
                 BitConverter.ToDouble(rec, offset + 12),   // [12..20] run_precursor_qvalue
-                BitConverter.ToDouble(rec, offset + 20),   // [20..28] run_peptide_qvalue
-                BitConverter.ToDouble(rec, offset + 28));  // [28..36] apex_rt
+                BitConverter.ToDouble(rec, offset + 20));  // [20..28] apex_rt
         }
     }
 }
