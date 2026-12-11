@@ -68,7 +68,7 @@ internal sealed class RefineMenu
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("_Advanced...", ShowRefineDlg));
         refine.Items.Add(new Separator());
-        refine.Items.Add(Item("Rein_tegrate...", ShowReintegrateDialog));
+        refine.Items.Add(Item("_Reintegrate...", ShowReintegrateDialog));
         refine.Items.Add(Item("Add _Decoys...", AddDecoys));
         // Nothing to refine without a document
         refine.SubmenuOpened += (_, _) =>

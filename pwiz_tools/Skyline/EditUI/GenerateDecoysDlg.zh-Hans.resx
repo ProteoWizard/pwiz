@@ -238,7 +238,7 @@
     <value>132, 13</value>
   </data>
   <data name="label3.TabIndex" type="System.Int32, mscorlib">
-    <value>17</value>
+    <value>16</value>
   </data>
   <data name="label3.Text" xml:space="preserve">
     <value>诱饵生成方法(&amp;M)：</value>
@@ -262,7 +262,7 @@
     <value>121, 21</value>
   </data>
   <data name="comboDecoysGenerationMethod.TabIndex" type="System.Int32, mscorlib">
-    <value>16</value>
+    <value>17</value>
   </data>
   <data name="&gt;&gt;comboDecoysGenerationMethod.Name" xml:space="preserve">
     <value>comboDecoysGenerationMethod</value>
