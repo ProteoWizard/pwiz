@@ -380,7 +380,7 @@ namespace TestPerf
                 {
                     InstrumentTypeName = "PASEF",
                     ZipFileName = "DIA-PASEF-full",
-                    DiaFilesExtension = DataSourceUtil.EXT_AGILENT_BRUKER_RAW,
+                    DiaFilesExtension = DataSourceUtil.EXT_AGILENT_BRUKER_D,
                     DiaFiles = new[]
                     {
                         "A210331_bcc_1180_lfqbA_17min_dia_200ng.d",
@@ -418,7 +418,7 @@ namespace TestPerf
                 {
                     InstrumentTypeName = "PASEF",
                     ZipFileName = "DIA-PASEF-small",
-                    DiaFilesExtension = DataSourceUtil.EXT_AGILENT_BRUKER_RAW,
+                    DiaFilesExtension = DataSourceUtil.EXT_AGILENT_BRUKER_D,
                     DiaFiles = new[]
                     {
                         "A210331_bcc_1180_lfqbA_17min_dia_200ng.d",
@@ -664,7 +664,7 @@ namespace TestPerf
             // Launch the wizard
             var importPeptideSearchDlg = ShowDialog<ImportPeptideSearchDlg>(SkylineWindow.ShowImportPeptideSearchDlg);
 
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Import Peptide Search - Build Spectral Library empty page");
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Import Peptide Search - Build Spectral Library empty page");
 
             // We're on the "Build Spectral Library" page of the wizard.
             // Add the test xml file to the search files list and try to 
@@ -675,10 +675,10 @@ namespace TestPerf
 
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.spectra_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.AddSearchFiles(searchFiles);
                 importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = _instrumentValues.IrtStandard;
-                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = ImportPeptideSearchDlg.Workflow.dia;
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
             });
             WaitForConditionUI(() =>
                 Equals(_analysisValues.ScoreType, importPeptideSearchDlg.BuildPepSearchLibControl.Grid.Files.FirstOrDefault()?.ScoreType?.ToString()));
@@ -693,10 +693,10 @@ namespace TestPerf
             {
                 var cols = importPeptideSearchDlg.BuildPepSearchLibControl.Grid.Columns;
                 cols[0].AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
-                cols[0].Width = 175;    // just "interact.pep.xml"
+                cols[0].Width = Scaled(175);    // just "interact.pep.xml"
                 cols[1].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill; // To show the full PeptideProphet confidence
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Import Peptide Search - Build Spectral Library populated page");
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Import Peptide Search - Build Spectral Library populated page");
 
             AddIrtPeptidesDlg addIrtPeptidesDlg;
             AddIrtStandardsDlg addIrtStandardsDlg = null;
@@ -736,7 +736,7 @@ namespace TestPerf
                 }
 
                 Assert.AreEqual(Resources.AddIrtPeptidesDlg_AddIrtPeptidesDlg_Success, row.Cells[4].Value);
-                addIrtPeptidesDlg.Width = 650;
+                addIrtPeptidesDlg.Width = ScaledWidth(addIrtPeptidesDlg, 650);
             });
             PauseForScreenShot<AddIrtPeptidesDlg>("Add iRT peptides form");
 
@@ -758,7 +758,7 @@ namespace TestPerf
                     Resources.BiblioSpecLiteBuilder_AmbiguousMatches_The_library_built_successfully__Spectra_matching_the_following_peptides_had_multiple_ambiguous_peptide_matches_and_were_excluded_));
                 OkDialog(ambiguousDlg, ambiguousDlg.OkDialog);
             }
-            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.chromatograms_page);
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.chromatograms_page);
 
             string docLibPath = BiblioSpecLiteSpec.GetLibraryFileName(documentFile);
             Assert.IsTrue(File.Exists(docLibPath));
@@ -807,13 +807,13 @@ namespace TestPerf
                 foreach (var resultFileName in importResults.FoundResultsFiles)
                     Assert.IsTrue(DiaFiles.Contains(Path.GetFileName(resultFileName.Path)));
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.ChromatogramsDiaPage>("Extract chromatograms page with files");
+            PauseForScreenShot<PeptideSearchWizardDlg.ChromatogramsDiaPage>("Extract chromatograms page with files");
 
             var importResultsNameDlg = ShowDialog<ImportResultsNameDlg>(() => importPeptideSearchDlg.ClickNextButton());
             OkDialog(importResultsNameDlg, importResultsNameDlg.YesDialog);
 
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage ==
-                                     ImportPeptideSearchDlg.Pages.match_modifications_page);
+                                     PeptideSearchWizardDlg.Pages.match_modifications_page);
 
             // "Add Modifications" page
             RunUI(() =>
@@ -826,9 +826,9 @@ namespace TestPerf
                 Assert.IsFalse(importPeptideSearchDlg.MatchModificationsControl.UnmatchedModifications.Any());
             });
             // TODO: Include this screenshot in the tutorial
-            // PauseForScreenShot<ImportPeptideSearchDlg.MatchModsPage>("Modifications page - currently no screenshot", screenshotPage);
+            // PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Modifications page - currently no screenshot", screenshotPage);
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
-            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.transition_settings_page);
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
             RunUI(() =>
             {
                 importPeptideSearchDlg.TransitionSettingsControl.ExclusionUseDIAWindow = true;
@@ -860,13 +860,13 @@ namespace TestPerf
                 Assert.AreEqual(MzTolerance.Units.mz, importPeptideSearchDlg.TransitionSettingsControl.IonMatchMzTolerance.Unit);
                 // CONSIDER: Not that easy to validate 1, 2 in ion charges.
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.TransitionSettingsPage>("Transition settings");
+            PauseForScreenShot<PeptideSearchWizardDlg.TransitionSettingsPage>("Transition settings");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             // We're on the "Configure Full-Scan Settings" page of the wizard.
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.full_scan_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
                 if (_analysisValues.KeepPrecursors)
                     importPeptideSearchDlg.FullScanSettingsControl.PrecursorRes = 20;
                 importPeptideSearchDlg.FullScanSettingsControl.ProductRes = 20;
@@ -922,9 +922,9 @@ namespace TestPerf
             OkDialog(isolationScheme, isolationScheme.OkDialog);
 
             if (IsPasef)
-                PauseForScreenShot<ImportPeptideSearchDlg.ImsFullScanPage>("Import Peptide Search - Configure Full-Scan Settings page");
+                PauseForScreenShot<PeptideSearchWizardDlg.ImsFullScanPage>("Import Peptide Search - Configure Full-Scan Settings page");
             else
-                PauseForScreenShot<ImportPeptideSearchDlg.Ms2FullScanPage>("Import Peptide Search - Configure Full-Scan Settings page");
+                PauseForScreenShot<PeptideSearchWizardDlg.Ms2FullScanPage>("Import Peptide Search - Configure Full-Scan Settings page");
 
             WaitForConditionUI(() => importPeptideSearchDlg.IsNextButtonEnabled);
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
@@ -932,7 +932,7 @@ namespace TestPerf
             string fastPath = GetTestPath(_analysisValues.FastaPath);
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 Assert.AreEqual("Trypsin [KR | P]", importPeptideSearchDlg.ImportFastaControl.Enzyme.GetKey());
                 Assert.AreEqual(0, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
                 importPeptideSearchDlg.ImportFastaControl.SetFastaContent(fastPath);
@@ -942,7 +942,7 @@ namespace TestPerf
                 importPeptideSearchDlg.ImportFastaControl.AutoTrain = !IsDiaNN; // use peak boundaries from DIA-NN
                 Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.ContainsFastaContent);
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.FastaPage>("Import Peptide Search - Import FASTA page");
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page");
 
             var peptidesPerProteinDlg = ShowDialog<AssociateProteinsDlg>(() => importPeptideSearchDlg.ClickNextButton());
             WaitForCondition(() => peptidesPerProteinDlg.DocumentFinalCalculated);
@@ -1020,7 +1020,8 @@ namespace TestPerf
             RunUI(() =>
             {
                 documentGrid.ChooseView(Resources.SkylineViewContext_GetDocumentGridRowSources_Replicates);
-                FormEx.GetParentForm(documentGrid).Size = new Size(591, 283);
+                var gridForm = FormEx.GetParentForm(documentGrid);
+                gridForm.Size = ScaledSize(gridForm, 591, 283);
             });
             WaitForConditionUI(() => documentGrid.IsComplete); // Let it initialize
 
@@ -1069,7 +1070,7 @@ namespace TestPerf
                 Rectangle rectFrame = Rectangle.Empty;
                 RunUI(() =>
                 {
-                    SkylineWindow.Size = new Size(900, 900);
+                    SkylineWindow.Size = ScaledSize(SkylineWindow, 900, 900);
                     SkylineWindow.ForceOnScreen();  // Avoid this shifting the window under the floating window later
                 });
                 Thread.Sleep(200);  // Give layout time to adjust
@@ -1080,7 +1081,7 @@ namespace TestPerf
                     var rtGraphFrame = FindFloatingWindow(SkylineWindow.GraphRetentionTime);
                     var chromTopLeft = chromPane1.PointToScreen(new Point(0, 0));
                     var chromTopRight = chromPane2.PointToScreen(new Point(chromPane2.Width, 0));
-                    rtGraphFrame.Location = chromPane1.PointToScreen(new Point(((chromTopRight.X - chromTopLeft.X) - rtGraphFrame.Width) / 2, 50));
+                    rtGraphFrame.Location = chromPane1.PointToScreen(new Point(((chromTopRight.X - chromTopLeft.X) - rtGraphFrame.Width) / 2, Scaled(50)));
                     rectFrame = rtGraphFrame.Bounds;
                     rtGraphFrame.Activate();    // TODO: Want the graph activated but a screenshot of screen
                 });
@@ -1104,7 +1105,7 @@ namespace TestPerf
 
                 SkylineWindow.ShowPeakAreaReplicateComparison();
                 SkylineWindow.ShowRTReplicateGraph();
-                SkylineWindow.Size = new Size(1226, 900);
+                SkylineWindow.Size = ScaledSize(SkylineWindow, 1226, 900);
             });
             RestoreViewOnScreenNoSelChange(18);
             WaitForGraphs();
@@ -1404,8 +1405,8 @@ namespace TestPerf
                     RunUI(() =>
                     {
                         var fcFloatingWindow = fcGrid.Parent.Parent;
-                        fcFloatingWindow.Left = SkylineWindow.Left + 8;
-                        fcFloatingWindow.Top = SkylineWindow.Bottom - fcFloatingWindow.Height - 8;
+                        fcFloatingWindow.Left = SkylineWindow.Left + Scaled(8);
+                        fcFloatingWindow.Top = SkylineWindow.Bottom - fcFloatingWindow.Height - Scaled(8);
                     });
 
                     if (!IsPasef)
@@ -1428,17 +1429,6 @@ namespace TestPerf
             {
                 _testInfo.SaveExpectedValues();
             }
-        }
-
-        private static Bitmap ClipDockingRect(Bitmap bmp, Rectangle rectFrame)
-        {
-            const int hBorder = 20;
-            const int topBorder = 100;
-            const int bottomBorder = 10;
-            var rectClip = new Rectangle(rectFrame.X - hBorder, rectFrame.Y - topBorder, rectFrame.Width + hBorder * 2,
-                rectFrame.Height + topBorder + bottomBorder);
-            bmp = ClipBitmap(bmp, rectClip);
-            return bmp;
         }
 
         private void RunQValueSummaryTest()

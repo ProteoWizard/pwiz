@@ -71,6 +71,7 @@ namespace pwiz.Skyline.Model.DdaSearch
             AddAdditionalSetting(COMET_SETTINGS, new Setting("equal_I_and_L", 1, 0, 1));
             //AddAdditionalSetting(COMET_SETTINGS, new Setting("explicit_deltacn", "0"));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("fragment_bin_offset", 0.4, 0.0));
+            AddAdditionalSetting(COMET_SETTINGS, new Setting("fragment_bin_tol", 1.0005, 0.0));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("isotope_error", 0, 0, 5)); // 0=off, 1=0/1 (C13 error), 2=0/1/2, 3=0/1/2/3, 4=--8/-4/0/4/8 (for +4/+8 labeling), 5=-1/0/1/2/3.
             AddAdditionalSetting(COMET_SETTINGS, new Setting("mass_offsets", ""));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("mass_type_fragment", 1, 0, 1));
@@ -113,7 +114,11 @@ namespace pwiz.Skyline.Model.DdaSearch
             //AddAdditionalSetting(COMET_SETTINGS, new Setting("search_enzyme2_number", "0"));
             //AddAdditionalSetting(COMET_SETTINGS, new Setting("show_fragment_ions", 0, 0, 1));
             //AddAdditionalSetting(COMET_SETTINGS, new Setting("skip_researching", 1, 0, 1));
-            AddAdditionalSetting(COMET_SETTINGS, new Setting("spectrum_batch_size", 0, 0));
+            // spectrum_batch_size controls how many spectra Comet loads+searches at a time; 0 means
+            // all-at-once, which for large inputs (e.g. DIA-Umpire pseudo-spectra, ~150k+ spectra) runs
+            // ~2.5-4x slower than batching due to memory/cache pressure. Use crux's default batch of
+            // 20000 instead. This is purely a performance knob -- results are identical either way.
+            AddAdditionalSetting(COMET_SETTINGS, new Setting("spectrum_batch_size", 20000, 0));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("text_file_extension", ""));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("theoretical_fragment_ions", 1, 0, 1));
             AddAdditionalSetting(COMET_SETTINGS, new Setting("use_NL_ions", "1", new []{ "0", "1" }));
@@ -171,7 +176,7 @@ namespace pwiz.Skyline.Model.DdaSearch
         };
 
         private MzTolerance _precursorMzTolerance;
-        private MzTolerance _fragmentMzTolerance;
+        // Fragment tolerance for Comet is controlled via AdditionalSettings["fragment_bin_tol"]
         private SortedSet<string> _fragmentIons;
         private Enzyme _enzyme;
         private int _ntt, _maxMissedCleavages;
@@ -202,7 +207,11 @@ namespace pwiz.Skyline.Model.DdaSearch
         private bool KeepIntermediateFiles => (bool)AdditionalSettings[KEEP_INTERMEDIATE_FILES].Value;
 
         public override string[] FragmentIons => FRAGMENTATION_METHODS;
-        public override string[] Ms2Analyzers => new [] { @"Default" };
+        public override string[] Ms2Analyzers => new[]
+        {
+            DdaSearchResources.CometSearchEngine_Ms2Analyzer_High_resolution,
+            DdaSearchResources.CometSearchEngine_Ms2Analyzer_Low_resolution
+        };
 
         public override MzToleranceUnits[] PrecursorIonToleranceUnitTypes
         {
@@ -249,7 +258,6 @@ namespace pwiz.Skyline.Model.DdaSearch
                 SetCometParam(paramsFileText, @"output_txtfile", 0);
                 SetCometParam(paramsFileText, @"peptide_mass_tolerance", _precursorMzTolerance.Value.ToString(CultureInfo.InvariantCulture));
                 SetCometParam(paramsFileText, @"peptide_mass_units", _precursorMzTolerance.Unit == MzTolerance.Units.ppm ? 2 : 0);
-                SetCometParam(paramsFileText, @"fragment_bin_tol", _fragmentMzTolerance.Value.ToString(CultureInfo.InvariantCulture));
                 //SetCometParam(paramsFileText, @"fragment_ion_series", _fragmentIons);
                 SetCometParam(paramsFileText, @"num_enzyme_termini", _ntt);
                 SetCometParam(paramsFileText, @"allowed_missed_cleavage", _maxMissedCleavages);
@@ -281,7 +289,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                     _enzyme.RestrictC ?? _enzyme.RestrictN,
                     Environment.NewLine);
 
-                string defaultOutputDirectory = Path.GetDirectoryName(SpectrumFileNames[0].GetFilePath()) ?? Path.Combine(Environment.CurrentDirectory, "comet-output");
+                string defaultOutputDirectory = Path.GetDirectoryName(SpectrumFileNames[0].GetFilePath()) ?? Path.Combine(Environment.CurrentDirectory, @"comet-output");
                 defaultOutputDirectory = PathEx.GetNonUnicodePath(defaultOutputDirectory);  // Convert unicode path to 8.3 if needed
 
                 string paramsFile = KeepIntermediateFiles ? Path.Combine(defaultOutputDirectory, @"comet.params") : Path.GetTempFileName();
@@ -338,7 +346,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                 {
                     string cometPepXmlFilepath = GetCometSearchResultFilepath(spectrumFilename);
                     string finalOutputFilepath = GetSearchResultFilepath(spectrumFilename);
-                    FixPercolatorPepXml(cometPepXmlFilepath, finalOutputFilepath, spectrumFilename, qvalueByPsmId);
+                    PERCOLATOR_PEPXML_ANNOTATOR.AddQValues(cometPepXmlFilepath, finalOutputFilepath, qvalueByPsmId);
                 }
 
                 DeleteIntermediateFiles();
@@ -468,51 +476,17 @@ namespace pwiz.Skyline.Model.DdaSearch
             }
         }
 
-        // Add Percolator score to Comet pepXML
-        private void FixPercolatorPepXml(string cruxOutputFilepath, string finalOutputFilepath, MsDataFileUri spectrumFilename, Dictionary<string, double> qvalueByPsmId)
-        {
-            bool isBrukerSource = DataSourceUtil.GetSourceType(spectrumFilename.GetFilePath()) == DataSourceUtil.TYPE_BRUKER;
+        // Adds each hit's Percolator q-value to the Comet pepXML, after its expect score.
+        internal static readonly PercolatorPepXmlAnnotator PERCOLATOR_PEPXML_ANNOTATOR =
+            new PercolatorPepXmlAnnotator(GetPercolatorSpectrumId, @"_", @"<search_score name=""expect""", false);
 
-            using (var pepXmlFile = new StreamReader(cruxOutputFilepath))
-            using (var fixedPepXmlFile = new StreamWriter(finalOutputFilepath))
-            {
-                string line;
-                string lastPsmId = "";
-                string lastRank = "";
-                while ((line = pepXmlFile.ReadLine()) != null)
-                {
-                    if (line.Contains(@"<spectrum_query"))
-                    {
-                        // We need to convert:
-                        //   DdaSearchTest/comet.run_2.04610.04610.3
-                        // to:
-                        //   DdaSearchTest/comet.run_2_4610_3
-                        lastPsmId = Regex.Replace(line, @".* spectrum=""(.+?)\.0*(\d+)\.\d+\.(\d+)"" .*", "$1_$2_$3");
-                    }
-                    else if (line.Contains(@"<search_hit"))
-                    {
-                        lastRank = Regex.Replace(line, @".* hit_rank=""(\d+)"" .*", "$1");
-                    }
-                    else if (line.Contains(@"<search_score name=""expect"""))
-                    {
-                        string psmIdAndRank = $@"{lastPsmId}_{lastRank}";
-                        if (qvalueByPsmId.ContainsKey(psmIdAndRank))
-                        {
-                            fixedPepXmlFile.WriteLine(line);
-                            fixedPepXmlFile.WriteLine(@"    <search_score name=""percolator_qvalue"" value=""{0}"" />", qvalueByPsmId[psmIdAndRank].ToString(CultureInfo.InvariantCulture));
-                            continue;
-                        }
-                        // MCC: This happens when percolator's text tables drops a PSM that is in pepXML; I'm not sure why it happens though.
-                        //else
-                        //    Console.WriteLine($"{lastPsmId} not found in percolator scores.");
-                    }
-                    else if (line.Contains(@"</search_summary>"))
-                    {
-                        fixedPepXmlFile.WriteLine(@"<parameter name=""post-processor"" value=""percolator"" />");
-                    }
-                    fixedPepXmlFile.WriteLine(line);
-                }
-            }
+        private static string GetPercolatorSpectrumId(string spectrumQueryLine)
+        {
+            // We need to convert:
+            //   DdaSearchTest/comet.run_2.04610.04610.3
+            // to:
+            //   DdaSearchTest/comet.run_2_4610_3
+            return Regex.Replace(spectrumQueryLine, @".* spectrum=""(.+?)\.0*(\d+)\.\d+\.(\d+)"" .*", "$1_$2_$3");
         }
 
         // Fix (TODO: remove these hacks when it's fixed in Crux and/or Comet):
@@ -698,7 +672,7 @@ namespace pwiz.Skyline.Model.DdaSearch
 
         public override void SetFragmentIonMassTolerance(MzTolerance mzTolerance)
         {
-            _fragmentMzTolerance = mzTolerance;
+            // Fragment tolerance is controlled by MS2 Analyzer selection (High/Low resolution)
         }
 
         public override void SetFragmentIons(string ions)
@@ -708,7 +682,9 @@ namespace pwiz.Skyline.Model.DdaSearch
 
         public override void SetMs2Analyzer(string ms2Analyzer)
         {
-            // not used by Comet
+            bool highRes = ms2Analyzer == DdaSearchResources.CometSearchEngine_Ms2Analyzer_High_resolution;
+            AdditionalSettings[@"fragment_bin_tol"].Value = highRes ? FRAGMENT_BIN_TOL_HIGH_RES : FRAGMENT_BIN_TOL_LOW_RES;
+            AdditionalSettings[@"fragment_bin_offset"].Value = highRes ? FRAGMENT_BIN_OFFSET_HIGH_RES : FRAGMENT_BIN_OFFSET_LOW_RES;
         }
 
         public override void SetPrecursorMassTolerance(MzTolerance mzTolerance)
@@ -773,6 +749,96 @@ namespace pwiz.Skyline.Model.DdaSearch
                 DeleteIntermediateFiles(); // In case cancel came at an awkward time
             }
         }
+
+        /// <summary>
+        /// Default presets for Comet search engine with different instrument configurations.
+        /// Values from https://uwpr.github.io/Comet/parameters/parameters_202601/
+        /// </summary>
+        private const string PRESET_HIGH_HIGH = @"Comet high-high (QE/Q-Tof)";
+        private const string PRESET_HIGH_LOW = @"Comet high-low (Velos-Orbitrap)";
+        private const string PRESET_LOW_LOW = @"Comet low-low (ion trap)";
+        private const string ENZYME_TRYPSIN = @"Trypsin";
+
+        // Fragment bin settings for high vs low resolution MS2 analyzers
+        public const double FRAGMENT_BIN_TOL_HIGH_RES = 0.02;
+        public const double FRAGMENT_BIN_OFFSET_HIGH_RES = 0.0;
+        public const double FRAGMENT_BIN_TOL_LOW_RES = 1.0005;
+        public const double FRAGMENT_BIN_OFFSET_LOW_RES = 0.4;
+
+        public static IEnumerable<SearchSettingsPreset> GetDefaultPresets()
+        {
+            // Settings that differ from Skyline's Comet defaults, shared by all presets
+            var commonSettings = new Dictionary<string, string>
+            {
+                { @"use_NL_ions", @"0" },
+                { @"spectrum_batch_size", @"15000" },
+                { @"max_duplicate_proteins", @"10" },
+                { @"peptide_length_range", @"5 50" },
+            };
+
+            // high-high: Q Exactive, Q-Tof
+            var highHighSettings = new Dictionary<string, string>(commonSettings)
+            {
+                { @"fragment_bin_tol", FRAGMENT_BIN_TOL_HIGH_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"fragment_bin_offset", FRAGMENT_BIN_OFFSET_HIGH_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"isotope_error", @"2" },
+                { @"theoretical_fragment_ions", @"0" },
+                { @"minimum_intensity", @"0.001" },
+            };
+            yield return new SearchSettingsPreset(
+                PRESET_HIGH_HIGH,
+                SearchEngine.Comet,
+                new MzTolerance(20, MzTolerance.Units.ppm),
+                new MzTolerance(),
+                maxVariableMods: 5,
+                fragmentIons: null,
+                ms2Analyzer: DdaSearchResources.CometSearchEngine_Ms2Analyzer_High_resolution,
+                cutoffScore: 0.01,
+                additionalSettings: highHighSettings,
+                enzymeName: ENZYME_TRYPSIN,
+                maxMissedCleavages: 2);
+
+            // high-low: Velos-Orbitrap
+            var highLowSettings = new Dictionary<string, string>(commonSettings)
+            {
+                { @"fragment_bin_tol", FRAGMENT_BIN_TOL_LOW_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"fragment_bin_offset", FRAGMENT_BIN_OFFSET_LOW_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"isotope_error", @"2" },
+                { @"minimum_intensity", @"0.01" },
+            };
+            yield return new SearchSettingsPreset(
+                PRESET_HIGH_LOW,
+                SearchEngine.Comet,
+                new MzTolerance(20, MzTolerance.Units.ppm),
+                new MzTolerance(),
+                maxVariableMods: 5,
+                fragmentIons: null,
+                ms2Analyzer: DdaSearchResources.CometSearchEngine_Ms2Analyzer_Low_resolution,
+                cutoffScore: 0.01,
+                additionalSettings: highLowSettings,
+                enzymeName: ENZYME_TRYPSIN,
+                maxMissedCleavages: 2);
+
+            // low-low: ion trap
+            var lowLowSettings = new Dictionary<string, string>(commonSettings)
+            {
+                { @"fragment_bin_tol", FRAGMENT_BIN_TOL_LOW_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"fragment_bin_offset", FRAGMENT_BIN_OFFSET_LOW_RES.ToString(CultureInfo.InvariantCulture) },
+                { @"precursor_tolerance_type", @"0" },
+                { @"minimum_intensity", @"0.01" },
+            };
+            yield return new SearchSettingsPreset(
+                PRESET_LOW_LOW,
+                SearchEngine.Comet,
+                new MzTolerance(3),
+                new MzTolerance(),
+                maxVariableMods: 5,
+                fragmentIons: null,
+                ms2Analyzer: DdaSearchResources.CometSearchEngine_Ms2Analyzer_Low_resolution,
+                cutoffScore: 0.01,
+                additionalSettings: lowLowSettings,
+                enzymeName: ENZYME_TRYPSIN,
+                maxMissedCleavages: 2);
+        }
     }
 }
- 

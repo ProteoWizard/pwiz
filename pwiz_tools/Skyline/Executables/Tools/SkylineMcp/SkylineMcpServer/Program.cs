@@ -18,10 +18,15 @@
  * limitations under the License.
  */
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Server;
+using SkylineMcpServer.Tools;
 
 namespace SkylineMcpServer;
 
@@ -49,8 +54,20 @@ public static class Program
         builder.Services
             .AddMcpServer()
             .WithStdioServerTransport()
-            .WithToolsFromAssembly();
+            // Every tool is offered whichever Skyline is running, or none. Whether the connected
+            // Skyline can run one is answered when it is called (SkylineTools.MethodNotFoundMessage),
+            // so the list never changes under a chat app that read it once.
+            .WithTools(CreateTools());
 
         await builder.Build().RunAsync();
+    }
+
+    // The tools are created from SkylineTools' methods named here, not found by scanning for types: Native AOT
+    // keeps only the code it can see is used, and the scanning overloads reach code it cannot compile.
+    private static IEnumerable<McpServerTool> CreateTools()
+    {
+        return typeof(SkylineTools).GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => method.GetCustomAttribute<McpServerToolAttribute>() != null)
+            .Select(method => McpServerTool.Create(method));
     }
 }

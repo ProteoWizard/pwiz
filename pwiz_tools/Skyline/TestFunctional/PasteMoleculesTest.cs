@@ -49,8 +49,7 @@ namespace pwiz.SkylineTestFunctional
     [TestClass]
     public class PasteMoleculesTest : AbstractFunctionalTestEx
     {
-        [TestMethod,
-         NoLeakTesting(TestExclusionReason.EXCESSIVE_TIME)] // Don't leak test this - it takes a long time to run even once
+        [TestMethod]
         public void TestPasteMolecules()
         {
             TestFilesZip = @"TestFunctional\PasteMoleculeTest.zip";
@@ -109,6 +108,15 @@ namespace pwiz.SkylineTestFunctional
             WaitForClosedForm(transitionDlg);
         }
 
+        // Mirrors how SmallMoleculeTransitionListReader formats the m/z values in its
+        // "m/z does not agree with calculated value" messages: pin to 7 significant figures
+        // so the expected text matches on both net472 and net8 (net8's float.ToString emits
+        // the shortest round-trip form, up to 9 digits, where net472 capped at ~7).
+        private static string Mz7(double mz)
+        {
+            return ((float)mz).ToString(@"G7", CultureInfo.CurrentCulture);
+        }
+
         private static string ToLocalText(string text)
         {
             if (Equals(LocalizationHelper.CurrentCulture.NumberFormat.NumberDecimalSeparator, TextUtil.SEPARATOR_CSV.ToString()) &&
@@ -148,8 +156,11 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             NewDocument();
+            TestHeavyPrecursorMultipleTransitionsNoFormulas();
+            TestHeavyPrecursorMultipleTransitionsNoFormulasPositive();
             TestMultipleFragmentsPerLinePaste();
             TestMultipleFragmentsPerLine();
+            TestDuplicateFragmentOnLine();
             TestSimilarMzIsotopes();
             TestIsotopeLabelsInInChi();
             TestNotes();
@@ -428,12 +439,12 @@ namespace pwiz.SkylineTestFunctional
                 Resources.Transition_Validate_Precursor_and_product_ion_polarity_do_not_agree_, fullColumnOrder);
             TestError(line1.Replace(caffeineFormula, "C77H12O4"), // mz and formula disagree
                 String.Format(Resources.SmallMoleculeTransitionListReader_Precursor_mz_does_not_agree_with_calculated_value_,
-                    (float)precursorMzAtZNeg2, 499.0295, 402.9966,
-                    docEmpty.Settings.TransitionSettings.Instrument.MzMatchTolerance), fullColumnOrder);
+                    Mz7(precursorMzAtZNeg2), Mz7(499.0295), Mz7(402.9966),
+                    Mz7(docEmpty.Settings.TransitionSettings.Instrument.MzMatchTolerance)), fullColumnOrder);
             TestError(line1.Replace(caffeineFragment, "C76H3"), // mz and formula disagree
                 String.Format(Resources.SmallMoleculeTransitionListReader_Product_mz_does_not_agree_with_calculated_value_,
-                    (float)productMzAtZNeg2, 456.5045, 396.9916,
-                    docEmpty.Settings.TransitionSettings.Instrument.MzMatchTolerance), fullColumnOrder);
+                    Mz7(productMzAtZNeg2), Mz7(456.5045), Mz7(396.9916),
+                    Mz7(docEmpty.Settings.TransitionSettings.Instrument.MzMatchTolerance)), fullColumnOrder);
             var badcharge = Transition.MAX_PRODUCT_CHARGE + 1;
             TestError(line1 + line2start + "\t\t1\t" + badcharge, // Excessively large charge for product
                 String.Format(Resources.Transition_Validate_Product_ion_charge__0__must_be_non_zero_and_between__1__and__2__,
@@ -668,7 +679,7 @@ namespace pwiz.SkylineTestFunctional
                     line1 = line1.Replace(caffeineFormula+"\t", caffeineFormulaUnicode + "\t"); // Test with unicode subscript numbers
                 }
                 var expectedIM = imTypeIsDrift ? precursorDT : compensationVoltage;
-                double? expectedCV = imTypeIsDrift ? (double?)null : compensationVoltage;
+                double? expectedCV = imTypeIsDrift ? null : compensationVoltage;
                 var expectedTypeIM = imTypeIsDrift ? eIonMobilityUnits.drift_time_msec : eIonMobilityUnits.compensation_V;
                 TestError(line1 + line2start.Replace("CH3O", "CH29") + "\t\t1\t\t\t\t\t\t\t\tM+H", String.Empty,
                     fullColumnOrder, true);
@@ -1224,30 +1235,30 @@ namespace pwiz.SkylineTestFunctional
 
             var docOrig = SkylineWindow.Document;
             var textClean = textCSV;
-            SkylineWindow.Invoke(new Action(() =>
+            SkylineWindow.Invoke(() =>
             {
                 SkylineWindow.InsertSmallMoleculeTransitionList(textClean, Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-            }));
+            });
 
             var pastedDoc = WaitForDocumentChange(docOrig);
             Assert.AreEqual(2, pastedDoc.MoleculeGroupCount);
             Assert.AreEqual(4, pastedDoc.MoleculeCount);
 
             // Inserting the header row by itself should produce an error message
-            AssertEx.ThrowsException<InvalidDataException>(() => SkylineWindow.Invoke(new Action(() =>
+            AssertEx.ThrowsException<InvalidDataException>(() => SkylineWindow.Invoke(() =>
                 {
                     SkylineWindow.InsertSmallMoleculeTransitionList(header,
                         Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-                })),
+                }),
                 Resources.MassListImporter_Import_Empty_transition_list);
 
             // Now feed it some nonsense headers, verify helpful error message
             var textCSV2 = textCSV.Replace(SmallMoleculeTransitionListColumnHeaders.labelType, "labbel").Replace(SmallMoleculeTransitionListColumnHeaders.moleculeGroup,"grommet");
-            AssertEx.ThrowsException<LineColNumberedIoException>(() => SkylineWindow.Invoke(new Action(() =>
+            AssertEx.ThrowsException<LineColNumberedIoException>(() => SkylineWindow.Invoke(() =>
             {
                 SkylineWindow.InsertSmallMoleculeTransitionList(textCSV2,
                     Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-            })),
+            }),
                 string.Format(Resources.SmallMoleculeTransitionListReader_SmallMoleculeTransitionListReader_,
                     TextUtil.LineSeparate(new[] { "grommet", "labbel", string.Empty }),
                     TextUtil.LineSeparate(SmallMoleculeTransitionListColumnHeaders.KnownHeaderSynonyms.Keys)));
@@ -1262,10 +1273,10 @@ namespace pwiz.SkylineTestFunctional
             var textCSV3 = textCSV.Replace(',', TextUtil.GetCsvSeparator(LocalizationHelper.CurrentCulture)).Replace(".", LocalizationHelper.CurrentCulture.NumberFormat.NumberDecimalSeparator);
             NewDocument();
             docOrig =  WaitForDocumentChange(pastedDoc);
-            SkylineWindow.Invoke(new Action(() =>
+            SkylineWindow.Invoke(() =>
             {
                 SkylineWindow.InsertSmallMoleculeTransitionList(textCSV3, Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-            }));
+            });
 
             pastedDoc = WaitForDocumentChange(docOrig);
             Assert.AreEqual(2, pastedDoc.MoleculeGroupCount);
@@ -1274,11 +1285,11 @@ namespace pwiz.SkylineTestFunctional
             // Check our ability to help users with nearly correct headers
             var nearly = "precsr";
             var textCSV4 = textCSV3.Replace(SmallMoleculeTransitionListColumnHeaders.namePrecursor, nearly);
-            AssertEx.ThrowsException<LineColNumberedIoException>(() => SkylineWindow.Invoke(new Action(() =>
+            AssertEx.ThrowsException<LineColNumberedIoException>(() => SkylineWindow.Invoke(() =>
                 {
                     SkylineWindow.InsertSmallMoleculeTransitionList(textCSV4,
                         Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-                })),
+                }),
                 string.Format(Resources.SmallMoleculeTransitionListReader_SmallMoleculeTransitionListReader_,
                     TextUtil.LineSeparate(new[] { nearly, string.Empty }),
                     TextUtil.LineSeparate(SmallMoleculeTransitionListColumnHeaders.KnownHeaderSynonyms.Keys)));
@@ -1289,11 +1300,11 @@ namespace pwiz.SkylineTestFunctional
             NewDocument();
             docOrig = WaitForDocumentChange(pastedDoc);
             var textCSV5 = textCSV3.Replace(SmallMoleculeTransitionListColumnHeaders.namePrecursor, Resources.PasteDlg_UpdateMoleculeType_Precursor_Name);
-            SkylineWindow.Invoke(new Action(() =>
+            SkylineWindow.Invoke(() =>
             {
                 SkylineWindow.InsertSmallMoleculeTransitionList(textCSV5,
                     Resources.ToolService_InsertSmallMoleculeTransitionList_Insert_Small_Molecule_Transition_List);
-            }));
+            });
             pastedDoc = WaitForDocumentChange(docOrig);
             Assert.AreEqual(2, pastedDoc.MoleculeGroupCount);
             Assert.AreEqual(4, pastedDoc.MoleculeCount);
@@ -1506,6 +1517,93 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(-2, t.Transition.Charge,
                     string.Format("Fragment at m/z {0} should have charge -2", t.Mz));
             }
+
+            NewDocument();
+        }
+
+        private void TestDuplicateFragmentOnLine()
+        {
+            // The multiple-fragments-per-line import permits repeated product columns, but a single line
+            // must not declare the same fragment twice: one precursor cannot hold two identical
+            // transitions. Here one Product m/z column with two (same-value) Product Charge columns makes
+            // fill-forward clone the product into an identical transition. Previously this slipped through
+            // import and crashed the post-import small-molecule automanage refinement (skyline.ms rowId
+            // 74731); it must instead be reported as an ordinary row error via "Check For Errors".
+            const string duplicatedHeader = "Product Charge"; // assigned to two columns; the second is the offender
+            var text =
+                "Molecule Name,Precursor m/z,Precursor Charge,Product m/z," + duplicatedHeader + "," + duplicatedHeader + "\n" +
+                "M1,351.2177,-1,333.2066,-1,-1\n";
+            SetClipboardText(text);
+
+            var columnDlg = ShowDialog<ImportTransitionListColumnSelectDlg>(() => SkylineWindow.Paste());
+            RunUI(() =>
+            {
+                columnDlg.radioMolecule.PerformClick();
+                SetComboBoxes(columnDlg,
+                    Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z,
+                    Resources.PasteDlg_UpdateMoleculeType_Product_Charge,
+                    Resources.PasteDlg_UpdateMoleculeType_Product_Charge);
+            });
+
+            var errDlg = ShowDialog<ImportTransitionListErrorDlg>(() => columnDlg.buttonCheckForErrors.PerformClick());
+            RunUI(() =>
+            {
+                // Exactly one error: the line declares the same fragment twice. It points at, and names,
+                // the offending (second "Product Charge") column - not the fill-forwarded Product m/z
+                // column. Input columns (1-based): 1=Molecule Name, 2=Precursor m/z, 3=Precursor Charge,
+                // 4=Product m/z, 5=Product Charge, 6=Product Charge.
+                AssertEx.AreEqual(1, errDlg.ErrorList.Count);
+                var dupError = errDlg.ErrorList[0];
+                AssertEx.AreEqual(6, dupError.Column);
+                // The reader normalizes the recognized header to its localized column name, so assert
+                // against that resource (translation-proof) rather than the raw input header text.
+                AssertEx.Contains(dupError.ErrorMessage, Resources.PasteDlg_UpdateMoleculeType_Product_Charge);
+            });
+            OkDialog(errDlg, errDlg.OkDialog);
+            OkDialog(columnDlg, columnDlg.CancelDialog);
+
+            // Same check via the existing-molecule path (AddFragmentTransitions): the first row creates
+            // the molecule with two distinct fragments; a later row for the same precursor declares the
+            // same fragment twice (two Product m/z columns with the same value), which must also be
+            // reported, naming the offending second Product m/z column.
+            const string productMzHeader = "Product m/z";
+            var text2 =
+                "Molecule Name,Precursor m/z,Precursor Charge," + productMzHeader + ",Product Charge," + productMzHeader + ",Product Charge\n" +
+                "M2,351.2177,-1,333.2066,-1,235.1316,-1\n" +
+                "M2,351.2177,-1,175.1119,-1,175.1119,-1\n";
+            SetClipboardText(text2);
+
+            var columnDlg2 = ShowDialog<ImportTransitionListColumnSelectDlg>(() => SkylineWindow.Paste());
+            RunUI(() =>
+            {
+                columnDlg2.radioMolecule.PerformClick();
+                SetComboBoxes(columnDlg2,
+                    Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z,
+                    Resources.PasteDlg_UpdateMoleculeType_Product_Charge,
+                    Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z,
+                    Resources.PasteDlg_UpdateMoleculeType_Product_Charge);
+            });
+
+            var errDlg2 = ShowDialog<ImportTransitionListErrorDlg>(() => columnDlg2.buttonCheckForErrors.PerformClick());
+            RunUI(() =>
+            {
+                // The duplicate is on the second row (an existing molecule), reported via
+                // AddFragmentTransitions, naming the offending second Product m/z column (1-based column 6:
+                // 1=Molecule Name, 2=Precursor m/z, 3=Precursor Charge, 4=Product m/z, 5=Product Charge,
+                // 6=Product m/z, 7=Product Charge).
+                AssertEx.AreEqual(1, errDlg2.ErrorList.Count);
+                var dupError2 = errDlg2.ErrorList[0];
+                AssertEx.AreEqual(6, dupError2.Column);
+                AssertEx.Contains(dupError2.ErrorMessage, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z);
+            });
+            OkDialog(errDlg2, errDlg2.OkDialog);
+            OkDialog(columnDlg2, columnDlg2.CancelDialog);
 
             NewDocument();
         }
@@ -2044,11 +2142,11 @@ namespace pwiz.SkylineTestFunctional
                 3, 2, "Acetic Acid C2H4O2 1 [M-H] 59"), errDlg.ErrorList[0]);
             AssertEx.AreEqual(new TransitionImportErrorInfo(string.Format(
                     Resources.SmallMoleculeTransitionListReader_Precursor_mz_does_not_agree_with_calculated_value_,
-                    536.88, 537.879, 0.9990012, (float)SkylineWindow.Document.Settings.TransitionSettings.Instrument.MzMatchTolerance), 
+                    Mz7(536.88), Mz7(537.879), Mz7(0.9990012), Mz7(SkylineWindow.Document.Settings.TransitionSettings.Instrument.MzMatchTolerance)),
                 4, 3, "Acetic Acid C2H4O2 1 [6M-H6+Fe3+O] 536.88"), errDlg.ErrorList[1]);
             AssertEx.AreEqual(new TransitionImportErrorInfo(string.Format(
                     Resources.SmallMoleculeTransitionListReader_Precursor_mz_does_not_agree_with_calculated_value_,
-                    596.9, 597.9001, 1.000131, (float)SkylineWindow.Document.Settings.TransitionSettings.Instrument.MzMatchTolerance),
+                    Mz7(596.9), Mz7(597.9001), Mz7(1.000131), Mz7(SkylineWindow.Document.Settings.TransitionSettings.Instrument.MzMatchTolerance)),
                 4, 5, "Acetic Acid C2H4O2 1 [7M-H6+Fe3+O] 596.9"), errDlg.ErrorList[2]);
             OkDialog(errDlg, errDlg.OkDialog);
             OkDialog(transitionDlg, transitionDlg.CancelDialog);
@@ -2541,13 +2639,10 @@ namespace pwiz.SkylineTestFunctional
             if (bindingSource != null)
             {
                 PropertyDescriptorCollection propertyDescriptorCollection = bindingSource.GetItemProperties(null);
-                if (propertyDescriptorCollection != null)
+                message.AppendLine("Properties:");
+                foreach (PropertyDescriptor prop in propertyDescriptorCollection)
                 {
-                    message.AppendLine("Properties:");
-                    foreach (PropertyDescriptor prop in propertyDescriptorCollection)
-                    {
-                        message.AppendLine(prop.DisplayName + ":" + (prop.IsReadOnly ? "RO" : "Writeable"));
-                    }
+                    message.AppendLine(prop.DisplayName + ":" + (prop.IsReadOnly ? "RO" : "Writeable"));
                 }
             }
             throw new ApplicationException(message.ToString(), exception);
@@ -2738,6 +2833,68 @@ namespace pwiz.SkylineTestFunctional
                 }
                 AssertEx.Serializable(pastedDoc); // Original error report was in terms of not being able to reload the inconsistent document, so check that
             }
+        }
+
+        void TestHeavyPrecursorMultipleTransitionsNoFormulas()
+        {
+            // Support request https://skyline.ms/announcements/home/support/announcements-thread.view?rowId=74741
+            // A mass-only molecule (no formula) declared with a [M-H] adduct at two precursor m/z values, and
+            // NO explicit label type. The heavier precursor (87.9) is inferred to be isotopically labeled
+            // ([M1.1-H], "heavy"). Each precursor has two declared transitions (a fragment, plus a precursor-type
+            // transition where product m/z equals precursor m/z). The two heavy transitions must group under a
+            // SINGLE heavy precursor, exactly as the two light transitions group under the single light precursor.
+            // Before the fix, the second heavy transition would land on a duplicate heavy precursor because the
+            // transition-group matching code only derived the implied isotope label for charge-only adducts,
+            // not for adducts like [M-H], so [M-H] failed to match the existing [M1.1-H] precursor.
+            var input =
+                "Molecule List Name,Molecule Name,Molecule Formula,Precursor Adduct,Precursor Mz,Precursor Charge,Explicit Retention Time,Explicit Retention Time Window,Product Mz,Product Charge,Product Adduct,Label Type\n" +
+                "AcideOrganique,Pyruvate,,M-H,86.8,-1,1,1,42.9,-1,M-,\n" +
+                "AcideOrganique,Pyruvate,,M-H,86.8,-1,1,1,86.9,-1,M-,\n" +
+                "AcideOrganique,Pyruvate,,M-H,87.9,-1,1,1,43.9,-1,M-,\n" +
+                "AcideOrganique,Pyruvate,,M-H,87.9,-1,1,1,87.9,-1,M-,\n";
+            var pastedDoc = PasteNewDocument(input); // New document, decline automanage to keep the explicit transitions
+
+            // One molecule list, one molecule, two precursors (light 86.8 and heavy 87.9), two transitions each
+            AssertEx.IsDocumentState(pastedDoc, null, 1, 1, 2, 4);
+            foreach (var tranGroup in pastedDoc.MoleculeTransitionGroups)
+            {
+                AssertEx.AreEqual(2, tranGroup.TransitionCount,
+                    string.Format("precursor {0} should have two transitions", tranGroup.PrecursorAdduct));
+            }
+            AssertEx.AreEqual(1, pastedDoc.MoleculeTransitionGroups.Count(t => !t.PrecursorAdduct.HasIsotopeLabels)); // light
+            AssertEx.AreEqual(1, pastedDoc.MoleculeTransitionGroups.Count(t => t.PrecursorAdduct.HasIsotopeLabels));  // inferred heavy
+            AssertEx.Serializable(pastedDoc);
+            NewDocument();
+        }
+
+        void TestHeavyPrecursorMultipleTransitionsNoFormulasPositive()
+        {
+            // Positive-mode counterpart of TestHeavyPrecursorMultipleTransitionsNoFormulas, confirming the fix
+            // is polarity- and adduct-agnostic: the matching gate keys on !HasIsotopeLabels, not charge-only, so
+            // a protonation adduct [M+H] behaves the same as the deprotonation [M-H] case. A mass-only molecule
+            // declared with [M+H] at two precursor m/z values (light 100.0, heavier 101.1 inferred as [M1.1+H]),
+            // each with two transitions, must group the two heavy transitions under a SINGLE heavy precursor.
+            // Unlike the [M-H] case, this list does not trip SkylineWindow.HandleSmallMoleculeAutomanage's
+            // heuristic (auto-pick refinement leaves the transition count unchanged), so no auto-manage prompt
+            // is offered - hence expectAutoManage:false.
+            var input =
+                "Molecule List Name,Molecule Name,Molecule Formula,Precursor Adduct,Precursor Mz,Precursor Charge,Explicit Retention Time,Explicit Retention Time Window,Product Mz,Product Charge,Product Adduct,Label Type\n" +
+                "AcideOrganique,Glucose,,M+H,100.0,1,1,1,50.0,1,M+,\n" +
+                "AcideOrganique,Glucose,,M+H,100.0,1,1,1,100.1,1,M+,\n" +
+                "AcideOrganique,Glucose,,M+H,101.1,1,1,1,51.0,1,M+,\n" +
+                "AcideOrganique,Glucose,,M+H,101.1,1,1,1,101.1,1,M+,\n";
+            var pastedDoc = PasteNewDocument(input, expectAutoManage:false);
+
+            AssertEx.IsDocumentState(pastedDoc, null, 1, 1, 2, 4);
+            foreach (var tranGroup in pastedDoc.MoleculeTransitionGroups)
+            {
+                AssertEx.AreEqual(2, tranGroup.TransitionCount,
+                    string.Format("precursor {0} should have two transitions", tranGroup.PrecursorAdduct));
+            }
+            AssertEx.AreEqual(1, pastedDoc.MoleculeTransitionGroups.Count(t => !t.PrecursorAdduct.HasIsotopeLabels)); // light
+            AssertEx.AreEqual(1, pastedDoc.MoleculeTransitionGroups.Count(t => t.PrecursorAdduct.HasIsotopeLabels));  // inferred heavy
+            AssertEx.Serializable(pastedDoc);
+            NewDocument();
         }
 
         void TestNotes()

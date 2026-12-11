@@ -147,15 +147,15 @@ namespace pwiz.SkylineTestTutorial
 
             // "Build Spectral Library" page
             var importPeptideSearchDlg = ShowDialog<ImportPeptideSearchDlg>(() => SkylineWindow.ShowImportPeptideSearchDlg());
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Spectral Library page");
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Spectral Library page");
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.spectra_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.AddSearchFiles(new[] {GetTestPath("interact-20130311_DDA_Pit01.pep.xml")}); // Not L10N
-                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = ImportPeptideSearchDlg.Workflow.dia;
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
             });
             WaitForConditionUI(() => importPeptideSearchDlg.IsNextButtonEnabled);
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Spectral Library page - input files");
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Spectral Library page - input files");
 
             using (new WaitDocumentChange(1, true))
             {
@@ -164,8 +164,8 @@ namespace pwiz.SkylineTestTutorial
 
                 // "Extract Chromatograms" page
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage ==
-                                     ImportPeptideSearchDlg.Pages.chromatograms_page);
-            TryWaitForOpenForm(typeof(ImportPeptideSearchDlg.ChromatogramsDiaPage));    // So that SkylineTester - Forms tab pauses
+                                     PeptideSearchWizardDlg.Pages.chromatograms_page);
+            TryWaitForOpenForm(typeof(PeptideSearchWizardDlg.ChromatogramsDiaPage));    // So that SkylineTester - Forms tab pauses
             var importResults = importPeptideSearchDlg.ImportResultsControl as ImportResultsDIAControl;
             Assert.IsNotNull(importResults);
             const string prefixKeep = "Pit0";
@@ -185,7 +185,7 @@ namespace pwiz.SkylineTestTutorial
                 PauseForScreenShot<OpenDataSourceDialog>("Browse for Results Files form");
                 OkDialog(openDataFiles, openDataFiles.Open);
 
-                PauseForScreenShot<ImportPeptideSearchDlg.ChromatogramsDiaPage>("Extract Chromatograms page");
+                PauseForScreenShot<PeptideSearchWizardDlg.ChromatogramsDiaPage>("Extract Chromatograms page");
 
                 var importResultsNameDlg =
                     ShowDialog<ImportResultsNameDlg>(importPeptideSearchDlg.ClickNextButtonNoCheck);
@@ -200,7 +200,7 @@ namespace pwiz.SkylineTestTutorial
             }
 
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage ==
-                                     ImportPeptideSearchDlg.Pages.match_modifications_page);
+                                     PeptideSearchWizardDlg.Pages.match_modifications_page);
 
                 // "Add Modifications" page
                 RunUI(() =>
@@ -212,10 +212,10 @@ namespace pwiz.SkylineTestTutorial
                     AssertEx.AreEqualDeep(expectedMatched, importPeptideSearchDlg.MatchModificationsControl.MatchedModifications.ToArray());
                     Assert.IsFalse(importPeptideSearchDlg.MatchModificationsControl.UnmatchedModifications.Any());
                 });
-            // PauseForScreenShot<ImportPeptideSearchDlg.MatchModsPage>("Modifications page", 19);
+            // PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Modifications page", 19);
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
                 WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage ==
-                                         ImportPeptideSearchDlg.Pages.transition_settings_page);
+                                         PeptideSearchWizardDlg.Pages.transition_settings_page);
 
                 // "Configure Transition Settings" page
             // RunUI(() =>
@@ -233,13 +233,13 @@ namespace pwiz.SkylineTestTutorial
                 // importPeptideSearchDlg.TransitionSettingsControl.IonCount = 6;
                 // importPeptideSearchDlg.TransitionSettingsControl.MinIonCount = 6;
             // });
-            PauseForScreenShot<ImportPeptideSearchDlg.TransitionSettingsPage>("Transition Settings page");
+            PauseForScreenShot<PeptideSearchWizardDlg.TransitionSettingsPage>("Transition Settings page");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage ==
-                                     ImportPeptideSearchDlg.Pages.full_scan_settings_page);
+                                     PeptideSearchWizardDlg.Pages.full_scan_settings_page);
 
                 // "Configure Full-Scan Settings" page
-            PauseForScreenShot<ImportPeptideSearchDlg.Ms2FullScanPage>("Full-Scan Settings page");
+            PauseForScreenShot<PeptideSearchWizardDlg.Ms2FullScanPage>("Full-Scan Settings page");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
                 // "Import FASTA" page
@@ -248,7 +248,7 @@ namespace pwiz.SkylineTestTutorial
                     importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath("pituitary_database.fasta"));
                     importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod = string.Empty;
                 });
-            PauseForScreenShot<ImportPeptideSearchDlg.FastaPage>("Fasta page");
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Fasta page");
             var peptidesPerProteinDlg = ShowDialog<AssociateProteinsDlg>(() => importPeptideSearchDlg.ClickNextButton());
 
             WaitForCondition(() => peptidesPerProteinDlg.DocumentFinalCalculated);
@@ -261,26 +261,40 @@ namespace pwiz.SkylineTestTutorial
                 peptidesPerProteinDlg.NewTargetsFinal(out proteinCount, out peptideCount, out precursorCount, out transitionCount);
                 ValidateNewTargetCounts(proteinCount, peptideCount, precursorCount, transitionCount);
             });
+            // The import progress window would otherwise appear while the Targets view screenshot is taken,
+            // taking activation from the main window at an unpredictable moment. Show it after the screenshot.
+            if (IsPauseForScreenShots)
+                RunUI(() => Settings.Default.AutoShowAllChromatogramsGraph = false);
             OkDialog(peptidesPerProteinDlg, peptidesPerProteinDlg.OkDialog);
             WaitForClosedForm(importPeptideSearchDlg);
             WaitForConditionUI(() => SkylineWindow.DocumentUI.PeptideGroupCount == 6);
             RunUI(() =>
             {
                 SkylineWindow.ExpandPrecursors();
+                // Otherwise Windows selects whichever node is first visible when the tree first gets the focus,
+                // which depends on where the import has left it scrolled
+                SkylineWindow.SequenceTree.SelectedNode = SkylineWindow.SequenceTree.Nodes[0];
                 if(IsPauseForScreenShots)
                     SkylineWindow.SequenceTree.SetScrollPos(Orientation.Horizontal, 0);
             });
 
             if (IsPauseForScreenShots)
             {
-                var allChrom = WaitForOpenForm<AllChromatogramsGraph>();
-                RunUI(() =>
-                {
-                    SkylineWindow.Size = new Size(1330, 700);
-                    allChrom.Left = SkylineWindow.Right + 20;
-                });
+                RunUI(() => SkylineWindow.Size = ScaledSize(SkylineWindow, 1330, 700));
 
                 PauseForTargetsScreenShot("Targets view clipped - scrolled left and before fully imported");
+
+                RunUI(() =>
+                {
+                    Settings.Default.AutoShowAllChromatogramsGraph = true;
+                    // Only while the import is still running: after it finishes, Skyline closes the window
+                    // again as soon as it appears (a long pause at the screenshot can outlast the import)
+                    if (!SkylineWindow.DocumentUI.IsLoaded)
+                        SkylineWindow.ShowAllChromatogramsGraph();
+                });
+                var allChrom = FindOpenForm<AllChromatogramsGraph>();
+                if (allChrom != null)
+                    RunUI(() => allChrom.Left = SkylineWindow.Right + Scaled(20));
             }
             WaitForDocumentLoaded(10 * 60 * 1000);    // 10 minutes
 
@@ -321,7 +335,7 @@ namespace pwiz.SkylineTestTutorial
                 SkylineWindow.ArrangeGraphs(DisplayGraphsType.Row);
                 // CONSIDER: SkylineWindow should probably have a function for this
                 Settings.Default.PeakAreaDotpDisplay = DotProductDisplayOption.label.ToString();
-                SkylineWindow.Width = 1250;
+                SkylineWindow.Width = ScaledWidth(SkylineWindow, 1250);
             });
 
             RestoreViewOnScreen(27);
@@ -362,7 +376,7 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 SkylineWindow.ShowChromatogramLegends(true);
-                SkylineWindow.Height = 735;
+                SkylineWindow.Height = ScaledHeight(SkylineWindow, 735);
             });
             RestoreViewOnScreen(31);
             SelectNode(SrmDocument.Level.Molecules, 1);  // 2nd peptide
@@ -372,7 +386,7 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 SkylineWindow.ShowChromatogramLegends(false);
-                SkylineWindow.Height = 700;
+                SkylineWindow.Height = ScaledHeight(SkylineWindow, 700);
             });
             SelectNode(SrmDocument.Level.TransitionGroups, 1);  // 2nd peptide - first precursor
             WaitForGraphs();
@@ -384,7 +398,7 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 SkylineWindow.ShowProductTransitions();
-                SkylineWindow.Height = 463;
+                SkylineWindow.Height = ScaledHeight(SkylineWindow, 463);
             });
 
             PauseForGraphScreenShot("Product ion chromatogram graph metafile 1", SkylineWindow.GetGraphChrom("Pit01"));
@@ -393,7 +407,7 @@ namespace pwiz.SkylineTestTutorial
             RunUI(() =>
             {
                 SkylineWindow.ShowAllTransitions();
-                SkylineWindow.Height = 700;
+                SkylineWindow.Height = ScaledHeight(SkylineWindow, 700);
             });
             RestoreViewOnScreen(34);
             FindNode("NYGLLYCFR");
@@ -435,22 +449,22 @@ namespace pwiz.SkylineTestTutorial
                 RunUI(() =>
                 {
                     transitionSettingsUI.Top = SkylineWindow.Top;
-                    transitionSettingsUI.Left = SkylineWindow.Left - transitionSettingsUI.Width - 20;
+                    transitionSettingsUI.Left = SkylineWindow.Left - transitionSettingsUI.Width - Scaled(20);
                 });
                 var isolationSchemeForm = ShowDialog<EditIsolationSchemeDlg>(transitionSettingsUI.EditCurrentIsolationScheme);
                 RunUI(() =>
                 {
-                    isolationSchemeForm.Top = SkylineWindow.Bottom - isolationSchemeForm.Height - 34;
-                    isolationSchemeForm.Left = SkylineWindow.Left + 40;
-                    isolationSchemeForm.Width = 400;
+                    isolationSchemeForm.Top = SkylineWindow.Bottom - isolationSchemeForm.Height - Scaled(34);
+                    isolationSchemeForm.Left = SkylineWindow.Left + Scaled(40);
+                    isolationSchemeForm.Width = ScaledWidth(isolationSchemeForm, 400);
                 });
                 var isolationSchemeGraph = ShowDialog<DiaIsolationWindowsGraphForm>(isolationSchemeForm.OpenGraph);
                 RunUI(() =>
                 {
-                    isolationSchemeGraph.Height -= 58;
+                    isolationSchemeGraph.Height -= Scaled(58);
                     isolationSchemeGraph.Top = SkylineWindow.Bottom - isolationSchemeGraph.Height;
                     isolationSchemeGraph.Left = SkylineWindow.Left;
-                    isolationSchemeGraph.Width = 480;
+                    isolationSchemeGraph.Width = ScaledWidth(isolationSchemeGraph, 480);
                 });
                 TakeCoverShot(isolationSchemeGraph);
                 OkDialog(isolationSchemeGraph, isolationSchemeGraph.CloseButton);
@@ -485,7 +499,7 @@ namespace pwiz.SkylineTestTutorial
                     scale.Min = 504;
                     scale.Max = 506;
                     graphControl.Invalidate();
-                    SkylineWindow.GraphFullScan.Parent.Parent.Height -= 15;    // Not quite as tall to fit 3 into one page
+                    SkylineWindow.GraphFullScan.Parent.Parent.Height -= Scaled(15);    // Not quite as tall to fit 3 into one page
                 });
                 PauseForGraphScreenShot("Full-Scan MS1 spectrum metafile (1/3)", SkylineWindow.GraphFullScan);
 

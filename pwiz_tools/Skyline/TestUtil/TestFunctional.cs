@@ -20,22 +20,26 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SQLite;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
-using Excel;
+using ExcelDataReader;
 using JetBrains.Annotations;
 // using Microsoft.Diagnostics.Runtime; only needed for stack dump logic, which is currently disabled
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.BiblioSpec.IO;
 using pwiz.Common.Collections;
+using pwiz.Common.Controls;
 using pwiz.Common.DataBinding;
 using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
@@ -56,16 +60,15 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Find;
-using pwiz.Skyline.Model.Lib.BlibData;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
+using pwiz.Skyline.ToolsUI;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using TestRunnerLib;
-using TestRunnerLib.PInvoke;
 using ZedGraph;
 using SampleType = pwiz.Skyline.Model.DocSettings.AbsoluteQuantification.SampleType;
 
@@ -161,22 +164,6 @@ namespace pwiz.SkylineTestUtil
     }
 
     /// <summary>
-    /// Test method attribute which specifies a test is not suitable for automated nightly leak testing
-    /// (e.g. memory hungry or excessively time consuming given that it has to be run many times for leak detection)
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
-    public sealed class NoLeakTestingAttribute : Attribute
-    {
-        public string Reason { get; private set; } // Reason for declaring test as unsuitable for Nightly
-
-        public NoLeakTestingAttribute(string reason)
-        {
-            Reason = reason; // Usually one of the strings in TestExclusionReason
-        }
-
-    }
-
-    /// <summary>
     /// All Skyline functional tests MUST derive from this base class.
     /// Perf tests (long running, huge-data-downloading) should be declared
     /// in the TestPerf namespace, where they receive special handling so as
@@ -201,6 +188,100 @@ namespace pwiz.SkylineTestUtil
         }
 
         public static SkylineWindow SkylineWindow { get { return Program.MainWindow; } }
+
+        /// <summary>
+        /// Scales a window size written for 100% display scale, as tests set sizes for tutorial
+        /// screenshots, to the display scale the test runs at, the way the window's own contents
+        /// scale: the client area by the font-based layout ratio (WinForms AutoScaleMode.Font, about
+        /// 1.67 x 1.54 at 150%) and the title bar and borders as Windows draws them at the current
+        /// DPI. A window the test sizes then keeps the proportions of one sized by its designer.
+        /// Unchanged at 100%.
+        /// </summary>
+        public static Size ScaledSize(Control window, int width, int height)
+        {
+            if (!DpiScale.IsScaled(window))
+                return new Size(width, height);
+            var ratio = GetLayoutScale(window);
+            float dpiFactor = DpiScale.Factor(window);
+            return new Size(ScaleWindowLength(width, window.Width - window.ClientSize.Width, dpiFactor, ratio.Width),
+                ScaleWindowLength(height, window.Height - window.ClientSize.Height, dpiFactor, ratio.Height));
+        }
+
+        /// <summary>
+        /// Scales a window width written for 100% display scale, as <see cref="ScaledSize"/> does.
+        /// </summary>
+        public static int ScaledWidth(Control window, int width)
+        {
+            if (!DpiScale.IsScaled(window))
+                return width;
+            return ScaleWindowLength(width, window.Width - window.ClientSize.Width, DpiScale.Factor(window),
+                GetLayoutScale(window).Width);
+        }
+
+        /// <summary>
+        /// Scales a window height written for 100% display scale, as <see cref="ScaledSize"/> does.
+        /// </summary>
+        public static int ScaledHeight(Control window, int height)
+        {
+            if (!DpiScale.IsScaled(window))
+                return height;
+            return ScaleWindowLength(height, window.Height - window.ClientSize.Height, DpiScale.Factor(window),
+                GetLayoutScale(window).Height);
+        }
+
+        /// <summary>
+        /// Scales a width inside a window written for 100% display scale, like a grid column width,
+        /// by the window's font-based layout scale, so that it fits the same text it fit at 100%.
+        /// Unchanged at 100%.
+        /// </summary>
+        public static int ScaledContentWidth(Control window, int width)
+        {
+            if (!DpiScale.IsScaled(window))
+                return width;
+            return (int) Math.Round(width * GetLayoutScale(window).Width);
+        }
+
+        /// <summary>
+        /// Scales a height inside a window written for 100% display scale, like a splitter distance,
+        /// as <see cref="ScaledContentWidth"/> scales a width.
+        /// </summary>
+        public static int ScaledContentHeight(Control window, int height)
+        {
+            if (!DpiScale.IsScaled(window))
+                return height;
+            return (int) Math.Round(height * GetLayoutScale(window).Height);
+        }
+
+        /// <summary>
+        /// Scales a distance in pixels written for 100% display scale, like a gap between windows,
+        /// by the display scale.
+        /// </summary>
+        public static int Scaled(int pixels)
+        {
+            return DpiScale.Scale(SkylineWindow, pixels);
+        }
+
+        // Skyline forms are laid out at 96 DPI with this AutoScaleDimensions. WinForms replaces a form's
+        // AutoScaleDimensions with the current dimensions once it has scaled, so a live form cannot say.
+        private static readonly SizeF DESIGN_AUTOSCALE_DIMENSIONS = new SizeF(6, 13);
+
+        private static SizeF GetLayoutScale(Control window)
+        {
+            // A window that does not scale by font, like a floating docking window, holds forms that do
+            var form = window as ContainerControl;
+            if (form == null || form.AutoScaleMode != AutoScaleMode.Font)
+                form = SkylineWindow;
+            var current = form.CurrentAutoScaleDimensions;
+            return new SizeF(current.Width / DESIGN_AUTOSCALE_DIMENSIONS.Width,
+                current.Height / DESIGN_AUTOSCALE_DIMENSIONS.Height);
+        }
+
+        private static int ScaleWindowLength(int length, int nonClient, float dpiFactor, float layoutScale)
+        {
+            // The client part of the 100% length, without the 100% title bar or border
+            double client = length - nonClient / dpiFactor;
+            return (int) Math.Round(client * layoutScale) + nonClient;
+        }
 
         private bool _forceMzml;
 
@@ -297,9 +378,16 @@ namespace pwiz.SkylineTestUtil
             {
                 // If the form has the current Skyline resource Icon, but it is not the same
                 // as the Skyline window icon, use the Skyline window icon to avoid recording
-                // screenshots of the Skyline-daily icon
-                if (AreIconsEqual(dlg.Icon, Resources.Skyline) && !AreIconsEqual(dlg.Icon, SkylineWindow.Icon))
-                    RunUI(() => dlg.Icon = SkylineWindow.Icon);
+                // screenshots of the Skyline-daily icon. Above 100% the form holds that icon
+                // with frames added at the scaled title bar sizes (DpiFormIcons).
+                RunUI(() =>
+                {
+                    using var skylineIcon = Resources.Skyline;
+                    var isSkylineIcon = AreIconsEqual(dlg.Icon, skylineIcon) ||
+                                        AreIconsEqual(dlg.Icon, DpiFormIcons.GetIcon(dlg, skylineIcon));
+                    if (isSkylineIcon && !AreIconsEqual(dlg.Icon, SkylineWindow.Icon))
+                        dlg.Icon = SkylineWindow.Icon;
+                });
             }
         }
 
@@ -379,6 +467,14 @@ namespace pwiz.SkylineTestUtil
         protected virtual bool ShowStartPage {get { return false; }}
         protected virtual List<string> SetMru { get { return new List<string>(); } }
 
+        /// <summary>
+        /// Command-line arguments passed to <see cref="Program.Main"/> for this test
+        /// run. Default null -- behave like an unargumented Skyline.exe launch.
+        /// Override to exercise the Program.Main argument-parsing path (e.g. --opendoc,
+        /// --start-page=true|false).
+        /// </summary>
+        protected virtual string[] LaunchArgs => null;
+
         private static void SkylineInvoke(Action act)
         {
             var form = (SkylineWindow as FormEx) ?? FindOpenForm<StartPage>();
@@ -420,6 +516,41 @@ namespace pwiz.SkylineTestUtil
                 showDlgActionCompleted = true;
             });
             OkDialog(dlg, () => exerciseDlgAction(dlg));
+            WaitForConditionUI(() => showDlgActionCompleted);
+        }
+
+        /// <summary>
+        /// Waits for a native dialog (a Win32 "#32770") of the given type to appear in this process and returns its
+        /// automation wrapper -- the native-dialog analog of <see cref="WaitForOpenForm{TDlg}(int)"/>.
+        /// </summary>
+        protected static TDlg WaitForNativeDlg<TDlg>() where TDlg : NativeDialog
+        {
+            TDlg dlg = null;
+            WaitForCondition(() => null != (dlg = NativeDialog.GetOpenDialogs(CancellationToken.None)
+                .OfType<TDlg>().FirstOrDefault()));
+            return dlg;
+        }
+
+        /// <summary>
+        /// Shows a native dialog and drives it with an action that runs on the TEST thread, the way the connector
+        /// drives one from the pipe thread. A native dialog is driven by thread-agnostic Win32 messages that its
+        /// modal loop (running on the UI thread) pumps, so the action has to run off the UI thread, leaving that
+        /// loop free to pump each step -- an action marshaled onto the UI thread would block the loop instead, and
+        /// the gestures that go through the dialog-watch refuse to run there.
+        /// </summary>
+        protected static void RunLongNativeDlg<TDlg>([InstantHandle] Action showDlgAction,
+            [InstantHandle] [NotNull] Action<TDlg> exerciseDlgAction) where TDlg : NativeDialog
+        {
+            bool showDlgActionCompleted = false;
+            SkylineBeginInvoke(() =>
+            {
+                showDlgAction();
+                showDlgActionCompleted = true;
+            });
+            var dlg = WaitForNativeDlg<TDlg>();
+            // The gestures wait on the dialog with no deadline of their own (see NativeFileDialog.EnterPath), so a
+            // dialog that never reaches the state one is waiting for would hang the run without a thread dump.
+            HangDetection.InterruptWhenHung(() => exerciseDlgAction(dlg));
             WaitForConditionUI(() => showDlgActionCompleted);
         }
 
@@ -468,6 +599,22 @@ namespace pwiz.SkylineTestUtil
         protected static void ShowAndCancelDlg<TDlg>(Action showAction) where TDlg : Form
         {
             ShowAndDismissDlg<TDlg>(showAction, dlg=>dlg.CancelButton.PerformClick());
+        }
+
+        /// <summary>
+        /// Opens a document the way a user would: by bringing up the native Open dialog via
+        /// the same code path as the File &gt; Open menu command, then driving that dialog with
+        /// UI Automation to type the path and click Open. Use this in place of calling
+        /// <see cref="SkylineWindow"/>.OpenFile directly when a test should exercise the real
+        /// open-file UI. Waits for the document to finish loading before returning.
+        /// </summary>
+        public static void FileOpen(string path)
+        {
+            RunLongNativeDlg<NativeOpenFileDialog>(SkylineWindow.ShowOpenFileDialog, dlg =>
+            {
+                dlg.EnterPath(path);
+                dlg.Accept();
+            });
         }
 
         protected static void FocusDocument()
@@ -643,8 +790,22 @@ namespace pwiz.SkylineTestUtil
             SetClipboardText(GetExcelFileText(filePath, page, columns, hasHeader));
         }
 
+        private static bool _excelCodePagesRegistered;
+
+        // Modern ExcelDataReader throws NotSupportedException ("No data is available for
+        // encoding 1252.") on net8 when reading legacy .xls (BIFF) files unless the code-pages
+        // provider is registered first. .NET Framework registered these by default; net8 does not.
+        private static void EnsureExcelCodePagesRegistered()
+        {
+            if (_excelCodePagesRegistered)
+                return;
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            _excelCodePagesRegistered = true;
+        }
+
         protected static string GetExcelFileText(string filePath, string page, int columns, bool hasHeader)
         {
+            EnsureExcelCodePagesRegistered();
             bool[] legacyFileValues = new[] {false};
             if (filePath.EndsWith(".xls"))
             {
@@ -692,7 +853,7 @@ namespace pwiz.SkylineTestUtil
                     {
                         if (i > 0)
                             sb.Append('\t');
-                        sb.Append(row[i] ?? String.Empty);
+                        sb.Append(row[i]);
                     }
                     sb.AppendLine();
                 }
@@ -770,7 +931,7 @@ namespace pwiz.SkylineTestUtil
         {
             var waitMultiplier = 1; // Various conditions may require longer timeouts
 
-            if (System.Diagnostics.Debugger.IsAttached)
+            if (Debugger.IsAttached)
             {
                 // When debugger is attached, some vendor readers are S-L-O-W!
                 waitMultiplier = 10;
@@ -826,7 +987,9 @@ namespace pwiz.SkylineTestUtil
                     var multipleViewProvider = tForm as IMultipleViewProvider;
                     if (multipleViewProvider != null)
                     {
-                        formTypeName += "." + GetUIValue(() => multipleViewProvider.ShowingFormView.GetType().Name);
+                        // Named by the class that declares the view, as FormSeen and the form lookup do,
+                        // which for views a base form declares is the base, not the form shown
+                        formTypeName = FormSeen.GetViewType(GetUIValue(() => multipleViewProvider.ShowingFormView.GetType()));
                         var formName = "(" + formType.Name + ")";
                         RunUI(() =>
                         {
@@ -1103,6 +1266,16 @@ namespace pwiz.SkylineTestUtil
             return SkylineWindow.Document;
         }
 
+        /// <summary>
+        /// Set SKYLINE_LOADER_TRACE=1 to dump <see cref="BackgroundLoader.GetLoaderTrace"/> after
+        /// every successful document load wait. The trace exists for a failure that is rare enough
+        /// to wait weeks for, and instrumentation nobody has watched work is a poor thing to be
+        /// relying on when it finally happens - this makes it possible to confirm the trace
+        /// records what it should against a PASSING run. Read once, so an unset run pays nothing.
+        /// </summary>
+        private static readonly bool LOADER_TRACE_DUMP =
+            Equals(Environment.GetEnvironmentVariable(@"SKYLINE_LOADER_TRACE"), @"1");
+
         public static SrmDocument WaitForDocumentLoaded(int millis = WAIT_TIME)
         {
             WaitForConditionUI(millis, () =>
@@ -1119,7 +1292,19 @@ namespace pwiz.SkylineTestUtil
                 },
                 () => TextUtil.LineSeparate(
                     $"Expecting loaded document but still not loaded after {millis / 1000} seconds",
-                    TextUtil.LineSeparate(SkylineWindow.DocumentUI.NonLoadedStateDescriptionsFull)));
+                    TextUtil.LineSeparate(SkylineWindow.DocumentUI.NonLoadedStateDescriptionsFull),
+                    // The thread dump taken here is always empty of loader threads, because by now
+                    // they have all exited - so it cannot say what the loader decided. This can.
+                    string.Empty,
+                    "*** Loader trace (most recent last):",
+                    BackgroundLoader.GetLoaderTrace()));
+            if (LOADER_TRACE_DUMP)
+            {
+                // Leading hash keeps SkylineTester from reading these as results.
+                Console.WriteLine(TextUtil.LineSeparate(
+                    "# Loader trace after a SUCCESSFUL WaitForDocumentLoaded:",
+                    BackgroundLoader.GetLoaderTrace()));
+            }
             WaitForProteinMetadataBackgroundLoaderCompletedUI(millis);  // make sure document is stable
             return SkylineWindow.Document;
         }
@@ -1164,8 +1349,8 @@ namespace pwiz.SkylineTestUtil
                 // Assistance in chasing down intermittent timeout problems
                 if (i == waitCycles - 1 && LaunchDebuggerOnWaitForConditionTimeout)
                 {
-                    System.Diagnostics.Debugger.Launch(); // Try again, under the debugger
-                    System.Diagnostics.Debugger.Break();
+                    Debugger.Launch(); // Try again, under the debugger
+                    Debugger.Break();
                     i = 0; // For debugging ease - stay in loop
                 }
             }
@@ -1174,7 +1359,9 @@ namespace pwiz.SkylineTestUtil
                 var msg = (timeoutMessage == null)
                     ? string.Empty
                     : " (" + timeoutMessage + ")";
-                AssertEx.Fail(@"Timeout {0} seconds exceeded in WaitForCondition{1}. Open forms: {2}", waitCycles * SLEEP_INTERVAL / 1000, msg, GetOpenFormsString());
+                AssertEx.Fail(@"Timeout {0} seconds exceeded in WaitForCondition{1}. Open forms: {2}{3}{4}",
+                    waitCycles * SLEEP_INTERVAL / 1000, msg, GetOpenFormsString(),
+                    Environment.NewLine, HangDetection.TryGetThreadDump());
             }
             return false;
         }
@@ -1192,6 +1379,28 @@ namespace pwiz.SkylineTestUtil
         public static bool WaitForConditionUI(Func<bool> func, Func<string> timeoutMessage)
         {
             return WaitForConditionUI(WAIT_TIME, func, timeoutMessage);
+        }
+
+        /// <summary>
+        /// Waits for a property sheet to show the expected values, since some are filled in only after
+        /// asynchronous loading completes. On timeout, fails listing the differing properties and all of
+        /// the actual values, in the dictionary form the tests declare their expected values in. Values
+        /// shown there are formatted for the current culture, so culture-dependent expected values still
+        /// need their ToString(CultureInfo.CurrentCulture) or resource form when pasted into a test.
+        /// </summary>
+        public static T WaitForPropertySheet<T>(Func<object> getSelectedObject, T expectedProperties) where T : GlobalizedObject
+        {
+            GlobalizedObject currentProperties = null;
+            WaitForConditionUI(() =>
+                {
+                    currentProperties = getSelectedObject() as GlobalizedObject;
+                    return expectedProperties.IsSameAs(currentProperties);
+                },
+                () => TextUtil.LineSeparate(new[] { @"Property sheet differs from expected values:" }
+                    .Concat(expectedProperties.GetDifference(currentProperties))
+                    .Append(@"Actual values:")
+                    .Append(currentProperties?.Serialize())));
+            return (T)currentProperties;
         }
 
         public static bool TryWaitForConditionUI(Func<bool> func)
@@ -1227,8 +1436,8 @@ namespace pwiz.SkylineTestUtil
                 // Assistance in chasing down intermittent timeout problems
                 if (i==waitCycles-1 && LaunchDebuggerOnWaitForConditionTimeout)
                 {
-                    System.Diagnostics.Debugger.Launch(); // Try again, under the debugger
-                    System.Diagnostics.Debugger.Break();
+                    Debugger.Launch(); // Try again, under the debugger
+                    Debugger.Break();
                     i = 0; // For debugging ease - stay in loop
                 }
             }
@@ -1238,7 +1447,9 @@ namespace pwiz.SkylineTestUtil
                 if (timeoutMessage != null)
                     RunUI(() => msg = " (" + timeoutMessage() + ")");
 
-                AssertEx.Fail(@"Timeout {0} seconds exceeded in WaitForConditionUI{1}. Open forms: {2}", waitCycles * SLEEP_INTERVAL / 1000, msg, GetOpenFormsString());
+                AssertEx.Fail(@"Timeout {0} seconds exceeded in WaitForConditionUI{1}. Open forms: {2}{3}{4}",
+                    waitCycles * SLEEP_INTERVAL / 1000, msg, GetOpenFormsString(),
+                    Environment.NewLine, HangDetection.TryGetThreadDump());
             }
             return false;
         }
@@ -1256,7 +1467,9 @@ namespace pwiz.SkylineTestUtil
 
         public static void WaitForGraphs(bool throwOnProgramException = true)
         {
-            WaitForConditionUI(WAIT_TIME, () => !SkylineWindow.IsGraphUpdatePending, null, true, throwOnProgramException);
+            WaitForConditionUI(WAIT_TIME, () => !SkylineWindow.IsGraphUpdatePending,
+                () => string.Format("Graph update still pending: {0}", SkylineWindow.GraphUpdatePendingDescription),
+                true, throwOnProgramException);
         }
 
         public static void WaitForRegression()
@@ -1266,7 +1479,7 @@ namespace pwiz.SkylineTestUtil
             WaitForPaneCondition<RTLinearRegressionGraphPane>(SkylineWindow.RTGraphController.GraphSummary, pane => pane.IsComplete);
         }
 
-        private static void WaitForBackgroundLoaders()
+        protected static void WaitForBackgroundLoaders()
         {
             if (!WaitForCondition(WAIT_TIME, () => !SkylineWindow.BackgroundLoaders.Any(bgl => bgl.AnyProcessing()), null, false))
             {
@@ -1403,12 +1616,19 @@ namespace pwiz.SkylineTestUtil
             get { return TestContext.TestName.Contains("Tutorial"); }
         }
 
+        /// <summary>
+        /// The folder under Documentation that holds this tutorial's screenshots. Published tutorials live in
+        /// "Tutorials"; a tutorial still under development overrides this to return "Tutorial-Drafts", and the
+        /// override is removed when the tutorial is published.
+        /// </summary>
+        protected virtual string TutorialDocumentationFolder => "Tutorials";
+
         protected string TutorialPath
         {
             get
             {
                 return IsTutorial
-                    ? TestContext.GetProjectDirectory($"Documentation\\Tutorials\\{CoverShotName}\\{GetFolderNameForLanguage(CultureInfo.CurrentCulture)}")
+                    ? TestContext.GetProjectDirectory($"Documentation\\{TutorialDocumentationFolder}\\{CoverShotName}\\{GetFolderNameForLanguage(CultureInfo.CurrentCulture)}")
                     : null;
             }
         }
@@ -1465,7 +1685,9 @@ namespace pwiz.SkylineTestUtil
             RunUI(() =>
             {
                 var rect = SkylineWindow.Bounds;
-                var ptDest = new Point((int)(rect.X + rect.Width * xProportion), (int)(rect.Y + rect.Height * yProportion));
+                // The dock indicators scale with the display (DigitalRune.Windows.Docking,
+                // issue #4599), so a proportional point reaches the same indicator at any scale.
+                var ptDest = new Point((int) (rect.X + rect.Width * xProportion), (int) (rect.Y + rect.Height * yProportion));
                 SkylineWindow.DockPanel.BeginDragDisplay(FindFloatingWindow(dockableForm), ptDest);
             });
         }
@@ -1491,7 +1713,7 @@ namespace pwiz.SkylineTestUtil
                 var formLocation = new Point(SkylineWindow.DesktopBounds.Left + 200, SkylineWindow.DesktopBounds.Top + 200);
                 documentGridForm.NavBar.ReportsButton.HideDropDown();
                 var originalSize = documentGridForm.Size;
-                rectForm = new Rectangle(formLocation, new Size(documentGridForm.Width, ddHeight + 75));
+                rectForm = new Rectangle(formLocation, new Size(documentGridForm.Width, ddHeight + Scaled(75)));
                 // Make sure the dropdown fits into the window with some margin.
                 documentGridForm.FloatingPane.FloatAt(rectForm);
                 documentGridForm.NavBar.ReportsButton.ShowDropDown(); // TODO: Should deny closing until the screenshot is complete
@@ -1579,17 +1801,13 @@ namespace pwiz.SkylineTestUtil
         protected Bitmap ClipTargets(Bitmap targetsBmp, int? countTargets = null, bool fromBottom = false, bool includeNewItem = false)
         {
             var sequenceTree = SkylineWindow.SequenceTree;
-            var sequenceTreeRect = sequenceTree.Bounds;
-
-            sequenceTreeRect.Inflate(-1, -1);   // Borders outside parent rect
-            sequenceTreeRect.X += 1;
-            sequenceTreeRect.Y += 1;
-
-            int style = User32Test.GetWindowLong(sequenceTree.Handle, User32Test.GWL_STYLE);
-            if ((style & User32Test.WS_VSCROLL) != 0)
-                sequenceTreeRect.Width -= SystemInformation.VerticalScrollBarWidth;
-            if ((style & User32Test.WS_HSCROLL) != 0)
-                sequenceTreeRect.Height -= SystemInformation.HorizontalScrollBarHeight;
+            // The visible part of the tree, in tree coordinates: its client area (no border or scroll bars)
+            // within its parent panel, which hides the border by placing the tree at a negative offset. At
+            // 150% that offset scales and the 1-pixel border does not, so the client area starts a pixel
+            // left of the panel.
+            var parent = sequenceTree.Parent;
+            var parentInTree = sequenceTree.RectangleToClient(parent.RectangleToScreen(parent.ClientRectangle));
+            var sequenceTreeRect = Rectangle.Intersect(sequenceTree.ClientRectangle, parentInTree);
 
             if (countTargets != null)
             {
@@ -1668,6 +1886,20 @@ namespace pwiz.SkylineTestUtil
                 scaledRect, GraphicsUnit.Pixel);
 
             return croppedShot;
+        }
+
+        /// <summary>
+        /// Clips a screen shot to a floating docking window's screen bounds, with room above
+        /// it for the docking indicators.
+        /// </summary>
+        protected static Bitmap ClipDockingRect(Bitmap bmp, Rectangle rectFrame)
+        {
+            int hBorder = Scaled(20);
+            int topBorder = Scaled(100);
+            int bottomBorder = Scaled(10);
+            var rectClip = new Rectangle(rectFrame.X - hBorder, rectFrame.Y - topBorder, rectFrame.Width + hBorder * 2,
+                rectFrame.Height + topBorder + bottomBorder);
+            return ClipBitmap(bmp, rectClip);
         }
 
         /// <summary>
@@ -1955,20 +2187,28 @@ namespace pwiz.SkylineTestUtil
 
             var allChromGraph = WaitForOpenForm<AllChromatogramsGraph>();
             allChromGraph.SetFrozenProgress(totalProgress, elapsedTime, graphTime, graphIntensityMax, fileProgress);
-            WaitForConditionUI(() => allChromGraph.IsReadyForScreenshot());
-
-            // Output the current intensity max to help determine what value to use
-            if (!graphIntensityMax.HasValue)
+            try
             {
-                var currentMax = allChromGraph.CurrentIntensityMax;
-                Console.WriteLine($@"AllChromatogramsGraph graphIntensityMax: {currentMax:0.00e0}f");
-            }
+                WaitForConditionUI(() => allChromGraph.IsReadyForScreenshot());
 
-            PauseForScreenShot(allChromGraph, description,
-                processShot: bmp => bmp.CleanupBorder()
-                    .FillProgressBar(allChromGraph.ProgressBarTotal)
-                    .FillProgressBars(allChromGraph.GetVisibleFileProgressBars()));
-            allChromGraph.ReleaseFrozenProgress();
+                // Output the current intensity max to help determine what value to use
+                if (!graphIntensityMax.HasValue)
+                {
+                    var currentMax = allChromGraph.CurrentIntensityMax;
+                    Console.WriteLine($@"AllChromatogramsGraph graphIntensityMax: {currentMax:0.00e0}f");
+                }
+
+                PauseForScreenShot(allChromGraph, description,
+                    processShot: bmp => bmp.CleanupBorder()
+                        .FillProgressBar(allChromGraph.ProgressBarTotal)
+                        .FillProgressBars(allChromGraph.GetVisibleFileProgressBars()));
+            }
+            finally
+            {
+                // Otherwise a failure leaves the import blocked behind the freeze, and every later test
+                // in the same process fails waiting for its own import
+                allChromGraph.ReleaseFrozenProgress();
+            }
 
             if (IsTestingResultsProgressOnly)
             {
@@ -2034,7 +2274,9 @@ namespace pwiz.SkylineTestUtil
                 Thread.Sleep(Program.PauseSeconds * 1000);
             else if ((IsPauseForScreenShots || IsAutoScreenShotMode) && Math.Max(PauseStartingScreenshot, Program.PauseStartingScreenshot) <= ScreenshotCounter)
             {
+                var graphsStopwatch = Stopwatch.StartNew();
                 WaitForGraphs();    // Screenshots always need graphs to be fully updated
+                long graphsMillis = graphsStopwatch.ElapsedMilliseconds;
                 screenshotForm = ResolveScreenShotForm(screenshotForm, formType, fullScreen);
 
                 var formSeen = new FormSeen();
@@ -2043,7 +2285,7 @@ namespace pwiz.SkylineTestUtil
                 if (IsAutoScreenShotMode)
                 {
                     CaptureScreenShot(screenshotForm, fullScreen,
-                        _shotManager.ScreenshotDestFile(ScreenshotCounter), processShot);
+                        _shotManager.ScreenshotDestFile(ScreenshotCounter), processShot, graphsMillis);
                 }
                 else
                 {
@@ -2102,11 +2344,51 @@ namespace pwiz.SkylineTestUtil
         }
 
         private void CaptureScreenShot(Control screenshotForm, bool fullScreen,
-            string filePath, Func<Bitmap, Bitmap> processShot)
+            string filePath, Func<Bitmap, Bitmap> processShot, long graphsMillis = 0)
         {
-            Thread.Sleep(1500); // Wait for UI to settle down
+            var stopwatch = Stopwatch.StartNew();
+            Thread.Sleep(ScreenshotWaits.SettleMillis); // Wait for UI to settle down
+            if (ScreenshotWaits.PaintFlush)
+                ScreenshotManager.WaitForPaint(screenshotForm);
+            long settleMillis = stopwatch.ElapsedMilliseconds;
             _shotManager.ActivateScreenshotForm(screenshotForm);
+            stopwatch.Restart();
+            if (ScreenshotWaits.PaintFlush)
+            {
+                // Activating and painting can start more graph work, like a new label layout
+                WaitForGraphs();
+                ScreenshotManager.WaitForPaint(screenshotForm);
+            }
             _shotManager.TakeShot(screenshotForm, fullScreen, filePath, processShot);
+            ScreenshotWaits.CopyShot(TestContext.TestName, CultureInfo.CurrentCulture.Name, filePath);
+            ScreenshotWaits.LogTiming(TestContext.TestName, CultureInfo.CurrentCulture.Name, ScreenshotCounter,
+                graphsMillis, settleMillis, _shotManager.LastActivateMillis, _shotManager.LastRepaintMillis,
+                stopwatch.ElapsedMilliseconds, _shotManager.LastCaptureRetries);
+        }
+
+        /// <summary>
+        /// Saves a screenshot captured through the connector (IFormElement.CaptureImage) as the next numbered
+        /// tutorial screenshot (s-NN.png), advancing the screenshot counter. The image is taken (via the passed
+        /// delegate) only when recording screenshots; the counter advances either way so numbering stays stable.
+        /// This is the connector-driven counterpart to <see cref="PauseForScreenShot(string,int?,Func{Bitmap,Bitmap})"/>,
+        /// used by JsonTutorialTest so a tutorial can be captured through the JSON tool service rather than the
+        /// screen-grab path.
+        /// </summary>
+        protected void SaveMcpConnectorScreenShot(Func<Bitmap> captureImage)
+        {
+            if (IsRecordingScreenShots)
+            {
+                _shotManager ??= new ScreenshotManager(SkylineWindow, TutorialPath);
+                using (var bitmap = captureImage())
+                {
+                    // The connector returns no image data when there is no desktop to capture. Say that,
+                    // rather than letting the null reach SaveToFile as a NullReferenceException.
+                    AssertEx.IsNotNull(bitmap,
+                        $@"No image captured for screenshot {ScreenshotCounter}. The connector returned no image data, which happens when no desktop is available to capture.");
+                    ScreenCapture.SaveToFile(_shotManager.ScreenshotDestFile(ScreenshotCounter), bitmap);
+                }
+            }
+            ScreenshotCounter++;
         }
 
         protected virtual Bitmap ProcessCoverShot(Bitmap bmp)
@@ -2212,6 +2494,20 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         protected void RunFunctionalTest(string defaultUiMode = UiModes.PROTEOMIC)
         {
+            // WinForms requires an STA thread: creating a TreeView calls SetAcceptDrops, which
+            // makes OLE calls and throws "DragDrop registration did not succeed" from MTA.
+            // The console harness and Skyline both mark Main [STAThread], so harness runs never
+            // hit this. Visual Studio / ReSharper used to match, because VSTest defaults
+            // ExecutionThreadApartmentState to STA on .NET Framework - but that setting is not
+            // supported on net8, so the test host thread is MTA and every functional test failed
+            // there with the DragDrop error. Marshal onto an STA thread instead of requiring
+            // every test class to be attributed (MSTest 3.2 has no [STATestClass] for net8).
+            if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+            {
+                RunOnStaThread(() => RunFunctionalTest(defaultUiMode));
+                return;
+            }
+
             if (IsPerfTest && !RunPerfTests)
             {
                 return; // Don't want to run this lengthy test right now
@@ -2258,6 +2554,39 @@ namespace pwiz.SkylineTestUtil
                 //Log<AbstractFunctionalTest>.Fail(@"Functional test did not complete");
                 Assert.Fail("Functional test did not complete");
             }
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> on a dedicated STA thread and blocks until it finishes,
+        /// rethrowing any exception with its original stack trace intact so the test framework
+        /// still reports the real failure rather than a wrapper.
+        /// </summary>
+        private static void RunOnStaThread(Action action)
+        {
+            Exception pending = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    // This thread is about to run Skyline's message loop, and WinForms keeps the
+                    // exception mode and the ThreadException subscription PER THREAD. Program.Init
+                    // only establishes them once per process, so without this the second and later
+                    // functional tests in a test-host process route no UI exceptions: WinForms shows
+                    // its own modal dialog and Join below waits on it forever.
+                    Program.InitUiThreadExceptionHandling();
+                    action();
+                }
+                catch (Exception x)
+                {
+                    pending = x;
+                }
+            });
+            thread.Name = @"Functional test STA thread";   // named so hang dumps identify it
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (pending != null)
+                ExceptionDispatchInfo.Capture(pending).Throw();
         }
 
         private void RunFunctionalTestAttempt(string defaultUiMode)
@@ -2312,11 +2641,18 @@ namespace pwiz.SkylineTestUtil
             {
                 ForceMzml = false;
             }
+            if (Program.AiConnector)
+            {
+                // The MCP client driving this test captures its forms: pre-approve the one-time
+                // permission in this process (never saved - NoSaveSettings), as McpConnectorTest does.
+                // Program.Main registers the instance when it starts the tool service.
+                Settings.Default.AllowMcpScreenCapture = true;
+            }
 
             var threadTest = new Thread(WaitForSkyline) { Name = @"Functional test thread" };
             LocalizationHelper.InitThread(threadTest);
             threadTest.Start();
-            Program.Main();
+            Program.Main(LaunchArgs);
             threadTest.Join();
 
             // Were all windows disposed?
@@ -2374,6 +2710,14 @@ namespace pwiz.SkylineTestUtil
         private string AuditLogTutorialDir
         {
             get { return TestContext.GetProjectDirectory(@"TestTutorial\TutorialAuditLogs"); }
+        }
+
+        /// <summary>
+        /// The file this test records its audit log entries to, for tests that need to manipulate it.
+        /// </summary>
+        protected string RecordedAuditLogFilePath
+        {
+            get { return GetLogFilePath(AuditLogDir); }
         }
 
         private readonly HashSet<AuditLogEntry> _setSeenEntries = new HashSet<AuditLogEntry>();
@@ -2516,6 +2860,13 @@ namespace pwiz.SkylineTestUtil
 
         private static bool AreEquivalentAuditLogs(string expected, string actual)
         {
+            // First accept audit logs that differ only in tiny embedded floating-point values
+            // (e.g. a regression slope) between net8 (64-bit SSE2) and net472 (32-bit x87).
+            // Non-numeric text and integer tokens must still match exactly, so this only masks
+            // last-few-ULP noise, never a real regression. See
+            // AssertEx.AreAuditLogsEquivalentWithNumericTolerance for the exact rules.
+            if (AssertEx.AreAuditLogsEquivalentWithNumericTolerance(expected, actual, out _))
+                return true;
             try
             {
                 // Asserts that the files are the same other than generated GUIDs and timestamps
@@ -2568,14 +2919,7 @@ namespace pwiz.SkylineTestUtil
 
         private void WriteDiffEntryToFile(string folderPath, AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
         {
-            var filePath = GetLogFilePath(folderPath);
-            using (var fs = File.Open(filePath, FileMode.Append))
-            {
-                using (var sw = new StreamWriter(fs))
-                {
-                    sw.Write(AuditLogEntryDiffToString(entry, lastLoggedEntry));
-                }
-            }
+            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryDiffToString(entry, lastLoggedEntry));
         }
 
         private string AuditLogEntryDiffToString(AuditLogEntry entry, AuditLogEntry lastLoggedEntry)
@@ -2603,13 +2947,37 @@ namespace pwiz.SkylineTestUtil
 
         private void WriteEntryToFile(string folderPath, AuditLogEntry entry)
         {
-            var filePath = GetLogFilePath(folderPath);
-            using (var fs = File.Open(filePath, FileMode.Append))
+            AppendToLogFile(GetLogFilePath(folderPath), AuditLogEntryToString(entry) + Environment.NewLine);
+        }
+
+        /// <summary>
+        /// Appends to the audit log recorded for this test. The file is opened and closed once per
+        /// logged entry, which invites transient sharing violations from virus scanners and file
+        /// indexers, so share the file with them and retry when they get there first.
+        /// </summary>
+        private void AppendToLogFile(string filePath, string text)
+        {
+            // Write in a single call so that a retry cannot append what a partial write already recorded
+            var bytes = Encoding.UTF8.GetBytes(text);
+            try
             {
-                using (var sw = new StreamWriter(fs))
+                // Short retry interval because this runs on the UI thread during SetDocument
+                TryHelper.TryTwice(() =>
                 {
-                    sw.WriteLine(AuditLogEntryToString(entry));
-                }
+                    using (var fs = File.Open(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+                    {
+                        fs.Write(bytes, 0, bytes.Length);
+                    }
+                }, 3, 100, nameof(AppendToLogFile));
+            }
+            catch (Exception x)
+            {
+                // This runs during SetDocument, so the exception ends up in a message box shown by
+                // SkylineWindow.ModifyDocument. Name the process holding the lock while it is still known.
+                var described = FileLockingProcessFinder.ToFileLockingException(x, Path.GetDirectoryName(filePath));
+                if (ReferenceEquals(described, x))
+                    throw;  // Nothing to add, so keep the original stack trace
+                throw described;
             }
         }
 
@@ -2628,14 +2996,13 @@ namespace pwiz.SkylineTestUtil
             return result.ToString();
         }
 
-        // could get more codes from https://github.com/joshudson/Emet/blob/master/FileSystems/IOErrors.cs
-        private const int ERROR_SHARING_VIOLATION = unchecked((int)0x80070020);
-
         private void WaitForSkyline()
         {
             using var restoreTracking = new ScopedAction(
                 FileStreamManager.Default.StartTrackingHistory,
                 FileStreamManager.Default.EndTrackingHistory);
+            using var restoreAnimations = IsRecordingScreenShots ? ScreenshotManager.DisableControlAnimations() : null;
+            using var restoreDisplayPaths = IsRecordingScreenShots ? ShowCheckoutAsScreenshotRoot() : null;
 
             try
             {
@@ -2661,38 +3028,105 @@ namespace pwiz.SkylineTestUtil
                 BeginAuditLogging();
                 RunTest();
                 EndAuditLogging();
+                // After the audit log is finished, so a record mode run can also record tutorial audit logs
+                CheckRecordMode();
             }
             catch (Exception x)
             {
-                // if it's a file locking issue, wrap the exception to report the locking process
-                if (x is IOException ioException && ioException.HResult == ERROR_SHARING_VIOLATION)
-                {
-                    var match = Regex.Match(ioException.Message, "'(.*)'");
-                    if (match.Success)
-                    {
-                        string lockedFilepath = match.Captures[0].Value.Trim('\'');
-                        if (!File.Exists(lockedFilepath))
-                        {
-                            x = new IOException(string.Format("file '{0}' was locked but has since been deleted", lockedFilepath), x);
-                        }
-                        else
-                        {
-                            int currentProcessId = System.Diagnostics.Process.GetCurrentProcess().Id;
-                            Func<int, string> pidOrThisProcess = pid => pid == currentProcessId ? "this process" : $"PID: {pid}";
-                            var processesLockingFile = FileLockingProcessFinder.GetProcessesUsingFile(lockedFilepath);
-                            var names = string.Join(@", ", processesLockingFile.Select(p => $"{p.ProcessName} ({pidOrThisProcess(p.Id)})"));
-                            x = new IOException(string.Format("file '{0}' locked by: {1}", lockedFilepath, names), x);
-                        }
-                    }
-                }
-                // Save exception for reporting from main thread.
-                Program.AddTestException(x);
+                // Save exception for reporting from main thread, naming the locking process if that is the issue.
+                // The exception message carries a full path here, so no containing directory is needed.
+                Program.AddTestException(FileLockingProcessFinder.ToFileLockingException(x, null));
             }
 
             EndTest();
 
             Settings.Default.Reset();
-            MsDataFileImpl.PerfUtilFactory.Reset();
+        }
+
+        /// <summary>
+        /// The checkout folder a screenshot shows, whichever checkout the test actually runs in.
+        /// </summary>
+        public const string SCREENSHOT_CHECKOUT_ROOT = @"C:\proj\pwiz";
+
+        /// <summary>
+        /// Shows paths in this checkout as under <see cref="SCREENSHOT_CHECKOUT_ROOT"/> wherever the
+        /// code uses <see cref="PathEx.DisplayPath"/>, so screenshots do not depend on the checkout.
+        /// </summary>
+        private static IDisposable ShowCheckoutAsScreenshotRoot()
+        {
+            // The project directory is <checkout>\pwiz_tools\Skyline
+            var projectDir = ExtensionTestContext.GetProjectDirectory();
+            var checkoutRoot = Path.GetDirectoryName(Path.GetDirectoryName(projectDir ?? string.Empty));
+            if (string.IsNullOrEmpty(checkoutRoot) || !File.Exists(Path.Combine(projectDir, @"Skyline.sln")))
+                return null;
+            return new ScopedAction(
+                initAction: () =>
+                {
+                    PathEx.DisplayPathRoot = checkoutRoot;
+                    PathEx.DisplayPathRootShown = SCREENSHOT_CHECKOUT_ROOT;
+                },
+                disposeAction: () =>
+                {
+                    PathEx.DisplayPathRoot = null;
+                    PathEx.DisplayPathRootShown = null;
+                });
+        }
+
+        /// <summary>
+        /// TEMPORARY diagnostic. Dumps Microsoft.Win32.SystemEvents' static handler table, naming
+        /// each subscriber and its delegate target, to identify what subscribes
+        /// UserPreferenceChanged with SkylineWindow as the target. Reflection rather than a
+        /// reference, so TestUtil takes no new dependency. Remove once the leak is understood.
+        /// </summary>
+        /// <summary>
+        /// TEMPORARY verifier. Set SKYLINE_FORCE_SYSEVENTS_LEAK=1 to reproduce, on demand, the
+        /// framework condition that otherwise appears about once per 30,000 test executions:
+        /// a SystemEvents.UserPreferenceChanged hook on SkylineWindow that outlives its disposal.
+        ///
+        /// <para>Adds a second, identical subscription of WinForms' own private
+        /// Control.UserPreferenceChanged handler for the main window. WinForms removes one matching
+        /// entry when the window is disposed, so exactly one is left behind - which is precisely
+        /// the leak that has been observed in the wild.</para>
+        /// </summary>
+        // TEMPORARY. Roots SkylineWindow the way a real Skyline regression would - a static
+        // reference that has nothing to do with SystemEvents - so the counter-case can be checked:
+        // the framework-hook classification must NOT excuse this one.
+        // ReSharper disable once CollectionNeverQueried.Local
+        private static readonly List<object> _forcedRealLeak = new List<object>();
+
+        private static void ForceSystemEventsLeak()
+        {
+            var mode = Environment.GetEnvironmentVariable(@"SKYLINE_FORCE_SYSEVENTS_LEAK");
+            if (mode == null || SkylineWindow == null)
+                return;
+            if (mode.Contains(@"real"))
+            {
+                _forcedRealLeak.Add(SkylineWindow);
+                Console.WriteLine(@"FORCELEAK added static reference to SkylineWindow (genuine leak)");
+            }
+            if (!mode.Contains(@"hook") && mode != @"1")
+                return;
+            try
+            {
+                var seType = Type.GetType(@"Microsoft.Win32.SystemEvents, Microsoft.Win32.SystemEvents");
+                var controlType = typeof(Control);
+                var handlerType = seType?.GetEvent(@"UserPreferenceChanged")?.EventHandlerType;
+                var method = controlType.GetMethod(@"UserPreferenceChanged",
+                    BindingFlags.NonPublic | BindingFlags.Instance);
+                if (handlerType == null || method == null)
+                {
+                    Console.WriteLine(@"FORCELEAK could not find Control.UserPreferenceChanged");
+                    return;
+                }
+                var del = Delegate.CreateDelegate(handlerType, SkylineWindow, method);
+                seType.GetEvent(@"UserPreferenceChanged").AddEventHandler(null, del);
+                Console.WriteLine(@"FORCELEAK added duplicate {0}.{1} hook for SkylineWindow",
+                    method.DeclaringType?.Name, method.Name);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine(@"FORCELEAK FAILED {0}: {1}", e.GetType().Name, e.Message);
+            }
         }
 
         private void RunTest()
@@ -2706,8 +3140,9 @@ namespace pwiz.SkylineTestUtil
                     SkylineWindow.AssumeNonNullModificationAuditLogging = true;
                     if (IsRecordingScreenShots)
                     {
-                        // Screenshots should be taken with release icon and "Skyline" in the window title
-                        SkylineWindow.Icon = Resources.Skyline_Release1;
+                        // Screenshots should be taken with release icon and "Skyline" in the window title,
+                        // with frames at the scaled title bar sizes above 100%
+                        SkylineWindow.Icon = DpiFormIcons.GetIcon(SkylineWindow, Resources.Skyline_Release1);
                     }
                 });
                  
@@ -2736,9 +3171,9 @@ namespace pwiz.SkylineTestUtil
                 RunUI(() => Clipboard.SetText(clipboardCheckText));
             }
 
-            DoTest();
+            ForceSystemEventsLeak();
 
-            CheckRecordMode();
+            DoTest();
 
             if (null != SkylineWindow)
             {
@@ -2822,6 +3257,14 @@ namespace pwiz.SkylineTestUtil
             {
                 // Clear the clipboard to avoid the appearance of a memory leak.
                 ClipboardEx.Release();
+                // Release the two net8 WinForms holds on this window (see ReleaseModalMenuFilterWindow
+                // and ReleaseToolStripToolTips) before closing, so SkylineWindow and its document can be
+                // collected and are not reported as a cross-test GC leak.
+                RunUI(() =>
+                {
+                    ReleaseModalMenuFilterWindow();
+                    ReleaseToolStripToolTips();
+                });
                 // Occasionally this causes an InvalidOperationException during stress testing.
                 RunUI(SkylineWindow.Close);
             }
@@ -2833,6 +3276,107 @@ namespace pwiz.SkylineTestUtil
             catch (InvalidOperationException)
 // ReSharper restore EmptyGeneralCatchClause
             {
+            }
+        }
+
+        // net8 WinForms tracks the last active top-level window during menu mode via
+        // ToolStripManager.ModalMenuFilter._lastActiveWindow, a HandleRef<HWND> whose Wrapper keeps
+        // the Form managed-alive. Unlike net472 (which tracked a bare HWND), this survives menu-mode
+        // exit, so each test's SkylineWindow (and its document) would be reported as a cross-test GC
+        // leak. WinForms exposes no public reset and is not reachable via InternalsVisibleTo, so
+        // clear the HandleRef fields reflectively. Must run on the UI thread - the filter instance is
+        // thread-static. Field names verified against Microsoft.WindowsDesktop.App 8.0.
+        private static void ReleaseModalMenuFilterWindow()
+        {
+            var filterType = typeof(ToolStripManager).GetNestedType(
+                @"ModalMenuFilter", BindingFlags.NonPublic);
+            var instance = filterType?
+                .GetField(@"t_instance",
+                    BindingFlags.NonPublic | BindingFlags.Static)
+                ?.GetValue(null);
+            if (instance == null)
+                return; // no menu was shown on this thread - nothing to release
+            foreach (var fieldName in new[] { @"_lastActiveWindow", @"_activeHwnd" })
+            {
+                var field = filterType.GetField(fieldName,
+                    BindingFlags.NonPublic | BindingFlags.Instance);
+                if (field != null)
+                    field.SetValue(instance, Activator.CreateInstance(field.FieldType));
+            }
+        }
+
+        // WinForms shows a tool tip for the drop-down item a test selects, and arms the owning ToolTip's
+        // 5-second auto-pop timer to take it back down. Timer.Start() roots the timer with a GCHandle,
+        // and ToolTipTimer.Host is the drop-down, whose owner item's Click handler holds one of the
+        // Skyline menu classes - which holds SkylineWindow. A user's mouse leaving the item hides the
+        // tool tip and stops the timer, but a test drives menus without a mouse, so nothing hides it,
+        // and the UI message pump ends with the test before the timer could fire on its own. The handle
+        // is never released and SkylineWindow is reported as a GC leak (TestDiaFragPipeTutorial hit this
+        // whenever the document was slow enough for the tool tip to appear at all - 10 timers were still
+        // armed at the end of that test). So stop them, the way ToolTip.StopTimer() would. The ToolStrip
+        // list is thread-static, so this must run on the UI thread.
+        // Field names verified against Microsoft.WindowsDesktop.App 8.0 AND 10.0. WinForms renamed the
+        // static in .NET 10 (t_toolStripWeakArrayList -> t_activeToolStrips) AND changed its type from an
+        // ArrayList-derived list to WeakRefCollection<ToolStrip>, which implements IEnumerable but NOT
+        // non-generic IList - so both the lookup and the cast have to tolerate either shape, and a miss
+        // has to be reported rather than silently skipped.
+        private static void ReleaseToolStripToolTips()
+        {
+            const BindingFlags nonPublicInstance =
+                BindingFlags.NonPublic | BindingFlags.Instance;
+            const BindingFlags nonPublicStatic =
+                BindingFlags.NonPublic | BindingFlags.Static;
+            // net10 name first, then the net8 name.
+            var toolStripsField =
+                typeof(ToolStripManager).GetField(@"t_activeToolStrips", nonPublicStatic) ??
+                typeof(ToolStripManager).GetField(@"t_toolStripWeakArrayList", nonPublicStatic);
+            if (toolStripsField == null)
+            {
+                // Same reasoning as the ToolStrip.ToolTip / ToolTip._timer check below: a silent return
+                // here is indistinguishable from "no ToolStrip on this thread", and the leak comes back.
+                Program.AddTestException(new MissingMemberException(
+                    @"WinForms no longer has ToolStripManager.t_activeToolStrips (or the older " +
+                    @"t_toolStripWeakArrayList), so tool tip timers left armed by a test can no longer " +
+                    @"be found. See ReleaseToolStripToolTips."));
+                return;
+            }
+            var toolStripsValue = toolStripsField.GetValue(null);
+            if (toolStripsValue == null)
+                return; // No ToolStrip was ever created on this thread
+            // net8: ArrayList-derived (IList). net10: WeakRefCollection<ToolStrip>, IEnumerable only.
+            if (toolStripsValue is not System.Collections.IEnumerable toolStrips)
+            {
+                Program.AddTestException(new MissingMemberException(
+                    @"ToolStripManager's ToolStrip list is no longer enumerable (" +
+                    toolStripsValue.GetType().FullName + @"), so tool tip timers left armed by a test " +
+                    @"can no longer be stopped. See ReleaseToolStripToolTips."));
+                return;
+            }
+            var toolTipProperty = typeof(ToolStrip).GetProperty(@"ToolTip", nonPublicInstance);
+            var timerField = typeof(System.Windows.Forms.ToolTip).GetField(@"_timer", nonPublicInstance);
+            if (toolTipProperty == null || timerField == null)
+            {
+                // Say so rather than quietly doing nothing: without these the leak comes back, and a
+                // GC-leak failure in some unrelated test is a long way from the rename that caused it.
+                // Reported rather than thrown - this runs during teardown, which has to finish.
+                Program.AddTestException(new MissingMemberException(
+                    @"WinForms no longer has ToolStrip.ToolTip or ToolTip._timer, so tool tip timers " +
+                    @"left armed by a test can no longer be stopped. See ReleaseToolStripToolTips."));
+                return;
+            }
+            foreach (var entry in toolStrips)
+            {
+                // The collection holds weak references, so a collected ToolStrip reads as null here
+                if (entry is not ToolStrip toolStrip || toolStrip.IsDisposed)
+                    continue;
+                var toolTip = toolTipProperty.GetValue(toolStrip);
+                if (toolTip == null || timerField.GetValue(toolTip) is not System.Windows.Forms.Timer timer)
+                    continue;
+                // What ToolTip.StopTimer() does. Stop() releases the GCHandle Start() took out; the
+                // ToolTip itself stays usable and arms a fresh timer if it is shown again.
+                timer.Stop();
+                timer.Dispose();
+                timerField.SetValue(toolTip, null);
             }
         }
 
@@ -3577,17 +4121,17 @@ namespace pwiz.SkylineTestUtil
 
         #region Spectral library test helpers
 
-        public static IList<DbRefSpectra> GetRefSpectra(string filename)
+        public static IList<BlibSpectrumRecord> GetRefSpectra(string filename)
         {
             return SpectralLibraryTestUtil.GetRefSpectraFromPath(filename);
         }
 
-        public static IList<DbRefSpectra> GetRefSpectra(SQLiteConnection connection)
+        public static IList<BlibSpectrumRecord> GetRefSpectra(SQLiteConnection connection)
         {
             return SpectralLibraryTestUtil.GetRefSpectra(connection);
         }
 
-        public static void CheckRefSpectra(IList<DbRefSpectra> spectra, string peptideSeq, string peptideModSeq, int precursorCharge, double precursorMz, ushort numPeaks, double rT, IonMobilityAndCCS im = null)
+        public static void CheckRefSpectra(IList<BlibSpectrumRecord> spectra, string peptideSeq, string peptideModSeq, int precursorCharge, double precursorMz, int numPeaks, double rT, IonMobilityAndCCS im = null)
         {
             SpectralLibraryTestUtil.CheckRefSpectra(spectra, peptideSeq, peptideModSeq, precursorCharge, precursorMz, numPeaks, rT, im);
         }

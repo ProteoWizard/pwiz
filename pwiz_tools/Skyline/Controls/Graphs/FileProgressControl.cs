@@ -22,6 +22,7 @@ using System.Drawing;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using pwiz.Common.Controls;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Util;
@@ -61,6 +62,8 @@ namespace pwiz.Skyline.Controls.Graphs
         {
             _stateProvider = stateProvider;
             InitializeComponent();
+            // Created after its host has loaded, so the warning icon is scaled here
+            DpiIcons.PrepareIcons(this);
             labelPercent.Text = string.Empty;
             TabStop = false;
 
@@ -142,6 +145,13 @@ namespace pwiz.Skyline.Controls.Graphs
 
         public void SetStatus(ChromatogramLoadingStatus status)
         {
+            // Statuses are immutable snapshots delivered through the UI message queue, so an older
+            // one can arrive after a newer one and undo a file that already finished, leaving
+            // AllChromatogramsGraph.Finished false for the rest of the run. Retry loads the file
+            // again under a new status Id, which is why only the chain that finished is held back.
+            if (Status != null && Status.IsFinal && !status.IsFinal && ReferenceEquals(Status.Id, status.Id))
+                return;
+
             Status = status;
             IsCanceled = false;
             try

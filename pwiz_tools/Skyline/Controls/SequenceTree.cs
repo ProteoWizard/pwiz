@@ -22,8 +22,8 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using pwiz.Common.Controls;
 using pwiz.Common.Collections;
-using pwiz.Common.SystemUtil;
 using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Alerts;
 using pwiz.Common.SystemUtil.PInvoke;
@@ -147,45 +147,49 @@ namespace pwiz.Skyline.Controls
                 TransparentColor = Color.Magenta,
                 ColorDepth = ColorDepth.Depth24Bit
             };
-            ImageList.Images.Add(Resources.Blank);      // 1bpp
-            ImageList.Images.Add(Resources.Protein);    // 16bpp
-            ImageList.Images.Add(Resources.Peptide);    // 4bpp
-            ImageList.Images.Add(Resources.TransitionGroup); // 8bpp
-            ImageList.Images.Add(Resources.Fragment);   // 8bpp
-            ImageList.Images.Add(Resources.PeptideLib); // 4bpp
-            ImageList.Images.Add(Resources.PeptideIrt); // 4bpp
-            ImageList.Images.Add(Resources.PeptideIrtLib); // 4bpp
-            ImageList.Images.Add(Resources.PeptideStandard); // 4bpp
-            ImageList.Images.Add(Resources.PeptideStandardLib); // 4bpp
-            ImageList.Images.Add(Resources.PeptideQc);  // 4bpp
-            ImageList.Images.Add(Resources.PeptideQcLib); // 4bpp
-            ImageList.Images.Add(Resources.TransitionGroupLib); // 8bpp
-            ImageList.Images.Add(Resources.FragmentLib); // 8bpp
-            ImageList.Images.Add(Resources.PeptideDecoy); // 4bpp
-            ImageList.Images.Add(Resources.TransitionGroupDecoy); // 8bpp
-            ImageList.Images.Add(Resources.FragmentDecoy); // 8bpp
-            ImageList.Images.Add(Resources.ProteinDecoy); // 24bpp
-            ImageList.Images.Add(Resources.PeptideDecoyLib); // 4bpp
-            ImageList.Images.Add(Resources.TransitionGroupLibDecoy); // 8bpp
-            ImageList.Images.Add(Resources.FragmentLibDecoy); // 8bpp
-            ImageList.Images.Add(Resources.Molecule);   // 24bpp
-            ImageList.Images.Add(Resources.MoleculeLib); // 24bpp
-            ImageList.Images.Add(Resources.MoleculeIrt); // 24bpp
-            ImageList.Images.Add(Resources.MoleculeIrtLib); // 24bpp
-            ImageList.Images.Add(Resources.MoleculeStandard); // 24bpp
-            ImageList.Images.Add(Resources.MoleculeStandardLib); // 24bpp
-            ImageList.Images.Add(Resources.MoleculeList); // 16bpp
-            ImageList.Images.Add(Resources.PeptideList); // 16bpp
-            ImageList.Images.Add(Resources.EmptyList);  // 16bpp
+            // The 16x16 icons are a 96-DPI design: each is added at the pixel size for
+            // this DPI by DpiUtil.GetIcon (issue #4599)
+            ImageListScaler.PrepareForDpi(this, ImageList);
+            AddNodeImage(nameof(Resources.Blank), Resources.Blank);      // 1bpp
+            AddNodeImage(nameof(Resources.Protein), Resources.Protein);    // 16bpp
+            AddNodeImage(nameof(Resources.Peptide), Resources.Peptide);    // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroup), Resources.TransitionGroup); // 8bpp
+            AddNodeImage(nameof(Resources.Fragment), Resources.Fragment);   // 8bpp
+            AddNodeImage(nameof(Resources.PeptideLib), Resources.PeptideLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideIrt), Resources.PeptideIrt); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideIrtLib), Resources.PeptideIrtLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideStandard), Resources.PeptideStandard); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideStandardLib), Resources.PeptideStandardLib); // 4bpp
+            AddNodeImage(nameof(Resources.PeptideQc), Resources.PeptideQc);  // 4bpp
+            AddNodeImage(nameof(Resources.PeptideQcLib), Resources.PeptideQcLib); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupLib), Resources.TransitionGroupLib); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentLib), Resources.FragmentLib); // 8bpp
+            AddNodeImage(nameof(Resources.PeptideDecoy), Resources.PeptideDecoy); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupDecoy), Resources.TransitionGroupDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentDecoy), Resources.FragmentDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.ProteinDecoy), Resources.ProteinDecoy); // 24bpp
+            AddNodeImage(nameof(Resources.PeptideDecoyLib), Resources.PeptideDecoyLib); // 4bpp
+            AddNodeImage(nameof(Resources.TransitionGroupLibDecoy), Resources.TransitionGroupLibDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.FragmentLibDecoy), Resources.FragmentLibDecoy); // 8bpp
+            AddNodeImage(nameof(Resources.Molecule), Resources.Molecule);   // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeLib), Resources.MoleculeLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeIrt), Resources.MoleculeIrt); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeIrtLib), Resources.MoleculeIrtLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeStandard), Resources.MoleculeStandard); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeStandardLib), Resources.MoleculeStandardLib); // 24bpp
+            AddNodeImage(nameof(Resources.MoleculeList), Resources.MoleculeList); // 16bpp
+            AddNodeImage(nameof(Resources.PeptideList), Resources.PeptideList); // 16bpp
+            AddNodeImage(nameof(Resources.EmptyList), Resources.EmptyList);  // 16bpp
 
             StateImageList = new ImageList
             {
                 ColorDepth = ColorDepth.Depth24Bit
             };
-            StateImageList.Images.Add(Resources.Peak);  // 8bpp
-            StateImageList.Images.Add(Resources.Keep);  // 24bpp
-            StateImageList.Images.Add(Resources.NoPeak); // 24bpp
-            StateImageList.Images.Add(Resources.PeakBlank); // 8bpp
+            ImageListScaler.PrepareForDpi(this, StateImageList);
+            AddStateImage(nameof(Resources.Peak), Resources.Peak);  // 8bpp
+            AddStateImage(nameof(Resources.Keep), Resources.Keep);  // 24bpp
+            AddStateImage(nameof(Resources.NoPeak), Resources.NoPeak); // 24bpp
+            AddStateImage(nameof(Resources.PeakBlank), Resources.PeakBlank); // 8bpp
 
             // Add the editable node at the end
             Nodes.Add(new EmptyNode());
@@ -201,7 +205,17 @@ namespace pwiz.Skyline.Controls
             OnTextZoomChanged();
             OnDocumentChanged(this, new DocumentChangedEventArgs(null));
         }
-        
+
+        private void AddNodeImage(string name, Image image)
+        {
+            ImageList.Images.Add(DpiUtil.GetIcon(this, name, image, Color.Magenta));
+        }
+
+        private void AddStateImage(string name, Image image)
+        {
+            StateImageList.Images.Add(DpiUtil.GetIcon(this, name, image));
+        }
+
         protected override void  Dispose(bool disposing)
         {
             if (_pickTimer != null)
@@ -949,7 +963,7 @@ namespace pwiz.Skyline.Controls
         protected Point GetPickerLocation(Rectangle rectDrop)
         {
             var screen = Screen.FromControl(this);
-            Size size = PopupPickList.SizeAll;
+            Size size = DpiUtil.ScaleSize(this, PopupPickList.SizeAll);
             Point pt = PointToScreen(rectDrop.Location);
             int y = pt.Y + rectDrop.Height;
             if (y + size.Height > screen.WorkingArea.Height)
@@ -1106,7 +1120,13 @@ namespace pwiz.Skyline.Controls
             switch(e.KeyCode)
             {
                 case Keys.Space:
-                    ShowPickList();
+                    // When Space opens a pick-list it is used up: its character would otherwise start editing an
+                    // editable node's label (OnKeyPress), which takes the focus and so closes the pick-list.
+                    if (GetPicker(SelectedNode) != null)
+                    {
+                        ShowPickList();
+                        e.Handled = e.SuppressKeyPress = true;
+                    }
                     break;
 
                 case Keys.End:
@@ -1129,15 +1149,19 @@ namespace pwiz.Skyline.Controls
         {
             if (IsEditableNode(SelectedNode) && !Char.IsControl(e.KeyChar))
             {
-                BeginEdit(true);
-                string keyChar = e.KeyChar.ToString(LocalizationHelper.CurrentCulture);
-                if (IsKeyLocked(Keys.CapsLock))
-                    keyChar = keyChar.ToLower();
-                if (@"+^%~(){}[]".IndexOf(keyChar, StringComparison.Ordinal) >= 0)
+                // A character can arrive here while the label is already being edited, when it was sent
+                // to this window rather than to the one with the focus. It belongs to the edit under way.
+                if (_editTextBox == null)
+                    BeginEdit(true);
+                // Handed straight to the edit box. SendKeys would type it into whichever window is in front,
+                // which is another application whenever Skyline is not the active one. The edit can already have
+                // ended, committed by the edit box losing the focus as it opened, leaving nothing to type into.
+                var editTextBox = _editTextBox?.TextBox;
+                if (editTextBox != null)
                 {
-                    keyChar = @"{" + keyChar + @"}";
+                    User32.SendMessage(editTextBox.Handle, User32.WinMessageType.WM_CHAR,
+                        e.KeyChar, IntPtr.Zero);
                 }
-                SendKeys.Send(keyChar);
                 e.Handled = true;
             }
             else
@@ -1145,6 +1169,13 @@ namespace pwiz.Skyline.Controls
                 base.OnKeyPress(e);                
             }
         }
+
+        /// <summary>
+        /// The control a key pressed on the tree goes to, for the AI connector, which does not move the focus:
+        /// the label's edit box while a label is being edited (Down and Up move through the completion pop-up,
+        /// Enter accepts, Esc cancels), otherwise the tree itself.
+        /// </summary>
+        public Control KeyTarget => (Control) _editTextBox?.TextBox ?? this;
 
         protected override void OnBeforeLabelEdit(NodeLabelEditEventArgs e)
         {
@@ -1301,7 +1332,7 @@ namespace pwiz.Skyline.Controls
             var bounds = ((TreeNodeMS) SelectedNode).BoundsMS;
             _editTextBox.TextBox.Location = new Point(bounds.Location.X + Location.X, 
                 bounds.Location.Y + Location.Y);
-            _editTextBox.MinimumWidth = 80;
+            _editTextBox.MinimumWidth = DpiUtil.Scale(this, 80);
             _editTextBox.MaximumWidth = Bounds.Width - 1 - bounds.Left;
             _editTextBox.AutoSizeWidth = true;
             _editTextBox.AutoResize();
@@ -1669,17 +1700,18 @@ namespace pwiz.Skyline.Controls
 
     public class ModFontHolder
     {
-        private readonly Control _control;
-
-        public ModFontHolder(Control control)
+        public ModFontHolder(Control control) : this(control.Font)
         {
-            _control = control;
+        }
 
+        public ModFontHolder(Font plain)
+        {
+            Plain = plain;
             Heavy = new Font(Plain, FontStyle.Bold);
             Light = new Font(Plain, FontStyle.Bold | FontStyle.Underline);
         }
 
-        public Font Plain { get { return _control.Font; } }
+        public Font Plain { get; }
         public Font Light { get; private set; }
         public Font Heavy { get; private set; }
         public Font LightAndHeavy { get { return Light; } }

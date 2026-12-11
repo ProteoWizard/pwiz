@@ -18,15 +18,18 @@
  */
 
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using DigitalRune.Windows.Docking;
 using JetBrains.Annotations;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline;
 using pwiz.Common.SystemUtil.PInvoke;
@@ -57,6 +60,8 @@ namespace pwiz.SkylineTestUtil
 
         public static Rectangle GetWindowRectangle(Control ctrl, bool fullScreen = false, bool scale = true)
         {
+            if (!fullScreen && TryGetVisibleFrameBounds(ctrl, out var frameBounds))
+                return frameBounds;
             return ScreenCapture.GetWindowRectangle(ctrl, fullScreen, scale);
         }
 
@@ -67,7 +72,29 @@ namespace pwiz.SkylineTestUtil
 
         public static Rectangle GetFramedWindowBounds(Control ctrl)
         {
+            if (TryGetVisibleFrameBounds(ctrl, out var frameBounds))
+                return frameBounds;
             return ScreenCapture.GetFramedWindowBounds(ctrl);
+        }
+
+        /// <summary>
+        /// At high DPI the visible window border is thicker than SystemInformation.BorderSize
+        /// (2px at 150%), so the frame arithmetic in <see cref="ScreenCapture"/> trims one border
+        /// pixel from the left, right and bottom. In a DPI-aware process, get the visible frame
+        /// of a top-level window from DWM instead. At 100%, or for docked forms and controls,
+        /// this returns false and the existing arithmetic applies.
+        /// </summary>
+        private static bool TryGetVisibleFrameBounds(Control ctrl, out Rectangle bounds)
+        {
+            bounds = Rectangle.Empty;
+            if (DpiUtil.GetFactor(null) <= 1)
+                return false;
+            var form = FindParent<FloatingWindow>(ctrl) ?? ctrl as Form;
+            if (form == null)
+                return false;
+            Func<IntPtr> getHandle = () => form.TopLevel && form.IsHandleCreated ? form.Handle : IntPtr.Zero;
+            var hwnd = form.InvokeRequired ? form.Invoke(getHandle) : getHandle();
+            return hwnd != IntPtr.Zero && DwmapiTest.TryGetExtendedFrameBounds(hwnd, out bounds);
         }
 
         public static TParent FindParent<TParent>(Control ctrl) where TParent : Control
@@ -102,8 +129,17 @@ namespace pwiz.SkylineTestUtil
             public abstract Bitmap Take();
         }
 
+        private const int MAX_PAINT_PASSES = 20;
+
         private class ActiveWindowShot : SkylineScreenshot
         {
+            private const int MAX_CAPTURE_RETRIES = 10;
+
+            /// <summary>
+            /// Captures that differed from the capture after them, so had to be taken again.
+            /// </summary>
+            public int CaptureRetries { get; private set; }
+
             private readonly Control _activeWindow;
             private readonly bool _fullscreen;
 
@@ -116,7 +152,31 @@ namespace pwiz.SkylineTestUtil
             [NotNull]
             public override Bitmap Take()
             {
-                var shotRect = ScreenCapture.GetWindowRectangle(_activeWindow, _fullscreen);
+                CaptureRetries = 0;
+                var shot = Capture();
+                if (!ScreenshotWaits.PaintFlush)
+                    return shot;
+
+                // A control can start painting again after the wait for painting, so capture until two
+                // captures in a row are the same
+                for (; CaptureRetries < MAX_CAPTURE_RETRIES; CaptureRetries++)
+                {
+                    WaitForPaint(_activeWindow);
+                    var nextShot = Capture();
+                    if (IsSameImage(shot, nextShot))
+                    {
+                        nextShot.Dispose();
+                        return shot;
+                    }
+                    shot.Dispose();
+                    shot = nextShot;
+                }
+                return shot;
+            }
+
+            private Bitmap Capture()
+            {
+                var shotRect = GetWindowRectangle(_activeWindow, _fullscreen);
                 var bmpCapture = new Bitmap(shotRect.Width, shotRect.Height, PixelFormat.Format32bppArgb);
                 using var g = Graphics.FromImage(bmpCapture);
                 while (!CaptureFromScreen(g, shotRect))
@@ -124,6 +184,29 @@ namespace pwiz.SkylineTestUtil
                     Thread.Sleep(1000); // Try again in one second - remote desktop may be minimized
                 }
                 return bmpCapture;
+            }
+
+            private static bool IsSameImage(Bitmap bmp1, Bitmap bmp2)
+            {
+                if (bmp1.Size != bmp2.Size)
+                    return false;
+                return GetPixelBytes(bmp1).SequenceEqual(GetPixelBytes(bmp2));
+            }
+
+            private static byte[] GetPixelBytes(Bitmap bmp)
+            {
+                var data = bmp.LockBits(new Rectangle(Point.Empty, bmp.Size), ImageLockMode.ReadOnly,
+                    PixelFormat.Format32bppArgb);
+                try
+                {
+                    var bytes = new byte[Math.Abs(data.Stride) * data.Height];
+                    Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+                    return bytes;
+                }
+                finally
+                {
+                    bmp.UnlockBits(data);
+                }
             }
 
             private static bool CaptureFromScreen(Graphics g, Rectangle shotRect)
@@ -170,7 +253,8 @@ namespace pwiz.SkylineTestUtil
             }
             public override Bitmap Take()
             {
-                var emf = _zedGraphControl.MasterPane.GetMetafile();
+                // Draw on the UI thread, which may still be painting the same panes
+                var emf = _zedGraphControl.Invoke(() => _zedGraphControl.MasterPane.GetMetafile());
                 var bmp = new Bitmap(emf.Width, emf.Height);
                 bmp.SetResolution(emf.HorizontalResolution, emf.VerticalResolution);
                 using (var g = Graphics.FromImage(bmp))
@@ -280,7 +364,7 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         public Rectangle GetScreenshotBounds()
         {
-            return (Rectangle)_skylineWindow.Invoke((Func<Rectangle>)(() => _skylineWindow.Bounds));
+            return _skylineWindow.Invoke((Func<Rectangle>)(() => _skylineWindow.Bounds));
         }
 
         public Rectangle GetScreenshotScreenBounds()
@@ -326,64 +410,191 @@ namespace pwiz.SkylineTestUtil
                 RunUI(screenshotControl,() => screenshotControl.Focus());
             }
 
-            Thread.Sleep(500);  // Allow activation message processing on the UI thread
+            var stopwatch = Stopwatch.StartNew();
+            Thread.Sleep(ScreenshotWaits.ActivateMillis);  // Allow activation message processing on the UI thread
+            if (ScreenshotWaits.PaintFlush)
+                WaitForPaint(screenshotControl);    // Activation repaints must finish before the adjustments below
+            LastActivateMillis = stopwatch.ElapsedMilliseconds;
 
-            RunUI(screenshotControl, () => HideSensitiveFocusDisplay(screenshotControl));
+            stopwatch.Restart();
+            RunUI(screenshotControl, () => AdjustControlsForConsistentScreenshots(screenshotControl));
 
-            Thread.Sleep(10);   // Allow selection to repaint on the UI thread
+            Thread.Sleep(ScreenshotWaits.RepaintMillis);  // Allow the adjusted controls to repaint on the UI thread
+            if (ScreenshotWaits.PaintFlush)
+                WaitForPaint(screenshotControl);
+            LastRepaintMillis = stopwatch.ElapsedMilliseconds;
         }
 
         /// <summary>
-        /// Attempt to get more consistent screenshots by hiding sensitive
-        /// display elements indicating a control has the focus, like blinking
-        /// cursors and dotted rectangles on tab controls.
+        /// Waits for the UI thread of a control to run the work posted to it, and the work that work
+        /// posts in turn, then paints every window on that thread with a pending update, and waits for
+        /// the desktop compositor to put the result on screen.
         /// </summary>
-        private void HideSensitiveFocusDisplay(Control screenshotControl)
+        public static void WaitForPaint(Control control)
         {
-            // Hide focus rectangles and mnemonic underscores by sending WM_CHANGEUISTATE
-            // to the top-level form. Windows tracks keyboard vs mouse mode and shows these
-            // UI cues when in keyboard mode. This can happen even when tests are started
-            // with a mouse click if any key is pressed on the machine.
-            HideKeyboardCues(screenshotControl);
-
-            var focusControl = screenshotControl.GetFocus();
-            if (focusControl is TextBox focusText)
+            for (int i = 0; i < MAX_PAINT_PASSES; i++)
             {
-                focusText.Select(focusText.Text.Length, 0);
-                focusText.HideCaret();
+                bool idle = false;
+                RunUI(control, () =>
+                {
+                    foreach (var hWnd in User32.EnumThreadWindows((uint)Kernel32.GetCurrentThreadId()))
+                    {
+                        User32Test.RedrawWindow(hWnd, IntPtr.Zero, IntPtr.Zero,
+                            User32Test.RDW_UPDATENOW | User32Test.RDW_ALLCHILDREN);
+                    }
+                    // The high word says what is in the queue now; timer messages are not counted
+                    idle = User32Test.GetQueueStatus(User32Test.QS_POSTMESSAGE | User32Test.QS_SENDMESSAGE |
+                                                      User32Test.QS_PAINT) >> 16 == 0;
+                });
+                if (idle)
+                    break;
             }
-            else if (focusControl is ComboBox { DropDownStyle: ComboBoxStyle.DropDown } focusCombo)
-            {
-                focusCombo.Select(0, 0);
-                focusCombo.HideCaret();
-            }
-            else if (focusControl is TabControl focusTabControl)
-            {
-                focusTabControl.SelectedTab.Focus();
-            }
+            DwmapiTest.DwmFlush();
         }
 
         /// <summary>
-        /// Hides keyboard-triggered UI cues (focus rectangles and mnemonic underscores)
-        /// by sending WM_CHANGEUISTATE to the form and all descendant controls.
-        /// Some controls (like TabControl/WizardPages) don't properly propagate
-        /// WM_CHANGEUISTATE to their children, so we send it recursively.
+        /// Milliseconds the last <see cref="ActivateScreenshotForm"/> spent waiting for activation.
         /// </summary>
-        private static void HideKeyboardCues(Control control)
+        public long LastActivateMillis { get; private set; }
+
+        /// <summary>
+        /// Milliseconds the last <see cref="ActivateScreenshotForm"/> spent adjusting controls and waiting for them to repaint.
+        /// </summary>
+        public long LastRepaintMillis { get; private set; }
+
+        /// <summary>
+        /// Captures of the last screen screenshot that differed from the capture after them, so had to be
+        /// taken again (<see cref="ActiveWindowShot"/>).
+        /// </summary>
+        public int LastCaptureRetries { get; private set; }
+
+        /// <summary>
+        /// Turns off the Windows "Animation effects" setting (client-area animation) until the returned
+        /// object is disposed. Themed controls fade between visual states when a message like
+        /// WM_CHANGEUISTATE makes them repaint, so a screenshot taken during the fade catches a frame
+        /// that depends on timing. The change applies to the current session only, not the user profile.
+        /// </summary>
+        public static IDisposable DisableControlAnimations()
+        {
+            bool enabled = false;
+            if (!User32Test.SystemParametersInfo(User32Test.SPI_GETCLIENTAREAANIMATION, 0, ref enabled, 0) || !enabled)
+                return new ScopedAction(() => { });
+
+            SetControlAnimations(false);
+            return new ScopedAction(() => SetControlAnimations(true));
+        }
+
+        private static void SetControlAnimations(bool enable)
+        {
+            User32Test.SystemParametersInfo(User32Test.SPI_SETCLIENTAREAANIMATION, 0,
+                new IntPtr(enable ? 1 : 0), User32Test.SPIF_SENDCHANGE);
+        }
+
+        /// <summary>
+        /// Adjustments applied to every control in the screenshot's form, in order, parents
+        /// before children. Each one removes a display difference that depends on what happened
+        /// before the screenshot rather than on what it shows, like blinking cursors, focus
+        /// rectangles, and checkbox antialiasing left by earlier partial repaints.
+        /// </summary>
+        private static readonly ControlAdjuster[] CONTROL_ADJUSTERS =
+        {
+            new ControlAdjuster<Control>(HideKeyboardCues),
+            new ControlAdjuster<CheckedListBox>(RepaintWithErase),
+            new ControlAdjuster<TextBox>(HideTextCursor),
+            new ControlAdjuster<ComboBox>(HideComboTextCursor),
+            new ControlAdjuster<TabControl>(MoveFocusToSelectedTab)
+        };
+
+        private static void AdjustControlsForConsistentScreenshots(Control control)
         {
             var form = control.FindForm();
             if (form != null)
             {
-                HideKeyboardCuesRecursive(form);
+                AdjustControlsRecursive(form);
             }
         }
 
-        private static void HideKeyboardCuesRecursive(Control control)
+        private static void AdjustControlsRecursive(Control control)
         {
-            User32.SendMessage(control.Handle, User32.WinMessageType.WM_CHANGEUISTATE, User32.UISF_HIDEALL, IntPtr.Zero);
+            foreach (var adjuster in CONTROL_ADJUSTERS)
+            {
+                adjuster.Adjust(control);
+            }
             foreach (Control child in control.Controls)
             {
-                HideKeyboardCuesRecursive(child);
+                AdjustControlsRecursive(child);
+            }
+        }
+
+        /// <summary>
+        /// Hides focus rectangles and mnemonic underscores. Windows shows these in keyboard mode,
+        /// which can start even when tests are started with a mouse click if any key is pressed
+        /// on the machine. Sent to every control because some (like TabControl/WizardPages) don't
+        /// propagate WM_CHANGEUISTATE to their children.
+        /// </summary>
+        private static void HideKeyboardCues(Control control)
+        {
+            User32.SendMessage(control.Handle, User32.WinMessageType.WM_CHANGEUISTATE, User32.UISF_HIDEALL, IntPtr.Zero);
+        }
+
+        /// <summary>
+        /// A CheckedListBox repaints a single item without erasing its background when its check,
+        /// selection or focus changes, so the antialiased corners of a checked box blend over
+        /// whatever was painted there before, and their color depends on how many such repaints
+        /// happened. Repainting the whole list, with its background erased, draws every checked
+        /// box the same way.
+        /// </summary>
+        private static void RepaintWithErase(CheckedListBox checkedListBox)
+        {
+            checkedListBox.Invalidate();
+            checkedListBox.Update();
+        }
+
+        // Only the control with the focus shows a blinking caret or a text selection.
+
+        private static void HideTextCursor(TextBox textBox)
+        {
+            if (!textBox.Focused)
+                return;
+            textBox.Select(textBox.Text.Length, 0);
+            textBox.HideCaret();
+        }
+
+        private static void HideComboTextCursor(ComboBox comboBox)
+        {
+            if (!comboBox.Focused || comboBox.DropDownStyle != ComboBoxStyle.DropDown)
+                return;
+            comboBox.Select(0, 0);
+            comboBox.HideCaret();
+        }
+
+        /// <summary>
+        /// A focused TabControl draws a dotted focus rectangle on its selected tab.
+        /// </summary>
+        private static void MoveFocusToSelectedTab(TabControl tabControl)
+        {
+            if (tabControl.Focused)
+                tabControl.SelectedTab.Focus();
+        }
+
+        private abstract class ControlAdjuster
+        {
+            public abstract void Adjust(Control control);
+        }
+
+        private class ControlAdjuster<TControl> : ControlAdjuster where TControl : Control
+        {
+            private readonly Action<TControl> _adjust;
+
+            public ControlAdjuster(Action<TControl> adjust)
+            {
+                _adjust = adjust;
+            }
+
+            public override void Adjust(Control control)
+            {
+                if (control is TControl typedControl)
+                    _adjust(typedControl);
             }
         }
 
@@ -400,6 +611,7 @@ namespace pwiz.SkylineTestUtil
             var newShot = SkylineScreenshot.CreateScreenshot(activeWindow, fullScreen);
 
             var shotPic = newShot.Take();
+            LastCaptureRetries = (newShot as ActiveWindowShot)?.CaptureRetries ?? 0;
             if (processShot != null)
             {
                 // Processing must include border cleanup if necessary, since
@@ -414,7 +626,9 @@ namespace pwiz.SkylineTestUtil
                 // Only for unprocessed window screenshots
                 // Floating windows only have a transparent titlebar border
                 var form = activeWindow as DockableForm;
-                shotPic = shotPic.CleanupBorder(form is { DockState: DockState.Floating });
+                shotPic = form != null && ScreenCapture.IsDocked(form)
+                    ? shotPic.CleanupDockedBorder()
+                    : shotPic.CleanupBorder(form is { DockState: DockState.Floating });
             }
 
             if (scale.HasValue)

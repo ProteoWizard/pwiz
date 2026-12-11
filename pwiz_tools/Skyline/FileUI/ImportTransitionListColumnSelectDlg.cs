@@ -165,6 +165,7 @@ namespace pwiz.Skyline.FileUI
                 CreateKnownHeaderDocType(@"InChi", SrmDocument.DOCUMENT_TYPE.small_molecules),
                 CreateKnownHeaderDocType(@"SMILES", SrmDocument.DOCUMENT_TYPE.small_molecules),
                 CreateKnownHeaderDocType(@"KEGG", SrmDocument.DOCUMENT_TYPE.small_molecules),
+                CreateKnownHeaderDocType(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, SrmDocument.DOCUMENT_TYPE.mixed)
             };
         }
 
@@ -196,6 +197,8 @@ namespace pwiz.Skyline.FileUI
             _associateProteinsMode = AssociateProteinsMode.preview;
 
             InitializeComponent();
+            // The combo box strip must blend with the empty area of the grid, whose default color changed in .NET 10
+            comboPanelOuter.BackColor = comboPanelInner.BackColor = dataGrid.BackgroundColor;
 
             if (assayLibrary) // Dialog title should be "Import Assay Library:Identify Columns" instead of "Transition List:Identify Columns"
             {
@@ -212,6 +215,14 @@ namespace pwiz.Skyline.FileUI
             IgnoreAllEmptyCols();
             //dataGrid.Update();
             ResizeComboBoxes();
+            // A DataSource set before the grid has a handle is bound, and its rows created, only
+            // when the handle is created, after the layout above ran; the placeholder row then
+            // has to be fitted to the combo overlay again (issue #4599).
+            dataGrid.DataBindingComplete += (sender, args) =>
+            {
+                if (ComboBoxes != null && ComboBoxes.Count >= dataGrid.Columns.Count)
+                    ResizeComboBoxes();
+            };
         }
 
         public Rectangle ScreenRect
@@ -519,6 +530,14 @@ namespace pwiz.Skyline.FileUI
             for (var i = 0; i < columnCount; i++)
             {
                 var combo = new LiteDropDownList();
+                // Runtime-created controls get no AutoScaleMode.Font treatment: the combo
+                // inherits the form's DPI-scaled font but keeps the 96-DPI default Button
+                // height, clipping its text at high DPI; its dropdown-arrow glyph is a
+                // 96-DPI bitmap, pre-scaled here to keep pace (issue #4599). It is recolored
+                // to the fore color at run time, so no pre-rendered icon (DpiUtil.GetIcon)
+                // could stand in for it.
+                combo.Height = DpiUtil.Scale(this, combo.Height);
+                combo.Image = DpiUtil.ScaleImage(this, combo.Image);
                 ComboBoxes.Add(combo);
                 comboPanelInner.Controls.Add(combo);
                 combo.BringToFront();
@@ -566,6 +585,7 @@ namespace pwiz.Skyline.FileUI
             SetComboBoxText(columns.IrtColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
             SetComboBoxText(columns.LabelTypeColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type);
             SetComboBoxText(columns.LibraryColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
+            SetComboBoxText(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetComboBoxText(columns.MoleculeNameColumn, Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name);
             SetComboBoxText(columns.PeptideColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence);
             SetComboBoxText(columns.PrecursorColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z);
@@ -603,6 +623,7 @@ namespace pwiz.Skyline.FileUI
             SetComboBoxText(columns.PrecursorChargeColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_Charge);
             SetComboBoxText(columns.NoteColumn, Resources.PasteDlg_UpdateMoleculeType_Note);
             SetComboBoxText(columns.PrecursorNoteColumn, Resources.PasteDlg_UpdateMoleculeType_PrecursorNote);
+            SetComboBoxText(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetComboBoxText(columns.MoleculeNoteColumn, Resources.PasteDlg_UpdateMoleculeType_MoleculeNote);
             SetComboBoxText(columns.MoleculeListNoteColumn, Resources.PasteDlg_UpdateMoleculeType_MoleculeListNote);
 
@@ -817,6 +838,21 @@ namespace pwiz.Skyline.FileUI
             comboPanelOuter.Size = new Size(gridWidth, height);
             comboPanelInner.Size = new Size(xOffset, height);
             comboPanelInner.Location = new Point(-dataGrid.HorizontalScrollingOffset, 0);
+            if (DpiUtil.IsScaled(this) && dataGrid.Rows.Count > 0 && height > 0)
+            {
+                // The first table row is a placeholder ("...") that this combo overlay is
+                // meant to cover exactly. At high DPI the overlay (one scaled combo tall)
+                // outgrows the auto-sized row and a sliver of the first REAL row showed
+                // through. MinimumHeight is respected by AllCells auto-sizing, so the
+                // placeholder row tracks the overlay height and the boundary stays on a
+                // row edge (issue #4599). Where auto-sizing does not honor the minimum, pad the
+                // placeholder's cells to the same effect, because it does count the padding.
+                var placeholderRow = dataGrid.Rows[0];
+                placeholderRow.MinimumHeight = height;
+                int shortfall = height - placeholderRow.Height;
+                if (shortfall > 0)
+                    placeholderRow.DefaultCellStyle.Padding = new Padding(0, 0, 0, shortfall);
+            }
         }
 
         /// <summary>
@@ -1044,6 +1080,7 @@ namespace pwiz.Skyline.FileUI
             else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT, nameof(columns.IrtColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Label_Type, nameof(columns.LabelTypeColumn))) {}
             else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity, nameof(columns.LibraryColumn))) {}
+            else if (SetColumn(FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter, nameof(columns.SpectrumFilterColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_ComboChanged_Molecule_Name, nameof(columns.MoleculeNameColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Precursor_m_z, nameof(columns.PrecursorColumn))) {}
             else if (SetColumn(Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Product_m_z, nameof(columns.ProductColumn), columns.ProductMzColumns)) {}
@@ -1251,6 +1288,7 @@ namespace pwiz.Skyline.FileUI
             SetBoxesForMode(columns.DecoyColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Decoy);
             SetBoxesForMode(columns.IrtColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_iRT);
             SetBoxesForMode(columns.LibraryColumn, FileUIResources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Library_Intensity);
+            SetBoxesForMode(columns.SpectrumFilterColumn, FileUIResources.ImportTransitionListColumnSelectDlg_GetKnownHeaderTypes_Spectrum_Filter);
             SetBoxesForMode(columns.PeptideColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Peptide_Modified_Sequence);
             SetBoxesForMode(columns.ProteinColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Protein_Name);
             SetBoxesForMode(columns.FragmentNameColumn, Resources.ImportTransitionListColumnSelectDlg_PopulateComboBoxes_Fragment_Name);

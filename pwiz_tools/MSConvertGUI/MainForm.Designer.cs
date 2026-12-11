@@ -198,7 +198,7 @@ namespace MSConvertGUI
             this.WriteIndexBox = new System.Windows.Forms.CheckBox();
             this.Precision32 = new System.Windows.Forms.RadioButton();
             this.Precision64 = new System.Windows.Forms.RadioButton();
-            this.PresetSaveButton = new CustomDataSourceDialog.SplitButton();
+            this.PresetSaveButton = new MSConvertGUI.SplitButton();
             this.presetSaveButtonMenu = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.presetSaveAsButton = new System.Windows.Forms.ToolStripMenuItem();
             this.presetSetDefaultButton = new System.Windows.Forms.ToolStripMenuItem();
@@ -215,6 +215,8 @@ namespace MSConvertGUI
             this.OptionsGB = new System.Windows.Forms.GroupBox();
             this.OptionsTableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.DemuxRemoveNonOverlappingEdgesCheckbox = new System.Windows.Forms.CheckBox();
+            this.DemuxSolveThreadsLabel = new System.Windows.Forms.Label();
+            this.DemuxSolveThreadsValue = new System.Windows.Forms.TextBox();
             ((System.ComponentModel.ISupportInitialize)(this.FilterDGV)).BeginInit();
             this.FilterGB.SuspendLayout();
             this.SubsetPanel.SuspendLayout();
@@ -1253,6 +1255,8 @@ namespace MSConvertGUI
             // 
             // DemultiplexPanel
             // 
+            this.DemultiplexPanel.Controls.Add(this.DemuxSolveThreadsValue);
+            this.DemultiplexPanel.Controls.Add(this.DemuxSolveThreadsLabel);
             this.DemultiplexPanel.Controls.Add(this.DemuxRemoveNonOverlappingEdgesCheckbox);
             this.DemultiplexPanel.Controls.Add(this.DemuxMassErrorTypeBox);
             this.DemultiplexPanel.Controls.Add(this.DemuxMassErrorValue);
@@ -1552,10 +1556,8 @@ namespace MSConvertGUI
             this.OutputFormatBox.Items.AddRange(new object[] {
             "mzML",
             "mzXML",
-            "mz5",
             "mzMLb",
             "mgf",
-            "text",
             "ms1",
             "cms1",
             "ms2",
@@ -1879,9 +1881,7 @@ namespace MSConvertGUI
             this.networkResourceComboBox.Name = "networkResourceComboBox";
             this.networkResourceComboBox.Size = new System.Drawing.Size(167, 21);
             this.networkResourceComboBox.TabIndex = 34;
-            this.networkResourceComboBox.DropDown += new System.EventHandler(this.networkResourceComboBox_DropDown);
-            this.networkResourceComboBox.SelectedIndexChanged += new System.EventHandler(this.networkResourceComboBox_SelectedIndexChanged);
-            this.networkResourceComboBox.Leave += new System.EventHandler(this.networkResourceComboBox_Leave);
+            this.networkResourceComboBox.Visible = false; // Replaced by integrated remote browsing in file dialog
             // 
             // label3
             // 
@@ -1919,7 +1919,6 @@ namespace MSConvertGUI
             // FilesToConvertInParallelUpDown
             // 
             this.FilesToConvertInParallelUpDown.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            settings1.LastUsedUnifiUrl = "";
             settings1.NumFilesToConvertInParallel = new decimal(new int[] {
             1,
             0,
@@ -2052,6 +2051,23 @@ namespace MSConvertGUI
             this.DemuxRemoveNonOverlappingEdgesCheckbox.Text = "Remove non-overlapping isolation windows at edges";
             this.DemuxRemoveNonOverlappingEdgesCheckbox.UseVisualStyleBackColor = true;
             // 
+            // DemuxSolveThreadsLabel
+            // 
+            this.DemuxSolveThreadsLabel.AutoSize = true;
+            this.DemuxSolveThreadsLabel.Location = new System.Drawing.Point(17, 109);
+            this.DemuxSolveThreadsLabel.Name = "DemuxSolveThreadsLabel";
+            this.DemuxSolveThreadsLabel.Size = new System.Drawing.Size(76, 13);
+            this.DemuxSolveThreadsLabel.TabIndex = 20;
+            this.DemuxSolveThreadsLabel.Text = "Solve threads:";
+            // 
+            // DemuxSolveThreadsValue
+            // 
+            this.DemuxSolveThreadsValue.Location = new System.Drawing.Point(99, 106);
+            this.DemuxSolveThreadsValue.Name = "DemuxSolveThreadsValue";
+            this.DemuxSolveThreadsValue.Size = new System.Drawing.Size(36, 20);
+            this.DemuxSolveThreadsValue.TabIndex = 21;
+            this.DemuxSolveThreadsValue.Text = "1";
+            // 
             // MainForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -2130,7 +2146,7 @@ namespace MSConvertGUI
         private System.Windows.Forms.ListBox FileListBox;
         private System.Windows.Forms.Button RemoveFileButton;
         private System.Windows.Forms.Button StartButton;
-        private CustomDataSourceDialog.SplitButton PresetSaveButton;
+        private MSConvertGUI.SplitButton PresetSaveButton;
         private System.Windows.Forms.GroupBox FilterGB;
         private System.Windows.Forms.Button RemoveFilterButton;
         private System.Windows.Forms.Button AddFilterButton;
@@ -2284,6 +2300,8 @@ namespace MSConvertGUI
         private System.Windows.Forms.TableLayoutPanel OptionsTableLayoutPanel;
         private System.Windows.Forms.GroupBox OptionsGB;
         private System.Windows.Forms.CheckBox DemuxRemoveNonOverlappingEdgesCheckbox;
+        private System.Windows.Forms.Label DemuxSolveThreadsLabel;
+        private System.Windows.Forms.TextBox DemuxSolveThreadsValue;
     }
 }
 

@@ -35,10 +35,35 @@ namespace pwiz.Skyline.ToolsUI
         public ColorGrid()
         {
             InitializeComponent();
+            // A UserControl with its own AutoScaleMode.Font nested in a Font-autoscaling
+            // form does not get its bounds scaled by the parent; Inherit lets the parent
+            // form scale this control once, correctly (issue #4599).
+            AutoScaleMode = AutoScaleMode.Inherit;
 
             colorPickerDlg.FullOpen = true;
             colBtn.UseColumnTextForButtonValue = true;
             comboColorType.SelectedIndex = 0;
+            // The designer's column widths and minimum widths are scaled by the grid when
+            // its handle is created. Row height is NOT scaled anywhere - WinForms derives it
+            // from the font, so scaling it again makes these rows half again as tall as
+            // every other grid's (issue #4599).
+            colBtn.Width = colBtn.MinimumWidth;
+            if (DpiUtil.IsScaled(this))
+            {
+                // Inherit scales this control's bounds with the parent, but its anchored
+                // children still do not follow when the parent dialog resizes it at high
+                // DPI, so lay them out explicitly: the grid fills the width and leaves the
+                // designer's 35 px strip below it for the color-type combo pinned at the
+                // bottom (21 px up). The literals are the designer's: by the time this runs,
+                // InitializeComponent has already font-scaled the geometry, so reading the
+                // gaps off the controls would scale them twice (issue #4599).
+                SizeChanged += (sender, args) =>
+                {
+                    dataGridViewColors.Size = new Size(ClientSize.Width,
+                        ClientSize.Height - DpiUtil.Scale(this, 35));
+                    comboColorType.Top = ClientSize.Height - DpiUtil.Scale(this, 21);
+                };
+            }
         }
 
         public DataGridView DataGridView
@@ -125,6 +150,7 @@ namespace pwiz.Skyline.ToolsUI
             }
 
             ((T) bindingSource1[rowIndex]).Color = newColor;
+            dataGridViewColors.InvalidateRow(rowIndex);
         }
 
         public void UpdateBindingSource()
@@ -167,6 +193,47 @@ namespace pwiz.Skyline.ToolsUI
             BindingList<T> GetCurrentBindingList();
         }
 
+        private int _useColorColumnIndex = -1;
+
+        /// <summary>
+        /// Adds a "Use color" checkbox column bound to <c>UseColor</c> immediately after the color swatch column.
+        /// When the user checks it with no color set the color picker opens automatically.
+        /// </summary>
+        public void AddUseColorColumn(string headerText)
+        {
+            var col = new DataGridViewCheckBoxColumn
+            {
+                DataPropertyName = @"UseColor",
+                HeaderText = headerText,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells,
+                SortMode = DataGridViewColumnSortMode.Automatic
+            };
+            dataGridViewColors.Columns.Insert(colorCol.Index + 1, col);
+            _useColorColumnIndex = col.Index;
+            dataGridViewColors.CellContentClick += dataGridViewColors_UseColorCellContentClick;
+        }
+
+        private void dataGridViewColors_UseColorCellContentClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.ColumnIndex != _useColorColumnIndex || e.RowIndex < 0 || e.RowIndex >= bindingSource1.Count)
+                return;
+            // CellContentClick fires BEFORE the checkbox toggles, so Value is still the old (pre-click) state.
+            // If the checkbox is about to become checked and no color is set, open the color picker before
+            // CurrentCellDirtyStateChanged calls CommitEdit and the binding round-trips through UseColor.get.
+            var currentlyChecked = (bool)(dataGridViewColors[e.ColumnIndex, e.RowIndex].Value ?? false);
+            var colorRow = (T)bindingSource1[e.RowIndex];
+            if (!currentlyChecked && colorRow.Color == Color.Empty)
+            {
+                colorPickerDlg.Color = Color.Red;
+                if (colorPickerDlg.ShowDialog() == DialogResult.OK)
+                    changeRowColor(e.RowIndex, colorPickerDlg.Color);
+            }
+            // Commit manually here — CurrentCellDirtyStateChanged skips this column to prevent
+            // auto-commit while the color picker modal is open (which would revert the checkbox).
+            dataGridViewColors.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            bindingSource1.ResetItem(e.RowIndex);
+        }
+
         private void dataGridViewColors_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
             if (e.ColumnIndex != colorCol.Index || _owner == null)
@@ -195,19 +262,19 @@ namespace pwiz.Skyline.ToolsUI
             {
                 var rowIndex = e.RowIndex;
                 var oldColor = ((T)bindingSource1[rowIndex]).Color;
-                colorPickerDlg.Color = oldColor;
-
+                colorPickerDlg.Color = oldColor == Color.Empty ? Color.Red : oldColor;
                 if (colorPickerDlg.ShowDialog() == DialogResult.OK)
-                {
                     changeRowColor(rowIndex, colorPickerDlg.Color);
-                }
             }
         }
 
         private void dataGridViewColors_CurrentCellDirtyStateChanged(object sender, EventArgs e)
         {
             // https://stackoverflow.com/questions/5652957/what-event-catches-a-change-of-value-in-a-combobox-in-a-datagridviewcell
-            if (!(dataGridViewColors.CurrentCell is DataGridViewTextBoxCell) && dataGridViewColors.IsCurrentCellDirty)
+            // Skip the UseColor checkbox — it is committed manually in CellContentClick, after the color picker closes.
+            if (!(dataGridViewColors.CurrentCell is DataGridViewTextBoxCell) &&
+                dataGridViewColors.IsCurrentCellDirty &&
+                dataGridViewColors.CurrentCell?.ColumnIndex != _useColorColumnIndex)
                 dataGridViewColors.CommitEdit(DataGridViewDataErrorContexts.Commit);
         }
 

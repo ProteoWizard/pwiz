@@ -172,8 +172,8 @@
   <data name="CommandArgs_ParseArgsInternal_Error__The_specified_working_directory__0__does_not_exist_" xml:space="preserve">
     <value>エラー： 指定の作業ディレクトリ{0}は存在しません。</value>
   </data>
-  <data name="CommandArgs_ParseArgsInternal_Error__Unexpected_argument____0_" xml:space="preserve">
-    <value>エラー： 予期しない引数 --{0}</value>
+  <data name="CommandArgs_UnknownArgumentMessage_Unexpected_argument__0_" xml:space="preserve">
+    <value>予期しない引数 {0}</value>
   </data>
   <data name="CommandArgs_ParseArgsInternal_No_isolation_list_will_be_exported_" xml:space="preserve">
     <value>単離リストはエクスポートされません。</value>
@@ -586,9 +586,6 @@
   <data name="PanoramaPublishHelper_PublishDocToPanorama_Uploading_document_to_Panorama" xml:space="preserve">
     <value>ドキュメントをPanoramaにアップロード中</value>
   </data>
-  <data name="Program_CopyOldTools_Error_copying_external_tools_from_previous_installation" xml:space="preserve">
-    <value>以前のインストールからの外部ツールのコピーエラー</value>
-  </data>
   <data name="Program_Main_Copying_external_tools_from_a_previous_installation" xml:space="preserve">
     <value>以前のインストールから外部ツールのコピー中</value>
   </data>
@@ -747,9 +744,6 @@
   </data>
   <data name="SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_" xml:space="preserve">
     <value>ZIPファイル内のドキュメントを開くことはサポートされていません。</value>
-  </data>
-  <data name="SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_" xml:space="preserve">
-    <value>開くファイルへのパスが長すぎます。</value>
   </data>
   <data name="SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__" xml:space="preserve">
     <value>ファイル{0}を先に解凍し、次に解凍済みのファイル{1}を開きます。</value>
@@ -1108,14 +1102,8 @@
   <data name="SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to" xml:space="preserve">
     <value>アップロード先となるPanoramaサーバーがありません。</value>
   </data>
-  <data name="SkylineWindow_SkylineWindow_Invalid_file_specified" xml:space="preserve">
-    <value>無効なファイルが指定されました。</value>
-  </data>
   <data name="SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing" xml:space="preserve">
     <value>処理を開始するにはウィンドウハンドルが必要です。</value>
-  </data>
-  <data name="SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file" xml:space="preserve">
-    <value>URI{0}はファイルではありません。</value>
   </data>
   <data name="SkylineWindow_submitErrorReportMenuItem_Click_Submitting_an_unhandled_error_report" xml:space="preserve">
     <value>未処理のエラーレポートを送信</value>
@@ -1143,12 +1131,6 @@
   </data>
   <data name="SkylineWindow_ViewSpectralLibraries_No_libraries_to_show_Would_you_like_to_add_a_library" xml:space="preserve">
     <value>表示するライブラリがありません。ライブラリを追加しますか？</value>
-  </data>
-  <data name="UpgradeManager_GetProgressMessage_Upgrading_to__0___downloading__1__of__2__" xml:space="preserve">
-    <value>{0}にアップグレードしています（{1}/{2}をダウンロードしています）</value>
-  </data>
-  <data name="UpgradeManager_updateCheck_Complete_Upgrading__0_" xml:space="preserve">
-    <value>{0}をアップグレードしています</value>
   </data>
   <data name="ValueInvalidAnnotationTargetListException_ValueInvalidAnnotationTargetListException_The_value__0___is_not_valid_for_the_argument___1___which_requires_a_comma_separated_list_of_annotation_targets___2___" xml:space="preserve">
     <value>値「{0}」は、注釈ターゲット{2}のカンマ区切りリストを必要とする引数{1}には有効ではありません。</value>

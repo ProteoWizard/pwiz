@@ -18,7 +18,6 @@
  */
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -33,6 +32,7 @@ using pwiz.Common.GUI;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData.RemoteApi;
 using pwiz.CommonMsData.RemoteApi.WatersConnect;
+// stubs provided in Model/RemoteApiStubs.net8.cs for net8
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
@@ -68,11 +68,16 @@ namespace pwiz.Skyline.FileUI
 
         private readonly ExportDlgProperties _exportProperties;
 
+        // Capture the initial culture-specific value the designer applied at load time
+        // so we can restore it after temporary overrides (URL preview / errors).
+        private readonly string _initialTemplateFileToolTip;
+
         private CancellationTokenSource _cancellationTokenSource;
 
         public ExportMethodDlg(SrmDocument document, ExportFileType fileType)
         {
             InitializeComponent();
+            _initialTemplateFileToolTip = helpTip.GetToolTip(textTemplateFile);
 
             _cancellationTokenSource = new CancellationTokenSource();
             _exportProperties = new ExportDlgProperties(this, _cancellationTokenSource.Token);
@@ -309,11 +314,11 @@ namespace pwiz.Skyline.FileUI
             base.OnHandleCreated(e);
         }
 
-        protected override void OnClosing(CancelEventArgs e)
+        protected override void OnFormClosing(FormClosingEventArgs e)
         {
             _cancellationTokenSource.Cancel();
 
-            base.OnClosing(e);
+            base.OnFormClosing(e);
         }
 
         public string InstrumentType
@@ -1643,7 +1648,7 @@ namespace pwiz.Skyline.FileUI
             if (textIntensityThreshold.Visible)
             {
                 var surequant = cbSureQuant.Checked;
-                if (!helper.ValidateDecimalTextBox(textIntensityThreshold, 0, surequant ? (double?) 100 : null, out var intensityThreshold))
+                if (!helper.ValidateDecimalTextBox(textIntensityThreshold, 0, surequant ? 100 : null, out var intensityThreshold))
                     return false;
 
                 if (surequant)
@@ -1966,8 +1971,7 @@ namespace pwiz.Skyline.FileUI
                     textTemplateFile.Text = string.Empty;
                     textTemplateFile.Tag = null;
                     // Reset the tooltip to the original text
-                    var resources = new ComponentResourceManager(typeof(ExportMethodDlg));
-                    helpTip.SetToolTip(textTemplateFile, resources.GetString("textTemplateFile.ToolTip"));
+                    ResetTemplateFileToolTip();
                 }
                 wcDecideBuckets.Visible = true;
                 // Shift radio buttons up if transitioning from 3-button to 4-button layout
@@ -1986,8 +1990,8 @@ namespace pwiz.Skyline.FileUI
                         : string.Empty;
                 textTemplateFile.Tag = null;
                 EnableTextTemplateFileField(true);
-                var resources = new ComponentResourceManager(typeof(ExportMethodDlg));
-                helpTip.SetToolTip(textTemplateFile, resources.GetString("textTemplateFile.ToolTip"));
+                // Reset the tooltip to the original text
+                ResetTemplateFileToolTip();
                 wcDecideBuckets.Visible = false;
                 // Shift radio buttons down if transitioning from 4-button to 3-button layout
                 if (inFourButtonLayout)
@@ -2021,6 +2025,12 @@ namespace pwiz.Skyline.FileUI
             CalcMethodCount();
 
             UpdateCovControls();
+        }
+
+        private void ResetTemplateFileToolTip()
+        {
+            // Restore the original localized tooltip
+            helpTip.SetToolTip(textTemplateFile, _initialTemplateFileToolTip);
         }
 
         private void EnableTextTemplateFileField(bool enable)
@@ -2446,14 +2456,14 @@ namespace pwiz.Skyline.FileUI
             //  Clear since not Waters Connect
             textTemplateFile.Tag = null;
             // Reset the tooltip to the original text
-            var resources = new ComponentResourceManager(typeof(ExportMethodDlg));
-            helpTip.SetToolTip(textTemplateFile, resources.GetString("textTemplateFile.ToolTip"));
+            ResetTemplateFileToolTip();
 
             string templateName = textTemplateFile.Text;
             if (Equals(InstrumentType, ExportInstrumentType.AGILENT6400) || Equals(InstrumentType, ExportInstrumentType.AGILENT_MASSHUNTER_12_METHOD) ||
                 Equals(InstrumentType, ExportInstrumentType.BRUKER_TOF))
             {
-                using (var chooseDirDialog = new FolderBrowserDialog())
+                // TODO: classic Browse-For-Folder, for parity with .NET Framework; revisit to adopt the newer picker
+                using (var chooseDirDialog = FormUtil.CreateFolderBrowserDialog())
                 {
                     chooseDirDialog.Description = Resources.ExportMethodDlg_btnBrowseTemplate_Click_Method_Template;
                     if (!string.IsNullOrEmpty(templateName))
@@ -2616,10 +2626,14 @@ namespace pwiz.Skyline.FileUI
 
         public void ShowSchedulingGraph()
         {
-            var brukerTemplate = Equals(InstrumentType, ExportInstrumentType.BRUKER_TIMSTOF)
+            string brukerTemplate = null;
+            BrukerTimsTofMethodExporter.Metrics brukerMetrics = null;
+            // Gather Bruker timsTOF scheduling metrics for the graph. On net472 this goes through the
+            // C++/CLI PrmScheduling SDK; on net8 BrukerTimsTofMethodExporter binds to the managed
+            // Pwiz.Vendor.Bruker.PrmScheduling P/Invoke port (see Export.cs), so it runs on both.
+            brukerTemplate = Equals(InstrumentType, ExportInstrumentType.BRUKER_TIMSTOF)
                 ? textTemplateFile.Text
                 : null;
-            BrukerTimsTofMethodExporter.Metrics brukerMetrics = null;
 
             if (!string.IsNullOrEmpty(brukerTemplate))
             {
@@ -2648,7 +2662,7 @@ namespace pwiz.Skyline.FileUI
                     });
                 }
             }
-            
+
             using (var dlg = new ExportMethodScheduleGraph(_document, brukerTemplate, brukerMetrics))
             {
                 if (dlg.Exception != null)
@@ -2744,6 +2758,11 @@ namespace pwiz.Skyline.FileUI
         public TextBox TemplatePathField
         {
             get => textTemplateFile;
+        }
+
+        public string TemplateFileToolTip
+        {
+            get => helpTip.GetToolTip(textTemplateFile);
         }
 
         public int CalculationTime

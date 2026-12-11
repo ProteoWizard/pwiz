@@ -43,6 +43,20 @@ namespace pwiz.Common.DataBinding
         public PivotKey PivotKey { get; private set; }
 
         public DisplayColumn DisplayColumn { get; private set; }
+
+        /// <summary>
+        /// True if <see cref="GetValue"/> looks only at <see cref="RowItem.Value"/>, so that rows which
+        /// share the same Value object have the same value in this column.
+        /// See <see cref="ColumnDescriptor.DependsOnlyOnRowValue"/>.
+        /// </summary>
+        public bool DependsOnlyOnRowValue
+        {
+            get
+            {
+                return PivotKey == null &&
+                       (DisplayColumn.ColumnDescriptor == null || DisplayColumn.ColumnDescriptor.DependsOnlyOnRowValue);
+            }
+        }
         public override bool CanResetValue(object component)
         {
             return false;
@@ -108,6 +122,11 @@ namespace pwiz.Common.DataBinding
 
                 return new PivotedColumnId(PivotKey, pivotCaption, DisplayColumn.PropertyPath, DisplayColumn.GetColumnCaption(null));
             }
+        }
+
+        public override bool CanBeFiltered(IFilterOperation filterOperation)
+        {
+            return filterOperation.IsValidFor(DisplayColumn.ColumnDescriptor);
         }
 
         #region Equality Members

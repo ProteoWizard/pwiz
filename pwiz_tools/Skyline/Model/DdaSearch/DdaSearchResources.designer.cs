@@ -358,6 +358,42 @@ namespace pwiz.Skyline.Model.DdaSearch {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Percolator at {0} could not run: {1}.
+        /// </summary>
+        public static string MSAmandaSearchWrapper_Percolator_could_not_run {
+            get {
+                return ResourceManager.GetString("MSAmandaSearchWrapper_Percolator_could_not_run", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to it was not found.
+        /// </summary>
+        public static string MSAmandaSearchWrapper_Percolator_not_found {
+            get {
+                return ResourceManager.GetString("MSAmandaSearchWrapper_Percolator_not_found", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Percolator in {0} runs, so the search produced no matches that passed its scoring..
+        /// </summary>
+        public static string MSAmandaSearchWrapper_Percolator_ran_but_scored_nothing {
+            get {
+                return ResourceManager.GetString("MSAmandaSearchWrapper_Percolator_ran_but_scored_nothing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to MS Amanda produced no Percolator q-values in {0}, so no library can be built from this search. {1}.
+        /// </summary>
+        public static string MSAmandaSearchWrapper_Run_No_Percolator_q_values {
+            get {
+                return ResourceManager.GetString("MSAmandaSearchWrapper_Run_No_Percolator_q_values", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Converting file &quot;{0}&quot; to {1}.
         /// </summary>
         public static string MsconvertDdaConverter_Run_Converting_file___0___to__1_ {
@@ -375,6 +411,33 @@ namespace pwiz.Skyline.Model.DdaSearch {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to High resolution.
+        /// </summary>
+        public static string CometSearchEngine_Ms2Analyzer_High_resolution {
+            get {
+                return ResourceManager.GetString("CometSearchEngine_Ms2Analyzer_High_resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Low resolution.
+        /// </summary>
+        public static string CometSearchEngine_Ms2Analyzer_Low_resolution {
+            get {
+                return ResourceManager.GetString("CometSearchEngine_Ms2Analyzer_Low_resolution", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unable to detect search engine from params file: {0}.
+        /// </summary>
+        public static string SearchSettingsParamsFileParser_ImportFromFile_Unable_to_detect_search_engine_from_params_file__0_ {
+            get {
+                return ResourceManager.GetString("SearchSettingsParamsFileParser_ImportFromFile_Unable_to_detect_search_engine_from_params_file__0_", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Only MSFragger is currently supported for raw DIA searches. Enable DIA-Umpire to use other search engines..
         /// </summary>

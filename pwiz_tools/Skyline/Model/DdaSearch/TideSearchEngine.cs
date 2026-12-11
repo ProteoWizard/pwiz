@@ -419,7 +419,7 @@ namespace pwiz.Skyline.Model.DdaSearch
 
                 string fileroot = AdditionalSettings[@"fileroot"].ValueToString(CultureInfo.InvariantCulture);
 
-                string tideOutputFile = Path.Combine(cruxOutputDir, (fileroot.IsNullOrEmpty() ? "" : @".") + "tide-search");
+                string tideOutputFile = Path.Combine(cruxOutputDir, (fileroot.IsNullOrEmpty() ? "" : @".") + @"tide-search");
 
                 string TidePepXmlFilepath = tideOutputFile + @".pep.xml" ;
                 string cruxInputFilepath = tideOutputFile + @".pin";
@@ -439,7 +439,7 @@ namespace pwiz.Skyline.Model.DdaSearch
 
                 // We have only one percolator output file
                 _finalOutputFilepath = Path.Combine(cruxOutputDir, (fileroot.IsNullOrEmpty() ? "" : @".") + @"percolator.pep.xml");
-                FixPercolatorPepXml(TidePepXmlFilepath, _finalOutputFilepath, qvalueByPsmId);
+                PERCOLATOR_PEPXML_ANNOTATOR.AddQValues(TidePepXmlFilepath, _finalOutputFilepath, qvalueByPsmId);
 
                 DeleteIntermediateFiles();
 
@@ -480,7 +480,12 @@ namespace pwiz.Skyline.Model.DdaSearch
 
         private void GetPercolatorScores(string percolatorTsvFilepath, Dictionary<string, double> qvalueByPsmId)
         {
-            var percolatorTargetPsmsReader = new DsvFileReader(percolatorTsvFilepath, TextUtil.SEPARATOR_TSV);
+            // Dispose the reader so the file handle is released before the next search's
+            // percolator run, which writes to the same output directory; a leaked
+            // StreamReader holds the .psms.txt read-locked and makes the next percolator
+            // fail with "Could not open the file for writing" (seen intermittently under
+            // code coverage, where GC frees the handle too late).
+            using var percolatorTargetPsmsReader = new DsvFileReader(percolatorTsvFilepath, TextUtil.SEPARATOR_TSV);
             int psmIdColumn = percolatorTargetPsmsReader.GetFieldIndex(@"PSMId");
             int qvalueColumn = percolatorTargetPsmsReader.GetFieldIndex(@"q-value");
             int filenameColumn = percolatorTargetPsmsReader.GetFieldIndex(@"filename");
@@ -496,51 +501,19 @@ namespace pwiz.Skyline.Model.DdaSearch
             }
         }
 
-        // Add Percolator score to Tide pepXML
-        private void FixPercolatorPepXml(string cruxOutputFilepath, string finalOutputFilepath, Dictionary<string, double> qvalueByPsmId)
-        {
-            using (var pepXmlFile = new StreamReader(cruxOutputFilepath))
-            using (var fixedPepXmlFile = new StreamWriter(finalOutputFilepath))
-            {
-                string line;
-                string lastPsmId = "";
-                string lastRank = "";
-                while ((line = pepXmlFile.ReadLine()) != null)
-                {
-                    if (line.Contains(@"<spectrum_query"))
-                    {
-                        lastPsmId = Regex.Replace(line, @".* spectrum=""([^""]+)"" start_scan.*", "$1");
+        // Adds each hit's Percolator q-value to the Tide pepXML, as the hit's last score.
+        internal static readonly PercolatorPepXmlAnnotator PERCOLATOR_PEPXML_ANNOTATOR =
+            new PercolatorPepXmlAnnotator(GetPercolatorSpectrumId, @".", @"</search_hit", true);
 
-                        // Remove the leading 0s of the scan ids. E.g. 04614 ==> 4614
-                        string[] psmIdParts = lastPsmId.Split('.');
-                        int.TryParse(psmIdParts[1], out int num);
-                        string numStr = num.ToString();
-                        lastPsmId = string.Join(@".", psmIdParts[0], numStr, numStr, psmIdParts[3]);
-                    }
-                    else if (line.Contains(@"<search_hit"))
-                    {
-                        lastRank = Regex.Replace(line, @".* hit_rank=""(\d+)"" .*", "$1");
-                    }
-                    else if (line.Contains(@"</search_hit"))
-                    {
-                        string psmIdAndRank = $@"{lastPsmId}.{lastRank}";
-                        if (qvalueByPsmId.ContainsKey(psmIdAndRank))
-                        {
-                            fixedPepXmlFile.WriteLine(@"    <search_score name=""percolator_qvalue"" value=""{0}"" />", qvalueByPsmId[psmIdAndRank].ToString(CultureInfo.InvariantCulture));
-                            fixedPepXmlFile.WriteLine(line);
-                            continue;
-                        }
-                        // MCC: This happens when percolator's text tables drops a PSM that is in pepXML; I'm not sure why it happens though.
-                        //else
-                        //    Console.WriteLine($"{lastPsmId} not found in percolator scores.");
-                    }
-                    else if (line.Contains(@"</search_summary>"))
-                    {
-                        fixedPepXmlFile.WriteLine(@"<parameter name=""post-processor"" value=""percolator"" />");
-                    }
-                    fixedPepXmlFile.WriteLine(line);
-                }
-            }
+        private static string GetPercolatorSpectrumId(string spectrumQueryLine)
+        {
+            string spectrum = Regex.Replace(spectrumQueryLine, @".* spectrum=""([^""]+)"" start_scan.*", "$1");
+
+            // Remove the leading 0s of the scan ids. E.g. 04614 ==> 4614
+            string[] psmIdParts = spectrum.Split('.');
+            int.TryParse(psmIdParts[1], out int num);
+            string numStr = num.ToString();
+            return string.Join(@".", psmIdParts[0], numStr, numStr, psmIdParts[3]);
         }
 
         // Fix (TODO: remove these hacks when it's fixed in Crux and/or Tide):

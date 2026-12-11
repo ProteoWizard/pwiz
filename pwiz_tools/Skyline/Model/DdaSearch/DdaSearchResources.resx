@@ -193,6 +193,18 @@
   <data name="HardklorSearchEngine_Run_Searching_for_persistent_features_in_Hardklor_results" xml:space="preserve">
     <value>Searching for persistent features in Hardklor results</value>
   </data>
+  <data name="MSAmandaSearchWrapper_Percolator_could_not_run" xml:space="preserve">
+    <value>Percolator at {0} could not run: {1}</value>
+  </data>
+  <data name="MSAmandaSearchWrapper_Percolator_not_found" xml:space="preserve">
+    <value>it was not found</value>
+  </data>
+  <data name="MSAmandaSearchWrapper_Percolator_ran_but_scored_nothing" xml:space="preserve">
+    <value>Percolator in {0} runs, so the search produced no matches that passed its scoring.</value>
+  </data>
+  <data name="MSAmandaSearchWrapper_Run_No_Percolator_q_values" xml:space="preserve">
+    <value>MS Amanda produced no Percolator q-values in {0}, so no library can be built from this search. {1}</value>
+  </data>
   <data name="MsconvertDdaConverter_Run_Converting_file___0___to__1_" xml:space="preserve">
     <value>Converting file "{0}" to {1}</value>
   </data>
@@ -219,6 +231,15 @@
   </data>
   <data name="HardklorSearchEngine_PerformAllAlignments_Waiting_for_next_file" xml:space="preserve">
     <value>Waiting for next file</value>
+  </data>
+  <data name="CometSearchEngine_Ms2Analyzer_High_resolution" xml:space="preserve">
+    <value>High resolution</value>
+  </data>
+  <data name="CometSearchEngine_Ms2Analyzer_Low_resolution" xml:space="preserve">
+    <value>Low resolution</value>
+  </data>
+  <data name="SearchSettingsParamsFileParser_ImportFromFile_Unable_to_detect_search_engine_from_params_file__0_" xml:space="preserve">
+    <value>Unable to detect search engine from params file: {0}</value>
   </data>
   <data name="SearchSettingsControl_SelectedIndexChanged_Only_MSFragger_is_currently_supported" xml:space="preserve">
     <value>Only MSFragger is currently supported for raw DIA searches. Enable DIA-Umpire to use other search engines.</value>

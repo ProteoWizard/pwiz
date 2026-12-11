@@ -700,6 +700,7 @@ namespace pwiz.Skyline.Controls.Databinding
             
             // Marker types for properties with generic types (like string, bool)
             { typeof(SurrogateStandardName), typeof(SurrogateStandardDataGridViewColumn) },
+            { typeof(SpectrumFilterColumnType), typeof(SpectrumFilterDataGridViewColumn) },
             { typeof(AnnotationPropertyDescriptor.TrueFalseAnnotation), typeof(DataGridViewCheckBoxColumn) },
             { typeof(AnnotationPropertyDescriptor.ValueListAnnotation), typeof(AnnotationValueListDataGridViewColumn) }
         };
@@ -732,7 +733,7 @@ namespace pwiz.Skyline.Controls.Databinding
         {
             var viewEditor = base.CreateViewEditor(viewGroup, viewSpec);
             viewEditor.Alphabetical = Settings.Default.AlphabeticalReportEditor;
-            viewEditor.Closed += ViewEditorClosed;
+            viewEditor.FormClosed += ViewEditorClosed;
             return viewEditor;
         }
 

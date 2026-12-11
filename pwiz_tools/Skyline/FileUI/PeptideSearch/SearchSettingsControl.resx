@@ -138,7 +138,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;cbMS1TolUnit.ZOrder" xml:space="preserve">
-    <value>22</value>
+    <value>23</value>
   </data>
   <data name="lblMs1Tolerance.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -165,7 +165,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;lblMs1Tolerance.ZOrder" xml:space="preserve">
-    <value>21</value>
+    <value>22</value>
   </data>
   <data name="txtMS1Tolerance.Location" type="System.Drawing.Point, System.Drawing">
     <value>13, 103</value>
@@ -186,7 +186,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;txtMS1Tolerance.ZOrder" xml:space="preserve">
-    <value>20</value>
+    <value>21</value>
   </data>
   <data name="txtMS2Tolerance.Location" type="System.Drawing.Point, System.Drawing">
     <value>13, 146</value>
@@ -207,7 +207,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;txtMS2Tolerance.ZOrder" xml:space="preserve">
-    <value>17</value>
+    <value>18</value>
   </data>
   <data name="lblMs2Tolerance.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -234,7 +234,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;lblMs2Tolerance.ZOrder" xml:space="preserve">
-    <value>18</value>
+    <value>19</value>
   </data>
   <data name="cbMS2TolUnit.Location" type="System.Drawing.Point, System.Drawing">
     <value>153, 146</value>
@@ -255,7 +255,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;cbMS2TolUnit.ZOrder" xml:space="preserve">
-    <value>19</value>
+    <value>20</value>
   </data>
   <data name="lblFragmentIons.AutoSize" type="System.Boolean, mscorlib">
     <value>True</value>
@@ -282,7 +282,7 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;lblFragmentIons.ZOrder" xml:space="preserve">
-    <value>16</value>
+    <value>17</value>
   </data>
   <data name="cbFragmentIons.Location" type="System.Drawing.Point, System.Drawing">
     <value>13, 190</value>
@@ -303,14 +303,14 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;cbFragmentIons.ZOrder" xml:space="preserve">
-    <value>15</value>
+    <value>16</value>
   </data>
   <assembly alias="System.Windows.Forms" name="System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089" />
   <data name="btnAdditionalSettings.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
     <value>Bottom, Left</value>
   </data>
   <data name="btnAdditionalSettings.Location" type="System.Drawing.Point, System.Drawing">
-    <value>13, 373</value>
+    <value>13, 431</value>
   </data>
   <data name="btnAdditionalSettings.Size" type="System.Drawing.Size, System.Drawing">
     <value>107, 23</value>
@@ -331,13 +331,43 @@
     <value>$this</value>
   </data>
   <data name="&gt;&gt;btnAdditionalSettings.ZOrder" xml:space="preserve">
+    <value>15</value>
+  </data>
+  <data name="btnImportSettings.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Bottom, Left</value>
+  </data>
+  <data name="btnImportSettings.Location" type="System.Drawing.Point, System.Drawing">
+    <value>239, 431</value>
+  </data>
+  <data name="btnImportSettings.Size" type="System.Drawing.Size, System.Drawing">
+    <value>74, 23</value>
+  </data>
+  <data name="btnImportSettings.TabIndex" type="System.Int32, mscorlib">
+    <value>21</value>
+  </data>
+  <data name="btnImportSettings.Text" xml:space="preserve">
+    <value>I&amp;mport...</value>
+  </data>
+  <data name="btnImportSettings.Visible" type="System.Boolean, mscorlib">
+    <value>False</value>
+  </data>
+  <data name="&gt;&gt;btnImportSettings.Name" xml:space="preserve">
+    <value>btnImportSettings</value>
+  </data>
+  <data name="&gt;&gt;btnImportSettings.Type" xml:space="preserve">
+    <value>System.Windows.Forms.Button, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="&gt;&gt;btnImportSettings.Parent" xml:space="preserve">
+    <value>$this</value>
+  </data>
+  <data name="&gt;&gt;btnImportSettings.ZOrder" xml:space="preserve">
     <value>14</value>
   </data>
   <data name="pBLogo.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
     <value>Top, Right</value>
   </data>
   <data name="pBLogo.Location" type="System.Drawing.Point, System.Drawing">
-    <value>323, 4</value>
+    <value>335, 4</value>
   </data>
   <data name="pBLogo.Size" type="System.Drawing.Size, System.Drawing">
     <value>55, 50</value>
@@ -884,7 +914,7 @@ For SEQUEST SQT this is 1 - the maximum FDR.</value>
     <value>Top, Right</value>
   </data>
   <data name="lblSearchEngineBlurb.Location" type="System.Drawing.Point, System.Drawing">
-    <value>348, 57</value>
+    <value>360, 57</value>
   </data>
   <data name="lblSearchEngineBlurb.Size" type="System.Drawing.Size, System.Drawing">
     <value>36, 230</value>
@@ -914,7 +944,7 @@ For SEQUEST SQT this is 1 - the maximum FDR.</value>
     <value>NoControl</value>
   </data>
   <data name="btnEditSearchTools.Location" type="System.Drawing.Point, System.Drawing">
-    <value>126, 373</value>
+    <value>126, 431</value>
   </data>
   <data name="btnEditSearchTools.Size" type="System.Drawing.Size, System.Drawing">
     <value>107, 23</value>
@@ -947,7 +977,7 @@ For SEQUEST SQT this is 1 - the maximum FDR.</value>
     <value>381, 399</value>
   </data>
   <data name="$this.Size" type="System.Drawing.Size, System.Drawing">
-    <value>381, 399</value>
+    <value>393, 457</value>
   </data>
   <data name="&gt;&gt;toolTip1.Name" xml:space="preserve">
     <value>toolTip1</value>
