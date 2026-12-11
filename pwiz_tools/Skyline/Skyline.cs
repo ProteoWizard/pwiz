@@ -2662,6 +2662,11 @@ namespace pwiz.Skyline
 
         public void PopulateToolsMenu()
         {
+            PopulateToolsMenu(0 != (ModifierKeys & Keys.Shift));
+        }
+
+        public void PopulateToolsMenu(bool showHiddenTools)
+        {
             // Remove all tools from the toolToolStripMenuItem.
             while (!ReferenceEquals(toolsMenu.DropDownItems[0], toolStripSeparatorTools))
             {
@@ -2671,12 +2676,13 @@ namespace pwiz.Skyline
 
             int lastInsertIndex = 0;
             var toolList = Settings.Default.ToolList;
-            foreach (ToolDescription tool in toolList)
+            foreach (ToolDescription tool in toolList.Where(tool => showHiddenTools || !tool.Hidden))
             {
-                if (tool.Title.Contains('\\'))
+                string displayTitle = tool.DisplayTitle;
+                if (displayTitle.Contains('\\'))
                 {
                     ToolStripMenuItem current = toolsMenu;
-                    string[] spliced = tool.Title.Split('\\');
+                    string[] spliced = displayTitle.Split('\\');
                     for (int i = 0; i < spliced.Length-1; i++)
                     {
                         ToolStripMenuItem item;
@@ -2711,7 +2717,7 @@ namespace pwiz.Skyline
                 {
                     ToolMenuItem menuItem = new ToolMenuItem(tool, this)
                         {
-                            Text = tool.Title, 
+                            Text = displayTitle,
                             Image = tool.UpdateAvailable ? Resources.ToolUpdateAvailable : null,
                             ImageTransparentColor = Color.Fuchsia
                         };

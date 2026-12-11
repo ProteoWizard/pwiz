@@ -1,17 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- One tool that is also the test case for tool-inf/tool.json. Built twice from the same
+       source: the .NET Framework exe, at the root of the tool ZIP, is what a Skyline that cannot
+       read tool.json launches for the only item its .properties files list, Mark Truncated
+       Transitions Non-Quantitative, which talks to Skyline through RemoteClient. Skylines that
+       read tool.json launch the .NET 10 exe in the ZIP's net10 folder, on the runtime Skyline
+       runs on, and also get the Sort Proteins items, which need Skyline's JSON tool service. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
     <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- 64-bit on 64-bit Windows, like Skyline -->
+    <Prefer32Bit>false</Prefer32Bit>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
   </PropertyGroup>
-
-  <ItemGroup>
-    <None Remove="TruncatedTransitions.skyr" />
-  </ItemGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="TruncatedTransitions.skyr" />
@@ -21,13 +25,54 @@
     <ProjectReference Include="..\..\..\SkylineTool\SkylineTool.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <!-- For TextFieldParser, which reads CSV. .NET 10 has it in its own runtime -->
+    <Reference Include="Microsoft.VisualBasic" />
+  </ItemGroup>
+
   <ItemGroup>
-    <Reference Include="System.CommandLine">
-      <HintPath>lib\System.CommandLine.dll</HintPath>
+    <!-- CommandLineParser 2.9.1, for .NET Standard 2.0, so both builds can use it -->
+    <Reference Include="CommandLine">
+      <HintPath>lib\CommandLine.dll</HintPath>
     </Reference>
   </ItemGroup>
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <Exec Command="pushd $(TargetDir)&#xD;&#xA;&quot;$(SolutionDir)..\..\..\..\..\libraries\7za.exe&quot; a $(SolutionDir)\AdvancedEditingCommands.zip *&#xD;&#xA;popd&#xD;&#xA;pushd &quot;$(SolutionDir)&quot;&#xD;&#xA;&quot;$(SolutionDir)..\..\..\..\..\libraries\7za.exe&quot; a AdvancedEditingCommands.zip tool-inf&#xD;&#xA;popd" />
+
+  <!-- Package the tool ZIP once, in the outer build, after both frameworks build -->
+  <Target Name="PackageToolZip" AfterTargets="Build" Condition="'$(IsCrossTargetingBuild)' == 'true'">
+    <PropertyGroup>
+      <_ToolZipDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\ToolZip\</_ToolZipDir>
+      <_ToolZipPath>$(MSBuildProjectDirectory)\bin\$(Configuration)\AdvancedEditingCommands.zip</_ToolZipPath>
+      <_NetFrameworkBinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net472\</_NetFrameworkBinDir>
+      <_Net10BinDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\net10.0-windows\</_Net10BinDir>
+    </PropertyGroup>
+
+    <RemoveDir Directories="$(_ToolZipDir)" />
+    <MakeDir Directories="$(_ToolZipDir);$(_ToolZipDir)tool-inf\;$(_ToolZipDir)net10\" />
+
+    <!-- .NET Framework exe at the root, where tool-inf\MarkTruncatedNonQuantitative.properties
+         points; *.config holds its binding redirects -->
+    <ItemGroup>
+      <NetFrameworkFiles Include="$(_NetFrameworkBinDir)*.exe;$(_NetFrameworkBinDir)*.dll;$(_NetFrameworkBinDir)*.config" />
+    </ItemGroup>
+    <Copy SourceFiles="@(NetFrameworkFiles)" DestinationFolder="$(_ToolZipDir)" />
+
+    <!-- .NET 10 exe in net10\, where tool.json points; *.json is the runtimeconfig.json and
+         deps.json it needs to start, which Skyline also reads to decide whether to share its
+         own runtime with it -->
+    <ItemGroup>
+      <Net10Files Include="$(_Net10BinDir)*.exe;$(_Net10BinDir)*.dll;$(_Net10BinDir)*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Net10Files)" DestinationFolder="$(_ToolZipDir)net10\" />
+
+    <ItemGroup>
+      <ToolInfFiles Include="$(MSBuildProjectDirectory)\tool-inf\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ToolInfFiles)" DestinationFolder="$(_ToolZipDir)tool-inf\%(RecursiveDir)" />
+
+    <Delete Files="$(_ToolZipPath)" Condition="Exists('$(_ToolZipPath)')" />
+    <!-- ReSharper disable once UnknownTask -->
+    <ZipDirectory SourceDirectory="$(_ToolZipDir)" DestinationFile="$(_ToolZipPath)" />
+    <Message Importance="high" Text="Tool ZIP created: $(_ToolZipPath)" />
   </Target>
 
 </Project>

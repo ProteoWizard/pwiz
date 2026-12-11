@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
@@ -105,7 +106,8 @@ public class SkylineInstallation
     public static List<SkylineInstallation> FindAll()
     {
         var results = new List<SkylineInstallation>();
-        results.AddRange(FindRegistered());
+        if (OperatingSystem.IsWindows())
+            results.AddRange(FindRegistered());
         // The same folder is not listed twice
         var folders = new HashSet<string>(results.Select(install => Path.GetDirectoryName(install.CliPath)),
             StringComparer.OrdinalIgnoreCase);
@@ -134,6 +136,7 @@ public class SkylineInstallation
     /// the registry is the only place that says where it is. Mirrors
     /// pwiz_tools/Skyline/Util/RegisteredInstallations.cs.
     /// </summary>
+    [SupportedOSPlatform("windows")]
     private static IEnumerable<SkylineInstallation> FindRegistered()
     {
         var results = new List<SkylineInstallation>();

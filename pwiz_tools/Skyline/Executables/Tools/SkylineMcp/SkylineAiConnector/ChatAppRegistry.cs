@@ -26,7 +26,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows.Forms;
 
 namespace SkylineAiConnector
 {
@@ -43,7 +42,7 @@ namespace SkylineAiConnector
     /// </summary>
     public static class ChatAppRegistry
     {
-        private const string MCP_SERVER_NAME = "skyline";
+        private static string McpServerName => ConnectorSandbox.McpServerName;
         private const string MCP_SERVERS_KEY = "mcpServers";
         private const string SERVERS_KEY = "servers"; // VS Code uses a different key
         private const string CLAUDE_PROCESS_NAME = "claude";
@@ -55,6 +54,12 @@ namespace SkylineAiConnector
         {
             WriteIndented = true
         };
+
+        /// <summary>
+        /// How much of a group of chat apps the server is registered with. Not a check box state, so that
+        /// a window in another UI framework can show it too.
+        /// </summary>
+        public enum Registration { None, Partial, Full }
 
         // -- Claude (Claude Desktop and Claude Code as one choice) --
 
@@ -70,11 +75,11 @@ namespace SkylineAiConnector
 
         /// <summary>
         /// How much of Claude the server is registered with: every Claude app that is installed
-        /// (Checked), none (Unchecked), or some of them (Indeterminate). Someone who registered
-        /// with an earlier connector is in the last state when its Claude Desktop entry is in a
-        /// folder current builds do not read.
+        /// (Full), none (None), or some of them (Partial). Someone who registered with an earlier
+        /// connector is in the last state when its Claude Desktop entry is in a folder current
+        /// builds do not read.
         /// </summary>
-        public static CheckState GetClaudeRegistration()
+        public static Registration GetClaudeRegistration()
         {
             var registered = new List<bool>();
             if (IsClaudeDesktopInstalled())
@@ -82,8 +87,8 @@ namespace SkylineAiConnector
             if (IsClaudeCodeInstalled())
                 registered.Add(IsRegisteredInClaudeCode());
             if (!registered.Contains(true))
-                return CheckState.Unchecked;
-            return registered.Contains(false) ? CheckState.Indeterminate : CheckState.Checked;
+                return Registration.None;
+            return registered.Contains(false) ? Registration.Partial : Registration.Full;
         }
 
         public static void AddToClaude()
@@ -254,13 +259,13 @@ namespace SkylineAiConnector
                 // user config"), as it is when only Claude Desktop's registration was missing. An
                 // entry that already runs the deployed server is left as it is; only one that
                 // points elsewhere is replaced, since a failed add after the remove would lose it.
-                string exePath = McpServerDeployer.DeployedExePath.Replace('\\', '/');
-                if (HasJsonEntry(ClaudeCodeConfigPath, root => IsEntryForCommand(root[MCP_SERVERS_KEY]?[MCP_SERVER_NAME], exePath)))
+                if (HasJsonEntry(ClaudeCodeConfigPath, root => IsEntryForServer(root[MCP_SERVERS_KEY]?[McpServerName])))
                     return;
                 if (IsRegisteredInClaudeCode())
-                    RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
+                    RunClaudeCli(claudeCli, $@"mcp remove -s user {McpServerName}");
                 // Quoted so a user profile path with a space stays one argument
-                RunClaudeCli(claudeCli, $@"mcp add -s user {MCP_SERVER_NAME} -- {QuoteArgument(exePath)}");
+                RunClaudeCli(claudeCli, $@"mcp add -s user {McpServerName} -- " +
+                                        string.Join(" ", GetServerCommandLine().Select(QuoteArgument)));
                 return;
             }
             AddToJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, BuildStdioServerEntry(), false);
@@ -271,7 +276,7 @@ namespace SkylineAiConnector
             string claudeCli = FindClaudeCli();
             if (claudeCli != null)
             {
-                RunClaudeCli(claudeCli, $@"mcp remove -s user {MCP_SERVER_NAME}");
+                RunClaudeCli(claudeCli, $@"mcp remove -s user {McpServerName}");
                 return;
             }
             RemoveFromJsonConfig(ClaudeCodeConfigPath, MCP_SERVERS_KEY, false);
@@ -421,7 +426,7 @@ namespace SkylineAiConnector
 
         // -- Codex --
 
-        private const string CODEX_SERVER_TABLE = "[mcp_servers." + MCP_SERVER_NAME + "]";
+        private static string CodexServerTable => "[mcp_servers." + McpServerName + "]";
 
         private static string CodexHome
         {
@@ -455,7 +460,7 @@ namespace SkylineAiConnector
                     return false;
                 foreach (string line in File.ReadLines(configPath))
                 {
-                    if (line.Trim() == CODEX_SERVER_TABLE)
+                    if (line.Trim() == CodexServerTable)
                         return true;
                 }
                 return false;
@@ -468,12 +473,12 @@ namespace SkylineAiConnector
 
         public static void AddToCodex()
         {
-            RunCodexCli("mcp", "add", MCP_SERVER_NAME, "--", McpServerDeployer.DeployedExePath);
+            RunCodexCli("mcp", "add", McpServerName, "--", McpServerDeployer.DeployedExePath);
         }
 
         public static void RemoveFromCodex()
         {
-            RunCodexCli("mcp", "remove", MCP_SERVER_NAME);
+            RunCodexCli("mcp", "remove", McpServerName);
         }
 
         /// <summary>
@@ -664,7 +669,7 @@ namespace SkylineAiConnector
             EditJsonFile(configPath, root =>
             {
                 var servers = EnsureObject(root, serversKey);
-                servers[MCP_SERVER_NAME] = serverEntry;
+                servers[McpServerName] = serverEntry;
             }, replaceUnreadable);
         }
 
@@ -676,7 +681,7 @@ namespace SkylineAiConnector
             EditJsonFile(configPath, root =>
             {
                 var servers = root[serversKey]?.AsObject();
-                servers?.Remove(MCP_SERVER_NAME);
+                servers?.Remove(McpServerName);
             }, replaceUnreadable);
         }
 
@@ -686,7 +691,7 @@ namespace SkylineAiConnector
         private static bool IsRegisteredInJsonConfig(string configPath, string serversKey)
         {
             return HasJsonEntry(configPath,
-                root => root[serversKey]?[MCP_SERVER_NAME]);
+                root => root[serversKey]?[McpServerName]);
         }
 
         // -- Server entry builders --
@@ -796,13 +801,35 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// Returns the server entry if it runs the given executable, else null.
+        /// The command and arguments that start the deployed server, as the claude command takes them after
+        /// "--" and an entry holds them in "command" and "args". The native Windows server takes no
+        /// arguments; a server started through dotnet takes its dll as one.
         /// </summary>
-        private static JsonNode IsEntryForCommand(JsonNode entry, string exePath)
+        private static string[] GetServerCommandLine()
         {
-            string command = (entry?["command"] as JsonValue)?.TryGetValue(out string value) == true ? value : null;
-            return command != null &&
-                   string.Equals(command.Replace('\\', '/'), exePath, StringComparison.OrdinalIgnoreCase)
+            return new[] { McpServerDeployer.DeployedExePath.Replace('\\', '/') };
+        }
+
+        /// <summary>
+        /// Returns the server entry if it runs <see cref="GetServerCommandLine"/>, its command and then all of
+        /// its arguments, else null.
+        /// </summary>
+        private static JsonNode IsEntryForServer(JsonNode entry)
+        {
+            var commandLine = new List<string>();
+            if ((entry?["command"] as JsonValue)?.TryGetValue(out string command) != true)
+                return null;
+            commandLine.Add(command);
+            foreach (var argument in entry["args"] as JsonArray ?? new JsonArray())
+            {
+                if ((argument as JsonValue)?.TryGetValue(out string text) != true)
+                    return null;
+                commandLine.Add(text);
+            }
+            var serverCommandLine = GetServerCommandLine();
+            return commandLine.Count == serverCommandLine.Length &&
+                   commandLine.Zip(serverCommandLine, (actual, expected) =>
+                       string.Equals(actual.Replace('\\', '/'), expected, StringComparison.OrdinalIgnoreCase)).All(match => match)
                 ? entry
                 : null;
         }

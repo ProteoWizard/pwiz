@@ -20,11 +20,14 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Ionic.Zip;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.Zip;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
@@ -93,6 +96,147 @@ namespace pwiz.SkylineTestFunctional
             TestToolFullyUpdated();
             TestMultipleTools();
             TestImageLoad();
+            TestManifestDisplay();
+        }
+
+        /// <summary>
+        /// A tool with a tool.json shows its localized description and which versions of Skyline it
+        /// supports, and cannot be installed in a version of Skyline older than it requires, or on a
+        /// platform none of its menu items run on.
+        /// </summary>
+        private void TestManifestDisplay()
+        {
+            var skylineVersion = ToolManifest.CurrentSkylineVersion;
+            var nextMajorVersion = new Version(skylineVersion.Major + 1, 0);
+            var manifest = new ToolManifest
+            {
+                Identifier = IDENTIFIER,
+                Version = VERSION,
+                // Not the name in info.properties, which is all the Tool Store itself knows
+                Name = new LocalizedText("English name")
+                {
+                    Translations = { { "ja", "Japanese name" }, { "zh", "Chinese name" } }
+                },
+                Description = new LocalizedText("English description")
+                {
+                    Translations = { { "ja", "Japanese description" }, { "zh", "Chinese description" } }
+                },
+                MinSkylineVersion = nextMajorVersion,
+                MenuItems = { new ToolManifestMenuItem { Title = new LocalizedText(TITLE), Command = COMMAND } }
+            };
+            string manifestName = manifest.Name.GetText(CultureInfo.CurrentUICulture);
+
+            // Too new for this Skyline
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    manifestName, Skyline.Program.Name, nextMajorVersion, skylineVersion));
+
+            // Installable, with a menu item that needs a newer Skyline
+            manifest.MinSkylineVersion = new Version(1, 0);
+            manifest.MenuItems.Add(new ToolManifestMenuItem
+            {
+                Title = new LocalizedText("Later"), Command = COMMAND, MinSkylineVersion = nextMajorVersion
+            });
+            var toolStoreDlg = ShowManifestTool(manifest);
+            RunUI(() =>
+            {
+                Assert.AreEqual(1, toolStoreDlg.VisibleToolCount);
+                Assert.IsTrue(toolStoreDlg.IsSelectedToolCompatible);
+                Assert.AreEqual(manifestName, toolStoreDlg.SelectedToolText);
+                Assert.AreEqual(GetExpectedDescription(manifest, TextUtil.LineSeparate(
+                    string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_Requires__0__version__1__or_later_,
+                        Skyline.Program.Name, manifest.MinSkylineVersion),
+                    string.Format(ToolsUIResources.ToolStoreDlg_GetSkylineVersionText_More_of_this_tool_s_menu_items_are_available_in__0__version__1__and_later_,
+                        Skyline.Program.Name, nextMajorVersion))), toolStoreDlg.DescriptionText);
+                Assert.IsTrue(toolStoreDlg.InstallEnabled);
+            });
+            OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
+
+            // Menu items only for other versions of Skyline
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(TITLE), Command = COMMAND, BeforeSkylineVersion = new Version(1, 0)
+            });
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    manifestName, Skyline.Program.Name, skylineVersion));
+
+            // Menu items only for other platforms
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(TITLE), Command = COMMAND,
+                Platforms = new List<string> { ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX }
+            });
+            TestIncompatibleManifestTool(manifest,
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifestName, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
+        }
+
+        /// <summary>
+        /// A tool this Skyline cannot install is left out of the list until incompatible tools are
+        /// asked for, and then says why it cannot be installed.
+        /// </summary>
+        private void TestIncompatibleManifestTool(ToolManifest manifest, string expectedMessage)
+        {
+            var toolStoreDlg = ShowManifestTool(manifest);
+            RunUI(() =>
+            {
+                Assert.AreEqual(1, toolStoreDlg.ToolCount);
+                Assert.AreEqual(0, toolStoreDlg.VisibleToolCount);
+                Assert.IsFalse(toolStoreDlg.InstallEnabled);
+
+                toolStoreDlg.ShowIncompatibleTools = true;
+                Assert.AreEqual(1, toolStoreDlg.VisibleToolCount);
+                Assert.IsFalse(toolStoreDlg.IsSelectedToolCompatible);
+                Assert.AreEqual(manifest.Name.GetText(CultureInfo.CurrentUICulture), toolStoreDlg.SelectedToolText);
+                Assert.AreEqual(GetExpectedDescription(manifest, expectedMessage), toolStoreDlg.DescriptionText);
+                Assert.IsFalse(toolStoreDlg.InstallEnabled);
+
+                toolStoreDlg.ShowIncompatibleTools = false;
+                Assert.AreEqual(0, toolStoreDlg.VisibleToolCount);
+            });
+            OkDialog(toolStoreDlg, toolStoreDlg.CancelButton.PerformClick);
+        }
+
+        /// <summary>
+        /// Shows the Tool Store with a tool zip holding the manifest, and waits for the store to
+        /// read the manifest from it.
+        /// </summary>
+        private ToolStoreDlg ShowManifestTool(ToolManifest manifest)
+        {
+            string toolsDir = TestFilesDir.GetTestPath("TestManifestDisplay");
+            DirectoryEx.SafeDelete(toolsDir);
+            Directory.CreateDirectory(toolsDir);
+            using (var zipFile = new ZipFile())
+            {
+                string toolInf = ToolManifest.TOOL_INF + "/";
+                zipFile.AddEntry(toolInf + ToolInstaller.INFO_PROPERTIES, TextUtil.LineSeparate(
+                    "Name = " + INFO_NAME, "Version = " + VERSION, "Identifier = " + IDENTIFIER,
+                    "Author = " + AUTHOR, "Provider = " + PROVIDER, "Description = " + DESCRIPTION));
+                // With a byte order mark, as an editor may well save it
+                zipFile.AddEntry(toolInf + ToolManifest.FILE_NAME,
+                    Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(manifest.Serialize())).ToArray());
+                zipFile.Save(Path.Combine(toolsDir, INFO_NAME + ToolDescription.EXT_INSTALL));
+            }
+            var client = CreateToolStoreClient("TestManifestDisplay");
+            try
+            {
+                var toolStoreDlg = ShowDialog<ToolStoreDlg>(() => ShowToolStore(client));
+                WaitForConditionUI(() => toolStoreDlg.IsManifestRead);
+                return toolStoreDlg;
+            }
+            finally
+            {
+                client.Dispose();
+            }
+        }
+
+        private static string GetExpectedDescription(ToolManifest manifest, string skylineVersionText)
+        {
+            return TextUtil.LineSeparate(skylineVersionText, string.Empty,
+                manifest.Description.GetText(CultureInfo.CurrentUICulture));
         }
 
         private TestToolStoreClient CreateToolStoreClient()
@@ -351,7 +495,7 @@ namespace pwiz.SkylineTestFunctional
                         // extract files
                         zipFile.ExtractAll(path, ExtractExistingFileAction.OverwriteSilently);
 
-                        var toolInf = new DirectoryInfo(Path.Combine(path, ToolInstaller.TOOL_INF));
+                        var toolInf = new DirectoryInfo(Path.Combine(path, ToolManifest.TOOL_INF));
                         if (!Directory.Exists(toolInf.FullName))
                             continue;
 
@@ -406,7 +550,7 @@ namespace pwiz.SkylineTestFunctional
                 throw new ToolExecutionException(ToolsUIResources.TestToolStoreClient_GetToolZipFile_Cannot_find_a_file_with_that_identifier_);
 
             // Use HttpClientTestHelper to mock the download and call the real production code
-            var uri = new UriBuilder(WebToolStoreClient.TOOL_STORE_URI)
+            var uri = new UriBuilder(WebToolStoreClient.ToolStoreUri)
             {
                 Path = "/skyts/home/downloadTool.view",
                 Query = @"lsid=" + Uri.EscapeDataString(packageIdentifier)
@@ -428,6 +572,12 @@ namespace pwiz.SkylineTestFunctional
             }
 
             return null;
+        }
+
+        public ToolManifest GetToolManifest(ToolStoreItem tool)
+        {
+            using var zipStream = File.OpenRead(tool.FilePath);
+            return ToolManifest.ReadFromZip(new StreamZipReader(zipStream));
         }
 
         public bool IsToolUpdateAvailable(string identifier, Version version)

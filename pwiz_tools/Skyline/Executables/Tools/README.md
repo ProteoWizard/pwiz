@@ -26,7 +26,9 @@ or provide standalone analysis capabilities.
 - **SkylineMcp** - MCP (Model Context Protocol) server for AI-assisted Skyline operations
 
 ### Utilities
-- **AdvancedEditingCommands** - extended editing operations for Skyline
+- **AdvancedEditingCommands** - extended editing operations for Skyline (marking truncated
+  transitions non-quantitative, sorting proteins); also the test case for `tool-inf/tool.json`,
+  with a .NET Framework build for older Skylines and a .NET 10 build for newer ones
 - **Skyline Gadget** - Windows desktop gadget for Skyline status
 
 ## Adding New Tools

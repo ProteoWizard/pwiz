@@ -38,11 +38,16 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// The server/ subdirectory where MCP server files are deployed.
+        /// The server/ subdirectory where MCP server files are deployed, or a sandbox's own folder.
         /// </summary>
         public static string ServerDir
         {
-            get { return Path.Combine(DeployDir, SERVER_SUBFOLDER); }
+            get
+            {
+                return ConnectorSandbox.IsActive
+                    ? ConnectorSandbox.GetServerDir(DeployDir)
+                    : Path.Combine(DeployDir, SERVER_SUBFOLDER);
+            }
         }
 
         /// <summary>
@@ -54,16 +59,23 @@ namespace SkylineAiConnector
         }
 
         /// <summary>
-        /// The mcp-server/ subfolder next to the running connector executable.
-        /// When installed via Skyline External Tools, this is where the tool ZIP
-        /// extracts the MCP server binaries.
+        /// The mcp-server/ folder at the root of the installed tool ZIP, where it extracts the MCP
+        /// server binaries: next to the .NET Framework connector, which is at the root, or one
+        /// folder up from the .NET 10 connector, which is in net10/.
         /// </summary>
         private static string SourceDir
         {
             get
             {
                 string connectorDir = AppDomain.CurrentDomain.BaseDirectory;
-                return Path.Combine(connectorDir, MCP_SERVER_SUBFOLDER);
+                string sourceDir = Path.Combine(connectorDir, MCP_SERVER_SUBFOLDER);
+                if (!Directory.Exists(sourceDir))
+                {
+                    string parentDir = Path.GetDirectoryName(connectorDir.TrimEnd(Path.DirectorySeparatorChar));
+                    if (parentDir != null && Directory.Exists(Path.Combine(parentDir, MCP_SERVER_SUBFOLDER)))
+                        sourceDir = Path.Combine(parentDir, MCP_SERVER_SUBFOLDER);
+                }
+                return sourceDir;
             }
         }
 

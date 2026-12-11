@@ -20,11 +20,14 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Alerts;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Tools;
@@ -83,6 +86,16 @@ namespace pwiz.SkylineTestFunctional
                 TestSharedToolCannotBeReinstalled();
 
                 TestPackageVersioning();
+
+                TestInfoPropertiesPackages();
+
+                TestToolManifest();
+
+                TestHiddenToolManifestItem();
+
+                TestInvalidToolManifest();
+
+                TestCanceledProgramInstall();
 
                 ClearAllTools();
                 if (Skyline.Program.StressTest)
@@ -370,6 +383,248 @@ namespace pwiz.SkylineTestFunctional
             Assert.AreEqual("3.2.3",ListPackages[1].Version);
             Assert.AreEqual("noVersionPackage", ListPackages[2].Name);
             Assert.AreEqual(null,ListPackages[2].Version);
+        }
+
+        /// <summary>
+        /// The packages for the program in the Command of info.properties are installed even when no
+        /// menu item runs that program.
+        /// </summary>
+        private void TestInfoPropertiesPackages()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InfoPropertiesPackages");
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = InfoPropertiesPackages", "Version = 1.0", "Identifier = InfoPropertiesPackages",
+                "Command = $(ProgramPath(BogusProgram,3.0.1))", "Package1 = InfoPackage");
+            WriteToolInfFile(toolPath, "Web.properties", "Title = Web", "Command = https://example.com/web");
+
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            var packages = retval.Installations[new ProgramPathContainer("BogusProgram", "3.0.1")];
+            AssertEx.AreEqual("InfoPackage", string.Join(", ", packages.Select(package => package.Name)));
+            foreach (var tool in retval.ValidToolsFound)
+            {
+                Settings.Default.ToolList.Remove(tool);
+            }
+        }
+
+        /// <summary>
+        /// A tool.json with a null where a menu item or a translation belongs is reported as a bad
+        /// file rather than crashing the installation.
+        /// </summary>
+        private void TestInvalidToolManifest()
+        {
+            string toolPath = TestFilesDir.GetTestPath("InvalidToolManifest");
+            const string header = @"{""identifier"": ""InvalidToolManifest"", ""version"": ""1.0"", ""name"": ""InvalidToolManifest"", ""menuItems"": [";
+            foreach (var menuItems in new[]
+                     {
+                         @"null",
+                         @"{""title"": {""en"": ""Title"", ""ja"": null}, ""command"": ""https://example.com/""}"
+                     })
+            {
+                WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, header + menuItems + @"]}");
+                AssertEx.ThrowsException<ToolExecutionException>(() =>
+                        ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                    exception => AssertEx.Contains(exception.Message,
+                        string.Format(ToolsResources.ToolInstaller_GetToolInfo_Failed_to_process_the__0__file, ToolManifest.FILE_NAME)));
+            }
+        }
+
+        /// <summary>
+        /// A tool with a tool-inf/tool.json installs the menu items it lists for this version of
+        /// Skyline and this platform, with their translated titles, and not the .properties items
+        /// older versions get.
+        /// </summary>
+        private void TestToolManifest()
+        {
+            var skylineVersion = ToolManifest.CurrentSkylineVersion;
+            var nextMajorVersion = new Version(skylineVersion.Major + 1, 0);
+            var manifest = new ToolManifest
+            {
+                Identifier = "ToolManifestTest",
+                Version = "1.0",
+                Name = new LocalizedText("ToolManifestTest"),
+                MenuItems =
+                {
+                    NewManifestMenuItem("Reduced", null, new Version(1, 0)),
+                    NewManifestMenuItem("Full", new Version(1, 0), null),
+                    NewManifestMenuItem("Current", null, nextMajorVersion),
+                    NewManifestMenuItem("Future", nextMajorVersion, null),
+                    NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX),
+                    NewManifestMenuItem("Everywhere", null, null, ToolManifestMenuItem.PLATFORM_WINDOWS,
+                        ToolManifestMenuItem.PLATFORM_MACOS, ToolManifestMenuItem.PLATFORM_LINUX)
+                }
+            };
+            manifest.MenuItems[1].Title.Translations.Add("ja", "Full ja");
+            manifest.MenuItems[1].Title.Translations.Add("zh", "Full zh");
+            // The name the tutorial folders use for Skyline's Chinese, which is zh-Hans
+            manifest.MenuItems[2].Title.Translations.Add("zh-CHS", "Current zh");
+            string toolPath = TestFilesDir.GetTestPath("ToolManifestTest");
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = ToolManifestTest", "Version = 1.0", "Identifier = ToolManifestTest");
+            WriteToolInfFile(toolPath, "Fallback.properties", "Title = Fallback", "Command = https://example.com/fallback");
+
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            AssertEx.AreEqual("Full, Current, Everywhere", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+
+            var fullTool = retval.ValidToolsFound[0];
+            Assert.AreEqual("Full ja", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => fullTool.DisplayTitle));
+            Assert.AreEqual("Full", LocalizationHelper.CallWithCulture(new CultureInfo("en-US"), () => fullTool.DisplayTitle));
+            var currentTool = retval.ValidToolsFound[1];
+            Assert.AreEqual("Current zh", LocalizationHelper.CallWithCulture(new CultureInfo("zh-Hans"), () => currentTool.DisplayTitle));
+            Assert.AreEqual("Current", LocalizationHelper.CallWithCulture(new CultureInfo("ja"), () => currentTool.DisplayTitle));
+            AssertEx.Serializable(fullTool, (expected, actual) =>
+                AssertEx.AreEqual(expected.TitleTranslations["ja"], actual.TitleTranslations["ja"]),
+                checkAgainstSkylineSchema: false);
+            foreach (var tool in retval.ValidToolsFound)
+            {
+                Settings.Default.ToolList.Remove(tool);
+            }
+
+            // A version of Skyline older than the tool's minimum refuses to install it
+            manifest.MinSkylineVersion = nextMajorVersion;
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(
+                    ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__requires__1__version__2__or_later__This_is_version__3__,
+                    manifest.Name.Text, Skyline.Program.Name, nextMajorVersion, skylineVersion));
+
+            // Nor a tool with menu items, none of them for this version of Skyline, which would
+            // replace an installed version of the tool with nothing
+            manifest.MinSkylineVersion = null;
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(NewManifestMenuItem("Reduced", null, new Version(1, 0)));
+            manifest.MenuItems.Add(NewManifestMenuItem("Future", nextMajorVersion, null));
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(
+                    ToolsResources.ToolManifest_GetIncompatibilityMessage_The_tool__0__has_no_Tools_menu_items_for__1__version__2__,
+                    manifest.Name.Text, Skyline.Program.Name, skylineVersion));
+
+            // Nor does it install a tool whose menu items run only on other platforms
+            manifest.MenuItems.Clear();
+            manifest.MenuItems.Add(NewManifestMenuItem("Mac", null, null, ToolManifestMenuItem.PLATFORM_MACOS));
+            manifest.MenuItems.Add(NewManifestMenuItem("Linux", null, null, ToolManifestMenuItem.PLATFORM_LINUX));
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            AssertEx.ThrowsException<ToolExecutionException>(() =>
+                    ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport()),
+                string.Format(ToolsResources.ToolInstaller_UnpackZipTool_The_tool__0__does_not_run_on__1__,
+                    manifest.Name.Text, ToolManifestMenuItem.GetPlatformDisplayName(ToolManifestMenuItem.PLATFORM_WINDOWS)));
+        }
+
+        /// <summary>
+        /// A tool.json menu item marked hidden is installed, kept through saving the settings, and
+        /// shown on the Tools menu only when Shift is held as it opens.
+        /// </summary>
+        private void TestHiddenToolManifestItem()
+        {
+            var manifest = new ToolManifest
+            {
+                Identifier = "HiddenToolManifestTest",
+                Version = "1.0",
+                Name = new LocalizedText("HiddenToolManifestTest"),
+                MenuItems =
+                {
+                    NewManifestMenuItem("Shown", null, null),
+                    NewManifestMenuItem("Hidden", null, null)
+                }
+            };
+            manifest.MenuItems[1].Hidden = true;
+            string toolPath = TestFilesDir.GetTestPath("HiddenToolManifestTest");
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, ToolInstaller.INFO_PROPERTIES,
+                "Name = HiddenToolManifestTest", "Version = 1.0", "Identifier = HiddenToolManifestTest");
+
+            Settings.Default.ToolList.Clear();
+            var retval = ToolInstaller.UnpackZipTool(toolPath, new UnpackZipToolTestSupport());
+            AssertEx.AreEqual("Shown, Hidden", string.Join(", ", retval.ValidToolsFound.Select(tool => tool.Title)));
+            var hiddenTool = retval.ValidToolsFound[1];
+            Assert.IsFalse(retval.ValidToolsFound[0].Hidden);
+            Assert.IsTrue(hiddenTool.Hidden);
+            AssertEx.Serializable(hiddenTool, (expected, actual) => Assert.IsTrue(actual.Hidden),
+                checkAgainstSkylineSchema: false);
+
+            RunUI(() =>
+            {
+                SkylineWindow.PopulateToolsMenu(false);
+                Assert.AreEqual("Shown", SkylineWindow.GetToolText(0));
+                Assert.IsNull(SkylineWindow.GetToolMenuItem(1));
+                SkylineWindow.PopulateToolsMenu(true);
+                Assert.AreEqual("Shown", SkylineWindow.GetToolText(0));
+                Assert.AreEqual("Hidden", SkylineWindow.GetToolText(1));
+            });
+            Settings.Default.ToolList.Clear();
+            RunUI(() => SkylineWindow.PopulateToolsMenu(false));
+        }
+
+        private static ToolManifestMenuItem NewManifestMenuItem(string title, Version minSkylineVersion, Version beforeSkylineVersion,
+            params string[] platforms)
+        {
+            return new ToolManifestMenuItem
+            {
+                Title = new LocalizedText(title),
+                Command = "https://example.com/" + title,
+                MinSkylineVersion = minSkylineVersion,
+                BeforeSkylineVersion = beforeSkylineVersion,
+                Platforms = platforms.Length > 0 ? platforms.ToList() : null
+            };
+        }
+
+        /// <summary>
+        /// Canceling the installation of a program the tool needs, the last question installing asks,
+        /// leaves Skyline's tools and reports as they were.
+        /// </summary>
+        private void TestCanceledProgramInstall()
+        {
+            const string reportName = "CanceledInstallReport";
+            string toolPath = TestFilesDir.GetTestPath("CanceledProgramInstall");
+            var manifest = new ToolManifest
+            {
+                Identifier = "CanceledProgramInstall",
+                Version = "1.0",
+                Name = new LocalizedText("CanceledProgramInstall"),
+                ReportFiles = { "Report.skyr" },
+                Programs = { new ToolManifestProgram { Name = "BogusProgram", Version = "4.0", Packages = { new ToolPackage { Name = "BogusPackage" } } } },
+                MenuItems = { new ToolManifestMenuItem { Title = new LocalizedText("CanceledTool"), Command = "$(ProgramPath(BogusProgram,4.0))" } }
+            };
+            WriteToolInfFile(toolPath, ToolManifest.FILE_NAME, manifest.Serialize());
+            WriteToolInfFile(toolPath, "Report.skyr",
+                File.ReadAllText(TestFilesDir.GetTestPath("TestReport.skyr")).Replace("Test Report", reportName));
+            var reportKey = PersistedViews.ExternalToolsGroup.Id.ViewName(reportName);
+            Assert.IsFalse(ReportSharing.GetExistingReports().ContainsKey(reportKey));
+            int toolCount = Settings.Default.ToolList.Count;
+
+            Assert.IsNull(ToolInstaller.UnpackZipTool(toolPath, new CancelProgramInstallSupport()));
+            Assert.IsFalse(ReportSharing.GetExistingReports().ContainsKey(reportKey));
+            Assert.AreEqual(toolCount, Settings.Default.ToolList.Count);
+        }
+
+        private class CancelProgramInstallSupport : IUnpackZipToolSupport
+        {
+            public bool? ShouldOverwriteAnnotations(List<AnnotationDef> annotations)
+            {
+                return true;
+            }
+
+            public bool? ShouldOverwrite(string toolCollectionName, string toolCollectionVersion, List<ReportOrViewSpec> reportList, string foundVersion,
+                string newCollectionName)
+            {
+                return true;
+            }
+
+            public string InstallProgram(ProgramPathContainer ppc, ICollection<ToolPackage> packages, string pathToInstallScript)
+            {
+                return null;
+            }
+        }
+
+        private static void WriteToolInfFile(string toolPath, string fileName, params string[] lines)
+        {
+            string toolInfDir = Path.Combine(toolPath, ToolManifest.TOOL_INF);
+            Directory.CreateDirectory(toolInfDir);
+            File.WriteAllLines(Path.Combine(toolInfDir, fileName), lines);
         }
 
 

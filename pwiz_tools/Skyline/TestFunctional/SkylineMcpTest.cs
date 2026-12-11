@@ -56,16 +56,15 @@ namespace pwiz.SkylineTestFunctional
 
         // The version stamped into the committed SkylineAiConnector.zip: both
         // tool-inf/info.properties (what the Tool Store shows) and the bundled
-        // binaries. This is intentionally a hand-entered constant, NOT the running
-        // Skyline version. Skyline's version is day-of-year derived and changes
-        // every day, so asserting equality with the live version would fail the
-        // day after any commit. The committed ZIP only changes when someone
-        // rebuilds it, so bumping this constant in lockstep with a rebuild is the
-        // discipline gate that catches a forgotten rebuild. (A stale ZIP once
-        // shipped stamped 26.1.1.077 while its own info.properties Requires line
+        // binaries. This is intentionally a constant, NOT the running Skyline
+        // version. Skyline's version is day-of-year derived and changes every
+        // day, so asserting equality with the live version would fail the day
+        // after any commit. Building SkylineAiConnector.csproj sets this to the
+        // version of the ZIP it makes, so a ZIP committed without this file, or
+        // this file without the ZIP, fails here. (A stale ZIP once shipped
+        // stamped 26.1.1.077 while its own info.properties Requires line
         // demanded 26.1.1.083 - a ZIP that fails its own stated requirement.)
-        // When you rebuild SkylineAiConnector.zip, update this to match.
-        private const string EXPECTED_ZIP_VERSION = "26.1.2.342";
+        private const string EXPECTED_ZIP_VERSION = "26.1.2.344";
 
         // Short FASTA for a quick import test
         private const string TEST_FASTA =
@@ -102,7 +101,8 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
             RunDlg<ConfigureToolsDlg>(SkylineWindow.ShowConfigureToolsDlg, dlg =>
             {
                 dlg.InstallZipTool(zipPath);
-                AssertEx.AreEqual(expectedToolName, dlg.textTitle.Text);
+                // The dialog selects the last item installed, the hidden sandbox one
+                AssertEx.AreEqual(expectedToolName, dlg.ToolList.First().Title);
                 dlg.OkDialog();
             });
             RunUI(() =>
@@ -125,7 +125,7 @@ RREAEDLQVGQVELGGGPGAGSLQPLALEGSLQKRGIVEQCCTSICSLYQLENYCN";
                 TextUtil.LineSeparate(
                     @"SkylineAiConnector.zip version does not match EXPECTED_ZIP_VERSION.",
                     @"Rebuild SkylineAiConnector (which restamps info.properties from AssemblyInfo.cs)" +
-                    @" and update EXPECTED_ZIP_VERSION to match the new build."));
+                    @" and commit the ZIP together with the EXPECTED_ZIP_VERSION it sets in this file."));
         }
 
         private void TestMcpServerEndToEnd()

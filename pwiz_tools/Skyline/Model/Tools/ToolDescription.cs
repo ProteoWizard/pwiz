@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -26,6 +27,7 @@ using System.Threading;
 using System.Xml;
 using System.Xml.Schema;
 using System.Xml.Serialization;
+using Newtonsoft.Json;
 using pwiz.Common.Collections;
 using pwiz.Common.DataBinding;
 using pwiz.Common.SystemUtil;
@@ -75,7 +77,9 @@ namespace pwiz.Skyline.Model.Tools
 
         public ToolDescription(ToolDescription t)
             : this(t.Title, t.Command, t.Arguments, t.InitialDirectory, t.OutputToImmediateWindow, t.ReportTitle, t.ArgsCollectorDllPath, t.ArgsCollectorClassName, t.ToolDirPath, t.Annotations, t.PackageVersion, t.PackageIdentifier, t.PackageName, t.UpdateAvailable )
-        {            
+        {
+            TitleTranslations = t.TitleTranslations;
+            Hidden = t.Hidden;
         }
 
         public ToolDescription(string title, string command, string reportTitle)
@@ -132,6 +136,29 @@ namespace pwiz.Skyline.Model.Tools
         public string PackageIdentifier { get; set; }
         public string PackageName { get; set; }
         public bool UpdateAvailable { get; set; }
+
+        /// <summary>
+        /// Translations of <see cref="Title"/> from an installed tool's tool.json, by culture name.
+        /// The English <see cref="Title"/> stays the tool's key.
+        /// </summary>
+        public Dictionary<string, string> TitleTranslations { get; set; }
+
+        /// <summary>
+        /// Shown on the Tools menu only while Shift is held as the menu opens, like Help > Submit
+        /// Error Report: a menu item from a tool.json for developers and testers, not for every user.
+        /// </summary>
+        public bool Hidden { get; set; }
+
+        /// <summary>
+        /// The text of the tool's menu item in the current user interface language.
+        /// </summary>
+        public string DisplayTitle
+        {
+            get
+            {
+                return new LocalizedText(Title) { Translations = TitleTranslations }.GetText(CultureInfo.CurrentUICulture);
+            }
+        }
 
         public bool IsWebPage { get { return IsWebPageCommand(Command); } }
 
@@ -257,7 +284,9 @@ namespace pwiz.Skyline.Model.Tools
             package_version,
             package_identifier,
             package_name,
-            update_available
+            update_available,
+            title_translations,
+            hidden
         }
         
         private enum EL
@@ -294,6 +323,8 @@ namespace pwiz.Skyline.Model.Tools
             PackageIdentifier = reader.GetAttribute(ATTR.package_identifier) ?? string.Empty;
             PackageName = reader.GetAttribute(ATTR.package_name) ?? string.Empty;
             UpdateAvailable = reader.GetBoolAttribute(ATTR.update_available);
+            TitleTranslations = DeserializeTitleTranslations(reader.GetAttribute(ATTR.title_translations));
+            Hidden = reader.GetBoolAttribute(ATTR.hidden);
             Annotations = new List<AnnotationDef>();
             if (!reader.IsEmptyElement)
             {
@@ -324,7 +355,35 @@ namespace pwiz.Skyline.Model.Tools
             writer.WriteAttributeIfString(ATTR.package_identifier, PackageIdentifier);
             writer.WriteAttributeIfString(ATTR.package_name, PackageName);
             writer.WriteAttribute(ATTR.update_available, UpdateAvailable);
+            // An attribute, not an element, because an older Skyline reading these settings
+            // ignores attributes it does not know but fails on child elements.
+            if (TitleTranslations != null && TitleTranslations.Count > 0)
+                writer.WriteAttribute(ATTR.title_translations, JsonConvert.SerializeObject(TitleTranslations));
+            // Written only when true. An older Skyline ignores it and shows the item.
+            writer.WriteAttribute(ATTR.hidden, Hidden);
             writer.WriteElementList(EL.annotation, Annotations ?? new List<AnnotationDef>());
+        }
+
+        private static Dictionary<string, string> DeserializeTitleTranslations(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return null;
+            Dictionary<string, string> translations;
+            try
+            {
+                translations = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+            }
+            catch (JsonException)
+            {
+                // A damaged settings file costs only the translations, and the tool keeps its English title
+                return null;
+            }
+            if (translations == null)
+                return null;
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var translation in translations.Where(translation => !string.IsNullOrEmpty(translation.Value)))
+                result[translation.Key] = translation.Value;
+            return result;
         }
 
 
@@ -352,7 +411,21 @@ namespace pwiz.Skyline.Model.Tools
                     Equals(ToolDirPath, tool.ToolDirPath) &&
                     Equals(PackageVersion, tool.PackageVersion) &&
                     Equals(PackageIdentifier, tool.PackageIdentifier) &&
-                    Equals(PackageName, tool.PackageName);
+                    Equals(PackageName, tool.PackageName) &&
+                    Equals(Hidden, tool.Hidden) &&
+                    TitleTranslationsEqual(TitleTranslations, tool.TitleTranslations);
+        }
+
+        /// <summary>
+        /// No translations are the same null or empty, which is how they are saved.
+        /// </summary>
+        private static bool TitleTranslationsEqual(Dictionary<string, string> translations1, Dictionary<string, string> translations2)
+        {
+            int count = translations1?.Count ?? 0;
+            if (count != (translations2?.Count ?? 0))
+                return false;
+            return count == 0 || translations1.All(translation =>
+                translations2.TryGetValue(translation.Key, out var text) && Equals(translation.Value, text));
         }
 
         public override bool Equals(object obj)
@@ -375,6 +448,8 @@ namespace pwiz.Skyline.Model.Tools
             hashCode.Add(PackageVersion);
             hashCode.Add(PackageIdentifier);
             hashCode.Add(PackageName);
+            hashCode.Add(Hidden);
+            hashCode.Add(TitleTranslations?.Count ?? 0);
             return hashCode.ToHashCode();
         }
 
@@ -490,6 +565,16 @@ namespace pwiz.Skyline.Model.Tools
             // ReSharper disable once AssignNullToNotNullAttribute
             var tools = GetToolsDirectoryBasis(); // Helps catch Unicode path issues on Windows
             return Path.Combine(skylineDirPath, Program.UnitTest ? $@"{tools}_{LimitDirectoryNameLength()}" : $@"{tools}");
+        }
+
+        /// <summary>
+        /// The folder of what installed tools share and Skyline downloads for them from a source it
+        /// trusts, such as a .NET runtime, one subfolder for each kind. Beside the Tools folder,
+        /// where it is no tool's own folder.
+        /// </summary>
+        public static string GetSharedToolFilesDirectory()
+        {
+            return GetToolsDirectory() + @"Shared";
         }
 
         public static string GetToolsDirectoryBasis()

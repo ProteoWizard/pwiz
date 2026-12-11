@@ -177,6 +177,10 @@ namespace SkylineTool
         public ActionResult DismissWithAcceptButton(string formId) { return CallTyped<ActionResult>(nameof(DismissWithAcceptButton), formId); }
 
         // 1-arg methods
+        public string StartMcpConnection(string alwaysAtStartup = null)
+        {
+            return Call(nameof(StartMcpConnection), alwaysAtStartup);
+        }
         public string GetSelectedElementLocator(string elementType)
         {
             return Call(nameof(GetSelectedElementLocator), elementType);

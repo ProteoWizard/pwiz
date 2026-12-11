@@ -46,6 +46,7 @@ namespace pwiz.Skyline.ToolsUI
             this.textBoxLanguages = new System.Windows.Forms.TextBox();
             this.labelLanguages = new System.Windows.Forms.Label();
             this.buttonToolStore = new System.Windows.Forms.Button();
+            this.cbShowIncompatible = new System.Windows.Forms.CheckBox();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBoxTool)).BeginInit();
             this.SuspendLayout();
             // 
@@ -79,8 +80,10 @@ namespace pwiz.Skyline.ToolsUI
             // listBoxTools
             // 
             resources.ApplyResources(this.listBoxTools, "listBoxTools");
+            this.listBoxTools.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
             this.listBoxTools.FormattingEnabled = true;
             this.listBoxTools.Name = "listBoxTools";
+            this.listBoxTools.DrawItem += new System.Windows.Forms.DrawItemEventHandler(this.listBoxTools_DrawItem);
             this.listBoxTools.SelectedIndexChanged += new System.EventHandler(this.listBoxTools_SelectedIndexChanged);
             // 
             // buttonExit
@@ -149,12 +152,20 @@ namespace pwiz.Skyline.ToolsUI
             this.buttonToolStore.Name = "buttonToolStore";
             this.buttonToolStore.UseVisualStyleBackColor = true;
             this.buttonToolStore.Click += new System.EventHandler(this.buttonToolStore_Click);
-            // 
+            //
+            // cbShowIncompatible
+            //
+            resources.ApplyResources(this.cbShowIncompatible, "cbShowIncompatible");
+            this.cbShowIncompatible.Name = "cbShowIncompatible";
+            this.cbShowIncompatible.UseVisualStyleBackColor = true;
+            this.cbShowIncompatible.CheckedChanged += new System.EventHandler(this.cbShowIncompatible_CheckedChanged);
+            //
             // ToolStoreDlg
-            // 
+            //
             resources.ApplyResources(this, "$this");
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.buttonExit;
+            this.Controls.Add(this.cbShowIncompatible);
             this.Controls.Add(this.buttonToolStore);
             this.Controls.Add(this.textBoxLanguages);
             this.Controls.Add(this.labelLanguages);
@@ -202,5 +213,6 @@ namespace pwiz.Skyline.ToolsUI
         private System.Windows.Forms.TextBox textBoxLanguages;
         private System.Windows.Forms.Label labelLanguages;
         private System.Windows.Forms.Button buttonToolStore;
+        private System.Windows.Forms.CheckBox cbShowIncompatible;
     }
 }
