@@ -26,12 +26,14 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
+using pwiz.Skyline.SettingsUI.Irt;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data.SQLite;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -48,7 +50,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private MsDataFileUri[] _ddaSearchDataSources = Array.Empty<MsDataFileUri>();
         private bool _isFeatureDetectionWorkflow;
         private bool _isRunPeptideSearch;
-        private ImportPeptideSearchDlg.InputFile _inputFileType;
+        private PeptideSearchWizardDlg.InputFile _inputFileType;
+        private Label _lblCirtPeptides;
+        private NumericUpDown _numCirtPeptides;
+        private CheckBox _cbRecalibrateIrt;
 
         public BuildPeptideSearchLibraryControl(IModifyDocumentContainer documentContainer, ImportPeptideSearch importPeptideSearch, LibraryManager libraryManager, bool isRunPeptideSearch)
         {
@@ -73,15 +78,114 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 panel1.Hide();
                 if (ImportPeptideSearch.IsDIASearch)
-                    InputFileType = ImportPeptideSearchDlg.InputFile.dia_raw;
+                    InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
                 else
-                    InputFileType = ImportPeptideSearchDlg.InputFile.dda_raw;
+                    InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
+                AddIrtRunOptions();
             }
             else
             {
-                InputFileType = ImportPeptideSearchDlg.InputFile.search_result;
+                InputFileType = PeptideSearchWizardDlg.InputFile.search_result;
             }
         }
+
+        /// <summary>
+        /// Run Peptide Search calibrates the library it builds without asking, so the choices the
+        /// import wizard asks for after building the library are made here, beside the standard.
+        /// </summary>
+        private void AddIrtRunOptions()
+        {
+            const int spacing = 14;
+            // The library filter checkboxes share a row just below the files they filter, apart from
+            // the standard, which leaves the row below the standard for Recalibrate
+            const int filterSpacing = 7;
+            int rowBelowStandard = cbIncludeAmbiguousMatches.Top;
+            int rowHeight = cbFilterForDocumentPeptides.Top - cbIncludeAmbiguousMatches.Top;
+            cbIncludeAmbiguousMatches.Top = gridSearchFiles.Bottom + filterSpacing;
+            cbFilterForDocumentPeptides.Location = new Point(
+                Math.Max(comboStandards.Right, cbIncludeAmbiguousMatches.Right) + spacing, cbIncludeAmbiguousMatches.Top);
+            lblStandardPeptides.Top += rowHeight;
+            comboStandards.Top += rowHeight;
+            rowBelowStandard += rowHeight;
+
+            _lblCirtPeptides = new Label
+            {
+                AutoSize = true,
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                Location = new Point(comboStandards.Right + spacing, lblStandardPeptides.Top),
+                Name = @"lblCirtPeptides",
+                Text = PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_standard_peptides_
+            };
+            _numCirtPeptides = new NumericUpDown
+            {
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                Location = new Point(_lblCirtPeptides.Left, comboStandards.Top),
+                Width = 60,
+                Minimum = CalibrateIrtDlg.MIN_STANDARD_PEPTIDES,
+                Maximum = IrtStandard.CIRT.Peptides.Count,
+                Value = RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES,
+                Name = @"numCirtPeptides"
+            };
+            _cbRecalibrateIrt = new CheckBox
+            {
+                AutoSize = true,
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                Location = new Point(comboStandards.Left, rowBelowStandard),
+                Name = @"cbRecalibrateIrt",
+                Text = PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values,
+                UseVisualStyleBackColor = true
+            };
+            helpTip.SetToolTip(_numCirtPeptides, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip);
+            helpTip.SetToolTip(_cbRecalibrateIrt, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip);
+            panelPeptideSearch.Controls.AddRange(new Control[] { _lblCirtPeptides, _numCirtPeptides, _cbRecalibrateIrt });
+
+            // Tab order follows the new layout
+            int tabIndex = lblStandardPeptides.TabIndex;
+            foreach (var control in new Control[]
+                     {
+                         cbIncludeAmbiguousMatches, cbFilterForDocumentPeptides, lblStandardPeptides, comboStandards,
+                         _lblCirtPeptides, _numCirtPeptides, _cbRecalibrateIrt
+                     })
+            {
+                control.TabIndex = tabIndex++;
+            }
+            UpdateIrtRunOptions();
+        }
+
+        private bool _standardsHidden;
+
+        private void UpdateIrtRunOptions()
+        {
+            if (_cbRecalibrateIrt == null)
+                return;
+            var standard = IrtStandards;
+            bool hasStandard = standard != null && !standard.IsEmpty;
+            // CiRT peptides become the standard for CiRT, and for Auto when no known standard matches
+            bool mayUseCirt = hasStandard && (standard.IsAuto || ReferenceEquals(standard, IrtStandard.CIRT_SHORT));
+            // Not comboStandards.Visible, which is also false while this page is not on screen
+            _lblCirtPeptides.Visible = _numCirtPeptides.Visible = mayUseCirt && !_standardsHidden;
+            _cbRecalibrateIrt.Visible = hasStandard && !_standardsHidden;
+        }
+
+        /// <summary>
+        /// How many CiRT peptides become the iRT standard when the library holds enough of them (Run Peptide Search).
+        /// </summary>
+        public int CirtPeptideCount
+        {
+            get => _numCirtPeptides != null ? (int) _numCirtPeptides.Value : RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES;
+            set => _numCirtPeptides.Value = Math.Max(_numCirtPeptides.Minimum, Math.Min(_numCirtPeptides.Maximum, value));
+        }
+
+        /// <summary>
+        /// Whether to recalibrate the iRT standard values to the library peptides, when that is possible (Run Peptide Search).
+        /// </summary>
+        public bool RecalibrateIrtStandard
+        {
+            get => _cbRecalibrateIrt?.Checked ?? false;
+            set => _cbRecalibrateIrt.Checked = value;
+        }
+
+        public bool IrtRunOptionsVisible => _cbRecalibrateIrt?.Visible ?? false;
 
         private BuildPeptideSearchLibrarySettings _buildPeptideSearchLibrarySettings;
         public BuildPeptideSearchLibrarySettings BuildLibrarySettings
@@ -97,7 +201,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             private SrmDocument.DOCUMENT_TYPE _docType;
 
             public static BuildPeptideSearchLibrarySettings DEFAULT = new BuildPeptideSearchLibrarySettings(null, null, false,
-                false, ImportPeptideSearchDlg.Workflow.dda, ImportPeptideSearchDlg.InputFile.search_result, SrmDocument.DOCUMENT_TYPE.proteomic);
+                false, PeptideSearchWizardDlg.Workflow.dda, PeptideSearchWizardDlg.InputFile.search_result, SrmDocument.DOCUMENT_TYPE.proteomic);
 
             public override MessageInfo MessageInfo
             {
@@ -116,8 +220,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             public BuildPeptideSearchLibrarySettings(IEnumerable<BuildLibraryGridView.File> files, IrtStandard standard,
                 bool includeAmbiguousMatches, bool filterForDocumentPeptides,
-                ImportPeptideSearchDlg.Workflow workFlow,
-                ImportPeptideSearchDlg.InputFile inputFileType, SrmDocument.DOCUMENT_TYPE docType)
+                PeptideSearchWizardDlg.Workflow workFlow,
+                PeptideSearchWizardDlg.InputFile inputFileType, SrmDocument.DOCUMENT_TYPE docType)
             {
                 SearchFileNames = files?.ToArray() ?? Array.Empty<BuildLibraryGridView.File>();
                 Standard = standard;
@@ -137,9 +241,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             [Track]
             public bool FilterForDocumentPeptides { get; private set; }
             [Track(ignoreDefaultParent: true)]
-            public ImportPeptideSearchDlg.Workflow WorkFlow { get; private set; }
+            public PeptideSearchWizardDlg.Workflow WorkFlow { get; private set; }
             [Track(ignoreDefaultParent: true)]
-            public ImportPeptideSearchDlg.InputFile InputFileType { get; private set; }
+            public PeptideSearchWizardDlg.InputFile InputFileType { get; private set; }
 
             public string LibraryName; // Name of the library being built
 
@@ -190,29 +294,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public bool? PreferEmbeddedSpectra { get; set; }
         public bool DebugMode { get; set; }
 
-        public ImportPeptideSearchDlg.Workflow WorkflowType
+        public PeptideSearchWizardDlg.Workflow WorkflowType
         {
             get
             {
                 if (_isFeatureDetectionWorkflow)
-                    return ImportPeptideSearchDlg.Workflow.feature_detection;
+                    return PeptideSearchWizardDlg.Workflow.feature_detection;
                 if (radioPRM.Checked)
-                    return ImportPeptideSearchDlg.Workflow.prm;
+                    return PeptideSearchWizardDlg.Workflow.prm;
                 if (radioDIA.Checked)
-                    return ImportPeptideSearchDlg.Workflow.dia;
-                return ImportPeptideSearchDlg.Workflow.dda;
+                    return PeptideSearchWizardDlg.Workflow.dia;
+                return PeptideSearchWizardDlg.Workflow.dda;
             }
             set
             {
                 switch (value)
                 {
-                    case ImportPeptideSearchDlg.Workflow.prm:
+                    case PeptideSearchWizardDlg.Workflow.prm:
                         radioPRM.Checked = true;
                         break;
-                    case ImportPeptideSearchDlg.Workflow.dia:
+                    case PeptideSearchWizardDlg.Workflow.dia:
                         radioDIA.Checked = true;
                         break;
-                    case ImportPeptideSearchDlg.Workflow.feature_detection:
+                    case PeptideSearchWizardDlg.Workflow.feature_detection:
                         _isFeatureDetectionWorkflow = true;
                         radioDDA.Checked = true;
                         break;
@@ -223,7 +327,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
-        public ImportPeptideSearchDlg.InputFile InputFileType
+        public PeptideSearchWizardDlg.InputFile InputFileType
         {
             get => _inputFileType;
             set
@@ -394,7 +498,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     }
                     catch (Exception x)
                     {
-                        MessageDlg.ShowWithException(WizardForm, TextUtil.LineSeparate(string.Format(PeptideSearchResources.BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Failed_to_build_the_library__0__,
+                        MessageDlg.ShowWithException(WizardForm, TextUtil.LineSeparate(string.Format(ModelResources.ImportPeptideSearch_Failed_to_build_the_library__0__,
                             Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(DocumentContainer.DocumentFilePath))), x.Message), x);
                         return false;
                     }
@@ -596,20 +700,22 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             return ImportPeptideSearch.HasDocLib;
         }
 
-        public void ForceWorkflow(ImportPeptideSearchDlg.Workflow workflowType)
+        public void ForceWorkflow(PeptideSearchWizardDlg.Workflow workflowType)
         {
             WorkflowType = workflowType;
             grpWorkflow.Hide();
-            if (WorkflowType == ImportPeptideSearchDlg.Workflow.feature_detection)
+            if (WorkflowType == PeptideSearchWizardDlg.Workflow.feature_detection)
             {
                 // Initialize then hide various controls that Hardklor doesn't need
                 panel1.Hide();
                 radioButtonNewLibrary.Checked = true;
                 radioButtonNewLibrary.Hide();
                 radioExistingLibrary.Hide();
-                InputFileType = ImportPeptideSearchDlg.InputFile.dda_raw;
+                InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
                 lblStandardPeptides.Hide();
                 comboStandards.Hide();
+                _standardsHidden = true;
+                UpdateIrtRunOptions();
                 cbIncludeAmbiguousMatches.Hide();
                 cbFilterForDocumentPeptides.Hide();
 
@@ -699,7 +805,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public bool PerformDDASearch
         {
-            get { return InputFileType != ImportPeptideSearchDlg.InputFile.search_result; }
+            get { return InputFileType != PeptideSearchWizardDlg.InputFile.search_result; }
         }
 
         private void OnGridChange(object sender, EventArgs e)
@@ -714,13 +820,14 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void comboStandards_SelectedIndexChanged(object sender, EventArgs e)
         {
             _driverStandards.SelectedIndexChangedEvent(sender, e);
+            UpdateIrtRunOptions();
         }
 
         private void radioDDA_CheckedChanged(object sender, EventArgs e)
         {
             if (radioDDA.Checked && _isRunPeptideSearch)
             {
-                InputFileType = ImportPeptideSearchDlg.InputFile.dda_raw;
+                InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
             }
         }
 
@@ -728,7 +835,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             if (radioDIA.Checked && _isRunPeptideSearch)
             {
-                InputFileType = ImportPeptideSearchDlg.InputFile.dia_raw;
+                InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
             }
         }
 
@@ -736,7 +843,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             if (radioPRM.Checked && _isRunPeptideSearch)
             {
-                InputFileType = ImportPeptideSearchDlg.InputFile.dda_raw;
+                InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
             }
         }
     }

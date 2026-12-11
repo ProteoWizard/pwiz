@@ -155,7 +155,7 @@ namespace TestPerf
             RunUI(() => SkylineWindow.SaveDocument(documentFile));
 
             // Launch the wizard
-            var importPeptideSearchDlg = ShowDialog<ImportPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
+            var importPeptideSearchDlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
 
             // delete -diaumpire files so they get regenerated instead of reused
             RemoveDiaUmpireFiles();
@@ -168,16 +168,14 @@ namespace TestPerf
 
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.spectra_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = searchFiles.Select(f => new MsDataFilePath(f)).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.CIRT_SHORT;
-                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = ImportPeptideSearchDlg.Workflow.dia;
-                importPeptideSearchDlg.BuildPepSearchLibControl.InputFileType = ImportPeptideSearchDlg.InputFile.dia_raw;
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
+                importPeptideSearchDlg.BuildPepSearchLibControl.InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
                 // Check default settings shown in the tutorial
                 Assert.IsFalse(importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches);
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
-                Assert.AreEqual(ImportPeptideSearchDlg.Pages.chromatograms_page, importPeptideSearchDlg.CurrentPage);
+                importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
             });
 
@@ -185,7 +183,7 @@ namespace TestPerf
 
             WaitForDocumentLoaded();
 
-            RunUI(() => Assert.AreEqual(ImportPeptideSearchDlg.Pages.match_modifications_page, importPeptideSearchDlg.CurrentPage));
+            RunUI(() => Assert.AreEqual(PeptideSearchWizardDlg.Pages.match_modifications_page, importPeptideSearchDlg.CurrentPage));
 
             var editStructModListUI =
                 ShowDialog<EditListDlg<SettingsListBase<StaticMod>, StaticMod>>(importPeptideSearchDlg.MatchModificationsControl.ClickAddStructuralModification);
@@ -200,7 +198,60 @@ namespace TestPerf
 
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
-            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.transition_settings_page);
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.AreEqual("Trypsin [KR | P]", importPeptideSearchDlg.ImportFastaControl.Enzyme.GetKey());
+                Assert.AreEqual(0, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(fastaPathForSearch);
+                importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = fastaPathForImport;
+                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod =
+                    Resources.DecoyGeneration_SHUFFLE_SEQUENCE_Shuffle_Sequence;
+                importPeptideSearchDlg.ImportFastaControl.AutoTrain = true;
+                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.ContainsFastaContent);
+            });
+
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
+
+                importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
+                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = _instrumentValues.InstrumentPreset;
+                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = true;
+                importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings = _instrumentValues.AdditionalSettings;
+            });
+
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
+                              PeptideSearchWizardDlg.Pages.dda_search_settings_page);
+                importPeptideSearchDlg.SearchSettingsControl.PrecursorTolerance = _instrumentValues.PrecursorTolerance;
+                importPeptideSearchDlg.SearchSettingsControl.FragmentTolerance = _instrumentValues.FragmentTolerance;
+                importPeptideSearchDlg.SearchSettingsControl.CutoffScore = 0.05;
+                Assert.AreEqual(PropertyNames.CutoffScore_PERCOLATOR_QVALUE, importPeptideSearchDlg.SearchSettingsControl.CutoffLabel);
+                Assert.AreEqual(0.05, importPeptideSearchDlg.SearchSettingsControl.CutoffScore);
+            });
+
+            // Leaving the search settings page makes sure the search tools are installed. Click
+            // asynchronously so the test thread stays free to dismiss the on-demand MSAmanda download
+            // prompt (a modal "Download MSAmanda" MultiButtonMsgDlg); when MSAmanda is already
+            // installed no dialog appears, so TryWaitForOpenForm just times out (no-op).
+            SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
+            var downloaderDlg = TryWaitForOpenForm<MultiButtonMsgDlg>(2000);
+            if (downloaderDlg != null)
+            {
+                OkDialog(downloaderDlg, downloaderDlg.ClickYes);
+                var waitDlg = WaitForOpenForm<LongWaitDlg>();
+                WaitForClosedForm(waitDlg);
+            }
+
+            // We're on the transition settings page.
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
             RunUI(() =>
             {
                 importPeptideSearchDlg.TransitionSettingsControl.ExclusionUseDIAWindow = false;
@@ -232,7 +283,7 @@ namespace TestPerf
             // We're on the "Configure Full-Scan Settings" page of the wizard.
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.full_scan_settings_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
                 if (_instrumentValues.KeepPrecursors)
                     importPeptideSearchDlg.FullScanSettingsControl.PrecursorRes = 20;
                 importPeptideSearchDlg.FullScanSettingsControl.ProductRes = 20;
@@ -261,73 +312,24 @@ namespace TestPerf
             OkDialog(isolationScheme, isolationScheme.OkDialog);
 
             WaitForConditionUI(() => importPeptideSearchDlg.IsNextButtonEnabled);
-            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
-
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
-                Assert.AreEqual("Trypsin [KR | P]", importPeptideSearchDlg.ImportFastaControl.Enzyme.GetKey());
-                Assert.AreEqual(0, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(fastaPathForSearch);
-                importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = fastaPathForImport;
-                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod =
-                    Resources.DecoyGeneration_SHUFFLE_SEQUENCE_Shuffle_Sequence;
-                importPeptideSearchDlg.ImportFastaControl.AutoTrain = true;
-                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.ContainsFastaContent);
-            });
-
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
-                importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
-                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = _instrumentValues.InstrumentPreset;
-                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = true;
-                importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings = _instrumentValues.AdditionalSettings;
-            });
-
-            bool? searchSucceeded = null;
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
-                              ImportPeptideSearchDlg.Pages.dda_search_settings_page);
-                importPeptideSearchDlg.SearchSettingsControl.PrecursorTolerance = _instrumentValues.PrecursorTolerance;
-                importPeptideSearchDlg.SearchSettingsControl.FragmentTolerance = _instrumentValues.FragmentTolerance;
-                importPeptideSearchDlg.SearchSettingsControl.CutoffScore = 0.05;
-                Assert.AreEqual(PropertyNames.CutoffScore_PERCOLATOR_QVALUE, importPeptideSearchDlg.SearchSettingsControl.CutoffLabel);
-                Assert.AreEqual(0.05, importPeptideSearchDlg.SearchSettingsControl.CutoffScore);
-            });
 
             // The search runs DiaUmpire, which (re)writes the -diaumpire outputs. Wrap it in try/finally
             // so they are cleaned from the persistent (shared) source dir even if the search assertion
             // below fails. (Nothing is generated before this point, so earlier failures leave nothing.)
             try
             {
+                // Only the search matters here, so stop the run after it
+                bool? searchSucceeded = null;
                 RunUI(() =>
                 {
                     importPeptideSearchDlg.SearchControl.SearchFinished += (success) => searchSucceeded = success;
-                    importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
+                    importPeptideSearchDlg.AcceptSearchResults = () => false;
                 });
 
-                // Run the search. Click asynchronously so the test thread stays free to dismiss the
-                // on-demand MSAmanda download prompt. On net8 MSAmanda is downloaded on demand (a modal
-                // "Download MSAmanda" MultiButtonMsgDlg shown synchronously by ClickNextButton); on net472
-                // MSAmanda is bundled and no dialog appears, so TryWaitForOpenForm just times out (no-op).
                 SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
-                var downloaderDlg = TryWaitForOpenForm<MultiButtonMsgDlg>(2000);
-                if (downloaderDlg != null)
-                {
-                    OkDialog(downloaderDlg, downloaderDlg.ClickYes);
-                    var waitDlg = WaitForOpenForm<LongWaitDlg>();
-                    WaitForClosedForm(waitDlg);
-                }
-
-                WaitForConditionUI(120 * 600000, () => searchSucceeded.HasValue);
-                Assert.IsTrue(searchSucceeded.Value);
+                WaitForConditionUI(120 * 600000, () => importPeptideSearchDlg.RunSucceeded.HasValue);
+                Assert.IsTrue(searchSucceeded.HasValue && searchSucceeded.Value);
 
                 RunUI(() => importPeptideSearchDlg.ClickCancelButton());
             }
