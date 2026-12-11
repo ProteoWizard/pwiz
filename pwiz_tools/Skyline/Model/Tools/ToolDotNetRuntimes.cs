@@ -90,21 +90,25 @@ namespace pwiz.Skyline.Model.Tools
         /// <summary>
         /// Points a .NET program about to start at a runtime it runs on, downloading the runtime
         /// first if Skyline does not have it, as for a tool installed before it needed one.
+        /// Returns false when the download was canceled and the program has no runtime to start on.
         /// </summary>
-        public void PrepareToStart(ProcessStartInfo startInfo, IProgressMonitor progressMonitor)
+        public bool PrepareToStart(ProcessStartInfo startInfo, IProgressMonitor progressMonitor)
         {
             if (startInfo.UseShellExecute)
-                return;
+                return true;
             var config = DotNetRuntimeConfig.ForProgram(startInfo.FileName);
             if (config == null)
-                return;
+                return true;
             string dotNetRoot = FindDotNetRoot(config);
             if (dotNetRoot == null)
             {
                 Download(config, progressMonitor);
+                if (progressMonitor.IsCanceled)
+                    return false;
                 dotNetRoot = Folder;
             }
             startInfo.Environment[PrivateDotNetRuntime.DOTNET_ROOT] = dotNetRoot;
+            return true;
         }
 
         /// <summary>
@@ -139,7 +143,7 @@ namespace pwiz.Skyline.Model.Tools
         /// <summary>
         /// Removes the downloaded runtimes none of <paramref name="tools"/> runs on: those of a tool
         /// uninstalled or updated to one that needs another, or one that Skyline's own runtime now gives.
-        /// A runtime a running tool has open stays until the next time.
+        /// A runtime a running tool has open stays, whole, until the next time.
         /// </summary>
         public void RemoveUnneeded(IEnumerable<ToolDescription> tools)
         {
@@ -171,7 +175,7 @@ namespace pwiz.Skyline.Model.Tools
                     }
                     else
                     {
-                        DirectoryEx.SafeDelete(versionFolder.Value);
+                        DeleteWhole(versionFolder.Value, Folder);
                     }
                 }
             }
@@ -179,15 +183,39 @@ namespace pwiz.Skyline.Model.Tools
             foreach (var hostFolder in DotNetRuntimeConfig.GetVersionFolders(DotNetRuntimeConfig.GetHostFxrFolder(Folder)))
             {
                 if (!keptCoreVersions.Contains(hostFolder.Key))
-                    DirectoryEx.SafeDelete(hostFolder.Value);
+                    DeleteWhole(hostFolder.Value, Folder);
             }
             if (keptCoreVersions.Count == 0)
             {
-                DirectoryEx.SafeDelete(Folder);
                 string sharedFolder = Path.GetDirectoryName(Folder);
-                if (sharedFolder != null && Directory.Exists(sharedFolder) && !Directory.EnumerateFileSystemEntries(sharedFolder).Any())
-                    DirectoryEx.SafeDelete(sharedFolder);
+                if (sharedFolder != null)
+                {
+                    DeleteWhole(Folder, sharedFolder);
+                    if (Directory.Exists(sharedFolder) && !Directory.EnumerateFileSystemEntries(sharedFolder).Any())
+                        DirectoryEx.SafeDelete(sharedFolder);
+                }
             }
+        }
+
+        /// <summary>
+        /// Deletes a folder all at once or not at all. It is first renamed into a "~" folder in
+        /// <paramref name="stagingParent"/>, which Windows refuses while any file in it is open, as
+        /// by a running tool or another Skyline downloading into it. A recursive delete would
+        /// instead remove every file it could and leave a runtime that looks present but is not.
+        /// </summary>
+        private static void DeleteWhole(string folder, string stagingParent)
+        {
+            string stagingFolder = Path.Combine(stagingParent, @"~" + Guid.NewGuid().ToString(@"N"));
+            try
+            {
+                Directory.Move(folder, stagingFolder);
+            }
+            catch (Exception)
+            {
+                // In use, so it stays until the next time
+                return;
+            }
+            DirectoryEx.SafeDelete(stagingFolder);
         }
 
         private string GetVersionFolder(string frameworkName, Version version)

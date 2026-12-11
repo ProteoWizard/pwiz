@@ -391,6 +391,9 @@ namespace pwiz.Skyline.Model.Tools
                 {
                     if (Translations.TryGetValue(c.Name, out var translation))
                         return translation;
+                    // Text is the English, so a regional English translation never replaces it
+                    if (c.Name == DEFAULT_LANGUAGE)
+                        return Text;
                 }
                 foreach (var translation in Translations)
                 {

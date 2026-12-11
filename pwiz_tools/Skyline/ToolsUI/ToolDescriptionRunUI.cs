@@ -233,13 +233,7 @@ namespace pwiz.Skyline.ToolsUI
                     {
                         if (!toolDesc.CallArgsCollector(parent, args, reportReader, startInfo))
                         {
-                            // The tool will not run, so nothing will read its input report
-                            if (reportCsvPath != null)
-                            {
-                                reportReader.Dispose();
-                                FileEx.SafeDelete(reportCsvPath, true);
-                                toolDesc.ReportTempPath_toDelete = null;
-                            }
+                            DeleteUnreadReport(toolDesc, reportReader, reportCsvPath);
                             return;
                         }
                     }
@@ -247,7 +241,11 @@ namespace pwiz.Skyline.ToolsUI
 
                     startInfo.UseShellExecute = false;
                     // Outside the try below, so that a failed download is not reported as a tool to reconfigure
-                    new ToolDotNetRuntimes().PrepareToStart(startInfo, progressMonitor);
+                    if (!new ToolDotNetRuntimes().PrepareToStart(startInfo, progressMonitor))
+                    {
+                        DeleteUnreadReport(toolDesc, reportReader, reportCsvPath);
+                        return;
+                    }
                     Process p = new Process { StartInfo = startInfo };
                     if (toolDesc.OutputToImmediateWindow)
                     {
@@ -350,6 +348,18 @@ namespace pwiz.Skyline.ToolsUI
                 //                    ReportTempPath_toDelete = null;
                 //                }  
             }
+        }
+
+        /// <summary>
+        /// Deletes the input report of a tool that will not run, since nothing will read it.
+        /// </summary>
+        private static void DeleteUnreadReport(ToolDescription toolDesc, TextReader reportReader, string reportCsvPath)
+        {
+            if (reportCsvPath == null)
+                return;
+            reportReader.Dispose();
+            FileEx.SafeDelete(reportCsvPath, true);
+            toolDesc.ReportTempPath_toDelete = null;
         }
 
         private static bool CallArgsCollector(this ToolDescription toolDesc, Control parent, string args, TextReader reportReader, ProcessStartInfo startInfo)

@@ -225,8 +225,10 @@ namespace SkylineAiConnector
                 try
                 {
                     if (!process.HasExited && IsDeployedServer(process))
+                    {
                         process.Kill();
-                    process.WaitForExit(3000);
+                        process.WaitForExit(3000);
+                    }
                 }
                 catch
                 {
