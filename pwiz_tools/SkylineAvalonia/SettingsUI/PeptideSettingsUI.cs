@@ -78,6 +78,10 @@ internal sealed class PeptideSettingsUI : Window
 
     // Prediction
     private readonly ComboBox _retentionTime = new() { MinWidth = 220 };
+    private const string EDIT_CURRENT = "<Edit current...>";
+    private string _retentionTimeLast = string.Empty;
+    // The predictors added or edited here, which are taken from the user's list rather than the document
+    private readonly HashSet<string> _retentionTimeEdited = new();
     private readonly CheckBox _useMeasuredRT = new() { Content = "Use measured retention times when present" };
     private readonly TextBox _measuredRTWindow = new() { Width = 70 };
 
@@ -393,12 +397,8 @@ internal sealed class PeptideSettingsUI : Window
     private void LoadPrediction()
     {
         var prediction = _peptideSettings.Prediction;
-        var names = new List<string> { NoneName };
-        names.AddRange(Settings.Default.RetentionTimeList.Select(regression => regression.Name));
-        if (prediction.RetentionTime != null && !names.Contains(prediction.RetentionTime.Name))
-            names.Add(prediction.RetentionTime.Name);
-        _retentionTime.ItemsSource = names;
-        _retentionTime.SelectedItem = prediction.RetentionTime?.Name ?? NoneName;
+        LoadRetentionTimes(prediction.RetentionTime?.Name ?? NoneName);
+        _retentionTime.SelectionChanged += (_, _) => RetentionTimeChosen();
         _useMeasuredRT.IsChecked = _measuredRTWindow.IsEnabled = prediction.UseMeasuredRTs;
         if (prediction.MeasuredRTWindow.HasValue)
             _measuredRTWindow.Text = prediction.MeasuredRTWindow.Value.ToString(CultureInfo.CurrentCulture);
@@ -414,6 +414,117 @@ internal sealed class PeptideSettingsUI : Window
                 _measuredRTWindow.Text = string.Empty;
             }
         };
+    }
+
+    /// <summary>
+    /// The retention time predictors, with <paramref name="selected"/> chosen, then the items that add or edit
+    /// them, as SettingsListComboDriver.LoadList.
+    /// </summary>
+    private void LoadRetentionTimes(string selected)
+    {
+        var names = new List<string> { NoneName };
+        names.AddRange(Settings.Default.RetentionTimeList.Select(regression => regression.Name));
+        var current = _peptideSettings.Prediction.RetentionTime;
+        if (current != null && !names.Contains(current.Name))
+            names.Add(current.Name);
+        if (!names.Contains(selected))
+            names.Add(selected);
+        _retentionTimeLast = selected;
+        _retentionTime.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT, EDIT_LIST }).ToList();
+        _retentionTime.SelectedItem = selected;
+    }
+
+    /// <summary>
+    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the predictor chosen
+    /// before it, and opens its editor once the drop-down has closed.
+    /// </summary>
+    private void RetentionTimeChosen()
+    {
+        if (_retentionTime.SelectedItem is not string chosen)
+            return;
+        if (chosen != ADD_ITEM && chosen != EDIT_CURRENT && chosen != EDIT_LIST)
+        {
+            _retentionTimeLast = chosen;
+            return;
+        }
+        _retentionTime.SelectedItem = _retentionTimeLast;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (chosen == ADD_ITEM)
+                EditRetentionTime(null);
+            else if (chosen == EDIT_CURRENT)
+                EditRetentionTime(SelectedRetentionTime);
+            else
+                EditRetentionTimeList();
+        });
+    }
+
+    // The predictor chosen: the user's own of that name, else the document's
+    private RetentionTimeRegression? SelectedRetentionTime
+    {
+        get
+        {
+            string name = SelectedName(_retentionTime);
+            if (Equals(name, NoneName))
+                return null;
+            return Settings.Default.RetentionTimeList.FirstOrDefault(regression => Equals(regression.Name, name)) ??
+                   (Equals(_peptideSettings.Prediction.RetentionTime?.Name, name) ? _peptideSettings.Prediction.RetentionTime : null);
+        }
+    }
+
+    /// <summary>Adds a predictor, or edits one, in an <see cref="EditRTDlg"/>, as PeptideSettingsUI.EditRegression, and chooses it.</summary>
+    private void EditRetentionTime(RetentionTimeRegression? regression)
+    {
+        var list = Settings.Default.RetentionTimeList;
+        var existingNames = list.Where(item => !Equals(item.Name, regression?.Name)).Select(item => item.Name).ToList();
+        new EditRTDlg(_document, regression, existingNames) { FileDialogs = FileDialogs }
+            .ShowDialog<RetentionTimeRegression?>(this).ContinueWith(task =>
+            {
+                if (task.Result is not { } edited)
+                    return;
+                Settings.Default.RetentionTimeList = (RetentionTimeList)list.ChangeItemsWith(items =>
+                {
+                    int i = regression != null ? items.IndexOf(item => Equals(item.Name, regression.Name)) : -1;
+                    if (i >= 0)
+                        items[i] = edited;
+                    else
+                        items.Add(edited);
+                });
+                _retentionTimeEdited.Add(edited.Name);
+                LoadRetentionTimes(edited.Name);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Edits the predictors in an <see cref="EditListDlg{TList,TItem}"/>, as SettingsListComboDriver.EditList.</summary>
+    private void EditRetentionTimeList()
+    {
+        var list = Settings.Default.RetentionTimeList;
+        var dlg = new EditListDlg<SettingsListBase<RetentionTimeRegression>, RetentionTimeRegression>(list)
+        {
+            ItemEditor = (owner, regression, existing) =>
+                new EditRTDlg(_document, regression, existing.Select(item => item.Name).ToList()) { FileDialogs = FileDialogs }
+                    .ShowDialog<RetentionTimeRegression?>(owner),
+            CopyItemFunc = list.CopyItem,
+        };
+        dlg.ShowDialog<IReadOnlyList<RetentionTimeRegression>?>(this).ContinueWith(task =>
+        {
+            var listNew = task.Result;
+            if (listNew == null)
+                return;
+            // The list leaves out None, which stays first
+            Settings.Default.RetentionTimeList = (RetentionTimeList)list.ChangeItemsWith(items =>
+            {
+                var excluded = items.Take(list.ExcludeDefaults).ToList();
+                items.Clear();
+                items.AddRange(excluded.Concat(listNew));
+            });
+            foreach (var regression in listNew)
+                _retentionTimeEdited.Add(regression.Name);
+            string selected = _retentionTimeLast;
+            if (!Equals(selected, NoneName) && !listNew.Any(regression => Equals(regression.Name, selected)))
+                selected = NoneName;
+            LoadRetentionTimes(selected);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private Control CreatePredictionTab()
@@ -441,7 +552,8 @@ internal sealed class PeptideSettingsUI : Window
         RetentionTimeRegression? retentionTime = null;
         if (!Equals(name, NoneName))
         {
-            retentionTime = Equals(current.RetentionTime?.Name, name)
+            // A predictor edited here is the user's, else the document's own of that name
+            retentionTime = Equals(current.RetentionTime?.Name, name) && !_retentionTimeEdited.Contains(name)
                 ? current.RetentionTime
                 : Settings.Default.GetRetentionTimeByName(name);
         }

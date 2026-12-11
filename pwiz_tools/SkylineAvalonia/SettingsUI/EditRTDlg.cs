@@ -23,30 +23,41 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Pwiz.Gui.Dialogs;
+using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.Tools;
 
 namespace pwiz.SkylineAvalonia.SettingsUI;
 
 /// <summary>
-/// Edit Retention Time Predictor, as Skyline's EditRTDlg for a regression made from measured times, as the
-/// retention time regression graph's Create Regression shows it: the name, the calculator, the slope and
-/// intercept or a regression calculated from the measured peptides, and the time window. Closes with the
-/// regression, or null when cancelled. Choosing another calculator and editing the measured peptides are not
-/// here yet.
+/// Edit Retention Time Predictor, as Skyline's EditRTDlg: the name, the calculator, chosen from the user's
+/// calculators or added or edited from the list, the slope and intercept or a regression calculated from the
+/// measured peptides, and the time window. A new predictor starts empty; the retention time regression graph's
+/// Create Regression gives one made from measured times. Closes with the regression, or null when cancelled.
+/// The calculators' Edit list, and editing and calculating from the measured peptides, are not here yet.
 /// </summary>
 internal sealed class EditRTDlg : Window
 {
-    private readonly RetentionTimeRegression _regression;
+    private const string ADD_ITEM = "<Add...>";
+    private const string EDIT_CURRENT = "<Edit current...>";
+
+    private readonly SrmDocument _document;
+    private readonly RetentionTimeRegression? _regression;
     private readonly IReadOnlyCollection<string> _existingNames;
     private readonly TextBox _name = new() { MinWidth = 240 };
-    private readonly ComboBox _calculator = new() { MinWidth = 240, IsEnabled = false };
+    private readonly ComboBox _calculator = new() { MinWidth = 240 };
     private readonly CheckBox _autoCalc = new() { Content = "Auto-calculate regression" };
     private readonly TextBox _slope = new() { Width = 100 };
     private readonly TextBox _intercept = new() { Width = 100 };
     private readonly TextBox _timeWindow = new() { Width = 100 };
+    private string? _calculatorLast;
 
-    public EditRTDlg(RetentionTimeRegression regression, IReadOnlyCollection<string> existingNames)
+    public EditRTDlg(SrmDocument document, RetentionTimeRegression? regression, IReadOnlyCollection<string> existingNames)
     {
+        _document = document;
         _regression = regression;
         _existingNames = existingNames;
         Title = "Edit Retention Time Predictor";
@@ -55,22 +66,24 @@ internal sealed class EditRTDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        _name.Text = regression.Name;
-        _calculator.ItemsSource = new[] { regression.Calculator.Name };
-        _calculator.SelectedIndex = 0;
-        var line = regression.Conversion as RegressionLineElement;
-        _autoCalc.IsChecked = regression.IsAutoCalculated || line == null;
+        _name.Text = regression?.Name;
+        LoadCalculators(regression?.Calculator.Name ?? Settings.Default.RTScoreCalculatorList.FirstOrDefault()?.Name);
+        _calculator.SelectionChanged += (_, _) => CalculatorChosen();
+        var line = regression?.Conversion as RegressionLineElement;
+        // A new predictor's regression is calculated unless the user enters it
+        _autoCalc.IsChecked = regression == null || regression.IsAutoCalculated || line == null;
         if (line != null)
         {
             _slope.Text = line.Slope.ToString(CultureInfo.CurrentCulture);
             _intercept.Text = line.Intercept.ToString(CultureInfo.CurrentCulture);
         }
-        _timeWindow.Text = string.Format(CultureInfo.CurrentCulture, @"{0:F04}", regression.TimeWindow);
+        if (regression != null)
+            _timeWindow.Text = string.Format(CultureInfo.CurrentCulture, @"{0:F04}", regression.TimeWindow);
         _autoCalc.IsCheckedChanged += (_, _) => UpdateAutoCalc();
         UpdateAutoCalc();
 
-        var peptideTimes = regression.PeptideTimes;
-        var statistics = peptideTimes.Count > 0 ? regression.CalcStatistics(peptideTimes.ToList(), null) : null;
+        var peptideTimes = PeptideTimes;
+        var statistics = regression != null && peptideTimes.Count > 0 ? regression.CalcStatistics(peptideTimes.ToList(), null) : null;
         var measured = new TextBlock
         {
             Text = string.Format(CultureInfo.CurrentCulture, "({0} peptides, R = {1})", peptideTimes.Count,
@@ -110,6 +123,12 @@ internal sealed class EditRTDlg : Window
         Content = panel;
     }
 
+    /// <summary>Asks for files, for the editor of the calculators.</summary>
+    public FileDialogs FileDialogs { get; set; } = new();
+
+    private IList<MeasuredRetentionTime> PeptideTimes =>
+        _regression?.PeptideTimes ?? (IList<MeasuredRetentionTime>)Array.Empty<MeasuredRetentionTime>();
+
     private static Control Field(string label, Control control)
     {
         var field = new StackPanel { Spacing = 2 };
@@ -117,6 +136,78 @@ internal sealed class EditRTDlg : Window
         control.HorizontalAlignment = HorizontalAlignment.Left;
         field.Children.Add(control);
         return field;
+    }
+
+    /// <summary>
+    /// The user's calculators, with <paramref name="selected"/> chosen, then the items that add or edit them, as
+    /// SettingsListComboDriver.LoadList.
+    /// </summary>
+    private void LoadCalculators(string? selected)
+    {
+        var names = Settings.Default.RTScoreCalculatorList.Select(calc => calc.Name).ToList();
+        if (_regression != null && !names.Contains(_regression.Calculator.Name))
+            names.Add(_regression.Calculator.Name);
+        _calculatorLast = selected;
+        _calculator.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT }).ToList();
+        _calculator.SelectedItem = selected;
+    }
+
+    /// <summary>
+    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the calculator chosen
+    /// before it, and opens its editor once the drop-down has closed.
+    /// </summary>
+    private void CalculatorChosen()
+    {
+        if (_calculator.SelectedItem is not string chosen)
+            return;
+        if (chosen != ADD_ITEM && chosen != EDIT_CURRENT)
+        {
+            _calculatorLast = chosen;
+            return;
+        }
+        _calculator.SelectedItem = _calculatorLast;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => EditCalculator(chosen == EDIT_CURRENT ? SelectedCalculator : null));
+    }
+
+    // The calculator chosen: the regression's own when its name is chosen, else the user's
+    private RetentionScoreCalculatorSpec? SelectedCalculator
+    {
+        get
+        {
+            if (_regression != null && Equals(_calculatorLast, _regression.Calculator.Name))
+                return _regression.Calculator;
+            return Settings.Default.RTScoreCalculatorList.FirstOrDefault(calc => Equals(calc.Name, _calculatorLast));
+        }
+    }
+
+    /// <summary>
+    /// Adds an iRT calculator, or edits one, in an <see cref="EditIrtCalcDlg"/>, as RTScoreCalculatorList's item
+    /// editor, and chooses it. Only an iRT calculator can be edited.
+    /// </summary>
+    private void EditCalculator(RetentionScoreCalculatorSpec? calc)
+    {
+        if (calc != null && calc is not RCalcIrt)
+        {
+            ShowError(string.Format(CultureInfo.CurrentCulture, "The calculator {0} cannot be edited.", calc.Name), _calculator);
+            return;
+        }
+        var list = Settings.Default.RTScoreCalculatorList;
+        var existing = list.Where(item => !Equals(item.Name, calc?.Name)).ToList();
+        new EditIrtCalcDlg(_document, (RCalcIrt?)calc, existing) { FileDialogs = FileDialogs }
+            .ShowDialog<RCalcIrt?>(this).ContinueWith(task =>
+            {
+                if (task.Result is not { } edited)
+                    return;
+                Settings.Default.RTScoreCalculatorList = (RTScoreCalculatorList)list.ChangeItemsWith(items =>
+                {
+                    int i = items.IndexOf(item => Equals(item.Name, calc?.Name ?? edited.Name));
+                    if (i >= 0)
+                        items[i] = edited;
+                    else
+                        items.Add(edited);
+                });
+                LoadCalculators(edited.Name);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void UpdateAutoCalc()
@@ -153,7 +244,12 @@ internal sealed class EditRTDlg : Window
             ShowError("Time window must be greater than 0.", _timeWindow);
             return;
         }
-        Close(new RetentionTimeRegression(name, _regression.Calculator, slope, intercept, window, _regression.PeptideTimes));
+        if (SelectedCalculator is not { } calculator)
+        {
+            ShowError("Retention time prediction requires a calculator algorithm.", _calculator);
+            return;
+        }
+        Close(new RetentionTimeRegression(name, calculator, slope, intercept, window, PeptideTimes));
     }
 
     private bool TryGetDecimal(TextBox textBox, string label, out double value)

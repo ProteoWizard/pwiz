@@ -413,7 +413,7 @@ internal sealed class RetentionTimeRegressionView : GraphView
             name += i;
         }
         regression = (RetentionTimeRegression)regression.ChangeName(name);
-        new SettingsUI.EditRTDlg(regression, existingNames).ShowDialog<RetentionTimeRegression?>(owner).ContinueWith(task =>
+        new SettingsUI.EditRTDlg(state.Document, regression, existingNames).ShowDialog<RetentionTimeRegression?>(owner).ContinueWith(task =>
         {
             if (task.Result is not { } edited)
                 return;
