@@ -35,8 +35,8 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// file, all in one new replicate, or added to a replicate the document has. OK asks for the files in an
 /// <see cref="OpenDataSourceDialog"/>, then, when the replicate names share a prefix or a suffix, whether to
 /// remove it, in an <see cref="ImportResultsNameDlg"/>. Closes with the replicates to add, each named with its
-/// files, or null when cancelled. Skyline's multi-injection replicates in folders and its optimization
-/// imports are not here yet.
+/// files, or null when cancelled; <see cref="OptimizationName"/> says what new replicates were acquired to
+/// optimize. Skyline's multi-injection replicates in folders and its compensation voltage tuning are not here yet.
 /// </summary>
 internal sealed class ImportResultsDlg : Window
 {
@@ -47,6 +47,14 @@ internal sealed class ImportResultsDlg : Window
     private readonly TextBox _newName = new() { MinWidth = 260 };
     private readonly RadioButton _addExisting = new() { Content = "Add files to an existing replicate", GroupName = "ImportResults" };
     private readonly ComboBox _existingName = new() { MinWidth = 260 };
+    private readonly TextBlock _optimizingLabel = new() { Text = "Optimizing:", VerticalAlignment = VerticalAlignment.Center };
+    private readonly ComboBox _optimizing = new() { MinWidth = 200 };
+
+    /// <summary>
+    /// What the files of new replicates were acquired to optimize, as ExportOptimize names it, NONE for files
+    /// added to a replicate the document has, as ImportResultsDlg.OptimizationName.
+    /// </summary>
+    public string OptimizationName => _optimizing.IsEnabled && _optimizing.SelectedItem is string name ? name : ExportOptimize.NONE;
 
     /// <summary>What the user chose, as the audit log records it, once the dialog has closed with replicates to add.</summary>
     public ResultsImport.ImportResultsSettings? FormSettings { get; private set; }
@@ -66,6 +74,12 @@ internal sealed class ImportResultsDlg : Window
             _existingName.Items.Add(name);
         // Nothing to add files to in a document with no replicates
         _addExisting.IsEnabled = _existingNames.Count > 0;
+        // As ImportResultsDlg: declustering potential only when the document predicts it
+        _optimizing.Items.Add(ExportOptimize.NONE);
+        _optimizing.Items.Add(ExportOptimize.CE);
+        if (document.Settings.TransitionSettings.Prediction.DeclusteringPotential != null)
+            _optimizing.Items.Add(ExportOptimize.DP);
+        _optimizing.SelectedIndex = 0;
         _createMultiple.IsCheckedChanged += (_, _) => UpdateRadioSelection();
         _createNew.IsCheckedChanged += (_, _) => UpdateRadioSelection();
         _addExisting.IsCheckedChanged += (_, _) => UpdateRadioSelection();
@@ -81,6 +95,10 @@ internal sealed class ImportResultsDlg : Window
         options.Children.Add(Labeled("Name:", _newName));
         options.Children.Add(_addExisting);
         options.Children.Add(Labeled("Name:", _existingName));
+        var optimizingRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0) };
+        optimizingRow.Children.Add(_optimizingLabel);
+        optimizingRow.Children.Add(_optimizing);
+        options.Children.Add(optimizingRow);
 
         var buttons = new StackPanel { Spacing = 6, Margin = new Thickness(16, 0, 0, 0) };
         buttons.Children.Add(ok);
@@ -118,6 +136,8 @@ internal sealed class ImportResultsDlg : Window
         _existingName.IsEnabled = _addExisting.IsChecked == true;
         if (_existingName.IsEnabled && _existingName.SelectedIndex < 0 && _existingName.ItemCount > 0)
             _existingName.SelectedIndex = 0;
+        // Files added to a replicate are acquired as it was, as ImportResultsDlg.UpdateRadioSelection
+        _optimizing.IsEnabled = _optimizingLabel.IsEnabled = _addExisting.IsChecked != true;
     }
 
     private void OkDialog()
@@ -192,7 +212,7 @@ internal sealed class ImportResultsDlg : Window
             namedResults.SelectMany(namedResult => namedResult.Value.Select(file => file.GetFilePath())).ToList(),
             _createMultiple.IsChecked == true, false, _createNew.IsChecked == true,
             isNamed ? namedResults[0].Key : ResultsImport.ImportResultsSettings.EMPTY.ReplicateName,
-            _addExisting.IsChecked == true, () => ExportOptimize.NONE,
+            _addExisting.IsChecked == true, () => OptimizationName,
             (MultiFileLoader.ImportResultsSimultaneousFileOptions)Settings.Default.ImportResultsSimultaneousFiles, null, null);
         Close(namedResults);
     }

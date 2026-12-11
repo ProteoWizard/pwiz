@@ -20,9 +20,11 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Themes;
 using pwiz.Skyline.Properties;
 
@@ -137,7 +139,9 @@ namespace pwiz.Skyline.Model.Results
                 var groupPath = selection.GetPrecursorPath(group);
                 precursorPaths.Add(groupPath);
                 var transitions = Transitions.GetTransitions(Document.Settings, group);
-                if (precursor != null && Transitions != TransitionDisplay.Total)
+                if (selectedTransition != null && Transitions == TransitionDisplay.Single)
+                    curves.AddRange(GetStepCurves(selectedTransition, groupPath, groupInfo, tolerance, chromatogramSet.OptimizationFunction));
+                else if (precursor != null && Transitions != TransitionDisplay.Total)
                     curves.AddRange(GetTransitionCurves(transitions, groupPath, groupInfo, tolerance, selectedTransition));
                 else
                 {
@@ -338,6 +342,37 @@ namespace pwiz.Skyline.Model.Results
                 yield return new ChromatogramCurve(GraphNodeStyle.GetTitle(transition),
                     isSelected ? ColorScheme.ChromGraphItemSelected : color,
                     new IdentityPath(groupPath, transition.Id), isSelected, timeIntensities);
+            }
+        }
+
+        /// <summary>
+        /// The selected transition alone, as Skyline shows it for Transitions > Single: in a replicate that optimized
+        /// a parameter, a curve for each step, the middle step picked out, else the transition's one curve.
+        /// </summary>
+        private static IEnumerable<ChromatogramCurve> GetStepCurves(TransitionDocNode transition, IdentityPath groupPath,
+            ChromatogramGroupInfo groupInfo, float tolerance, OptimizableRegression regression)
+        {
+            var path = new IdentityPath(groupPath, transition.Id);
+            string title = GraphNodeStyle.GetTitle(transition);
+            if (regression == null)
+            {
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                if (timeIntensities != null)
+                    yield return new ChromatogramCurve(title, ColorScheme.ChromGraphItemSelected, path, true, timeIntensities);
+                yield break;
+            }
+            var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, TransformChrom.raw);
+            var colors = ColorScheme.CurrentColorScheme.TransitionColors;
+            for (int step = -steps.StepCount; step <= steps.StepCount; step++)
+            {
+                var timeIntensities = steps.GetChromatogramForStep(step)?.TimeIntensities;
+                if (timeIntensities == null)
+                    continue;
+                bool isCenter = step == 0;
+                string label = string.Format(CultureInfo.CurrentCulture, @"{0} (step {1})", title, step);
+                yield return new ChromatogramCurve(label,
+                    isCenter ? ColorScheme.ChromGraphItemSelected : colors[(step + steps.StepCount) % colors.Count],
+                    path, isCenter, timeIntensities);
             }
         }
 

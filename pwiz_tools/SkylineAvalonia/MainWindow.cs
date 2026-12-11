@@ -549,6 +549,7 @@ internal sealed class MainWindow : Window
         };
         view.Items.Add(_chromatogramItem);
         view.Items.Add(CreateChromatogramsMenu());
+        view.Items.Add(CreateTransitionsMenu());
         view.Items.Add(CreateAutoZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateArrangeGraphsMenu());
@@ -912,7 +913,7 @@ internal sealed class MainWindow : Window
             string description = namedResults.Length == 1 ? "Import " + namedResults[0].Key : "Import results";
             // The audit log entry Skyline makes of the import: the files, and what the user chose
             _documentWindow.ModifyDocument(description,
-                doc => ResultsImport.AddResults(doc, documentPath, namedResults, ExportOptimize.NONE, false),
+                doc => ResultsImport.AddResults(doc, documentPath, namedResults, dlg.OptimizationName, false),
                 dlg.FormSettings!.EntryCreator.Create);
             // As the toolbar's replicate choice, which the grids and graphs follow
             _replicates.SelectedItem = namedResults[0].Key;
@@ -1504,6 +1505,44 @@ internal sealed class MainWindow : Window
             bestPeak.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_PEAK;
         };
         return autoZoom;
+    }
+
+    /// <summary>
+    /// View > Transitions: which of a precursor's transitions the chromatogram and replicate graphs show, as
+    /// Skyline's ViewMenu offers them. Single shows the selected transition alone, with its optimization steps.
+    /// </summary>
+    private MenuItem CreateTransitionsMenu()
+    {
+        var transitions = new MenuItem { Header = "_Transitions" };
+        var items = new[]
+        {
+            TransitionsItem("_All", TransitionDisplay.All),
+            TransitionsItem("_Single", TransitionDisplay.Single),
+            TransitionsItem("_Precursors", TransitionDisplay.Precursors),
+            TransitionsItem("Pro_ducts", TransitionDisplay.Products),
+            TransitionsItem("_Total", TransitionDisplay.Total),
+        };
+        foreach (var item in items)
+            transitions.Items.Add(item.Item);
+        transitions.SubmenuOpened += (_, _) =>
+        {
+            var current = TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
+            foreach (var item in items)
+                item.Item.IsChecked = item.Display == current;
+        };
+        return transitions;
+    }
+
+    private (MenuItem Item, TransitionDisplay Display) TransitionsItem(string header, TransitionDisplay display)
+    {
+        var item = CommandItem(header, null, () =>
+        {
+            Settings.Default.ShowTransitionGraphs = display.ToPersistedString();
+            if (_state != null)
+                SetState(_state);
+        });
+        item.ToggleType = MenuItemToggleType.Radio;
+        return (item, display);
     }
 
     private MenuItem AutoZoomItem(string header, string autoZoom, KeyGesture gesture)

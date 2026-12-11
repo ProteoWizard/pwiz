@@ -27,14 +27,16 @@ namespace pwiz.Skyline.Model.Results
     /// <summary>
     /// Which of a precursor's transitions a replicate graph shows, as the Transitions choice that
     /// Skyline's chromatogram and replicate graphs share: all of them, the precursor (MS1) or the
-    /// product ones alone, or their total.
+    /// product ones alone, their total, or the selected transition alone, with a curve for each step of
+    /// a replicate that optimized a parameter. A graph with no transition selected shows all for single.
     /// </summary>
     public enum TransitionDisplay
     {
         All,
         Precursors,
         Products,
-        Total
+        Total,
+        Single
     }
 
     public static class TransitionDisplayExtensions
@@ -44,10 +46,11 @@ namespace pwiz.Skyline.Model.Results
         private const string PRODUCTS = @"products";
         private const string TOTAL = @"total";
         private const string ALL = @"all";
+        private const string SINGLE = @"single";
 
         /// <summary>
         /// The choice a persisted DisplayTypeChrom names. Those a replicate graph does not draw, such as
-        /// single, which shows every transition without optimization steps, or base peak, show all.
+        /// base peak, show all.
         /// </summary>
         public static TransitionDisplay FromPersistedString(string persisted)
         {
@@ -59,6 +62,8 @@ namespace pwiz.Skyline.Model.Results
                     return TransitionDisplay.Products;
                 case TOTAL:
                     return TransitionDisplay.Total;
+                case SINGLE:
+                    return TransitionDisplay.Single;
                 default:
                     return TransitionDisplay.All;
             }
@@ -74,6 +79,8 @@ namespace pwiz.Skyline.Model.Results
                     return PRODUCTS;
                 case TransitionDisplay.Total:
                     return TOTAL;
+                case TransitionDisplay.Single:
+                    return SINGLE;
                 default:
                     return ALL;
             }

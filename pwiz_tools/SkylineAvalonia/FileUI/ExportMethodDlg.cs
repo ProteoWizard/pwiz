@@ -81,7 +81,7 @@ internal sealed class ExportMethodDlg : Window
         _single.IsChecked = strategy != ExportStrategy.Protein && strategy != ExportStrategy.Buckets;
         _protein.IsChecked = strategy == ExportStrategy.Protein;
         _buckets.IsChecked = strategy == ExportStrategy.Buckets;
-        _ignoreProteins.IsChecked = strategy == ExportStrategy.Buckets || Settings.Default.ExportIgnoreProteins;
+        _ignoreProteins.IsChecked = strategy == ExportStrategy.Buckets && Settings.Default.ExportIgnoreProteins;
         _maxTransitions.Text = Settings.Default.ExportMethodMaxTran ?? string.Empty;
 
         var optimizeTypes = new List<string> { ExportOptimize.NONE, ExportOptimize.CE };
@@ -218,9 +218,13 @@ internal sealed class ExportMethodDlg : Window
 
         bool buckets = Strategy == ExportStrategy.Buckets;
         _maxTransitions.IsEnabled = buckets;
-        if (buckets)
+        // As ExportMethodDlg.UpdateMaxTransitions and comboTargetType_SelectedIndexChanged: proteins are ignored
+        // only in splitting into many methods, which ignores them for a scheduled method
+        _ignoreProteins.IsEnabled = buckets;
+        if (!buckets)
+            _ignoreProteins.IsChecked = false;
+        else if (!standard)
             _ignoreProteins.IsChecked = true;
-        _ignoreProteins.IsEnabled = !buckets;
     }
 
     // As ExportMethodDlg.IsSingleDwellInstrumentType, for the instruments that take transition lists

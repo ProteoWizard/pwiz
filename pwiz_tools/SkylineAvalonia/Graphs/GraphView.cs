@@ -297,8 +297,8 @@ internal abstract class GraphView : PlotView, ILiveReport
         TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
 
     /// <summary>
-    /// Transitions: all of a precursor's transitions, its MS1 or product ones where the document
-    /// measures both, or their total, as Skyline offers them.
+    /// Transitions: the selected transition alone, all of a precursor's transitions, its MS1 or product
+    /// ones where the document measures both, or their total, as Skyline offers them.
     /// </summary>
     protected MenuItem TransitionsMenu(SrmDocument document)
     {
@@ -309,6 +309,7 @@ internal abstract class GraphView : PlotView, ILiveReport
             transitions.Items.Add(TransitionDisplayItem("Precursors", TransitionDisplay.Precursors, current));
             transitions.Items.Add(TransitionDisplayItem("Products", TransitionDisplay.Products, current));
         }
+        transitions.Items.Add(TransitionDisplayItem("Single", TransitionDisplay.Single, current));
         transitions.Items.Add(TransitionDisplayItem("All", TransitionDisplay.All, current));
         transitions.Items.Add(TransitionDisplayItem("Total", TransitionDisplay.Total, current));
         return transitions;

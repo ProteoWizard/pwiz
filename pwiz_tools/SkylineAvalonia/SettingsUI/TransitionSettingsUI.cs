@@ -51,8 +51,18 @@ internal sealed class TransitionSettingsUI : Window
 
     private const double SURE_QUANT_MZ_MATCH_TOLERANCE = 0.007;
 
+    // The items after a list's settings in its drop-down, as SettingsListComboDriver adds them
+    private const string ADD_ITEM = "<Add...>";
+    private const string EDIT_CURRENT = "<Edit current...>";
+    private const string EDIT_LIST = "<Edit list...>";
+
+    private readonly SrmDocument _document;
     private readonly TransitionSettings _transitionSettings;
     private readonly TabControl _tabs = new();
+    // The collision energy chosen before one of the editing items, which choosing it goes back to
+    private string? _collisionEnergyLast;
+    // True once the user has edited the collision energy regressions, after which a name means the list's regression
+    private bool _collisionEnergyEdited;
     private readonly IList<IonType> _initialIonTypes;
     // While the document's settings load, the changes they make are not the user's
     private bool _loading = true;
@@ -153,8 +163,10 @@ internal sealed class TransitionSettingsUI : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
+        _document = document;
         _initialIonTypes = _transitionSettings.Filter.PeptideIonTypes;
         LoadPrediction(_transitionSettings.Prediction);
+        _collisionEnergy.SelectionChanged += (_, _) => CollisionEnergyChosen();
         LoadFilter(_transitionSettings.Filter);
         // As Skyline's, the range the filter ends with decides first which ions can be picked from a library
         UpdateLibraryPickForRange();
@@ -247,8 +259,7 @@ internal sealed class TransitionSettingsUI : Window
         _productMass.ItemsSource = massTypes;
         _productMass.SelectedItem = prediction.FragmentMassType.GetLocalizedString();
 
-        SetNames(_collisionEnergy, Settings.Default.CollisionEnergyList.Select(item => item.GetKey()),
-            prediction.CollisionEnergy?.GetKey());
+        LoadCollisionEnergies(prediction.CollisionEnergy?.GetKey());
         SetNames(_declusteringPotential, Settings.Default.DeclusterPotentialList.Select(item => item.GetKey()),
             prediction.DeclusteringPotential?.GetKey());
         SetNames(_optimizationLibrary, Settings.Default.OptimizationLibraryList.Select(item => item.GetKey()),
@@ -285,6 +296,99 @@ internal sealed class TransitionSettingsUI : Window
             list.Add(selected);
         comboBox.ItemsSource = list;
         comboBox.SelectedItem = selected;
+    }
+
+    /// <summary>
+    /// The collision energy regressions, with <paramref name="selected"/> chosen, then the items that add or edit
+    /// them, as SettingsListComboDriver.LoadList.
+    /// </summary>
+    private void LoadCollisionEnergies(string? selected)
+    {
+        var names = Settings.Default.CollisionEnergyList.Select(item => item.GetKey()).ToList();
+        selected ??= CollisionEnergyList.ELEMENT_NONE;
+        if (!names.Contains(selected))
+            names.Add(selected);
+        _collisionEnergyLast = selected;
+        _collisionEnergy.ItemsSource = names.Concat(new[] { ADD_ITEM, EDIT_CURRENT, EDIT_LIST }).ToList();
+        _collisionEnergy.SelectedItem = selected;
+    }
+
+    /// <summary>
+    /// As SettingsListComboDriver.SelectedIndexChangedEvent: an editing item goes back to the regression chosen before
+    /// it, and opens its editor.
+    /// </summary>
+    private void CollisionEnergyChosen()
+    {
+        if (_collisionEnergy.SelectedItem is not string chosen)
+            return;
+        if (chosen != ADD_ITEM && chosen != EDIT_CURRENT && chosen != EDIT_LIST)
+        {
+            _collisionEnergyLast = chosen;
+            return;
+        }
+        _collisionEnergy.SelectedItem = _collisionEnergyLast;
+        // After the drop-down has closed, as Skyline's editor opens once the choice is made
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (chosen == ADD_ITEM)
+                EditCollisionEnergy(null);
+            else if (chosen == EDIT_CURRENT)
+                EditCollisionEnergy(Settings.Default.GetCollisionEnergyByName(_collisionEnergyLast));
+            else
+                EditCollisionEnergyList();
+        });
+    }
+
+    /// <summary>Adds a regression, or edits one, in an <see cref="EditCEDlg"/>, and chooses it.</summary>
+    private void EditCollisionEnergy(CollisionEnergyRegression? regression)
+    {
+        var list = Settings.Default.CollisionEnergyList;
+        var existing = list.ToList();
+        new EditCEDlg(_document, regression, existing).ShowDialog<CollisionEnergyRegression?>(this).ContinueWith(task =>
+        {
+            if (task.Result is not { } edited)
+                return;
+            Settings.Default.CollisionEnergyList = (CollisionEnergyList)list.ChangeItemsWith(items =>
+            {
+                int i = regression != null ? items.IndexOf(regression) : -1;
+                if (i >= 0)
+                    items[i] = edited;
+                else
+                    items.Add(edited);
+            });
+            _collisionEnergyEdited = true;
+            LoadCollisionEnergies(edited.GetKey());
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Edits the collision energy regressions in an <see cref="EditListDlg{TList,TItem}"/>, as SettingsListComboDriver.EditList.</summary>
+    private void EditCollisionEnergyList()
+    {
+        var list = Settings.Default.CollisionEnergyList;
+        var dlg = new EditListDlg<SettingsListBase<CollisionEnergyRegression>, CollisionEnergyRegression>(list)
+        {
+            ItemEditor = (owner, regression, existing) =>
+                new EditCEDlg(_document, regression, existing.ToList()).ShowDialog<CollisionEnergyRegression?>(owner),
+            CopyItemFunc = list.CopyItem,
+        };
+        dlg.ShowDialog<IReadOnlyList<CollisionEnergyRegression>?>(this).ContinueWith(task =>
+        {
+            var listNew = task.Result;
+            if (listNew == null)
+                return;
+            // The list leaves out None, which stays first
+            Settings.Default.CollisionEnergyList = (CollisionEnergyList)list.ChangeItemsWith(items =>
+            {
+                var excluded = items.Take(list.ExcludeDefaults).ToList();
+                items.Clear();
+                items.AddRange(excluded.Concat(listNew));
+            });
+            _collisionEnergyEdited = true;
+            string? selected = _collisionEnergyLast;
+            if (!listNew.Any(regression => Equals(regression.GetKey(), selected)))
+                selected = null;
+            LoadCollisionEnergies(selected);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void UpdateOptimizeType()
@@ -395,7 +499,7 @@ internal sealed class TransitionSettingsUI : Window
         // A choice left as the document has it keeps the document's own object, which the lists of
         // the settings may lack.
         var collisionEnergyName = SelectedName(_collisionEnergy);
-        var collisionEnergy = Equals(collisionEnergyName, current.CollisionEnergy?.GetKey())
+        var collisionEnergy = Equals(collisionEnergyName, current.CollisionEnergy?.GetKey()) && !_collisionEnergyEdited
             ? current.CollisionEnergy
             : Settings.Default.GetCollisionEnergyByName(collisionEnergyName);
         var declusteringPotentialName = SelectedName(_declusteringPotential);
