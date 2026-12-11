@@ -33,25 +33,10 @@ namespace pwiz.Skyline.Controls.Databinding
 
         protected override object[] GetDropdownItems()
         {
-            var document = SkylineDataSchema.Document;
-            List<Tuple<string, NormalizationMethod>> normalizationMethods
-                = new List<Tuple<string, NormalizationMethod>>
+            var normalizationMethods = new List<Tuple<string, NormalizationMethod>>
                 {new Tuple<string, NormalizationMethod>(string.Empty, null)};
-
-            normalizationMethods.AddRange(NormalizationMethod.ListNormalizationMethods(document).Select(ToDropdownItem));
-            normalizationMethods.AddRange(NormalizationMethod.RatioToSurrogate.ListSurrogateNormalizationMethods(document).Select(ToDropdownItem));
-            // If there are any molecules that have a normalization method that is not in the list, add it to the end.
-            var normalizationMethodValues = new HashSet<NormalizationMethod>(normalizationMethods.Select(tuple => tuple.Item2)
-                .Where(normalizationMethod=>null != normalizationMethod));
-            foreach (var molecule in document.Molecules)
-            {
-                if (molecule.NormalizationMethod != null &&
-                    normalizationMethodValues.Add(molecule.NormalizationMethod))
-                {
-                    normalizationMethods.Add(ToDropdownItem(molecule.NormalizationMethod));
-                }
-            }
-
+            normalizationMethods.AddRange(NormalizationMethod.ListMoleculeNormalizationMethods(SkylineDataSchema.Document)
+                .Select(ToDropdownItem));
             return normalizationMethods.Cast<object>().ToArray();
         }
 

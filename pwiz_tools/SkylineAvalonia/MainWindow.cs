@@ -1035,8 +1035,9 @@ internal sealed class MainWindow : Window
     /// As SkylineWindow.ImportMassList: shows the transition list in an
     /// <see cref="FileUI.ImportTransitionListColumnSelectDlg"/> for the user to say what its columns mean, and
     /// on OK adds its targets to the document after the selected one, as one change, and selects the first
-    /// added. Skyline's offers to make an iRT calculator or a spectral library of the list's values, and to
-    /// pick the transitions of new molecules by the document's settings, are not here yet.
+    /// added. For new molecules whose transitions the document's settings would choose otherwise, it offers
+    /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. Skyline's offers to make an iRT calculator or
+    /// a spectral library of the list's values are not here yet.
     /// </summary>
     private void ImportMassList(MassListInputs inputs, string description)
     {
@@ -1060,34 +1061,53 @@ internal sealed class MainWindow : Window
         {
             if (task.Result is not { } import || ReferenceEquals(import.Document, docCurrent))
                 return;
-            if (!ReferenceEquals(Document, docCurrent))
+            var offer = new SmallMoleculeAutoManageOffer(importer, docCurrent, import.Document);
+            if (!offer.IsOffered)
             {
-                _ = MessageDialog.ShowAsync(this, "The document changed while the transition list was being imported. Try again.", AppName);
+                AddMassList(import, import.Document, docCurrent, description);
                 return;
             }
-            _documentWindow.ModifyDocument(description, _ => import.Document, docPair =>
+            MultiButtonMsgDlg.ShowYesNoCancel(this, offer.Prompt, SkylineResources.SkylineWindow_ImportMassList_Enable,
+                SkylineResources.SkylineWindow_ImportMassList_Disable).ContinueWith(answer =>
             {
-                var extraInfo = new[]
-                {
-                    string.Format(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added,
-                        docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount),
-                    string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_,
-                        TextUtil.ToCsvLine(import.ColumnTypes.Select(columnType => "'" + columnType + "'"))),
-                    import.ListText,
-                };
-                return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
-                    new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType),
-                    TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info))));
-            });
-            // The lists added show their molecules
-            foreach (var group in import.Document.MoleculeGroups)
-            {
-                if (group.Children.Count > 0 && docCurrent.FindNodeIndex(group.Id) < 0)
-                    _tree.Reveal(new IdentityPath(group.Id, group.Children[0].Id));
-            }
-            if (import.SelectPath != null)
-                Select(new[] { import.SelectPath });
+                // Cancel adds nothing, as in Skyline
+                if (answer.Result == MessageResult.Cancel)
+                    return;
+                AddMassList(import, answer.Result == MessageResult.No ? import.Document : offer.ManagedDocument, docCurrent, description);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>The document with an imported transition list's targets, as one change, and the first added selected.</summary>
+    private void AddMassList(FileUI.TransitionListImport import, SrmDocument docNew, SrmDocument docCurrent, string description)
+    {
+        if (!ReferenceEquals(Document, docCurrent))
+        {
+            _ = MessageDialog.ShowAsync(this, "The document changed while the transition list was being imported. Try again.", AppName);
+            return;
+        }
+        _documentWindow.ModifyDocument(description, _ => docNew, docPair =>
+        {
+            var extraInfo = new[]
+            {
+                string.Format(SkylineResources.SkylineWindow_ImportMassList__0__transitions_added,
+                    docPair.NewDoc.MoleculeTransitionCount - docPair.OldDoc.MoleculeTransitionCount),
+                string.Format(SkylineResources.SkylineWindow_ImportMassList_Columns_identified_as__0_,
+                    TextUtil.ToCsvLine(import.ColumnTypes.Select(columnType => "'" + columnType + "'"))),
+                import.ListText,
+            };
+            return pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSingleMessageEntry(
+                new pwiz.Skyline.Model.AuditLog.MessageInfo(pwiz.Skyline.Model.AuditLog.MessageType.imported_transition_list, docPair.NewDocumentType),
+                TextUtil.LineSeparate(extraInfo.Where(info => !string.IsNullOrEmpty(info))));
+        });
+        // The lists added show their molecules
+        foreach (var group in docNew.MoleculeGroups)
+        {
+            if (group.Children.Count > 0 && docCurrent.FindNodeIndex(group.Id) < 0)
+                _tree.Reveal(new IdentityPath(group.Id, group.Children[0].Id));
+        }
+        if (import.SelectPath != null)
+            Select(new[] { import.SelectPath });
     }
 
     /// <summary>

@@ -174,6 +174,24 @@ namespace pwiz.Skyline.Model.GroupComparison
         }
 
         /// <summary>
+        /// The methods a molecule's own normalization method can be set to, in the order a grid lists them after
+        /// its empty choice: those of <see cref="ListNormalizationMethods"/>, the ratios to the document's
+        /// surrogate standards, then any other method a molecule of the document has.
+        /// </summary>
+        public static IList<NormalizationMethod> ListMoleculeNormalizationMethods(SrmDocument document)
+        {
+            var result = new List<NormalizationMethod>(ListNormalizationMethods(document));
+            result.AddRange(RatioToSurrogate.ListSurrogateNormalizationMethods(document));
+            var listed = new HashSet<NormalizationMethod>(result);
+            foreach (var molecule in document.Molecules)
+            {
+                if (molecule.NormalizationMethod != null && listed.Add(molecule.NormalizationMethod))
+                    result.Add(molecule.NormalizationMethod);
+            }
+            return result.AsReadOnly();
+        }
+
+        /// <summary>
         /// Returns true if the label type should not be shown (because the label type is used for normalization)
         /// </summary>
         public virtual bool HideLabelType(SrmSettings settings, IsotopeLabelType labelType)

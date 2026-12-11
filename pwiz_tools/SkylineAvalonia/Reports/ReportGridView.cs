@@ -38,6 +38,7 @@ using pwiz.Skyline.Model.Databinding;
 using pwiz.Skyline.Model.Databinding.Entities;
 using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.ElementLocators.ExportAnnotations;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Hibernate;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
@@ -1017,11 +1018,20 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
     /// A cell's text as its column's value. A column Skyline imports text into, like Standard Type, reads it
     /// as an import of properties does; otherwise empty is no value, and the type's converter reads the rest.
     /// </summary>
-    private static object? ConvertValue(string text, PropertyDescriptor descriptor)
+    private object? ConvertValue(string text, PropertyDescriptor descriptor)
     {
         var type = Nullable.GetUnderlyingType(descriptor.PropertyType) ?? descriptor.PropertyType;
         try
         {
+            // A normalization method is read as its drop-down list shows it, as Skyline's grid reads a paste into it
+            if (type == typeof(NormalizationMethod) && DataSchema is SkylineDataSchema skylineSchema)
+            {
+                if (text.Length == 0)
+                    return null;
+                return NormalizationMethod.ListMoleculeNormalizationMethods(skylineSchema.Document)
+                           .FirstOrDefault(method => string.Equals(method.ToString(), text, StringComparison.CurrentCulture))
+                       ?? throw new FormatException(@"Not a normalization method of this document");
+            }
             // A sample type is read as the cell shows it, as "Standard", or by its name, as an import of properties does
             if (type == typeof(SampleType))
             {
@@ -1405,6 +1415,12 @@ internal class ReportGridView : UserControl, IScrollToCurrent, IRealizeAllRows
         var reflected = (descriptor as ColumnPropertyDescriptor)?.DisplayColumn.ColumnDescriptor?.ReflectedPropertyDescriptor;
         if (descriptor.PropertyType == typeof(SampleType))
             return SampleType.ListSampleTypes().Select(sampleType => sampleType.ToString()).ToList();
+        // As NormalizationMethodDataGridViewColumn: no method, then each the molecule can have
+        if (descriptor.PropertyType == typeof(NormalizationMethod) && DataSchema is SkylineDataSchema skylineSchema)
+        {
+            return new[] { string.Empty }.Concat(NormalizationMethod.ListMoleculeNormalizationMethods(skylineSchema.Document)
+                .Select(method => method.ToString())).ToList();
+        }
         var annotationDef = (reflected as AnnotationPropertyDescriptor)?.AnnotationDef ?? (reflected as ListColumnPropertyDescriptor)?.AnnotationDef;
         if (annotationDef == null || annotationDef.Type != pwiz.Skyline.Model.DocSettings.AnnotationDef.AnnotationType.value_list)
             return null;

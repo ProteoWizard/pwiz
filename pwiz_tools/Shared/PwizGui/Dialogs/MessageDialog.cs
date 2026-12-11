@@ -62,8 +62,12 @@ public class MessageDialog : Window
 {
     private MessageResult _result = MessageResult.None;
 
-    /// <summary>A message, with these buttons, the one for <paramref name="defaultResult"/> pressed by Enter.</summary>
-    protected MessageDialog(string text, string title, MessageButtons buttons, MessageResult defaultResult)
+    /// <summary>
+    /// A message, with these buttons, the one for <paramref name="defaultResult"/> pressed by Enter. A button
+    /// says what <paramref name="buttonTexts"/> gives for its result, as "Enable" for Yes, or else its result.
+    /// </summary>
+    protected MessageDialog(string text, string title, MessageButtons buttons, MessageResult defaultResult,
+        IReadOnlyDictionary<MessageResult, string>? buttonTexts = null)
     {
         Title = title;
         CanResize = false;
@@ -91,7 +95,7 @@ public class MessageDialog : Window
         {
             var button = new Button
             {
-                Content = result.ToString(),
+                Content = buttonTexts != null && buttonTexts.TryGetValue(result, out var buttonText) ? buttonText : result.ToString(),
                 MinWidth = 80,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 IsDefault = result == defaultResult || (defaultResult == MessageResult.None && result == ResultsFor(buttons)[0]),
