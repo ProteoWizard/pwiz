@@ -46,6 +46,7 @@ internal sealed class RefineMenu
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("Accept _Proteins...", AcceptProteins));
         refine.Items.Add(Item("Remove _Empty Proteins", RemoveEmptyProteins));
+        refine.Items.Add(Item("_Associate Proteins...", ShowAssociateProteinsDlg));
         var sort = new MenuItem { Header = "_Sort Proteins" };
         sort.Items.Add(Item("By _Name", () => SortProteins("Sort proteins by name",
             PeptideGroupDocNode.CompareNames, MessageType.sort_protein_name)));
@@ -178,6 +179,30 @@ internal sealed class RefineMenu
         var entry = AuditLogEntry.CreateCountChangeEntry(singular, plural, docPair.NewDocumentType, accepted, accepted.Count)
             .ClearAllInfo();
         return entry.ChangeExtraInfo(entry.ExtraInfo + Environment.NewLine + Environment.NewLine + text);
+    }
+
+    /// <summary>
+    /// Refine > Associate Proteins, as RefineMenu.ShowAssociateProteinsDlg: the document the
+    /// <see cref="EditUI.AssociateProteinsDlg"/> computes becomes the open one, unless the document changed while
+    /// it was open.
+    /// </summary>
+    public void ShowAssociateProteinsDlg()
+    {
+        if (_mainWindow.Document is not { } documentOrig)
+            return;
+        var dlg = new EditUI.AssociateProteinsDlg(documentOrig);
+        dlg.ShowDialog<SrmDocument?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } associated)
+                return;
+            var formSettings = dlg.FormSettings;
+            Modify("Associated proteins", doc =>
+            {
+                if (!ReferenceEquals(documentOrig, doc))
+                    throw new InvalidDataException("Unexpected document change during operation.");
+                return associated;
+            }, formSettings.EntryCreator.Create);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>Refine > Advanced, as RefineMenu.ShowRefineDlg.</summary>
