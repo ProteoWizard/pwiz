@@ -96,6 +96,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void AddIrtRunOptions()
         {
             const int spacing = 14;
+            // The library filter checkboxes share a row just below the files they filter, apart from
+            // the standard, which leaves the row below the standard for Recalibrate
+            const int filterSpacing = 7;
+            int rowBelowStandard = cbIncludeAmbiguousMatches.Top;
+            int rowHeight = cbFilterForDocumentPeptides.Top - cbIncludeAmbiguousMatches.Top;
+            cbIncludeAmbiguousMatches.Top = gridSearchFiles.Bottom + filterSpacing;
+            cbFilterForDocumentPeptides.Location = new Point(
+                Math.Max(comboStandards.Right, cbIncludeAmbiguousMatches.Right) + spacing, cbIncludeAmbiguousMatches.Top);
+            lblStandardPeptides.Top += rowHeight;
+            comboStandards.Top += rowHeight;
+            rowBelowStandard += rowHeight;
+
             _lblCirtPeptides = new Label
             {
                 AutoSize = true,
@@ -118,7 +130,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 AutoSize = true,
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
-                Location = new Point(_lblCirtPeptides.Left, cbIncludeAmbiguousMatches.Top),
+                Location = new Point(comboStandards.Left, rowBelowStandard),
                 Name = @"cbRecalibrateIrt",
                 Text = PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values,
                 UseVisualStyleBackColor = true
@@ -126,6 +138,17 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             helpTip.SetToolTip(_numCirtPeptides, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip);
             helpTip.SetToolTip(_cbRecalibrateIrt, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip);
             panelPeptideSearch.Controls.AddRange(new Control[] { _lblCirtPeptides, _numCirtPeptides, _cbRecalibrateIrt });
+
+            // Tab order follows the new layout
+            int tabIndex = lblStandardPeptides.TabIndex;
+            foreach (var control in new Control[]
+                     {
+                         cbIncludeAmbiguousMatches, cbFilterForDocumentPeptides, lblStandardPeptides, comboStandards,
+                         _lblCirtPeptides, _numCirtPeptides, _cbRecalibrateIrt
+                     })
+            {
+                control.TabIndex = tabIndex++;
+            }
             UpdateIrtRunOptions();
         }
 
