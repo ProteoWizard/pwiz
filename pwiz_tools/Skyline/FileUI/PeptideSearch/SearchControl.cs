@@ -251,7 +251,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 bool success;
                 try
                 {
-                    work(this, cancelToken.Token);
+                    work(new AfterSearchProgressMonitor(this), cancelToken.Token);
                     success = !cancelToken.IsCancellationRequested;
                 }
                 catch (Exception x) when (x is OperationCanceledException || cancelToken.IsCancellationRequested)
@@ -427,15 +427,44 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// progress updates from AbstractDdaConverter (should be prefixed by the file currently being processed)
         public virtual UpdateProgressResponse UpdateProgress(IProgressStatus status)
         {
+            return UpdateProgressLog(status);
+        }
+
+        private UpdateProgressResponse UpdateProgressLog(IProgressStatus status)
+        {
             if (IsCanceled)
                 return UpdateProgressResponse.cancel;
 
             if (InvokeRequired)
-                Invoke(new MethodInvoker(() => UpdateProgress(status)));
+                Invoke(new MethodInvoker(() => UpdateProgressLog(status)));
             else
                 UpdateSearchEngineProgress(status);
 
             return UpdateProgressResponse.normal;
+        }
+
+        /// <summary>
+        /// Reports the steps after the search into the log and progress bar directly, since a search
+        /// control may override <see cref="UpdateProgress"/> to count its own search steps, which
+        /// would drop an error from a later step.
+        /// </summary>
+        private class AfterSearchProgressMonitor : IProgressMonitor
+        {
+            private readonly SearchControl _searchControl;
+
+            public AfterSearchProgressMonitor(SearchControl searchControl)
+            {
+                _searchControl = searchControl;
+            }
+
+            public bool IsCanceled => _searchControl.IsCanceled;
+
+            public UpdateProgressResponse UpdateProgress(IProgressStatus status)
+            {
+                return _searchControl.UpdateProgressLog(status);
+            }
+
+            public bool HasUI => true;
         }
 
         public class ParallelRunnerProgressControl : MultiProgressControl, IProgressMonitor
