@@ -1231,7 +1231,7 @@ namespace pwiz.Osprey.IO
         {
             public StubScoreRow(uint entryId, uint scoreIndex, double score, double runPrecursorQvalue,
                 double runPeptideQvalue, uint scanNumber, double apexRt, double startRt, double endRt,
-                double boundsArea, double boundsSnr, double coelutionSum)
+                double coelutionSum)
             {
                 EntryId = entryId;
                 ScoreIndex = scoreIndex;
@@ -1242,8 +1242,6 @@ namespace pwiz.Osprey.IO
                 ApexRt = apexRt;
                 StartRt = startRt;
                 EndRt = endRt;
-                BoundsArea = boundsArea;
-                BoundsSnr = boundsSnr;
                 CoelutionSum = coelutionSum;
             }
 
@@ -1257,20 +1255,17 @@ namespace pwiz.Osprey.IO
             public double ApexRt { get; }
             public double StartRt { get; }
             public double EndRt { get; }
-            public double BoundsArea { get; }
-            public double BoundsSnr { get; }
             public double CoelutionSum { get; }
 
             /// <summary>
             /// Whether <paramref name="other"/> places the same peak, bit for bit: the scan, the
-            /// three retention times, the area, the signal-to-noise and the coelution sum. A row
-            /// the second pass did not re-score is copied from its stub row verbatim.
+            /// three retention times and the coelution sum, which are what a stub holds of a
+            /// peak. A row the second pass did not re-score is copied from its stub row verbatim.
             /// </summary>
             public bool SamePeakAs(StubScoreRow other)
             {
                 return ScanNumber == other.ScanNumber && SameBits(ApexRt, other.ApexRt) &&
                        SameBits(StartRt, other.StartRt) && SameBits(EndRt, other.EndRt) &&
-                       SameBits(BoundsArea, other.BoundsArea) && SameBits(BoundsSnr, other.BoundsSnr) &&
                        SameBits(CoelutionSum, other.CoelutionSum);
             }
 
@@ -1316,8 +1311,6 @@ namespace pwiz.Osprey.IO
                         var apexRts = peaks.ApexRts;
                         var startRts = peaks.StartRts;
                         var endRts = peaks.EndRts;
-                        var areas = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_BOUNDS_AREA);
-                        var snrs = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_BOUNDS_SNR);
                         var coelutions = ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_COELUTION_SUM);
                         for (int row = 0; row < scores.Length; row++)
                         {
@@ -1326,7 +1319,7 @@ namespace pwiz.Osprey.IO
                                 continue;
                             onRow(new StubScoreRow(entryIds[row], scoreIndex, scores[row], runPrecursorQs[row],
                                 runPeptideQs[row], scans?[row] ?? 0u, apexRts?[row] ?? 0.0, startRts?[row] ?? 0.0,
-                                endRts?[row] ?? 0.0, areas?[row] ?? 0.0, snrs?[row] ?? 0.0, coelutions?[row] ?? 0.0));
+                                endRts?[row] ?? 0.0, coelutions?[row] ?? 0.0));
                         }
                         position += scores.Length;
                     }
@@ -1538,7 +1531,8 @@ namespace pwiz.Osprey.IO
             foreach (var field in schema.GetDataFields().Where(f => f.ClrType == typeof(string)))
                 options.ColumnEncodingHints[field.Path.ToString()] = EncodingHint.Dictionary;
             // A stub is most of what a run leaves on disk, and a score's bytes compress better
-            // split into streams, which changes no value. Its entry_id is not delta-packed, though
+            // split into streams, which changes no value; a run's reconciled stub has the column
+            // and takes the encoding too. Its entry_id is not delta-packed, though
             // its rows ascend by it: Parquet.Net writes a decoy's id (high bit set) as a delta
             // header other Parquet readers refuse.
             if (schema.GetDataFields().Any(f => f.Name == COLUMN_SCORE))
@@ -1769,6 +1763,9 @@ namespace pwiz.Osprey.IO
         {
             if (rtTable != null)
                 return rtTable.DecodeColumns(groupReader, fieldsByName, scans, apexRts, boundaries);
+            // Without the table a coded file's rows would read as scan 0 at time 0.
+            if ((scans || apexRts || boundaries) && fieldsByName.ContainsKey(COLUMN_APEX_INDEX))
+                throw new InvalidOperationException(@"A stub with coded peak columns was read without its retention time table.");
             return new PeakColumns(
                 scans ? ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_SCAN_NUMBER) : null,
                 apexRts ? ReadColumnByName<double>(groupReader, fieldsByName, COLUMN_APEX_RT) : null,
@@ -1947,6 +1944,8 @@ namespace pwiz.Osprey.IO
                 if (!scans && !apexRts && !boundaries)
                     return default;
                 var apexIndices = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_APEX_INDEX);
+                if (apexIndices == null)
+                    throw new InvalidOperationException(@"A stub with coded peak columns has no readable apex_index column.");
                 int count = apexIndices.Length;
                 var scanCol = scans ? new uint[count] : null;
                 var apexCol = apexRts ? new double[count] : null;
@@ -1958,12 +1957,20 @@ namespace pwiz.Osprey.IO
                 {
                     startSpans = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_START_SPAN);
                     endSpans = ReadColumnByName<uint>(groupReader, fieldsByName, COLUMN_END_SPAN);
+                    if (startSpans == null || endSpans == null)
+                        throw new InvalidOperationException(@"A stub with coded peak columns has no readable start_span and end_span columns.");
                     startCol = new double[count];
                     endCol = new double[count];
                 }
                 for (int row = 0; row < count; row++)
                 {
                     uint apex = apexIndices[row];
+                    if (apex >= _rts.Length || boundaries && (startSpans[row] > apex || endSpans[row] >= _rts.Length - apex))
+                    {
+                        throw new InvalidOperationException(string.Format(
+                            @"A stub's coded peak at row {0} of a row group points outside its retention time table of {1} rows.",
+                            row, _rts.Length));
+                    }
                     if (scanCol != null)
                         scanCol[row] = _scans[apex];
                     if (apexCol != null)
@@ -2531,11 +2538,12 @@ namespace pwiz.Osprey.IO
                         OspreyIOResources.ParquetScoreCache_LoadTrainingExportRows__0__has_no_reference_XIC__which_the_training_export_reads__It_was_written_by_a_run_that_did_not_request_the_export__Run_the_analysis_again_with_the_export_requested_,
                         path));
                 }
+                var rtTable = PeakRtTable.TryLoad(reader, fieldsByName, path);
                 int rowsRead = 0;
                 for (int g = 0; g < reader.RowGroupCount; g++)
                 {
                     entries.AddRange(ReadFdrEntryGroup(reader, g, fieldsByName, rowsRead, path,
-                        FdrRowColumns.TrainingExport, features, null, out int groupRows));
+                        FdrRowColumns.TrainingExport, features, rtTable, out int groupRows));
                     rowsRead += groupRows;
                 }
             }
