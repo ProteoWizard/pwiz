@@ -103,13 +103,19 @@ namespace pwiz.SkylineTestFunctional
                     releaseWork.Wait();
                 });
             }));
-            var dlg = WaitForOpenForm<LongWaitDlg>();
-            RunUI(() => { });   // Let the queued Shown event reach the dialog
-            RunUI(() => owner.Dispose());
-            WaitForClosedForm(dlg);
-
-            AssertEx.IsTrue(workStarted.Wait(TimeSpan.FromSeconds(10)), @"Work did not start.");
-            releaseWork.Set();
+            try
+            {
+                var dlg = WaitForOpenForm<LongWaitDlg>();
+                RunUI(() => { });   // Let the queued Shown event reach the dialog
+                RunUI(() => owner.Dispose());
+                WaitForClosedForm(dlg);
+                AssertEx.IsTrue(workStarted.Wait(TimeSpan.FromSeconds(10)), @"Work did not start.");
+            }
+            finally
+            {
+                // Released whatever failed above, or the parked work thread would hold the run open
+                releaseWork.Set();
+            }
             Assert.IsNotNull(workThread);
             AssertEx.IsTrue(workThread.Join(TimeSpan.FromSeconds(10)), @"Work thread did not finish.");
         }

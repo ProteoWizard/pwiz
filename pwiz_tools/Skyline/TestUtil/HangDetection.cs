@@ -277,19 +277,23 @@ namespace pwiz.SkylineTestUtil
         /// agent, where the walk legitimately takes longer than a wait-timeout diagnostic should.</param>
         public static string TryGetThreadDump(int timeoutMillis = THREAD_DUMP_TIMEOUT_MILLIS)
         {
-            var thisProcessDump = TryGetThisProcessThreadDump(timeoutMillis);
+            var thisProcessDump = TryGetThisProcessThreadDump(timeoutMillis, out bool timedOut);
+            // A self-dump that timed out leaves its attach running on an abandoned thread. A second
+            // attach would spend the bound again and share the symbols cache with the first.
+            if (timedOut)
+                return thisProcessDump;
             var childProcessDumps = TryGetChildProcessThreadDumps(timeoutMillis);
             if (childProcessDumps == null)
                 return thisProcessDump;
             return TextUtil.LineSeparate(thisProcessDump, childProcessDumps);
         }
 
-        private static string TryGetThisProcessThreadDump(int timeoutMillis)
+        private static string TryGetThisProcessThreadDump(int timeoutMillis, out bool timedOut)
         {
             string threadDump = null;
             string failureReason = null;
 
-            bool finished = RunBounded(() =>
+            timedOut = !RunBounded(() =>
             {
                 try
                 {
@@ -307,7 +311,7 @@ namespace pwiz.SkylineTestUtil
             // Not describing the runtime on this path. Doing so needs another attach, and the
             // attach is what just proved too slow to finish - so asking again would spend the
             // bound a second time, per timeout, which is the cost this bound exists to stop.
-            if (!finished)
+            if (timedOut)
             {
                 return TextUtil.LineSeparate(
                     string.Format(@"*** Thread dump unavailable: gave up after {0} ms", timeoutMillis),
@@ -335,32 +339,50 @@ namespace pwiz.SkylineTestUtil
         /// </summary>
         private static string TryGetChildProcessThreadDumps(int timeoutMillis)
         {
-            List<string> dumpLines = null;
-            string failureReason = null;
+            var dumpLines = new List<string>();
 
             bool finished = RunBounded(() =>
             {
                 try
                 {
-                    foreach (var child in GetDescendantProcesses(Process.GetCurrentProcess().Id))
+                    var thisProcess = Process.GetCurrentProcess();
+                    foreach (var child in GetDescendantProcesses(thisProcess.Id, thisProcess.StartTime, new HashSet<int>()))
                     {
-                        dumpLines ??= new List<string>();
-                        dumpLines.Add(string.Format(@"*** Child process {0} (PID {1}) thread dump:", child.Name, child.Id));
-                        dumpLines.AddRange(TryGetOtherProcessCallstacks(child.Id));
-                        dumpLines.Add(@"*** End of child process thread dump");
+                        // Windows gives every console process a console host, which has no stacks worth reading
+                        if (string.Equals(child.Name, @"conhost.exe", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        var section = new List<string>
+                        {
+                            string.Format(@"*** Child process {0} (PID {1}) thread dump:", child.Name, child.Id)
+                        };
+                        section.AddRange(TryGetOtherProcessCallstacks(child.Id));
+                        section.Add(@"*** End of child process thread dump");
+                        lock (dumpLines)
+                        {
+                            dumpLines.AddRange(section);
+                        }
                     }
                 }
                 catch (Exception ex)
                 {
-                    failureReason = ex.Message;
+                    // Keep the sections already read: a failed query for one grandchild says
+                    // nothing about the stacks that came before it
+                    lock (dumpLines)
+                    {
+                        dumpLines.Add(string.Format(@"*** Child process thread dumps incomplete: {0}", ex.Message));
+                    }
                 }
             }, timeoutMillis, nameof(TryGetChildProcessThreadDumps));
 
-            if (!finished)
-                return string.Format(@"*** Child process thread dumps unavailable: gave up after {0} ms", timeoutMillis);
-            if (failureReason != null)
-                return string.Format(@"*** Child process thread dumps unavailable: {0}", failureReason);
-            return dumpLines == null ? null : TextUtil.LineSeparate(dumpLines);
+            lock (dumpLines)
+            {
+                if (!finished)
+                {
+                    dumpLines.Add(string.Format(@"*** Child process thread dumps incomplete: gave up after {0} ms",
+                        timeoutMillis));
+                }
+                return dumpLines.Count == 0 ? null : TextUtil.LineSeparate(dumpLines);
+            }
         }
 
         /// <summary>
@@ -385,26 +407,41 @@ namespace pwiz.SkylineTestUtil
             return thread.Join(timeoutMillis);
         }
 
-        private static IEnumerable<(int Id, string Name)> GetDescendantProcesses(int processId)
+        /// <summary>
+        /// Every process started by <paramref name="processId"/>, and by those, depth first.
+        /// <para>Windows records only the parent's PID, never re-parents an orphan, and reuses PIDs,
+        /// so a process whose parent exited can name a PID that now belongs to an unrelated process
+        /// - even one of its own descendants. A real child cannot have been created before its
+        /// parent, which rules those out, and the visited set stops any cycle that remains.</para>
+        /// </summary>
+        private static IEnumerable<(int Id, string Name)> GetDescendantProcesses(int processId,
+            DateTime processStartTime, HashSet<int> visited)
         {
-            var children = new List<(int Id, string Name)>();
+            var children = new List<(int Id, string Name, DateTime StartTime)>();
             using (var searcher = new ManagementObjectSearcher(
-                       @"SELECT ProcessId, Name FROM Win32_Process WHERE ParentProcessId=" + processId))
+                       @"SELECT ProcessId, Name, CreationDate FROM Win32_Process WHERE ParentProcessId=" + processId))
             using (var results = searcher.Get())
             {
                 foreach (var result in results)
                 {
                     using (result)
                     {
-                        children.Add((Convert.ToInt32(result[@"ProcessId"]), Convert.ToString(result[@"Name"])));
+                        var childId = Convert.ToInt32(result[@"ProcessId"]);
+                        var creationDate = Convert.ToString(result[@"CreationDate"]);
+                        if (string.IsNullOrEmpty(creationDate))
+                            continue;   // Exited mid-query, or not readable
+                        var startTime = ManagementDateTimeConverter.ToDateTime(creationDate);
+                        if (startTime < processStartTime || !visited.Add(childId))
+                            continue;
+                        children.Add((childId, Convert.ToString(result[@"Name"]), startTime));
                     }
                 }
             }
 
             foreach (var child in children)
             {
-                yield return child;
-                foreach (var descendant in GetDescendantProcesses(child.Id))
+                yield return (child.Id, child.Name);
+                foreach (var descendant in GetDescendantProcesses(child.Id, child.StartTime, visited))
                     yield return descendant;
             }
         }
@@ -520,13 +557,11 @@ namespace pwiz.SkylineTestUtil
             {
                 using var dataTarget = DataTarget.CreateSnapshotAndAttach(processId);
                 dataTarget.FileLocator = null;   // Nothing here needs symbols
-                var clrInfo = dataTarget.ClrVersions.FirstOrDefault();
-                if (clrInfo == null)
-                {
-                    // A child process can be native, or a console host
-                    yield return @"  No .NET runtime in this process";
-                    yield break;
-                }
+                // Thrown, not reported as a line, so a dump of this process that finds no runtime
+                // still falls back to the degraded report rather than passing as a dump with no
+                // frames. A native child process is reported through the same exception.
+                var clrInfo = dataTarget.ClrVersions.FirstOrDefault()
+                              ?? throw new InvalidOperationException(@"No .NET runtime in this process");
                 // Disposed, not just left to the data target. ClrMD 3.x makes ClrRuntime
                 // IDisposable and it owns the DAC library loaded to answer these questions;
                 // dropping it on the floor holds that per call, which is a leak the pass-1
