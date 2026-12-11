@@ -19,6 +19,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 using JetBrains.Annotations;
 using pwiz.Common.SystemUtil;
@@ -48,94 +50,157 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             _diaUmpireAdditionalSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
 
-            // Searching the DIA spectra directly (without DIA-Umpire) needs an engine that can, and for
-            // MSFragger, whether they are gas phase fractions: a row of its own between the description and
-            // the DIA-Umpire settings, which move down to make room for it. The control has already
-            // auto-scaled, so the pixel literals are scaled here, and each control is added before it is
-            // measured so that it measures in the control's font rather than the default one.
-            int Scaled(int pixels) => DpiUtil.Scale(this, pixels);
-            int rowHeight = Scaled(30);
-            var directDiaPanel = new Panel
+            // The settings of the engine the search settings page chose: for MSFragger, whether the DIA
+            // spectra are gas phase fractions. Rows of their own between the description and the DIA-Umpire
+            // settings; LayoutPage stacks the rows shown. The control has already auto-scaled, so the pixel
+            // literals are scaled here and in LayoutPage.
+            _directDiaPanel = new Panel
             {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 Location = new Point(diaUmpireDescriptionPanel.Left, diaUmpireDescriptionPanel.Bottom),
-                Size = new Size(diaUmpireDescriptionPanel.Width, rowHeight),
+                Size = new Size(diaUmpireDescriptionPanel.Width, DpiUtil.Scale(this, ROW_HEIGHT)),
                 Name = @"directDiaPanel"
             };
-            diaUmpireTabPage.Controls.Add(directDiaPanel);
-            _lblDirectDiaSearchEngine = new Label
-            {
-                AutoSize = true,
-                Name = @"lblDirectDiaSearchEngine",
-                Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Search_engine_for_the_DIA_spectra_
-            };
-            directDiaPanel.Controls.Add(_lblDirectDiaSearchEngine);
-            _lblDirectDiaSearchEngine.Location = new Point(Scaled(3), Scaled(7));
-            _comboDirectDiaSearchEngine = new ComboBox
-            {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Name = @"comboDirectDiaSearchEngine",
-                Width = Scaled(100)
-            };
-            _comboDirectDiaSearchEngine.Items.AddRange(new object[] { @"MSFragger", @"DIA-NN" });
-            _comboDirectDiaSearchEngine.SelectedIndex = 0;
-            directDiaPanel.Controls.Add(_comboDirectDiaSearchEngine);
-            // An AutoSize label has its width only once shown, so the combo goes after its preferred width
-            _comboDirectDiaSearchEngine.Location = new Point(
-                _lblDirectDiaSearchEngine.Left + _lblDirectDiaSearchEngine.PreferredWidth + Scaled(6), Scaled(3));
             _cbGpf = new CheckBox
             {
                 AutoSize = true,
+                Location = new Point(DpiUtil.Scale(this, 3), DpiUtil.Scale(this, 5)),
                 Name = @"cbGpf",
                 Text = PeptideSearchResources.ConverterSettingsControl_ConverterSettingsControl_Gas_phase_fractionation,
                 UseVisualStyleBackColor = true
             };
-            directDiaPanel.Controls.Add(_cbGpf);
-            _cbGpf.Location = new Point(_comboDirectDiaSearchEngine.Right + Scaled(12), Scaled(5));
-            diaUmpireSettingsPanel.Top += rowHeight;
-            btnAdditionalSettings.Top -= rowHeight;
-            _comboDirectDiaSearchEngine.SelectedIndexChanged += (sender, args) => UpdateDirectDiaControls();
-            UpdateDirectDiaControls();
+            _directDiaPanel.Controls.Add(_cbGpf);
+            diaUmpireTabPage.Controls.Add(_directDiaPanel);
+            // The description panel flows its rows: the description of the engine's workflow first, then
+            // the choice of DIA-Umpire and what it does
+            diaUmpireDescriptionPanel.Controls.SetChildIndex(label2, 0);
+            diaUmpireDescriptionPanel.Controls.SetChildIndex(cbDiaUmpire, 1);
+            diaUmpireDescriptionPanel.Controls.SetChildIndex(label1, 2);
+            diaUmpireDescriptionPanel.SetFlowBreak(label2, true);
+            UpdateEngineControls();
 
             LoadComboboxEntries();
         }
 
-        /// <summary>
-        /// The engines that can search DIA spectra directly, in the order the list shows them.
-        /// </summary>
-        private static readonly SearchEngine[] DIRECT_DIA_SEARCH_ENGINES = { SearchEngine.MSFragger, SearchEngine.DIANN };
+        private const int ROW_HEIGHT = 30; // In 96-DPI pixels
 
-        private readonly Label _lblDirectDiaSearchEngine;
-        private readonly ComboBox _comboDirectDiaSearchEngine;
+        private readonly Panel _directDiaPanel;
         private readonly CheckBox _cbGpf;
+        private SearchEngine? _engine;
+        private string _engineName;
 
         /// <summary>
-        /// The engine that searches the DIA spectra when they do not go through DIA-Umpire.
+        /// True for an engine that searches DIA spectra itself, never through DIA-Umpire.
         /// </summary>
-        public SearchEngine DirectDiaSearchEngine
+        public static bool SearchesDiaDirectly(SearchEngine engine)
         {
-            get => DIRECT_DIA_SEARCH_ENGINES[_comboDirectDiaSearchEngine.SelectedIndex];
-            set
-            {
-                int index = Array.IndexOf(DIRECT_DIA_SEARCH_ENGINES, value);
-                if (index < 0)
-                    throw new ArgumentOutOfRangeException(nameof(value), value, null);
-                _comboDirectDiaSearchEngine.SelectedIndex = index;
-            }
+            return engine == SearchEngine.DIANN;
         }
+
+        /// <summary>
+        /// True for an engine that searches only DDA spectra, so DIA-Umpire always makes pseudo-DDA spectra for it.
+        /// </summary>
+        public static bool SearchesDdaOnly(SearchEngine engine)
+        {
+            return engine != SearchEngine.MSFragger && !SearchesDiaDirectly(engine);
+        }
+
+        /// <summary>
+        /// Shows the settings of the engine the search settings page chose: for an engine that searches only
+        /// DDA spectra, DIA-Umpire's, which it always uses; for MSFragger, DIA-Umpire as a choice and, without
+        /// it, gas phase fractionation.
+        /// </summary>
+        public void ShowSettingsFor(SearchEngine engine, string engineName)
+        {
+            _engine = engine;
+            _engineName = engineName;
+            UpdateEngineControls();
+        }
+
+        /// <summary>
+        /// The engine the page shows the settings of, or null before the search settings page chose one.
+        /// </summary>
+        public SearchEngine? Engine => _engine;
 
         /// <summary>
         /// True when the DIA files MSFragger searches without DIA-Umpire are gas phase fractions.
         /// </summary>
         public bool IsGpf
         {
-            get => _cbGpf.Checked && _cbGpf.Enabled;
+            get => OffersGasPhaseFractionation && _cbGpf.Checked;
             set => _cbGpf.Checked = value;
         }
 
-        private void UpdateDirectDiaControls()
+        /// <summary>
+        /// What MSFragger searches as the page is set: pseudo-DDA spectra through DIA-Umpire, gas phase
+        /// fractions, or DIA spectra.
+        /// </summary>
+        public MsFraggerSearchEngine.DataType MsFraggerDataType => _msFraggerUsesDiaUmpire
+            ? MsFraggerSearchEngine.DataType.dda
+            : _cbGpf.Checked ? MsFraggerSearchEngine.DataType.dia_gpf : MsFraggerSearchEngine.DataType.dia;
+
+        // MSFragger searching the DIA spectra directly, which may be gas phase fractions
+        private bool OffersGasPhaseFractionation => _engine == SearchEngine.MSFragger && !_msFraggerUsesDiaUmpire;
+
+        // MSFragger's own choice, which the checkbox shows for MSFragger and keeps while an engine of DDA
+        // spectra alone has it checked
+        private bool _msFraggerUsesDiaUmpire;
+
+        private void UpdateEngineControls()
         {
-            _lblDirectDiaSearchEngine.Enabled = _comboDirectDiaSearchEngine.Enabled = !UseDiaUmpire;
-            _cbGpf.Enabled = !UseDiaUmpire && DirectDiaSearchEngine == SearchEngine.MSFragger;
+            var engine = _engine;
+            bool isMsFragger = engine == SearchEngine.MSFragger;
+            bool usesDiaUmpire = engine.HasValue && !SearchesDiaDirectly(engine.Value);
+
+            if (engine.HasValue)
+            {
+                label2.Text = isMsFragger
+                    ? PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_
+                    : string.Format(PeptideSearchResources.ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_,
+                        _engineName);
+            }
+            // An engine of DDA spectra alone always goes through DIA-Umpire; MSFragger may
+            if (usesDiaUmpire)
+            {
+                bool check = !isMsFragger || _msFraggerUsesDiaUmpire;
+                if (cbDiaUmpire.Checked != check)
+                {
+                    cbDiaUmpire.Checked = check; // Raises CheckedChanged, which updates the page
+                    return;
+                }
+            }
+            cbDiaUmpire.Enabled = isMsFragger;
+            cbDiaUmpire.Visible = label1.Visible = usesDiaUmpire;
+            // DIA-Umpire's settings show while it is used; without it, MSFragger asks about gas phase fractions
+            diaUmpireSettingsPanel.Visible = diaUmpireSettingsPanel.Enabled = UseDiaUmpire;
+            _cbGpf.Visible = OffersGasPhaseFractionation;
+            LayoutPage();
+        }
+
+        /// <summary>
+        /// Stacks the rows the engine shows: its description, DIA-Umpire's choice and description (which
+        /// the description panel flows), its own rows, then DIA-Umpire's settings. Visible is not used to
+        /// choose its own rows, since it is false for every child of a control not yet shown.
+        /// </summary>
+        private void LayoutPage()
+        {
+            diaUmpireDescriptionPanel.Height = diaUmpireDescriptionPanel.GetPreferredSize(
+                new Size(diaUmpireDescriptionPanel.Width, 0)).Height;
+
+            int rowHeight = DpiUtil.Scale(this, ROW_HEIGHT);
+            var rows = new List<Control[]>();
+            if (OffersGasPhaseFractionation)
+                rows.Add(new Control[] { _cbGpf });
+            for (int i = 0; i < rows.Count; i++)
+            {
+                foreach (var control in rows[i])
+                    control.Top = i * rowHeight + DpiUtil.Scale(this, control is Button ? 1 : control is TextBox ? 3 : 5);
+            }
+            _directDiaPanel.Top = diaUmpireDescriptionPanel.Bottom;
+            _directDiaPanel.Height = rows.Count * rowHeight;
+            // DIA-Umpire's settings fill the rest of the page, keeping its Additional Settings button at the bottom
+            diaUmpireSettingsPanel.SetBounds(diaUmpireSettingsPanel.Left, _directDiaPanel.Bottom, diaUmpireSettingsPanel.Width,
+                Math.Max(0, diaUmpireTabPage.Height - _directDiaPanel.Bottom));
         }
 
         public enum Protocol
@@ -204,7 +269,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             converterTabControl.SelectedIndex = 0;
-            cbInstrumentPreset.SelectedIndex = 0;
+            // Keeps the instrument a preset or the user chose, since this runs each time the FASTA page is left
+            if (cbInstrumentPreset.SelectedIndex < 0)
+                cbInstrumentPreset.SelectedIndex = 0;
         }
 
         public DdaConverterSettings ConverterSettings
@@ -299,37 +366,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void btnDiaUmpireAdditionalSettings_Click(object sender, EventArgs e)
         {
-            var defaultDiaUmpireSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
-            var allDiaUmpireSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
-            var diaUmpireConfig = DiaUmpire.Config.GetDefaultsForInstrument(InstrumentPreset);
-            foreach (var param in diaUmpireConfig.Parameters)
-            {
-                switch (param.Value)
-                {
-                    case bool b:
-                        defaultDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, b);
-                        allDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, b);
-                        break;
-                    case string s:
-                        defaultDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, s);
-                        allDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, s);
-                        break;
-                    case int i32:
-                        defaultDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, i32);
-                        allDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, i32);
-                        break;
-                    case float r32:
-                        defaultDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r32);
-                        allDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r32);
-                        break;
-                    case double r64:
-                        defaultDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r64);
-                        allDiaUmpireSettings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r64);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
-            }
+            var defaultDiaUmpireSettings = MakeDiaUmpireSettings();
+            var allDiaUmpireSettings = MakeDiaUmpireSettings();
 
             foreach (var param in _diaUmpireAdditionalSettings)
                 allDiaUmpireSettings[param.Key].Value = param.Value.Value;
@@ -360,6 +398,90 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 setting => setting.ValidValues);
         }
 
+        /// <summary>
+        /// DIA-Umpire's settings for the instrument chosen, each at the instrument's default.
+        /// </summary>
+        private Dictionary<string, AbstractDdaSearchEngine.Setting> MakeDiaUmpireSettings()
+        {
+            var settings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
+            var diaUmpireConfig = DiaUmpire.Config.GetDefaultsForInstrument(InstrumentPreset);
+            foreach (var param in diaUmpireConfig.Parameters)
+            {
+                switch (param.Value)
+                {
+                    case bool b:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, b);
+                        break;
+                    case string s:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, s);
+                        break;
+                    case int i32:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, i32);
+                        break;
+                    case float r32:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r32);
+                        break;
+                    case double r64:
+                        settings[param.Key] = new AbstractDdaSearchEngine.Setting(param.Key, r64);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException();
+                }
+            }
+            return settings;
+        }
+
+        /// <summary>
+        /// The page's choices as a preset of <paramref name="engine"/> keeps them: DIA-Umpire, which an
+        /// engine of DDA spectra alone always uses and MSFragger as it chose, its instrument and the
+        /// settings changed from the instrument's defaults, and gas phase fractions.
+        /// </summary>
+        public DiaWorkflowPreset GetDiaWorkflowPreset(SearchEngine engine)
+        {
+            var changedSettings = _diaUmpireAdditionalSettings.Values
+                .Where(setting => setting.Name != ESTIMATEBG)
+                .Select(setting => new KeyValuePair<string, string>(setting.Name,
+                    Convert.ToString(setting.Value, CultureInfo.InvariantCulture)));
+            bool useDiaUmpire = SearchesDdaOnly(engine) || engine == SearchEngine.MSFragger && _msFraggerUsesDiaUmpire;
+            return new DiaWorkflowPreset(useDiaUmpire, _cbGpf.Checked, InstrumentPreset, EstimateBackground, changedSettings);
+        }
+
+        /// <summary>
+        /// Sets the page as a preset of <paramref name="engine"/> keeps it. Only an MSFragger preset sets
+        /// MSFragger's choice of DIA-Umpire, since an engine of DDA spectra alone always uses it. A setting
+        /// DIA-Umpire no longer has, or a value it does not take, is left out, and DIA-Umpire's settings
+        /// stay as they are for a preset that does not use it.
+        /// </summary>
+        public void ApplyDiaWorkflowPreset(DiaWorkflowPreset preset, SearchEngine engine)
+        {
+            _cbGpf.Checked = preset.IsGpf;
+            if (engine == SearchEngine.MSFragger)
+                UseDiaUmpire = preset.UseDiaUmpire;
+            if (!preset.UseDiaUmpire)
+                return;
+
+            InstrumentPreset = preset.InstrumentPreset;
+            EstimateBackground = preset.EstimateBackground;
+            var settings = MakeDiaUmpireSettings();
+            _diaUmpireAdditionalSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>();
+            foreach (var changedSetting in preset.DiaUmpireSettings)
+            {
+                string name = changedSetting.Key;
+                if (name == null || !settings.TryGetValue(name, out var setting))
+                    continue;
+                try
+                {
+                    setting.Value = SearchSettingsPreset.ParseSettingValue(changedSetting.Value, setting.DefaultValue);
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+                if (!setting.IsDefault)
+                    _diaUmpireAdditionalSettings[name] = setting;
+            }
+        }
+
         private void UpdateSettingIfNonDefault<T>(IDictionary<string, AbstractDdaSearchEngine.Setting> settingStore,
             string settingName, T newValue, T defaultValue) where T : IEquatable<T>
         {
@@ -387,10 +509,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
+        /// <summary>
+        /// True when DIA-Umpire makes pseudo-DDA spectra for the engine: always for an engine of DDA spectra
+        /// alone, never for DIA-NN, and for MSFragger when the user chooses it. Setting it is
+        /// MSFragger's choice.
+        /// </summary>
         public bool UseDiaUmpire
         {
-            get => cbDiaUmpire.Checked;
-            set => cbDiaUmpire.Checked = value;
+            get => _engine.HasValue && !SearchesDiaDirectly(_engine.Value) && cbDiaUmpire.Checked;
+            set
+            {
+                _msFraggerUsesDiaUmpire = value;
+                UpdateEngineControls();
+            }
         }
 
         public DiaUmpire.Config.InstrumentPreset InstrumentPreset
@@ -434,8 +565,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void cbDiaUmpire_CheckedChanged(object sender, EventArgs e)
         {
-            diaUmpireSettingsPanel.Enabled = cbDiaUmpire.Checked;
-            UpdateDirectDiaControls();
+            // Only MSFragger offers the choice
+            if (_engine == SearchEngine.MSFragger)
+                _msFraggerUsesDiaUmpire = cbDiaUmpire.Checked;
+            UpdateEngineControls();
         }
     }
 }

@@ -27,6 +27,7 @@ using System.Xml.Serialization;
 using pwiz.BiblioSpec;
 using pwiz.Common.Chemistry;
 using pwiz.Common.Controls;
+using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
@@ -40,6 +41,7 @@ using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
+using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.FileUI.PeptideSearch
 {
@@ -56,6 +58,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private bool _restoringPresetSelection;
 
         private List<KeyValuePair<string, MsDataFileUri[]>> _namedResults; // The results to import, decided before the run
+        private string _searchFastaPath; // The FASTA the run in progress searches
+        // Where the user chose to save the FASTA to search, by the path it would otherwise have
+        private readonly Dictionary<string, string> _renamedSearchFastaPaths = new Dictionary<string, string>();
         private string _runSearchFingerprint; // The search inputs of the run in progress
         private string _searchFingerprint; // The search inputs of the last search that succeeded
         private string[] _searchResultFilenames; // The result files of that search
@@ -78,6 +83,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             // The title panel is already scaled, so pass its bottom back in 96-DPI pixels
             WizardPages.AddPageControl(SearchSettingsControl, ddaSearchSettingsPage, 18,
                 isFeatureDetection ? DpiUtil.ScaleToLogical(this, buildSpectralLibraryTitlePanel.Bottom) : 50);
+
+            if (!isFeatureDetection)
+            {
+                // How the proteins are imported after the search, apart from the FASTA the search needs
+                var proteinImportPage = AddWizardTabPage(Pages.protein_import_page, @"proteinImportPage",
+                    PeptideSearchResources.RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings, Pages.converter_settings_page);
+                var proteinImportOptions = new UserControl { Name = @"proteinImportOptions" };
+                WizardPages.AddPageControl(proteinImportOptions, proteinImportPage, 2, 60);
+                ImportFastaControl.MoveProteinImportOptionsTo(proteinImportOptions);
+                // Which matches the library keeps, for the proteins the run imports
+                ImportFastaControl.ShowIncludeAmbiguousMatches(BuildPepSearchLibControl.TakeIncludeAmbiguousMatches(),
+                    () => BuildPepSearchLibControl.OffersIncludeAmbiguousMatches);
+            }
 
             if (isFeatureDetection)
             {
@@ -142,20 +160,25 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             else
             {
-                // Everything the search needs comes before the chromatogram extraction settings
+                // Everything the search needs comes first, then how its results become the document
                 SetWizardPages(new[]
                 {
                     spectraPage,
-                    new WizardPage(Pages.match_modifications_page, () => true, LeaveModificationsPage,
-                        ReturnToModificationsPage),
                     new WizardPage(Pages.import_fasta_page, () => true, LeaveFastaPage),
-                    new WizardPage(Pages.converter_settings_page, () => WorkflowType == Workflow.dia, LeaveConverterSettingsPage),
+                    new WizardPage(Pages.match_modifications_page, () => true, LeaveModsPage,
+                        ReturnToModificationsPage, EnterModificationsPage),
                     searchSettingsPage,
+                    // How the engine chosen searches the DIA spectra; DIA-NN has nothing to ask there
+                    new WizardPage(Pages.converter_settings_page, () => WorkflowType == Workflow.dia, LeaveConverterSettingsPage)
+                        { IsShown = () => SearchSettingsControl.SelectedSearchEngine != SearchEngine.DIANN },
+                    new WizardPage(Pages.protein_import_page, () => true, LeaveProteinImportPage),
                     new WizardPage(Pages.transition_settings_page, () => !IsDdaWorkflow, LeaveTransitionSettingsPage,
                         () => RestoreDocumentBeforePage(Pages.transition_settings_page)),
                     fullScanPage,
                     runPage
                 });
+                // The iRT standard's peptides are added to the FASTA searched
+                ImportFastaControl.ShowIrtStandardOptions(BuildPepSearchLibControl.IrtStandardPanel);
             }
         }
 
@@ -170,8 +193,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public void PreselectDirectDiaSearch(SearchEngine searchEngine)
         {
             BuildPepSearchLibControl.WorkflowType = Workflow.dia;
-            ConverterSettingsControl.UseDiaUmpire = false;
-            ConverterSettingsControl.DirectDiaSearchEngine = searchEngine;
+            SearchSettingsControl.PreferEngine(searchEngine);
         }
 
         /// <summary>
@@ -227,18 +249,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             ImportFastaControl.IsDDASearch = !IsFeatureDetectionWorkflow;
             ImportFastaControl.IsImportingResults = true;
             if (!IsFeatureDetectionWorkflow)
+            {
                 ImportFastaControl.ShowProteinAssociationOptions();
+                // The run page searches the spectra of the workflow chosen
+                lblDDASearch.Text = WorkflowType == Workflow.dia
+                    ? PeptideSearchResources.RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search
+                    : PeptideSearchResources.RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search;
+            }
 
             PrepareFollowingPages(TakePresetForModificationsPage());
-
-            // For DIA the DIA search method page sets the spectra searched and the engines offered. Any
-            // other workflow searches the files' own spectra with the DDA engines, also after the user
-            // comes back from a DIA run set up to search with one engine.
-            if (WorkflowType != Workflow.dia && !IsFeatureDetectionWorkflow)
-            {
-                ImportPeptideSearch.IsGpfData = false;
-                SearchSettingsControl.InitializeControls();
-            }
 
             ImportPeptideSearch.SpectrumSourceFiles.Clear();
 
@@ -258,7 +277,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void ReturnToModificationsPage()
         {
             RestoreDocumentBeforePage(Pages.match_modifications_page);
-            // Check the modifications of a preset applied on a later page
+            EnterModificationsPage();
+        }
+
+        /// <summary>
+        /// Checks the modifications of a preset applied since the page last checked them, on the FASTA
+        /// page before it or on a page after it.
+        /// </summary>
+        private void EnterModificationsPage()
+        {
             var preset = TakePresetForModificationsPage();
             if (preset != null)
                 MatchModificationsControl.Initialize(Document, preset);
@@ -276,6 +303,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             return _lastAppliedPreset;
         }
 
+        // The search needs its FASTA, as the title says
+        protected override string FastaPageTitle => PeptideSearchResources.RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search;
+
+        // Decoys and an mProphet model are left to the document after the run
+        protected override bool OffersDecoyGeneration => false;
+
         private bool LeaveFastaPage()
         {
             if (!File.Exists(ImportFastaControl.FastaFile))
@@ -283,41 +316,57 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 MessageDlg.Show(this, PeptideSearchResources.ImportPeptideSearchDlg_NextPage_FastFileMissing_DDASearch);
                 return false;
             }
-            if (!ImportFastaControl.ValidateDecoySettings())
-                return false;
-            if (!ImportFastaControl.QValueFilterControls.TryGetFilter(this, out _))
-                return false;
-
-            if (ImportPeptideSearch.IsDIASearch)
-                ConverterSettingsControl.InitializeProtocol(ConverterSettingsControl.Protocol.dia_umpire);
             return true;
+        }
+
+        private bool LeaveModsPage()
+        {
+            if (!LeaveModificationsPage())
+                return false;
+            if (WorkflowType == Workflow.dia)
+                ConverterSettingsControl.InitializeProtocol(ConverterSettingsControl.Protocol.dia_umpire);
+            // The search settings page next offers the engines of the workflow
+            SearchSettingsControl.InitializeControls();
+            return true;
+        }
+
+        private bool LeaveProteinImportPage()
+        {
+            return ImportFastaControl.QValueFilterControls.TryGetFilter(this, out _);
         }
 
         private bool LeaveConverterSettingsPage()
         {
-            UpdateSearchedSpectra();
-            return true;
+            return UpdateSearchedSpectra();
         }
 
         /// <summary>
-        /// Sets which spectra the search engine searches from the DIA search method page, and offers the
-        /// engines that can search them.
+        /// Sets which spectra the engine searches, as the DIA Workflow page set it up for the engine, and
+        /// makes the engine again when that changed what it searches (MSFragger with or without DIA-Umpire),
+        /// saving the search settings into it. False when those settings no longer validate.
         /// </summary>
-        private void UpdateSearchedSpectra()
+        private bool UpdateSearchedSpectra()
         {
             ImportPeptideSearch.IsGpfData = ConverterSettingsControl.IsGpf;
-            ImportPeptideSearch.IsDIASearch = !ConverterSettingsControl.UseDiaUmpire;
+            ImportPeptideSearch.IsDIASearch = WorkflowType == Workflow.dia && !ConverterSettingsControl.UseDiaUmpire;
             // The audit log records gas phase fractionation from the results control, which shows no
             // check box for it here
             if (ImportResultsControl is ImportResultsDIAControl diaResultsControl)
                 diaResultsControl.IsGpf = ConverterSettingsControl.IsGpf;
-            SearchSettingsControl.InitializeControls();
+            return !SearchSettingsControl.UpdateEngineForSpectra() || SearchSettingsControl.SaveAllSettings(!IsAutomatedTest);
         }
 
         private bool LeaveSearchSettingsPage()
         {
             if (!SearchSettingsControl.SaveAllSettings(!IsAutomatedTest))
                 return false;
+            // The DIA Workflow page shows the settings of the engine chosen
+            if (WorkflowType == Workflow.dia)
+            {
+                ConverterSettingsControl.ShowSettingsFor(SearchSettingsControl.SelectedSearchEngine, SearchSettingsControl.SelectedSearchEngineName);
+                if (!UpdateSearchedSpectra())
+                    return false;
+            }
             // Feature detection's last page before the run
             return !IsFeatureDetectionWorkflow || PrepareRun();
         }
@@ -345,6 +394,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         private bool PrepareRun()
         {
+            if (!IsFeatureDetectionWorkflow)
+            {
+                // A preset chosen after the search settings page may have made its engine anew
+                if (!SearchSettingsControl.SaveAllSettings(!IsAutomatedTest))
+                    return false;
+            }
+
             // DIA-Umpire splits the spectra by the isolation windows of the full-scan settings
             if (WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire &&
                 (FullScanSettingsControl.IsolationScheme?.PrespecifiedIsolationWindows.Count ?? 0) == 0)
@@ -355,6 +411,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             _namedResults = GetNamedResultsWithLockMass();
             if (_namedResults == null)
+                return false;
+
+            if (!PrepareSearchFasta())
                 return false;
 
             // Asked last, once nothing else can keep the user on the page
@@ -407,7 +466,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 ImportPeptideSearch.DdaConverter = WorkflowType == Workflow.dia && ConverterSettingsControl.UseDiaUmpire
                     ? ConverterSettingsControl.GetDiaUmpireConverter()
                     : null;
-                ImportPeptideSearch.PrepareSearch(Document, BuildPepSearchLibControl.DdaSearchDataSources, ImportFastaControl.FastaFile,
+                // Leaving the last page made the FASTA to search, except for feature detection, which needs none
+                if (IsFeatureDetectionWorkflow)
+                    _searchFastaPath = ImportFastaControl.FastaFile;
+                ImportPeptideSearch.PrepareSearch(Document, BuildPepSearchLibControl.DdaSearchDataSources, _searchFastaPath,
                     CreateConverter);
                 _runSearchFingerprint = GetSearchFingerprint();
             }
@@ -438,6 +500,127 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
             SearchControl.RunSearch();
         }
+
+        /// <summary>
+        /// Makes the FASTA the search reads: the FASTA page's FASTA, with the peptides of the iRT standard
+        /// chosen there that it lacks, so the search finds the peptides the library is calibrated with.
+        /// Written beside the document, with a progress bar since a FASTA may be gigabytes, and asking
+        /// before it replaces a file Skyline did not write. False when the user cancels.
+        /// </summary>
+        private bool PrepareSearchFasta()
+        {
+            string fastaPath = ImportFastaControl.FastaFile;
+            _searchFastaPath = fastaPath;
+            if (IsFeatureDetectionWorkflow || string.IsNullOrEmpty(fastaPath))
+                return true;
+
+            var standard = BuildPepSearchLibControl.IrtStandards;
+            string defaultPath = Path.Combine(Path.GetDirectoryName(DocumentFilePath) ?? string.Empty,
+                Path.GetFileNameWithoutExtension(fastaPath) + IRT_FASTA_SUFFIX + Path.GetExtension(fastaPath));
+            string searchFastaPath = _renamedSearchFastaPaths.TryGetValue(defaultPath, out var renamedPath) ? renamedPath : defaultPath;
+            byte[] entries = null;
+            var searchFastaFile = RunPeptideSearchPipeline.SearchFastaFile.none;
+            if (!PerformSearchFastaWork(monitor =>
+                {
+                    entries = RunPeptideSearchPipeline.GetSearchFastaEntries(fastaPath, standard, monitor);
+                    if (entries != null)
+                        searchFastaFile = RunPeptideSearchPipeline.GetSearchFastaFile(searchFastaPath, fastaPath, entries, monitor);
+                }))
+            {
+                return false;
+            }
+            if (entries == null)
+                return true; // The FASTA holds the standard's peptides already
+
+            string writePath = searchFastaPath;
+            if (searchFastaFile == RunPeptideSearchPipeline.SearchFastaFile.other)
+            {
+                writePath = AskSearchFastaPath(searchFastaPath, fastaPath);
+                if (writePath == null)
+                    return false;
+                if (writePath != defaultPath)
+                    _renamedSearchFastaPaths[defaultPath] = writePath;
+            }
+            if (searchFastaFile != RunPeptideSearchPipeline.SearchFastaFile.current &&
+                !PerformSearchFastaWork(monitor => RunPeptideSearchPipeline.WriteSearchFasta(fastaPath, entries, writePath, monitor)))
+            {
+                return false;
+            }
+            _searchFastaPath = writePath;
+            return true;
+        }
+
+        /// <summary>
+        /// Works on the FASTA to search with a progress bar the user can cancel. False when the user
+        /// cancels or the work fails, which is reported.
+        /// </summary>
+        private bool PerformSearchFastaWork(Action<IProgressMonitor> work)
+        {
+            using (var longWait = new LongWaitDlg())
+            {
+                longWait.Text = PeptideSearchResources.RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search;
+                try
+                {
+                    var status = longWait.PerformWork(this, 800, work);
+                    if (status.IsCanceled)
+                        return false;
+                    if (status.IsError)
+                    {
+                        MessageDlg.ShowWithException(this, status.ErrorException.Message, status.ErrorException);
+                        return false;
+                    }
+                }
+                catch (Exception x)
+                {
+                    MessageDlg.ShowWithException(this, x.Message, x);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Where to write the FASTA to search, when <paramref name="searchFastaPath"/> is a file Skyline did
+        /// not write: there, replacing it, or under a name the user saves it as. Null when the user cancels.
+        /// </summary>
+        private string AskSearchFastaPath(string searchFastaPath, string fastaPath)
+        {
+            using (var dlg = new MultiButtonMsgDlg(
+                       string.Format(PeptideSearchResources.RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_, searchFastaPath),
+                       PeptideSearchResources.RunPeptideSearchDlg_AskSearchFastaPath_Overwrite,
+                       PeptideSearchResources.RunPeptideSearchDlg_AskSearchFastaPath_Rename, true))
+            {
+                switch (dlg.ShowDialog(this))
+                {
+                    case DialogResult.Yes:
+                        return searchFastaPath;
+                    case DialogResult.No:
+                        break;
+                    default:
+                        return null;
+                }
+            }
+
+            using (var saveDlg = new SaveFileDialog())
+            {
+                saveDlg.InitialDirectory = Path.GetDirectoryName(searchFastaPath);
+                saveDlg.FileName = Path.GetFileName(searchFastaPath);
+                saveDlg.OverwritePrompt = true;
+                saveDlg.Filter = TextUtil.FileDialogFiltersAll(TextUtil.FileDialogFilter(PeptideSearchResources.OspreyFastaControl_BrowseFasta_FASTA_files,
+                    @".fasta", @".fa", @".faa"));
+                if (saveDlg.ShowDialog(this) != DialogResult.OK)
+                    return null;
+                if (string.Equals(Path.GetFullPath(saveDlg.FileName), Path.GetFullPath(fastaPath), StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageDlg.Show(this, string.Format(PeptideSearchResources.RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_,
+                        fastaPath));
+                    return null;
+                }
+                return saveDlg.FileName;
+            }
+        }
+
+        private const string IRT_FASTA_SUFFIX = @"-irt";
 
         private AbstractDdaConverter CreateConverter()
         {
@@ -507,9 +690,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 InsertPath = ImportFastaControl.InsertPath,
                 QValueFilter = ImportFastaControl.QValueFilterControls.Filter,
                 ParsimonySettings = ImportFastaControl.ParsimonySettings,
-                DecoyGenerationMethod = ImportFastaControl.DecoyGenerationMethod,
-                DecoysPerTarget = ImportFastaControl.NumDecoys ?? 0,
-                AutoTrain = ImportFastaControl.AutoTrain,
                 RequirePrecursorTransition = ImportFastaControl.RequirePrecursorTransition
             });
             var document = Document;
@@ -668,6 +848,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 string.Join(@",", BuildPepSearchLibControl.DdaSearchDataSources.Select(f => f.ToString())),
                 fastaFile,
                 File.Exists(fastaFile) ? File.GetLastWriteTimeUtc(fastaFile).Ticks : 0,
+                // With the iRT standard's peptides it lacks, written only when they change
+                _searchFastaPath,
+                File.Exists(_searchFastaPath) ? File.GetLastWriteTimeUtc(_searchFastaPath).Ticks : 0,
                 // Definitions, not just names, which an edit can keep. The hash codes are of their values,
                 // and the fingerprint is only compared within this wizard.
                 settings.Enzyme.Name, settings.Enzyme.GetHashCode(),
@@ -689,9 +872,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 parts.AddRange(new object[]
                 {
                     ConverterSettingsControl.InstrumentPreset, ConverterSettingsControl.EstimateBackground,
-                    SearchSettingsPreset.SerializeAdditionalSettings(ConverterSettingsControl.AdditionalSettings),
-                    // DIA-Umpire reads the isolation windows from the full-scan page, which comes after the search settings
-                    FullScanSettingsControl.IsolationScheme?.GetHashCode() ?? 0
+                    SearchSettingsPreset.SerializeAdditionalSettings(ConverterSettingsControl.AdditionalSettings)
                 });
             }
             if (IsFeatureDetectionWorkflow)
@@ -918,24 +1099,20 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             _lastAppliedPreset = preset;
 
-            // A DIA preset chooses on the DIA search method page how its engine searches the DIA spectra:
-            // DIA-NN directly, MSFragger directly or after DIA-Umpire, the other engines after DIA-Umpire
-            if (preset.Workflow == SearchWorkflowType.dia)
-            {
-                if (preset.SearchEngine == SearchEngine.DIANN)
-                    ConverterSettingsControl.UseDiaUmpire = false;
-                else if (preset.SearchEngine != SearchEngine.MSFragger)
-                    ConverterSettingsControl.UseDiaUmpire = true;
-                if (preset.SearchEngine == SearchEngine.DIANN || preset.SearchEngine == SearchEngine.MSFragger)
-                    ConverterSettingsControl.DirectDiaSearchEngine = preset.SearchEngine;
-
-                // Past that page, the search settings page offers the engine it now chooses
-                if (IsPageApplicable(Pages.converter_settings_page) && IsAtOrAfterPage(Pages.dda_search_settings_page))
-                    UpdateSearchedSpectra();
-            }
+            // The DIA Workflow page first, since MSFragger's engine is made for the spectra it chooses
+            if (preset.DiaWorkflow != null)
+                ConverterSettingsControl.ApplyDiaWorkflowPreset(preset.DiaWorkflow, preset.SearchEngine);
 
             // Apply search engine settings
             SearchSettingsControl?.ApplySearchSettingsPreset(preset);
+
+            // On or past the DIA Workflow page, it shows the settings of the engine the preset chose
+            if (WorkflowType == Workflow.dia && IsPageApplicable(Pages.converter_settings_page) &&
+                IsAtOrAfterPage(Pages.converter_settings_page))
+            {
+                ConverterSettingsControl.ShowSettingsFor(SearchSettingsControl.SelectedSearchEngine, SearchSettingsControl.SelectedSearchEngineName);
+                UpdateSearchedSpectra();
+            }
 
             // Apply FASTA settings.
             //   null  -> preset doesn't touch FASTA (legacy preset without the attribute)
@@ -1084,7 +1261,19 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 heavyModifications: heavyMods,
                 workflowType: (SearchWorkflowType)BuildPepSearchLibControl.WorkflowType,
                 irtStandardName: BuildPepSearchLibControl.IrtStandards?.Name,
-                hasExplicitModifications: true);
+                hasExplicitModifications: true)
+                .ChangeDiaWorkflow(GetDiaWorkflowPreset());
+        }
+
+        /// <summary>
+        /// The DIA Workflow page, for a DIA search whose engine can go through DIA-Umpire; null otherwise.
+        /// </summary>
+        private DiaWorkflowPreset GetDiaWorkflowPreset()
+        {
+            var engine = SearchSettingsControl?.SelectedSearchEngine;
+            if (WorkflowType != Workflow.dia || !engine.HasValue || ConverterSettingsControl.SearchesDiaDirectly(engine.Value))
+                return null;
+            return ConverterSettingsControl.GetDiaWorkflowPreset(engine.Value);
         }
 
         // Test helpers

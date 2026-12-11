@@ -401,6 +401,19 @@ namespace TestPerf
             PauseForScreenShot<ImportResultsNameDlg>(@"Import results names form");
             OkDialog(removeSuffix, () => removeSuffix.YesDialog());
 
+            // FASTA page. The document already has ProteoBench's enzyme (Trypsin/P) and missed cleavages.
+            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
+                AssertEx.AreEqual(1, dlg.ImportFastaControl.MaxMissedCleavages);
+                dlg.ImportFastaControl.SetFastaContent(fasta);
+                // Default scroll position is at the start of the path — show the filename instead.
+                dlg.ImportFastaControl.ShowFastaPathFileName();
+            });
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>(@"FASTA page (with file selected)");
+            RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
+
             // Modifications page: DIA-NN's usual Carbamidomethyl (C) fixed and Oxidation (M) variable
             WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
             if (!GetUIValue(() => dlg.MatchModificationsControl.MatchedModifications.Contains(OXIDATION_M)))
@@ -416,32 +429,6 @@ namespace TestPerf
             }
             RunUI(() => dlg.MatchModificationsControl.ChangeAll(true));
             PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>(@"Modifications page");
-            RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
-
-            // FASTA page. The document already has ProteoBench's enzyme (Trypsin/P) and missed cleavages.
-            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-            RunUI(() =>
-            {
-                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
-                AssertEx.AreEqual(1, dlg.ImportFastaControl.MaxMissedCleavages);
-                // DIA-NN supplies peak boundaries, so no decoys and no mProphet model
-                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
-                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
-                dlg.ImportFastaControl.SetFastaContent(fasta);
-                // Default scroll position is at the start of the path — show the filename instead.
-                dlg.ImportFastaControl.ShowFastaPathFileName();
-            });
-            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>(@"FASTA page (with file selected)");
-            RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
-
-            // DIA search method page: DIA-NN searches the DIA spectra directly
-            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
-            RunUI(() =>
-            {
-                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
-                AssertEx.AreEqual(SearchEngine.DIANN, dlg.ConverterSettingsControl.DirectDiaSearchEngine);
-            });
-            PauseForScreenShot<PeptideSearchWizardDlg.ConverterSettingsPage>(@"DIA search method page (DIA-NN)");
             RunUI(() => AssertEx.IsTrue(dlg.ClickNextButton()));
 
             // Search settings page
@@ -484,6 +471,14 @@ namespace TestPerf
                 var useExisting = TryWaitForOpenForm<MultiButtonMsgDlg>(5000);
                 if (useExisting != null)
                     OkDialog(useExisting, () => useExisting.DialogResult = DialogResult.Yes);
+                // The protein import settings page: DIA-NN supplies peak boundaries, so no decoys and no mProphet model
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+                RunUI(() =>
+                {
+                    AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
+                    AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
+                    AssertEx.IsTrue(dlg.ClickNextButton());
+                });
                 WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
             }
             finally

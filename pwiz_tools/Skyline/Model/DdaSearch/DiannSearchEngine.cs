@@ -30,6 +30,7 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Properties;
 
 namespace pwiz.Skyline.Model.DdaSearch
 {
@@ -85,7 +86,7 @@ namespace pwiz.Skyline.Model.DdaSearch
         public override string CutoffScoreName => ScoreType.GENERIC_QVALUE;
         public override string CutoffScoreLabel => PropertyNames.CutoffScore_PERCOLATOR_QVALUE;
         public override double DefaultCutoffScore => DiannConfig.DEFAULT_QVALUE;
-        public override Bitmap SearchEngineLogo => null;
+        public override Bitmap SearchEngineLogo => Resources.DiannLogo;
         public override string SearchEngineBlurb => string.Empty;
         public override string LogFilePath => Path.Combine(_outputDirectory, DiannHelpers.STDOUT_LOG_NAME);
         // It predicts the light peptides: a heavy modification given as a fixed one would make every peptide heavy

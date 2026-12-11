@@ -359,13 +359,23 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Search engine for the DIA spectra:.
+        ///   Looks up a localized string similar to {0} searches DDA spectra, so DIA-Umpire converts the DIA spectra into pseudo-DDA spectra for it..
         /// </summary>
-        public static string ConverterSettingsControl_ConverterSettingsControl_Search_engine_for_the_DIA_spectra_ {
+        public static string ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_ {
             get {
-                return ResourceManager.GetString("ConverterSettingsControl_ConverterSettingsControl_Search_engine_for_the_DIA_spectra_", resourceCulture);
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls__0__searches_DDA_spectra__so_DIA_Umpire_converts_the_DIA_spectra_into_pseudo_DDA_spectra_for_it_", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MSFragger searches the DIA spectra directly, or the pseudo-DDA spectra DIA-Umpire converts them into..
+        /// </summary>
+        public static string ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_ {
+            get {
+                return ResourceManager.GetString("ConverterSettingsControl_UpdateEngineControls_MSFragger_searches_the_DIA_spectra_directly__or_the_pseudo_DDA_spectra_DIA_Umpire_converts_them_into_", resourceCulture);
+            }
+        }
+        
         
         /// <summary>
         ///   Looks up a localized string similar to Fragment ions must be selected.
@@ -1084,6 +1094,51 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
             }
         }
         /// <summary>
+        ///   Looks up a localized string similar to &amp;Overwrite.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Overwrite {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Overwrite", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &amp;Rename....
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_Rename {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_Rename", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The FASTA to search cannot replace {0}, which it is made from..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_FASTA_to_search_cannot_replace__0___which_it_is_made_from_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} already exists, and Skyline did not write it. Skyline writes the FASTA it searches there: your FASTA, with the peptides of the iRT standard that it lacks. Overwrite the file, or save the FASTA to search under another name?.
+        /// </summary>
+        public static string RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AskSearchFastaPath_The_file__0__already_exists__and_Skyline_did_not_write_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preparing the FASTA to search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_PerformSearchFastaWork_Preparing_the_FASTA_to_search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Cannot close wizard while the search is running. Do you want to cancel the search?.
         /// </summary>
         public static string SearchControl_CanWizardClose_Cannot_close_wizard_while_the_search_is_running_ {
@@ -1201,6 +1256,33 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Select FASTA to Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_FastaPageTitle_Select_FASTA_to_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DDA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DDA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to DIA Search.
+        /// </summary>
+        public static string RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_LeaveSpectraPage_DIA_Search", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to A spectral library already exists at:
         ///
         ///{0}
@@ -1210,6 +1292,15 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         public static string RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_ {
             get {
                 return ResourceManager.GetString("RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Configure Protein Import Settings.
+        /// </summary>
+        public static string RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_RunPeptideSearchDlg_Configure_Protein_Import_Settings", resourceCulture);
             }
         }
         

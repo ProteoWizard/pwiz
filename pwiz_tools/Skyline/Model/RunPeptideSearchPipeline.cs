@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model.DocSettings;
@@ -28,6 +29,7 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
+using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.Skyline.Model
@@ -35,8 +37,8 @@ namespace pwiz.Skyline.Model
     /// <summary>
     /// What Run Peptide Search does after the search, without asking the user anything: builds the
     /// document library from the search results, calibrates its retention times to an iRT standard,
-    /// adds it to the document, then adds the proteins from the FASTA (with protein association,
-    /// decoys and iRT standards) or, for feature detection, the detected features. Every choice is
+    /// adds it to the document, then adds the proteins from the FASTA (with protein association
+    /// and iRT standards) or, for feature detection, the detected features. Every choice is
     /// made up front in <see cref="Options"/>. Nothing here changes global settings or the Skyline
     /// document; <see cref="Result"/> says what the caller must apply.
     /// </summary>
@@ -88,9 +90,6 @@ namespace pwiz.Skyline.Model
             public GlobalQValueFilter QValueFilter { get; set; }
 
             public ProteinAssociation.ParsimonySettings ParsimonySettings { get; set; } = ProteinAssociation.ParsimonySettings.DEFAULT;
-            public string DecoyGenerationMethod { get; set; }
-            public double DecoysPerTarget { get; set; }
-            public bool AutoTrain { get; set; }
             public bool RequirePrecursorTransition { get; set; }
         }
 
@@ -372,6 +371,252 @@ namespace pwiz.Skyline.Model
         }
 
         /// <summary>
+        /// Names the FASTA entry of an iRT standard peptide added to the searched FASTA.
+        /// </summary>
+        public const string IRT_PROTEIN_PREFIX = @"iRT_";
+
+        /// <summary>
+        /// What is at the path the FASTA with the iRT standard's peptides is written to.
+        /// </summary>
+        public enum SearchFastaFile
+        {
+            /// <summary>Nothing</summary>
+            none,
+            /// <summary>The FASTA to search, as it would be written again</summary>
+            current,
+            /// <summary>A FASTA Skyline wrote for an earlier search</summary>
+            earlier,
+            /// <summary>A file Skyline did not write</summary>
+            other
+        }
+
+        /// <summary>
+        /// The FASTA the engine searches, so it can find the iRT standard peptides the library is
+        /// calibrated with: <paramref name="fastaPath"/> with an entry for each peptide of the standard
+        /// it does not already hold, written to <paramref name="searchFastaPath"/> (only when that file
+        /// differs, so an engine that caches by the FASTA's time sees no change). For Automatic, the
+        /// peptides of every known standard, so the library can show which one the sample has. The FASTA
+        /// itself when the standard adds nothing: none, or peptides the FASTA already holds, like the
+        /// endogenous CiRT peptides. Whatever is at <paramref name="searchFastaPath"/> is replaced.
+        /// </summary>
+        public static string GetSearchFasta(string fastaPath, IrtStandard standard, string searchFastaPath)
+        {
+            var monitor = new SilentProgressMonitor();
+            var entries = GetSearchFastaEntries(fastaPath, standard, monitor);
+            if (entries == null)
+                return fastaPath;
+            if (GetSearchFastaFile(searchFastaPath, fastaPath, entries, monitor) != SearchFastaFile.current)
+                WriteSearchFasta(fastaPath, entries, searchFastaPath, monitor);
+            return searchFastaPath;
+        }
+
+        /// <summary>
+        /// The entries <see cref="GetSearchFasta"/> adds to <paramref name="fastaPath"/>, or null when it
+        /// adds none. A missing FASTA adds none, and is left for the search to report.
+        /// </summary>
+        public static byte[] GetSearchFastaEntries(string fastaPath, IrtStandard standard, IProgressMonitor monitor)
+        {
+            if (standard == null || standard.IsEmpty || !File.Exists(fastaPath))
+                return null;
+            var standards = standard.IsAuto
+                ? IrtStandard.ALL.Where(knownStandard => !knownStandard.IsEmpty && !knownStandard.IsAuto)
+                : new[] { standard };
+            // Each peptide named by the first standard that has it
+            var missingPeptides = standards.SelectMany(knownStandard => knownStandard.Peptides
+                    .Where(peptide => peptide.ModifiedTarget.IsProteomic)
+                    .Select(peptide => (Sequence: FastaSequence.StripModifications(peptide.ModifiedTarget.Sequence), Standard: knownStandard.Name)))
+                .GroupBy(peptide => peptide.Sequence).Select(group => group.First()).ToList();
+            // A line at a time, since a FASTA may be gigabytes
+            IProgressStatus status = new ProgressStatus(string.Format(
+                ModelResources.RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_,
+                Path.GetFileName(fastaPath)));
+            using (var stream = File.OpenRead(fastaPath))
+            using (var reader = new StreamReader(stream))
+            {
+                foreach (var sequence in ReadFastaSequences(reader))
+                {
+                    missingPeptides.RemoveAll(peptide => sequence.IndexOf(peptide.Sequence, StringComparison.Ordinal) >= 0);
+                    if (missingPeptides.Count == 0)
+                        return null;
+                    status = UpdateProgress(monitor, status, stream.Position, stream.Length);
+                }
+            }
+
+            var entries = new StringBuilder();
+            if (!EndsWithNewline(fastaPath))
+                entries.AppendLine();
+            foreach (var peptide in missingPeptides)
+            {
+                entries.Append(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX).Append(IRT_PROTEIN_PREFIX).Append(peptide.Sequence)
+                    .Append(' ').AppendLine(peptide.Standard);
+                entries.AppendLine(peptide.Sequence);
+            }
+            return Encoding.UTF8.GetBytes(entries.ToString());
+        }
+
+        /// <summary>
+        /// What is at <paramref name="searchFastaPath"/>: nothing, the FASTA to search as it would be
+        /// written, one Skyline wrote for an earlier search (it ends with an iRT standard peptide's entry),
+        /// or a file Skyline did not write.
+        /// </summary>
+        public static SearchFastaFile GetSearchFastaFile(string searchFastaPath, string fastaPath, byte[] entries, IProgressMonitor monitor)
+        {
+            if (!File.Exists(searchFastaPath))
+                return SearchFastaFile.none;
+            if (IsFastaWithEntries(searchFastaPath, fastaPath, entries, monitor))
+                return SearchFastaFile.current;
+            return EndsWithIrtEntry(searchFastaPath) ? SearchFastaFile.earlier : SearchFastaFile.other;
+        }
+
+        /// <summary>
+        /// Writes <paramref name="fastaPath"/> followed by <paramref name="entries"/> to
+        /// <paramref name="searchFastaPath"/>, replacing whatever is there.
+        /// </summary>
+        public static void WriteSearchFasta(string fastaPath, byte[] entries, string searchFastaPath, IProgressMonitor monitor)
+        {
+            IProgressStatus status = new ProgressStatus(string.Format(ModelResources.RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_,
+                Path.GetFileName(searchFastaPath)));
+            using (var fileSaver = new FileSaver(searchFastaPath))
+            {
+                using (var fasta = File.OpenRead(fastaPath))
+                using (var searchFasta = new FileStream(fileSaver.SafeName, FileMode.Create, FileAccess.Write))
+                {
+                    var buffer = new byte[1 << 16];
+                    int count;
+                    while ((count = fasta.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        searchFasta.Write(buffer, 0, count);
+                        status = UpdateProgress(monitor, status, fasta.Position, fasta.Length);
+                    }
+                    searchFasta.Write(entries, 0, entries.Length);
+                }
+                fileSaver.Commit();
+            }
+        }
+
+        /// <summary>
+        /// Reports the percent of a file read, when it changes, and stops when the user cancels.
+        /// </summary>
+        private static IProgressStatus UpdateProgress(IProgressMonitor monitor, IProgressStatus status, long position, long length)
+        {
+            if (monitor.IsCanceled)
+                throw new OperationCanceledException();
+            int percent = length > 0 ? (int) (position * 100 / length) : 100;
+            if (percent != status.PercentComplete)
+                monitor.UpdateProgress(status = status.ChangePercentComplete(percent));
+            return status;
+        }
+
+        /// <summary>
+        /// True when the last entry of a FASTA is one <see cref="WriteSearchFasta"/> adds: an iRT standard
+        /// peptide named after its sequence. Reads only the end of the file.
+        /// </summary>
+        private static bool EndsWithIrtEntry(string path)
+        {
+            string tail;
+            using (var stream = File.OpenRead(path))
+            {
+                const int tailLength = 1024;
+                stream.Seek(Math.Max(0, stream.Length - tailLength), SeekOrigin.Begin);
+                var buffer = new byte[tailLength];
+                tail = Encoding.UTF8.GetString(buffer, 0, stream.Read(buffer, 0, buffer.Length));
+            }
+            int headerStart = tail.LastIndexOf(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX + IRT_PROTEIN_PREFIX, StringComparison.Ordinal);
+            if (headerStart < 0)
+                return false;
+            var lines = tail.Substring(headerStart).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            if (lines.Length != 2)
+                return false;
+            string name = lines[0].Substring(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX.Length).Split(' ')[0];
+            return name == IRT_PROTEIN_PREFIX + lines[1].Trim();
+        }
+
+        /// <summary>
+        /// The sequence of each entry of a FASTA, without whitespace or a terminal '*'.
+        /// </summary>
+        private static IEnumerable<string> ReadFastaSequences(TextReader reader)
+        {
+            var sequence = new StringBuilder();
+            string line;
+            while ((line = reader.ReadLine()) != null)
+            {
+                if (line.StartsWith(PeptideGroupBuilder.PROTEIN_SPEC_PREFIX))
+                {
+                    if (sequence.Length > 0)
+                        yield return sequence.ToString();
+                    sequence.Clear();
+                    continue;
+                }
+                foreach (char c in line)
+                {
+                    if (!char.IsWhiteSpace(c) && c != '*')
+                        sequence.Append(char.ToUpperInvariant(c));
+                }
+            }
+            if (sequence.Length > 0)
+                yield return sequence.ToString();
+        }
+
+        private static bool EndsWithNewline(string path)
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                if (stream.Length == 0)
+                    return true;
+                stream.Seek(-1, SeekOrigin.End);
+                return stream.ReadByte() == '\n';
+            }
+        }
+
+        /// <summary>
+        /// True when <paramref name="searchFastaPath"/> is already <paramref name="fastaPath"/> followed by
+        /// <paramref name="entryBytes"/>, read a buffer at a time.
+        /// </summary>
+        private static bool IsFastaWithEntries(string searchFastaPath, string fastaPath, byte[] entryBytes, IProgressMonitor monitor)
+        {
+            if (!File.Exists(searchFastaPath))
+                return false;
+            using (var searchFasta = File.OpenRead(searchFastaPath))
+            using (var fasta = File.OpenRead(fastaPath))
+            {
+                if (searchFasta.Length != fasta.Length + entryBytes.Length)
+                    return false;
+                IProgressStatus status = new ProgressStatus(string.Format(
+                    ModelResources.RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_,
+                    Path.GetFileName(searchFastaPath), Path.GetFileName(fastaPath)));
+                var buffer = new byte[1 << 16];
+                var searchBuffer = new byte[Math.Max(buffer.Length, entryBytes.Length)];
+                int count;
+                while ((count = fasta.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    if (!ReadFully(searchFasta, searchBuffer, count) || !StartsEqual(buffer, searchBuffer, count))
+                        return false;
+                    status = UpdateProgress(monitor, status, fasta.Position, fasta.Length);
+                }
+                return ReadFully(searchFasta, searchBuffer, entryBytes.Length) &&
+                       StartsEqual(entryBytes, searchBuffer, entryBytes.Length);
+            }
+        }
+
+        private static bool StartsEqual(byte[] bytes1, byte[] bytes2, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (bytes1[i] != bytes2[i])
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool ReadFully(Stream stream, byte[] buffer, int count)
+        {
+            int total = 0, read;
+            while (total < count && (read = stream.Read(buffer, total, count - total)) > 0)
+                total += read;
+            return total == count;
+        }
+
+        /// <summary>
         /// Of several known standards whose peptides are all in the library, the one with the most peptides.
         /// </summary>
         public static IrtStandard ChooseStandard(IEnumerable<IrtStandard> standards)
@@ -401,7 +646,7 @@ namespace pwiz.Skyline.Model
             if (!newPeptideGroups.Any())
                 throw new InvalidDataException(Resources.ImportFastaControl_ImportFasta_Importing_the_FASTA_did_not_create_any_target_proteins_);
 
-            // Before protein association, so its peptide counts and decoys see only what passed
+            // Before protein association, so its peptide counts see only what passed
             if (_options.QValueFilter != null)
                 docImport = _options.QValueFilter.FilterDocument(docImport, newPeptideGroups);
 
@@ -409,8 +654,6 @@ namespace pwiz.Skyline.Model
             var parameters = new AssociateProteinsResults.Parameters(docImport)
                 .ChangeFastaFilePath(_options.FastaPath)
                 .ChangeIrtStandard(irtStandard)
-                .ChangeDecoyGenerationMethod(_options.DecoyGenerationMethod)
-                .ChangeDecoysPerTarget(_options.DecoysPerTarget)
                 .ChangeSharedPeptides(_options.ParsimonySettings.SharedPeptides)
                 .ChangeParsimonySettings(_options.ParsimonySettings);
             var status = new ProgressStatus(string.Format(Resources.CommandLine_AssociateProteins_Associating_peptides_with_proteins_from_FASTA_file__0_,
@@ -424,9 +667,7 @@ namespace pwiz.Skyline.Model
                 throw new InvalidDataException(Resources.ImportFastaControl_ImportFasta_The_document_does_not_contain_any_peptides_);
             result.ProteinAssociation = association;
 
-            var docFinal = ImportPeptideSearch.ChangeAutoTrain(association.DocumentFinal, _options.AutoTrain);
-            if (docFinal == null)
-                throw new InvalidDataException(ModelResources.ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_);
+            var docFinal = association.DocumentFinal;
             if (_options.RequirePrecursorTransition &&
                 !docFinal.PeptideTransitions.Any(nodeTran => nodeTran.Transition.IonType == IonType.precursor))
             {

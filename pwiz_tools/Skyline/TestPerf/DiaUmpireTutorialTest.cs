@@ -116,7 +116,6 @@ namespace TestPerf
             public double IrtIntercept;
             public double[][] MassErrorStats;
             public int[] FinalTargetCounts;
-            public double?[] ScoringModelCoefficients;
         }
 
         private string[] DiaFiles
@@ -396,30 +395,37 @@ namespace TestPerf
             {
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = searchFiles.Select(f => new MsDataFilePath(f)).ToArray();
-                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.BIOGNOSYS_11;
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
-                // Check default settings shown in the tutorial
-                Assert.IsFalse(importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches);
             });
             PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Import Peptide Search - Build Spectral Library populated page");
-
-            RunUI(() =>
-            {
-                importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
-                // Calibrate the library to the standard's existing iRT values
-                Assert.IsFalse(importPeptideSearchDlg.BuildPepSearchLibControl.RecalibrateIrtStandard);
-            });
 
             // With 2 sources, we get the remove prefix/suffix dialog; accept default behavior
             if (searchFiles.Length > 1)
             {
                 var removeSuffix = ShowDialog<ImportResultsNameDlg>(() => importPeptideSearchDlg.ClickNextButton()); // now on remove prefix/suffix dialog
                 PauseForScreenShot<ImportResultsNameDlg>("Import Peptide Search - Remove shared prefix/suffix page");
-                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on modifications
+                OkDialog(removeSuffix, () => removeSuffix.YesDialog()); // now on Select FASTA
                 WaitForDocumentLoaded();
             }
             else
                 RunUI(() => importPeptideSearchDlg.ClickNextButton());
+
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page before settings");
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.AreEqual("Trypsin [KR | P]", importPeptideSearchDlg.ImportFastaControl.Enzyme.GetKey());
+                Assert.AreEqual(0, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(fastaPathForSearch);
+                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
+                // The search finds the standard's peptides, which the FASTA searched gets
+                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.BIOGNOSYS_11;
+                // Calibrate the library to the standard's existing iRT values
+                Assert.IsFalse(importPeptideSearchDlg.BuildPepSearchLibControl.RecalibrateIrtStandard);
+                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.ContainsFastaContent);
+            });
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page after settings");
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page));
 
@@ -437,47 +443,8 @@ namespace TestPerf
             PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Import Peptide Search - After adding modifications page");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
-            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page before settings");
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                Assert.AreEqual("Trypsin [KR | P]", importPeptideSearchDlg.ImportFastaControl.Enzyme.GetKey());
-                Assert.AreEqual(0, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(fastaPathForSearch);
-                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
-                if (!_analysisValues.IsWholeProteome)
-                {
-                    importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = fastaPathForImport;
-                    importPeptideSearchDlg.ImportFastaControl.ScrollFastaTargetsToEnd();
-                }
-                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod =
-                    Resources.DecoyGeneration_SHUFFLE_SEQUENCE_Shuffle_Sequence;
-                importPeptideSearchDlg.ImportFastaControl.AutoTrain = true;
-                Assert.IsTrue(importPeptideSearchDlg.ImportFastaControl.ContainsFastaContent);
-                if (_analysisValues.RemoveDuplicates)
-                    importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.Removed;
-                if (_analysisValues.MinPeptidesPerProtein.HasValue)
-                    importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.MinPeptidesPerProtein = _analysisValues.MinPeptidesPerProtein.Value;
-            });
-            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page after settings");
-
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
-
-                importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
-                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = _instrumentValues.InstrumentPreset;
-                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = true;
-                //importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings = _instrumentValues.AdditionalSettings;
-            });
-            PauseForScreenShot<PeptideSearchWizardDlg.ConverterSettingsPage>("Import Peptide Search - DiaUmpire settings page");
-
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage ==
                               PeptideSearchWizardDlg.Pages.dda_search_settings_page);
                 // Search with MSFragger instead of the tutorial's MSAmanda, whose parallel ordering
@@ -497,16 +464,9 @@ namespace TestPerf
             });
             PauseForScreenShot<PeptideSearchWizardDlg.DDASearchSettingsPage>("Import Peptide Search - DDA search settings");
 
-            IDictionary<string, object> diaUmpireParameters = null;
             SearchSettingsControl.DdaSearchSettings searchSettings = null;
             if (IsRecordMode)
-            {
-                RunUI(() =>
-                {
-                    diaUmpireParameters = importPeptideSearchDlg.ConverterSettingsControl.GetDiaUmpireConverter().DiaUmpireConfig.Parameters;
-                    searchSettings = importPeptideSearchDlg.SearchSettingsControl.SearchSettings;
-                });
-            }
+                RunUI(() => searchSettings = importPeptideSearchDlg.SearchSettingsControl.SearchSettings);
 
             // Leaving the search settings page makes sure the search tools are installed. Click
             // asynchronously so the test thread stays free to accept the MSFragger license and the
@@ -531,6 +491,36 @@ namespace TestPerf
                     WaitForClosedForm(waitDlg);
                 }
             }
+
+            // We're on the DIA Workflow page: MSFragger searches the pseudo-DDA spectra DIA-Umpire makes
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.converter_settings_page);
+            RunUI(() =>
+            {
+                importPeptideSearchDlg.ConverterSettingsControl.UseDiaUmpire = true;
+                importPeptideSearchDlg.ConverterSettingsControl.InstrumentPreset = _instrumentValues.InstrumentPreset;
+                importPeptideSearchDlg.ConverterSettingsControl.EstimateBackground = true;
+                //importPeptideSearchDlg.ConverterSettingsControl.AdditionalSettings = _instrumentValues.AdditionalSettings;
+            });
+            PauseForScreenShot<PeptideSearchWizardDlg.ConverterSettingsPage>("Import Peptide Search - DIA Workflow page");
+
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
+            // We're on the protein import settings page: the targets and protein association
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                if (!_analysisValues.IsWholeProteome)
+                {
+                    importPeptideSearchDlg.ImportFastaControl.FastaImportTargetsFile = fastaPathForImport;
+                    importPeptideSearchDlg.ImportFastaControl.ScrollFastaTargetsToEnd();
+                }
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                if (_analysisValues.RemoveDuplicates)
+                    importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.SelectedSharedPeptides = ProteinAssociation.SharedPeptides.Removed;
+                if (_analysisValues.MinPeptidesPerProtein.HasValue)
+                    importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.MinPeptidesPerProtein = _analysisValues.MinPeptidesPerProtein.Value;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
 
             // We're on the transition settings page.
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
@@ -626,6 +616,11 @@ namespace TestPerf
                 RunUI(() => importPeptideSearchDlg.Size = ScaledSize(importPeptideSearchDlg, 404, 578));  // minimum height
             }
 
+            // DIA-Umpire needs the isolation scheme of the full-scan page
+            IDictionary<string, object> diaUmpireParameters = null;
+            if (IsRecordMode)
+                RunUI(() => diaUmpireParameters = importPeptideSearchDlg.ConverterSettingsControl.GetDiaUmpireConverter().DiaUmpireConfig.Parameters);
+
             // Run the search, then build the library, calibrate it to the iRT standard and add the proteins
             SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
@@ -705,12 +700,6 @@ namespace TestPerf
                 return;
             }
             WaitForDocumentChangeLoaded(doc, 15 * 60 * 1000); // 15 minutes
-
-            var peakScoringModelDlg = WaitForOpenForm<EditPeakScoringModelDlg>();
-            ValidateCoefficients(peakScoringModelDlg, ref _expectedValues.ScoringModelCoefficients);
-            PauseForScreenShot<EditPeakScoringModelDlg>("mProphet model form");
-
-            OkDialog(peakScoringModelDlg, peakScoringModelDlg.OkDialog);
 
             RunUI(() => SkylineWindow.ShowDocumentGrid(false));
 
@@ -836,13 +825,8 @@ namespace TestPerf
                 PrintAnalysisSettingsAndResultSummary(diaUmpireParameters, searchSettings, _analysisValues);
             }
 
-            RunUI(() =>
-            {
-                SkylineWindow.ShowPointsTypeMassError(PointsTypeMassError.decoys);
-                SkylineWindow.ShowAverageReplicates();
-            });
+            RunUI(SkylineWindow.ShowAverageReplicates);
             WaitForGraphs();
-            RunUI(() => SkylineWindow.ShowPointsTypeMassError(PointsTypeMassError.targets));    // CONSIDER: 1% FDR
             RunUI(() => SkylineWindow.ShowGraphMassError(false));
 
             RunUI(SkylineWindow.ShowRTRegressionGraphScoreToRun);
@@ -983,16 +967,6 @@ namespace TestPerf
                     string.Join(", ", targetCounts),
                     string.Join(", ", targetCountsActual));
             }
-        }
-
-        private void ValidateCoefficients(EditPeakScoringModelDlg editDlgFromSrm, ref double?[] expectedCoefficients)
-        {
-            var actualCoefficients = editDlgFromSrm.PeakCalculatorsGrid.Items
-                .Select(item => item.Weight.HasValue ? Math.Round(item.Weight.Value, 4) : (double?)null).ToArray();
-            if (IsRecordMode)
-                expectedCoefficients = actualCoefficients;
-            else
-                AssertEx.AreEqual(string.Join("|", expectedCoefficients), string.Join("|", actualCoefficients));
         }
 
         private void ValidateMassErrors(MassErrorHistogramGraphPane massErrorPane, int index)

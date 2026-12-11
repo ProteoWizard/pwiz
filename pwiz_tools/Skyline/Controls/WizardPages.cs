@@ -31,6 +31,18 @@ namespace pwiz.Skyline.Controls
             TabStop = false;    // Make sure the TabControl is not a tab stop
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            // The hidden tabs need no names, which would only make them want more room than there is and
+            // show the tab strip's scroll arrows
+            if (!DesignMode)
+            {
+                foreach (TabPage tabPage in TabPages)
+                    tabPage.Text = string.Empty;
+            }
+        }
+
         /// <summary>
         /// Moves the focus to the first control on the new page only when the focus was already inside
         /// this control. TabControl.SelectedIndex treats every change made in code as a user switching

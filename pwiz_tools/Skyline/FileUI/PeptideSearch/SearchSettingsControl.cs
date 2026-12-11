@@ -19,6 +19,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -43,24 +44,36 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private ImportPeptideSearch ImportPeptideSearch { get; set; }
         private readonly RunPeptideSearchDlg _documentContainer;
         private readonly FullScanSettingsControl _hardklorInstrumentSettingsControl;
-        private SearchEngine? _searchEngine;
+        private SearchEngine? _searchEngine; // The engine ImportPeptideSearch.SearchEngine was made as
+        private MsFraggerSearchEngine.DataType? _engineDataType; // What an MSFragger engine was made to search
+        private bool _engineChosen; // The user, or a preset, chose the engine
+        private readonly int _logoMaxWidth;
+        private SearchEngine? _preferredEngine;
         private readonly Dictionary<SearchEngine, string> _engineNames = new Dictionary<SearchEngine, string>();
         private List<SearchEngine> _engineChoices = new List<SearchEngine>();
-        private (bool IsDia, bool IsGpf) _engineContext; // What the search engine was made for
         private SearchSettingsPreset _preset; // Applied to its engine whenever that engine is made for the spectra
         private bool _presetTolerancesSet; // The preset's tolerances are in the text boxes, where the user may since have changed them
 
         /// <summary>
-        /// The engines that search DDA spectra, including DIA spectra DIA-Umpire has turned into pseudo-DDA spectra.
+        /// The engines that search DDA spectra.
         /// </summary>
         private static readonly SearchEngine[] DDA_SEARCH_ENGINES =
         {
             SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet, SearchEngine.Tide
         };
 
+        /// <summary>
+        /// The engines that search DIA spectra: the DDA engines through the pseudo-DDA spectra DIA-Umpire makes
+        /// (MSFragger also directly), and DIA-NN directly. The DIA Workflow page after this one shows the
+        /// settings of how the engine chosen searches them.
+        /// </summary>
+        private static readonly SearchEngine[] DIA_SEARCH_ENGINES =
+            DDA_SEARCH_ENGINES.Concat(new[] { SearchEngine.DIANN }).ToArray();
+
         public SearchSettingsControl(RunPeptideSearchDlg documentContainer, ImportPeptideSearch importPeptideSearch)
         {
             InitializeComponent();
+            _logoMaxWidth = pBLogo.Width;
             ImportPeptideSearch = importPeptideSearch;
             _documentContainer = documentContainer;
 
@@ -86,10 +99,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 _hardklorInstrumentSettingsControl = new FullScanSettingsControl(_documentContainer, ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings);
                 _hardklorInstrumentSettingsControl.ModifyOptionsForImportPeptideSearchWizard(PeptideSearchWizardDlg.Workflow.feature_detection, false, ImportPeptideSearch.eFeatureDetectionPhase.hardklor_settings);
                 Controls.Add(_hardklorInstrumentSettingsControl);
-                _hardklorInstrumentSettingsControl.Location = new System.Drawing.Point(0, 0);
+                _hardklorInstrumentSettingsControl.Location = new Point(0, 0);
                 // And adjust location of the other settings controls
                 groupBoxHardklor.Enabled = groupBoxHardklor.Visible = true;
-                groupBoxHardklor.Location = new System.Drawing.Point(_hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Left, _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Bottom + 10);
+                groupBoxHardklor.Location = new Point(_hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Left, _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Bottom + 10);
                 groupBoxHardklor.Width = _hardklorInstrumentSettingsControl.GroupBoxMS1Bounds.Width;
                 toolTip1.SetToolTip(labelHardklorMinIdotP, toolTip1.GetToolTip(textHardklorMinIdotP));
                 toolTip1.SetToolTip(lblHardklorSignalToNoise, toolTip1.GetToolTip(textHardklorSignalToNoise));
@@ -114,19 +127,38 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             LoadMassUnitEntries();
         }
 
+        private bool IsDiaWorkflow => _documentContainer.WorkflowType == PeptideSearchWizardDlg.Workflow.dia;
+
         /// <summary>
-        /// Offers the engines that can search the spectra: for DIA spectra searched directly, the one
-        /// engine the DIA search method page chose; otherwise the DDA engines. Makes the engine again
-        /// when the spectra it searches have changed (e.g. DDA to DIA), since engines are made for them.
+        /// The engine the list starts at when the user has not chosen one (the Search menu's DIA-NN
+        /// item), once the list offers it.
+        /// </summary>
+        public void PreferEngine(SearchEngine engine)
+        {
+            _preferredEngine = engine;
+        }
+
+        /// <summary>
+        /// Offers the engines of the workflow chosen on the first page: for DIA, every engine, which the DIA
+        /// Workflow page then sets up; otherwise the DDA engines. Makes the engine again when what it
+        /// searches has changed, since engines are made for it.
         /// </summary>
         private void LoadEngineChoices()
         {
-            var choices = ImportPeptideSearch.IsDIASearch
-                ? new List<SearchEngine> { _documentContainer.ConverterSettingsControl.DirectDiaSearchEngine }
-                : DDA_SEARCH_ENGINES.ToList();
-            var engine = _preset != null && choices.Contains(_preset.SearchEngine)
-                ? _preset.SearchEngine
-                : _searchEngine.HasValue && choices.Contains(_searchEngine.Value) ? _searchEngine.Value : choices[0];
+            var choices = (IsDiaWorkflow ? DIA_SEARCH_ENGINES : DDA_SEARCH_ENGINES).ToList();
+            // DIA spectra are searched directly by MSFragger unless the user chooses otherwise
+            var defaultEngine = IsDiaWorkflow ? SearchEngine.MSFragger : choices[0];
+            SearchEngine engine;
+            if (_preset != null && choices.Contains(_preset.SearchEngine))
+                engine = _preset.SearchEngine;
+            else if (_engineChosen && _searchEngine.HasValue && choices.Contains(_searchEngine.Value))
+                engine = _searchEngine.Value;
+            else if (_preferredEngine.HasValue && choices.Contains(_preferredEngine.Value))
+                engine = _preferredEngine.Value;
+            else if (!IsDiaWorkflow && _searchEngine.HasValue && choices.Contains(_searchEngine.Value))
+                engine = _searchEngine.Value;
+            else
+                engine = defaultEngine;
 
             searchEngineComboBox.SelectedIndexChanged -= SearchEngineComboBox_SelectedIndexChanged;
             try
@@ -145,7 +177,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 searchEngineComboBox.SelectedIndexChanged += SearchEngineComboBox_SelectedIndexChanged;
             }
 
-            if (_searchEngine != engine || _engineContext != CurrentEngineContext || ImportPeptideSearch.SearchEngine?.IsDisposed != false)
+            if (_searchEngine != engine || IsEngineMadeForOtherSpectra || ImportPeptideSearch.SearchEngine?.IsDisposed != false)
             {
                 MakeSelectedSearchEngine();
                 if (_preset?.SearchEngine == engine)
@@ -153,7 +185,58 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
-        private (bool IsDia, bool IsGpf) CurrentEngineContext => (ImportPeptideSearch.IsDIASearch, ImportPeptideSearch.IsGpfData);
+        /// <summary>
+        /// What MSFragger searches, as the first page's workflow and the DIA Workflow page set it.
+        /// </summary>
+        private MsFraggerSearchEngine.DataType CurrentMsFraggerDataType => IsDiaWorkflow
+            ? _documentContainer.ConverterSettingsControl.MsFraggerDataType
+            : MsFraggerSearchEngine.DataType.dda;
+
+        // MSFragger's engine is made for the spectra it searches, which the DIA Workflow page can change
+        private bool IsEngineMadeForOtherSpectra => _searchEngine == SearchEngine.MSFragger && _engineDataType != CurrentMsFraggerDataType;
+
+        /// <summary>
+        /// Makes the engine again when the DIA Workflow page changed what it searches (MSFragger with or
+        /// without DIA-Umpire, gas phase fractions or not), keeping the values of this page and the
+        /// additional settings the user changed. True when it did; the caller saves the settings again.
+        /// </summary>
+        public bool UpdateEngineForSpectra()
+        {
+            if (ImportPeptideSearch.IsFeatureDetection || !IsEngineMadeForOtherSpectra)
+                return false;
+            string cutoff = textCutoff.Text;
+            var fragmentIons = cbFragmentIons.SelectedItem;
+            var ms2Analyzer = cbMs2Analyzer.SelectedItem;
+            var maxVariableMods = cbMaxVariableMods.SelectedItem;
+            var changedSettings = ImportPeptideSearch.SearchEngine.AdditionalSettings?.Values
+                .Where(setting => !setting.IsDefault).Select(setting => (setting.Name, setting.Value)).ToList();
+            MakeSelectedSearchEngine();
+            textCutoff.Text = cutoff;
+            if (fragmentIons != null && cbFragmentIons.Items.Contains(fragmentIons))
+                cbFragmentIons.SelectedItem = fragmentIons;
+            if (ms2Analyzer != null && cbMs2Analyzer.Items.Contains(ms2Analyzer))
+                cbMs2Analyzer.SelectedItem = ms2Analyzer;
+            if (maxVariableMods != null)
+                cbMaxVariableMods.SelectedItem = maxVariableMods;
+            var additionalSettings = ImportPeptideSearch.SearchEngine.AdditionalSettings;
+            if (changedSettings != null && additionalSettings != null)
+            {
+                foreach (var (name, value) in changedSettings)
+                {
+                    if (!additionalSettings.TryGetValue(name, out var setting))
+                        continue;
+                    try
+                    {
+                        setting.Value = value;
+                    }
+                    catch (ArgumentException)
+                    {
+                        // Out of range for the spectra the engine is now made for, so its default stays
+                    }
+                }
+            }
+            return true;
+        }
 
         /// <summary>
         /// The engines the search engine list offers.
@@ -166,6 +249,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 _searchEngine == SelectedSearchEngine && ImportPeptideSearch.SearchEngine?.IsDisposed == false)
                 return; // nothing to do
 
+            _engineChosen = true;
             // An engine the user chose over the preset's is not set back to the preset's
             if (_preset != null && _preset.SearchEngine != SelectedSearchEngine)
                 _preset = null;
@@ -175,7 +259,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void MakeSelectedSearchEngine()
         {
             _searchEngine = SelectedSearchEngine;
-            _engineContext = CurrentEngineContext;
+            _engineDataType = _searchEngine == SearchEngine.MSFragger ? CurrentMsFraggerDataType : null;
             ImportPeptideSearch.SearchEngine?.Dispose();
             ImportPeptideSearch.SearchEngine = InitSelectedSearchEngine();
             InitializeEngine();
@@ -213,6 +297,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
+
+        /// <summary>The name the list shows for the selected engine.</summary>
+        public string SelectedSearchEngineName => _engineNames[SelectedSearchEngine];
 
         public SearchEngine SelectedSearchEngine
         {
@@ -356,12 +443,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 case SearchEngine.MSGFPlus:
                     return new MsgfPlusSearchEngine();
                 case SearchEngine.MSFragger:
-                    MsFraggerSearchEngine.DataType dataType;
-                    if (!ImportPeptideSearch.IsDIASearch)
-                        dataType = MsFraggerSearchEngine.DataType.dda;
-                    else
-                        dataType = ImportPeptideSearch.IsGpfData ? MsFraggerSearchEngine.DataType.dia_gpf : MsFraggerSearchEngine.DataType.dia;
-                    return new MsFraggerSearchEngine(dataType);
+                    return new MsFraggerSearchEngine(CurrentMsFraggerDataType);
                 case SearchEngine.Comet:
                     return new CometSearchEngine(CutoffScore);
                 case SearchEngine.Tide:
@@ -456,6 +538,18 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 cbMS2TolUnit.SelectedIndex = tmp <= 3 ? 0 : 1;
         }
 
+        /// <summary>
+        /// Shows the engine's logo at the height of its box, against the box's right edge, and no wider
+        /// than the box was made.
+        /// </summary>
+        private void ShowLogo(Image logo)
+        {
+            int right = pBLogo.Right;
+            int width = logo == null ? _logoMaxWidth : Math.Min(_logoMaxWidth, logo.Width * pBLogo.Height / logo.Height);
+            pBLogo.SetBounds(right - width, pBLogo.Top, width, pBLogo.Height);
+            pBLogo.Image = logo;
+        }
+
         public void InitializeEngine()
         {
             //lblSearchEngineName.Text = ImportPeptideSearch.SearchEngine.EngineName;
@@ -468,7 +562,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 _initializingEngine = false;
             }
-            pBLogo.Image = ImportPeptideSearch.SearchEngine.SearchEngineLogo;
+            ShowLogo(ImportPeptideSearch.SearchEngine.SearchEngineLogo);
             labelCutoff.Text = ImportPeptideSearch.SearchEngine.CutoffScoreLabel + @":";
             HandleSearchEngineBlurb();
             btnAdditionalSettings.Enabled = ImportPeptideSearch.SearchEngine.AdditionalSettings != null;
@@ -918,6 +1012,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             // Set search engine first (triggers InitializeEngine via event handler)
             SelectedSearchEngine = preset.SearchEngine;
+            // The preset's DIA Workflow may have changed the spectra MSFragger searches, and its settings
+            // are checked against the engine made for them
+            if (IsEngineMadeForOtherSpectra)
+                MakeSelectedSearchEngine();
             ApplyPresetSettings(preset);
         }
 

@@ -224,6 +224,15 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
+                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
+                AssertEx.AreEqual(2, dlg.ImportFastaControl.MaxMissedCleavages);
+                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
+                AssertEx.IsTrue(dlg.ClickNextButton());
+            });
+
+            RunUI(() =>
+            {
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.match_modifications_page, dlg.CurrentPage);
                 var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
                 AssertEx.IsTrue(checkedMods.Contains(@"Carbamidomethyl (C)"), string.Join(@", ", checkedMods));
@@ -233,30 +242,12 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.import_fasta_page, dlg.CurrentPage);
-                AssertEx.AreEqual(@"Trypsin/P", dlg.ImportFastaControl.Enzyme?.Name);
-                AssertEx.AreEqual(2, dlg.ImportFastaControl.MaxMissedCleavages);
-                // DIA-NN supplies peak boundaries, so no decoys and no mProphet model unless the user asks
-                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
-                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
-                dlg.ImportFastaControl.SetFastaContent(fastaFilepath);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-            });
-
-            RunUI(() =>
-            {
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
-                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
-                AssertEx.AreEqual(SearchEngine.DIANN, dlg.ConverterSettingsControl.DirectDiaSearchEngine);
-                AssertEx.IsTrue(dlg.ClickNextButton());
-            });
-
-            RunUI(() =>
-            {
+                // The DIA-NN Search menu item chose DIA-NN among every engine for DIA spectra
                 AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, dlg.CurrentPage);
                 var settings = dlg.SearchSettingsControl;
                 AssertEx.AreEqual(SearchEngine.DIANN, settings.SelectedSearchEngine);
-                AssertEx.AreEqualDeep(new[] { SearchEngine.DIANN }, settings.SearchEngineChoices.ToArray());
+                AssertEx.IsTrue(settings.SearchEngineChoices.Contains(SearchEngine.MSFragger) &&
+                                settings.SearchEngineChoices.Contains(SearchEngine.MSAmanda));
                 VerifyPresetApplied(dlg, 15, 25, 0.05, 6, 40, 2, 5);
 
                 // Round trip through a saved preset
@@ -303,7 +294,17 @@ namespace pwiz.SkylineTestFunctional
             DiannHelpers.RegisteredDiannPathOverride = () => realDiannPath;
             var useExisting = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton());
             OkDialog(useExisting, () => useExisting.DialogResult = DialogResult.Yes);
-            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.transition_settings_page);
+            // DIA-NN has nothing to set up on the DIA Workflow page, which is passed over
+            WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                AssertEx.IsFalse(dlg.ConverterSettingsControl.UseDiaUmpire);
+                // DIA-NN supplies peak boundaries, so no decoys and no mProphet model unless the user asks
+                AssertEx.IsTrue(string.IsNullOrEmpty(dlg.ImportFastaControl.DecoyGenerationMethod));
+                AssertEx.IsFalse(dlg.ImportFastaControl.AutoTrain);
+                AssertEx.IsTrue(dlg.ClickNextButton());
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.transition_settings_page, dlg.CurrentPage);
+            });
             RunUI(() =>
             {
                 AssertEx.AreEqual(realDiannPath, DiannHelpers.DiannBinary);
@@ -375,9 +376,9 @@ namespace pwiz.SkylineTestFunctional
         }
 
         /// <summary>
-        /// The search settings page offers the engines for what the earlier pages say is searched, also
-        /// when the user goes back and changes it, and keeps the values the user entered for them. A preset
-        /// the page cannot take leaves everything as it was.
+        /// The search settings page offers the engines of the workflow chosen on the first page, also when
+        /// the user goes back and changes it, and keeps the values the user entered as the engine changes.
+        /// A preset the page cannot take leaves everything as it was.
         /// </summary>
         private void VerifySearchSettingsFollowTheSpectraSearched(SearchSettingsPreset[] rejectedPresets)
         {
@@ -389,7 +390,7 @@ namespace pwiz.SkylineTestFunctional
                 dlg.BuildPepSearchLibControl.DdaSearchDataSources = dataSources;
                 dlg.ImportFastaControl.SetFastaContent(TestFilesDir.GetTestPath(@"pan_human_library.fasta"));
                 NextToPage(dlg, PeptideSearchWizardDlg.Pages.dda_search_settings_page);
-                AssertEx.AreEqualDeep(new[] { SearchEngine.DIANN }, dlg.SearchSettingsControl.SearchEngineChoices.ToArray());
+                AssertEx.AreEqual(SearchEngine.DIANN, dlg.SearchSettingsControl.SelectedSearchEngine);
 
                 dlg.SelectedPresetName = DiannHelpers.PRESET_ORBITRAP;
                 dlg.SearchSettingsControl.PrecursorTolerance = new MzTolerance(12, MzTolerance.Units.ppm);
@@ -419,28 +420,17 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
-                // A fragment tolerance in Da for an engine searching DIA-Umpire's pseudo-DDA spectra means
-                // nothing to DIA-NN, which takes ppm only: it chooses its own instead
-                AssertEx.IsTrue(dlg.ClickBackButton());
-                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.converter_settings_page, dlg.CurrentPage);
-                dlg.ConverterSettingsControl.UseDiaUmpire = true;
-                NextToPage(dlg, PeptideSearchWizardDlg.Pages.dda_search_settings_page);
-                VerifyDdaEnginesOffered(dlg);
-                dlg.SearchSettingsControl.FragmentTolerance = new MzTolerance(0.02);
-
-                AssertEx.IsTrue(dlg.ClickBackButton());
-                dlg.ConverterSettingsControl.UseDiaUmpire = false;
-                dlg.ConverterSettingsControl.DirectDiaSearchEngine = SearchEngine.DIANN;
-                NextToPage(dlg, PeptideSearchWizardDlg.Pages.dda_search_settings_page);
+                // A fragment tolerance in Da for an engine of DDA spectra means nothing to DIA-NN, which
+                // takes ppm only: it chooses its own instead, and the tolerance entered in ppm stays
                 var settings = dlg.SearchSettingsControl;
-                AssertEx.AreEqual(SearchEngine.DIANN, settings.SelectedSearchEngine);
+                settings.SelectedSearchEngine = SearchEngine.MSAmanda;
+                settings.FragmentTolerance = new MzTolerance(0.02);
+                settings.SelectedSearchEngine = SearchEngine.DIANN;
                 AssertEx.AreEqual(0.0, settings.FragmentTolerance.Value);
                 AssertEx.AreEqual(MzTolerance.Units.ppm, settings.FragmentTolerance.Unit);
-                // Made again for DIA-NN, the engine gets the preset's settings but not its tolerances,
-                // which the user may have changed since
                 AssertEx.AreEqual(12.0, settings.PrecursorTolerance.Value);
 
-                // Back to the first page for DDA: the DDA engines, not the one DIA-NN the DIA run offered
+                // Back to the first page for DDA: the DDA engines, without DIA-NN, which the DIA run chose
                 while (dlg.CurrentPage != PeptideSearchWizardDlg.Pages.spectra_page)
                     AssertEx.IsTrue(dlg.ClickBackButton());
                 dlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;

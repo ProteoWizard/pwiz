@@ -1874,6 +1874,33 @@ namespace pwiz.Skyline.Model {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Looking for the iRT standard peptides in {0}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Comparing {0} with {1}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Writing {0}.
+        /// </summary>
+        public static string RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Failed to find a valid SCIEX OS installation..
         /// </summary>
         public static string SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_ {
