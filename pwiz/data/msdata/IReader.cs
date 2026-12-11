@@ -202,29 +202,26 @@ public sealed class ReaderConfig
 
     /// <summary>
     /// Threads the indexed mzML reader uses to parse ahead of a caller walking the spectra
-    /// forward. 1 (the default) parses each spectrum on the calling thread as it is asked for;
-    /// higher values start that many worker threads, which read and parse the spectra ahead of
-    /// the caller.
+    /// forward. 0 (the default) chooses for the machine: <see cref="DefaultMzmlDecodeThreads"/>.
+    /// 1 parses each spectrum on the calling thread as it is asked for; higher values start
+    /// that many worker threads, which read and parse the spectra ahead of the caller.
     /// </summary>
     /// <remarks>
-    /// Off by default because the host, not this library, knows what else is already running.
-    /// The two shapes differ enough that neither default suits both:
     /// <list type="bullet">
     ///   <item>
-    ///     Skyline and MsConvertGUI process multiple FILES at once. That is the established
-    ///     answer for vendor formats, which are not purely I/O bound and go faster several at
-    ///     a time - and where per-file threading is the only safe axis, since a vendor reader
-    ///     is thread-safe on its own thread but not necessarily for concurrent spectrum
-    ///     retrieval. A host doing that should leave this at 1 rather than go wide underneath
-    ///     its own parallelism.
+    ///     Measured on a 3.85 GB Astral mzML (163,594 spectra) already in the operating
+    ///     system's cache, walking every spectrum with its peaks and nothing else: 1 thread
+    ///     15 s, 2 threads 8.4 s, 4 threads 5.5 s, 8 threads 4.2 s, 16 threads 4.8 s. Read cold
+    ///     from a hard drive the same file takes 19 s at 1 thread and 18 s at 8, where the disk
+    ///     is the limit; cold from an NVMe drive, 15 s and 3.9 s. More than 8 buys nothing,
+    ///     which is where the default stops.
     ///   </item>
     ///   <item>
-    ///     A host that reads one file at a time should set it. Measured on a 3.85 GB Astral
-    ///     mzML (163,594 spectra) already in the operating system's cache, walking every
-    ///     spectrum with its peaks and nothing else: 1 thread 15 s, 2 threads 8.4 s,
-    ///     4 threads 5.5 s, 8 threads 4.2 s, 16 threads 4.8 s. Read cold from a hard drive the
-    ///     same file takes 19 s at 1 thread and 18 s at 8, where the disk is the limit; cold
-    ///     from an NVMe drive, 15 s and 3.9 s. 8 is a reasonable setting; more buys nothing.
+    ///     The workers run only as fast as the caller takes spectra from them: they wait once
+    ///     a few hundred spectra are parsed ahead. A host that reads several FILES at once, as
+    ///     Skyline and MsConvertGUI do, therefore gets that many sets of workers, each paced
+    ///     by its own consumer. Such a host can set a smaller count per file; none has been
+    ///     measured to need it.
     ///   </item>
     /// </list>
     /// <para>
@@ -248,11 +245,21 @@ public sealed class ReaderConfig
     /// caller at a time. So it composes with a host's per-file parallelism rather than
     /// contending with it for thread-safety. It is honoured by the mzML reader alone, in the
     /// same way <see cref="VerifyNonEmptySpectraAtIndex"/> is read by one reader; mzMLb, whose
-    /// arrays live in HDF5, always reads one spectrum at a time. Values below 1 are treated as
-    /// 1, and the count is clamped to the processor count.
+    /// arrays live in HDF5, always reads one spectrum at a time. Values below 1 mean the
+    /// default, and the count is clamped to the processor count.
     /// </para>
     /// </remarks>
-    public int MzmlDecodeThreads { get; set; } = 1;
+    public int MzmlDecodeThreads { get; set; }
+
+    /// <summary>
+    /// The thread count <see cref="MzmlDecodeThreads"/> stands for when left at 0: half the
+    /// processors this process may use, at least 1 and at most 8. Half, because the count is
+    /// of logical processors and the caller needs some for what it does with the spectra;
+    /// <see cref="System.Environment.ProcessorCount"/> already reflects a container's or a
+    /// virtual machine's limit.
+    /// </summary>
+    public static int DefaultMzmlDecodeThreads =>
+        System.Math.Max(1, System.Math.Min(8, System.Environment.ProcessorCount / 2));
 
     /// <summary>
     /// When true, MS2+ spectra without precursor info are kept rather than dropped. The

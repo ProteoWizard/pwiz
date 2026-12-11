@@ -93,6 +93,7 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
     private const int MaxWindowBytes = 64 << 20;
 
     // Threads that parse ahead of the caller, from ReaderConfig.MzmlDecodeThreads; 1 for none.
+    // Below 1 on the way in stands for ReaderConfig.DefaultMzmlDecodeThreads.
     private readonly int _decodeThreads;
 
     /// <summary>The thread count actually in effect, after clamping. Exposed so a test can
@@ -160,6 +161,8 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
                                 System.Func<Stream>? openSequentialStream = null,
                                 long endOfSpectrumList = -1)
     {
+        if (decodeThreads < 1)
+            decodeThreads = Readers.ReaderConfig.DefaultMzmlDecodeThreads;
         _decodeThreads = System.Math.Max(1, System.Math.Min(decodeThreads, System.Environment.ProcessorCount));
         _openStream = openStream;
         _openSequentialStream = openSequentialStream;
@@ -330,6 +333,8 @@ public sealed class SpectrumList_Mzml : SpectrumListBase
         if (_batchTaken[k])
             return null;
         _batchTaken[k] = true;
+        // The caller is on the walk: reads off it count only when they come in a row.
+        _aheadMisses = 0;
         var spectrum = _batch![k];
         _batch[k] = null;
         // A slice that did not parse was left out by the worker rather than allowed to fail
