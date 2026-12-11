@@ -83,9 +83,18 @@ internal sealed class MainDocumentWindow : ISkylineDocumentWindow
     public void ModifyDocument(string description, IUndoState? undoState, Func<SrmDocument, SrmDocument> act,
         Action? onModifying, Action? onModified, Func<SrmDocumentPair, AuditLogEntry> logFunc)
     {
+        ModifyDocument(description, DocumentModifier.Create(act, logFunc), onModifying, onModified);
+    }
+
+    /// <summary>
+    /// Changes the document by <paramref name="modifier"/>, which makes the audit log entry with the change, as
+    /// Skyline's ModifyDocument taking an IDocumentModifier does.
+    /// </summary>
+    public void ModifyDocument(string description, IDocumentModifier modifier, Action? onModifying = null, Action? onModified = null)
+    {
         var before = _mainWindow.Document ?? throw new InvalidOperationException(@"No document is open.");
         onModifying?.Invoke();
-        var modified = DocumentModifier.Create(act, logFunc).ModifyDocument(before, ModeUI);
+        var modified = modifier.ModifyDocument(before, ModeUI);
         if (modified == null)
             return;
         var entry = modified.AuditLogEntry;

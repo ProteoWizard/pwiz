@@ -271,12 +271,16 @@ internal sealed class RetentionTimeRegressionView : GraphView
         plotType.Items.Add(ChoiceItem("Residuals", Equals(Settings.Default.RTPlotType, PLOT_RESIDUALS),
                                       () => Settings.Default.RTPlotType = PLOT_RESIDUALS));
         options.Add(plotType);
+        if (CreatePointsMenu() is { } points)
+            options.Add(points);
         var setThreshold = new MenuItem { Header = "Set Threshold..." };
         setThreshold.Click += (_, _) => ShowRegressionRTThresholdDlg();
         options.Add(setThreshold);
         var createRegression = new MenuItem { Header = "Create Regression...", IsEnabled = _snapshot != null && !_runToRun };
         createRegression.Click += (_, _) => CreateRegression();
         options.Add(createRegression);
+        if (!_runToRun)
+            options.Add(CreateCalculatorMenu());
         options.Add(OptionItem("Refine", Settings.Default.RTRefinePeptides, value => Settings.Default.RTRefinePeptides = value));
         options.Add(OptionItem("Show Predictor", Settings.Default.RTPredictorVisible,
                                value => Settings.Default.RTPredictorVisible = value));
@@ -290,6 +294,50 @@ internal sealed class RetentionTimeRegressionView : GraphView
             }
             options.Add(origin);
         }
+    }
+
+    /// <summary>
+    /// Points, as RetentionTimesContextMenu's: which peptides the regression is of, the targets, the iRT
+    /// standards or the decoys, offered when the document has standards or decoys. Skyline's Targets at 1% FDR
+    /// is not offered yet.
+    /// </summary>
+    private MenuItem? CreatePointsMenu()
+    {
+        if (_state?.Document is not { } document)
+            return null;
+        bool hasStandards = document.GetRetentionTimeStandards().Any();
+        bool hasDecoys = document.Molecules.Any(peptide => peptide.IsDecoy);
+        if (!hasStandards && !hasDecoys)
+            return null;
+        var pointsType = Helpers.ParseEnum(Settings.Default.RTPointsType, PointsTypeRT.targets);
+        var points = new MenuItem { Header = "Points" };
+        points.Items.Add(PointsItem("Targets", PointsTypeRT.targets, pointsType));
+        if (hasStandards)
+            points.Items.Add(PointsItem("Standards", PointsTypeRT.standards, pointsType));
+        if (hasDecoys)
+            points.Items.Add(PointsItem("Decoys", PointsTypeRT.decoys, pointsType));
+        return points;
+    }
+
+    private MenuItem PointsItem(string header, PointsTypeRT pointsType, PointsTypeRT chosen) =>
+        ChoiceItem(header, pointsType == chosen, () => Settings.Default.RTPointsType = pointsType.ToString());
+
+    /// <summary>
+    /// Calculator, as RetentionTimesContextMenu.SetupCalculatorChooser: the calculators the document can plot
+    /// against, and Auto, which picks the best of them.
+    /// </summary>
+    private MenuItem CreateCalculatorMenu()
+    {
+        var calculator = new MenuItem { Header = "Calculator" };
+        var chosen = Settings.Default.RtCalculatorOption;
+        if (_state?.Document is { } document)
+        {
+            foreach (var option in RtCalculatorOption.GetOptions(document))
+                calculator.Items.Add(ChoiceItem(option.DisplayName, Equals(option, chosen), () => Settings.Default.RtCalculatorOption = option));
+        }
+        calculator.Items.Add(ChoiceItem("Auto", string.IsNullOrEmpty(Settings.Default.RTCalculatorName),
+            () => Settings.Default.RtCalculatorOption = new RtCalculatorOption.Irt(string.Empty)));
+        return calculator;
     }
 
     /// <summary>Set Threshold, as SkylineWindow.ShowRegressionRTThresholdDlg: the least r of the refined regression.</summary>

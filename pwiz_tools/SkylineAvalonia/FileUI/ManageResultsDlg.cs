@@ -40,6 +40,8 @@ internal sealed class ManageResultsDlg : Window
     private readonly Button _rename = new() { Content = "Rename..." };
     private readonly Button _up = new() { Content = "Up" };
     private readonly Button _down = new() { Content = "Down" };
+    private readonly Button _rescore = new() { Content = "Re-score...", IsVisible = false };
+    private Func<Window, Task<bool>>? _showRescore;
 
     public ManageResultsDlg(IEnumerable<ChromatogramSet> chromatograms)
     {
@@ -59,6 +61,7 @@ internal sealed class ManageResultsDlg : Window
         _list.DoubleTapped += (_, _) => RenameResult();
         _up.Click += (_, _) => Move(-1);
         _down.Click += (_, _) => Move(1);
+        _rescore.Click += (_, _) => Rescore();
 
         var ok = new Button { Content = "OK", IsDefault = true };
         ok.Click += (_, _) => Close(_chromatograms.ToList());
@@ -66,12 +69,12 @@ internal sealed class ManageResultsDlg : Window
         cancel.Click += (_, _) => Close(null);
 
         var buttons = new StackPanel { Spacing = 4, Width = 90, Margin = new Thickness(8, 0, 0, 0) };
-        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll, _rename })
+        foreach (var button in new[] { ok, cancel, _up, _down, _remove, _removeAll, _rename, _rescore })
         {
             button.HorizontalAlignment = HorizontalAlignment.Stretch;
             buttons.Children.Add(button);
         }
-        _up.Margin = _remove.Margin = _rename.Margin = new Thickness(0, 12, 0, 0);
+        _up.Margin = _remove.Margin = _rename.Margin = _rescore.Margin = new Thickness(0, 12, 0, 0);
 
         var replicates = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, PanelDock.Right);
@@ -81,6 +84,30 @@ internal sealed class ManageResultsDlg : Window
         tabs.Items.Add(new TabItem { Header = "Replicates", Content = replicates });
         Content = tabs;
         ShowItems(_chromatograms.Count > 0 ? new[] { 0 } : Array.Empty<int>());
+    }
+
+    /// <summary>
+    /// Shows Re-score Results for the document, and returns true when it re-scored them, as the Re-score
+    /// button of Skyline's ManageResultsDlg; null leaves the button out.
+    /// </summary>
+    public Func<Window, Task<bool>>? ShowRescore
+    {
+        get => _showRescore;
+        set
+        {
+            _showRescore = value;
+            _rescore.IsVisible = value != null;
+        }
+    }
+
+    // A re-score changes the document itself, so Manage Results closes without changing it, as Skyline's does
+    private void Rescore()
+    {
+        ShowRescore?.Invoke(this).ContinueWith(task =>
+        {
+            if (task.Result)
+                Close(null);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private void ShowItems(IEnumerable<int> selected)

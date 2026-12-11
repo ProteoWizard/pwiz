@@ -29,8 +29,9 @@ namespace pwiz.SkylineAvalonia.Controls;
 /// <summary>
 /// A small grid of text cells a user types into, as a WinForms DataGridView. One that lets the user add rows
 /// has a new row last, and typing or pasting into it adds a row after it. A column of choices shows a
-/// drop-down list in each cell, and a read-only column text the user cannot change. Pasting tab-separated
-/// text fills cells down and to the right of the current cell, as Ctrl-V does in Skyline's grids.
+/// drop-down list in each cell, a column of check boxes, each read as True or False, and a read-only
+/// column text the user cannot change. Pasting tab-separated text fills cells down and to the right of the
+/// current cell, as Ctrl-V does in Skyline's grids.
 /// </summary>
 internal sealed class EditableGrid : UserControl
 {
@@ -73,8 +74,53 @@ internal sealed class EditableGrid : UserControl
     /// <summary>Raised when the user or a paste changes a cell, or rows are added or deleted.</summary>
     public event EventHandler? CellsChanged;
 
+    /// <summary>Raised when another cell becomes the current one, as a click or the keyboard moves to it.</summary>
+    public event EventHandler? CurrentCellChanged;
+
+    private (int Column, int Row) _currentCell;
+
     /// <summary>The cell a paste starts at, as a column index and a row index, the new row counted.</summary>
-    public (int Column, int Row) CurrentCell { get; private set; }
+    public (int Column, int Row) CurrentCell
+    {
+        get => _currentCell;
+        private set
+        {
+            if (_currentCell == value)
+                return;
+            _currentCell = value;
+            CurrentCellChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Shows again which cells the user may change, after a change to what a column's
+    /// <see cref="EditableGridColumn.RowReadOnly"/> says of a row.
+    /// </summary>
+    public void UpdateReadOnly()
+    {
+        for (int row = 0; row < _rowControls.Count; row++)
+        {
+            for (int column = 0; column < _columns.Count; column++)
+            {
+                bool readOnly = IsReadOnly(column, row);
+                switch (_rowControls[row][column])
+                {
+                    case CheckBox checkBox:
+                        checkBox.IsEnabled = !readOnly;
+                        break;
+                    case TextBox textBox:
+                        textBox.IsReadOnly = readOnly;
+                        break;
+                    case ComboBox comboBox:
+                        comboBox.IsEnabled = !readOnly;
+                        break;
+                }
+            }
+        }
+    }
+
+    private bool IsReadOnly(int column, int row) =>
+        _columns[column].IsReadOnly || _columns[column].RowReadOnly?.Invoke(row) == true;
 
     /// <summary>The number of rows, the new row counted, as a DataGridView counts them.</summary>
     public int RowCount => _values.Count;
@@ -167,7 +213,7 @@ internal sealed class EditableGrid : UserControl
             }
             for (int j = 0; j < values[i].Length; j++)
             {
-                if (_columns[firstColumn + j].IsReadOnly)
+                if (IsReadOnly(firstColumn + j, row))
                     continue;
                 SetCell(firstColumn + j, row, values[i][j]);
                 cellCount++;
@@ -179,6 +225,15 @@ internal sealed class EditableGrid : UserControl
 
     private string ParseValue(int column, int row, string text)
     {
+        if (_columns[column].IsCheckBox && !_columns[column].IsReadOnly)
+        {
+            if (!bool.TryParse(text.Trim(), out bool isChecked))
+            {
+                throw new FormatException(string.Format(CultureInfo.InvariantCulture,
+                    @"{0} is not True or False, the values of the check boxes of the column {1}.", text, _columns[column].Header));
+            }
+            return isChecked.ToString();
+        }
         var choices = Choices(column, row);
         if (choices == null || text.Length == 0 || _columns[column].IsReadOnly)
             return text;
@@ -203,6 +258,9 @@ internal sealed class EditableGrid : UserControl
                 case ComboBox comboBox:
                     comboBox.SelectedItem = value.Length == 0 ? null : value;
                     break;
+                case CheckBox checkBox:
+                    checkBox.IsChecked = bool.TryParse(value, out bool isChecked) && isChecked;
+                    break;
             }
         }
         finally
@@ -214,14 +272,20 @@ internal sealed class EditableGrid : UserControl
     private void AddRow()
     {
         int row = _values.Count;
-        _values.Add(_columns.Select(_ => string.Empty).ToArray());
+        _values.Add(_columns.Select(column => column.IsCheckBox ? false.ToString() : string.Empty).ToArray());
         _cells.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         var controls = new Control[_columns.Count];
         for (int i = 0; i < _columns.Count; i++)
         {
             int column = i;
             Control control;
-            if (!_columns[i].IsReadOnly && Choices(i, row) is { } choices)
+            if (_columns[i].IsCheckBox)
+            {
+                var checkBox = new CheckBox { IsEnabled = !IsReadOnly(i, row), HorizontalAlignment = HorizontalAlignment.Center };
+                checkBox.IsCheckedChanged += (_, _) => OnUserEdit(column, row, (checkBox.IsChecked == true).ToString());
+                control = checkBox;
+            }
+            else if (!_columns[i].IsReadOnly && Choices(i, row) is { } choices)
             {
                 var comboBox = new ComboBox { ItemsSource = choices, HorizontalAlignment = HorizontalAlignment.Stretch };
                 comboBox.SelectionChanged += (_, _) => OnUserEdit(column, row, comboBox.SelectedItem as string ?? string.Empty);
@@ -235,6 +299,7 @@ internal sealed class EditableGrid : UserControl
             }
             control.Margin = new Thickness(1);
             control.GotFocus += (_, _) => CurrentCell = (column, row);
+            control.PointerPressed += (_, _) => CurrentCell = (column, row);
             Grid.SetColumn(control, column);
             Grid.SetRow(control, row + 1);
             _cells.Children.Add(control);
@@ -281,7 +346,9 @@ internal sealed class EditableGrid : UserControl
 /// A column of an <see cref="EditableGrid"/>: its header, its width as a grid column width ("*", "Auto",
 /// "150"), for a column of drop-down lists, the choices, the same in every row or each row's own, the value
 /// its cell of the new row takes when the user starts a row there, as a DataGridView bound to a list makes a
-/// new item with its defaults, and whether the user can change its cells.
+/// new item with its defaults, whether the user can change its cells, whether they are check boxes, and the
+/// rows whose cell the user cannot change in a column whose other cells can be.
 /// </summary>
 internal sealed record EditableGridColumn(string Header, string Width = "*", IReadOnlyList<string>? Choices = null,
-    string? NewRowValue = null, bool IsReadOnly = false, Func<int, IReadOnlyList<string>>? RowChoices = null);
+    string? NewRowValue = null, bool IsReadOnly = false, Func<int, IReadOnlyList<string>>? RowChoices = null,
+    bool IsCheckBox = false, Func<int, bool>? RowReadOnly = null);

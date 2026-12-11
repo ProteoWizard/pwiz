@@ -67,6 +67,9 @@ internal sealed class RefineMenu
             MessageType.removed_repeated_peptide, MessageType.removed_repeated_peptides)));
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("_Advanced...", ShowRefineDlg));
+        refine.Items.Add(new Separator());
+        refine.Items.Add(Item("Rein_tegrate...", ShowReintegrateDialog));
+        refine.Items.Add(Item("Add _Decoys...", AddDecoys));
         // Nothing to refine without a document
         refine.SubmenuOpened += (_, _) =>
         {
@@ -142,6 +145,118 @@ internal sealed class RefineMenu
                 return;
             Modify("Refine", refinementSettings.Refine, refinementSettings.EntryCreator.Create);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Reintegrate, as RefineMenu.ShowReintegrateDialog: for a document whose results are loaded, the
+    /// document the <see cref="EditUI.ReintegrateDlg"/> reintegrates becomes the open one.
+    /// </summary>
+    public void ShowReintegrateDialog()
+    {
+        if (_mainWindow.Document is not { } documentOrig)
+            return;
+        string? error = null;
+        if (!documentOrig.Settings.HasResults)
+            error = "The document must have imported results.";
+        else if (documentOrig.MoleculeCount == 0)
+            error = "The document must have targets in order to reintegrate chromatograms.";
+        else if (!documentOrig.IsLoaded)
+            error = "The document must finish loading before its peaks can be reintegrated.";
+        if (error != null)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, error, MainWindow.AppName);
+            return;
+        }
+        var dlg = new EditUI.ReintegrateDlg(_mainWindow, documentOrig);
+        dlg.ShowDialog<SrmDocument?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } reintegrated)
+                return;
+            var formSettings = dlg.FormSettings;
+            Modify("Reintegrate peaks", doc =>
+            {
+                if (!ReferenceEquals(documentOrig, doc))
+                    throw new InvalidDataException("Unexpected document change during operation.");
+                return reintegrated;
+            }, formSettings.EntryCreator.Create);
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Add Decoys, as RefineMenu's: asks before replacing decoys the document has, adds the decoys an
+    /// <see cref="EditUI.GenerateDecoysDlg"/> asks for, and selects the first decoy protein.
+    /// </summary>
+    public void AddDecoys()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        if (document.PeptideCount == 0)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, "The document must contain peptides to generate decoys.", MainWindow.AppName);
+            return;
+        }
+        if (document.PeptideGroups.Any(nodePeptideGroup => nodePeptideGroup.IsDecoy))
+        {
+            MessageDialog.ShowAsync(_mainWindow,
+                string.Join(Environment.NewLine, "This operation will replace the existing decoys.", "Are you sure you want to continue?"),
+                MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+            {
+                if (task.Result == MessageResult.Ok)
+                    ShowGenerateDecoysDlg();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+            return;
+        }
+        ShowGenerateDecoysDlg();
+    }
+
+    private void ShowGenerateDecoysDlg()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        if (document.Settings.PeptideSettings.Libraries.AnyExplicitPeakBounds())
+        {
+            MessageDialog.ShowAsync(_mainWindow,
+                "Are you sure you want to add decoys to this document? Decoys added now will not have the peak boundaries of the document's libraries.",
+                MainWindow.AppName, MessageButtons.OkCancel).ContinueWith(task =>
+            {
+                if (task.Result == MessageResult.Ok)
+                    ShowGenerateDecoysDlg(document);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+            return;
+        }
+        ShowGenerateDecoysDlg(document);
+    }
+
+    private void ShowGenerateDecoysDlg(SrmDocument document)
+    {
+        new EditUI.GenerateDecoysDlg(document).ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } refinementSettings)
+                return;
+            Modify("Generate decoys", DocumentModifier.Create(refinementSettings.ModifyDocumentByGeneratingDecoys));
+            if (_mainWindow.Document is { } current &&
+                current.PeptideGroups.FirstOrDefault(nodePeptideGroup => nodePeptideGroup.IsDecoy) is { } nodePepGroup)
+            {
+                _mainWindow.Select(new[]
+                {
+                    current.GetPathTo((int)SrmDocument.Level.MoleculeGroups, current.FindNodeIndex(nodePepGroup.Id)),
+                });
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    private void Modify(string description, IDocumentModifier modifier)
+    {
+        if (_mainWindow.Document == null)
+            return;
+        try
+        {
+            _mainWindow.DocumentWindow.ModifyDocument(description, modifier);
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, "Failed to refine the document: " + e.Message, MainWindow.AppName);
+        }
     }
 
     private void Modify(string description, Func<SrmDocument, SrmDocument> act, Func<SrmDocumentPair, AuditLogEntry> logFunc)

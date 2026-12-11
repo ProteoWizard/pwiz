@@ -477,6 +477,9 @@ internal sealed class MainWindow : Window
         exportTransitionList.Click += (_, _) => ShowExportTransitionListDlg();
         export.Items.Add(exportTransitionList);
         export.Items.Add(exportReport);
+        var exportMProphetFeatures = new MenuItem { Header = "m_Prophet Features..." };
+        exportMProphetFeatures.Click += (_, _) => ShowMProphetFeaturesDialog();
+        export.Items.Add(exportMProphetFeatures);
         file.Items.Add(export);
         file.Items.Add(new Separator());
         file.Items.Add(exit);
@@ -943,7 +946,10 @@ internal sealed class MainWindow : Window
             _ = MessageDialog.ShowAsync(this, "The document must contain mass spec data to manage results.", AppName);
             return;
         }
-        var dlg = new FileUI.ManageResultsDlg(document.Settings.MeasuredResults.Chromatograms);
+        var dlg = new FileUI.ManageResultsDlg(document.Settings.MeasuredResults.Chromatograms)
+        {
+            ShowRescore = ShowRescoreResultsDlg,
+        };
         dlg.ShowDialog<List<ChromatogramSet>?>(this).ContinueWith(task =>
         {
             var chromatograms = task.Result;
@@ -959,6 +965,45 @@ internal sealed class MainWindow : Window
                 return doc;
             }, docPair => AuditLogEntry.CreateSimpleEntry(MessageType.managed_results, docPair.NewDocumentType));
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Manage Results > Re-score, as RescoreResultsDlg.RescoreToFile: saves the document to the file the
+    /// <see cref="FileUI.RescoreResultsDlg"/> names when it is not saved there, then has the results loader find
+    /// and score the peaks again, a change Edit > Undo cannot take back. True once the re-scoring has started.
+    /// </summary>
+    private Task<bool> ShowRescoreResultsDlg(Window owner)
+    {
+        return new FileUI.RescoreResultsDlg(this).ShowDialog<string?>(owner).ContinueWith(task =>
+        {
+            if (task.Result is not { } targetFile)
+                return false;
+            if (Dirty || targetFile != DocumentFilePath)
+            {
+                try
+                {
+                    SaveDocument(targetFile);
+                }
+                catch (Exception e)
+                {
+                    _ = MessageDialog.ShowAsync(this, e.Message, "Save");
+                    return false;
+                }
+            }
+            if (Document is not { } doc)
+                return false;
+            ModifyDocumentNoUndo(doc.ChangeSettingsNoDiff(doc.Settings.ChangeMeasuredResults(
+                doc.Settings.MeasuredResults.ChangeRecalcStatus())));
+            return true;
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>File > Export > mProphet Features, as Skyline's ShowMProphetFeaturesDialog.</summary>
+    private void ShowMProphetFeaturesDialog()
+    {
+        if (Document is not { } document)
+            return;
+        new FileUI.MProphetFeaturesDlg(this, document, DocumentFilePath).ShowDialog(this);
     }
 
     /// <summary>
@@ -1425,9 +1470,17 @@ internal sealed class MainWindow : Window
     /// </summary>
     public void FindAll(Window owner)
     {
+        FindAll(owner, FindOptions.ReadFromSettings(Settings.Default));
+    }
+
+    /// <summary>
+    /// Find All with <paramref name="findOptions"/>, as SkylineWindow.FindAll with its options given, as the peak
+    /// scoring model editor finds the targets missing a score. UI thread only.
+    /// </summary>
+    public void FindAll(Window owner, FindOptions findOptions)
+    {
         if (_state?.Document is not { } document)
             return;
-        var findOptions = FindOptions.ReadFromSettings(Settings.Default);
         var findPredicate = new FindPredicate(findOptions, FindDisplaySettings(document, _state.ReplicateIndex));
         var results = findPredicate.FindAll(new SilentProgressMonitor(), document).ToList();
         if (results.Count == 0)
