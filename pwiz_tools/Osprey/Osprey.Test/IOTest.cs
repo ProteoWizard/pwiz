@@ -2302,8 +2302,10 @@ namespace pwiz.Osprey.Test
                 return new FdrEntry
                 {
                     EntryId = lib.Id, IsDecoy = (lib.Id & LibraryEntry.DECOY_ID_BIT) != 0, Charge = lib.Charge,
+                    // Every time is one of the run's three spectrum times, as a scored peak's are.
                     ModifiedSequence = lib.ModifiedSequence, ScanNumber = (uint)(1000 + i), ApexRt = 5.0 + i,
-                    StartRt = 4.5 + i, EndRt = 5.5 + i, BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
+                    StartRt = 5.0 + Math.Max(0, i - 1), EndRt = 5.0 + Math.Min(2, i + 1),
+                    BoundsArea = 100.0 * (i + 1), BoundsSnr = 3.0 + i,
                     Features = features
                 };
             }).ToList();
@@ -2319,8 +2321,13 @@ namespace pwiz.Osprey.Test
                 Assert.IsFalse(ParquetScoreCache.IsStubScoresParquet(full.SafeName));
                 Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(stub.SafeName));
                 Assert.IsTrue(new FileInfo(stub.SafeName).Length < new FileInfo(full.SafeName).Length);
-                foreach (string absent in new[] { @"sequence", @"modified_sequence", @"precursor_mz", @"protein_ids", @"file_name", @"xcorr" })
+                foreach (string absent in new[] { @"sequence", @"modified_sequence", @"precursor_mz", @"protein_ids", @"file_name", @"xcorr", @"bounds_area", @"bounds_snr" })
                     Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, absent), absent);
+                // The peak location is coded against the run's retention time table.
+                foreach (string coded in new[] { @"scan_number", @"apex_rt", @"start_rt", @"end_rt" })
+                    Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, coded), coded);
+                Assert.IsTrue(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_index"));
+                Assert.IsTrue(ParquetScoreCache.HasColumn(full.SafeName, @"apex_rt"));
                 Assert.IsTrue(ParquetScoreCache.HasPinFeatureColumns(stub.SafeName));
                 var probe = ParquetScoreCache.ProbeResumeSchemaAndRows(stub.SafeName);
                 Assert.IsTrue(probe.HasPinFeatures);
@@ -2336,10 +2343,14 @@ namespace pwiz.Osprey.Test
                     Assert.AreEqual(fullStubs[i].IsDecoy, stubStubs[i].IsDecoy);
                     Assert.AreEqual(fullStubs[i].Charge, stubStubs[i].Charge);
                     Assert.AreEqual(fullStubs[i].ModifiedSequence, stubStubs[i].ModifiedSequence);
+                    Assert.AreEqual(fullStubs[i].ScanNumber, stubStubs[i].ScanNumber);
                     Assert.AreEqual(fullStubs[i].ApexRt, stubStubs[i].ApexRt);
                     Assert.AreEqual(fullStubs[i].StartRt, stubStubs[i].StartRt);
+                    Assert.AreEqual(fullStubs[i].EndRt, stubStubs[i].EndRt);
                     Assert.AreEqual(fullStubs[i].CoelutionSum, stubStubs[i].CoelutionSum);
-                    Assert.AreEqual(fullStubs[i].BoundsArea, stubStubs[i].BoundsArea);
+                    // The peak's area is the training export's, read from the features checkpoint.
+                    Assert.AreNotEqual(0.0, fullStubs[i].BoundsArea);
+                    Assert.AreEqual(0.0, stubStubs[i].BoundsArea);
                 }
                 var scalars = new List<string>();
                 ParquetScoreCache.ReadFdrStubScalars(stub.SafeName,
@@ -2349,7 +2360,40 @@ namespace pwiz.Osprey.Test
                 Assert.ThrowsException<InvalidOperationException>(() =>
                     ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName));
             }
+            AssertUncodableStubKeepsRetentionTimes(entries, metadata, libraryById);
             AssertStubCarriesFirstPassScores(entries, metadata, libraryById);
+        }
+
+        /// <summary>
+        /// Rows whose times are not shared (more distinct times than rows to hold the table) are
+        /// written with their scan numbers and retention times as columns, and read back the same.
+        /// </summary>
+        private static void AssertUncodableStubKeepsRetentionTimes(List<FdrEntry> entries,
+            Dictionary<string, string> metadata, Dictionary<uint, LibraryEntry> libraryById)
+        {
+            var spread = entries.Select((e, i) => new FdrEntry
+            {
+                EntryId = e.EntryId, IsDecoy = e.IsDecoy, Charge = e.Charge, ModifiedSequence = e.ModifiedSequence,
+                ScanNumber = e.ScanNumber, ApexRt = 5.0 + i, StartRt = 4.5 + i, EndRt = 5.5 + i, Features = e.Features
+            }).ToList();
+            using (var stub = new SimpleFileSaver(Path.Combine(Path.GetTempPath(), @"osprey_stub_" + Path.GetRandomFileName() + @".parquet")))
+            {
+                ParquetScoreCache.WriteScoresParquet(stub.SafeName, spread, metadata, libraryById, @"test", false,
+                    PinFeatureMask.Hram.StubColumnsOnly(), true);
+                Assert.IsTrue(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_rt"));
+                Assert.IsFalse(ParquetScoreCache.HasColumn(stub.SafeName, @"apex_index"));
+                var read = ParquetScoreCache.LoadFdrStubsFromParquet(stub.SafeName, null, null,
+                    new LibraryIdentity(libraryById.Values.ToList()));
+                Assert.AreEqual(spread.Count, read.Count);
+                foreach (var row in read)
+                {
+                    var written = spread.Single(e => e.EntryId == row.EntryId);
+                    Assert.AreEqual(written.ScanNumber, row.ScanNumber);
+                    Assert.AreEqual(written.ApexRt, row.ApexRt);
+                    Assert.AreEqual(written.StartRt, row.StartRt);
+                    Assert.AreEqual(written.EndRt, row.EndRt);
+                }
+            }
         }
 
         /// <summary>

@@ -304,6 +304,8 @@ namespace pwiz.Skyline.Util
                         ? Path.Combine(GetCachedDownloadsDirectory(), mirrorFilename) :
                         requiredFile.Unzip ? Path.GetTempFileName() : destinationFilename;
 
+                    // Set when this download lost the race to publish to the shared cache
+                    bool isUnpublishedDownload = false;
                     if (useCachedDownloads && File.Exists(downloadFilename))
                     {
                         LogToConsole($@"Using cached test data from {downloadUrl} in {downloadFilename} as {destinationFilename}...");
@@ -324,7 +326,25 @@ namespace pwiz.Skyline.Util
                         using (var fileSaver = new FileSaver(downloadFilename))
                         {
                             client.DownloadFileAsyncOrThrow(downloadUrl, fileSaver.SafeName);
-                            fileSaver.Commit();
+                            try
+                            {
+                                fileSaver.Commit();
+                            }
+                            catch (IOException) when (useCachedDownloads)
+                            {
+                                // Tests running in parallel share the download cache, and another one
+                                // downloaded this file while this one did. The failed rename is what
+                                // says so, and is the only thing that can: a parallel test worker in a
+                                // container goes on being told a file is not there for about 5 seconds
+                                // after another worker creates it, so asking whether the cached file
+                                // exists, or how big it is, gets a stale answer. This test installs
+                                // from the copy it downloaded, which it can see, and leaves the cache
+                                // to the worker that got there first.
+                                string unpublishedFilename = Path.GetTempFileName();
+                                File.Move(fileSaver.SafeName, unpublishedFilename, true);
+                                downloadFilename = unpublishedFilename;
+                                isUnpublishedDownload = true;
+                            }
                         }
 
                         if (downloadTimer != null)
@@ -338,6 +358,8 @@ namespace pwiz.Skyline.Util
                     {
                         if (useCachedDownloads && !File.Exists(destinationFilename))
                             File.Copy(downloadFilename, destinationFilename);
+                        if (isUnpublishedDownload)
+                            FileEx.SafeDelete(downloadFilename);
                         addSearchToolsForRequiredFilesGroup(requiredFileGroup);
                         continue;
                     }
@@ -373,7 +395,7 @@ namespace pwiz.Skyline.Util
                         LogToConsole($@"Done unzipping test data file {Path.GetFileName(downloadFilename)} to {requiredFile.InstallPath}...");
                     }
 
-                    if (!useCachedDownloads)
+                    if (!useCachedDownloads || isUnpublishedDownload)
                     {
                         FileEx.SafeDelete(downloadFilename);
                     }

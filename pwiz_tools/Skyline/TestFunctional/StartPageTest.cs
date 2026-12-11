@@ -56,8 +56,83 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             var startPage = WaitForOpenForm<StartPage>();
-            RunUI(() => startPage.OpenFile(TestFilesDir.GetTestPath("StartPageTest.sky")));
+            // A path whose "host" System.Uri cannot parse, like \\wsl$\... or \\server@SSL\DavWWWRoot\...
+            // Opening one used to throw UriFormatException.
+            var documentPath = @"\\?\" + TestFilesDir.GetTestPath("StartPageTest.sky");
+            RunUI(() => startPage.OpenFile(documentPath));
             WaitForOpenForm<SkylineWindow>();
+            WaitForDocumentLoaded();
+            RunUI(() => AssertEx.AreEqual(documentPath, SkylineWindow.DocumentFilePath));
+        }
+    }
+
+    /// <summary>
+    /// Tests opening a document from the --opendoc argument Windows Explorer passes,
+    /// with a path that System.Uri cannot parse.
+    /// </summary>
+    [TestClass]
+    public class OpenDocUnparseableUriTest : AbstractFunctionalTest
+    {
+        [TestMethod]
+        public void TestOpenDocUnparseableUri()
+        {
+            TestFilesZip = @"TestFunctional\StartPageTest.zip";
+            RunFunctionalTest();
+        }
+
+        private string DocumentPath => @"\\?\" + TestFilesDir.GetTestPath("StartPageTest.sky");
+
+        protected override string[] LaunchArgs => new[] { @"--opendoc", DocumentPath };
+
+        protected override void DoTest()
+        {
+            WaitForDocumentLoaded();
+            RunUI(() => AssertEx.AreEqual(DocumentPath, SkylineWindow.DocumentFilePath));
+        }
+    }
+
+    /// <summary>
+    /// Tests that an --opendoc argument with no parent folder, a drive root, reports
+    /// an error instead of throwing.
+    /// </summary>
+    [TestClass]
+    public class OpenDocDriveRootTest : AbstractFunctionalTest
+    {
+        [TestMethod]
+        public void TestOpenDocDriveRoot()
+        {
+            RunFunctionalTest();
+        }
+
+        protected override string[] LaunchArgs => new[] { @"--opendoc", Path.GetPathRoot(Environment.SystemDirectory) };
+
+        protected override void DoTest()
+        {
+            var errorDlg = WaitForOpenForm<MessageDlg>();
+            OkDialog(errorDlg, errorDlg.OkDialog);
+            RunUI(() => Assert.IsNull(SkylineWindow.DocumentFilePath));
+        }
+    }
+
+    /// <summary>
+    /// Tests that an --opendoc argument Path.GetFullPath rejects reports an error instead of throwing.
+    /// </summary>
+    [TestClass]
+    public class OpenDocInvalidPathTest : AbstractFunctionalTest
+    {
+        [TestMethod]
+        public void TestOpenDocInvalidPath()
+        {
+            RunFunctionalTest();
+        }
+
+        protected override string[] LaunchArgs => new[] { @"--opendoc", "Invalid\0Path.sky" };
+
+        protected override void DoTest()
+        {
+            var errorDlg = WaitForOpenForm<MessageDlg>();
+            OkDialog(errorDlg, errorDlg.OkDialog);
+            RunUI(() => Assert.IsNull(SkylineWindow.DocumentFilePath));
         }
     }
 

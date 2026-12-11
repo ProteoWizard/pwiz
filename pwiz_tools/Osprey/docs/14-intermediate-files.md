@@ -425,8 +425,20 @@ full parquet used to go. The full layout above is written only as the features c
 **`<stem>.scores.parquet`, stub.** The run's one scores file, written
 `WriteFields(..., stub: true)`:
 
-- **Scalars (10)**: `entry_id`, `is_decoy`, `charge`, `scan_number`, `apex_rt`, `start_rt`,
-  `end_rt`, `bounds_area`, `bounds_snr`, and the one feature column `fragment_coelution_sum`.
+- **Scalars (4)**: `entry_id`, `is_decoy`, `charge`, and the one feature column
+  `fragment_coelution_sum`.
+- **Peak location (3), coded**: `apex_index`, `start_span`, `end_span`. A scored peak's apex,
+  start and end are the retention times of three spectra of the run, so a run's millions of
+  rows hold only as many distinct times as it has spectra. The file lists each distinct time
+  once, ascending, in its own leading rows - `rt_table_rt`, with `rt_table_scan` the scan
+  number of the spectrum where a row has its apex there; both hold 0 after the table, whose
+  length is the footer key `osprey.rt_table_rows`; the footer key `osprey.peak_coding`
+  states the decode rule in a sentence, for a reader without this code. A row holds its apex as an index into that
+  table and its boundaries as counts of table rows before and after the apex. Readers
+  (`PeakRtTable`, `ReadPeakColumns`) hand back `scan_number`, `apex_rt`, `start_rt` and
+  `end_rt` bit for bit. A write whose rows cannot be coded (times not finite or out of order,
+  two scan numbers at one apex time, more distinct times than rows) keeps those four columns
+  instead, as `<stem>.scores-reconciled.parquet` always does.
 - **Scores (3)**, then `protein_best`: `score` (the run's calibrated out-of-fold
   first-pass score: run precursor q 1% maps to 0, the median best decoy to -1), `run_precursor_q`,
   `run_peptide_q` - the record a `.1st-pass.fdr_scores.bin` used to carry per run - and,
@@ -439,8 +451,9 @@ full parquet used to go. The full layout above is written only as the features c
   pass-2 run q-values - the record a `.2nd-pass.fdr_scores.bin` used to carry, which is no
   longer written. The column names are the same in both files; the file's pass says
   which score it is.
-- **Absent**: every other feature column, and `sequence`, `modified_sequence`,
-  `precursor_mz`, `protein_ids` and `file_name`. Readers take peptide, charge and decoy
+- **Absent**: every other feature column, `bounds_area` and `bounds_snr` (read by the
+  training export alone, from the features checkpoint; a stub's rows read 0), and `sequence`,
+  `modified_sequence`, `precursor_mz`, `protein_ids` and `file_name`. Readers take peptide, charge and decoy
   from the library by entry_id (`RequireLibraryForStub` refuses a read without one), and
   the file name from the file's own name.
 
