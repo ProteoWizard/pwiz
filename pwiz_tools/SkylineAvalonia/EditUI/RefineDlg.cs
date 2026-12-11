@@ -26,14 +26,19 @@ using Avalonia.LogicalTree;
 using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Controls.GroupComparison;
+using pwiz.SkylineAvalonia.SettingsUI;
 
 namespace pwiz.SkylineAvalonia.EditUI;
 
 /// <summary>
-/// Refine > Advanced, as Skyline's RefineDlg with its Document, Results and Consistency tabs: the rules by which
-/// targets are removed from the document, or picked again. The Results tab shows only when the document has
-/// results, and the Consistency tab, peak area CV and detection rules, only when it has two replicates or more.
+/// Refine > Advanced, as Skyline's RefineDlg with its Document, Results, Consistency and Group Comparison tabs:
+/// the rules by which targets are removed from the document, or picked again. The Results tab shows only when the
+/// document has results, and the Consistency tab, peak area CV and detection rules, only when it has two replicates
+/// or more. The Group Comparison tab removes targets below adjusted p value and fold change cutoffs.
 /// OK closes the dialog with the rules, as a <see cref="RefinementSettings"/>, when every field is valid;
 /// Cancel gives null.
 /// </summary>
@@ -85,6 +90,17 @@ internal sealed class RefineDlg : Window
     private readonly NumericUpDown _detections = new() { Width = 120, FormatString = "0", Increment = 1 };
     private readonly List<NormalizeOption> _normalizeOptions = new();
 
+    // Group Comparison tab
+    private readonly CheckedSettingsList<GroupComparisonDef> _groupComparisons = new(
+        () => Settings.Default.GroupComparisonDefList,
+        list => Settings.Default.GroupComparisonDefList = (GroupComparisonDefList)list);
+    private readonly TextBox _pValue = new() { Width = 70 };
+    private readonly TextBlock _pValueUnit = new() { Text = "-Log10", VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _foldChange = new() { Width = 70 };
+    private readonly TextBlock _foldChangeUnit = new() { Text = "Log2", VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _log = new() { Content = "Log", IsChecked = true };
+    private readonly ComboBox _msLevelGroupComparison = new() { Width = 70 };
+
     public RefineDlg(SrmDocument document)
     {
         _document = document;
@@ -121,6 +137,7 @@ internal sealed class RefineDlg : Window
         }
         if (_settings.HasResults && _settings.MeasuredResults.Chromatograms.Count >= 2)
             _tabs.Items.Add(new TabItem { Header = "Consistency", Content = CreateConsistencyTab() });
+        _tabs.Items.Add(new TabItem { Header = "Group Comparison", Content = CreateGroupComparisonTab() });
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -247,6 +264,82 @@ internal sealed class RefineDlg : Window
         return panel;
     }
 
+    // As RefineDlg's constructor for the Group Comparison tab: the user's group comparisons with the document's
+    // checked, and the MS levels the document's transitions have, the last of them chosen
+    private Control CreateGroupComparisonTab()
+    {
+        _groupComparisons.LoadList(_document.Settings.DataSettings.GroupComparisonDefs);
+        _groupComparisons.ListBox.Height = 140;
+        var msLevels = new List<string>();
+        if (_document.PeptideTransitions.Any(nodeTran => nodeTran.IsMs1))
+            msLevels.Add("1");
+        if (_document.PeptideTransitions.Any(nodeTran => !nodeTran.IsMs1))
+            msLevels.Add("2");
+        _msLevelGroupComparison.ItemsSource = msLevels;
+        _msLevelGroupComparison.SelectedIndex = msLevels.Count - 1;
+        _msLevelGroupComparison.IsEnabled = msLevels.Count != 1;
+        _log.IsCheckedChanged += (_, _) => LogChanged();
+
+        var editList = new Button { Content = "Edit List..." };
+        editList.Click += (_, _) => _groupComparisons.EditList(this, (owner, groupComparisonDef, existing) =>
+            new EditGroupComparisonDlg(_document, groupComparisonDef ?? GroupComparisonDef.EMPTY, existing)
+                .ShowDialog<GroupComparisonDef?>(owner), Settings.Default.GroupComparisonDefList.CopyItem);
+
+        var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        var listRow = new DockPanel();
+        DockPanel.SetDock(editList, PanelDock.Right);
+        editList.VerticalAlignment = VerticalAlignment.Top;
+        editList.Margin = new Thickness(6, 0, 0, 0);
+        listRow.Children.Add(editList);
+        listRow.Children.Add(_groupComparisons.ListBox);
+        panel.Children.Add(new TextBlock { Text = "Group comparisons:" });
+        panel.Children.Add(listRow);
+        var pValueRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        pValueRow.Children.Add(_pValue);
+        pValueRow.Children.Add(_pValueUnit);
+        panel.Children.Add(Field("Adjusted p value cutoff:", pValueRow));
+        var foldChangeRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        foldChangeRow.Children.Add(_foldChange);
+        foldChangeRow.Children.Add(_foldChangeUnit);
+        panel.Children.Add(Field("Fold change cutoff:", foldChangeRow));
+        panel.Children.Add(_log);
+        panel.Children.Add(Field("MS level:", _msLevelGroupComparison));
+        return panel;
+    }
+
+    // As RefineDlg.checkBoxLog_CheckedChanged: the cutoffs are converted to or from log2 fold change and -log10
+    // p value, and the unit labels show only for logs
+    private void LogChanged()
+    {
+        bool log = _log.IsChecked == true;
+        ConvertLog(_foldChange, log, 2, false);
+        ConvertLog(_pValue, log, 10, true);
+        _foldChangeUnit.IsVisible = _pValueUnit.IsVisible = log;
+    }
+
+    // As VolcanoPlotPropertiesDlg.UpdateTextBoxAndLabel: a value that cannot be converted is cleared
+    private static void ConvertLog(TextBox textBox, bool log, int logBase, bool negate)
+    {
+        var text = textBox.Text;
+        textBox.Text = string.Empty;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out double value))
+            return;
+        if (log)
+        {
+            value = Math.Log(value, logBase);
+            if (negate)
+                value = -value;
+        }
+        else
+        {
+            if (negate)
+                value = -value;
+            value = Math.Pow(logBase, value);
+        }
+        if (!double.IsNaN(value) && !double.IsInfinity(value))
+            textBox.Text = value.ToString("0.######", CultureInfo.CurrentCulture);
+    }
+
     // As RefineDlg.GetTransitionFromIdx: the last choice is all transitions, a count from 2 up is that many of
     // the best, and best or 1 is the best one
     private AreaCVTransitions GetTransitions(out int? countTransitions)
@@ -277,7 +370,7 @@ internal sealed class RefineDlg : Window
         return field;
     }
 
-    /// <summary>As RefineDlg.OkDialog for the Document, Results and Consistency tabs.</summary>
+    /// <summary>As RefineDlg.OkDialog.</summary>
     public void OkDialog()
     {
         if (!TryGetOptionalInteger(_minPeptides, "Min peptides per protein", 0, 10, out int? minPeptidesPerProtein))
@@ -327,6 +420,19 @@ internal sealed class RefineDlg : Window
             ? AreaCVMsLevel.precursors
             : AreaCVMsLevel.products;
 
+        bool logCutoffs = _log.IsChecked == true;
+        if (!TryGetOptionalDecimal(_pValue, "Adjusted p value cutoff", 0, logCutoffs ? double.MaxValue : 1, out double? adjustedPValueCutoff))
+            return;
+        if (logCutoffs && adjustedPValueCutoff.HasValue)
+            adjustedPValueCutoff = Math.Pow(10, -adjustedPValueCutoff.Value);
+        if (!TryGetOptionalDecimal(_foldChange, "Fold change cutoff", logCutoffs ? double.MinValue : 0, double.MaxValue, out double? foldChangeCutoff))
+            return;
+        if (foldChangeCutoff.HasValue)
+            foldChangeCutoff = Math.Abs(logCutoffs ? foldChangeCutoff.Value : Math.Log(foldChangeCutoff.Value, 2));
+        int? msLevelGroupComparison = null;
+        if ((adjustedPValueCutoff.HasValue || foldChangeCutoff.HasValue) && _msLevelGroupComparison.SelectedItem is string msLevelText)
+            msLevelGroupComparison = int.Parse(msLevelText, CultureInfo.InvariantCulture);
+
         Close(new RefinementSettings
         {
             MinPeptidesPerProtein = minPeptidesPerProtein,
@@ -357,6 +463,10 @@ internal sealed class RefineDlg : Window
             Transitions = transitions,
             CountTransitions = countTransitions,
             MSLevel = msLevel,
+            AdjustedPValueCutoff = adjustedPValueCutoff,
+            FoldChangeCutoff = foldChangeCutoff,
+            MSLevelGroupComparison = msLevelGroupComparison,
+            GroupComparisonDefs = _groupComparisons.Chosen.ToList(),
         });
     }
 

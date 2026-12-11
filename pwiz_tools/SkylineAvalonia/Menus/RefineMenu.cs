@@ -44,6 +44,7 @@ internal sealed class RefineMenu
         var refine = new MenuItem { Header = "_Refine" };
         refine.Items.Add(Item("Remove _Missing Results", RemoveMissingResults));
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("Accept _Proteins...", AcceptProteins));
         refine.Items.Add(Item("Remove _Empty Proteins", RemoveEmptyProteins));
         var sort = new MenuItem { Header = "_Sort Proteins" };
         sort.Items.Add(Item("By _Name", () => SortProteins("Sort proteins by name",
@@ -56,6 +57,7 @@ internal sealed class RefineMenu
             PeptideGroupDocNode.CompareGenes, MessageType.sort_protein_gene)));
         refine.Items.Add(sort);
         refine.Items.Add(new Separator());
+        refine.Items.Add(Item("A_ccept Peptides...", AcceptPeptides));
         refine.Items.Add(Item("Remo_ve Empty Peptides", () => RemoveNodes("Remove empty peptides",
             new RefinementSettings { MinPrecursorsPerPeptide = 1 },
             MessageType.removed_empty_peptide, MessageType.removed_empty_peptides)));
@@ -130,6 +132,52 @@ internal sealed class RefineMenu
             listDecoy.Sort(comparison);
             return (SrmDocument)doc.ChangeChildrenChecked(listIrt.Concat(listProteins).Concat(listDecoy).ToArray());
         }, docPair => AuditLogEntry.CreateSingleMessageEntry(new MessageInfo(type, docPair.NewDocumentType)));
+    }
+
+    /// <summary>
+    /// Refine > Accept Proteins, as RefineMenu.AcceptProteins: keeps only the proteins an
+    /// <see cref="EditUI.RefineProteinListDlg"/> lists.
+    /// </summary>
+    public void AcceptProteins()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        var dlg = new EditUI.RefineProteinListDlg(document);
+        dlg.ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } refinementSettings)
+                return;
+            Modify("Accept proteins", refinementSettings.Refine, docPair =>
+                CreateAcceptEntry(docPair, MessageType.accepted_protein, MessageType.accepted_proteins, dlg.AcceptedProteins, dlg.ProteinsText));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Accept Peptides, as RefineMenu.AcceptPeptides: keeps only the peptides an
+    /// <see cref="EditUI.RefineListDlg"/> lists, and removes the proteins left empty when it asks.
+    /// </summary>
+    public void AcceptPeptides()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        var dlg = new EditUI.RefineListDlg(document);
+        dlg.ShowDialog<RefinementSettings?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } refinementSettings)
+                return;
+            Modify("Accept peptides", refinementSettings.Refine, docPair =>
+                CreateAcceptEntry(docPair, MessageType.accepted_peptide, MessageType.accept_peptides, dlg.AcceptedPeptideTexts, dlg.PeptidesText));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    // As RefineListDlg.RefineListSettings.CreateEntry: the count of items accepted, with the list as typed in
+    // the extra info
+    private static AuditLogEntry CreateAcceptEntry(SrmDocumentPair docPair, MessageType singular, MessageType plural,
+        IReadOnlyCollection<string> accepted, string text)
+    {
+        var entry = AuditLogEntry.CreateCountChangeEntry(singular, plural, docPair.NewDocumentType, accepted, accepted.Count)
+            .ClearAllInfo();
+        return entry.ChangeExtraInfo(entry.ExtraInfo + Environment.NewLine + Environment.NewLine + text);
     }
 
     /// <summary>Refine > Advanced, as RefineMenu.ShowRefineDlg.</summary>
