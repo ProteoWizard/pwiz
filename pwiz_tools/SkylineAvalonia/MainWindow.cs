@@ -529,6 +529,8 @@ internal sealed class MainWindow : Window
         edit.Items.Add(CommandItem("_Find...", new KeyGesture(Key.F, COMMAND_KEY), ShowFindNodeDlg));
         edit.Items.Add(CommandItem("Find _Next", new KeyGesture(Key.F3), () => FindNext(false)));
         edit.Items.Add(new Separator());
+        edit.Items.Add(CommandItem("_Edit Note", null, EditNote));
+        edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("Manage Re_sults...", new KeyGesture(Key.R, COMMAND_KEY), ShowManageResultsDlg));
         UpdateUndoRedoItems();
 
@@ -1508,6 +1510,33 @@ internal sealed class MainWindow : Window
     /// against the background proteome, those the user excludes removed from the document. A proteome in the older
     /// format, which cannot find peptide sequences quickly, is not upgraded here.
     /// </summary>
+    /// <summary>
+    /// Edit > Edit Note, as SkylineWindow.EditNote: the note, color and annotations an <see cref="EditNoteDlg"/>
+    /// gives the selected targets, as one change of the document.
+    /// </summary>
+    private void EditNote()
+    {
+        if (Document is not { } document || _tree.SelectedNode is not { } selectedNode)
+            return;
+        var selPaths = SelectedPaths.Where(path => path.Length > 0 && document.FindNode(path) != null).ToList();
+        if (selPaths.Count == 0)
+            return;
+        string title = selPaths.Count > 1 ? "Edit Note" : "Edit Note " + selectedNode.Text;
+        var dlg = new EditNoteDlg(document, selPaths, title);
+        dlg.ShowDialog<bool>(this).ContinueWith(task =>
+        {
+            if (!task.Result)
+                return;
+            if (dlg.ColorIndex != -1)
+                Settings.Default.AnnotationColor = dlg.ColorIndex;
+            string changedTargets = selPaths.Count == 1
+                ? selectedNode.Text
+                : string.Format(CultureInfo.CurrentCulture, AuditLogStrings.SkylineWindow_EditNote__0__targets, selPaths.Count);
+            _documentWindow.ModifyDocument("Edit Note", doc => dlg.ChangeAnnotations(doc, selPaths),
+                docPair => AuditLogEntry.DiffDocNodes(MessageType.edited_note, docPair, changedTargets));
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
     private void ShowUniquePeptidesDlg()
     {
         if (Document is not { } document)
