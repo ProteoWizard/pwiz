@@ -136,13 +136,12 @@ namespace pwiz.Osprey.IO
                 // AllowMsMsWithoutPrecursor (false) and IgnoreCalibrationScans (true) are
                 // the wrapper's own and not overridable, and right for a search either way -
                 // a Waters lockmass scan is not a place to look for peptides.
-                // mzmlDecodeThreads: the library defaults this to 1 (parse on the read thread)
-                // because a host reading several FILES at once must not go wide underneath its
-                // own parallelism. Osprey is the other shape - one file at a time - so it is
-                // the caller the option was written for. Only the mzML reader honours it, and
-                // only on a forward index walk, which is what the loop below does: its threads
-                // read and parse the spectra ahead of the loop. See
-                // OspreyEnvironment.MzmlDecodeThreads for the measurements.
+                // mzmlDecodeThreads: left alone, the library chooses a count for the machine.
+                // Osprey passes its own so the count is the same on every machine and can be
+                // set from the environment. Only the mzML reader honours it, and only on a
+                // forward index walk, which is what the loop below does: its threads read and
+                // parse the spectra ahead of the loop. See OspreyEnvironment.MzmlDecodeThreads
+                // for the measurements.
                 //
                 // demultiplex: ProteoWizard's own demultiplexer, applied after centroiding, so
                 // the spectra are those of msconvert --filter "demultiplex optimization=

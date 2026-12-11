@@ -1713,10 +1713,9 @@ namespace pwiz.Osprey.Core
 
         /// <summary>Threads pwiz-sharp uses to read and parse an mzML ahead of the read loop
         /// (OSPREY_MZML_DECODE_THREADS, default 8): each reads a run of spectra and parses
-        /// it - XML and binary arrays both - while the next reads the run after. The library
-        /// ships this OFF (1, parse on the read thread) because a host processing several
-        /// FILES at once should not also go wide underneath its own parallelism. Osprey is
-        /// the other shape: it reads one file at a time. Measured on a 3.85 GiB Astral mzML
+        /// it - XML and binary arrays both - while the next reads the run after. Left alone,
+        /// the library chooses a count from the processor count, up to 8; Osprey passes its
+        /// own so that it is the same on every machine. Measured on a 3.85 GiB Astral mzML
         /// held in memory, the read alone takes 15 s at 1 thread, 8.4 s at 2, 5.5 s at 4 and
         /// 4.2 s at 8, and no less at 16; from a spinning disk it takes about 18 s at any
         /// count, the disk being the limit. So this does NOT scale off core count or
