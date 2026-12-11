@@ -44,6 +44,7 @@
     <SkylineBuildProject Include="Skyline.csproj" />
     <SkylineBuildProject Include="CommonTest\CommonTest.csproj" />
     <SkylineBuildProject Include="Test\Test.csproj" />
+    <SkylineBuildProject Include="TestUI\TestUI.csproj" />
     <SkylineBuildProject Include="TestData\TestData.csproj" />
     <SkylineBuildProject Include="TestFunctional\TestFunctional.csproj" />
     <SkylineBuildProject Include="TestConnected\TestConnected.csproj" />

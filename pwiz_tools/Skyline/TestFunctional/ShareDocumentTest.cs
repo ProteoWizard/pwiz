@@ -18,10 +18,10 @@
  */
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using Ionic.Zip;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
@@ -714,19 +714,19 @@ namespace pwiz.SkylineTestFunctional
 
         private static int GetCount(string blibPath, string tableName)
         {
-            string connectionString = string.Format("Data Source={0};Version=3", blibPath);
+            string connectionString = string.Format("Data Source={0};Pooling=False;Foreign Keys=False", blibPath);
 
-            using (SQLiteConnection conn = new SQLiteConnection(connectionString))
+            using (SqliteConnection conn = new SqliteConnection(connectionString))
             {
 
                 conn.Open();
 
-                using (SQLiteCommand select = new SQLiteCommand(conn))
+                using (SqliteCommand select = conn.CreateCommand())
                 {
                     select.CommandText = string.Format("SELECT count(*) FROM [{0}]", tableName);
                     try
                     {
-                        using (SQLiteDataReader reader = select.ExecuteReader())
+                        using (SqliteDataReader reader = select.ExecuteReader())
                         {
                             if (!reader.Read())
                                 throw new InvalidDataException(
@@ -735,7 +735,7 @@ namespace pwiz.SkylineTestFunctional
                             return rows;
                         }
                     }
-                    catch (SQLiteException)
+                    catch (SqliteException)
                     {
                         return 0;
                     }

@@ -53,7 +53,7 @@ namespace pwiz.Skyline.Alerts
             }
             else
             {
-                labelRelease.Text = string.Format(labelRelease.Text, Program.Name, versionText ?? string.Empty);
+                labelRelease.Text = string.Format(labelRelease.Text, ProgramContext.Name, versionText ?? string.Empty);
             }
 
             cbAtStartup.Checked = UpgradeManager.CheckAtStartup;
@@ -76,7 +76,7 @@ namespace pwiz.Skyline.Alerts
                     return;
                 btnInstall.Text = value ? AlertsResources.UpgradeDlg_RunsInstaller_Upgrade : _downloadButtonText;
                 labelDetail.Text = value
-                    ? string.Format(AlertsResources.UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_, Program.Name)
+                    ? string.Format(AlertsResources.UpgradeDlg_RunsInstaller__0__will_close_to_install_the_upgrade__then_start_again_, ProgramContext.Name)
                     : _downloadDetailText;
                 labelDirections.Text = value
                     ? AlertsResources.UpgradeDlg_RunsInstaller_Click_the_Upgrade_button_to_download_and_install_it_

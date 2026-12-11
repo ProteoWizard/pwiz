@@ -20,7 +20,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -28,6 +27,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -2621,11 +2621,11 @@ namespace pwiz.Osprey.Test
 
         private static IEnumerable<string> ReadPrecursorKeys(string blib)
         {
-            using (var conn = new SQLiteConnection(
-                       @"Data Source=" + blib + @";Version=3;Read Only=True;Pooling=False;"))
+            using (var conn = new SqliteConnection(
+                       @"Data Source=" + blib + @";Mode=ReadOnly;Pooling=False;"))
             {
                 conn.Open();
-                using (var cmd = new SQLiteCommand(
+                using (var cmd = new SqliteCommand(
                            @"SELECT peptideSeq, precursorCharge FROM RefSpectra", conn))
                 using (var reader = cmd.ExecuteReader())
                 {

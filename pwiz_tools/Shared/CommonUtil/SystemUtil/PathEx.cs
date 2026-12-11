@@ -180,7 +180,7 @@ namespace pwiz.Common.SystemUtil
             {
                 return path;
             }
-            else if (Environment.OSVersion.Version.Major >= 6)
+            else if (OperatingSystem.IsWindows() && Environment.OSVersion.Version.Major >= 6)
             {
                 path = Shell32.GetDownloadsFolder();
                 if (path != null)
@@ -188,7 +188,7 @@ namespace pwiz.Common.SystemUtil
                     return path;
                 }
             }
-            path = Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.Personal));
+            path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (string.IsNullOrEmpty(path)) // Keep multiple versions of ReSharper happy
                 path = string.Empty;
             path = Path.Combine(path, @"Downloads");
@@ -354,6 +354,18 @@ namespace pwiz.Common.SystemUtil
         }
 
         /// <summary>
+        /// Returns the file name at the end of a path saved on any system. A document saved on
+        /// Windows holds paths like D:\Data\File.raw, and off Windows <see cref="Path.GetFileName(string)"/>
+        /// does not split on a backslash.
+        /// </summary>
+        public static string GetFileNameFromAnyPath(string path)
+        {
+            if (path == null || Path.DirectorySeparatorChar == '\\')
+                return Path.GetFileName(path);
+            return path.Substring(path.LastIndexOfAny(new[] { '\\', '/' }) + 1);
+        }
+
+        /// <summary>
         /// Given a path to an anchor file and a path where another file used to exist, the function
         /// tests for existence of the file in the same folder as the anchor and two parent folders up.
         /// </summary>
@@ -362,7 +374,7 @@ namespace pwiz.Common.SystemUtil
         /// <returns>The path to the file, if it exists, or null if it is not found</returns>
         public static string FindExistingRelativeFile(string relativeFilePath, string findFilePath)
         {
-            string fileName = Path.GetFileName(findFilePath);
+            string fileName = GetFileNameFromAnyPath(findFilePath);
             string searchDir = Path.GetDirectoryName(relativeFilePath);
             // Look in document directory and two parent directories up
             for (int i = 0; i <= 2; i++)
@@ -566,9 +578,9 @@ namespace pwiz.Common.SystemUtil
                 return path;
             }
 
-            // Check for non-printable or non-ASCII characters
+            // Check for non-printable or non-ASCII characters. Only Windows has 8.3 names.
             var hasNonAscii = path.Any(c => c < 32 || c > 126);
-            if (!hasNonAscii)
+            if (!hasNonAscii || !OperatingSystem.IsWindows())
             {
                 return path;
             }

@@ -150,7 +150,7 @@ namespace pwiz.Skyline
             try
             {
                 using var longWaitDlg = new LongWaitDlg();
-                longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_Install_Upgrading__0_, Program.Name);
+                longWaitDlg.Text = string.Format(SkylineResources.UpgradeManager_Install_Upgrading__0_, ProgramContext.Name);
                 longWaitDlg.Message = string.Format(SkylineResources.UpgradeManager_Install_Downloading_the__0__installer,
                     Checker.ProductName);
                 var status = longWaitDlg.PerformWork(ParentWindow, 500,
@@ -162,7 +162,7 @@ namespace pwiz.Skyline
                 {
                     throw new IOException(string.Format(
                         SkylineResources.UpgradeManager_Install_The_downloaded_installer__0__is_not_signed_by_the_publisher_of__1__and_was_not_run_,
-                        installerPath, Program.Name));
+                        installerPath, ProgramContext.Name));
                 }
             }
             catch (Exception x)
@@ -218,7 +218,7 @@ namespace pwiz.Skyline
 
             using (var dlgUpgrade = new UpgradeDlg(versionText, updateFound))
             {
-                dlgUpgrade.Text = Program.Name;
+                dlgUpgrade.Text = ProgramContext.Name;
                 dlgUpgrade.RunsInstaller = Checker.RunsInstaller;
                 try
                 {

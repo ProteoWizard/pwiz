@@ -106,7 +106,7 @@ namespace pwiz.SkylineTestData
         [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
         public void TestTicChromatogram()
         {
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             VerifyTicChromatogram(TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Sciex, "PressureTrace1.wiff"), 0, 0);
@@ -419,7 +419,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestAgilentSourceType()
         {
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             var agilentPath = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent, "ImsSynthAllIons.d");
@@ -431,7 +431,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestScanDescription()
         {
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             string path = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Thermo, "IT-HCD-SPS.raw");
@@ -462,7 +462,7 @@ namespace pwiz.SkylineTestData
         [TestMethod]
         public void TestRunStartTime()
         {
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             // Stores 2009-07-02 10:36:38, a date in daylight saving time in North America and Europe
@@ -483,7 +483,7 @@ namespace pwiz.SkylineTestData
         [TestMethod, NoParallelTesting(TestExclusionReason.VENDOR_FILE_LOCKING)]
         public void TestNonMsSpectraKeepMetadataDetailLevels()
         {
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             string path = TestFilesDir.GetVendorTestData(TestFilesDir.VendorDir.Agilent,
@@ -567,7 +567,7 @@ namespace pwiz.SkylineTestData
         {
             if (SkipWiff2TestInTestExplorer(nameof(TestInstrumentSerialNumbers)))
                 return;
-            if (Skyline.Program.NoVendorReaders)
+            if (Skyline.ProgramContext.NoVendorReaders)
                 return;
 
             TestFilesDirs = new []

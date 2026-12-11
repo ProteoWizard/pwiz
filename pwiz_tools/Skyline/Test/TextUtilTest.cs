@@ -24,6 +24,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Collections;
+using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Util.Extensions;
 using pwiz.SkylineTestUtil;
 
@@ -37,6 +38,12 @@ namespace pwiz.SkylineTest
         {
             const string testString1 = "TestString1";
             const string testString2 = "TestString2";
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => TextUtil.EncryptString(testString1));
+                return;
+            }
             string encrypted1 = TextUtil.EncryptString(testString1);
 
             byte[] bytes1 = Convert.FromBase64String(encrypted1);
@@ -53,6 +60,12 @@ namespace pwiz.SkylineTest
         public void TestDecryptGarbage()
         {
             const string garbageString = "garbage";
+            if (!OperatingSystem.IsWindows())
+            {
+                // Saved secrets use Windows DPAPI, which has no equivalent elsewhere
+                AssertEx.ThrowsException<PlatformNotSupportedException>(() => TextUtil.DecryptString(garbageString));
+                return;
+            }
             AssertEx.ThrowsException<FormatException>(delegate 
             {
                 TextUtil.DecryptString(garbageString);
@@ -131,6 +144,7 @@ namespace pwiz.SkylineTest
                 "XfWhr","XfY9w","xlt5k","XPCHC","XxgDy","Zdrnb","zXdQ1"
             };
             AssertEx.ComparerWellBehaved(Comparer<string>.Create(NaturalStringComparer.Compare), orderedSample);
+            AssertEx.ComparerWellBehaved(Comparer<string>.Create(NaturalFilenameComparer.CompareLogical), orderedSample);
             AssertEx.ComparerWellBehaved(Comparer<string>.Create(NaturalFilenameComparer.Compare), orderedSample);
             var orderedSampleFilename = orderedSample.Select(s => s.Replace("30561n", "356n")).ToList(); // Make it amenable to windows filename sort tradtiion
 
@@ -170,6 +184,38 @@ namespace pwiz.SkylineTest
                     (misOrdered[loc], misOrdered[a]) = (misOrdered[a], misOrdered[loc]);
                 }
                 return misOrdered;
+            }
+        }
+
+        /// <summary>
+        /// The managed comparer stands in for StrCmpLogicalW off Windows, and only a Windows run
+        /// can check that the two agree.
+        /// </summary>
+        [TestMethod]
+        public void TestNaturalFilenameCompareMatchesWindows()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Inconclusive(@"Only Windows has the StrCmpLogicalW the managed comparer stands in for");
+                return;
+            }
+            // Wine's StrCmpLogicalW is not Windows', and TestRunner counts Inconclusive as a failure
+            if (ProcessEx.IsRunningOnWine)
+                return;
+            var samples = new[]
+            {
+                "S1", "S01", "S001", "S2", "S10", "s1", "a01c", "a1b", "a01b2", "a1b1", "x", "x0", "x00",
+                "Skyline-64_1_4_0_4421.zip", "Skyline-64_2_5_0_5675.zip", "Skyline-64_20_1_0_155.zip",
+                "1AC6", "1AC66", "1AC7", "4C47", "abc", "ABC", "abc1", ""
+            };
+            foreach (var x in samples)
+            {
+                foreach (var y in samples)
+                {
+                    Assert.AreEqual(Math.Sign(NaturalFilenameComparer.Compare(x, y)),
+                        Math.Sign(NaturalFilenameComparer.CompareLogical(x, y)),
+                        string.Format(@"Comparing ""{0}"" with ""{1}""", x, y));
+                }
             }
         }
 
