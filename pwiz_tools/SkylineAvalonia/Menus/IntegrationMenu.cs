@@ -23,12 +23,14 @@ using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.Results;
+using pwiz.Skyline.Model.Results.Scoring;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
 /// <summary>
 /// Edit > Integration, as the Integration menu of Skyline's EditMenu: the peak of the selected peptides in the
-/// selected replicate applied to the other replicates, all of them or those after it.
+/// selected replicate applied to the other replicates, all of them or those after it, or removed.
 /// </summary>
 internal sealed class IntegrationMenu
 {
@@ -48,10 +50,53 @@ internal sealed class IntegrationMenu
         applySubsequent.Click += (_, _) => ApplyPeak(true);
         integration.Items.Add(applyAll);
         integration.Items.Add(applySubsequent);
+        var removePeak = new MenuItem { Header = "_Remove Peak" };
+        removePeak.Click += (_, _) => RemovePeak();
+        integration.Items.Add(removePeak);
         // As EditMenu.integrationToolStripMenuItem_DropDownOpening: a peak can be applied only from a document with results
         integration.SubmenuOpened += (_, _) =>
-            applyAll.IsEnabled = applySubsequent.IsEnabled = _mainWindow.Document?.Settings.HasResults ?? false;
+            applyAll.IsEnabled = applySubsequent.IsEnabled = removePeak.IsEnabled = _mainWindow.Document?.Settings.HasResults ?? false;
         return integration;
+    }
+
+    /// <summary>
+    /// As EditMenu.RemovePeak: the peaks of the selected precursor, or of each precursor of the selected peptide,
+    /// removed in the selected replicate's file. Synchronized integration is not ported, so the other replicates
+    /// keep theirs.
+    /// </summary>
+    public void RemovePeak()
+    {
+        var documentWindow = _mainWindow.DocumentWindow;
+        if (_mainWindow.Document is not { Settings.HasResults: true } document || documentWindow.SelectedPath is not { } selectedPath)
+            return;
+        int resultsIndex = documentWindow.SelectedResultsIndex;
+        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+        if (resultsIndex < 0 || resultsIndex >= chromatograms.Count)
+            return;
+        var chromSet = chromatograms[resultsIndex];
+        var filePath = _mainWindow.ChromatogramFilePath(chromSet.Name) ?? chromSet.MSDataFilePaths.First();
+        var groupPaths = new List<IdentityPath>();
+        if (selectedPath.Depth >= (int)SrmDocument.Level.TransitionGroups)
+            groupPaths.Add(selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups));
+        else if (selectedPath.Depth == (int)SrmDocument.Level.Molecules && document.FindNode(selectedPath) is PeptideDocNode peptide)
+            groupPaths.AddRange(peptide.TransitionGroups.Select(group => new IdentityPath(selectedPath, group.Id)));
+        if (groupPaths.Count == 0)
+            return;
+        var name = groupPaths.Count == 1
+            ? AuditLogEntry.GetNodeName(document, document.FindNode(groupPaths[0]))
+            : AuditLogEntry.GetNodeName(document, document.FindNode(selectedPath));
+        var messageType = groupPaths.Count == 1 ? MessageType.removed_peak_from : MessageType.removed_all_peaks_from;
+        try
+        {
+            documentWindow.ModifyDocument("Remove peak",
+                doc => groupPaths.Aggregate(doc, (current, path) => current.ChangePeak(path, chromSet.Name, filePath, null,
+                    0, 0, UserSet.TRUE, PeakIdentification.FALSE, false)),
+                docPair => AuditLogEntry.CreateSimpleEntry(messageType, docPair.OldDocumentType, name, chromSet.Name));
+        }
+        catch (Exception e)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, "Failed to remove the peak: " + e.Message, MainWindow.AppName);
+        }
     }
 
     /// <summary>

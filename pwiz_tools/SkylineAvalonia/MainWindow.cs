@@ -2151,15 +2151,16 @@ internal sealed class MainWindow : Window
         _chromatogramItem.IsEnabled = _chromatogramsMenu.IsEnabled = replicates.Count > 0;
     }
 
+    /// <summary>The file whose chromatograms the replicate's chromatogram graph shows, or null without one.</summary>
+    public MsDataFileUri? ChromatogramFilePath(string replicateName) =>
+        _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
+            .FirstOrDefault(view => view.ReplicateName == replicateName)?.FilePath;
+
     /// <summary>
     /// As SkylineWindow's change of a peak picked or removed in a chromatogram graph: the peak of each of the
     /// precursors is integrated between the new times in the replicate's file, or removed, as one change of the
     /// document.
     /// </summary>
-    /// <summary>The file whose chromatograms the replicate's chromatogram graph shows, or null without one.</summary>
-    public MsDataFileUri? ChromatogramFilePath(string replicateName) =>
-        _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
-            .FirstOrDefault(view => view.ReplicateName == replicateName)?.FilePath;
 
     private void ChangePeak(ChromatogramView.PeakChange change)
     {
