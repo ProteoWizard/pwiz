@@ -189,6 +189,15 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>
+        /// Gives back the spectra the reader holds for <paramref name="inputFile"/> while its lane
+        /// goes on working on the file; <see cref="ReleasePrefetched"/> still ends the lane's hold.
+        /// </summary>
+        internal static void ReleasePrefetchedSpectra(string inputFile, PipelineContext ctx)
+        {
+            ctx.RunPlan.Prefetcher?.ReleaseSpectra(inputFile);
+        }
+
+        /// <summary>
         /// Ensure a valid <c>.spectra.bin</c> cache exists for the input and return a
         /// streaming <see cref="SpectraWindowIndex"/> over it (per-window MS2 offsets, plus
         /// MS1 and the run's isolation windows) WITHOUT materializing the full MS2

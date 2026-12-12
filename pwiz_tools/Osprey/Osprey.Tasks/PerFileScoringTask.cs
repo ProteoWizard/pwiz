@@ -2246,8 +2246,9 @@ namespace pwiz.Osprey.Tasks
             if (scoredEntries == null || OspreyEnvironment.ExitAfterCalibration)
                 return scoredEntries;
             // The reader's account of this file's spectra closes here rather than when the lane
-            // is done with the file: nothing after this point reads them.
-            ScoringTaskShared.ReleasePrefetched(inputFile, ctx);
+            // is done with the file: nothing after this point reads them. The lane's hold on the
+            // file stays until then, which is what keeps the reader within its budget.
+            ScoringTaskShared.ReleasePrefetchedSpectra(inputFile, ctx);
             // What the reader holds of the files after this one, which the model phase inherits.
             if (OspreyEnvironment.LogMemory && ctx.RunPlan.Prefetcher != null)
             {

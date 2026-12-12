@@ -459,6 +459,20 @@ namespace pwiz.Osprey.Core
         /// </summary>
         public static double ReadAhead { get; set; } = ParseDoubleOrNull(ENV_READ_AHEAD) ?? 0;
 
+        private static readonly EnvVar ENV_READ_DEFER = new EnvVar(@"OSPREY_READ_DEFER", EnvVarGroup.performance,
+            @"Whether the reader of input files without a .spectra.bin starts a file only once fewer files " +
+            @"hold spectra than it may keep resident, rather than as soon as there is room for one spectrum.")
+            { DefaultValue = @"0" };
+
+        /// <summary>
+        /// DIAGNOSTIC. <c>OSPREY_READ_DEFER=1</c> makes <c>SpectraPrefetcher</c> start a file only once
+        /// fewer files hold spectra than its budget counts (lanes + <see cref="ReadAhead"/>), so with
+        /// one lane the next file's read starts when the current file's scoring ends and runs while
+        /// its model trains. Without it the next file fills the budget as scoring frees it, which keeps
+        /// a whole file's spectra resident to the end of scoring. The A/B arm for memory and time.
+        /// </summary>
+        public static bool ReadDeferred { get; set; } = IsSetAndNotZero(ENV_READ_DEFER);
+
         private static readonly EnvVar ENV_RESCORE_READ_AHEAD = new EnvVar(@"OSPREY_RESCORE_READ_AHEAD", EnvVarGroup.performance,
             @"OSPREY_READ_AHEAD for the second-pass re-score, when larger: how many files' spectra its reader of " +
             @"input files without a .spectra.bin may hold beyond one per file lane.")
