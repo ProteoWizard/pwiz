@@ -102,6 +102,18 @@ namespace pwiz.Osprey.Tasks
         }
 
         /// <summary>The most peak memory every file held at once, in bytes.</summary>
+        /// <summary>The bytes of spectra peaks the reader holds now, for every file not yet released.</summary>
+        public long ResidentBytes
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _residentBytes;
+                }
+            }
+        }
+
         public long PeakResidentBytes
         {
             get { lock (_lock) { return _peakResidentBytes; } }

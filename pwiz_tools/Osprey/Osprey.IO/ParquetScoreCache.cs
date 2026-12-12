@@ -1054,6 +1054,13 @@ namespace pwiz.Osprey.IO
                             featureArrays[f][j] = Finite(featureVec[f]);
                     }
                 }
+                else if (featureVec == null && fields.Score != null && scoreIndices == null &&
+                         featureArrays[0] != null)
+                {
+                    // A stub records the coelution sum alone, and the entry carries it: its
+                    // features went to the run's model before the stub was written.
+                    featureArrays[0][j] = Finite(entry.CoelutionSum);
+                }
                 // else: leave zeros (entries without features can't drive Stage 5+).
             }
 
