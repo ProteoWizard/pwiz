@@ -379,6 +379,7 @@ internal sealed class ChromChartPropertyDlg : ChartPropertyDlg
     private readonly TextBox _lineWidth = new() { Width = 60, Text = Settings.Default.ChromatogramLineWidth.ToString(CultureInfo.CurrentCulture) };
     private readonly TextBox _timeRange = new() { Width = 80 };
     private readonly CheckBox _relative = new() { Content = "Peak width relative" };
+    private readonly CheckBox _showMultiplePeptides = new() { Content = "Show multiple peptides", IsChecked = Settings.Default.AllowMultiplePeptideSelection };
     private readonly TextBox _minIntensity = new() { Width = 120, Text = FormatLimit(Settings.Default.ChromatogramMinIntensity) };
     private readonly TextBox _maxIntensity = new() { Width = 120, Text = FormatLimit(Settings.Default.ChromatogramMaxIntensity) };
     private readonly NumericUpDown _rtDigits = new() { Width = 120, Minimum = 1, Maximum = 4, Increment = 1, FormatString = "0" };
@@ -408,6 +409,7 @@ internal sealed class ChromChartPropertyDlg : ChartPropertyDlg
             Field("Minimum Intensity:", _minIntensity, new TextBlock()),
             Field("Maximum Intensity:", _maxIntensity, new TextBlock()),
             rtDigits,
+            _showMultiplePeptides,
         }, null);
     }
 
@@ -445,6 +447,7 @@ internal sealed class ChromChartPropertyDlg : ChartPropertyDlg
         if (maxIntensity.Value != 0)
             Settings.Default.LockYChrom = true;
         Settings.Default.ChromatogramDisplayRTDigits = (int)(_rtDigits.Value ?? 1);
+        Settings.Default.AllowMultiplePeptideSelection = _showMultiplePeptides.IsChecked == true;
         return true;
     }
 }

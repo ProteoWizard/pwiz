@@ -63,6 +63,7 @@ internal sealed class ChromatogramView : GraphView
         Settings.Default.ChromatogramMinIntensity, Settings.Default.ChromatogramMaxIntensity,
         Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
         Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram,
+        Settings.Default.AllowMultiplePeptideSelection,
         Settings.Default.ShowTransitionGraphs);
 
     /// <summary>
