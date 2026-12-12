@@ -2092,13 +2092,45 @@ internal sealed class MainWindow : Window
         };
         foreach (var item in items)
             transitions.Items.Add(item.Item);
+        // As ViewMenu's basePeakMenuItem and ticMenuItem: the whole-file chromatograms, shown only when the
+        // results stored them
+        var allIonsSeparator = new Separator();
+        var allIons = new[]
+        {
+            AllIonsItem("_Base Peak", ChromatogramView.DISPLAY_BASE_PEAK),
+            AllIonsItem("T_IC", ChromatogramView.DISPLAY_TIC),
+        };
+        transitions.Items.Add(allIonsSeparator);
+        foreach (var item in allIons)
+            transitions.Items.Add(item.Item);
         transitions.SubmenuOpened += (_, _) =>
         {
             var current = TransitionDisplayExtensions.FromPersistedString(Settings.Default.ShowTransitionGraphs);
+            bool allIonsShown = allIons.Any(item => item.Display == Settings.Default.ShowTransitionGraphs);
             foreach (var item in items)
-                item.Item.IsChecked = item.Display == current;
+                item.Item.IsChecked = !allIonsShown && item.Display == current;
+            var settings = Document?.Settings;
+            bool showAllIons = settings is { HasResults: true } && settings.MeasuredResults.HasAllIonsChromatograms;
+            allIonsSeparator.IsVisible = showAllIons;
+            foreach (var item in allIons)
+            {
+                item.Item.IsVisible = showAllIons;
+                item.Item.IsChecked = item.Display == Settings.Default.ShowTransitionGraphs;
+            }
         };
         return transitions;
+    }
+
+    private (MenuItem Item, string Display) AllIonsItem(string header, string display)
+    {
+        var item = CommandItem(header, null, () =>
+        {
+            Settings.Default.ShowTransitionGraphs = display;
+            if (_state != null)
+                SetState(_state);
+        });
+        item.ToggleType = MenuItemToggleType.Radio;
+        return (item, display);
     }
 
     /// <summary>

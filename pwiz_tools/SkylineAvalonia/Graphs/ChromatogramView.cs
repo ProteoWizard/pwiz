@@ -82,8 +82,8 @@ internal sealed class ChromatogramView : GraphView
     }
 
     // The persisted names of the WinForms DisplayTypeChrom values that show a whole-file chromatogram
-    private const string DISPLAY_BASE_PEAK = "base_peak";
-    private const string DISPLAY_TIC = "tic";
+    public const string DISPLAY_BASE_PEAK = "base_peak";
+    public const string DISPLAY_TIC = "tic";
 
     /// <summary>
     /// As GraphChromatogram.DisplayType's TIC and Base Peak: the whole-file chromatogram chosen in place of the
