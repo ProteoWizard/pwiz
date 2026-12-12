@@ -48,7 +48,8 @@ internal sealed class ChromatogramView : GraphView
     // The persisted names of the WinForms AutoZoomChrom values that zoom to the best peak
     public const string AUTO_ZOOM_NONE = "none";
     public const string AUTO_ZOOM_PEAK = "peak";
-    private const string AUTO_ZOOM_BOTH = "both";
+    public const string AUTO_ZOOM_WINDOW = "window";
+    public const string AUTO_ZOOM_BOTH = "both";
 
     // As GraphChromatogram's line width, at which the selected curve is drawn, and the rest a pixel narrower
     private static float SelectedLineWidth => Math.Max(1, Settings.Default.ChromatogramLineWidth);
@@ -244,12 +245,58 @@ internal sealed class ChromatogramView : GraphView
         plot.XLabel("Retention Time");
         plot.YLabel("Intensity");
         plot.Axes.Margins(bottom: 0);
-        var bestPeakRange = BestPeakRange(chromatograms);
+        var bestPeakRange = AutoZoomRange(chromatograms);
         FullXRangeProvider = bestPeakRange.HasValue ? () => bestPeakRange.Value : null;
         // As GraphChromatogram: the intensity limits of Chromatogram Graph Properties
         YAxisMin = Settings.Default.ChromatogramMinIntensity != 0 ? Settings.Default.ChromatogramMinIntensity : null;
         YAxisMax = Settings.Default.ChromatogramMaxIntensity != 0 ? Settings.Default.ChromatogramMaxIntensity : null;
         ShowPlot();
+    }
+
+    /// <summary>
+    /// As GraphHelper.AutoZoomChromatograms: the range Auto-Zoom shows. Retention Time Window shows two thirds of
+    /// the predictor's time window on each side of the predicted time; Both widens the best peak to include that
+    /// window. Without a predicted time, Retention Time Window shows everything and Both zooms as Best Peak.
+    /// </summary>
+    private static (double Min, double Max)? AutoZoomRange(ReplicateChromatograms chromatograms)
+    {
+        string autoZoom = Settings.Default.AutoZoomChromatogram;
+        if (autoZoom != AUTO_ZOOM_WINDOW && autoZoom != AUTO_ZOOM_BOTH)
+            return BestPeakRange(chromatograms);
+        var predicted = PredictedRetentionTime(chromatograms);
+        if (predicted == null)
+            return autoZoom == AUTO_ZOOM_BOTH ? BestPeakRange(chromatograms) : null;
+        var (predictedTime, window) = predicted.Value;
+        double windowHalf = window * 2 / 3;
+        if (autoZoom == AUTO_ZOOM_WINDOW || chromatograms.PeakStartTime is not { } start || chromatograms.PeakEndTime is not { } end)
+            return (predictedTime - windowHalf, predictedTime + windowHalf);
+        // Room for the peak, which may be much narrower than the window
+        start -= windowHalf / 8;
+        end += windowHalf / 8;
+        return (Math.Min(start, predictedTime - windowHalf), Math.Max(end, predictedTime + windowHalf));
+    }
+
+    // As GraphChromatogram.SetRetentionTimePredictedIndicator: the predicted time of the first precursor's peptide
+    // in the file shown, and the predictor's time window, when retention time predictions are shown
+    private static (double Time, double Window)? PredictedRetentionTime(ReplicateChromatograms chromatograms)
+    {
+        var settings = chromatograms.Document.Settings;
+        var regression = settings.PeptideSettings.Prediction.RetentionTime;
+        if (regression == null || !Settings.Default.ShowRetentionTimePred || chromatograms.PrecursorPaths.Count == 0 ||
+            !settings.HasResults || chromatograms.FilePath == null)
+        {
+            return null;
+        }
+        if (chromatograms.Document.FindNode(chromatograms.PrecursorPaths[0].Parent) is not PeptideDocNode peptide)
+            return null;
+        if (!settings.MeasuredResults.TryGetChromatogramSet(chromatograms.ReplicateName, out var chromatogramSet, out _))
+            return null;
+        var modifiedSequence = settings.GetModifiedSequence(peptide.SourceUnmodifiedTarget, IsotopeLabelType.light, peptide.ExplicitMods);
+        var fileId = chromatogramSet.FindFile(chromatograms.FilePath);
+        var predictedTime = regression.GetRetentionTime(modifiedSequence, fileId);
+        if (predictedTime == null || regression.TimeWindow <= 0)
+            return null;
+        return (predictedTime.Value, regression.TimeWindow);
     }
 
     /// <summary>

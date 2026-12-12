@@ -2056,12 +2056,21 @@ internal sealed class MainWindow : Window
         var autoZoom = new MenuItem { Header = "Auto-_Zoom" };
         var none = AutoZoomItem("_None", ChromatogramView.AUTO_ZOOM_NONE, new KeyGesture(Key.F11, KeyModifiers.Shift));
         var bestPeak = AutoZoomItem("_Best Peak", ChromatogramView.AUTO_ZOOM_PEAK, new KeyGesture(Key.F11));
+        // As ViewMenu's autoZoomRTWindowMenuItem and autoZoomBothMenuItem, which need a retention time predictor
+        var window = AutoZoomItem("_Retention Time Window", ChromatogramView.AUTO_ZOOM_WINDOW, new KeyGesture(Key.F11, KeyModifiers.Control));
+        var both = AutoZoomItem("B_oth", ChromatogramView.AUTO_ZOOM_BOTH, new KeyGesture(Key.F11, KeyModifiers.Control | KeyModifiers.Shift));
         autoZoom.Items.Add(none);
         autoZoom.Items.Add(bestPeak);
+        autoZoom.Items.Add(window);
+        autoZoom.Items.Add(both);
         autoZoom.SubmenuOpened += (_, _) =>
         {
+            bool hasRt = Document?.Settings.PeptideSettings.Prediction.RetentionTime != null;
+            window.IsEnabled = both.IsEnabled = hasRt;
             none.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_NONE;
             bestPeak.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_PEAK;
+            window.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_WINDOW;
+            both.IsChecked = Settings.Default.AutoZoomChromatogram == ChromatogramView.AUTO_ZOOM_BOTH;
         };
         return autoZoom;
     }
