@@ -6,9 +6,12 @@
     <AssemblyName>BlibBuild</AssemblyName>
     <Description>BlibBuild CLI tool. Port of pwiz_tools/BiblioSpec/src/BlibBuild.cpp.</Description>
 
-    <!-- The Thermo SDK constructs CultureInfo("en-US"), which throws in invariant mode;
-         without this, every library build that reads spectra from a .raw file fails. -->
-    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- BlibBuild never reads or writes localized data, so it uses only the invariant
+         culture, and any other culture that code asks for behaves exactly like it. The
+         second line is what lets the Thermo SDK's CultureInfo("en-US") succeed instead of
+         throwing; the culture it gets carries invariant data. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
   </PropertyGroup>
 
   <ItemGroup>
