@@ -19,10 +19,12 @@
  */
 
 using System.Globalization;
+using Avalonia.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.Controls.GroupComparison;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 
@@ -33,7 +35,7 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// at its log 2 fold change and the negative log 10 of its adjusted p-value, with the fold change and p-value
 /// cutoffs as lines when they are set. The selected proteins or peptides are large red points, the others small
 /// gray ones, and a click on a point selects its protein or peptide. The formatting rules that color and label
-/// points, the Properties dialog that sets the cutoffs, and label layout are not here.
+/// points, filtering out the points that fail the cutoffs, and label layout are not here.
 /// </summary>
 internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
 {
@@ -161,6 +163,9 @@ internal sealed class FoldChangeVolcanoPlot : GraphView, IDisposable
         if (nearest != null)
             ChooseTarget(RowPath(nearest));
     }
+
+    /// <summary>As FoldChangeVolcanoPlot's Properties: the cutoffs, which the plots show as they are typed.</summary>
+    protected override Window CreatePropertiesDlg() => new VolcanoPlotPropertiesDlg(OnOptionsChanged);
 
     protected override void WriteData(TextWriter writer)
     {

@@ -23,6 +23,7 @@ using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColors = Avalonia.Media.Colors;
@@ -46,6 +47,20 @@ internal abstract class PeptideComparisonView : GraphView
         Comparison?.Series.Where(ShowsSeries).ToList() ?? (IReadOnlyList<PeptideSeries>)Array.Empty<PeptideSeries>();
 
     protected virtual bool ShowsSeries(PeptideSeries series) => true;
+
+    /// <summary>As SummaryPeptideGraphPane's MaxValueSetting: the top of the value axis, or 0 for its own.</summary>
+    protected virtual double MaxValueSetting => 0;
+
+    /// <summary>As SummaryPeptideGraphPane's MinValueSetting: the bottom of the value axis, or 0 for its own.</summary>
+    protected virtual double MinValueSetting => 0;
+
+    /// <summary>As SummaryPeptideGraphPane's MaxCVSetting: the top of the axis of CVs, or 0 for its own.</summary>
+    protected virtual double MaxCvSetting => 0;
+
+    /// <summary>Whether the graph shows CVs in place of values.</summary>
+    protected virtual bool ShowsCv => false;
+
+    protected override object? SettingsKey => (FontSizeSetting, MaxValueSetting, MinValueSetting, MaxCvSetting);
 
     /// <summary>How the comparison normalizes its areas; only a graph of areas needs any.</summary>
     protected virtual NormalizeOption AreaNormalizeOption => NormalizeOption.NONE;
@@ -111,6 +126,16 @@ internal abstract class PeptideComparisonView : GraphView
         plot.YLabel(YAxisTitle);
         FinishValueAxis(plot);
         FullXRangeProvider = () => (-0.5, count - 0.5);
+        // As SummaryPeptideGraphPane: the axis limits the graph's properties set
+        if (ShowsCv)
+        {
+            YAxisMax = MaxCvSetting != 0 ? MaxCvSetting : null;
+        }
+        else
+        {
+            YAxisMax = MaxValueSetting != 0 ? MaxValueSetting : null;
+            YAxisMin = MinValueSetting != 0 ? MinValueSetting : null;
+        }
         ShowPlot();
     }
 
@@ -223,6 +248,16 @@ internal sealed class PeakAreaPeptideView : PeptideBarView
 {
     private static bool ShowCv => Settings.Default.ShowPeptideCV;
 
+    protected override bool ShowsCv => ShowCv;
+
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override double MaxValueSetting => Settings.Default.PeakAreaMaxArea;
+
+    protected override Window CreatePropertiesDlg() => new AreaChartPropertyDlg();
+
+    protected override double MaxCvSetting => Settings.Default.PeakAreaMaxCv;
+
     protected override string YAxisTitle
     {
         get
@@ -276,6 +311,15 @@ internal sealed class MassErrorPeptideView : PeptideBarView
 {
     protected override string YAxisTitle => "Mass Error (ppm)";
 
+    // As MassErrorPeptideGraphPane: the axis limits and text size of Mass Error Graph Properties
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override double MinValueSetting => Settings.Default.MinMassError;
+
+    protected override double MaxValueSetting => Settings.Default.MaxMassError;
+
+    protected override Window CreatePropertiesDlg() => new MassErrorChartPropertyDlg();
+
     protected override IReadOnlyList<double?> GetValues(PeptideSeries series) => series.MassErrors;
 
     protected override IReadOnlyList<double?>? GetErrors(PeptideSeries series) => series.MassErrorErrors;
@@ -297,6 +341,16 @@ internal sealed class MassErrorPeptideView : PeptideBarView
 internal sealed class RetentionTimePeptideView : PeptideComparisonView
 {
     protected override string YAxisTitle => "Retention Time";
+
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override double MaxValueSetting => Settings.Default.PeakTimeMax;
+
+    protected override double MinValueSetting => Settings.Default.PeakTimeMin;
+
+    protected override Window CreatePropertiesDlg() => new RTChartPropertyDlg();
+
+    protected override double MaxCvSetting => Settings.Default.PeakTimeMaxCv;
 
     protected override void AddSeries(Plot plot, PeptideSeries series, IReadOnlyList<double> positions, double barWidth)
     {

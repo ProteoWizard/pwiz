@@ -23,6 +23,7 @@ using Avalonia.Controls;
 using Pwiz.Graph;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using SkiaSharp;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -36,9 +37,9 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// </summary>
 internal sealed class LibraryMatchView : GraphView
 {
-    private const float LINE_WIDTH = 1;
-    private const float MATCHED_LINE_WIDTH = 2;
     private const float LABEL_FONT_SIZE = 11;
+    // As GraphFontSize.NORMAL, the text size at which the labels are LABEL_FONT_SIZE
+    private const float NORMAL_FONT_SIZE = 12;
 
     private LibraryMatchSpectrum? _spectrum;
 
@@ -46,6 +47,13 @@ internal sealed class LibraryMatchView : GraphView
     {
         FitYToVisibleCurves = true;
     }
+
+    // As GraphSpectrum: the text size and line width of Spectrum Graph Properties
+    protected override float FontSizeSetting => Settings.Default.SpectrumFontSize;
+
+    protected override object? SettingsKey => (FontSizeSetting, Settings.Default.SpectrumLineWidth);
+
+    protected override Window CreatePropertiesDlg() => new SpectrumChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), IonSettingsKey());
@@ -90,7 +98,7 @@ internal sealed class LibraryMatchView : GraphView
         {
             IsSticks = true,
             Color = AvaloniaColor.FromRgb(128, 128, 128),
-            LineWidth = LINE_WIDTH,
+            LineWidth = Settings.Default.SpectrumLineWidth,
         });
         // The selected transition's peak is drawn last, on top
         foreach (var group in spectrum.Peaks.Where(peak => peak.IsMatched).GroupBy(peak => peak.Color)
@@ -100,7 +108,8 @@ internal sealed class LibraryMatchView : GraphView
             {
                 IsSticks = true,
                 Color = ToAvalonia(group.Key),
-                LineWidth = MATCHED_LINE_WIDTH,
+                // As SpectrumGraphItem, a matched peak a pixel wider than the rest
+                LineWidth = Settings.Default.SpectrumLineWidth + 1,
             });
         }
 
@@ -109,7 +118,7 @@ internal sealed class LibraryMatchView : GraphView
         plot.Add.Plottable(new PointLabelPlot(ToPoints(labeled), true,
             (mz, _) => peaksByMz.TryGetValue(mz, out var peak) ? peak.Label : null)
         {
-            FontSize = LABEL_FONT_SIZE,
+            FontSize = LABEL_FONT_SIZE * Settings.Default.SpectrumFontSize / NORMAL_FONT_SIZE,
             Background = new SKColor(255, 255, 255, 180),
             ColorPoint = (mz, _) => peaksByMz.TryGetValue(mz, out var peak) ? ToSkia(peak.Color) : SKColors.Black,
         });

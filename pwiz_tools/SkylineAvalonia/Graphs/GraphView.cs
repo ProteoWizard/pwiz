@@ -58,6 +58,12 @@ internal abstract class GraphView : PlotView, ILiveReport
     private readonly ThreadLocal<float> _renderWidth = new();
     private float FigureWidth => _renderWidth.Value;
     private readonly float _tickLabelFontSize;
+    private readonly float _titleFontSize;
+    private readonly float _axisLabelFontSize;
+    private readonly float? _legendFontSize;
+
+    // As GraphFontSize.NORMAL: the point size at which the plot's own text sizes are drawn
+    private const float NORMAL_FONT_SIZE = 12;
     // The names along the X axis, when it has them: how many, the length of the longest, and whether it has a title
     private (int Count, int Longest, bool HasTitle)? _nameTicks;
 
@@ -82,6 +88,9 @@ internal abstract class GraphView : PlotView, ILiveReport
     protected GraphView()
     {
         _tickLabelFontSize = Plot.Axes.Bottom.TickLabelStyle.FontSize;
+        _titleFontSize = Plot.Axes.Title.Label.FontSize;
+        _axisLabelFontSize = Plot.Axes.Bottom.Label.FontSize;
+        _legendFontSize = Plot.Legend.FontSize;
         Plot.RenderManager.RenderStarting += (_, rp) =>
         {
             _renderWidth.Value = rp.FigureRect.Width;
@@ -93,6 +102,12 @@ internal abstract class GraphView : PlotView, ILiveReport
         {
             var options = new List<MenuItem>();
             AddOptions(options);
+            if (CreatePropertiesDlg() != null)
+            {
+                var properties = new MenuItem { Header = "Properties..." };
+                properties.Click += (_, _) => ShowProperties();
+                options.Add(properties);
+            }
             if (options.Count == 0)
                 return;
             if (menu.Items.Count > 0)
@@ -124,7 +139,7 @@ internal abstract class GraphView : PlotView, ILiveReport
 
     public void Update(LiveReportState state)
     {
-        var key = OfferKey(state);
+        var key = (OfferKey(state), SettingsKey);
         if (Equals(key, _offerKey))
             return;
         _offerKey = key;
@@ -196,9 +211,45 @@ internal abstract class GraphView : PlotView, ILiveReport
     /// <summary>What the graph depends on, so it is drawn again only when that changes.</summary>
     protected abstract object OfferKey(LiveReportState state);
 
+    /// <summary>
+    /// The point size of the graph's text, as a GraphFontSize, from the settings, or 0 for the plot's own sizes.
+    /// </summary>
+    protected virtual float FontSizeSetting => 0;
+
+    /// <summary>The settings outside the document the graph is drawn with: a change to them draws it again.</summary>
+    protected virtual object? SettingsKey => FontSizeSetting;
+
+    private float FontScale => FontSizeSetting > 0 ? FontSizeSetting / NORMAL_FONT_SIZE : 1;
+
+    private float TickLabelFontSize => _tickLabelFontSize * FontScale;
+
     protected abstract void Offer(LiveReportState state);
 
     protected abstract void WriteData(TextWriter writer);
+
+    /// <summary>
+    /// The dialog that sets the graph's properties, which closes with true when it has changed them, or null
+    /// when the graph has none. Its context menu ends with Properties to show it.
+    /// </summary>
+    protected virtual Window? CreatePropertiesDlg() => null;
+
+    /// <summary>The window that owns the graph's dialogs when the graph is in none, as behind another tab.</summary>
+    public Window? DialogOwner { get; set; }
+
+    /// <summary>Shows the graph's properties, drawing the graphs again when they change.</summary>
+    public void ShowProperties()
+    {
+        var dlg = CreatePropertiesDlg();
+        // A graph in a tab not shown is in no window
+        var owner = TopLevel.GetTopLevel(this) as Window ?? DialogOwner;
+        if (dlg == null || owner == null)
+            return;
+        dlg.ShowDialog<bool>(owner).ContinueWith(task =>
+        {
+            if (task.Result)
+                OnOptionsChanged();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
 
     /// <summary>Adds the graph's options to its context menu, after Copy Image and Save Image.</summary>
     protected virtual void AddOptions(IList<MenuItem> options)
@@ -266,8 +317,15 @@ internal abstract class GraphView : PlotView, ILiveReport
         Plot.Axes.Bottom.TickGenerator = new ScottPlot.TickGenerators.NumericAutomatic();
         Plot.Axes.Bottom.TickLabelStyle.Rotation = 0;
         Plot.Axes.Bottom.TickLabelStyle.Alignment = Alignment.UpperCenter;
-        Plot.Axes.Bottom.TickLabelStyle.FontSize = _tickLabelFontSize;
+        Plot.Axes.Title.Label.FontSize = _titleFontSize * FontScale;
+        foreach (var axis in new IAxis[] { Plot.Axes.Left, Plot.Axes.Bottom, Plot.Axes.Right })
+        {
+            axis.Label.FontSize = _axisLabelFontSize * FontScale;
+            axis.TickLabelStyle.FontSize = TickLabelFontSize;
+        }
+        Plot.Legend.FontSize = FontSizeSetting > 0 ? (_legendFontSize ?? _tickLabelFontSize) * FontScale : _legendFontSize;
         Plot.Axes.Bottom.MinimumSize = 0;
+        YAxisMin = YAxisMax = null;
         _nameTicks = null;
         // A right axis whose range was set shows its ticks, though nothing uses it now
         Plot.Axes.Right.Label.Text = string.Empty;
@@ -581,7 +639,7 @@ internal abstract class GraphView : PlotView, ILiveReport
         if (!across && size.Height > 0 && textWidth > maxTextWidth)
             fontScale = Math.Max(MIN_NAME_FONT_SCALE, maxTextWidth / textWidth);
         textWidth *= fontScale;
-        bottom.TickLabelStyle.FontSize = _tickLabelFontSize * fontScale;
+        bottom.TickLabelStyle.FontSize = TickLabelFontSize * fontScale;
         bottom.TickLabelStyle.Rotation = across ? 0 : -90;
         bottom.TickLabelStyle.Alignment = across ? Alignment.UpperCenter : Alignment.MiddleRight;
         bottom.MinimumSize = (across ? TICK_LABEL_HEIGHT : textWidth + TICK_LABEL_PADDING) +

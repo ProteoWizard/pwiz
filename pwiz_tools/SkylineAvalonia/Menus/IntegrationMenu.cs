@@ -18,15 +18,18 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using Avalonia.Controls;
 using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
+using pwiz.Common.SystemUtil.Caching;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Model.RetentionTimes.PeakImputation;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.EditUI;
@@ -65,6 +68,9 @@ internal sealed class IntegrationMenu
         var removePeak = new MenuItem { Header = "_Remove Peak" };
         removePeak.Click += (_, _) => RemovePeak();
         integration.Items.Add(removePeak);
+        var impute = new MenuItem { Header = "_Impute Peak Boundaries" };
+        impute.Click += (_, _) => ImputePeakBoundaries();
+        integration.Items.Add(impute);
         integration.Items.Add(new Separator());
         var synchronize = new MenuItem { Header = "S_ynchronize Integration...", ToggleType = MenuItemToggleType.CheckBox };
         synchronize.Click += (_, _) => ShowSynchronizedIntegrationDlg();
@@ -303,6 +309,60 @@ internal sealed class IntegrationMenu
             catch (Exception e)
             {
                 _ = MessageDialog.ShowAsync(_mainWindow, "Failed to apply the peak: " + e.Message, MainWindow.AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As Skyline's Edit > Integration > Impute Peak Boundaries: gives the selected targets the peak boundaries
+    /// the document's imputation settings choose, on another thread with its progress in the status bar.
+    /// </summary>
+    public void ImputePeakBoundaries()
+    {
+        var document = _mainWindow.Document;
+        if (document == null)
+            return;
+        if (!document.Settings.PeptideSettings.Imputation.HasImputation)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, "No imputations options have been chosen for this document.",
+                MainWindow.AppName);
+            return;
+        }
+        var peptidePaths = _mainWindow.SelectedPaths
+            .SelectMany(path => document.EnumeratePathsAtLevel(path, SrmDocument.Level.Molecules)).Distinct().ToList();
+        if (peptidePaths.Count == 0)
+            return;
+
+        Task.Run(() =>
+        {
+            var productionMonitor = new ProductionMonitor(CancellationToken.None, progress =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => _mainWindow.ShowStatus(
+                    string.Format(CultureInfo.CurrentCulture, "Imputing peak boundaries ({0}%)", progress))));
+            return new PeakBoundaryImputer(document).ImputePeakBoundaries(document, productionMonitor, peptidePaths);
+        }).ContinueWith(task =>
+        {
+            _mainWindow.ShowStatus(string.Empty);
+            if (task.Exception != null)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, "Failed to impute peak boundaries: " + task.Exception.GetBaseException().Message,
+                    MainWindow.AppName);
+                return;
+            }
+            var modifiedDocument = task.Result;
+            if (modifiedDocument == null)
+                return;
+            try
+            {
+                _mainWindow.DocumentWindow.ModifyDocument("Imputed peak boundaries", doc =>
+                {
+                    if (!ReferenceEquals(doc, document))
+                        throw new InvalidDataException("Unexpected document change during operation.");
+                    return modifiedDocument.Document;
+                }, _ => modifiedDocument.AuditLogEntry);
+            }
+            catch (Exception e)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, "Failed to impute peak boundaries: " + e.Message, MainWindow.AppName);
             }
         }, TaskScheduler.FromCurrentSynchronizationContext());
     }

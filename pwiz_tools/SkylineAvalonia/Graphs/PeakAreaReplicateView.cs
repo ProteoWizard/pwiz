@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 
 namespace pwiz.SkylineAvalonia.Graphs;
@@ -35,6 +36,10 @@ internal sealed class PeakAreaReplicateView : ReplicateBarView
 {
     private ReplicatePeakAreas? _peakAreas;
     private SrmDocument? _document;
+
+    protected override float FontSizeSetting => Settings.Default.AreaFontSize;
+
+    protected override Window CreatePropertiesDlg() => new AreaChartPropertyDlg();
 
     protected override object OfferKey(LiveReportState state) =>
         (state.Document, state.Selection.FirstOrDefault()?.ToString(), state.ReplicateIndex,

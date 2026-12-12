@@ -157,6 +157,7 @@ internal sealed class MainWindow : Window
         };
         TargetsMenu = new TargetsContextMenu(this, _tree);
         TargetsMenu.Attach(_tree);
+        ApplyTextZoom();
         _tree.SelectionChanged += (_, _) =>
         {
             ShowProperties(_tree.SelectedNode);
@@ -545,6 +546,8 @@ internal sealed class MainWindow : Window
         edit.Items.Add(CommandItem("_Edit Note", null, EditNote));
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("Manage Re_sults...", new KeyGesture(Key.R, COMMAND_KEY), ShowManageResultsDlg));
+        edit.Items.Add(new Separator());
+        edit.Items.Add(CreateExpandSelectionMenu());
         UpdateUndoRedoItems();
 
         var expandAll = new MenuItem { Header = "_Expand All" };
@@ -555,6 +558,7 @@ internal sealed class MainWindow : Window
         view.Items.Add(expandAll);
         view.Items.Add(collapseAll);
         view.Items.Add(CreateProteinsDisplayMenu());
+        view.Items.Add(CreateTextZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateLiveReportsMenu());
         view.Items.Add(CreateRetentionTimesMenu());
@@ -1555,6 +1559,75 @@ internal sealed class MainWindow : Window
     /// View > Proteins, as ViewMenu's: whether the Targets tree names proteins by name, accession, preferred name
     /// or gene.
     /// </summary>
+    // As SequenceTree.MAX_PEPTIDE_EXPANSION and MAX_TRANSITION_EXPANSTION: the most targets the tree expands
+    private const int MAX_PEPTIDE_EXPANSION = 2000;
+    private const int MAX_TRANSITION_EXPANSION = 10 * 1000;
+
+    /// <summary>
+    /// As Skyline's Edit > Expand Selection: expands the Targets tree to show the peptides, precursors or
+    /// transitions, unless the document has more than the tree expands, and remembers it in the settings.
+    /// </summary>
+    private MenuItem CreateExpandSelectionMenu()
+    {
+        var menu = new MenuItem { Header = "E_xpand Selection" };
+        menu.Items.Add(CommandItem("_Proteins", null, () => ExpandTargets(1)));
+        menu.Items.Add(CommandItem("P_eptides", null, () => ExpandTargets(2)));
+        menu.Items.Add(CommandItem("P_recursors", null, () => ExpandTargets(3)));
+        return menu;
+    }
+
+    private void ExpandTargets(int depth)
+    {
+        var document = _documentContainer?.Document;
+        if (document == null)
+            return;
+        if (depth < 3 ? document.MoleculeCount > MAX_PEPTIDE_EXPANSION : document.MoleculeTransitionCount > MAX_TRANSITION_EXPANSION)
+        {
+            _ = MessageDialog.ShowAsync(this, "The number of targets exceeds the limit for this operation.", AppName);
+            return;
+        }
+        _tree.ExpandToDepth(depth);
+        Settings.Default.SequenceTreeExpandProteins = true;
+        if (depth >= 2)
+            Settings.Default.SequenceTreeExpandPeptides = true;
+        if (depth >= 3)
+            Settings.Default.SequenceTreeExpandPrecursors = true;
+    }
+
+    // As TreeViewMS's text factors
+    private static readonly (string Header, double Factor)[] TEXT_ZOOMS = { ("_Default", 1), ("_Large", 1.25), ("E_xtra Large", 1.5) };
+    private double? _defaultTreeFontSize;
+
+    /// <summary>As Skyline's View > Text Zoom: the size of the Targets tree's text, kept in the settings.</summary>
+    private MenuItem CreateTextZoomMenu()
+    {
+        var menu = new MenuItem { Header = "Te_xt Zoom" };
+        foreach (var (header, factor) in TEXT_ZOOMS)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.Radio, GroupName = "TextZoom" };
+            item.Click += (_, _) =>
+            {
+                Settings.Default.TextZoom = factor;
+                ApplyTextZoom();
+            };
+            menu.Items.Add(item);
+        }
+        menu.SubmenuOpened += (_, _) =>
+        {
+            double zoom = Settings.Default.TextZoom;
+            for (int i = 0; i < TEXT_ZOOMS.Length; i++)
+                ((MenuItem)menu.Items[i]!).IsChecked = TEXT_ZOOMS[i].Factor == zoom || i == 0 && !TEXT_ZOOMS.Any(z => z.Factor == zoom);
+        };
+        return menu;
+    }
+
+    private void ApplyTextZoom()
+    {
+        _defaultTreeFontSize ??= _tree.FontSize;
+        double zoom = Settings.Default.TextZoom;
+        _tree.FontSize = _defaultTreeFontSize.Value * (zoom > 0 ? zoom : 1);
+    }
+
     private MenuItem CreateProteinsDisplayMenu()
     {
         var proteins = new MenuItem { Header = "_Proteins" };
@@ -2040,6 +2113,7 @@ internal sealed class MainWindow : Window
             if (view is GraphView graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
+                graph.DialogOwner = this;
                 graph.ReplicateChosen += SelectReplicate;
                 graph.TargetChosen += path => Select(new[] { path });
                 graph.OptionsChanged += () =>

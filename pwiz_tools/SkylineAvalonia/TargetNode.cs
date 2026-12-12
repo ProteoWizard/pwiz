@@ -109,6 +109,16 @@ internal sealed class TargetNode : INotifyPropertyChanged
             child.SetExpandedAll(expanded);
     }
 
+    /// <summary>Expands this node and those under it down to a depth, leaving deeper nodes as they are.</summary>
+    public void ExpandToDepth(int depth)
+    {
+        if (!HasChildren || Depth >= depth)
+            return;
+        IsExpanded = true;
+        foreach (var child in Children)
+            child.ExpandToDepth(depth);
+    }
+
     public static IReadOnlyList<TargetNode> ForDocument(SrmDocument document)
     {
         return document.MoleculeGroups.Select(group => ForGroup(IdentityPath.ROOT, group)).ToList();

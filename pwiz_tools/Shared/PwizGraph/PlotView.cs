@@ -154,6 +154,12 @@ public class PlotView : Panel
     /// <summary>The Y range to show whatever the graph holds, or null to fit the Y axis to it.</summary>
     public (double Bottom, double Top)? FixedYRange { get; set; }
 
+    /// <summary>The bottom of the Y axis wherever the graph is drawn, in place of the one it would have.</summary>
+    public double? YAxisMin { get; set; }
+
+    /// <summary>The top of the Y axis wherever the graph is drawn, in place of the one it would have.</summary>
+    public double? YAxisMax { get; set; }
+
     /// <summary>
     /// Whether the Y axis runs from zero to just above the highest point of the curves in the visible
     /// X range, as a spectrum or chromatogram does, rather than fitting all the data.
@@ -210,6 +216,11 @@ public class PlotView : Panel
             Plot.Axes.SetLimitsY(bottom, top);
         else
             Plot.Axes.AutoScaleY();
+        if (YAxisMin != null || YAxisMax != null)
+        {
+            var limits = Plot.Axes.GetLimits();
+            Plot.Axes.SetLimitsY(YAxisMin ?? limits.Bottom, YAxisMax ?? limits.Top);
+        }
         _avaPlot.Refresh();
     }
 

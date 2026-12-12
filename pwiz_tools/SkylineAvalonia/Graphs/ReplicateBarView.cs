@@ -182,8 +182,18 @@ internal abstract class ReplicateBarView : GraphView
         if (scaling != BarScaling.None)
             plot.Axes.SetLimitsY(0, (scaling == BarScaling.Maximum ? 1 : 100) * (showDotProductLabels ? 1.15 : 1));
         FullXRangeProvider = () => (-0.5, replicateCount - 0.5);
+        YAxisMin = MinValueSetting != 0 ? MinValueSetting : null;
+        YAxisMax = MaxValueSetting != 0 ? MaxValueSetting : null;
         ShowPlot();
     }
+
+    /// <summary>The bottom of the value axis the graph's properties set, or 0 for its own.</summary>
+    protected virtual double MinValueSetting => 0;
+
+    /// <summary>The top of the value axis the graph's properties set, or 0 for its own.</summary>
+    protected virtual double MaxValueSetting => 0;
+
+    protected override object? SettingsKey => (FontSizeSetting, MinValueSetting, MaxValueSetting);
 
     /// <summary>
     /// The bars divided by the tallest stack, or the tallest bar where they stand side by side,

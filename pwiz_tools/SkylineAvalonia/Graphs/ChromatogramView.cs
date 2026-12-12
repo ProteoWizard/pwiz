@@ -26,6 +26,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
+using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
 using AvaloniaColor = Avalonia.Media.Color;
@@ -40,8 +41,6 @@ namespace pwiz.SkylineAvalonia.Graphs;
 /// </summary>
 internal sealed class ChromatogramView : GraphView
 {
-    private const float LINE_WIDTH = 1;
-    private const float SELECTED_LINE_WIDTH = 2;
     private const double APEX_LABEL_FONT_SIZE = 11;
     // As GraphChromatogram.DEFAULT_PEAK_RELATIVE_WINDOW: Best Peak shows this many widths of the peak
     private const double DEFAULT_PEAK_RELATIVE_WINDOW = 3.4;
@@ -50,7 +49,20 @@ internal sealed class ChromatogramView : GraphView
     public const string AUTO_ZOOM_PEAK = "peak";
     private const string AUTO_ZOOM_BOTH = "both";
 
+    // As GraphChromatogram's line width, at which the selected curve is drawn, and the rest a pixel narrower
+    private static float SelectedLineWidth => Math.Max(1, Settings.Default.ChromatogramLineWidth);
+    private static float UnselectedLineWidth => Math.Max(1, SelectedLineWidth - 1);
+
     private ReplicateChromatograms? _chromatograms;
+
+    protected override float FontSizeSetting => Settings.Default.ChromatogramFontSize;
+
+    protected override object? SettingsKey => (FontSizeSetting, Settings.Default.ChromatogramLineWidth,
+        Settings.Default.ChromatogramMinIntensity, Settings.Default.ChromatogramMaxIntensity,
+        Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
+        Settings.Default.ChromatogramTimeRangeRelative);
+
+    protected override Window CreatePropertiesDlg() => new ChromChartPropertyDlg();
     // The selection last shown: a zoom is kept for another replicate, but not for other targets
     private string? _shownSelection;
 
@@ -139,7 +151,7 @@ internal sealed class ChromatogramView : GraphView
             plot.Add.Plottable(new CurvePlot(points)
             {
                 Color = ToAvalonia(curve.Color),
-                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+                LineWidth = curve.IsSelected ? SelectedLineWidth : UnselectedLineWidth,
             });
         }
         // Summed peptides are labeled at their peaks, with no legend, as in Skyline
@@ -149,7 +161,7 @@ internal sealed class ChromatogramView : GraphView
             {
                 LabelText = curve.Label,
                 LineColor = Color.FromColor(curve.Color),
-                LineWidth = curve.IsSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH,
+                LineWidth = curve.IsSelected ? SelectedLineWidth : UnselectedLineWidth,
             });
         }
 
@@ -165,7 +177,9 @@ internal sealed class ChromatogramView : GraphView
         if (!chromatograms.ShowsPeptides && chromatograms.PeakApexTime is { } apex)
         {
             double apexHeight = chromatograms.Curves.Select(curve => IntensityAt(curve, apex)).DefaultIfEmpty(0).Max();
-            annotations.Add(new GraphText(apex.ToString("F1", CultureInfo.CurrentCulture), apex, apexHeight,
+            // As ChromGraphItem, with the digits of Chromatogram Graph Properties
+            string apexFormat = "F" + Math.Max(0, Settings.Default.ChromatogramDisplayRTDigits);
+            annotations.Add(new GraphText(apex.ToString(apexFormat, CultureInfo.CurrentCulture), apex, apexHeight,
                                           CoordinateFrame.Data, AvaloniaColors.Black, APEX_LABEL_FONT_SIZE)
                                           { ClipToPlot = false });
         }
@@ -179,6 +193,9 @@ internal sealed class ChromatogramView : GraphView
         plot.Axes.Margins(bottom: 0);
         var bestPeakRange = BestPeakRange(chromatograms);
         FullXRangeProvider = bestPeakRange.HasValue ? () => bestPeakRange.Value : null;
+        // As GraphChromatogram: the intensity limits of Chromatogram Graph Properties
+        YAxisMin = Settings.Default.ChromatogramMinIntensity != 0 ? Settings.Default.ChromatogramMinIntensity : null;
+        YAxisMax = Settings.Default.ChromatogramMaxIntensity != 0 ? Settings.Default.ChromatogramMaxIntensity : null;
         ShowPlot();
     }
 
