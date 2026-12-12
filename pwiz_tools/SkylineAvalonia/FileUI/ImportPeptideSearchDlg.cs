@@ -201,7 +201,7 @@ internal sealed class ImportPeptideSearchDlg : Window
                 BuildPeptideSearchLibrary();
                 return;
             case Pages.chromatograms_page:
-                ShowRemovePrefixDialog();
+                ConfirmResultsFilesThen(ShowRemovePrefixDialog);
                 return;
             case Pages.match_modifications_page:
                 UpdateModificationSettings();
@@ -399,6 +399,13 @@ internal sealed class ImportPeptideSearchDlg : Window
         _importPeptideSearch.UpdateSpectrumSourceFilesFromDirs(
             _importPeptideSearch.GetDirsToSearch(Path.GetDirectoryName(_documentPath)), false, null);
         _foundResultsFiles = _importPeptideSearch.GetFoundResultsFiles().ToList();
+        // As ImportPeptideSearchDlg.NextPage: for DIA the results are runs the user chooses, not the runs the library's
+        // spectra came from, unless the search results are peak boundaries or the library's spectra are DIA
+        bool hasPeakBoundaries = _files.All(file => file.FilePath.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
+        bool librarySpectraDia = _importPeptideSearch.DocLib.LibraryDetails.DataFiles.All(dataFile =>
+            dataFile.WorkflowType == pwiz.Skyline.Model.Lib.WorkflowType.DIA);
+        if (WorkflowType == Workflow.dia && !hasPeakBoundaries && !librarySpectraDia)
+            _foundResultsFiles.Clear();
 
         _importPeptideSearch.InitializeModifications(_document);
         _importPeptideSearch.UpdateModificationMatches(_document);
@@ -432,6 +439,25 @@ internal sealed class ImportPeptideSearchDlg : Window
             panel.Children.Add(_resultsFilesMissing);
         }
         return panel;
+    }
+
+    /// <summary>
+    /// As ImportPeptideSearchDlg.NextPage on the chromatograms page: with no results files, does
+    /// <paramref name="action"/> only once the user agrees to make a template document without results.
+    /// </summary>
+    private void ConfirmResultsFilesThen(Action action)
+    {
+        if (_foundResultsFiles.Count > 0)
+        {
+            action();
+            return;
+        }
+        MultiButtonMsgDlg.ShowYesNo(this, "No results files were specified. Are you sure you want to continue? Continuing will create a template document with no imported results.")
+            .ContinueWith(task =>
+            {
+                if (task.Result)
+                    action();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     /// <summary>
