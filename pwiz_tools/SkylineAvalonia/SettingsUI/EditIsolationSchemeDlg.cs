@@ -35,9 +35,10 @@ namespace pwiz.SkylineAvalonia.SettingsUI;
 /// deconvolution, or prespecified isolation windows in a grid of Start, End, and, as Specify Margin and Specify CE
 /// Range are checked, Margin and CE Range columns, with the window type (measurement or extraction) of a margin, a
 /// deconvolution and the windows per scan of a multiplexed scheme. Calculate... fills the grid with the windows of
-/// a <see cref="CalculateIsolationSchemeDlg"/>. Skyline's Graph... (the isolation windows graph) and Import...
-/// (the windows read from data files) are left out, as is the special handling Skyline's grid gives a paste (sorting
-/// the windows, an empty End taking the next Start); a paste here fills cells as any <see cref="EditableGrid"/> does.
+/// a <see cref="CalculateIsolationSchemeDlg"/>, and Graph... shows the grid's windows in a
+/// <see cref="DiaIsolationWindowsGraphForm"/>. Skyline's Import... (the windows read from data files) is left out, as
+/// is the special handling Skyline's grid gives a paste (sorting the windows, an empty End taking the next Start); a
+/// paste here fills cells as any <see cref="EditableGrid"/> does.
 /// Closes with the isolation scheme, or null when cancelled.
 /// </summary>
 internal sealed class EditIsolationSchemeDlg : Window
@@ -132,6 +133,7 @@ internal sealed class EditIsolationSchemeDlg : Window
     private List<string> _hiddenMargins = new();
     private List<string> _hiddenCERanges = new();
     private readonly Button _calculate = new() { Content = "Calculate..." };
+    private readonly Button _graph = new() { Content = "Graph..." };
     private readonly TextBlock _deconvolutionPreLabel = new() { Text = "Deconvolution:" };
     private readonly ComboBox _deconvolutionPre = new() { MinWidth = 200 };
     private readonly TextBlock _windowsPerScanLabel = new() { Text = "Windows per scan:" };
@@ -169,6 +171,7 @@ internal sealed class EditIsolationSchemeDlg : Window
         _specifyCERange.IsCheckedChanged += (_, _) => UpdateGridColumns();
         _windowType.SelectionChanged += (_, _) => OnWindowTypeChanged();
         _calculate.Click += (_, _) => Calculate();
+        _graph.Click += (_, _) => OpenGraph();
 
         LoadIsolationScheme();
 
@@ -191,8 +194,10 @@ internal sealed class EditIsolationSchemeDlg : Window
         _windowType.HorizontalAlignment = HorizontalAlignment.Left;
         prespecified.Children.Add(_windowType);
         prespecified.Children.Add(_gridHost);
-        _calculate.HorizontalAlignment = HorizontalAlignment.Left;
-        prespecified.Children.Add(_calculate);
+        var gridButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        gridButtons.Children.Add(_calculate);
+        gridButtons.Children.Add(_graph);
+        prespecified.Children.Add(gridButtons);
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
         var deconvPre = new StackPanel { Spacing = 2 };
         deconvPre.Children.Add(_deconvolutionPreLabel);
@@ -324,6 +329,7 @@ internal sealed class EditIsolationSchemeDlg : Window
         }
 
         _calculate.IsEnabled = !fromResults;
+        _graph.IsEnabled = !fromResults;
         _gridHost.IsEnabled = !fromResults;
         _specifyMargin.IsEnabled = !fromResults;
         _specifyCERange.IsEnabled = !fromResults;
@@ -472,6 +478,23 @@ internal sealed class EditIsolationSchemeDlg : Window
             _deconvolutionPre.SelectedItem = calculated.Deconvolution;
             _windowsPerScan.Text = calculated.WindowsPerScan?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// As EditIsolationSchemeDlg.OpenGraph: the grid's windows in a <see cref="DiaIsolationWindowsGraphForm"/>, unless
+    /// the scheme is multiplexed, which cannot be graphed, or the grid's windows are not valid, which is said instead.
+    /// </summary>
+    private void OpenGraph()
+    {
+        if (DeconvolutionMethod.IsMultiplexed(_deconvolutionPre.SelectedItem))
+        {
+            ShowError(this, "Multiplex graphing is not supported.", null);
+            return;
+        }
+        var windows = GetIsolationWindows();
+        if (windows == null)
+            return;
+        new DiaIsolationWindowsGraphForm(windows, SpecifyMargin, _deconvolutionPre.SelectedItem).ShowDialog(this);
     }
 
     /// <summary>As EditIsolationSchemeDlg.OkDialog.</summary>
