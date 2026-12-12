@@ -20,6 +20,7 @@
 
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.CommonMsData;
@@ -91,6 +92,13 @@ namespace pwiz.Skyline.Model.Results
 
         /// <summary>Which of a precursor's transitions show: all, the MS1 or product ones, or their sum.</summary>
         public TransitionDisplay Transitions { get; set; }
+
+        /// <summary>
+        /// The whole-file chromatogram shown in place of the selection's, as Skyline's TIC and Base Peak display
+        /// types: the total ion current or base peak chromatogram stored in the results cache. Null, or a document
+        /// whose results stored none, shows the selection's chromatograms.
+        /// </summary>
+        public ChromExtractor? AllIonsExtractor { get; set; }
 
         /// <summary>
         /// Fills in the curves for the selected node in the replicate. A transition shows the
@@ -177,6 +185,11 @@ namespace pwiz.Skyline.Model.Results
         /// </summary>
         public void Calculate(IList<IdentityPath> selection, int replicateIndex)
         {
+            if (AllIonsExtractor.HasValue && Document.Settings.HasResults && Document.Settings.MeasuredResults.HasAllIonsChromatograms)
+            {
+                CalculateAllIons(AllIonsExtractor.Value, selection.FirstOrDefault(), replicateIndex);
+                return;
+            }
             var peptidePaths = GetPeptidePaths(selection);
             if (peptidePaths == null)
                 Calculate(selection.FirstOrDefault(), replicateIndex);
@@ -298,6 +311,80 @@ namespace pwiz.Skyline.Model.Results
                 });
             }
             Curves = ImmutableList.ValueOf(curves);
+            Status = GraphStatus.Ok;
+        }
+
+        /// <summary>
+        /// As GraphChromatogram's all ions summary: the replicate's first file's TIC or base peak chromatogram, one
+        /// curve named for the file, and the peak of the selected transition, or of the tallest transition of the
+        /// selected precursor, or of a peptide's only precursor.
+        /// </summary>
+        private void CalculateAllIons(ChromExtractor extractor, IdentityPath selectedPath, int replicateIndex)
+        {
+            ShowsPeptides = false;
+            Curves = ImmutableList<ChromatogramCurve>.EMPTY;
+            PrecursorPaths = ImmutableList<IdentityPath>.EMPTY;
+            PeakStartTime = PeakEndTime = PeakApexTime = null;
+            FilePath = null;
+            var measuredResults = Document.Settings.MeasuredResults;
+            if (measuredResults == null || replicateIndex < 0 || replicateIndex >= measuredResults.Chromatograms.Count)
+            {
+                Status = GraphStatus.NoResults;
+                return;
+            }
+            var chromatogramSet = measuredResults.Chromatograms[replicateIndex];
+            ReplicateName = chromatogramSet.Name;
+            var info = measuredResults.TryLoadAllIonsChromatogram(chromatogramSet, extractor, true, out var groupInfos)
+                ? groupInfos[0].GetTransitionInfo(null, 0, TransformChrom.raw)
+                : null;
+            if (info == null)
+            {
+                Status = GraphStatus.NotInCache;
+                return;
+            }
+            info.Transform(Transform);
+            var groupInfo = groupInfos[0];
+            FilePath = groupInfo.FilePath;
+            var fileId = chromatogramSet.FindFile(groupInfo);
+
+            var selection = selectedPath == null ? null : GraphSelection.Create(Document, selectedPath);
+            var group = selection?.Precursor;
+            if (group == null && selection?.Peptide.TransitionGroupCount == 1)
+                group = selection.Peptide.TransitionGroups.First();
+            if (group != null)
+            {
+                TransitionChromInfo peak = null;
+                foreach (var transition in group.Transitions)
+                {
+                    var chromInfo = transition.GetSafeChromInfo(replicateIndex)
+                        .FirstOrDefault(chrom => ReferenceEquals(chrom.FileId, fileId) && chrom.OptimizationStep == 0);
+                    if (chromInfo == null)
+                        continue;
+                    if (selection.SelectedTransition != null)
+                    {
+                        if (ReferenceEquals(transition, selection.SelectedTransition))
+                            peak = chromInfo;
+                    }
+                    else if (peak == null || chromInfo.Height > peak.Height)
+                    {
+                        peak = chromInfo;
+                    }
+                }
+                if (peak != null)
+                {
+                    PeakStartTime = peak.StartRetentionTime;
+                    PeakEndTime = peak.EndRetentionTime;
+                    PeakApexTime = peak.RetentionTime;
+                }
+            }
+
+            string fileName = FilePath.GetSampleOrFileName();
+            string label = extractor == ChromExtractor.base_peak
+                ? string.Format(CultureInfo.CurrentCulture, @"{0} - base peak", fileName)
+                : string.Format(CultureInfo.CurrentCulture, @"{0} - TIC", fileName);
+            var colors = ColorScheme.CurrentColorScheme.PrecursorColors;
+            Curves = ImmutableList.Singleton(new ChromatogramCurve(label, colors[(int)extractor % colors.Count],
+                selectedPath, true, info.TimeIntensities));
             Status = GraphStatus.Ok;
         }
 

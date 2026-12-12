@@ -61,7 +61,8 @@ internal sealed class ChromatogramView : GraphView
     protected override object? SettingsKey => (FontSizeSetting, Settings.Default.ChromatogramLineWidth,
         Settings.Default.ChromatogramMinIntensity, Settings.Default.ChromatogramMaxIntensity,
         Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
-        Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram);
+        Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram,
+        Settings.Default.ShowTransitionGraphs);
 
     /// <summary>
     /// As GraphChromatogram.Transform: how the points are shown, from the user's setting, where "none" means
@@ -75,6 +76,30 @@ internal sealed class ChromatogramView : GraphView
             if (transformType == @"none")
                 return TransformChrom.interpolated;
             return Helpers.ParseEnum(transformType, TransformChrom.interpolated);
+        }
+    }
+
+    // The persisted names of the WinForms DisplayTypeChrom values that show a whole-file chromatogram
+    private const string DISPLAY_BASE_PEAK = "base_peak";
+    private const string DISPLAY_TIC = "tic";
+
+    /// <summary>
+    /// As GraphChromatogram.DisplayType's TIC and Base Peak: the whole-file chromatogram chosen in place of the
+    /// selection's, or null for the selection's.
+    /// </summary>
+    public static ChromExtractor? AllIonsExtractor
+    {
+        get
+        {
+            switch (Settings.Default.ShowTransitionGraphs)
+            {
+                case DISPLAY_TIC:
+                    return ChromExtractor.summed;
+                case DISPLAY_BASE_PEAK:
+                    return ChromExtractor.base_peak;
+                default:
+                    return null;
+            }
         }
     }
 
@@ -127,7 +152,12 @@ internal sealed class ChromatogramView : GraphView
         if (_shownSelection != null && selection != _shownSelection)
             ForgetZoom();
         _shownSelection = selection;
-        _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay, Transform = Transform };
+        _chromatograms = new ReplicateChromatograms(state.Document)
+        {
+            Transitions = CurrentTransitionDisplay,
+            Transform = Transform,
+            AllIonsExtractor = AllIonsExtractor
+        };
         int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
             .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
         _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
@@ -138,6 +168,13 @@ internal sealed class ChromatogramView : GraphView
                 return;
             case ReplicateChromatograms.GraphStatus.NoSelection:
                 ShowMessage("Select a peptide in the Targets tree to see its chromatograms.");
+                return;
+            case ReplicateChromatograms.GraphStatus.NotInCache when _chromatograms.AllIonsExtractor.HasValue &&
+                                                                     state.Document.Settings.MeasuredResults?.HasAllIonsChromatograms == true:
+                // As GraphChromatogram, when the results stored other whole-file chromatograms but not this one
+                ShowMessage(_chromatograms.AllIonsExtractor == ChromExtractor.base_peak
+                    ? "No base peak chromatogram found"
+                    : "No TIC chromatogram found");
                 return;
             case ReplicateChromatograms.GraphStatus.NotInCache:
                 ShowMessage("No chromatograms of the selection were extracted in " + _chromatograms.ReplicateName + ".");
@@ -273,7 +310,7 @@ internal sealed class ChromatogramView : GraphView
             removePeak.Click += (_, _) => RequestPeakChange(null, null);
             options.Add(removePeak);
         }
-        options.Add(TransitionsMenu(_chromatograms.Document));
+        options.Add(ChromatogramTransitionsMenu(_chromatograms.Document));
         // As ChromatogramContextMenu's transformChromContextMenuItem
         var transform = new MenuItem { Header = "Transform" };
         foreach (var (header, choice) in new[]
@@ -288,6 +325,30 @@ internal sealed class ChromatogramView : GraphView
                 () => Settings.Default.TransformTypeChromatogram = choice.ToString()));
         }
         options.Add(transform);
+    }
+
+    /// <summary>
+    /// As ChromatogramContextMenu's Transitions: the shared choices and, where the results stored whole-file
+    /// chromatograms, Base Peak and TIC, which show the replicate's base peak or total ion current chromatogram.
+    /// </summary>
+    private MenuItem ChromatogramTransitionsMenu(SrmDocument document)
+    {
+        var transitions = TransitionsMenu(document);
+        if (!document.Settings.HasResults || !document.Settings.MeasuredResults.HasAllIonsChromatograms)
+            return transitions;
+        var extractor = AllIonsExtractor;
+        if (extractor.HasValue)
+        {
+            // A whole-file chromatogram is shown, so none of the transition choices is
+            foreach (var item in transitions.Items.OfType<MenuItem>())
+                item.IsChecked = false;
+        }
+        transitions.Items.Add(new Separator());
+        transitions.Items.Add(ChoiceItem("Base Peak", extractor == ChromExtractor.base_peak,
+            () => Settings.Default.ShowTransitionGraphs = DISPLAY_BASE_PEAK));
+        transitions.Items.Add(ChoiceItem("TIC", extractor == ChromExtractor.summed,
+            () => Settings.Default.ShowTransitionGraphs = DISPLAY_TIC));
+        return transitions;
     }
 
     // The legend is made by hand, so the curves are named from what it names, in its order
