@@ -632,6 +632,7 @@ internal sealed class MainWindow : Window
         view.Items.Add(_chromatogramItem);
         view.Items.Add(CreateChromatogramsMenu());
         view.Items.Add(CreateTransitionsMenu());
+        view.Items.Add(CreateTransformMenu());
         view.Items.Add(CreateAutoZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateArrangeGraphsMenu());
@@ -2089,6 +2090,40 @@ internal sealed class MainWindow : Window
                 item.Item.IsChecked = item.Display == current;
         };
         return transitions;
+    }
+
+    /// <summary>
+    /// View > Transform, as ViewMenu's transformChromMenuItem: how the chromatogram graphs show their points,
+    /// the same choice as the graphs' own Transform menu.
+    /// </summary>
+    private MenuItem CreateTransformMenu()
+    {
+        var transform = new MenuItem { Header = "Tra_nsform" };
+        var items = new[]
+        {
+            ("_None", TransformChrom.raw),
+            ("_Interpolated", TransformChrom.interpolated),
+            ("_Second Derivative", TransformChrom.craw2d),
+            ("Savitzky-_Golay Smoothing", TransformChrom.savitzky_golay),
+        }.Select(choice =>
+        {
+            var item = CommandItem(choice.Item1, null, () =>
+            {
+                Settings.Default.TransformTypeChromatogram = choice.Item2.ToString();
+                if (_state != null)
+                    SetState(_state);
+            });
+            item.ToggleType = MenuItemToggleType.Radio;
+            return (Item: item, Transform: choice.Item2);
+        }).ToList();
+        foreach (var item in items)
+            transform.Items.Add(item.Item);
+        transform.SubmenuOpened += (_, _) =>
+        {
+            foreach (var item in items)
+                item.Item.IsChecked = item.Transform == ChromatogramView.Transform;
+        };
+        return transform;
     }
 
     private (MenuItem Item, TransitionDisplay Display) TransitionsItem(string header, TransitionDisplay display)
