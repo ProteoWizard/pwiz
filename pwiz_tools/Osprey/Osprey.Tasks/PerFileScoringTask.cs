@@ -1734,9 +1734,9 @@ namespace pwiz.Osprey.Tasks
             var entries = ParquetScoreCache.LoadFdrStubsFromParquet(scoresPath, null, null,
                 ScoringTaskShared.StubIdentityFor(fullLibrary));
             // The score rows are the same rows of the same file in the same order, so a mismatch is
-            // a defect and stops the run. They carry the score and bounds_snr, which the candidate
-            // rows do not. The stub writes fragment_coelution_sum from each row's feature vector, so
-            // each row gets a vector holding only that feature.
+            // a defect and stops the run. They carry the score, which the candidate rows do not. The
+            // stub writes fragment_coelution_sum from each row's feature vector, so each row gets a
+            // vector holding only that feature.
             var stubRows = new List<ParquetScoreCache.StubScoreRow>(entries.Count);
             ParquetScoreCache.ReadStubScoreRows(scoresPath, null, stubRows.Add, out _);
             if (stubRows.Count != entries.Count)
@@ -1749,7 +1749,6 @@ namespace pwiz.Osprey.Tasks
                 if (stubRow.EntryId != entry.EntryId)
                     throw RowMismatch(fileName, scoresPath, entries.Count);
                 scores[r] = stubRow.Score;
-                entry.BoundsSnr = stubRow.BoundsSnr;
                 entry.Features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
                 entry.Features[0] = entry.CoelutionSum;
             }
