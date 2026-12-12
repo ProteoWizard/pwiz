@@ -24,6 +24,7 @@ using Avalonia.Interactivity;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
+using pwiz.SkylineAvalonia.EditUI;
 
 namespace pwiz.SkylineAvalonia;
 
@@ -57,6 +58,12 @@ internal sealed class TargetsContextMenu
             menu.Items.Add(Item("Delete", (_, _) => _mainWindow.DeleteSelectedTargets()));
         if (selected.Any(node => node.DocNode is PeptideDocNode { IsDecoy: false }))
             menu.Items.Add(StandardTypeMenu(document, selected));
+        // As TreeNodeContextMenu's editSpectrumFilterContextMenuItem: shown when the selection holds precursors
+        if (_mainWindow.SelectedPaths.Any(path => document.FindNode(path) != null &&
+                document.EnumeratePathsAtLevel(path, SrmDocument.Level.TransitionGroups).Any()))
+        {
+            menu.Items.Add(Item("Edit Spectrum Filter...", (_, _) => EditSpectrumFilterDlg.EditSpectrumFilter(_mainWindow)));
+        }
         AddQuantitativeItems(menu, selected);
         return menu;
     }
