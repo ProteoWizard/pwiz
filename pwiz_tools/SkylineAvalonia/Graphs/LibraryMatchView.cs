@@ -90,6 +90,19 @@ internal sealed class LibraryMatchView : GraphView
         Draw(_spectrum);
     }
 
+    /// <summary>
+    /// Shows a spectrum matched elsewhere, such as a library entry that is not in the document, or the
+    /// message for its status when it has none.
+    /// </summary>
+    public void ShowSpectrum(LibraryMatchSpectrum spectrum, string noSpectrumMessage)
+    {
+        _spectrum = spectrum;
+        if (spectrum.Status == LibraryMatchSpectrum.GraphStatus.Ok)
+            Draw(spectrum);
+        else
+            ShowMessage(noSpectrumMessage);
+    }
+
     private void Draw(LibraryMatchSpectrum spectrum)
     {
         var plot = BeginPlot();

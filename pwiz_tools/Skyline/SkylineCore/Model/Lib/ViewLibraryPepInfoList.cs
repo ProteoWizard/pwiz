@@ -22,13 +22,11 @@ using System.Globalization;
 using System.Linq;
 using pwiz.Common.Collections;
 using pwiz.Common.SystemUtil;
-using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Databinding.Entities;
-using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 
-namespace pwiz.Skyline.SettingsUI
+namespace pwiz.Skyline.Model.Lib
 {
     public class ViewLibraryPepInfoList : AbstractReadOnlyList<ViewLibraryPepInfo>
     {
@@ -167,15 +165,15 @@ namespace pwiz.Skyline.SettingsUI
             // Shorten precursor m/z values to be uniform and match the tool tip
             if (propertyName.Equals(PRECURSOR_MZ))
             {
-                propertyValue = ViewLibraryDlg.FormatPrecursorMz(dbl);
+                propertyValue = FormatPrecursorMz(dbl);
             }
             else if (propertyName.Equals(CCS))
             {
-                propertyValue = ViewLibraryDlg.FormatCCS(dbl);
+                propertyValue = FormatCCS(dbl);
             }
             else if (propertyName.Equals(ION_MOBILITY))
             {
-                propertyValue = ViewLibraryDlg.FormatIonMobility(dbl, pepInfo.IonMobilityUnits);
+                propertyValue = FormatIonMobility(dbl, pepInfo.IonMobilityUnits);
             }
             else
             {
@@ -183,6 +181,24 @@ namespace pwiz.Skyline.SettingsUI
             }
 
             return propertyValue;
+        }
+
+        /// <summary>A precursor m/z as the library explorer shows it.</summary>
+        public static string FormatPrecursorMz(double precursorMz)
+        {
+            return string.Format(@"{0:F04}", precursorMz);
+        }
+
+        /// <summary>An ion mobility and its units as the library explorer shows them.</summary>
+        public static string FormatIonMobility(double mobility, string units)
+        {
+            return string.Format(@"{0:F04} {1}", mobility, units);
+        }
+
+        /// <summary>A collisional cross section as the library explorer shows it.</summary>
+        public static string FormatCCS(double CCS)
+        {
+            return string.Format(@"{0:F04}", CCS);
         }
 
         /// <summary>

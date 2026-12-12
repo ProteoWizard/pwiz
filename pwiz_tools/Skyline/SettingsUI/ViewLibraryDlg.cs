@@ -2090,21 +2090,6 @@ namespace pwiz.Skyline.SettingsUI
             }*/
         }
 
-        internal static string FormatPrecursorMz(double precursorMz)
-        {
-            return string.Format(@"{0:F04}", precursorMz);
-        }
-
-        internal static string FormatIonMobility(double mobility, string units)
-        {
-            return string.Format(@"{0:F04} {1}", mobility, units);
-        }
-
-        internal static string FormatCCS(double CCS)
-        {
-            return string.Format(@"{0:F04}", CCS);
-        }
-
         private static AuditLogEntry CreateAddPeptideEntry(SrmDocumentPair docPair, MessageType type, AuditLogEntryCreatorList entryCreatorList, params object[] args)
         {
             return AuditLogEntry.CreateSimpleEntry(type, docPair.NewDocumentType, args).Merge(docPair, entryCreatorList);
@@ -2971,19 +2956,19 @@ namespace pwiz.Skyline.SettingsUI
                     var heightSmallMol = tableMz.CalcDimensions(g).Height;
                     
                     // Draw mz
-                    tableMz.AddDetailRow(Resources.PeptideTipProvider_RenderTip_Precursor_m_z, FormatPrecursorMz(_mz), rt);
+                    tableMz.AddDetailRow(Resources.PeptideTipProvider_RenderTip_Precursor_m_z, ViewLibraryPepInfoList.FormatPrecursorMz(_mz), rt);
 
                     // Draw ion mobility
                     if (!IonMobilityAndCCS.IsNullOrEmpty(_ionMobility))
                     {
                         if (_ionMobility.HasIonMobilityValue)
                         {
-                            var details = FormatIonMobility(_ionMobility.IonMobility.Mobility.Value, _ionMobility.IonMobility.UnitsString);
+                            var details = ViewLibraryPepInfoList.FormatIonMobility(_ionMobility.IonMobility.Mobility.Value, _ionMobility.IonMobility.UnitsString);
                             tableMz.AddDetailRow(Resources.PeptideTipProvider_RenderTip_Ion_Mobility, details, rt);
                         }
                         if (_ionMobility.HasCollisionalCrossSection)
                         {
-                            var details = FormatCCS(_ionMobility.CollisionalCrossSectionSqA.Value);
+                            var details = ViewLibraryPepInfoList.FormatCCS(_ionMobility.CollisionalCrossSectionSqA.Value);
                             tableMz.AddDetailRow(Resources.PeptideTipProvider_RenderTip_CCS, details, rt);
                         }
                     }

@@ -115,6 +115,28 @@ namespace pwiz.Skyline.Model.Lib
             Status = GraphStatus.Ok;
         }
 
+        /// <summary>
+        /// Matches and ranks the peaks of a library entry's spectrum against the given precursor and
+        /// modifications, as the Library Explorer graphs an entry that need not be in the document.
+        /// </summary>
+        public void CalculateLibraryEntry(SrmSettings settings, TransitionGroupDocNode precursor, ExplicitMods mods,
+            SpectrumInfoLibrary spectrumInfo, string title)
+        {
+            Peaks = ImmutableList<LibraryMatchPeak>.EMPTY;
+            RankedSpectrum = null;
+            Title = title;
+            Peptide = new PeptideDocNode(precursor.Peptide, mods);
+            Precursor = precursor;
+            Spectrum = spectrumInfo != null ? new SpectrumDisplayInfo(spectrumInfo, precursor) : null;
+            if (Spectrum == null)
+            {
+                Status = GraphStatus.NoSpectrum;
+                return;
+            }
+            RankSpectrum(settings, Peptide, Precursor, Spectrum, null);
+            Status = GraphStatus.Ok;
+        }
+
         // The spectra of every charge and label type of the peptide are evidence for each of its
         // precursors, the exact precursor first, as Skyline lists them
         private static IEnumerable<SpectrumDisplayInfo> GetSpectra(SrmSettings settings, PeptideDocNode peptide,
@@ -167,7 +189,8 @@ namespace pwiz.Skyline.Model.Lib
 
             double? score = (spectrum.SpectrumInfo as SpectrumInfoLibrary)?.SpectrumHeaderInfo?.Score;
             RankedSpectrum = LibraryRankedSpectrumInfo.NewLibraryRankedSpectrumInfo(spectrum.SpectrumPeaksInfo,
-                spectrum.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
+                // A library spectrum not looked up by label type is the precursor's
+                spectrum.LabelType ?? group.LabelType, precursor, settings, peptide.SourceUnmodifiedTarget, peptide.SourceExplicitMods,
                 showAdducts, types, rankAdducts, rankTypes, score);
 
             var labeler = new PeakLabeler(types, charges, peptide.IsProteomic, selectedTransition);

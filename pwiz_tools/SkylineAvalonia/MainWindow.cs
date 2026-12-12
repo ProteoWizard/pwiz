@@ -583,6 +583,12 @@ internal sealed class MainWindow : Window
         // Titled with its peptide, which makes its form id Skyline's: CalibrationForm:Calibration Curve: <peptide>
         view.Items.Add(LiveReportItem("Calibration Curve", "CalibrationForm:CalibrationCurve", "Calibration Curve",
                                       () => new CalibrationCurveView()));
+        // As Skyline's View > Libraries > Library Explorer
+        var libraries = new MenuItem { Header = "_Libraries" };
+        var libraryExplorer = new MenuItem { Header = "Library _Explorer" };
+        libraryExplorer.Click += (_, _) => SettingsUI.ViewLibraryDlg.ShowFor(this);
+        libraries.Items.Add(libraryExplorer);
+        view.Items.Add(libraries);
         view.Items.Add(LiveReportItem("_Library Match", "GraphSpectrum:LibraryMatch", "Library Match",
                                       () => new LibraryMatchView()));
         // The chromatogram graph of the replicate chosen in the toolbar, which WinForms Skyline shows for every
@@ -1433,7 +1439,8 @@ internal sealed class MainWindow : Window
         if (_importWindow == null || _documentContainer?.Document.IsLoaded == false)
             return;
         _importWindow.Finish();
-        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen)
+        // As Skyline, a window that shows an error stays open
+        if (Settings.Default.ImportResultsAutoCloseWindow && !_importWindow.IsFrozen && !_importWindow.HasErrors)
             _importWindow.Close();
     }
 
