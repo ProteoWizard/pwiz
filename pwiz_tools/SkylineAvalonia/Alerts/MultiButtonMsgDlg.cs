@@ -54,6 +54,16 @@ internal sealed class MultiButtonMsgDlg : MessageDialog
         return new MultiButtonMsgDlg(message, MessageButtons.YesNoCancel, MessageResult.Yes).ShowMessage(owner);
     }
 
+    /// <summary>
+    /// Asks a question with Yes and No over <paramref name="owner"/>, as MultiButtonMsgDlg.Show(owner, message,
+    /// BUTTON_YES, BUTTON_NO, false) asks it; the task gives true for Yes.
+    /// </summary>
+    public static Task<bool> ShowYesNo(Window owner, string message)
+    {
+        return new MultiButtonMsgDlg(message, MessageButtons.YesNo, MessageResult.Yes).ShowMessage(owner).ContinueWith(task => task.Result == MessageResult.Yes,
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
     /// <summary>Asks the question over <paramref name="owner"/>; the task gives true for OK.</summary>
     public static Task<bool> ShowOkCancel(Window owner, string message)
     {
