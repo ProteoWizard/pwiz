@@ -54,6 +54,12 @@ namespace pwiz.Skyline.Model.Results
 
         public SrmDocument Document { get; }
 
+        /// <summary>
+        /// How each transition's points are shown, as GraphChromatogram.Transform: raw, interpolated, smoothed or
+        /// as a derivative. Summed step totals are always interpolated.
+        /// </summary>
+        public TransformChrom Transform { get; set; } = TransformChrom.raw;
+
         public GraphStatus Status { get; private set; }
 
         /// <summary>The name of the replicate shown.</summary>
@@ -250,7 +256,7 @@ namespace pwiz.Skyline.Model.Results
                     var fileId = chromatogramSet.FindFile(groupInfo);
                     foreach (var transition in group.Transitions)
                     {
-                        var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                        var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                         if (timeIntensities == null)
                             continue;
                         sum = sum == null ? timeIntensities : sum.MergeTimesAndAddIntensities(timeIntensities);
@@ -329,7 +335,7 @@ namespace pwiz.Skyline.Model.Results
             public TransitionChromInfo BestPeak { get; }
         }
 
-        private static IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
+        private IEnumerable<ChromatogramCurve> GetTransitionCurves(IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, TransitionDocNode selectedTransition)
         {
             var colors = ColorScheme.CurrentColorScheme.TransitionColors;
@@ -337,7 +343,7 @@ namespace pwiz.Skyline.Model.Results
             foreach (var transition in transitions)
             {
                 var color = colors[iColor++ % colors.Count];
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
                 bool isSelected = ReferenceEquals(transition, selectedTransition);
@@ -351,19 +357,19 @@ namespace pwiz.Skyline.Model.Results
         /// The selected transition alone, as Skyline shows it for Transitions > Single: in a replicate that optimized
         /// a parameter, a curve for each step, the middle step picked out, else the transition's one curve.
         /// </summary>
-        private static IEnumerable<ChromatogramCurve> GetStepCurves(TransitionDocNode transition, IdentityPath groupPath,
+        private IEnumerable<ChromatogramCurve> GetStepCurves(TransitionDocNode transition, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, OptimizableRegression regression)
         {
             var path = new IdentityPath(groupPath, transition.Id);
             string title = GraphNodeStyle.GetTitle(transition);
             if (regression == null)
             {
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities != null)
                     yield return new ChromatogramCurve(title, ColorScheme.ChromGraphItemSelected, path, true, timeIntensities);
                 yield break;
             }
-            var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, TransformChrom.raw);
+            var steps = groupInfo.GetAllTransitionInfo(transition, tolerance, regression, Transform);
             for (int step = -regression.StepCount; step <= regression.StepCount; step++)
                 yield return StepCurve(title, path, step, regression.StepCount, steps.GetChromatogramForStep(step)?.TimeIntensities);
         }
@@ -415,13 +421,13 @@ namespace pwiz.Skyline.Model.Results
                 path, isCenter, timeIntensities ?? TimeIntensities.EMPTY);
         }
 
-        private static ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
+        private ChromatogramCurve GetSummedCurve(TransitionGroupDocNode group, IEnumerable<TransitionDocNode> transitions, IdentityPath groupPath,
             ChromatogramGroupInfo groupInfo, float tolerance, Color color)
         {
             TimeIntensities sum = null;
             foreach (var transition in transitions)
             {
-                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, TransformChrom.raw)?.TimeIntensities;
+                var timeIntensities = groupInfo.GetTransitionInfo(transition, tolerance, Transform)?.TimeIntensities;
                 if (timeIntensities == null)
                     continue;
                 sum = sum == null ? timeIntensities : sum.MergeTimesAndAddIntensities(timeIntensities);

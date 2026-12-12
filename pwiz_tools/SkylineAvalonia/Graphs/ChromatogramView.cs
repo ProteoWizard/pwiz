@@ -26,6 +26,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.EditUI;
 using pwiz.SkylineAvalonia.Reports;
 using ScottPlot;
@@ -60,7 +61,22 @@ internal sealed class ChromatogramView : GraphView
     protected override object? SettingsKey => (FontSizeSetting, Settings.Default.ChromatogramLineWidth,
         Settings.Default.ChromatogramMinIntensity, Settings.Default.ChromatogramMaxIntensity,
         Settings.Default.ChromatogramDisplayRTDigits, Settings.Default.ChromatogramTimeRange,
-        Settings.Default.ChromatogramTimeRangeRelative);
+        Settings.Default.ChromatogramTimeRangeRelative, Settings.Default.TransformTypeChromatogram);
+
+    /// <summary>
+    /// As GraphChromatogram.Transform: how the points are shown, from the user's setting, where "none" means
+    /// interpolated.
+    /// </summary>
+    public static TransformChrom Transform
+    {
+        get
+        {
+            var transformType = Settings.Default.TransformTypeChromatogram;
+            if (transformType == @"none")
+                return TransformChrom.interpolated;
+            return Helpers.ParseEnum(transformType, TransformChrom.interpolated);
+        }
+    }
 
     protected override Window CreatePropertiesDlg() => new ChromChartPropertyDlg();
     // The selection last shown: a zoom is kept for another replicate, but not for other targets
@@ -111,7 +127,7 @@ internal sealed class ChromatogramView : GraphView
         if (_shownSelection != null && selection != _shownSelection)
             ForgetZoom();
         _shownSelection = selection;
-        _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay };
+        _chromatograms = new ReplicateChromatograms(state.Document) { Transitions = CurrentTransitionDisplay, Transform = Transform };
         int replicateIndex = state.Document.Settings.MeasuredResults?.Chromatograms.ToList()
             .FindIndex(chromatograms => chromatograms.Name == ReplicateName) ?? -1;
         _chromatograms.Calculate(state.Selection.ToList(), replicateIndex);
@@ -258,6 +274,20 @@ internal sealed class ChromatogramView : GraphView
             options.Add(removePeak);
         }
         options.Add(TransitionsMenu(_chromatograms.Document));
+        // As ChromatogramContextMenu's transformChromContextMenuItem
+        var transform = new MenuItem { Header = "Transform" };
+        foreach (var (header, choice) in new[]
+                 {
+                     ("None", TransformChrom.raw),
+                     ("Interpolated", TransformChrom.interpolated),
+                     ("Second Derivative", TransformChrom.craw2d),
+                     ("Savitzky-Golay Smoothing", TransformChrom.savitzky_golay),
+                 })
+        {
+            transform.Items.Add(ChoiceItem(header, Transform == choice,
+                () => Settings.Default.TransformTypeChromatogram = choice.ToString()));
+        }
+        options.Add(transform);
     }
 
     // The legend is made by hand, so the curves are named from what it names, in its order
