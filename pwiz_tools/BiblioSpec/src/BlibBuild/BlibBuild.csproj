@@ -5,6 +5,10 @@
     <RootNamespace>Pwiz.Tools.BiblioSpec.BlibBuild</RootNamespace>
     <AssemblyName>BlibBuild</AssemblyName>
     <Description>BlibBuild CLI tool. Port of pwiz_tools/BiblioSpec/src/BlibBuild.cpp.</Description>
+
+    <!-- The Thermo SDK constructs CultureInfo("en-US"), which throws in invariant mode;
+         without this, every library build that reads spectra from a .raw file fails. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
