@@ -451,6 +451,23 @@ namespace pwiz.Osprey.IO
         }
 
         /// <summary>
+        /// Whether this path is a Bruker timsTOF run: a <c>.d</c> folder holding the TDF database
+        /// (<c>analysis.tdf</c>) that only a trapped ion mobility acquisition writes. An Agilent
+        /// <c>.d</c> and a Bruker <c>.d</c> without ion mobility (<c>analysis.tsf</c>) are not.
+        /// </summary>
+        public static bool IsTimsTof(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+                return false;
+            string folder = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return string.Equals(Path.GetExtension(folder), @".d", StringComparison.OrdinalIgnoreCase) &&
+                   File.Exists(Path.Combine(folder, TIMS_TOF_DATABASE));
+        }
+
+        /// <summary>The TDF database file in a timsTOF <c>.d</c> folder.</summary>
+        public const string TIMS_TOF_DATABASE = @"analysis.tdf";
+
+        /// <summary>
         /// Whether this path is an mzML, gzipped or not. No longer selects a reader -
         /// ProteoWizard reads every format - but callers still ask, e.g. to decide whether
         /// an input needs a vendor runtime present.

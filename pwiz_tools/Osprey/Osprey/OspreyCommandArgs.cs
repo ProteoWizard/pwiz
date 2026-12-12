@@ -856,7 +856,27 @@ namespace pwiz.Osprey
             var config = parser.ToConfig(fdrModel);
             config.CommandLine = CommandLineText.Format(@"Osprey", args);
             librarySettings = parser.InterpretLibraryBuild(config);
+            PredictTimsTofIonMobility(config, librarySettings);
             return config;
+        }
+
+        /// <summary>
+        /// With timsTOF runs among the inputs or the tuning runs, the libraries predict each
+        /// precursor's CCS (1/K0), as <c>--ccs</c> asks of any run: by default, so a timsTOF
+        /// library carries its ion mobility without the option. A library whose <c>-tf</c> predicts
+        /// no CCS (rt, ms2) is left without it rather than refused, since nobody asked for it.
+        /// </summary>
+        private static void PredictTimsTofIonMobility(OspreyConfig config, LibraryBuildSettings librarySettings)
+        {
+            if (librarySettings == null)
+                return;
+            if (!config.InputFiles.Concat(config.LibraryBuild.TrainingInputs).Any(SpectrumFileReader.IsTimsTof))
+                return;
+            foreach (var library in new[] { librarySettings.Library, librarySettings.Training?.Library })
+            {
+                if (library != null && library.CanPredictIonMobility())
+                    library.PredictIonMobility = true;
+            }
         }
 
         /// <summary>
@@ -887,6 +907,20 @@ namespace pwiz.Osprey
                 // The table alone digests nothing, so the digest options are refused by name
                 build.DigestOptionsWithPrecursors.AddRange(_carafe.HostedDigestOptionsGiven());
                 library = _carafe.InterpretHostedPrecursorTable(build.ModelPath, device, config.CommandLine);
+                // Quasar's candidates are their own training library: the tuning runs are searched
+                // against them predicted with the pretrained models (or --model), and the tuned
+                // models predict them again for the search of the inputs.
+                if (build.Tuning && QuasarCandidates.IsCandidateFile(build.PrecursorTablePath))
+                {
+                    var tuned = _carafe.InterpretHostedPrecursorTable(build.ModelPath, device, config.CommandLine);
+                    var candidateTraining = _carafe.InterpretHostedTraining(null, build.ModelPath, device,
+                        config.TrainingExport.EffectiveMaxQ(config.RunFdr), config.CommandLine);
+                    tuned.ModelFile = null;
+                    tuned.ApplyTrainingRunMeta = true;
+                    tuned.TrainingType = candidateTraining.TrainingType;
+                    candidateTraining.Library = tuned;
+                    return new LibraryBuildSettings(library, candidateTraining);
+                }
             }
             else
             {

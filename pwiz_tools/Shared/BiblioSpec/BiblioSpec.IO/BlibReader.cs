@@ -290,6 +290,25 @@ namespace pwiz.BiblioSpec.IO
         }
 
         /// <summary>
+        /// The <c>PeptideSpecificity</c> rows (<see cref="BlibSchema.CreatePeptideSpecificity"/>),
+        /// specificity by RefSpectra id, or null in a library without the table: one whose
+        /// peptides are all fully specific, or that does not say.
+        /// </summary>
+        public IReadOnlyDictionary<long, int> ReadPeptideSpecificity()
+        {
+            if (!HasTable(BlibSchema.TABLE_PEPTIDE_SPECIFICITY))
+                return null;
+            var specificity = new Dictionary<long, int>();
+            using (var command = new SQLiteCommand(@"SELECT RefSpectraID, Specificity FROM PeptideSpecificity", _connection))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                    specificity[reader.GetInt64(0)] = (int)reader.GetInt64(1);
+            }
+            return specificity;
+        }
+
+        /// <summary>
         /// The protein accessions of every spectrum, by RefSpectra id and in the order the
         /// library maps them; empty in a library without the protein tables. A spectrum without
         /// a protein is absent. The accessions only; <see cref="ReadProteinTable"/> and
