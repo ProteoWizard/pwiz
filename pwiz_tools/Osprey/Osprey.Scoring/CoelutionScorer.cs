@@ -101,6 +101,7 @@ namespace pwiz.Osprey.Scoring
         private readonly PeakDataExtractor _extractor;
         private readonly bool[] _computedFeatures;   // null computes every feature
         private readonly bool _correlationPolish;    // A computed feature reads the wider-XIC median polish
+        private readonly bool _keepReferenceXic;     // The rows carry the winning peak's reference XIC
 
         /// <summary>
         /// A scorer that computes every PIN feature, or, when <paramref name="computedFeatures"/> is
@@ -108,8 +109,12 @@ namespace pwiz.Osprey.Scoring
         /// which are always computed. An unflagged feature is left 0 in the vector. The flags are
         /// whole families (<c>PinFeatureMask.IsComputed</c>); the scores parquet writes only the
         /// recorded columns of them (<c>PinFeatureMask.IsRecorded</c>).
+        /// <paramref name="keepReferenceXic"/> false leaves each row's reference XIC null, for a
+        /// run that never writes it (<c>ParquetScoreCache.WritesReferenceXic</c>): two arrays a
+        /// row, held for every row of the run until its scores are written.
         /// </summary>
-        public CoelutionScorer(IScoringDiagnostics diagnostics, bool[] computedFeatures = null)
+        public CoelutionScorer(IScoringDiagnostics diagnostics, bool[] computedFeatures = null,
+            bool keepReferenceXic = true)
         {
             if (computedFeatures != null && computedFeatures.Length != OspreyFeatureCalculators.FeatureCount)
             {
@@ -119,6 +124,7 @@ namespace pwiz.Osprey.Scoring
             }
             _diagnostics = diagnostics;
             _computedFeatures = computedFeatures;
+            _keepReferenceXic = keepReferenceXic;
             _correlationPolish = AnyComputed(CORRELATION_POLISH_READERS);
             _extractor = new PeakDataExtractor(diagnostics, AnyComputed(CORRELATION_CANDIDATE_READERS));
         }
@@ -482,7 +488,8 @@ namespace pwiz.Osprey.Scoring
             // blobs, reference-XIC slice, bounds). Extracted to BuildFdrEntry.
             var entry = BuildFdrEntry(
                 candidate, bestPeak, features,
-                xics, ext.RefXicIdx, ext.RefXicIntensities, windowRts, ext.StartScan, apexSpectrum);
+                xics, ext.RefXicIdx, _keepReferenceXic ? ext.RefXicIntensities : null, windowRts, ext.StartScan,
+                apexSpectrum);
 
             return entry;
         }
@@ -658,7 +665,8 @@ namespace pwiz.Osprey.Scoring
         /// CoelutionScoredEntry::{reference_xic, peak.area, peak.signal_to_noise}.
         /// Rust also carries the library fragment list (fragment_mzs,
         /// fragment_intensities); C# does not, because it is a verbatim copy of the
-        /// library spectrum that nothing reads back (#5023).
+        /// library spectrum that nothing reads back (#5023). A null
+        /// <paramref name="refXicIntensities"/> leaves the entry without a reference XIC.
         /// </summary>
         private static FdrEntry BuildFdrEntry(
             LibraryEntry candidate,
@@ -681,7 +689,12 @@ namespace pwiz.Osprey.Scoring
             double[] refXicRtsAll = xics[refXicIdx].RetentionTimes;
             double[] refXicRts;
             double[] refXicInts;
-            if (refXicRtsAll == null || refXicIntensities == null ||
+            if (refXicIntensities == null)
+            {
+                refXicRts = null;
+                refXicInts = null;
+            }
+            else if (refXicRtsAll == null ||
                 refXicRtsAll.Length == 0 || refXicIntensities.Length == 0)
             {
                 refXicRts = new double[0];

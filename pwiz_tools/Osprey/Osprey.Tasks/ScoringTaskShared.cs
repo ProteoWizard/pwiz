@@ -108,6 +108,8 @@ namespace pwiz.Osprey.Tasks
         /// to the run's log sink and (optional) diagnostics seam, and computing only
         /// the core features and the families of the PIN features the scores parquet records
         /// (<see cref="PinFeatureSelection.IsComputed"/>); the writer drops the rest of each family.
+        /// The rows carry their reference XIC only in a run that writes it
+        /// (<see cref="ParquetScoreCache.WritesReferenceXic"/>).
         /// Cheap: the pipeline only carries those references, so constructing one per
         /// scoring call matches the former per-call construction inside the base
         /// class forwarders exactly.
@@ -115,7 +117,8 @@ namespace pwiz.Osprey.Tasks
         internal static ScoringPipeline Pipeline(PipelineContext ctx)
         {
             return new ScoringPipeline(ctx, ctx.Diagnostics as IScoringDiagnostics,
-                PinFeatureMask.For(ctx.Config).ComputedFeatureFlags());
+                PinFeatureMask.For(ctx.Config).ComputedFeatureFlags(),
+                ParquetScoreCache.WritesReferenceXic(ctx.Config));
         }
 
         /// <summary>
