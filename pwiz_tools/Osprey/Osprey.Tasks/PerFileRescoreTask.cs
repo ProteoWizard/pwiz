@@ -2231,8 +2231,11 @@ namespace pwiz.Osprey.Tasks
                 var idx = kvp.Key.Index;
                 // Keep: planner omits these from the map by design,
                 // but stay defensive -- skip rather than crash.
-                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration))
+                if (!(kvp.Value is ReconcileAction.UseCwtPeak) && !(kvp.Value is ReconcileAction.ForcedIntegration) &&
+                    !(kvp.Value is ReconcileAction.WidenPeak))
+                {
                     continue;
+                }
                 var (apex, start, end) = CwtCandidateRecompute.OverrideBounds(kvp.Value);
                 if (!perFileReconTargets.TryGetValue(fileName, out var list))
                 {

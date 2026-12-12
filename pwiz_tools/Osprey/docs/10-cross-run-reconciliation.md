@@ -110,17 +110,20 @@ If fewer than 20 consensus points exist for a run, or the fit throws, `Refit` re
 
 `ReconciliationPlanner.Plan` (`Osprey.FDR/Reconciliation/ReconciliationPlanner.cs:65`) assigns each entry a `ReconcileAction`. For each entry it predicts `expectedRt = cal.Predict(consensusEntry.ConsensusLibraryRt)` from the refined (or fallback original) calibration (`ReconciliationPlanner.cs:212`), then compares apex proximity via `DetermineAction`.
 
-### The three actions
+### The four actions
 
-`ReconcileAction` (`Osprey.FDR/Reconciliation/ReconcileAction.cs`) is a discriminated union with a private constructor and three nested subclasses:
+`ReconcileAction` (`Osprey.FDR/Reconciliation/ReconcileAction.cs`) is a discriminated union with a private constructor and four nested subclasses:
 
 | Action | Condition (`ReconciliationPlanner.DetermineAction`, `ReconciliationPlanner.cs:248-291`) | What happens |
 |--------|------------------------------------------------------------------------------------------|--------------|
-| **Keep** (singleton `ReconcileAction.Keep`) | `\|apexRt - expectedRt\| <= rtTolerance` | No change; omitted from the returned map (implicit absence). |
-| **UseCwtPeak** | One of the entry's first-pass CWT candidates has `\|cand.ApexRt - expectedRt\| <= rtTolerance` | Switch to the candidate whose apex is **closest** to expectedRt. Carries `CandidateIndex`, `StartRt`, `ApexRt`, `EndRt`. |
+| **Keep** (singleton `ReconcileAction.Keep`) | `\|apexRt - expectedRt\| <= rtTolerance` and the boundaries are at least the consensus width | No change; omitted from the returned map (implicit absence). |
+| **WidenPeak** | `\|apexRt - expectedRt\| <= rtTolerance` but `EndRt - StartRt < MIN_PEAK_WIDTH_FRACTION * MedianPeakWidth` | Keep the apex; move each short side out to `apex ± halfWidth` (a side already wider is left). Carries `StartRt`, `ApexRt`, `EndRt`. Decided in `FilePlanner.SelectMoves`, which needs no CWT candidate for it. |
+| **UseCwtPeak** | One of the entry's first-pass CWT candidates has `\|cand.ApexRt - expectedRt\| <= rtTolerance` | Switch to the candidate whose apex is **closest** to expectedRt. Carries `CandidateIndex`, `StartRt`, `ApexRt`, `EndRt`; a candidate narrower than the consensus width is widened around its apex the same way. |
 | **ForcedIntegration** | Neither current peak nor any CWT candidate is within tolerance | Integrate at `expectedRt ± halfWidth`, where `halfWidth = MedianPeakWidth / 2` (`ReconciliationPlanner.cs:225`). |
 
 `DetermineAction` uses **apex proximity**, not boundary containment: a wrong-apex peak with a wide trailing edge spanning the expected RT is correctly rejected. CWT candidate selection also picks the closest apex, not merely any candidate whose boundaries overlap (`ReconciliationPlanner.cs:259-285`). Only non-Keep actions are stored, keyed `(fileName, entryIndex)` (`ReconciliationPlanner.cs:227-229`).
+
+**Width floor (C#-only).** First-pass CWT boundary detection on weak signal often stops early - at narrow zero-crossings of the consensus wavelet response, or at the valley guard - and a window whose edges sit on the peak loses much of its area to background subtraction when the result is quantified (Skyline re-integrates at the blib boundaries). Reconciliation therefore floors every reconciled peak at `MIN_PEAK_WIDTH_FRACTION` (1.0) times the peptide's consensus `MedianPeakWidth`: kept peaks become `WidenPeak`, re-picked candidates are widened in place, and `ForcedIntegration` is already the full consensus width. Decoys are not reconciled (`reconcileDecoys: false`), so they keep their first-pass boundaries; widened targets are rescored with the frozen first-pass model and mapped through the run's first-pass score-to-q table like every other moved peak. On a 127-run, multi-batch CSF EV experiment the floor brought the reference samples' median peptide CV (Skyline + PRISM) from 36.8% to 28.3%, against 29.9% at DIA-NN's boundaries.
 
 ### Entry preconditions
 

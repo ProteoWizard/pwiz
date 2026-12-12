@@ -32,6 +32,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Osprey.Chromatography;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.FDR.Reconciliation;
+using pwiz.Osprey.Tasks;
 
 namespace pwiz.Osprey.Test
 {
@@ -512,6 +513,122 @@ namespace pwiz.Osprey.Test
                 expectedMeasuredRt: 10.0, rtTolerance: 0.5, halfWidth: 0.3);
 
             Assert.IsInstanceOfType(action, typeof(ReconcileAction.ForcedIntegration));
+        }
+
+        /// <summary>
+        /// Boundaries narrower than the consensus median peak width are widened around their own
+        /// apex, on the short side(s) only: a kept peak becomes a WidenPeak action, and a re-picked
+        /// CWT candidate keeps its pick with widened boundaries. Peaks already as wide as the
+        /// consensus are left as they are.
+        /// </summary>
+        [TestMethod]
+        public void TestReconciliationWidthFloor()
+        {
+            // Re-picked candidates, consensus width 0.8 (half width 0.4), expected RT 10.0
+            ValidateRePickWidened(start: 9.95, apex: 10.0, end: 10.05, expectedStart: 9.6, expectedEnd: 10.4);
+            ValidateRePickWidened(start: 9.5, apex: 10.0, end: 10.05, expectedStart: 9.5, expectedEnd: 10.4);
+            ValidateRePickWidened(start: 9.55, apex: 10.0, end: 10.45, expectedStart: 9.55, expectedEnd: 10.45);
+
+            // Kept peaks: apex at the expected RT, MakeEntry gives boundaries apex -/+ 0.5 (width 1.0)
+            var narrow = MakeEntry(@"NARROW", apexRt: 10.0, score: 3.0,
+                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: 1);
+            narrow.StartRt = 9.9;
+            narrow.EndRt = 10.3;
+            var wide = MakeEntry(@"WIDE", apexRt: 10.0, score: 3.0,
+                isDecoy: false, precursorQ: 0.0, peptideQ: 0.0, entryId: 2);
+            var cals = new Dictionary<string, RTCalibration> { { @"f1", IdentityCalibration() } };
+            var consensus = new[]
+            {
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"NARROW", ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.8,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+                new PeptideConsensusRT
+                {
+                    ModifiedSequence = @"WIDE", ConsensusLibraryRt = 10.0, MedianPeakWidth = 0.8,
+                    NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+                },
+            };
+            var actions = ReconciliationPlanner.Plan(consensus,
+                new List<KeyValuePair<string, IReadOnlyList<FdrEntry>>> { Pair(@"f1", new[] { narrow, wide }) },
+                new Dictionary<string, IReadOnlyList<IReadOnlyList<CwtCandidate>>>(),
+                cals, cals, experimentFdr: 0.01);
+
+            Assert.AreEqual(1, actions.Count);
+            Assert.IsTrue(actions.TryGetValue((@"f1", 0), out var action));
+            Assert.IsInstanceOfType(action, typeof(ReconcileAction.WidenPeak));
+            var widen = (ReconcileAction.WidenPeak)action;
+            Assert.AreEqual(9.6, widen.StartRt, TOLERANCE);
+            Assert.AreEqual(10.0, widen.ApexRt, TOLERANCE);
+            Assert.AreEqual(10.4, widen.EndRt, TOLERANCE);
+
+            // Without a list to collect them, SelectMoves leaves kept peaks alone
+            var planner = new ReconciliationPlanner.FilePlanner(consensus,
+                new HashSet<(uint, byte)> { (1, 2), (2, 2) }, cals, cals);
+            Assert.AreEqual(0, planner.SelectMoves(@"f1", null, new[] { narrow, wide }).Count);
+
+            // A narrow decoy paired with NARROW is widened only when decoys are reconciled. The
+            // second pass carries every decoy's first-pass values forward, so production plans
+            // targets only and the decoy keeps its first-pass boundaries.
+            var narrowDecoy = MakeEntry(@"DECOY_NARROW", apexRt: 10.0, score: 1.0,
+                isDecoy: true, precursorQ: 1.0, peptideQ: 1.0, entryId: 1 | 0x80000000u);
+            narrowDecoy.StartRt = 9.9;
+            narrowDecoy.EndRt = 10.3;
+            var consensusWithDecoy = consensus.Append(new PeptideConsensusRT
+            {
+                ModifiedSequence = @"DECOY_NARROW", IsDecoy = true, ConsensusLibraryRt = 10.0,
+                MedianPeakWidth = 0.8, NRunsDetected = 3, ApexLibraryRtMad = 0.02,
+            }).ToList();
+            var survivors = new List<FdrEntry> { narrow, wide, narrowDecoy };
+            var passing = new HashSet<(uint, byte)> { (1, 2), (2, 2) };
+            var withDecoys = new List<KeyValuePair<int, ReconcileAction>>();
+            new ReconciliationPlanner.FilePlanner(consensusWithDecoy, passing, cals, cals, reconcileDecoys: true)
+                .SelectMoves(@"f1", null, survivors, withDecoys);
+            Assert.AreEqual(2, withDecoys.Count);
+            var targetsOnly = new List<KeyValuePair<int, ReconcileAction>>();
+            new ReconciliationPlanner.FilePlanner(consensusWithDecoy, passing, cals, cals, reconcileDecoys: false)
+                .SelectMoves(@"f1", null, survivors, targetsOnly);
+            Assert.AreEqual(1, targetsOnly.Count);
+            Assert.AreEqual(0, targetsOnly[0].Key);
+
+            // The widening reaches the rescore through the run's reconciliation file: planned,
+            // written by PartialRun, and hydrated onto the survivor it names
+            var plan = new RescorePlan(null, true)
+            {
+                Widenings = new Dictionary<uint, ReconcileAction> { { narrow.EntryId, targetsOnly[0].Value } },
+            };
+            var file = RunReconciliationPlanner.PartialRun(plan);
+            Assert.AreEqual(1, file.WidenPeakActions.Count);
+            var run = new RunRescoreInputs
+            {
+                FileName = @"f1",
+                InputPath = @"f1.mzML",
+                Survivors = survivors,
+                ReconciliationActions = new Dictionary<(string FileName, int Index), ReconcileAction>(),
+            };
+            RescoreHydration.ApplyPlan(run, file);
+            Assert.AreEqual(1, run.ReconciliationActions.Count);
+            Assert.IsTrue(run.ReconciliationActions.TryGetValue((@"f1", 0), out var hydrated));
+            var hydratedWiden = (ReconcileAction.WidenPeak)hydrated;
+            Assert.AreEqual(9.6, hydratedWiden.StartRt, TOLERANCE);
+            Assert.AreEqual(10.0, hydratedWiden.ApexRt, TOLERANCE);
+            Assert.AreEqual(10.4, hydratedWiden.EndRt, TOLERANCE);
+        }
+
+        private static void ValidateRePickWidened(double start, double apex, double end,
+            double expectedStart, double expectedEnd)
+        {
+            var cwt = new[] { new CwtCandidate { ApexRt = apex, StartRt = start, EndRt = end } };
+            var action = ReconciliationPlanner.DetermineAction(
+                apexRt: 15.0, cwtCandidates: cwt,
+                expectedMeasuredRt: 10.0, rtTolerance: 0.5, halfWidth: 0.4);
+            Assert.IsInstanceOfType(action, typeof(ReconcileAction.UseCwtPeak));
+            var use = (ReconcileAction.UseCwtPeak)action;
+            Assert.AreEqual(0, use.CandidateIndex);
+            Assert.AreEqual(apex, use.ApexRt, TOLERANCE);
+            Assert.AreEqual(expectedStart, use.StartRt, TOLERANCE);
+            Assert.AreEqual(expectedEnd, use.EndRt, TOLERANCE);
         }
 
         #endregion
