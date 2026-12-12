@@ -426,7 +426,9 @@ full parquet used to go. The full layout above is written only as the features c
 `WriteFields(..., stub: true)`:
 
 - **Scalars (4)**: `entry_id`, `is_decoy`, `charge`, and the one feature column
-  `fragment_coelution_sum`.
+  `fragment_coelution_sum`. `entry_id` is delta-packed (`DELTA_BINARY_PACKED`): the rows
+  ascend by it, so the ids are stored as small steps, about a sixth of their plain size. It
+  stays the library's own id, decoy bit included, so it joins to the library directly.
 - **Peak location (3), coded**: `apex_index`, `start_span`, `end_span`. A scored peak's apex,
   start and end are the retention times of three spectra of the run, so a run's millions of
   rows hold only as many distinct times as it has spectra. The file lists each distinct time
