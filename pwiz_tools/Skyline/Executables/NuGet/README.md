@@ -5,9 +5,10 @@ the package metadata and the version of the Skyline built from the same commit. 
 Skyline (`build.bat`, `Build-Skyline.ps1`) builds them, and each build leaves exactly one
 `.nupkg` and `.snupkg` per package in `pwiz_tools\Skyline\bin\nuget`.
 
-| Package | Project |
-|---|---|
-| ProteoWizard.Skyline.JsonToolClient | `SkylineJsonToolClient` |
+| Package | Project | For |
+|---|---|---|
+| ProteoWizard.Skyline.JsonToolClient | `SkylineJsonToolClient` | calling a running Skyline (`SkylineSession`, `SkylineJsonToolClient`) |
+| ProteoWizard.Skyline.ToolBuild | `SkylineToolBuild` | building a tool: checks `tool-inf\tool.json`, writes `info.properties`, makes the tool zip on publish |
 
 Package IDs start with `ProteoWizard.`: nuget.org reserves the `Skyline.` prefix for Skyline
 Communications.
@@ -19,10 +20,11 @@ nuget.org. Make an API key on int.nugettest.org, put it in an environment variab
 from `pwiz_tools\Skyline`:
 
 ```
-dotnet nuget push bin\nuget\ProteoWizard.Skyline.JsonToolClient.*.nupkg --source https://apiint.nugettest.org/v3/index.json --api-key %NUGET_TEST_API_KEY%
+dotnet nuget push bin\nuget\ProteoWizard.*.nupkg --source https://apiint.nugettest.org/v3/index.json --api-key %NUGET_TEST_API_KEY%
 ```
 
-The `.snupkg` beside it is pushed with it. A server refuses a version it already has, and the
+A `.snupkg` beside a package is pushed with it. Push the packages together: a tool references
+both at the same version. A server refuses a version it already has, and the
 version changes only with the date of the commit, so a second push from the same day needs
 `-p:SkylineNumericVersion=...` on the build.
 

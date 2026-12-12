@@ -382,7 +382,9 @@ namespace pwiz.SkylineTestFunctional
         private void TestStartMcpConnection()
         {
             string connectionFilePath;
-            using (var pipeServer = new JsonToolServer(@"test-mcp-" + Guid.NewGuid()))
+            // A GUID, as $(SkylineConnection) gives a tool
+            string connectionName = Guid.NewGuid().ToString();
+            using (var pipeServer = new JsonToolServer(connectionName))
             {
                 pipeServer.Start();
                 connectionFilePath = JsonToolConstants.GetConnectionFilePath(pipeServer.PipeName);
@@ -395,6 +397,15 @@ namespace pwiz.SkylineTestFunctional
                     AssertEx.AreEqual(Install.ProgramNameAndVersion, (string) status[nameof(JsonToolConstants.JSON.version)]);
                 }
                 Assert.IsTrue(File.Exists(connectionFilePath), @"StartMcpConnection wrote no connection file.");
+
+                // A tool started by Skyline finds the pipe among its arguments; one run outside Skyline
+                // finds the Skyline that connected last, which is this one
+                string processId = Process.GetCurrentProcess().Id.ToString();
+                var fromArguments = SkylineSession.FromArguments(new[] { @"--report", @"Peptides", connectionName });
+                AssertEx.AreEqual(processId, fromArguments.Call(client => client.GetProcessId()));
+                var running = SkylineSession.FindRunning();
+                Assert.IsNotNull(running, @"SkylineSession.FindRunning did not find the connection file.");
+                AssertEx.AreEqual(pipeServer.PipeName, running.PipeName);
             }
             Assert.IsFalse(File.Exists(connectionFilePath), @"Disposing the server left its connection file behind.");
         }

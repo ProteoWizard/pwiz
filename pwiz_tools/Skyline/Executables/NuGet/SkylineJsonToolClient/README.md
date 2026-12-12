@@ -8,29 +8,28 @@ Supports .NET Framework 4.7.2 and later (through .NET Standard 2.0) and .NET 10 
 
 ## Connecting from an external tool
 
-Skyline passes its connection name to a tool through the `$(SkylineConnection)` macro in the
-tool's `tool-inf\*.properties` file:
+Skyline tells a tool how to reach it through the `$(SkylineConnection)` macro in the arguments
+of the tool's menu item in `tool-inf\tool.json`:
 
-```
-Title = My Tool
-Command = $(ToolDir)\MyTool.exe
-Arguments = --connection_name $(SkylineConnection)
+```json
+{ "title": "My Tool", "command": "MyTool.exe", "arguments": "$(SkylineConnection)" }
 ```
 
-The tool turns the name into a pipe name and connects:
+`SkylineSession` finds it among the tool's arguments and connects for each call, because
+Skyline closes the connection after every response:
 
 ```csharp
 using SkylineTool;
 
-string pipeName = JsonToolConstants.GetJsonPipeName(connectionName);
-using (var client = SkylineJsonToolClient.Connect(pipeName))
-{
-    string path = client.GetDocumentPath();
-    var status = client.GetDocumentStatus();
-}
+var skyline = SkylineSession.FromArguments(args);
+string path = skyline.Call(client => client.GetDocumentPath());
+var status = skyline.Call(client => client.GetDocumentStatus());
 ```
 
-`IJsonToolService` lists every call.
+`IJsonToolService` lists every call. To run the tool outside Skyline while developing it, start
+Skyline, choose Tools > AI Connector, and use `SkylineSession.FindRunning()`.
+
+The ProteoWizard.Skyline.ToolBuild package builds the tool's zip from its project.
 
 ## Versions
 
