@@ -356,4 +356,13 @@
   <data name="NistLibraryBase_ParseName_Failed_to_understand_entry___0___starting_at_line__1_" xml:space="preserve">
     <value>无法解读从第 {1} 行开始的“{0}”条目</value>
   </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules" xml:space="preserve">
+    <value>库分子</value>
+  </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides" xml:space="preserve">
+    <value>库肽段</value>
+  </data>
+  <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
+    <value>跳过{0}已经存在</value>
+  </data>
 </root>

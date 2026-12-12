@@ -2020,7 +2020,7 @@ namespace pwiz.Skyline.SettingsUI
                 }
             }
 
-            if (pepMatcher.EnsureDuplicateProteinFilter(this, true, entryCreatorList) == DialogResult.Cancel)
+            if (EnsureDuplicateProteinFilter(pepMatcher, this, true, entryCreatorList) == DialogResult.Cancel)
                 return;
 
             IdentityPath toPath = Program.MainWindow.SelectedPath;
@@ -2269,7 +2269,7 @@ namespace pwiz.Skyline.SettingsUI
             {
                 longWaitDlg.Text = hasSmallMolecules ? SettingsUIResources.ViewLibraryDlg_AddAllPeptides_Matching_Molecules : SettingsUIResources.ViewLibraryDlg_AddAllPeptides_Matching_Peptides;
                 longWaitDlg.Message = hasSmallMolecules ? SettingsUIResources.ViewLibraryDlg_AddAllPeptides_Matching_molecules_to_the_current_document_settings : SettingsUIResources.ViewLibraryDlg_AddAllPeptides_Matching_peptides_to_the_current_document_settings;
-                longWaitDlg.PerformWork(this, 1000, broker => pepMatcher.AddAllPeptidesToDocument(broker, entryCreatorList));
+                longWaitDlg.PerformWork(this, 1000, broker => AddAllPeptidesToDocument(pepMatcher, broker, entryCreatorList));
                 newDocument = pepMatcher.DocAllPeptides;
                 if (longWaitDlg.IsCanceled || newDocument == null)
                     return;
@@ -2377,6 +2377,51 @@ namespace pwiz.Skyline.SettingsUI
 
             Program.MainWindow.SelectedPath = selectedPath;
             Document.Settings.UpdateDefaultModifications(true, true);
+        }
+
+        /// <summary>
+        /// Matches library peptides to the current document settings and adds them to the document.
+        /// This needs to be one function so that we can use one LongWaitDlg.
+        /// </summary>
+        private static void AddAllPeptidesToDocument(ViewLibraryPepMatching pepMatcher, ILongWaitBroker broker, AuditLogEntryCreatorList entryCreators)
+        {
+            pepMatcher.MatchAllPeptides(broker);
+            if (broker.IsCanceled)
+                return;
+
+            if (pepMatcher.MatchedPeptideCount == 0)
+                return;
+
+            // LEGACY: This is a one-off case where we need to show a dialog during long-wait processing.
+            // We cast to LongWaitDlg directly rather than keeping ShowDialog on ILongWaitBroker, since
+            // non-UI implementations (CommandProgressMonitor, AssociateProteinResults.ProgressImpl) cannot support this pattern.
+            // This allows us to remove UI dependencies from ILongWaitBroker while preserving existing behavior.
+            var brokerUI = broker as LongWaitDlg;
+            if (brokerUI != null && brokerUI.ShowDialog(wnd => EnsureDuplicateProteinFilter(pepMatcher, wnd, false, entryCreators)) == DialogResult.Cancel)
+                return;
+
+            pepMatcher.AddAllMatchedPeptides(broker);
+        }
+
+        /// <summary>
+        /// If peptides match to multiple proteins, ask the user what they want to do with these
+        /// peptides.
+        /// </summary>
+        private static DialogResult EnsureDuplicateProteinFilter(ViewLibraryPepMatching pepMatcher, IWin32Window parent, bool single, AuditLogEntryCreatorList entryCreators)
+        {
+            var result = DialogResult.OK;
+            if (pepMatcher.HasFilterChoices)
+            {
+                using (var peptideProteinsDlg =
+                    new FilterMatchedPeptidesDlg(pepMatcher.MultipleProteinsPerPeptideCount, pepMatcher.UnmatchedPeptidesCount,
+                        pepMatcher.FilteredPeptidesCount, single, pepMatcher.HasSmallMoleculeMatches))
+                {
+                    result = peptideProteinsDlg.ShowDialog(parent);
+                    if (entryCreators != null)
+                        entryCreators.Add(peptideProteinsDlg.FormSettings.EntryCreator);
+                }
+            }
+            return result;
         }
 
         // User wants to go to the previous page. Update the page info.

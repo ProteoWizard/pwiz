@@ -64,6 +64,18 @@ internal sealed class MultiButtonMsgDlg : MessageDialog
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
+    /// <summary>
+    /// Asks the question over <paramref name="owner"/> with a button named <paramref name="okText"/> and Cancel,
+    /// as new MultiButtonMsgDlg(message, btnText) asks it; the task gives true for the named button.
+    /// </summary>
+    public static Task<bool> ShowOkCancel(Window owner, string message, string okText)
+    {
+        var buttonTexts = new Dictionary<MessageResult, string> { { MessageResult.Ok, okText } };
+        return new MultiButtonMsgDlg(message, MessageButtons.OkCancel, MessageResult.Ok, buttonTexts).ShowMessage(owner)
+            .ContinueWith(task => task.Result == MessageResult.Ok,
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
     /// <summary>Asks the question over <paramref name="owner"/>; the task gives true for OK.</summary>
     public static Task<bool> ShowOkCancel(Window owner, string message)
     {

@@ -3597,33 +3597,6 @@ namespace pwiz.Skyline.SettingsUI {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Library Molecules.
-        /// </summary>
-        public static string ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules {
-            get {
-                return ResourceManager.GetString("ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Library Peptides.
-        /// </summary>
-        public static string ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides {
-            get {
-                return ResourceManager.GetString("ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Skipping {0} already present.
-        /// </summary>
-        public static string ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present {
-            get {
-                return ResourceManager.GetString("ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to {0}{1} m/z.
         /// </summary>
         public static string ViewLibSpectrumGraphItem_Title__0__1_ {

@@ -20,22 +20,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Forms;
 using NHibernate;
 using pwiz.Common.Collections;
 using pwiz.ProteomeDatabase.API;
-using pwiz.Skyline.Alerts;
-using pwiz.Skyline.Controls;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
-using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Util;
 
 
-namespace pwiz.Skyline.SettingsUI
+namespace pwiz.Skyline.Model.Lib
 {
     /// <summary>
     /// Matches document peptides to library peptides.
@@ -102,26 +98,12 @@ namespace pwiz.Skyline.SettingsUI
         }
 
         /// <summary>
-        /// Matches library peptides to the current document settings and adds them to the document.
-        /// This needs to be one function so that we can use one LongWaitDlg. 
+        /// Adds the peptides <see cref="MatchAllPeptides"/> matched to the document it was given, inserted at
+        /// <see cref="AddAllPeptidesSelectedPath"/>, giving the new document in <see cref="DocAllPeptides"/>
+        /// and the path to select in <see cref="AddAllPeptidesSelectedPath"/>.
         /// </summary>
-        public void AddAllPeptidesToDocument(ILongWaitBroker broker, AuditLogEntryCreatorList entryCreators)
+        public void AddAllMatchedPeptides(ILongWaitBroker broker)
         {
-            MatchAllPeptides(broker);
-            if (broker.IsCanceled)
-                return;
-
-            if (MatchedPeptideCount == 0)
-                return;
-
-            // LEGACY: This is a one-off case where we need to show a dialog during long-wait processing.
-            // We cast to LongWaitDlg directly rather than keeping ShowDialog on ILongWaitBroker, since
-            // non-UI implementations (CommandProgressMonitor, AssociateProteinResults.ProgressImpl) cannot support this pattern.
-            // This allows us to remove UI dependencies from ILongWaitBroker while preserving existing behavior.
-            var brokerUI = broker as LongWaitDlg;
-            if (brokerUI != null && brokerUI.ShowDialog(wnd => EnsureDuplicateProteinFilter(wnd, entryCreators)) == DialogResult.Cancel)
-                return;
-
             IdentityPath selectedPath;
             IdentityPath toPath = AddAllPeptidesSelectedPath;
 
@@ -129,35 +111,37 @@ namespace pwiz.Skyline.SettingsUI
             AddAllPeptidesSelectedPath = selectedPath;
         }
 
-        public DialogResult EnsureDuplicateProteinFilter(IWin32Window parent, AuditLogEntryCreatorList entryCreators)
+        /// <summary>The matched peptides that match more than one protein.</summary>
+        public int MultipleProteinsPerPeptideCount
         {
-            return EnsureDuplicateProteinFilter(parent, false, entryCreators);
+            get { return PeptideMatches.Values.Count(pepMatch => pepMatch.Proteins != null && pepMatch.Proteins.Count > 1); }
+        }
+
+        /// <summary>The matched peptides that match no protein when proteins are associated.</summary>
+        public int UnmatchedPeptidesCount
+        {
+            get { return PeptideMatches.Values.Count(pepMatch => pepMatch.Proteins != null && pepMatch.Proteins.Count == 0); }
+        }
+
+        /// <summary>The matched peptides that do not pass the document's peptide filter settings.</summary>
+        public int FilteredPeptidesCount
+        {
+            get { return PeptideMatches.Values.Count(pepMatch => !pepMatch.MatchesFilterSettings); }
         }
 
         /// <summary>
-        /// If peptides match to multiple proteins, ask the user what they want to do with these
-        /// peptides. 
+        /// True when a matched peptide matches several proteins or none, or fails the filter settings, so the
+        /// user must choose how to handle them before they are added.
         /// </summary>
-        public DialogResult EnsureDuplicateProteinFilter(IWin32Window parent, bool single, AuditLogEntryCreatorList entryCreators)
+        public bool HasFilterChoices
         {
-            var result = DialogResult.OK;
-            var multipleProteinsPerPeptideCount = PeptideMatches.Values.Count(
-                pepMatch => pepMatch.Proteins != null && pepMatch.Proteins.Count > 1);
-            var unmatchedPeptidesCount =
-                PeptideMatches.Values.Count(pepMatch => pepMatch.Proteins != null && pepMatch.Proteins.Count == 0);
-            var filteredPeptidesCount = PeptideMatches.Values.Count(pepMatch => !pepMatch.MatchesFilterSettings);
-            if(multipleProteinsPerPeptideCount > 0 || unmatchedPeptidesCount > 0 || filteredPeptidesCount > 0)
-            {
-                var hasSmallMolecules = PeptideMatches.Any(p => !p.Key.IsProteomic);
-                using (var peptideProteinsDlg =
-                    new FilterMatchedPeptidesDlg(multipleProteinsPerPeptideCount, unmatchedPeptidesCount, filteredPeptidesCount, single, hasSmallMolecules))
-                {
-                    result = peptideProteinsDlg.ShowDialog(parent);
-                    if (entryCreators != null)
-                        entryCreators.Add(peptideProteinsDlg.FormSettings.EntryCreator);
-                }
-            }
-            return result;
+            get { return MultipleProteinsPerPeptideCount > 0 || UnmatchedPeptidesCount > 0 || FilteredPeptidesCount > 0; }
+        }
+
+        /// <summary>True when any matched entry is a small molecule.</summary>
+        public bool HasSmallMoleculeMatches
+        {
+            get { return PeptideMatches.Any(p => !p.Key.IsProteomic); }
         }
 
         private const int PERCENT_PEPTIDE_MATCH = 50;
@@ -405,9 +389,10 @@ namespace pwiz.Skyline.SettingsUI
         /// </summary>
         public SrmDocument AddPeptides(SrmDocument document, ILongWaitBroker broker, IdentityPath toPath, out IdentityPath selectedPath)
         {
+            // A path to the tree's insert node, which is no molecule group, adds to the end
             if (toPath != null &&
                 toPath.Depth == (int)SrmDocument.Level.MoleculeGroups &&
-                ReferenceEquals(toPath.GetIdentity((int)SrmDocument.Level.MoleculeGroups), SequenceTree.NODE_INSERT_ID))
+                !(toPath.GetIdentity((int)SrmDocument.Level.MoleculeGroups) is PeptideGroup))
             {
                 toPath = null;
             }
@@ -726,7 +711,7 @@ namespace pwiz.Skyline.SettingsUI
                     // ignore it.
                     if (peptideGroupDocNode.Children.Contains(nodePep => Equals(((PeptideDocNode) nodePep).Key, newNodePep.Key)))
                     {
-                        Console.WriteLine(SettingsUIResources.ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present, newNodePep.Peptide.Target);
+                        Console.WriteLine(LibResources.ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present, newNodePep.Peptide.Target);
                         continue;
                     }
                     // Otherwise, add it to the list of children for the PeptideGroupNode.
@@ -911,8 +896,8 @@ namespace pwiz.Skyline.SettingsUI
                 // If library provides a RefSpectraProteins table, use that to name the group
                 // TODO(bspratt) for now we will use RefSpectraProteins names only for small molecules
                 var genericLibraryPeptidesGroupName = hasSmallMolecules
-                    ? SettingsUIResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules
-                    : SettingsUIResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides;
+                    ? LibResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules
+                    : LibResources.ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides;
                 var nodeName = string.IsNullOrEmpty(proteinName) || 
                                listPeptides.Any(p => p.IsProteomic) // TODO(bspratt) revisit this caution-driven decision
                     ? genericLibraryPeptidesGroupName

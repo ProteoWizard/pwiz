@@ -46,6 +46,7 @@ using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Find;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
+using pwiz.Skyline.Model.Lists;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Tools;
@@ -2071,6 +2072,40 @@ internal sealed class MainWindow : Window
         _groupComparisonsMenu.Items.Add(addGroupComparison);
         FillSubmenu(_listsMenu, dataSettings?.Lists.Select(list => list.ListName), "(none)",
                     name => ShowLiveReport("ListGridForm:" + name, name, () => new ListGridView(name)));
+        // As ViewMenu's listsMenuItem: Define New List comes first, before the document's lists
+        var defineNewList = new MenuItem { Header = "_Define New List..." };
+        defineNewList.Click += (_, _) => AddListDefinition();
+        _listsMenu.Items.Insert(0, defineNewList);
+    }
+
+    /// <summary>
+    /// As SkylineWindow.AddListDefinition: a new list, designed in a <see cref="SettingsUI.ListDesigner"/>, joins the saved
+    /// lists and the document's.
+    /// </summary>
+    private void AddListDefinition()
+    {
+        if (Document == null)
+        {
+            _status.Text = "Open a Skyline document with File > Open.";
+            return;
+        }
+        new SettingsUI.ListDesigner(ListData.EMPTY, Settings.Default.ListDefList).ShowDialog<ListData?>(this).ContinueWith(task =>
+        {
+            var listData = task.Result;
+            if (listData == null || Document == null)
+                return;
+            try
+            {
+                Settings.Default.ListDefList = Settings.Default.ListDefList.ChangeAdd(listData);
+                _documentWindow.ModifyDocument("Add Fold Change",
+                    doc => doc.ChangeSettings(doc.Settings.ChangeDataSettings(doc.Settings.DataSettings.AddListDef(listData))),
+                    AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _ = MessageDialog.ShowAsync(this, "Failed to add the list: " + e.Message, AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     private static void FillSubmenu(MenuItem menu, IEnumerable<string>? names, string empty, Action<string> show)

@@ -406,4 +406,13 @@ This usually means the search returned no identifications, or the cutoff is set 
   <data name="OspreyProgressMonitor_GetTaskName_Second_pass_FDR" xml:space="preserve">
     <value>Second-pass FDR</value>
   </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Molecules" xml:space="preserve">
+    <value>Library Molecules</value>
+  </data>
+  <data name="ViewLibraryPepMatching_AddPeptidesToLibraryGroup_Library_Peptides" xml:space="preserve">
+    <value>Library Peptides</value>
+  </data>
+  <data name="ViewLibraryPepMatching_AddProteomePeptides_Skipping__0__already_present" xml:space="preserve">
+    <value>Skipping {0} already present</value>
+  </data>
 </root>
