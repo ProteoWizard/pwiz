@@ -77,6 +77,7 @@ internal sealed class RefineMenu
         refine.Items.Add(new Separator());
         refine.Items.Add(Item("_Reintegrate...", ShowReintegrateDialog));
         refine.Items.Add(Item("Add _Decoys...", AddDecoys));
+        refine.Items.Add(Item("C_ompare Peak Scoring...", ShowCompareModelsDlg));
         // Nothing to refine without a document
         refine.SubmenuOpened += (_, _) =>
         {
@@ -339,6 +340,30 @@ internal sealed class RefineMenu
                 return reintegrated;
             }, formSettings.EntryCreator.Create);
         }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
+    /// Refine > Compare Peak Scoring, as RefineMenu.ShowCompareModelsDlg: for a document whose results are loaded,
+    /// the peaks of peak scoring models and peak boundary files compared with its own in a
+    /// <see cref="EditUI.ComparePeakPickingDlg"/>.
+    /// </summary>
+    public void ShowCompareModelsDlg()
+    {
+        if (_mainWindow.Document is not { } document)
+            return;
+        string? error = null;
+        if (!document.Settings.HasResults)
+            error = "The document must have imported results.";
+        else if (document.MoleculeCount == 0)
+            error = "The document must have targets in order to compare model peak picking.";
+        else if (!document.IsLoaded)
+            error = "The document must be fully loaded in order to compare model peak picking.";
+        if (error != null)
+        {
+            _ = MessageDialog.ShowAsync(_mainWindow, error, MainWindow.AppName);
+            return;
+        }
+        new EditUI.ComparePeakPickingDlg(_mainWindow, document).Show(_mainWindow);
     }
 
     /// <summary>
