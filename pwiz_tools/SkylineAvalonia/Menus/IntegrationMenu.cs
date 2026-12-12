@@ -23,14 +23,19 @@ using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Util;
+using pwiz.SkylineAvalonia.EditUI;
+using SkylineResources = pwiz.Skyline.Properties.Resources;
 
 namespace pwiz.SkylineAvalonia.Menus;
 
 /// <summary>
 /// Edit > Integration, as the Integration menu of Skyline's EditMenu: the peak of the selected peptides in the
-/// selected replicate applied to the other replicates, all of them or those after it, or removed.
+/// selected replicate applied to the other replicates, all of them or those after it, or removed, and which
+/// replicates have their peaks changed together.
 /// </summary>
 internal sealed class IntegrationMenu
 {
@@ -53,16 +58,62 @@ internal sealed class IntegrationMenu
         var removePeak = new MenuItem { Header = "_Remove Peak" };
         removePeak.Click += (_, _) => RemovePeak();
         integration.Items.Add(removePeak);
-        // As EditMenu.integrationToolStripMenuItem_DropDownOpening: a peak can be applied only from a document with results
+        integration.Items.Add(new Separator());
+        var synchronize = new MenuItem { Header = "S_ynchronize Integration..." };
+        synchronize.Click += (_, _) => ShowSynchronizedIntegrationDlg();
+        integration.Items.Add(synchronize);
+        // As EditMenu.EditToolStripMenuItemDropDownOpening: a peak can be applied only from a document with results,
+        // and not to the subsequent replicates while integration is synchronized
         integration.SubmenuOpened += (_, _) =>
-            applyAll.IsEnabled = applySubsequent.IsEnabled = removePeak.IsEnabled = _mainWindow.Document?.Settings.HasResults ?? false;
+        {
+            var document = _mainWindow.Document;
+            bool hasResults = document?.Settings.HasResults ?? false;
+            applyAll.IsEnabled = removePeak.IsEnabled = synchronize.IsEnabled = hasResults;
+            applySubsequent.IsEnabled = hasResults && !document!.GetSynchronizeIntegrationChromatogramSets().Any();
+        };
         return integration;
     }
 
     /// <summary>
+    /// As EditMenu.ShowSynchronizedIntegrationDialog: the replicates chosen have their peaks changed together, a
+    /// change of the transition settings logged as one.
+    /// </summary>
+    public void ShowSynchronizedIntegrationDlg()
+    {
+        if (_mainWindow.Document is not { Settings.HasResults: true } document)
+            return;
+        new SynchronizedIntegrationDlg(document).ShowDialog<SynchronizedIntegrationDlg.Choice?>(_mainWindow).ContinueWith(task =>
+        {
+            if (task.Result is not { } choice)
+                return;
+            var existing = _mainWindow.Document?.Settings.TransitionSettings.Integration;
+            if (existing == null || choice.GroupByPersistedString == existing.SynchronizedIntegrationGroupBy &&
+                choice.All == existing.SynchronizedIntegrationAll &&
+                ArrayUtil.EqualsDeep(existing.SynchronizedIntegrationTargets, choice.Targets))
+            {
+                return;
+            }
+            string groupByText = string.IsNullOrEmpty(choice.GroupByPersistedString)
+                ? SkylineResources.GroupByItem_ToString_Replicates
+                : choice.GroupByPersistedString;
+            try
+            {
+                _mainWindow.DocumentWindow.ModifyDocument(
+                    "Change synchronized integration to " + groupByText + ":" + string.Join(",", choice.Targets),
+                    doc => doc.ChangeSettings(doc.Settings.ChangeTransitionIntegration(integration =>
+                        integration.ChangeSynchronizedIntegration(choice.GroupByPersistedString, choice.All, choice.Targets))),
+                    AuditLogEntry.SettingsLogFunction);
+            }
+            catch (Exception e)
+            {
+                _ = MessageDialog.ShowAsync(_mainWindow, "Failed to change synchronized integration: " + e.Message, MainWindow.AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>
     /// As EditMenu.RemovePeak: the peaks of the selected precursor, or of each precursor of the selected peptide,
-    /// removed in the selected replicate's file. Synchronized integration is not ported, so the other replicates
-    /// keep theirs.
+    /// removed in the selected replicate's file, and in the other replicates whose integration is synchronized with it.
     /// </summary>
     public void RemovePeak()
     {
@@ -89,8 +140,9 @@ internal sealed class IntegrationMenu
         try
         {
             documentWindow.ModifyDocument("Remove peak",
-                doc => groupPaths.Aggregate(doc, (current, path) => current.ChangePeak(path, chromSet.Name, filePath, null,
-                    0, 0, UserSet.TRUE, PeakIdentification.FALSE, false)),
+                doc => groupPaths.Aggregate(doc, (current, path) => MainWindow.ChangeSynchronizedPeaks(
+                    current.ChangePeak(path, chromSet.Name, filePath, null, 0, 0, UserSet.TRUE, PeakIdentification.FALSE, false),
+                    path, chromSet.Name, filePath, 0, 0)),
                 docPair => AuditLogEntry.CreateSimpleEntry(messageType, docPair.OldDocumentType, name, chromSet.Name));
         }
         catch (Exception e)
@@ -102,9 +154,9 @@ internal sealed class IntegrationMenu
     /// <summary>
     /// As EditMenu.ApplyPeak: for each peptide selected, the peak of its selected precursor, or the one
     /// PeakMatcher picks, in the selected replicate's file applied to the other replicates, all of them or only
-    /// those after it. One change of the document, whose audit log names the peptide changed or counts them.
-    /// The work runs on another thread with its progress in the status bar. Synchronized integration is not
-    /// ported, so its peaks are applied as without it.
+    /// those after it. While integration is synchronized, the peak is instead given to the replicates synchronized
+    /// with the selected one. One change of the document, whose audit log names the peptide changed or counts them.
+    /// The work runs on another thread with its progress in the status bar.
     /// </summary>
     public void ApplyPeak(bool subsequent)
     {
@@ -162,8 +214,17 @@ internal sealed class IntegrationMenu
                 {
                     continue;
                 }
-                documentNew = PeakMatcher.ApplyPeak(progressMonitor, progressStatus, documentNew, peptideGroupDocNode.PeptideGroup,
-                    peptideDocNode, transitionGroupDocNode, resultsIndex, resultsFile, subsequent, null, false);
+                if (documentNew.GetSynchronizeIntegrationChromatogramSets().Any())
+                {
+                    var chromInfo = TransitionGroupDocNode.FindChromInfo(documentNew, transitionGroupDocNode, chromSet.Name, filePath)!;
+                    documentNew = MainWindow.ChangeSynchronizedPeaks(documentNew, new IdentityPath(peptidePath, transitionGroupDocNode.TransitionGroup),
+                        chromSet.Name, filePath, chromInfo.StartRetentionTime.GetValueOrDefault(), chromInfo.EndRetentionTime.GetValueOrDefault());
+                }
+                else
+                {
+                    documentNew = PeakMatcher.ApplyPeak(progressMonitor, progressStatus, documentNew, peptideGroupDocNode.PeptideGroup,
+                        peptideDocNode, transitionGroupDocNode, resultsIndex, resultsFile, subsequent, null, false);
+                }
                 if (!Equals(peptideDocNode, documentNew.FindNode(peptidePath)))
                     changedPaths.Add(auditLogProperty);
             }

@@ -2151,6 +2151,36 @@ internal sealed class MainWindow : Window
         _chromatogramItem.IsEnabled = _chromatogramsMenu.IsEnabled = replicates.Count > 0;
     }
 
+    /// <summary>
+    /// As SkylineWindow.GetSynchronizedPeakBoundChanges and ChangePeakBounds: when the replicate is one whose
+    /// integration is synchronized, the peak of the precursor in its file is given the same start and end, or
+    /// removed, in every other file of the synchronized replicates that has chromatograms for it. Times are not
+    /// aligned between files, as Skyline aligns them only while its chromatogram graphs are aligned.
+    /// </summary>
+    public static SrmDocument ChangeSynchronizedPeaks(SrmDocument document, IdentityPath groupPath, string replicateName,
+        MsDataFileUri filePath, double? startTime, double? endTime)
+    {
+        var syncTargets = document.GetSynchronizeIntegrationChromatogramSets().ToList();
+        var thisChromSet = syncTargets.FirstOrDefault(chromSet => Equals(chromSet.Name, replicateName));
+        if (thisChromSet == null || document.FindNode(groupPath) is not TransitionGroupDocNode nodeGroup)
+            return document;
+        var thisFile = thisChromSet.FindFile(filePath);
+        foreach (var chromSet in syncTargets)
+        {
+            foreach (var info in chromSet.MSDataFileInfos)
+            {
+                if (ReferenceEquals(chromSet, thisChromSet) && ReferenceEquals(thisFile, info.FileId) ||
+                    TransitionGroupDocNode.FindChromInfo(document, nodeGroup, chromSet.Name, info.FilePath) == null)
+                {
+                    continue;
+                }
+                document = document.ChangePeak(groupPath, chromSet.Name, info.FilePath, null, startTime, endTime,
+                    UserSet.TRUE, null, false);
+            }
+        }
+        return document;
+    }
+
     /// <summary>The file whose chromatograms the replicate's chromatogram graph shows, or null without one.</summary>
     public MsDataFileUri? ChromatogramFilePath(string replicateName) =>
         _chromatogramGraphs.Select(graph => graph.Content).OfType<ChromatogramView>()
@@ -2166,8 +2196,10 @@ internal sealed class MainWindow : Window
     {
         bool remove = !change.StartTime.HasValue;
         _documentWindow.ModifyDocument(remove ? "Remove peak" : "Change peak",
-            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => current.ChangePeak(path, change.ReplicateName,
-                change.FilePath, null, change.StartTime, change.EndTime, UserSet.TRUE, null, false)),
+            doc => change.PrecursorPaths.Aggregate(doc, (current, path) => ChangeSynchronizedPeaks(
+                current.ChangePeak(path, change.ReplicateName, change.FilePath, null, change.StartTime, change.EndTime,
+                    UserSet.TRUE, null, false),
+                path, change.ReplicateName, change.FilePath, change.StartTime, change.EndTime)),
             docPair => remove
                 ? pwiz.Skyline.Model.AuditLog.AuditLogEntry.CreateSimpleEntry(pwiz.Skyline.Model.AuditLog.MessageType.removed_peak_from,
                     docPair.OldDocumentType,
