@@ -524,6 +524,7 @@ internal sealed class MainWindow : Window
         edit.Items.Add(new Separator());
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
         edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
+        edit.Items.Add(CommandItem("Edit Spectrum Fi_lter...", null, () => EditUI.EditSpectrumFilterDlg.EditSpectrumFilter(this)));
         edit.Items.Add(new Separator());
         edit.Items.Add(_integrationMenu.CreateMenu());
         var insert = new MenuItem { Header = "_Insert" };
