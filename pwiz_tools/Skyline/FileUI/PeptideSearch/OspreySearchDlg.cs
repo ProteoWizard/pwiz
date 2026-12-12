@@ -868,7 +868,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         private void UpdateTitle()
         {
-            lblTitle.Text = wizardPages.SelectedTab?.Text;
+            lblTitle.Text = wizardPages.SelectedPageTitle;
         }
     }
 

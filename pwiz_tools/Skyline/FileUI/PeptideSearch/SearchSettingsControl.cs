@@ -177,7 +177,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 searchEngineComboBox.SelectedIndexChanged += SearchEngineComboBox_SelectedIndexChanged;
             }
 
-            if (_searchEngine != engine || IsEngineMadeForOtherSpectra || ImportPeptideSearch.SearchEngine?.IsDisposed != false)
+            if (_searchEngine == engine && ImportPeptideSearch.SearchEngine?.IsDisposed == false && IsEngineMadeForOtherSpectra)
+            {
+                UpdateEngineForSpectra(); // Keeps what the user set on this page
+            }
+            else if (_searchEngine != engine || ImportPeptideSearch.SearchEngine?.IsDisposed != false)
             {
                 MakeSelectedSearchEngine();
                 if (_preset?.SearchEngine == engine)

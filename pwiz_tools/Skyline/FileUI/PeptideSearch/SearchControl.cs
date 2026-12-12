@@ -246,6 +246,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             var cancelToken = _cancelToken = new CancellationTokenSource();
             _errorShown = false;
+            _lastProgressSent = null;
             btnCancel.Enabled = progressBar.Visible = true;
             ActionUtil.RunAsync(() =>
             {
@@ -295,8 +296,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void AddLogLine(string message)
         {
-            // A log line alone leaves the progress bar where it is
-            UpdateSearchEngineProgress(new ProgressStatus(message).ChangePercentComplete(progressBar.Value));
+            // A log line alone leaves the progress bar as it is
+            int percent = progressBar.Style == ProgressBarStyle.Marquee ? -1 : progressBar.Value;
+            UpdateSearchEngineProgress(new ProgressStatus(message).ChangePercentComplete(percent));
         }
 
         protected IProgressStatus UpdateSearchEngineProgressMilestone(IProgressStatus status,
