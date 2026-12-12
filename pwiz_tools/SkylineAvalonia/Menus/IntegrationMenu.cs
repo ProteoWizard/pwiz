@@ -23,9 +23,11 @@ using Pwiz.Gui.Dialogs;
 using pwiz.Common.SystemUtil;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
+using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Model.Results.Scoring;
+using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.EditUI;
 using SkylineResources = pwiz.Skyline.Properties.Resources;
@@ -53,25 +55,67 @@ internal sealed class IntegrationMenu
         applyAll.Click += (_, _) => ApplyPeak(false);
         var applySubsequent = new MenuItem { Header = "Apply Peak to _Subsequent" };
         applySubsequent.Click += (_, _) => ApplyPeak(true);
+        var applyGroup = new MenuItem { Header = "Apply Peak to _Group" };
+        applyGroup.Click += (_, _) => ApplyPeak(false, true);
+        var groupApplyToBy = new MenuItem { Header = "_Group Apply to By" };
         integration.Items.Add(applyAll);
         integration.Items.Add(applySubsequent);
+        integration.Items.Add(applyGroup);
+        integration.Items.Add(groupApplyToBy);
         var removePeak = new MenuItem { Header = "_Remove Peak" };
         removePeak.Click += (_, _) => RemovePeak();
         integration.Items.Add(removePeak);
         integration.Items.Add(new Separator());
-        var synchronize = new MenuItem { Header = "S_ynchronize Integration..." };
+        var synchronize = new MenuItem { Header = "S_ynchronize Integration...", ToggleType = MenuItemToggleType.CheckBox };
         synchronize.Click += (_, _) => ShowSynchronizedIntegrationDlg();
         integration.Items.Add(synchronize);
         // As EditMenu.EditToolStripMenuItemDropDownOpening: a peak can be applied only from a document with results,
-        // and not to the subsequent replicates while integration is synchronized
+        // and not to the subsequent replicates or a group while integration is synchronized. A group is a value of
+        // the replicate value chosen under Group Apply to By, the selected replicate's.
         integration.SubmenuOpened += (_, _) =>
         {
             var document = _mainWindow.Document;
             bool hasResults = document?.Settings.HasResults ?? false;
+            bool synchronized = hasResults && document!.GetSynchronizeIntegrationChromatogramSets().Any();
             applyAll.IsEnabled = removePeak.IsEnabled = synchronize.IsEnabled = hasResults;
-            applySubsequent.IsEnabled = hasResults && !document!.GetSynchronizeIntegrationChromatogramSets().Any();
+            applySubsequent.IsEnabled = hasResults && !synchronized;
+            synchronize.IsChecked = synchronized;
+            var replicateValues = document == null ? Array.Empty<ReplicateValue>() : ReplicateValue.GetGroupableReplicateValues(document).ToArray();
+            var groupDescription = hasResults ? GetGroupApplyToDescription(document!) : null;
+            applyGroup.Header = groupDescription != null ? "Apply Peak to " + groupDescription : "Apply Peak to _Group";
+            applyGroup.IsEnabled = groupDescription != null && !synchronized;
+            groupApplyToBy.IsEnabled = hasResults && replicateValues.Length > 0 && !synchronized;
+            groupApplyToBy.Items.Clear();
+            foreach (var replicateValue in replicateValues)
+            {
+                var item = new MenuItem
+                {
+                    Header = replicateValue.Title,
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = Settings.Default.GroupApplyToBy == replicateValue.ToPersistedString(),
+                };
+                item.Click += (_, _) => Settings.Default.GroupApplyToBy = replicateValue.ToPersistedString();
+                groupApplyToBy.Items.Add(item);
+            }
         };
         return integration;
+    }
+
+    /// <summary>
+    /// As EditMenu.GetGroupApplyToDescription: the title of the replicate value chosen to group by and its value in
+    /// the selected replicate, or null when none is chosen.
+    /// </summary>
+    private string? GetGroupApplyToDescription(SrmDocument document)
+    {
+        var groupBy = ReplicateValue.FromPersistedString(document.Settings, Settings.Default.GroupApplyToBy);
+        if (groupBy == null)
+            return null;
+        object? value = null;
+        int replicateIndex = _mainWindow.DocumentWindow.SelectedResultsIndex;
+        var chromatograms = document.Settings.MeasuredResults.Chromatograms;
+        if (replicateIndex >= 0 && replicateIndex < chromatograms.Count)
+            value = groupBy.GetValue(new AnnotationCalculator(document), chromatograms[replicateIndex]);
+        return groupBy.Title + ':' + value;
     }
 
     /// <summary>
@@ -154,11 +198,12 @@ internal sealed class IntegrationMenu
     /// <summary>
     /// As EditMenu.ApplyPeak: for each peptide selected, the peak of its selected precursor, or the one
     /// PeakMatcher picks, in the selected replicate's file applied to the other replicates, all of them or only
-    /// those after it. While integration is synchronized, the peak is instead given to the replicates synchronized
+    /// those after it, or those whose value of the replicate value chosen under Group Apply to By is the selected
+    /// replicate's. While integration is synchronized, the peak is instead given to the replicates synchronized
     /// with the selected one. One change of the document, whose audit log names the peptide changed or counts them.
     /// The work runs on another thread with its progress in the status bar.
     /// </summary>
-    public void ApplyPeak(bool subsequent)
+    public void ApplyPeak(bool subsequent, bool group = false)
     {
         var documentWindow = _mainWindow.DocumentWindow;
         if (_mainWindow.Document is not { Settings.HasResults: true } document)
@@ -179,6 +224,9 @@ internal sealed class IntegrationMenu
             currentPeptidePath = selectedPath.GetPathTo((int)SrmDocument.Level.Molecules);
         if (selectedPath != null && selectedPath.Depth >= (int)SrmDocument.Level.TransitionGroups)
             currentTransitionGroupPath = selectedPath.GetPathTo((int)SrmDocument.Level.TransitionGroups);
+        var groupBy = group ? ReplicateValue.FromPersistedString(document.Settings, Settings.Default.GroupApplyToBy) : null;
+        // The selected replicate's value of the grouping: the peak goes to the replicates that share it
+        object? groupByValue = groupBy?.GetValue(new AnnotationCalculator(document), chromSet);
         var peptidePaths = _mainWindow.SelectedPaths
             .SelectMany(path => document.EnumeratePathsAtLevel(path, SrmDocument.Level.Molecules)).Distinct().ToList();
         if (peptidePaths.Count == 0)
@@ -223,7 +271,7 @@ internal sealed class IntegrationMenu
                 else
                 {
                     documentNew = PeakMatcher.ApplyPeak(progressMonitor, progressStatus, documentNew, peptideGroupDocNode.PeptideGroup,
-                        peptideDocNode, transitionGroupDocNode, resultsIndex, resultsFile, subsequent, null, false);
+                        peptideDocNode, transitionGroupDocNode, resultsIndex, resultsFile, subsequent, groupBy, groupByValue);
                 }
                 if (!Equals(peptideDocNode, documentNew.FindNode(peptidePath)))
                     changedPaths.Add(auditLogProperty);
