@@ -35,6 +35,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Util.Extensions;
 
@@ -236,7 +237,7 @@ namespace pwiz.Skyline.Model.DdaSearch
         public override string[] FragmentIons => FRAGMENTATION_METHODS;
         public override string[] Ms2Analyzers => new [] { @"Default" };
         public override string EngineName => @"MSFragger";
-        public override Bitmap SearchEngineLogo => null;
+        public override Bitmap SearchEngineLogo => Resources.MSFraggerLogo;
         public override string CutoffScoreName => _cutoffScoreName;
         public override string CutoffScoreLabel => PropertyNames.CutoffScore_PERCOLATOR_QVALUE;
         public override double DefaultCutoffScore { get; } = new ScoreType(_cutoffScoreName, ScoreType.PROBABILITY_INCORRECT).DefaultValue;
@@ -1095,7 +1096,6 @@ clear_mz_range = 			# Removes peaks in this m/z range prior to matching.
                 { @"calibrate_mass", @"2" },
                 { @"precursor_charge", @"2 4" },
                 { @"use_topN_peaks", @"500" },
-                { @"output_report_topN", @"5" },
                 { @"require_precursor", @"1" },
                 { @"reuse_dia_fragment_peaks", @"0" },
             };
@@ -1111,7 +1111,11 @@ clear_mz_range = 			# Removes peaks in this m/z range prior to matching.
                 cutoffScore: 0.01,
                 additionalSettings: highHighDiaSettings,
                 enzymeName: ENZYME_TRYPSIN,
-                maxMissedCleavages: 1);
+                maxMissedCleavages: 1)
+                // Its settings are MSFragger's for searching DIA spectra directly, without DIA-Umpire, whose
+                // own settings it leaves as they are (a DIA search reports one PSM per spectrum, so no
+                // output_report_topN)
+                .ChangeDiaWorkflow(new DiaWorkflowPreset(false, false, DiaUmpire.Config.InstrumentPreset.TripleTOF, false));
 
             // low-low: Stellar, LTQ
             var lowLowSettings = new Dictionary<string, string>

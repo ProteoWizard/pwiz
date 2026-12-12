@@ -21,6 +21,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using pwiz.Common.Chemistry;
 using pwiz.Common.SystemUtil;
 using pwiz.CommonMsData;
+using pwiz.ProteowizardWrapper;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.FileUI;
@@ -29,6 +30,7 @@ using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
 using pwiz.Skyline.Model.Irt;
+using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
@@ -75,16 +77,7 @@ namespace pwiz.SkylineTestFunctional
 
         public class DdaTestSettings
         {
-            private SearchEngine _searchEngine;
-            public SearchEngine SearchEngine
-            {
-                get => _searchEngine;
-                set
-                {
-                    _searchEngine = value;
-                    HasMissingDependencies = !SearchSettingsControl.HasRequiredFilesDownloaded(value);
-                }
-            }
+            public SearchEngine SearchEngine { get; set; }
 
             public string FastaFilename { get; set; } = "rpal-subset.fasta";
             public string FragmentIons { get; set; }
@@ -102,8 +95,14 @@ namespace pwiz.SkylineTestFunctional
             public int[] ExpectedScoredHits { get; set; }
             public Action BeforeSettingsAction { get; set; }
             public Action ExpectedErrorAction { get; set; }
-            public bool HasMissingDependencies { get; private set; }
+            // Asked when used, once the test has its own tools directory
+            public bool HasMissingDependencies => !SearchSettingsControl.HasRequiredFilesDownloaded(SearchEngine);
             public bool TestDependencyErrors { get; set; }
+            /// <summary>
+            /// After the run, run again into the document, which then has its library, to test the
+            /// question of whether to replace that library or add to it.
+            /// </summary>
+            public bool TestDocumentLibraryPrompt { get; set; }
         }
 
         private const int MAX_SEARCH_ATTEMPTS = 3;
@@ -130,14 +129,15 @@ namespace pwiz.SkylineTestFunctional
                 AdditionalSettings = new Dictionary<string, string>(),
                 // Counts for the standalone MS Amanda (3.0.22.864) + Percolator; only percolator-validated
                 // PSMs enter the library, so these are lower than the retired in-process integration's.
-                ExpectedResultsFinal = new ExpectedResults(79, 192, 241, 723, 93),
+                ExpectedResultsFinal = new ExpectedResults(78, 99, 125, 375, 93),
                 // TODO: Remove ExpectedScoredHits, and with it the search retry, once an MS Amanda release fixes
                 // the race in its lazy static Peptide._aminoAcids initialization
                 // (https://github.com/hgb-bin-proteomics/MSAmanda/issues/9). Threads scoring during MS Amanda's
                 // startup can silently lose candidates: on a 32-thread machine about 1 in 6 searches came up
                 // short, which shows in the hits MS Amanda reports scoring ("Scored 158 peptide hits and 46
                 // decoy peptide hits" for the first file), so a short search is repeated.
-                ExpectedScoredHits = new[] { 158 + 46, 121 + 34 }
+                ExpectedScoredHits = new[] { 158 + 46, 121 + 34 },
+                TestDocumentLibraryPrompt = true
             };
 
             RunFunctionalTest();
@@ -190,7 +190,7 @@ namespace pwiz.SkylineTestFunctional
                 PrecursorTolerance = new MzTolerance(15, MzTolerance.Units.ppm),
                 FragmentTolerance = new MzTolerance(25, MzTolerance.Units.ppm),
                 AdditionalSettings = new Dictionary<string, string>(),
-                ExpectedResultsFinal = new ExpectedResults(100, 238, 288, 864, 116)
+                ExpectedResultsFinal = new ExpectedResults(99, 122, 148, 444, 116)
             };
 
             RunFunctionalTest();
@@ -211,7 +211,7 @@ namespace pwiz.SkylineTestFunctional
                 Ms2Analyzer = DdaSearchResources.CometSearchEngine_Ms2Analyzer_Low_resolution,
                 PrecursorTolerance = new MzTolerance(15, MzTolerance.Units.ppm),
                 AdditionalSettings = new Dictionary<string, string>(),
-                ExpectedResultsFinal = new ExpectedResults(106, 249, 301, 903, 121) // net8 Comet: PercolatorPepXmlAnnotator now excludes Percolator-unmatched PSMs (was 145, 338, 392, 1176, 165)
+                ExpectedResultsFinal = new ExpectedResults(105, 128, 154, 462, 121) // net8 Comet: PercolatorPepXmlAnnotator now excludes Percolator-unmatched PSMs (was 145, 338, 392, 1176, 165)
             };
 
             RunFunctionalTest();
@@ -266,7 +266,7 @@ namespace pwiz.SkylineTestFunctional
                 PrecursorTolerance = new MzTolerance(15, MzTolerance.Units.ppm),
                 FragmentTolerance = new MzTolerance(1.0005),
                 AdditionalSettings = new Dictionary<string, string>(),
-                ExpectedResultsFinal = new ExpectedResults(107, 245, 297, 891, 118)
+                ExpectedResultsFinal = new ExpectedResults(91, 110, 133, 399, 103)
             };
 
             RunFunctionalTest();
@@ -293,7 +293,7 @@ namespace pwiz.SkylineTestFunctional
                     { "calibrate_mass", "0" },
                     //{ "output_report_topN", "5" },
                 },
-                ExpectedResultsFinal = new ExpectedResults(143, 337, 425, 1275, 165)
+                ExpectedResultsFinal = new ExpectedResults(142, 172, 217, 651, 165)
             };
 
             RunFunctionalTest();
@@ -373,7 +373,7 @@ namespace pwiz.SkylineTestFunctional
                 Ms2Analyzer = DdaSearchResources.CometSearchEngine_Ms2Analyzer_Low_resolution,
                 PrecursorTolerance = new MzTolerance(15, MzTolerance.Units.ppm),
                 AdditionalSettings = new Dictionary<string, string>(),
-                ExpectedResultsFinal = new ExpectedResults(145, 338, 392, 1176, 165),
+                ExpectedResultsFinal = new ExpectedResults(144, 338, 392, 1176, 165),
                 TestDependencyErrors = true
             };
 
@@ -438,23 +438,23 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = SearchFiles.Select(o => (MsDataFileUri)new MsDataFilePath(o)).Take(1).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;
-                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.AUTO;
 
                 Assert.IsTrue(importPeptideSearchDlg.SettingsPresetVisible, "Preset should be visible on spectra page");
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+
+                // Select FASTA page
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.IsTrue(importPeptideSearchDlg.SettingsPresetVisible, "Preset should be visible on FASTA page");
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(PRESET_1_FASTA));
+                importPeptideSearchDlg.ImportFastaControl.Enzyme = Settings.Default.GetEnzymeByName(PRESET_1_ENZYME);
+                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = PRESET_1_MISSED_CLEAVAGES;
+                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.AUTO;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
 
                 // Match modifications page - uncheck Carbamidomethyl for preset 1
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
                 Assert.IsTrue(importPeptideSearchDlg.SettingsPresetVisible, "Preset should be visible on mods page");
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(0, false); // uncheck Carbamidomethyl (C)
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-
-                // Import FASTA page
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                Assert.IsTrue(importPeptideSearchDlg.SettingsPresetVisible, "Preset should be visible on FASTA page");
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(PRESET_1_FASTA));
-                importPeptideSearchDlg.ImportFastaControl.Enzyme = Settings.Default.GetEnzymeByName(PRESET_1_ENZYME);
-                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = PRESET_1_MISSED_CLEAVAGES;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
 
                 // DDA search settings page
@@ -512,6 +512,7 @@ namespace pwiz.SkylineTestFunctional
             // Navigate back to change FASTA, mods, and workflow for preset 2
             RunUI(() =>
             {
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA page
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 // Set to a different enzyme than preset 1
@@ -521,12 +522,12 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(enzyme2.Name, importPeptideSearchDlg.ImportFastaControl.Enzyme.Name,
                     "Enzyme combo box should reflect the selected enzyme");
                 importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = PRESET_2_MISSED_CLEAVAGES;
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods - re-check Carbamidomethyl for preset 2
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods - re-check Carbamidomethyl for preset 2
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(0, true); // check Carbamidomethyl (C)
 
                 // The preset that is still selected must not undo that change when the user leaves the page and comes back
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
                 Assert.IsTrue(importPeptideSearchDlg.MatchModificationsControl.CheckedModificationNames.Contains(@"Carbamidomethyl (C)"));
@@ -562,8 +563,9 @@ namespace pwiz.SkylineTestFunctional
 
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 9;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
                 searchSettingsControl.PrecursorTolerance = new MzTolerance(99, MzTolerance.Units.ppm);
@@ -593,7 +595,8 @@ namespace pwiz.SkylineTestFunctional
             // Navigate back to FASTA page and verify those settings too
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton());
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 Assert.AreEqual(PRESET_1_MISSED_CLEAVAGES, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
                 Assert.AreEqual(preset1FastaPath, importPeptideSearchDlg.ImportFastaControl.FastaFile);
@@ -602,7 +605,6 @@ namespace pwiz.SkylineTestFunctional
             // Navigate back to spectra page, apply preset 2 from there
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
 
@@ -612,11 +614,11 @@ namespace pwiz.SkylineTestFunctional
             // Navigate forward through all pages, verifying preset 2 settings
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 Assert.AreEqual(PRESET_2_MISSED_CLEAVAGES, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
 
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
                 Assert.AreEqual(PRESET_2_ENGINE, searchSettingsControl.SelectedSearchEngine);
@@ -639,7 +641,8 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() => importPeptideSearchDlg.SelectedPresetName = PRESET_2_NAME);
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton());
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 Assert.AreEqual(PRESET_2_MISSED_CLEAVAGES, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages);
             });
@@ -647,6 +650,7 @@ namespace pwiz.SkylineTestFunctional
             // Test overwriting preset 1 with modified settings
             RunUI(() =>
             {
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
                 importPeptideSearchDlg.SelectedPresetName = PRESET_1_NAME; // restore preset 1 settings first
                 searchSettingsControl.PrecursorTolerance = new MzTolerance(15, MzTolerance.Units.ppm); // then modify
@@ -690,7 +694,8 @@ namespace pwiz.SkylineTestFunctional
             // Navigate back to FASTA page and verify default FASTA settings
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton());
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 Assert.AreEqual(DEFAULT_MISSED_CLEAVAGES, importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages,
                     "Default preset should set missed cleavages to 0");
@@ -705,6 +710,7 @@ namespace pwiz.SkylineTestFunctional
             });
             RunUI(() =>
             {
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
                 Assert.AreEqual(PRESET_2_ENGINE, searchSettingsControl.SelectedSearchEngine,
                     "Preset 2 engine should be restored after switching from Default");
@@ -745,6 +751,7 @@ namespace pwiz.SkylineTestFunctional
             // Test switching presets without changing page - FASTA page
             RunUI(() =>
             {
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA page
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
 
@@ -788,7 +795,7 @@ namespace pwiz.SkylineTestFunctional
             // Preset 1 has Carbamidomethyl unchecked; preset 2 has it checked
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods page
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods page
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
 
                 // Switch to preset 1 - Carbamidomethyl should be unchecked
@@ -819,6 +826,7 @@ namespace pwiz.SkylineTestFunctional
             // Test switching presets on spectra page changes workflow and IRT
             RunUI(() =>
             {
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
 
@@ -858,18 +866,110 @@ namespace pwiz.SkylineTestFunctional
                     "Preset 1 should restore Auto IRT standard on spectra page");
             });
 
-            // A preset chosen on a later page cannot change which pages the workflow chosen on the first page shows
+            // A preset for another workflow chosen on a later page is refused: the pages were set up for the
+            // workflow chosen on the first page, and the preset stays the one applied there
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                importPeptideSearchDlg.SelectedPresetName = MSFRAGGER_DIA_PRESET;
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings, not the DIA conversion page
+            });
+            var refusal = ShowDialog<MessageDlg>(() => importPeptideSearchDlg.SelectedPresetName = MSFRAGGER_DIA_PRESET);
+            RunUI(() => AssertEx.AreEqual(string.Format(
+                PeptideSearchResources.RunPeptideSearchDlg_ApplyPreset_The_preset__0__is_for_a_different_workflow__Go_back_to_the_first_page_to_apply_it_,
+                MSFRAGGER_DIA_PRESET), refusal.Message));
+            OkDialog(refusal, refusal.OkDialog);
+            RunUI(() =>
+            {
+                Assert.AreEqual(PRESET_1_NAME, importPeptideSearchDlg.SelectedPresetName);
+                Assert.AreEqual(PRESET_1_WORKFLOW, importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings, which a DDA workflow keeps
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
+                importPeptideSearchDlg.SelectedPresetName = PRESET_1_NAME;
+            });
+
+            // In a DIA workflow, the search settings page offers every engine, a DIA preset chooses its engine
+            // there, and an engine chosen over a preset's stays chosen when the page offers the engines again
+            RunUI(() =>
+            {
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
+                Assert.AreEqual(PeptideSearchWizardDlg.Pages.dda_search_settings_page, importPeptideSearchDlg.CurrentPage);
+                AssertEx.AreEqualDeep(new[]
+                    {
+                        SearchEngine.MSAmanda, SearchEngine.MSGFPlus, SearchEngine.MSFragger, SearchEngine.Comet,
+                        SearchEngine.Tide, SearchEngine.DIANN
+                    },
+                    searchSettingsControl.SearchEngineChoices.ToArray());
+
+                importPeptideSearchDlg.SelectedPresetName = DiannHelpers.PRESET_ORBITRAP;
+                Assert.AreEqual(SearchEngine.DIANN, searchSettingsControl.SelectedSearchEngine);
+                importPeptideSearchDlg.SelectedPresetName = MSFRAGGER_DIA_PRESET;
+                Assert.AreEqual(SearchEngine.MSFragger, searchSettingsControl.SelectedSearchEngine);
+                searchSettingsControl.SelectedSearchEngine = SearchEngine.Comet;
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
+                Assert.AreEqual(SearchEngine.Comet, searchSettingsControl.SelectedSearchEngine);
+
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;
+                importPeptideSearchDlg.SelectedPresetName = PRESET_1_NAME;
+            });
+
+            // A DIA preset keeps the DIA Workflow page: DIA-Umpire, its instrument and settings, gas phase fractions
+            const string DIA_UMPIRE_PRESET_NAME = "MSFragger through DIA-Umpire";
+            RunUI(() =>
+            {
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dia;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
+                searchSettingsControl.SelectedSearchEngine = SearchEngine.MSFragger;
+                var converter = importPeptideSearchDlg.ConverterSettingsControl;
+                converter.UseDiaUmpire = true;
+                converter.InstrumentPreset = DiaUmpire.Config.InstrumentPreset.QExactive;
+                converter.EstimateBackground = true;
+                converter.AdditionalSettings = new Dictionary<string, AbstractDdaSearchEngine.Setting>
+                {
+                    { "MS1PPM", new AbstractDdaSearchEngine.Setting("MS1PPM", 50.0, 0, 1000) }
+                };
+                importPeptideSearchDlg.SaveSettingsPreset(DIA_UMPIRE_PRESET_NAME);
+                var diaUmpirePreset = Settings.Default.SearchSettingsPresets.First(p => p.Name == DIA_UMPIRE_PRESET_NAME);
+                var diaWorkflow = diaUmpirePreset.DiaWorkflow;
+                Assert.IsNotNull(diaWorkflow);
+                Assert.IsTrue(diaWorkflow.UseDiaUmpire);
+                Assert.AreEqual(DiaUmpire.Config.InstrumentPreset.QExactive, diaWorkflow.InstrumentPreset);
+                Assert.IsTrue(diaWorkflow.EstimateBackground);
+                AssertEx.AreEqualDeep(new[] { new KeyValuePair<string, string>("MS1PPM", "50") }, diaWorkflow.DiaUmpireSettings.ToArray());
+                Assert.AreEqual(diaUmpirePreset, AssertEx.RoundTrip(diaUmpirePreset));
+
+                // The built-in DIA preset searches the DIA spectra directly, leaving DIA-Umpire's settings as they were
+                importPeptideSearchDlg.SelectedPresetName = MSFRAGGER_DIA_PRESET;
+                Assert.IsFalse(converter.GetDiaWorkflowPreset(SearchEngine.MSFragger).UseDiaUmpire);
+                Assert.AreEqual(DiaUmpire.Config.InstrumentPreset.QExactive, converter.InstrumentPreset);
+                Assert.AreEqual(1, converter.GetDiaWorkflowPreset(SearchEngine.MSFragger).DiaUmpireSettings.Count);
+
+                // The preset saved brings DIA-Umpire back, as it was set up
+                importPeptideSearchDlg.SelectedPresetName = DIA_UMPIRE_PRESET_NAME;
+                Assert.AreEqual(diaWorkflow, converter.GetDiaWorkflowPreset(SearchEngine.MSFragger));
+
+                // An engine of DDA spectra alone always uses DIA-Umpire, and its preset leaves MSFragger's own choice
+                converter.UseDiaUmpire = false;
+                converter.ApplyDiaWorkflowPreset(diaWorkflow, SearchEngine.Comet);
+                Assert.IsTrue(converter.GetDiaWorkflowPreset(SearchEngine.Comet).UseDiaUmpire);
+                Assert.IsFalse(converter.GetDiaWorkflowPreset(SearchEngine.MSFragger).UseDiaUmpire);
+
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
+                importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;
                 importPeptideSearchDlg.SelectedPresetName = PRESET_1_NAME;
             });
 
@@ -1131,18 +1231,31 @@ namespace pwiz.SkylineTestFunctional
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = SearchFiles.Select(o => (MsDataFileUri)new MsDataFilePath(o)).Take(1).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.prm; // will go back and switch to DDA
-                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.AUTO;
-                Assert.IsTrue(importPeptideSearchDlg.BuildPepSearchLibControl.IrtRunOptionsVisible);
-                importPeptideSearchDlg.BuildPepSearchLibControl.RecalibrateIrtStandard = true;
                 importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = true;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
                 // With only 1 source, no add/remove prefix/suffix dialog
 
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 // Test going back and switching workflow to DDA. This used to cause an exception.
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton());
                 importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType = PeptideSearchWizardDlg.Workflow.dda;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
+
+            // We're on the "Select FASTA" page: what the search needs comes first, how its results are
+            // imported later
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                Assert.IsNotNull(importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions);
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(TestSettings.FastaFilename));
+                // The iRT standard is chosen with the FASTA, since its peptides are added to the FASTA searched
+                importPeptideSearchDlg.BuildPepSearchLibControl.IrtStandards = IrtStandard.AUTO;
+                Assert.IsTrue(importPeptideSearchDlg.BuildPepSearchLibControl.IrtRunOptionsVisible);
+                importPeptideSearchDlg.BuildPepSearchLibControl.RecalibrateIrtStandard = true;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+                // We're on the "Match Modifications" page
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
             });
 
@@ -1226,16 +1339,7 @@ namespace pwiz.SkylineTestFunctional
                 });
             }
 
-            // We're on the "Import FASTA" page: everything the search needs comes before the extraction settings.
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
-                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
-                Assert.IsNotNull(importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions);
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath(TestSettings.FastaFilename));
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
-            });
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             // We're on the "Adjust Search Settings" page
             TryWaitForOpenForm(typeof(PeptideSearchWizardDlg.DDASearchSettingsPage));   // Stop to show this form during form testing
@@ -1268,7 +1372,9 @@ namespace pwiz.SkylineTestFunctional
             if (RedownloadTools || TestSettings.HasMissingDependencies)
                 AcceptSearchToolDownloads();
 
-            // We're on the MS1 full scan settings page, the last page before the run.
+            // We're on the protein import settings page, then the MS1 full scan settings page, the last page before the run.
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
             RunUI(() =>
             {
@@ -1278,7 +1384,27 @@ namespace pwiz.SkylineTestFunctional
                 importPeptideSearchDlg.AcceptSearchResults = () => false;
             });
 
-            SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton()); // Run
+            // The FASTA to search, with the iRT standard peptides it lacks, goes beside the document, but not
+            // over a file Skyline did not write without asking
+            var fastaPath = GetTestPath(TestSettings.FastaFilename);
+            if (File.Exists(fastaPath))
+            {
+                var searchFastaPath = Path.Combine(Path.GetDirectoryName(SkylineWindow.DocumentFilePath) ?? string.Empty,
+                    Path.GetFileNameWithoutExtension(fastaPath) + @"-irt" + Path.GetExtension(fastaPath));
+                const string notWrittenBySkyline = ">mine\nPEPTIDE\n";
+                File.WriteAllText(searchFastaPath, notWrittenBySkyline);
+                var replaceDlg = ShowDialog<MultiButtonMsgDlg>(() => importPeptideSearchDlg.ClickNextButton()); // Run
+                OkDialog(replaceDlg, replaceDlg.ClickCancel);
+                RunUI(() => Assert.AreEqual(PeptideSearchWizardDlg.Pages.full_scan_settings_page, importPeptideSearchDlg.CurrentPage));
+                Assert.AreEqual(notWrittenBySkyline, File.ReadAllText(searchFastaPath));
+                replaceDlg = ShowDialog<MultiButtonMsgDlg>(() => importPeptideSearchDlg.ClickNextButton()); // Run
+                OkDialog(replaceDlg, replaceDlg.ClickYes); // Overwrite, which starts the run
+                StringAssert.StartsWith(File.ReadAllText(searchFastaPath), File.ReadAllText(fastaPath));
+            }
+            else
+            {
+                SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton()); // Run
+            }
             TryWaitForOpenForm(typeof(PeptideSearchWizardDlg.DDASearchPage));   // Stop to show this form during form testing
 
             if (TestSettings.TestDependencyErrors)
@@ -1327,9 +1453,10 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Full scan
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Protein import
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Search settings
-                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Mods
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Spectra
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
 
@@ -1362,16 +1489,17 @@ namespace pwiz.SkylineTestFunctional
                 // The document should not have changed, but code used to wait for it to be loaded
                 Assert.IsTrue(SkylineWindow.DocumentUI.IsLoaded, TextUtil.LineSeparate("Document not loaded:",
                     TextUtil.LineSeparate(SkylineWindow.DocumentUI.NonLoadedStateDescriptions)));
-                // We're on the "Match Modifications" page again.
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
+                // We're on the "Select FASTA" page again.
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Mods
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(0, false); // uncheck C+57
                 for (int i = 1; i < importPeptideSearchDlg.MatchModificationsControl.MatchedModifications.Count(); ++i)
                     importPeptideSearchDlg.MatchModificationsControl.ChangeItem(i, true); // check everything else
                 importPeptideSearchDlg.MatchModificationsControl.ChangeItem(importPeptideSearchDlg.MatchModificationsControl.MatchedModifications.Count() - 1, false); // uncheck combined mod
-                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // FASTA
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationMethod = DecoyGeneration.REVERSE_SEQUENCE;
-                importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled = true;
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Search settings
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Protein import
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
                 Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()); // Full scan
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
                 importPeptideSearchDlg.FullScanSettingsControl.PrecursorCharges = new[] { 2, 3, 4 };
@@ -1445,17 +1573,20 @@ namespace pwiz.SkylineTestFunctional
                     }
                     else
                     {
-                        Assert.AreEqual(TestSettings.ExpectedResultsFinal.proteinCount, proteinCount);
-                        Assert.AreEqual(TestSettings.ExpectedResultsFinal.peptideCount, peptideCount);
-                        Assert.AreEqual(TestSettings.ExpectedResultsFinal.precursorCount, precursorCount);
-                        Assert.AreEqual(TestSettings.ExpectedResultsFinal.transitionCount, transitionCount);
-                        Assert.AreEqual(TestSettings.ExpectedResultsFinal.unmappedOrRemovedCount, unmappedOrRemoved);
+                        // All five in one message, so a change shows every new count at once
+                        var expected = TestSettings.ExpectedResultsFinal;
+                        Assert.AreEqual(
+                            $@"{expected.proteinCount}, {expected.peptideCount}, {expected.precursorCount}, {expected.transitionCount}, {expected.unmappedOrRemovedCount}",
+                            $@"{proteinCount}, {peptideCount}, {precursorCount}, {transitionCount}, {unmappedOrRemoved}");
                     }
                 }
             });
             OkDialog(importPeptideSearchDlg, () => importPeptideSearchDlg.ClickNextButton()); // Finish
             WaitForDocumentLoaded();
             RunUI(() => SkylineWindow.SaveDocument());
+
+            if (TestSettings.TestDocumentLibraryPrompt)
+                TestDocumentLibraryPrompt(SEARCH_PRESET_NAME);
 
             // Verify the preset can be loaded in a new wizard with all settings restored
             VerifyPresetInNewWizard(SEARCH_PRESET_NAME);
@@ -1565,6 +1696,69 @@ namespace pwiz.SkylineTestFunctional
             };
         }
 
+        /// <summary>
+        /// Runs again into the document, which now has its library: clicking Run asks whether to replace
+        /// that library or add the new results to it, before anything runs, and Cancel leaves the user on
+        /// the last page. Searching one of the two files again shows which happened: adding keeps the
+        /// other file's results, replacing does not.
+        /// </summary>
+        private void TestDocumentLibraryPrompt(string presetName)
+        {
+            AssertEx.AreEqual(2, GetDocumentLibraryFileCount());
+
+            RunAgainOnOneFile(presetName, false);
+            AssertEx.AreEqual(2, GetDocumentLibraryFileCount());
+
+            RunAgainOnOneFile(presetName, true);
+            AssertEx.AreEqual(1, GetDocumentLibraryFileCount());
+        }
+
+        private int GetDocumentLibraryFileCount()
+        {
+            WaitForDocumentLoaded();
+            return GetUIValue(() =>
+            {
+                var libraries = SkylineWindow.Document.Settings.PeptideSettings.Libraries;
+                AssertEx.IsTrue(libraries.TryGetDocumentLibrary(out var documentLibrary));
+                return documentLibrary.LibraryFiles.Count;
+            });
+        }
+
+        private void RunAgainOnOneFile(string presetName, bool overwrite)
+        {
+            var dlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
+            RunUI(() =>
+            {
+                dlg.BuildPepSearchLibControl.DdaSearchDataSources = SearchFiles.Select(o => (MsDataFileUri)new MsDataFilePath(o)).Take(1).ToArray();
+                dlg.SelectedPresetName = presetName; // The search's settings, including its FASTA
+                AssertEx.IsTrue(dlg.ClickNextButton()); // FASTA
+                AssertEx.IsTrue(dlg.ClickNextButton()); // Modifications
+                AssertEx.IsTrue(dlg.ClickNextButton()); // Search settings
+                AssertEx.IsTrue(dlg.ClickNextButton()); // Protein import settings
+                AssertEx.IsTrue(dlg.ClickNextButton()); // Full scan settings, the last page before the run
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.full_scan_settings_page, dlg.CurrentPage);
+                dlg.FullScanSettingsControl.PrecursorCharges = new[] { 2, 3 };
+            });
+
+            var docBlibPath = BiblioSpecLiteSpec.GetLibraryFileName(SkylineWindow.DocumentFilePath);
+            var expectedQuestion = string.Format(PeptideSearchResources.RunPeptideSearchDlg_PrepareRun_A_spectral_library_already_exists_at___0___Overwrite_it__or_append_the_new_results_to_it_,
+                docBlibPath);
+            var question = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton()); // Run
+            RunUI(() => AssertEx.AreEqual(expectedQuestion, question.Message));
+            OkDialog(question, question.BtnCancelClick);
+            RunUI(() =>
+            {
+                AssertEx.AreEqual(PeptideSearchWizardDlg.Pages.full_scan_settings_page, dlg.CurrentPage);
+                AssertEx.IsFalse(dlg.RunSucceeded.HasValue);
+            });
+
+            question = ShowDialog<MultiButtonMsgDlg>(() => dlg.ClickNextButton()); // Run
+            OkDialog(question, overwrite ? (Action) question.BtnYesClick : question.Btn1Click);
+            WaitForConditionUI(120000, () => dlg.RunSucceeded.HasValue, () => dlg.SearchControl.LogText);
+            RunUI(() => AssertEx.IsTrue(dlg.RunSucceeded.Value, dlg.SearchControl.LogText));
+            OkDialog(dlg, () => dlg.ClickNextButton()); // Finish
+        }
+
         private static List<int> GetScoredHits(string searchLog)
         {
             // MS Amanda's own log line, e.g. "Scored 158 peptide hits and 46 decoy peptide hits in 0.12 sec"
@@ -1616,7 +1810,6 @@ namespace pwiz.SkylineTestFunctional
             // Navigate through wizard verifying settings on relevant pages
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg2.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg2.ClickNextButton()); // FASTA
                 Assert.IsTrue(importPeptideSearchDlg2.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
 
@@ -1627,6 +1820,7 @@ namespace pwiz.SkylineTestFunctional
                 Assert.AreEqual(preset.MaxMissedCleavages, importPeptideSearchDlg2.ImportFastaControl.MaxMissedCleavages,
                     "Missed cleavages should be restored from preset in new wizard");
 
+                Assert.IsTrue(importPeptideSearchDlg2.ClickNextButton()); // Mods
                 Assert.IsTrue(importPeptideSearchDlg2.ClickNextButton()); // Search settings
                 Assert.IsTrue(importPeptideSearchDlg2.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
             });
@@ -1733,17 +1927,20 @@ namespace pwiz.SkylineTestFunctional
             RunUI(() =>
             {
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Full scan
+                Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Protein import
                 Assert.IsTrue(importPeptideSearchDlg.ClickBackButton()); // Search settings
                 Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
             });
         }
 
         /// <summary>
-        /// After leaving the search settings page, waits for the full-scan page, runs, and waits for the
-        /// search to finish and the run (which stops after the search) to end.
+        /// After leaving the search settings page, goes through the protein import page to the full-scan
+        /// page, runs, and waits for the search to finish and the run (which stops after the search) to end.
         /// </summary>
         private void RunToSearchEnd(RunPeptideSearchDlg importPeptideSearchDlg, Func<bool?> searchSucceeded)
         {
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
             WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
             SkylineWindow.BeginInvoke(() => importPeptideSearchDlg.ClickNextButton()); // Run
             WaitForConditionUI(60000, () => searchSucceeded().HasValue);

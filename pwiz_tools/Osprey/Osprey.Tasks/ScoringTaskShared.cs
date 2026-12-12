@@ -80,7 +80,16 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         internal static LibraryIdentity StubIdentityFor(PipelineContext ctx)
         {
-            return STUB_IDENTITIES.GetValue(ctx.Get<FullLibrary>().Value, library => new LibraryIdentity(library));
+            return StubIdentityFor(ctx.Get<FullLibrary>().Value);
+        }
+
+        /// <summary>
+        /// The library identity of <paramref name="library"/>, for a reader that runs before the
+        /// library is published to the context.
+        /// </summary>
+        internal static LibraryIdentity StubIdentityFor(List<LibraryEntry> library)
+        {
+            return STUB_IDENTITIES.GetValue(library, l => new LibraryIdentity(l));
         }
 
         /// <summary>

@@ -384,6 +384,9 @@
   <data name="&gt;&gt;cbEstimateBg.ZOrder" xml:space="preserve">
     <value>3</value>
   </data>
+  <data name="diaUmpireSettingsPanel.Anchor" type="System.Windows.Forms.AnchorStyles, System.Windows.Forms">
+    <value>Top, Bottom, Left, Right</value>
+  </data>
   <data name="diaUmpireSettingsPanel.Enabled" type="System.Boolean, mscorlib">
     <value>False</value>
   </data>
