@@ -484,6 +484,9 @@ internal sealed class MainWindow : Window
         var exportTransitionList = new MenuItem { Header = "_Transition List..." };
         exportTransitionList.Click += (_, _) => ShowExportTransitionListDlg();
         export.Items.Add(exportTransitionList);
+        var exportIsolationList = new MenuItem { Header = "_Isolation List..." };
+        exportIsolationList.Click += (_, _) => ShowExportIsolationListDlg();
+        export.Items.Add(exportIsolationList);
         export.Items.Add(exportReport);
         var exportMProphetFeatures = new MenuItem { Header = "m_Prophet Features..." };
         exportMProphetFeatures.Click += (_, _) => ShowMProphetFeaturesDialog();
@@ -744,6 +747,23 @@ internal sealed class MainWindow : Window
             return;
         }
         _ = new FileUI.ExportMethodDlg(this, document).ShowDialog<bool>(this);
+    }
+
+    /// <summary>
+    /// File > Export > Isolation List, as SkylineWindow.exportIsolationListMenuItem_Click: there must be targets or
+    /// an isolation scheme of prespecified windows.
+    /// </summary>
+    private void ShowExportIsolationListDlg()
+    {
+        if (Document is not { } document)
+            return;
+        var isolationScheme = document.Settings.TransitionSettings.FullScan.IsolationScheme;
+        if (document.MoleculeCount == 0 && (isolationScheme == null || isolationScheme.FromResults))
+        {
+            _ = MessageDialog.ShowAsync(this, "There is no isolation list data to export.", AppName);
+            return;
+        }
+        _ = new FileUI.ExportMethodDlg(this, document, ExportFileType.IsolationList).ShowDialog<bool>(this);
     }
 
     /// <summary>

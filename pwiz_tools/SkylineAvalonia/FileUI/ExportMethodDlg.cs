@@ -41,7 +41,8 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// the instruments that take one. OK asks for the file to write, writes the list, and closes the dialog
 /// with true; Cancel gives false. Skyline's checks of the collision energy against the instrument, of the
 /// retention time standards and of compensation voltages, its choice of how to schedule, and its triggered
-/// methods are not here.
+/// methods are not here. For File > Export > Isolation List (Export Isolation List) it offers the instruments
+/// that take an isolation list and writes one, as Skyline's does.
 /// </summary>
 internal sealed class ExportMethodDlg : Window
 {
@@ -63,11 +64,14 @@ internal sealed class ExportMethodDlg : Window
     private readonly TextBox _dwellTime = new() { Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _runLength = new() { Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
 
-    public ExportMethodDlg(MainWindow mainWindow, SrmDocument document)
+    private readonly ExportFileType _fileType;
+
+    public ExportMethodDlg(MainWindow mainWindow, SrmDocument document, ExportFileType fileType = ExportFileType.List)
     {
         _mainWindow = mainWindow;
         _document = document;
-        Title = "Export Transition List";
+        _fileType = fileType;
+        Title = fileType == ExportFileType.IsolationList ? "Export Isolation List" : "Export Transition List";
         // As the mode helper of Skyline's dialogs: "molecule lists" for proteins in the small molecule interface
         _protein.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_protein.Content!, mainWindow.ModeUI);
         _ignoreProteins.Content = Helpers.PeptideToMoleculeTextMapper.Translate((string)_ignoreProteins.Content!, mainWindow.ModeUI);
@@ -77,7 +81,9 @@ internal sealed class ExportMethodDlg : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
 
-        var instrumentTypes = ExportInstrumentType.TRANSITION_LIST_TYPES;
+        var instrumentTypes = fileType == ExportFileType.IsolationList
+            ? ExportInstrumentType.ISOLATION_LIST_TYPES
+            : ExportInstrumentType.TRANSITION_LIST_TYPES;
         _instrument.ItemsSource = instrumentTypes;
         _instrument.SelectedItem = InitialInstrumentType(document, instrumentTypes);
 
@@ -272,6 +278,9 @@ internal sealed class ExportMethodDlg : Window
             PolarityFilter = ExportPolarity.all,
             SkylineDocumentFileName = Path.GetFileName(_mainWindow.DocumentFilePath),
         };
+        // As ExportMethodDlg: 20 seconds to search for a good ordering of multiplexed windows
+        if (_fileType == ExportFileType.IsolationList)
+            properties.MultiplexIsolationListCalculationTime = 20;
 
         var prediction = _document.Settings.TransitionSettings.Prediction;
         var optimizeType = _optimizing.SelectedItem as string;
@@ -437,12 +446,15 @@ internal sealed class ExportMethodDlg : Window
     private void ChooseFileAndExport(ExportProperties properties)
     {
         var instrumentType = InstrumentType;
-        var ext = ExportInstrumentType.TransitionListExtension(instrumentType);
+        bool isolationList = _fileType == ExportFileType.IsolationList;
+        var ext = isolationList
+            ? ExportInstrumentType.IsolationListExtension(instrumentType)
+            : ExportInstrumentType.TransitionListExtension(instrumentType);
         _mainWindow.FileDialogs.ShowSaveFileDialog(this, new FileDialogOptions
         {
             Title = Title,
             DefaultExt = ext,
-            Filter = TextUtil.FileDialogFilterAll("Transition List", ext),
+            Filter = TextUtil.FileDialogFilterAll(isolationList ? "Isolation List" : "Transition List", ext),
         }).ContinueWith(task =>
         {
             if (task.IsCompletedSuccessfully && task.Result is { } path)
@@ -454,7 +466,7 @@ internal sealed class ExportMethodDlg : Window
     {
         try
         {
-            properties.ExportFile(instrumentType, ExportFileType.List, path, _document, null);
+            properties.ExportFile(instrumentType, _fileType, path, _document, null);
         }
         catch (Exception e)
         {
