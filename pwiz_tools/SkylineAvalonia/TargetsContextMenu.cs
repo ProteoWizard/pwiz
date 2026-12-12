@@ -18,9 +18,11 @@
  * limitations under the License.
  */
 
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using pwiz.Skyline.Model;
+using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.Irt;
 
 namespace pwiz.SkylineAvalonia;
@@ -74,12 +76,29 @@ internal sealed class TargetsContextMenu
         };
     }
 
+    /// <summary>
+    /// As EditMenu.UpdateStandardTypeMenu: fills <paramref name="menu"/> with the standard types for the
+    /// peptides selected now, each checked when all of them have it.
+    /// </summary>
+    public void FillStandardTypeMenu(MenuItem menu)
+    {
+        menu.Items.Clear();
+        if (_mainWindow.Document is { } document)
+            AddStandardTypeItems(menu, document, _tree.SelectedNodes);
+    }
+
     // As setStandardTypeContextMenuItem_DropDownOpening: a check by the type all the selected peptides have
     private MenuItem StandardTypeMenu(SrmDocument document, IReadOnlyList<TargetNode> selected)
     {
+        var menu = new MenuItem { Header = "Set Standard Type" };
+        AddStandardTypeItems(menu, document, selected);
+        return menu;
+    }
+
+    private void AddStandardTypeItems(MenuItem menu, SrmDocument document, IReadOnlyList<TargetNode> selected)
+    {
         var peptides = selected.Select(node => node.DocNode).OfType<PeptideDocNode>().ToList();
         var selectedTypes = peptides.Select(peptide => peptide.GlobalStandardType).Distinct().ToList();
-        var menu = new MenuItem { Header = "Set Standard Type" };
         var rtRegression = document.Settings.PeptideSettings.Prediction.RetentionTime;
         foreach (var (header, standardType) in new[]
                  {
@@ -104,7 +123,6 @@ internal sealed class TargetsContextMenu
             item.IsChecked = selectedTypes.Count == 1 && Equals(selectedTypes[0], standardType);
             menu.Items.Add(item);
         }
-        return menu;
     }
 
     // As SkylineWindow.SetStandardType
@@ -113,10 +131,14 @@ internal sealed class TargetsContextMenu
         if (_mainWindow.Document is not { } document)
             return;
         var paths = _tree.SelectedNodes.Select(node => node.Path).ToList();
-        if (!paths.Any(path => document.FindNode(path) is PeptideDocNode))
+        var peptides = paths.Select(document.FindNode).OfType<PeptideDocNode>().ToList();
+        if (peptides.Count == 0)
             return;
         string description = standardType == null ? "Clear standard type" : $"Set standard type to {standardType}";
-        _mainWindow.ModifyDocument(description, document.ChangeStandardType(standardType, paths));
+        var type = peptides.Count == 1 ? MessageType.set_standard_type : MessageType.set_standard_type_peptides;
+        string changedPeptides = peptides.Count == 1 ? peptides[0].AuditLogText : peptides.Count.ToString(CultureInfo.CurrentCulture);
+        _mainWindow.DocumentWindow.ModifyDocument(description, doc => doc.ChangeStandardType(standardType, paths),
+            docPair => AuditLogEntry.DiffDocNodes(type, docPair, changedPeptides));
     }
 
     // As TreeNodeContextMenu: Quantitative, checked when the transitions selected are, for transitions that are all

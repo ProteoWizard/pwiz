@@ -82,6 +82,7 @@ internal sealed class MainWindow : Window
     private const string FIND_RESULTS_ID = "FindResultsForm:FindResults";
 
     private readonly TargetTree _tree = new();
+    private readonly Menus.TargetsClipboard _targetsClipboard;
 
     /// <summary>The right-click menu of the Targets tree.</summary>
     internal TargetsContextMenu TargetsMenu { get; }
@@ -143,6 +144,7 @@ internal sealed class MainWindow : Window
     public MainWindow(string? startupPath)
     {
         _integrationMenu = new Menus.IntegrationMenu(this);
+        _targetsClipboard = new Menus.TargetsClipboard(this, _tree);
         Title = AppName;
         Width = 1400;
         Height = 900;
@@ -153,6 +155,16 @@ internal sealed class MainWindow : Window
             if (e.Key == Key.Delete && e.KeyModifiers == KeyModifiers.None)
             {
                 DeleteSelectedTargets();
+                e.Handled = true;
+            }
+            else if (e.KeyModifiers == COMMAND_KEY && e.Key is Key.X or Key.C or Key.V)
+            {
+                if (e.Key == Key.X)
+                    _targetsClipboard.Cut();
+                else if (e.Key == Key.C)
+                    _targetsClipboard.Copy();
+                else
+                    _targetsClipboard.Paste();
                 e.Handled = true;
             }
         };
@@ -517,11 +529,26 @@ internal sealed class MainWindow : Window
         edit.Items.Add(_undoItem);
         edit.Items.Add(_redoItem);
         edit.Items.Add(new Separator());
-        // As Skyline's: the Delete key deletes in the Targets tree only, where it does not take a key from a text box
+        // As Skyline's: these keys cut, copy, paste and delete in the Targets tree only, where they do not take a
+        // key from a text box
+        var cut = new MenuItem { Header = "Cu_t", InputGesture = new KeyGesture(Key.X, COMMAND_KEY) };
+        cut.Click += (_, _) => _targetsClipboard.Cut();
+        edit.Items.Add(cut);
+        var copy = new MenuItem { Header = "_Copy", InputGesture = new KeyGesture(Key.C, COMMAND_KEY) };
+        copy.Click += (_, _) => _targetsClipboard.Copy();
+        edit.Items.Add(copy);
+        var paste = new MenuItem { Header = "_Paste", InputGesture = new KeyGesture(Key.V, COMMAND_KEY) };
+        paste.Click += (_, _) => _targetsClipboard.Paste();
+        edit.Items.Add(paste);
         var delete = new MenuItem { Header = "_Delete", InputGesture = new KeyGesture(Key.Delete) };
         delete.Click += (_, _) => DeleteSelectedTargets();
         edit.Items.Add(delete);
         edit.Items.Add(new Separator());
+        // As EditMenu's setStandardTypeMenuItem, filled for the selection when it opens
+        var setStandardType = new MenuItem { Header = "Set Standard T_ype" };
+        setStandardType.Items.Add(new MenuItem { Header = "None" });
+        setStandardType.SubmenuOpened += (_, _) => TargetsMenu.FillStandardTypeMenu(setStandardType);
+        edit.Items.Add(setStandardType);
         edit.Items.Add(CommandItem("_Modify Peptide...", null, ModifyPeptide));
         edit.Items.Add(CommandItem("Uni_que Peptides...", null, ShowUniquePeptidesDlg));
         edit.Items.Add(CommandItem("Edit Spectrum Fi_lter...", null, () => EditUI.EditSpectrumFilterDlg.EditSpectrumFilter(this)));
@@ -1117,7 +1144,7 @@ internal sealed class MainWindow : Window
     /// that, as SkylineWindow.HandleSmallMoleculeAutomanage does. Skyline's offers to make an iRT calculator or
     /// a spectral library of the list's values are not here yet.
     /// </summary>
-    private void ImportMassList(MassListInputs inputs, string description)
+    internal void ImportMassList(MassListInputs inputs, string description)
     {
         if (Document is not { } docCurrent)
             return;

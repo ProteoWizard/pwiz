@@ -90,6 +90,9 @@ internal sealed class TargetTree : UserControl
         Select(selectedPaths.Select(Reveal).OfType<TargetNode>().ToList());
     }
 
+    /// <summary>The nodes that show, top to bottom.</summary>
+    public IReadOnlyList<TargetNode> Rows => _rows;
+
     /// <summary>The node the properties show: the one selected first.</summary>
     public TargetNode? SelectedNode => _list.SelectedItem as TargetNode;
 
