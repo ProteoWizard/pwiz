@@ -30,6 +30,7 @@ using pwiz.Skyline.Model.DocSettings.AbsoluteQuantification;
 using pwiz.Skyline.Model.GroupComparison;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
+using pwiz.Skyline.Model.RetentionTimes;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.Util;
 using pwiz.SkylineAvalonia.Controls;
@@ -86,6 +87,8 @@ internal sealed class PeptideSettingsUI : Window
     private readonly TextBox _measuredRTWindow = new() { Width = 70 };
     // As groupBoxPeakImputation
     private readonly CheckBox _imputeMissingPeaks = new() { Content = "Missing peaks" };
+    private readonly ComboBox _runToRunAlignment = new() { MinWidth = 220 };
+    private List<AlignmentTargetSpec> _alignmentOptions = new();
     private readonly TextBox _maxRtShift = new() { Width = 70 };
     private readonly TextBox _maxPeakWidthVariation = new() { Width = 70 };
 
@@ -543,6 +546,21 @@ internal sealed class PeptideSettingsUI : Window
         window.Children.Add(new TextBlock { Text = "min", VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(window);
 
+        // As PeptideSettingsUI.UpdateAlignmentDropdown: the default, the current target, and each target that
+        // differs from the default for these settings
+        var currentTarget = _peptideSettings.Imputation.AlignmentTarget ?? AlignmentTargetSpec.Default;
+        _alignmentOptions = AlignmentTargetSpec.GetOptions(_peptideSettings)
+            .Where(option => Equals(AlignmentTargetSpec.Default, option) || Equals(currentTarget, option) || !option.IsSameAsDefault(_peptideSettings))
+            .ToList();
+        if (!_alignmentOptions.Contains(currentTarget))
+            _alignmentOptions.Insert(0, currentTarget);
+        _runToRunAlignment.ItemsSource = _alignmentOptions.Select(option => option.GetLabel(_peptideSettings)).ToList();
+        _runToRunAlignment.SelectedIndex = _alignmentOptions.IndexOf(currentTarget);
+        var alignment = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 12, 0, 0) };
+        alignment.Children.Add(new TextBlock { Text = "Run-to-run alignment:", VerticalAlignment = VerticalAlignment.Center });
+        alignment.Children.Add(_runToRunAlignment);
+        panel.Children.Add(alignment);
+
         // As groupBoxPeakImputation: the peaks Edit > Integration > Impute Peak Boundaries replaces
         var imputation = _peptideSettings.Imputation;
         _imputeMissingPeaks.IsChecked = imputation.ImputeMissingPeaks;
@@ -568,12 +586,15 @@ internal sealed class PeptideSettingsUI : Window
 
     /// <summary>
     /// As PeptideSettingsUI.ValidateNewSettings for groupBoxPeakImputation: whether missing peaks are imputed, and
-    /// the retention time and width changes past which a peak is, with the document's alignment target, or null
+    /// the retention time and width changes past which a peak is, with the run-to-run alignment chosen, or null
     /// after saying what is wrong.
     /// </summary>
     private ImputationSettings? GetImputation()
     {
         var imputation = _peptideSettings.Imputation.ChangeImputeMissing(_imputeMissingPeaks.IsChecked == true);
+        int alignmentIndex = _runToRunAlignment.SelectedIndex;
+        if (alignmentIndex >= 0 && alignmentIndex < _alignmentOptions.Count)
+            imputation = imputation.ChangeAlignmentTarget(_alignmentOptions[alignmentIndex]);
         if (!TryGetValue(_maxRtShift, "RT delta greater than", out var maxRtShift, TABS.Prediction))
             return null;
         if (!TryGetValue(_maxPeakWidthVariation, "Width delta greater than", out var maxPeakWidthVariation, TABS.Prediction))
