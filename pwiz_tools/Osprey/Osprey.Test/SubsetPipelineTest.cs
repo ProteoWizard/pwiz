@@ -1079,6 +1079,29 @@ namespace pwiz.Osprey.Test
             Assert.IsNull(BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BEST), @"the bonus is not the protein-best column");
             Assert.IsTrue(BlibComparer.CountRows(bonusBlib, @"RefSpectra") > 0, @"bonus reported no precursors");
 
+            // The bonus is added after each run's model, so a bonus run over a finished run without
+            // any protein boost keeps every run's model and scores: no run is scored or trained
+            // again, and the library is the one the bonus run above reported.
+            string bonusFromOffDir = CreateDir(@"protein-boost-bonus-from-off");
+            RunAnalysis(bonusFromOffDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.off.ToString());
+            string bonusFromOffLog = RunAnalysis(bonusFromOffDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, @"8");
+            Assert.IsFalse(HasLine(bonusFromOffLog, PathLine(LogKey.ROUTE_SCORE_FILE, string.Empty)), bonusFromOffLog);
+            StringAssert.DoesNotMatch(bonusFromOffLog, new Regex(@"training its first-pass model again"));
+            Assert.AreEqual(RUN_NAMES.Length,
+                Regex.Matches(bonusFromOffLog, @"adding the protein bonus to the scores of its model").Count, bonusFromOffLog);
+            foreach (string run in RUN_NAMES)
+            {
+                foreach (string ext in new[] { ParquetScoreCache.EXT_SCORES, FirstPassModelIO.EXT_MODEL })
+                {
+                    CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(bonusDir, run + ext)),
+                        File.ReadAllBytes(Path.Combine(bonusFromOffDir, run + ext)),
+                        @"the bonus over a run without it wrote other bits: " + run + ext);
+                }
+            }
+            AssertBlibsEqual(bonusBlib, Path.Combine(bonusFromOffDir, BLIB_FILE));
+
             // FDRBench input with one row per precursor and run.
             string benchDir = CreateDir(@"fdrbench-per-run");
             string bench = Path.Combine(benchDir, @"bench.tsv");

@@ -320,14 +320,40 @@ namespace pwiz.Osprey.FDR
                 out runPrecursorQvalues, out runPeptideQvalues);
             if (proteinBonus != null && runModel != null)
             {
-                scores = ProteinBonus.Apply(proteinBonus, ids, labels, scores, runPrecursorQvalues,
-                    out double[] bonusByRow, out double threshold);
-                runModel = runModel.WithProteinBonus(bonusByRow, threshold);
-                LogProteinBonus(log, proteinBonus.SetQ, config.RunFdr, fileName, labels, runPrecursorQvalues, bonusByRow, threshold, scores);
-                PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
-                    out runPrecursorQvalues, out runPeptideQvalues);
+                scores = AddProteinBonus(fileName, ids, labels, seqs, scores, proteinBonus, config.RunFdr, log,
+                    ref runModel, ref runPrecursorQvalues, ref runPeptideQvalues);
             }
             return scores;
+        }
+
+        /// <summary>
+        /// The post-classifier protein bonus over one run's calibrated scores and the run q-values
+        /// they imply: the bonused scores, with <paramref name="runModel"/> carrying the bonus and
+        /// the q-values computed again from the bonused scores. The one place the bonus is applied,
+        /// whether the run's model was just trained or was trained by an earlier run without the
+        /// bonus, so the two give the same bits.
+        /// </summary>
+        public static double[] ApplyProteinBonus(string fileName, uint[] ids, bool[] labels, string[] seqs,
+            double[] scores, ProteinBonusRequest proteinBonus, double runFdr, IOspreyLog log, ref RunFirstPassModel runModel,
+            out double[] runPrecursorQvalues, out double[] runPeptideQvalues)
+        {
+            PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
+                out runPrecursorQvalues, out runPeptideQvalues);
+            return AddProteinBonus(fileName, ids, labels, seqs, scores, proteinBonus, runFdr, log, ref runModel,
+                ref runPrecursorQvalues, ref runPeptideQvalues);
+        }
+
+        private static double[] AddProteinBonus(string fileName, uint[] ids, bool[] labels, string[] seqs,
+            double[] scores, ProteinBonusRequest proteinBonus, double runFdr, IOspreyLog log, ref RunFirstPassModel runModel,
+            ref double[] runPrecursorQvalues, ref double[] runPeptideQvalues)
+        {
+            var bonused = ProteinBonus.Apply(proteinBonus, ids, labels, scores, runPrecursorQvalues,
+                out double[] bonusByRow, out double threshold);
+            runModel = runModel.WithProteinBonus(bonusByRow, threshold);
+            LogProteinBonus(log, proteinBonus.SetQ, runFdr, fileName, labels, runPrecursorQvalues, bonusByRow, threshold, bonused);
+            PercolatorQValues.ComputePerFileRunQvalues(bonused, labels, ids, seqs, 0, bonused.Length,
+                out runPrecursorQvalues, out runPeptideQvalues);
+            return bonused;
         }
 
         /// <summary>
