@@ -462,6 +462,13 @@
             <param name="stats">Optional parameter to collect statistics about the encoded data (can be null).</param>
             <exception cref="T:System.NotSupportedException">Thrown when T is not a supported type or ulong values exceed long.MaxValue.</exception>
         </member>
+        <member name="M:Parquet.Encodings.DeltaBinaryPackedEncoder.DecodeUintAsInt(System.Span{System.Byte},System.Span{System.UInt32},System.Int32@)">
+            <summary>
+            Decodes a UINT_32 column as the INT32 bit patterns it is stored as. 32-bit wrapping
+            arithmetic also reads the columns written before the encoder was fixed, whose first value
+            and minimum deltas were widened to 64 bits: only their low 32 bits ever mattered.
+            </summary>
+        </member>
         <member name="T:Parquet.Encodings.DeltaByteArrayEncoder">
             <summary>
             DELTA_BYTE_ARRAY = 7, aka "Delta Strings" Supported Types: BYTE_ARRAY, FIXED_LEN_BYTE_ARRAY see

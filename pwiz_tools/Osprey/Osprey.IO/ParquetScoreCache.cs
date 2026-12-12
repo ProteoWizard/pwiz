@@ -1532,11 +1532,15 @@ namespace pwiz.Osprey.IO
                 options.ColumnEncodingHints[field.Path.ToString()] = EncodingHint.Dictionary;
             // A stub is most of what a run leaves on disk, and a score's bytes compress better
             // split into streams, which changes no value; a run's reconciled stub has the column
-            // and takes the encoding too. Its entry_id is not delta-packed, though
-            // its rows ascend by it: Parquet.Net writes a decoy's id (high bit set) as a delta
-            // header other Parquet readers refuse.
+            // and takes the encoding too. Its rows ascend by entry_id, so the ids pack as small
+            // deltas, about a sixth of their plain size. That needs the patched Parquet.Net from
+            // 6.1.0-osprey4: before it a decoy's id (high bit set) was written as a delta header
+            // other Parquet readers refuse.
             if (schema.GetDataFields().Any(f => f.Name == COLUMN_SCORE))
+            {
                 options.ColumnEncodingHints[COLUMN_SCORE] = EncodingHint.ByteSplitStream;
+                options.ColumnEncodingHints[COLUMN_ENTRY_ID] = EncodingHint.DeltaBinaryPacked;
+            }
             return options;
         }
 
