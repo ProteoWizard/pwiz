@@ -21,8 +21,12 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Pwiz.Gui.Dialogs;
 using pwiz.Skyline.Util.Extensions;
 
 namespace pwiz.SkylineAvalonia.Controls;
@@ -32,7 +36,8 @@ namespace pwiz.SkylineAvalonia.Controls;
 /// has a new row last, and typing or pasting into it adds a row after it. A column of choices shows a
 /// drop-down list in each cell, a column of check boxes, each read as True or False, and a read-only
 /// column text the user cannot change. Pasting tab-separated text fills cells down and to the right of the
-/// current cell, as Ctrl-V does in Skyline's grids.
+/// current cell, as Ctrl-V does in Skyline's grids; Ctrl-V does that here when the clipboard holds more than one
+/// cell's text, and otherwise pastes into the cell being edited.
 /// </summary>
 internal sealed class EditableGrid : UserControl
 {
@@ -70,6 +75,42 @@ internal sealed class EditableGrid : UserControl
             BorderThickness = new Thickness(1),
             Child = new ScrollViewer { Content = _cells, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled },
         };
+        // Before the cell's text box, which would paste the whole text into itself
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && PasteCellsFromClipboard())
+                e.Handled = true;
+        }, RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>
+    /// Starts pasting the clipboard's text into the cells when it is tab-separated or has more than one line, as
+    /// <see cref="Paste"/> does. Returns false, leaving the paste to the cell being edited, when there is no clipboard.
+    /// </summary>
+    private bool PasteCellsFromClipboard()
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard)
+            return false;
+        // The clipboard is read asynchronously, so a single cell's text is put in the current cell here too
+        clipboard.TryGetTextAsync().ContinueWith(task =>
+        {
+            if (task.IsFaulted || string.IsNullOrEmpty(task.Result))
+                return;
+            var text = task.Result;
+            try
+            {
+                if (text.TrimEnd('\r', '\n').IndexOfAny(new[] { '\t', '\n' }) >= 0)
+                    Paste(text);
+                else if (_rowControls[CurrentCell.Row][CurrentCell.Column] is TextBox { IsReadOnly: false } textBox)
+                    textBox.SelectedText = text.TrimEnd('\r', '\n');
+            }
+            catch (FormatException e)
+            {
+                if (TopLevel.GetTopLevel(this) is Window owner)
+                    _ = MessageDialog.ShowAsync(owner, e.Message, MainWindow.AppName);
+            }
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+        return true;
     }
 
     /// <summary>Raised when the user or a paste changes a cell, or rows are added or deleted.</summary>
