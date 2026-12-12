@@ -1487,6 +1487,18 @@ internal sealed class MainWindow : Window
     }
 
     /// <summary>
+    /// As AllChromatogramsGraph.Retry: adds <paramref name="filePath"/> back into each of its replicates, so the
+    /// results loader imports it again. No step of Edit > Undo.
+    /// </summary>
+    public void RetryImport(MsDataFileUri filePath, IEnumerable<string> replicateNames)
+    {
+        if (Document is not { } document)
+            return;
+        var oldResults = document.Settings.MeasuredResults ?? new MeasuredResults(Array.Empty<ChromatogramSet>());
+        ModifyDocumentNoUndo(document.ChangeMeasuredResults(oldResults.AddDataFile(filePath, replicateNames)));
+    }
+
+    /// <summary>
     /// Passes the results loader's progress to the UI thread, where an import's goes to the import window, as
     /// SkylineWindow.UpdateProgress does.
     /// </summary>
