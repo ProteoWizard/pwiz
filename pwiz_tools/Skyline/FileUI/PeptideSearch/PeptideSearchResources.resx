@@ -379,8 +379,14 @@
   <data name="RunPeptideSearchDlg_AddSummary_Calibrated__0__library_peptides_to_the_iRT_standard__1__" xml:space="preserve">
     <value>Calibrated {0} library peptides to the iRT standard {1}.</value>
   </data>
-  <data name="RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_" xml:space="preserve">
-    <value>Extracting chromatograms from {0} files. Click Finish to close this wizard.</value>
+  <data name="RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_" xml:space="preserve">
+    <value>Click Finish to close this wizard.</value>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_" xml:space="preserve">
+    <value>Extracting chromatograms from {0} files.</value>
+  </data>
+  <data name="RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_" xml:space="preserve">
+    <value>Extracting chromatograms from 1 file.</value>
   </data>
   <data name="RunPeptideSearchDlg_AddSummary_Peptides___0__mapped___1__unmapped___2__in_the_document_" xml:space="preserve">
     <value>Peptides: {0} mapped, {1} unmapped, {2} in the document.</value>

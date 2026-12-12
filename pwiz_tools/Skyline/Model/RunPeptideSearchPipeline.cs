@@ -139,6 +139,7 @@ namespace pwiz.Skyline.Model
         private readonly Options _options;
         private LibrarySpec _docLibSpec; // The library this run built and loaded
         private SetAsideLibrary _setAside; // The document library this run replaces, until the caller keeps the result
+        private string _restoreError; // Why the library this run replaced could not be put back
 
         public RunPeptideSearchPipeline(ImportPeptideSearch importPeptideSearch, LibraryManager libraryManager, Options options)
         {
@@ -152,12 +153,23 @@ namespace pwiz.Skyline.Model
         /// canceled, so running again can rebuild it. A document library the run replaced goes back
         /// in its place.
         /// </summary>
-        public void ReleaseLibrary()
+        /// <returns>A message for the user when the replaced library could not be put back, or null</returns>
+        public string ReleaseLibrary()
         {
             if (_docLibSpec != null)
                 _importPeptideSearch.ReleasePeptideSearchLibrary(_libraryManager, _docLibSpec);
             _docLibSpec = null;
-            _setAside?.Restore();
+            RestoreSetAside();
+            var restoreError = _restoreError;
+            _restoreError = null;
+            return restoreError;
+        }
+
+        private void RestoreSetAside()
+        {
+            if (_setAside == null)
+                return;
+            _restoreError = _setAside.Restore();
             _setAside = null;
         }
 
@@ -222,8 +234,7 @@ namespace pwiz.Skyline.Model
             }
             catch
             {
-                _setAside?.Restore();
-                _setAside = null;
+                RestoreSetAside();
                 throw;
             }
         }
@@ -262,7 +273,8 @@ namespace pwiz.Skyline.Model
 
             /// <summary>
             /// Moves the library files aside, or none of them: when one cannot be moved, those already
-            /// moved go back before the error is thrown.
+            /// moved go back before the error is thrown. A file an earlier run set aside and could
+            /// not put back is the only copy of that library, so it stops the run rather than be deleted.
             /// </summary>
             public SetAsideLibrary(SrmDocument document, LibraryManager libraryManager, string docBlibPath)
             {
@@ -272,9 +284,10 @@ namespace pwiz.Skyline.Model
                 {
                     foreach (var path in _libraryPaths)
                     {
+                        if (File.Exists(path + SET_ASIDE_EXT))
+                            throw new IOException(string.Format(ModelResources.RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_, path + SET_ASIDE_EXT));
                         if (!File.Exists(path))
                             continue;
-                        FileEx.SafeDelete(path + SET_ASIDE_EXT, true);
                         File.Move(path, path + SET_ASIDE_EXT);
                         _paths.Add(path);
                     }
@@ -296,7 +309,8 @@ namespace pwiz.Skyline.Model
             /// Deletes the library files the run wrote in place of the ones set aside, including a
             /// redundant library the document did not have, and moves the set-aside files back.
             /// </summary>
-            public void Restore()
+            /// <returns>A message for the user when a file could not be moved back, or null</returns>
+            public string Restore()
             {
                 try
                 {
@@ -308,21 +322,28 @@ namespace pwiz.Skyline.Model
                     // The failure of the run is the error to report
                     Messages.WriteAsyncDebugMessage(@"Failed to delete the library the run built: {0}", x.Message);
                 }
-                MoveBack();
+                return MoveBack();
             }
 
-            private void MoveBack()
+            private string MoveBack()
             {
-                try
+                string error = null;
+                foreach (var path in _paths)
                 {
-                    foreach (var path in _paths)
+                    try
+                    {
                         File.Move(path + SET_ASIDE_EXT, path);
+                    }
+                    catch (Exception x)
+                    {
+                        // Keep going: each file moved back is one the user does not have to recover
+                        Messages.WriteAsyncDebugMessage(@"Failed to restore the document library: {0}", x.Message);
+                        error = TextUtil.LineSeparate(error ?? string.Empty,
+                            string.Format(ModelResources.RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__,
+                                path, path + SET_ASIDE_EXT), x.Message).Trim();
+                    }
                 }
-                catch (Exception x)
-                {
-                    // The failure of the run is the error to report
-                    Messages.WriteAsyncDebugMessage(@"Failed to restore the document library: {0}", x.Message);
-                }
+                return error;
             }
         }
 

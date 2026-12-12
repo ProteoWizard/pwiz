@@ -1202,11 +1202,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Extracting chromatograms from {0} files. Click Finish to close this wizard..
+        ///   Looks up a localized string similar to Click Finish to close this wizard..
         /// </summary>
-        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_ {
+        public static string RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_ {
             get {
-                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_", resourceCulture);
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from {0} files..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Extracting chromatograms from 1 file..
+        /// </summary>
+        public static string RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_", resourceCulture);
             }
         }
         

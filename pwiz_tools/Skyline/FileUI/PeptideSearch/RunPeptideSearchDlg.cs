@@ -703,7 +703,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 {
                     if (!success)
                     {
-                        pipeline.ReleaseLibrary();
+                        ReleaseLibrary(pipeline);
                         RunFinished(false);
                         return;
                     }
@@ -713,10 +713,17 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     }
                     catch (Exception x)
                     {
-                        pipeline.ReleaseLibrary(); // Does nothing once the document has the new library
+                        ReleaseLibrary(pipeline); // Does nothing once Skyline has the document with the new library
                         RunFailed(x);
                     }
                 });
+        }
+
+        private void ReleaseLibrary(RunPeptideSearchPipeline pipeline)
+        {
+            var restoreError = pipeline.ReleaseLibrary();
+            if (restoreError != null)
+                SearchControl.AddLogLine(restoreError);
         }
 
         /// <summary>
@@ -744,7 +751,6 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             SetDocument(docNew, Document);
-            pipeline.KeepLibrary();
             if (IsFeatureDetectionWorkflow && !result.NoFeaturesDetected)
             {
                 // Update UI for new content type
@@ -754,6 +760,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             ImportResults(SkylineResources.SkylineWindow_ShowRunPeptideSearchDlg_Run_Peptide_Search, _namedResults);
+            // Only now does Skyline's document use the new library: until then a failure puts the old one back
+            pipeline.KeepLibrary();
             ImportPeptideSearch.SearchEngine.Dispose();
 
             AddSummary(result);
@@ -804,8 +812,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 : PeptideSearchResources.RunPeptideSearchDlg_AddSummary_The_document_has__0__proteins___1__peptides___2__precursors_and__3__transitions_;
             SearchControl.AddLogLine(string.Format(documentCountsFormat,
                 document.MoleculeGroupCount, document.MoleculeCount, document.MoleculeTransitionGroupCount, document.MoleculeTransitionCount));
-            SearchControl.AddLogLine(string.Format(PeptideSearchResources.RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files__Click_Finish_to_close_this_wizard_,
-                _namedResults.Count));
+            SearchControl.AddLogLine(_namedResults.Count == 1
+                ? PeptideSearchResources.RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from_1_file_
+                : string.Format(PeptideSearchResources.RunPeptideSearchDlg_AddSummary_Extracting_chromatograms_from__0__files_, _namedResults.Count));
+            SearchControl.AddLogLine(PeptideSearchResources.RunPeptideSearchDlg_AddSummary_Click_Finish_to_close_this_wizard_);
         }
 
         private void RunFailed(Exception x)

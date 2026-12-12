@@ -279,6 +279,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     UpdateTaskbarProgress(TaskbarProgress.TaskbarStates.NoProgress, 0);
                     btnCancel.Enabled = false;
                     progressBar.Visible = success;
+                    if (success)
+                    {
+                        progressBar.Style = ProgressBarStyle.Continuous;
+                        progressBar.Value = 100;
+                    }
                     finished(success);
                     OnSearchFinished(success);
                 }));
@@ -290,7 +295,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         public void AddLogLine(string message)
         {
-            UpdateSearchEngineProgress(new ProgressStatus(message));
+            // A log line alone leaves the progress bar where it is
+            UpdateSearchEngineProgress(new ProgressStatus(message).ChangePercentComplete(progressBar.Value));
         }
 
         protected IProgressStatus UpdateSearchEngineProgressMilestone(IProgressStatus status,

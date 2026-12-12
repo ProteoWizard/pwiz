@@ -1901,6 +1901,24 @@ namespace pwiz.Skyline.Model {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Failed to restore the library {0}. It remains in the file {1}..
+        /// </summary>
+        public static string RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The file {0} holds a library that an earlier run replaced and could not restore. Move or delete it before overwriting the library again..
+        /// </summary>
+        public static string RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_ {
+            get {
+                return ResourceManager.GetString("RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Failed to find a valid SCIEX OS installation..
         /// </summary>
         public static string SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_ {

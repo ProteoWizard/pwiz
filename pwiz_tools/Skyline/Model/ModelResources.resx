@@ -602,6 +602,12 @@ The file may be truncated or corrupted from an interrupted search. Try running t
   <data name="RefinementSettings_Refine_The_document_does_not_have_a_global_standard_to_normalize_by_" xml:space="preserve">
     <value>The document does not have a global standard to normalize by.</value>
   </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__" xml:space="preserve">
+    <value>Failed to restore the library {0}. It remains in the file {1}.</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_" xml:space="preserve">
+    <value>The file {0} holds a library that an earlier run replaced and could not restore. Move or delete it before overwriting the library again.</value>
+  </data>
   <data name="SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_" xml:space="preserve">
     <value>Failed to find a valid SCIEX OS installation.</value>
   </data>

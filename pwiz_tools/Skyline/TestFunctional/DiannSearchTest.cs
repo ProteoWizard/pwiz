@@ -117,6 +117,7 @@ namespace pwiz.SkylineTestFunctional
         protected override void DoTest()
         {
             VerifyDiannCfgParser();
+            VerifyDiannArguments();
 
             // Skyline command-line is version-agnostic — same wizard flow drives either
             // 2.5.0 (academic) or 1.9.1 (open license), selected by the TestMethod entry.
@@ -599,6 +600,30 @@ namespace pwiz.SkylineTestFunctional
             AssertEx.AreEqual(maxPepLen, additional[@"MaxPepLen"].Value);
             AssertEx.AreEqual(minCharge, additional[@"MinPrecursorCharge"].Value);
             AssertEx.AreEqual(maxCharge, additional[@"MaxPrecursorCharge"].Value);
+        }
+
+        /// <summary>
+        /// The enzyme and modification arguments for Skyline settings that are not DIA-NN's own
+        /// spellings: Skyline's enzyme names, and modifications on several residues.
+        /// </summary>
+        private static void VerifyDiannArguments()
+        {
+            // Skyline's own enzymes, whatever the settings of the machine hold
+            var enzymes = new EnzymeList().GetDefaults(0).ToDictionary(e => e.Name);
+            AssertEx.AreEqual(@"K*,R*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"Trypsin"]));
+            AssertEx.AreEqual(@"K*,R*", DiannHelpers.GetDiannCutPattern(enzymes[@"Trypsin/P"]));
+            AssertEx.AreEqual(@"K*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"LysC"]));
+            AssertEx.AreEqual(@"K*", DiannHelpers.GetDiannCutPattern(enzymes[@"LysC/P"]));
+            AssertEx.AreEqual(@"*K", DiannHelpers.GetDiannCutPattern(enzymes[@"LysN"]));
+            AssertEx.AreEqual(@"*D", DiannHelpers.GetDiannCutPattern(enzymes[@"AspN"]));
+            AssertEx.AreEqual(@"D*,E*,!*P", DiannHelpers.GetDiannCutPattern(enzymes[@"GluC"]));
+            AssertEx.IsNull(DiannHelpers.GetDiannCutPattern(null));
+
+            // "S, T" in Skyline: no comma or space may reach the residues DIA-NN reads
+            var phospho = UniMod.GetModification(@"Phospho (ST)", true);
+            AssertEx.AreEqual(@"UniMod:21,79.966331,ST", DiannHelpers.FormatModification(phospho));
+            AssertEx.AreEqual(@"UniMod:4,57.021464,C",
+                DiannHelpers.FormatModification(UniMod.GetModification(@"Carbamidomethyl (C)", true)));
         }
 
         /// <summary>
