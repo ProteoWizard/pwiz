@@ -461,6 +461,16 @@ internal sealed class MainWindow : Window
         var file = new MenuItem { Header = "_File" };
         file.Items.Add(newDocument);
         file.Items.Add(open);
+        // As SkylineWindow.openContainingFolderMenuItem_Click: Explorer opens the saved document's folder with it selected
+        var openContainingFolder = new MenuItem { Header = "Open _containing folder" };
+        openContainingFolder.Click += (_, _) =>
+        {
+            if (DocumentFilePath is { } documentPath)
+                System.Diagnostics.Process.Start(@"explorer.exe", string.Format(@"/select, ""{0}""", documentPath));
+        };
+        file.SubmenuOpened += (_, _) => openContainingFolder.IsEnabled = DocumentFilePath != null && OperatingSystem.IsWindows();
+        file.Items.Add(openContainingFolder);
+        file.Items.Add(new Separator());
         file.Items.Add(save);
         file.Items.Add(saveAs);
         file.Items.Add(new Separator());
@@ -606,8 +616,7 @@ internal sealed class MainWindow : Window
         settings.Items.Add(integrateAll);
         menu.Items.Add(settings);
         menu.Items.Add(CreateToolsMenu());
-        // Skyline's Help menu, for the look of it
-        menu.Items.Add(new MenuItem { Header = "_Help", IsEnabled = false });
+        menu.Items.Add(new Menus.HelpMenu(this).CreateMenu());
         return menu;
     }
 
@@ -838,9 +847,20 @@ internal sealed class MainWindow : Window
     private void ShowFoldChangeBarGraph(GroupComparisonView grid)
     {
         string name = grid.GroupComparisonName;
-        string id = "FoldChangeBarGraph:" + name;
+        ShowFoldChangeGraph(grid, "FoldChangeBarGraph:" + name, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+    }
+
+    /// <summary>As FoldChangeGrid.ShowVolcanoPlot: the group comparison's volcano plot, beside its grid.</summary>
+    private void ShowFoldChangeVolcanoPlot(GroupComparisonView grid)
+    {
+        string name = grid.GroupComparisonName;
+        ShowFoldChangeGraph(grid, "FoldChangeVolcanoPlot:" + name, name + ":Volcano Plot", () => new FoldChangeVolcanoPlot(grid));
+    }
+
+    private void ShowFoldChangeGraph(GroupComparisonView grid, string id, string title, Func<ILiveReport> createView)
+    {
         bool isNew = !_liveReports.ContainsKey(id);
-        ShowLiveReport(id, name + ":Bar Graph", () => new FoldChangeBarGraph(grid));
+        ShowLiveReport(id, title, createView);
         // A new graph goes in a pane of its own to the right of the grid's, so both show
         var gridDockable = _liveReports.Values.FirstOrDefault(entry => ReferenceEquals(entry.View, grid)).Dockable;
         var graphDockable = _liveReports[id].Dockable;
@@ -2013,7 +2033,10 @@ internal sealed class MainWindow : Window
                 _chromatogramGraphs.Add(dockable);
             }
             if (view is GroupComparisonView groupComparison)
+            {
                 groupComparison.ShowGraphRequested += ShowFoldChangeBarGraph;
+                groupComparison.ShowVolcanoPlotRequested += ShowFoldChangeVolcanoPlot;
+            }
             if (view is GraphView graph)
             {
                 graph.TitleChanged += newTitle => dockable.Title = newTitle;
