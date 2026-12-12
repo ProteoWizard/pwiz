@@ -30,11 +30,11 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Alerts;
 using pwiz.Skyline.Controls;
 using pwiz.Skyline.Controls.Graphs;
-using pwiz.Skyline.EditUI;
 using pwiz.Skyline.FileUI;
 using pwiz.Skyline.FileUI.PeptideSearch;
 using pwiz.Skyline.Model.DdaSearch;
 using pwiz.Skyline.Model.DocSettings;
+using pwiz.Skyline.Model.Proteome;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
 using pwiz.Skyline.Util;
@@ -138,18 +138,18 @@ namespace TestPerf
             WaitForDocumentChangeLoaded(docBeforePeptideSettings);
 
             // Launch the wizard
-            var importPeptideSearchDlg = ShowDialog<ImportPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Import Peptide Search - Select DDA Files to Search page");
+            var importPeptideSearchDlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Import Peptide Search - Select DDA Files to Search page");
 
             // We're on the "Build Spectral Library" page of the wizard.
             RunUI(() =>
             {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.spectra_page);
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                 importPeptideSearchDlg.BuildPepSearchLibControl.DdaSearchDataSources = SearchFiles.Select(o => new MsDataFilePath(o)).ToArray();
                 importPeptideSearchDlg.BuildPepSearchLibControl.IncludeAmbiguousMatches = false;
-                Assert.AreEqual(ImportPeptideSearchDlg.Workflow.dda, importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType);
+                Assert.AreEqual(PeptideSearchWizardDlg.Workflow.dda, importPeptideSearchDlg.BuildPepSearchLibControl.WorkflowType);
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.SpectraPage>("Import Peptide Search - After Selecting DDA Files page");
+            PauseForScreenShot<PeptideSearchWizardDlg.SpectraPage>("Import Peptide Search - After Selecting DDA Files page");
 
             if (SearchFiles.Count() > 1)
             {
@@ -162,9 +162,22 @@ namespace TestPerf
             else
                 RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
+            // We're on the "Select FASTA" page.
+            RunUI(() =>
+            {
+                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
+                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
+                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
+                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath("DdaSearchMs1Filtering\\2014_01_HUMAN_UPS.fasta"));
+                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
+                //importPeptideSearchDlg.ImportFastaControl.SetFastaContent(@"D:\test\Skyline\downloads\Tutorials\DdaSearchMs1Filtering\DdaSearchMS1Filtering\2021-11-09-decoys-2014_01_HUMAN_UPS.fasta");
+            });
+            PauseForScreenShot<PeptideSearchWizardDlg.FastaPage>("Import Peptide Search - Import FASTA page");
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
             // We're on the "Match Modifications" page. Add SILAC mods and M+16
-            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.match_modifications_page);
-            PauseForScreenShot<ImportPeptideSearchDlg.MatchModsPage>("Import Peptide Search - Add Modifications page");
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
+            PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Import Peptide Search - Add Modifications page");
 
             var editHeavyModListUI =
                 ShowDialog<EditListDlg<SettingsListBase<StaticMod>, StaticMod>>(importPeptideSearchDlg.MatchModificationsControl.ClickAddHeavyModification);
@@ -195,31 +208,11 @@ namespace TestPerf
             OkDialog(editStructModListUI, editStructModListUI.OkDialog);
 
             RunUI(() => importPeptideSearchDlg.MatchModificationsControl.ChangeAll(true));
-            PauseForScreenShot<ImportPeptideSearchDlg.MatchModsPage>("Import Peptide Search - After adding modifications page");
-            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
-
-            // We're on the MS1 full scan settings page. Set tolerance to 20ppm
-            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.full_scan_settings_page);
-            RunUI(() => importPeptideSearchDlg.FullScanSettingsControl.PrecursorRes = 20);
-            PauseForScreenShot<ImportPeptideSearchDlg.Ms1FullScanPage>("Import Peptide Search - Configure MS1 Full-Scan Settings page");
-            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
-
-            // We're on the "Import FASTA" page.
-            RunUI(() =>
-            {
-                Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
-                Assert.IsFalse(importPeptideSearchDlg.ImportFastaControl.DecoyGenerationEnabled);
-                importPeptideSearchDlg.ImportFastaControl.MaxMissedCleavages = 0;
-                importPeptideSearchDlg.ImportFastaControl.SetFastaContent(GetTestPath("DdaSearchMs1Filtering\\2014_01_HUMAN_UPS.fasta"));
-                importPeptideSearchDlg.ImportFastaControl.ScrollFastaTextToEnd();   // So that the FASTA file name is visible
-                //importPeptideSearchDlg.ImportFastaControl.SetFastaContent(@"D:\test\Skyline\downloads\Tutorials\DdaSearchMs1Filtering\DdaSearchMS1Filtering\2021-11-09-decoys-2014_01_HUMAN_UPS.fasta");
-            });
-            PauseForScreenShot<ImportPeptideSearchDlg.FastaPage>("Import Peptide Search - Import FASTA page");
+            PauseForScreenShot<PeptideSearchWizardDlg.MatchModsPage>("Import Peptide Search - After adding modifications page");
             RunUI(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             // We're on the "Adjust Search Settings" page
-            bool? searchSucceeded = null;
-            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.dda_search_settings_page));
+            RunUI(() => Assert.IsTrue(importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page));
 
             bool useMsAmanda = IsPauseForScreenShots; // Tutorial still uses MSAmanda
 
@@ -249,29 +242,14 @@ namespace TestPerf
                 {
                     importPeptideSearchDlg.SearchSettingsControl.FragmentTolerance = new MzTolerance(10, MzTolerance.Units.ppm);
                 }
-
-                importPeptideSearchDlg.SearchControl.SearchFinished += (success) => searchSucceeded = success;
             });
-            PauseForScreenShot<ImportPeptideSearchDlg.DDASearchSettingsPage>("Import Peptide Search - DDA Search Settings page");
+            PauseForScreenShot<PeptideSearchWizardDlg.DDASearchSettingsPage>("Import Peptide Search - DDA Search Settings page");
 
             // Save a preset with the current settings before starting the search
             const string SEARCH_PRESET_NAME = "DDA Tutorial Preset";
             RunUI(() => importPeptideSearchDlg.SaveSettingsPreset(SEARCH_PRESET_NAME));
 
-            // Run the search
-            if (IsCoverShotMode)
-            {
-                // Filter time related messages
-                RunUI(() => importPeptideSearchDlg.SearchControl.ProgressLock = new FilterTimeMessageLock());
-                // Resize the form before running or the output will not appear scrolled to the end
-                RunUI(() => importPeptideSearchDlg.Size = ScaledSize(importPeptideSearchDlg, 404, 578));  // minimum height
-            }
-            else if (IsPauseForScreenShots)
-            {
-                // Stop progress at a specific line number
-                RunUI(() => importPeptideSearchDlg.SearchControl.ProgressLock = new SearchProgressScreenshotLock("Searching spectra 80001 - 90000", 20));
-            }
-
+            // Leaving the search settings page makes sure the search tools are installed
             SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
 
             // Handle download dialogs if necessary
@@ -301,20 +279,50 @@ namespace TestPerf
                 }
             }
 
+            // We're on the protein import settings page
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.protein_import_page);
+            RunUI(() =>
+            {
+                importPeptideSearchDlg.ImportFastaControl.ProteinAssociationOptions.SelectedSharedPeptides =
+                    ProteinAssociation.SharedPeptides.AssignedToFirstProtein;
+                Assert.IsTrue(importPeptideSearchDlg.ClickNextButton());
+            });
+
+            // We're on the MS1 full scan settings page, the last page before the run. Set tolerance to 20ppm
+            WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.full_scan_settings_page);
+            RunUI(() => importPeptideSearchDlg.FullScanSettingsControl.PrecursorRes = 20);
+            PauseForScreenShot<PeptideSearchWizardDlg.Ms1FullScanPage>("Import Peptide Search - Configure MS1 Full-Scan Settings page");
+
+            // Run the search
+            if (IsCoverShotMode)
+            {
+                // Filter time related messages
+                RunUI(() => importPeptideSearchDlg.SearchControl.ProgressLock = new FilterTimeMessageLock());
+                // Resize the form before running or the output will not appear scrolled to the end
+                RunUI(() => importPeptideSearchDlg.Size = ScaledSize(importPeptideSearchDlg, 404, 578));  // minimum height
+            }
+            else if (IsPauseForScreenShots)
+            {
+                // Stop progress at a specific line number
+                RunUI(() => importPeptideSearchDlg.SearchControl.ProgressLock = new SearchProgressScreenshotLock("Searching spectra 80001 - 90000", 20));
+            }
+
+            SkylineWindow.BeginInvoke(() => Assert.IsTrue(importPeptideSearchDlg.ClickNextButton()));
+
             try
             {
-                WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == ImportPeptideSearchDlg.Pages.dda_search_page);
+                WaitForConditionUI(() => importPeptideSearchDlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_page);
                 if (IsPauseForScreenShots)
                 {
                     WaitForConditionUI(() => importPeptideSearchDlg.SearchControl.IsProgressLocked);
-                    PauseForScreenShot<ImportPeptideSearchDlg.DDASearchPage>("Import Peptide Search - DDA Search Progress page", null,
+                    PauseForScreenShot<PeptideSearchWizardDlg.DDASearchPage>("Import Peptide Search - DDA Search Progress page", null,
                         bmp => bmp.CleanupBorder().FillProgressBar(importPeptideSearchDlg.SearchControl.ProgressBar));
                     RunUI(() => importPeptideSearchDlg.SearchControl.ProgressLock = null); // Unfreeze progress
                 }
 
-                // Wait for search to finish
-                WaitForConditionUI(60000 * 60, () => searchSucceeded.HasValue);
-                RunUI(() => Assert.IsTrue(searchSucceeded.Value, importPeptideSearchDlg.SearchControl.LogText));
+                // Wait for the search, the library build and the protein association to finish
+                WaitForConditionUI(60000 * 60, () => importPeptideSearchDlg.RunSucceeded.HasValue);
+                RunUI(() => Assert.IsTrue(importPeptideSearchDlg.RunSucceeded.Value, importPeptideSearchDlg.SearchControl.LogText));
             }
             finally
             {
@@ -329,54 +337,18 @@ namespace TestPerf
                 Assert.IsNotNull(_searchLogImage);
             }
 
-            bool isNotAmanda = false;
-            RunUI(() => isNotAmanda = importPeptideSearchDlg.SearchSettingsControl.SelectedSearchEngine != SearchEngine.MSAmanda);
-
-            // clicking 'Finish' (Next) will run ImportFasta
-            AssociateProteinsDlg emptyProteinsDlg;
-            if (isNotAmanda)
-            {
-                emptyProteinsDlg = ShowDialog<AssociateProteinsDlg>(() => importPeptideSearchDlg.ClickNextButton());
-            }
-            else
-            {
-                var ambiguousDlg = ShowDialog<MessageDlg>(() => importPeptideSearchDlg.ClickNextButton());
-                RunUIForScreenShot(() => ambiguousDlg.Height = ScaledHeight(ambiguousDlg, 448));
-                PauseForScreenShot<MessageDlg>("Import Peptide Search - Ambiguous Peptides dialog");
-                RunUI(() => AssertEx.Contains(ambiguousDlg.Message,
-                    Resources.BiblioSpecLiteBuilder_AmbiguousMatches_The_library_built_successfully__Spectra_matching_the_following_peptides_had_multiple_ambiguous_peptide_matches_and_were_excluded_));
-                OkDialog(ambiguousDlg, ambiguousDlg.OkDialog);
-                emptyProteinsDlg = WaitForOpenForm<AssociateProteinsDlg>(600 * 1000);
-            }
-
-            RunUI(() => emptyProteinsDlg.RemoveRepeatedPeptides = true);
-
-            WaitForConditionUI(() => emptyProteinsDlg.DocumentFinalCalculated);
-
             RunUI(() =>
             {
-                int proteinCount, peptideCount, precursorCount, transitionCount;
-                /*emptyProteinsDlg.NewTargetsAll(out proteinCount, out peptideCount, out precursorCount, out transitionCount);
-                if (!IsFullData)
+                var result = importPeptideSearchDlg.LastRunResult;
+                if (importPeptideSearchDlg.SearchSettingsControl.SelectedSearchEngine == SearchEngine.MSAmanda)
                 {
-                    if (IsRecordMode)
-                    {
-                        Console.WriteLine();
-                        Console.WriteLine($@"Assert.AreEqual({proteinCount}, proteinCount);");
-                        Console.WriteLine($@"Assert.AreEqual({peptideCount}, peptideCount);");
-                        Console.WriteLine($@"Assert.AreEqual({precursorCount}, precursorCount);");
-                        Console.WriteLine($@"Assert.AreEqual({transitionCount}, transitionCount);");
-                    }
-                    else
-                    {
-                        Assert.AreEqual(11050, proteinCount);
-                        Assert.AreEqual(25784, peptideCount);
-                        Assert.AreEqual(51162, precursorCount);
-                        Assert.AreEqual(153486, transitionCount);
-                    }
-                }*/
+                    AssertEx.Contains(result.AmbiguousMatchesMessage,
+                        Resources.BiblioSpecLiteBuilder_AmbiguousMatches_The_library_built_successfully__Spectra_matching_the_following_peptides_had_multiple_ambiguous_peptide_matches_and_were_excluded_);
+                }
 
-                emptyProteinsDlg.NewTargetsFinalSync(out proteinCount, out peptideCount, out precursorCount, out transitionCount);
+                var proteinAssociation = result.ProteinAssociation;
+                AssociateProteinsResults.GetFinalTargetCounts(proteinAssociation.DocumentFinal, proteinAssociation.ProteinAssociation,
+                    out int proteinCount, out int peptideCount, out int precursorCount, out int transitionCount, out _);
                 if (!IsFullData)
                 {
                     if (IsRecordMode)
@@ -396,14 +368,12 @@ namespace TestPerf
                     }
                 }
             });
-            PauseForScreenShot<AssociateProteinsDlg>("Import Peptide Search - Associate Proteins dialog");
+            PauseForScreenShot<PeptideSearchWizardDlg.DDASearchPage>("Import Peptide Search - Run summary page");
 
-            using (new WaitDocumentChange(null, true, 600 * 1000))
-            {
-                OkDialog(emptyProteinsDlg, emptyProteinsDlg.OkDialog);
-            }
+            OkDialog(importPeptideSearchDlg, () => importPeptideSearchDlg.ClickNextButton()); // Finish
+            WaitForDocumentLoaded(600 * 1000);
 
-            if (!isNotAmanda && IsFullData)
+            if (searchEngine == SearchEngine.MSAmanda && IsFullData)
                 VerifyOutlierIdIgnored();
 
             FindNode(string.Format("{0:F04}++", IsFullData ? 835.914 : 699.3566));
@@ -496,40 +466,23 @@ namespace TestPerf
             // create order-dependent failures for any test that runs after this one.
             var savedPresets = Settings.Default.SearchSettingsPresets.ToList();
 
-            var dlg = ShowDialog<ImportPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
+            var dlg = ShowDialog<RunPeptideSearchDlg>(SkylineWindow.ShowRunPeptideSearchDlg);
 
             try
             {
                 RunUI(() =>
                 {
-                    Assert.IsTrue(dlg.CurrentPage == ImportPeptideSearchDlg.Pages.spectra_page);
+                    Assert.IsTrue(dlg.CurrentPage == PeptideSearchWizardDlg.Pages.spectra_page);
                     dlg.BuildPepSearchLibControl.DdaSearchDataSources = SearchFiles.Select(o => new MsDataFilePath(o)).Take(1).ToArray();
-                    Assert.AreEqual(ImportPeptideSearchDlg.Workflow.dda, dlg.BuildPepSearchLibControl.WorkflowType);
+                    Assert.AreEqual(PeptideSearchWizardDlg.Workflow.dda, dlg.BuildPepSearchLibControl.WorkflowType);
 
                     // Apply the saved preset
                     dlg.SelectedPresetName = presetName;
                     Assert.IsTrue(dlg.ClickNextButton());
                 });
 
-                // Match modifications page
-                WaitForConditionUI(() => dlg.CurrentPage == ImportPeptideSearchDlg.Pages.match_modifications_page);
-
-                // Verify preset mods are checked
-                RunUI(() =>
-                {
-                    var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
-                    foreach (var mod in preset.StructuralModifications)
-                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Structural mod '{mod.Name}' should be checked from preset");
-                    foreach (var mod in preset.HeavyModifications)
-                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Heavy mod '{mod.Name}' should be checked from preset");
-                    Assert.IsTrue(dlg.ClickNextButton());
-                });
-
-                // Full scan settings page
-                RunUI(() => Assert.IsTrue(dlg.ClickNextButton()));
-
                 // FASTA page - verify settings
-                WaitForConditionUI(() => dlg.CurrentPage == ImportPeptideSearchDlg.Pages.import_fasta_page);
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.import_fasta_page);
                 RunUI(() =>
                 {
                     if (!string.IsNullOrEmpty(preset.EnzymeName))
@@ -543,8 +496,22 @@ namespace TestPerf
                     Assert.IsTrue(dlg.ClickNextButton());
                 });
 
+                // Match modifications page
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.match_modifications_page);
+
+                // Verify preset mods are checked
+                RunUI(() =>
+                {
+                    var checkedMods = dlg.MatchModificationsControl.CheckedModificationNames.ToList();
+                    foreach (var mod in preset.StructuralModifications)
+                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Structural mod '{mod.Name}' should be checked from preset");
+                    foreach (var mod in preset.HeavyModifications)
+                        Assert.IsTrue(checkedMods.Contains(mod.Name), $"Heavy mod '{mod.Name}' should be checked from preset");
+                    Assert.IsTrue(dlg.ClickNextButton());
+                });
+
                 // Search settings page - verify settings
-                WaitForConditionUI(() => dlg.CurrentPage == ImportPeptideSearchDlg.Pages.dda_search_settings_page);
+                WaitForConditionUI(() => dlg.CurrentPage == PeptideSearchWizardDlg.Pages.dda_search_settings_page);
                 RunUI(() =>
                 {
                     var searchSettings = dlg.SearchSettingsControl;

@@ -797,7 +797,7 @@ namespace pwiz.Skyline.Model.DdaSearch
             {
                 if (mod.UnimodId != unimodId)
                     continue;
-                if (string.Equals(mod.AAs ?? string.Empty, aas, StringComparison.Ordinal))
+                if (string.Equals(string.Concat(mod.AminoAcids), aas, StringComparison.Ordinal))
                     return mod.ChangeVariable(isVariable);
                 fallback = fallback ?? mod;
             }

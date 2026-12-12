@@ -31,7 +31,6 @@ using pwiz.Skyline.EditUI;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.AuditLog;
 using pwiz.Skyline.Model.DocSettings;
-using pwiz.Skyline.Model.DocSettings.Extensions;
 using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Model.Proteome;
@@ -108,6 +107,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private void TbxFasta_Resize(object sender, EventArgs e)
         {
+            // Run Peptide Search shows the separate FASTA of targets on a page of its own, and the iRT
+            // standard below the FASTA, which pasted FASTA text makes taller
+            if (_proteinImportHost != null)
+            {
+                PlaceRunOptions();
+                return;
+            }
             targetFastaPanel.Location = new System.Drawing.Point(targetFastaPanel.Location.X, tbxFasta.Bounds.Bottom + 8);
             targetFastaPanel.Width = browseFastaBtn.Right + (targetFastaPanel.Width - browseFastaTargetsBtn.Right); // Make sure browse buttons align
         }
@@ -141,7 +147,118 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
-        public AssociateProteinsSettings AssociateProteinsSettings { get; private set; }
+        public AssociateProteinsSettings AssociateProteinsSettings { get; set; }
+
+        /// <summary>
+        /// The protein association options, when the page shows them: Run Peptide Search associates
+        /// the proteins after the search without the Associate Proteins dialog.
+        /// </summary>
+        public ProteinAssociationOptionsControl ProteinAssociationOptions { get; private set; }
+
+        /// <summary>
+        /// The protein parsimony settings to apply: the page's options when it shows them, otherwise the document's.
+        /// </summary>
+        public ProteinAssociation.ParsimonySettings ParsimonySettings =>
+            ProteinAssociationOptions?.ParsimonySettings ??
+            DocumentContainer.Document.Settings.PeptideSettings.ProteinAssociationSettings ??
+            ProteinAssociation.ParsimonySettings.DEFAULT;
+
+        public void ShowProteinAssociationOptions()
+        {
+            if (ProteinAssociationOptions == null)
+            {
+                ProteinAssociationOptions = new ProteinAssociationOptionsControl
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                    Name = @"proteinAssociationOptions",
+                    ParsimonySettings = DocumentContainer.Document.Settings.PeptideSettings.ProteinAssociationSettings
+                };
+                (_proteinImportHost ?? this).Controls.Add(ProteinAssociationOptions);
+                ProteinAssociationOptions.SizeChanged += (sender, args) => PlaceRunOptions();
+            }
+            PlaceRunOptions();
+        }
+
+        private Control _irtStandardOptions;
+        private Control _proteinImportHost;
+        private Control _includeAmbiguousMatches;
+        private Func<bool> _showsIncludeAmbiguousMatches;
+
+        /// <summary>
+        /// Run Peptide Search: shows whether the library keeps ambiguous matches on the protein import page,
+        /// below the protein association options, while <paramref name="isShown"/> (DDA spectra).
+        /// </summary>
+        public void ShowIncludeAmbiguousMatches(Control includeAmbiguousMatches, Func<bool> isShown)
+        {
+            _includeAmbiguousMatches = includeAmbiguousMatches;
+            _showsIncludeAmbiguousMatches = isShown;
+            _includeAmbiguousMatches.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            (_proteinImportHost ?? this).Controls.Add(_includeAmbiguousMatches);
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: shows the iRT standard, whose peptides are added to the FASTA searched,
+        /// below the FASTA.
+        /// </summary>
+        public void ShowIrtStandardOptions(Control irtStandardOptions)
+        {
+            if (_irtStandardOptions == null)
+            {
+                _irtStandardOptions = irtStandardOptions;
+                Controls.Add(_irtStandardOptions);
+            }
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: moves the options of how the proteins are imported after the search (a
+        /// separate FASTA of targets, protein association and the q-value filter) to a page of their
+        /// own, <paramref name="host"/>, leaving this page what the search needs. Run Peptide Search
+        /// offers no decoys, so they stay here, hidden.
+        /// </summary>
+        public void MoveProteinImportOptionsTo(Control host)
+        {
+            _proteinImportHost = host;
+            foreach (var control in new Control[] { targetFastaPanel, groupBoxQValueFilter })
+            {
+                Controls.Remove(control);
+                control.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                host.Controls.Add(control);
+            }
+            targetFastaPanel.Anchor |= AnchorStyles.Right;
+            targetFastaPanel.Width = host.Width - (Width - targetFastaPanel.Width);
+            PlaceRunOptions();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: the iRT standard below the FASTA on this page; on the protein import page,
+        /// the separate FASTA of targets, the protein association options, whether the library keeps
+        /// ambiguous matches, then the q-value filter.
+        /// </summary>
+        private void PlaceRunOptions()
+        {
+            const int spacing = 6;
+            if (_irtStandardOptions != null)
+                _irtStandardOptions.Location = new System.Drawing.Point(tbxFasta.Left, tbxFasta.Bottom + spacing * 3);
+            if (_proteinImportHost == null)
+                return;
+
+            targetFastaPanel.Location = new System.Drawing.Point(0, 0);
+            int top = targetFastaPanel.Bottom + spacing;
+            if (ProteinAssociationOptions != null)
+            {
+                ProteinAssociationOptions.Location = new System.Drawing.Point(tbxFasta.Left, top);
+                top = ProteinAssociationOptions.Bottom + spacing;
+            }
+            // Not Visible, which is false while the page is not on screen
+            if (_includeAmbiguousMatches != null && _showsIncludeAmbiguousMatches())
+            {
+                _includeAmbiguousMatches.Location = new System.Drawing.Point(tbxFasta.Left, top);
+                top = _includeAmbiguousMatches.Bottom + spacing * 2;
+            }
+            groupBoxQValueFilter.Location = new System.Drawing.Point(tbxFasta.Left, top);
+        }
 
         public ImportFastaSettings ImportSettings
         {
@@ -236,7 +353,12 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
         }
 
-        public bool RequirePrecursorTransition { private get; set; }
+        public bool RequirePrecursorTransition { get; set; }
+
+        /// <summary>
+        /// Where imported proteins go in the document: after the node selected in the targets tree.
+        /// </summary>
+        public IdentityPath InsertPath => (_sequenceTree.SelectedNode as SrmTreeNode)?.Path;
 
         public bool IsImportingResults { private get; set; }
 
@@ -414,7 +536,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             if (!HasPrecursorTransitions(doc))
             {
-                MessageDlg.Show(WizardForm, PeptideSearchResources.ImportFastaControl_VerifyAtLeastOnePrecursorTransition_The_document_must_contain_at_least_one_precursor_transition_in_order_to_proceed_);
+                MessageDlg.Show(WizardForm, ModelResources.ImportPeptideSearch_The_document_must_contain_at_least_one_precursor_transition_in_order_to_proceed_);
                 return false;
             }
 
@@ -424,6 +546,28 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private static bool HasPrecursorTransitions(SrmDocument doc)
         {
             return doc.PeptideTransitions.Any(nodeTran => nodeTran.Transition.IonType == IonType.precursor);
+        }
+
+        /// <summary>
+        /// Checks the number of decoys per target, showing the problem to the user when it is not valid.
+        /// </summary>
+        public bool ValidateDecoySettings()
+        {
+            if (string.IsNullOrEmpty(DecoyGenerationMethod))
+                return true;
+            if (!NumDecoys.HasValue || NumDecoys <= 0)
+            {
+                MessageDlg.Show(WizardForm, Resources.ImportFastaControl_ImportFasta_Please_enter_a_valid_number_of_decoys_per_target_greater_than_0_);
+                txtNumDecoys.Focus();
+                return false;
+            }
+            if (Equals(DecoyGenerationMethod, DecoyGeneration.REVERSE_SEQUENCE) && NumDecoys > 1)
+            {
+                MessageDlg.Show(WizardForm, Resources.ImportFastaControl_ImportFasta_A_maximum_of_one_decoy_per_target_may_be_generated_when_using_reversed_decoys_);
+                txtNumDecoys.Focus();
+                return false;
+            }
+            return true;
         }
 
         public void UpdateDigestSettings()
@@ -445,21 +589,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         {
             UpdateDigestSettings();
 
-            if (!string.IsNullOrEmpty(DecoyGenerationMethod))
-            {
-                if (!NumDecoys.HasValue || NumDecoys <= 0)
-                {
-                    MessageDlg.Show(WizardForm, Resources.ImportFastaControl_ImportFasta_Please_enter_a_valid_number_of_decoys_per_target_greater_than_0_);
-                    txtNumDecoys.Focus();
-                    return false;
-                }
-                else if (Equals(DecoyGenerationMethod, DecoyGeneration.REVERSE_SEQUENCE) && NumDecoys > 1)
-                {
-                    MessageDlg.Show(WizardForm, Resources.ImportFastaControl_ImportFasta_A_maximum_of_one_decoy_per_target_may_be_generated_when_using_reversed_decoys_);
-                    txtNumDecoys.Focus();
-                    return false;
-                }
-            }
+            if (!ValidateDecoySettings())
+                return false;
 
             if (!QValueFilterControls.TryGetFilter(WizardForm, out var qValueFilter))
                 return false;
@@ -589,21 +720,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 if (docNew == null)
                     return false;
 
-                var hasDecoys = docNew.Peptides.Any(pep => pep.IsDecoy);
-                if (AutoTrain)
+                docNew = ImportPeptideSearch.ChangeAutoTrain(docNew, AutoTrain);
+                if (docNew == null)
                 {
-                    if (!hasDecoys)
-                    {
-                        MessageDlg.Show(this, PeptideSearchResources.ImportFastaControl_ImportFasta_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_);
-                        return false;
-                    }
-                    docNew = docNew.ChangeSettings(docNew.Settings.ChangePeptideIntegration(i =>
-                        i.ChangeAutoTrain(PeptideIntegration.AutoTrainType.mprophet_model)));
-                }
-                else if (hasDecoys)
-                {
-                    docNew = docNew.ChangeSettings(docNew.Settings.ChangePeptideIntegration(i =>
-                        i.ChangeAutoTrain(PeptideIntegration.AutoTrainType.default_model)));
+                    MessageDlg.Show(this, ModelResources.ImportPeptideSearch_Cannot_automatically_train_mProphet_model_without_decoys__but_decoy_options_resulted_in_no_decoys_being_generated__Please_increase_number_of_decoys_per_target__or_disable_automatic_training_of_mProphet_model_);
+                    return false;
                 }
 
                 DocumentContainer.ModifyDocumentNoUndo(doc =>

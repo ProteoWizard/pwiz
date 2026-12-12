@@ -17,7 +17,7 @@ REM # below for the exact commands and the SKYLINE_TEST_ARGS escape hatch.
 REM #
 REM # Usage:
 REM #   build.bat [Debug|Release] [--i-agree-to-the-vendor-licenses]
-REM #             [--require-vendor-support] [--automated] [--parallel] [--no-tests]
+REM #             [--require-vendor-support] [--automated] [--official] [--parallel] [--no-tests]
 REM #             [--build-only] [--with-tutorial-perf] [--no-warnings-as-errors]
 REM #
 REM # Flags:
@@ -31,6 +31,10 @@ REM #       Fail if vendor support isn't enabled (guards against silently shippi
 REM #       a stripped, no-vendor artifact).
 REM #   --automated
 REM #       Tag InformationalVersion "(automated build)" (-p:AutomatedBuild=true).
+REM #   --official
+REM #       A release build: InformationalVersion carries neither "(developer build)" nor
+REM #       "(automated build)" (-p:OfficialBuild=true). The installer build
+REM #       (Executables\Installer\build.ps1 -Official) must be given the same.
 REM #   --no-tests
 REM #       Build and stage, and produce any requested distro zips, but do not RUN
 REM #       the test suite. For callers that drive their own testing afterwards:
@@ -110,6 +114,7 @@ set CONFIG=Release
 set IAGREE=0
 set REQUIRE_VENDOR=0
 set AUTOMATED=0
+set OFFICIAL=0
 set NOTESTS=0
 set SEQUENTIAL=1
 set BUILDONLY=0
@@ -143,6 +148,7 @@ if "%~1"=="" goto endparse
 if /i "%~1"=="--i-agree-to-the-vendor-licenses" (set IAGREE=1) else ^
 if /i "%~1"=="--require-vendor-support" (set REQUIRE_VENDOR=1) else ^
 if /i "%~1"=="--automated" (set AUTOMATED=1) else ^
+if /i "%~1"=="--official" (set OFFICIAL=1) else ^
 if /i "%~1"=="--no-tests" (set NOTESTS=1) else ^
 if /i "%~1"=="--parallel" (set SEQUENTIAL=0) else ^
 if /i "%~1"=="--build-only" (set BUILDONLY=1) else ^
@@ -200,6 +206,7 @@ REM # reuse into a full rebuild.
 set MSBUILD_PROPS=-p:Configuration=%CONFIG% -p:Platform=x64
 if %IAGREE%==1 set MSBUILD_PROPS=%MSBUILD_PROPS% -p:IAgreeToVendorLicenses=true
 if %AUTOMATED%==1 set MSBUILD_PROPS=%MSBUILD_PROPS% -p:AutomatedBuild=true
+if %OFFICIAL%==1 set MSBUILD_PROPS=%MSBUILD_PROPS% -p:OfficialBuild=true
 if %WARNINGSASERRORS%==0 set MSBUILD_PROPS=%MSBUILD_PROPS% -p:PwizWarningsAsErrors=false
 
 if %IAGREE%==1 (

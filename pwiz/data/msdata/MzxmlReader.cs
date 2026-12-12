@@ -88,7 +88,10 @@ public sealed class MzxmlReader
                         FillInMetadata(msd);
                         return;
                     }
-                    spectra!.Spectra.Add(ReadOneScan(reader, getBinaryData: true));
+                    // Number by position, as SpectrumList_Mzxml does for the lazy path.
+                    var spec = ReadOneScan(reader, getBinaryData: true);
+                    spec.Index = spectra!.Spectra.Count;
+                    spectra.Spectra.Add(spec);
                     break;
                 case "index":
                 case "indexOffset":
@@ -650,7 +653,7 @@ public sealed class MzxmlReader
         {
             // !getBinaryData = lazy reader's metadata-only path: install empty arrays so
             // the spectrum object is well-formed, but skip the base64 decode (the bulk
-            // of per-spectrum CPU). Matches MzmlReader._skipBinaryData behavior.
+            // of per-spectrum CPU). Matches MzmlReader's skipBinaryData behavior.
             spec.SetMZIntensityArrays(Array.Empty<double>(), Array.Empty<double>(),
                 CVID.MS_number_of_detector_counts);
             return;
