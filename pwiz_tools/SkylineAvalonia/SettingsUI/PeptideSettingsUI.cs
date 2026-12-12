@@ -84,6 +84,10 @@ internal sealed class PeptideSettingsUI : Window
     private readonly HashSet<string> _retentionTimeEdited = new();
     private readonly CheckBox _useMeasuredRT = new() { Content = "Use measured retention times when present" };
     private readonly TextBox _measuredRTWindow = new() { Width = 70 };
+    // As groupBoxPeakImputation
+    private readonly CheckBox _imputeMissingPeaks = new() { Content = "Missing peaks" };
+    private readonly TextBox _maxRtShift = new() { Width = 70 };
+    private readonly TextBox _maxPeakWidthVariation = new() { Width = 70 };
 
     // Library
     private readonly CheckedListBox _libraries = new() { Height = 110 };
@@ -538,7 +542,43 @@ internal sealed class PeptideSettingsUI : Window
         window.Children.Add(_measuredRTWindow);
         window.Children.Add(new TextBlock { Text = "min", VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(window);
+
+        // As groupBoxPeakImputation: the peaks Edit > Integration > Impute Peak Boundaries replaces
+        var imputation = _peptideSettings.Imputation;
+        _imputeMissingPeaks.IsChecked = imputation.ImputeMissingPeaks;
+        _maxRtShift.Text = imputation.MaxRtShift?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+        _maxPeakWidthVariation.Text = (imputation.MaxPeakWidthVariation * 100)?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
+        panel.Children.Add(new TextBlock { Text = "Impute boundaries for", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
+        _imputeMissingPeaks.Margin = new Thickness(8, 0, 0, 0);
+        panel.Children.Add(_imputeMissingPeaks);
+        foreach (var (label, textBox, unit) in new[]
+                 {
+                     ("RT delta greater than:", _maxRtShift, "min"),
+                     ("Width delta greater than:", _maxPeakWidthVariation, "%"),
+                 })
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(8, 0, 0, 0) };
+            row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, Width = 170 });
+            row.Children.Add(textBox);
+            row.Children.Add(new TextBlock { Text = unit, VerticalAlignment = VerticalAlignment.Center });
+            panel.Children.Add(row);
+        }
         return panel;
+    }
+
+    /// <summary>
+    /// As PeptideSettingsUI.ValidateNewSettings for groupBoxPeakImputation: whether missing peaks are imputed, and
+    /// the retention time and width changes past which a peak is, with the document's alignment target, or null
+    /// after saying what is wrong.
+    /// </summary>
+    private ImputationSettings? GetImputation()
+    {
+        var imputation = _peptideSettings.Imputation.ChangeImputeMissing(_imputeMissingPeaks.IsChecked == true);
+        if (!TryGetValue(_maxRtShift, "RT delta greater than", out var maxRtShift, TABS.Prediction))
+            return null;
+        if (!TryGetValue(_maxPeakWidthVariation, "Width delta greater than", out var maxPeakWidthVariation, TABS.Prediction))
+            return null;
+        return imputation.ChangeMaxRtShift(maxRtShift).ChangeMaxPeakWidthVariation(maxPeakWidthVariation / 100);
     }
 
     /// <summary>
@@ -1162,7 +1202,7 @@ internal sealed class PeptideSettingsUI : Window
     }
 
     /// <summary>As MessageBoxHelper.ValidateDecimalTextBox with a minimum of 0, for a box that may be left empty.</summary>
-    private bool TryGetValue(TextBox textBox, string name, out double? value)
+    private bool TryGetValue(TextBox textBox, string name, out double? value, TABS tab = TABS.Quantification)
     {
         value = null;
         var text = textBox.Text?.Trim() ?? string.Empty;
@@ -1170,12 +1210,12 @@ internal sealed class PeptideSettingsUI : Window
             return true;
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var number))
         {
-            ShowError(TABS.Quantification, string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
+            ShowError(tab, string.Format(CultureInfo.CurrentCulture, "{0} must contain a decimal value.", name), textBox);
             return false;
         }
         if (number < 0)
         {
-            ShowError(TABS.Quantification, string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, 0), textBox);
+            ShowError(tab, string.Format(CultureInfo.CurrentCulture, "{0} must be greater than or equal to {1}.", name, 0), textBox);
             return false;
         }
         value = number;
@@ -1192,6 +1232,9 @@ internal sealed class PeptideSettingsUI : Window
             return null;
         var prediction = GetPrediction();
         if (prediction == null)
+            return null;
+        var imputation = GetImputation();
+        if (imputation == null)
             return null;
         var libraries = GetPeptideLibraries();
         if (libraries == null)
@@ -1217,6 +1260,8 @@ internal sealed class PeptideSettingsUI : Window
             peptideSettings = peptideSettings.ChangeModifications(modifications);
         if (!Equals(quantification, peptideSettings.Quantification))
             peptideSettings = peptideSettings.ChangeAbsoluteQuantification(quantification);
+        if (!Equals(imputation, peptideSettings.Imputation))
+            peptideSettings = peptideSettings.ChangeImputation(imputation);
         return peptideSettings;
     }
 

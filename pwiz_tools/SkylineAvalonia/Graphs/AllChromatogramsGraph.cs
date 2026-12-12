@@ -22,6 +22,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -29,6 +30,7 @@ using pwiz.CommonMsData;
 using pwiz.Skyline.Model;
 using pwiz.Skyline.Model.Results;
 using pwiz.Skyline.Ui;
+using pwiz.Skyline.Util;
 using Pwiz.Graph;
 using ScottPlot;
 using Color = ScottPlot.Color;
@@ -61,6 +63,11 @@ internal sealed class AllChromatogramsGraph : Window
     private readonly ProgressBar _progressTotal = new() { Minimum = 0, Maximum = 100, Height = 20, Width = 420, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _cancel = new() { Content = "Cancel Import", MinWidth = 100 };
     private readonly Button _hide = new() { Content = "Hide", MinWidth = 90, IsCancel = true };
+    // As panelError: the error of a file that failed, in place of its graph
+    private readonly TextBox _errorText = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true };
+    private readonly CheckBox _moreInfo = new() { Content = "More info" };
+    private readonly DockPanel _errorPanel = new() { IsVisible = false, Margin = new Thickness(8) };
+    private Border _graphBorder = null!;
     private readonly List<FileRow> _rows = new();
     private readonly Dictionary<MsDataFileUri, FileGraph> _graphs = new();
     private readonly Stopwatch _stopwatch = new();
@@ -105,7 +112,18 @@ internal sealed class AllChromatogramsGraph : Window
         DockPanel.SetDock(files, PanelDock.Left);
         panel.Children.Add(bottom);
         panel.Children.Add(files);
-        panel.Children.Add(new Border { Child = _graph, Margin = new Thickness(8) });
+        _graphBorder = new Border { Child = _graph, Margin = new Thickness(8) };
+        var copy = new Button { Content = "Copy Text", MinWidth = 90 };
+        copy.Click += (_, _) => Clipboard?.SetTextAsync(_errorText.Text ?? string.Empty);
+        _moreInfo.IsCheckedChanged += (_, _) => _graphChanged = true;
+        var errorButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 6, 0, 0) };
+        errorButtons.Children.Add(_moreInfo);
+        errorButtons.Children.Add(copy);
+        DockPanel.SetDock(errorButtons, PanelDock.Bottom);
+        _errorPanel.Children.Add(errorButtons);
+        _errorPanel.Children.Add(_errorText);
+        panel.Children.Add(_errorPanel);
+        panel.Children.Add(_graphBorder);
         Content = panel;
 
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(RENDER_INTERVAL_MILLIS), DispatcherPriority.Background, (_, _) => OnTimer());
@@ -117,6 +135,9 @@ internal sealed class AllChromatogramsGraph : Window
 
     /// <summary>True once the import has finished, with every file loaded, failed or cancelled.</summary>
     public bool Finished { get; private set; }
+
+    /// <summary>Whether a file failed to import, as AllChromatogramsGraph.HasErrors.</summary>
+    public bool HasErrors => _rows.Any(row => row.Error != null);
 
     /// <summary>
     /// Shows a new state of the import, unless the window is held still for a screenshot, when it shows only
@@ -133,7 +154,18 @@ internal sealed class AllChromatogramsGraph : Window
         {
             var row = Row(loadingStatus.FilePath);
             row.Progress = loadingStatus.IsFinal ? 100 : Math.Max(0, loadingStatus.PercentComplete);
-            row.IsError = loadingStatus.IsError;
+            // As AllChromatogramsGraph.UpdateStatus: a file that fails is shown, with its error, unless the user
+            // has chosen one to show
+            if (loadingStatus.IsError && !row.IsError)
+            {
+                row.SetError(loadingStatus.ErrorException);
+                if (!_selectionIsSticky)
+                {
+                    _selectionIsSticky = true;
+                    _selected = _rows.IndexOf(row);
+                }
+            }
+            row.IsError = loadingStatus.IsError || row.IsError;
             Graph(loadingStatus).Read(loadingStatus);
             _graphChanged = true;
         }
@@ -262,7 +294,15 @@ internal sealed class AllChromatogramsGraph : Window
         if (!_graphChanged || _selected < 0)
             return;
         _graphChanged = false;
-        DrawGraph(_graphs.GetValueOrDefault(_rows[_selected].FilePath));
+        var row = _rows[_selected];
+        _errorPanel.IsVisible = row.Error != null;
+        _graphBorder.IsVisible = row.Error == null;
+        if (row.Error != null)
+        {
+            _errorText.Text = row.GetErrorLog(_moreInfo.IsChecked == true);
+            return;
+        }
+        DrawGraph(_graphs.GetValueOrDefault(row.FilePath));
         if (_frozen)
             _drawnSinceFrozen = true;
     }
@@ -346,6 +386,22 @@ internal sealed class AllChromatogramsGraph : Window
         public int Progress { get; set; }
 
         public bool IsError { get; set; }
+
+        /// <summary>As FileProgressControl.Error: when the file failed and why, or null.</summary>
+        public string? Error { get; private set; }
+
+        private Exception? _exception;
+
+        public void SetError(Exception? exception)
+        {
+            _exception = exception;
+            Error = string.Format(CultureInfo.CurrentCulture, "At {0}:", DateTime.Now.ToShortTimeString()) + Environment.NewLine +
+                    (exception != null ? ExceptionUtil.GetMessage(exception) : "The file failed to import.");
+        }
+
+        /// <summary>As FileProgressControl.GetErrorLog: the error, and with more info, its exception.</summary>
+        public string GetErrorLog(bool showExceptions) =>
+            Error + (showExceptions && _exception != null ? Environment.NewLine + _exception : string.Empty);
 
         /// <summary>Shows the file chosen or not, at its progress, or at <paramref name="frozenProgress"/> while held still.</summary>
         public void Show(bool selected, int? frozenProgress)
