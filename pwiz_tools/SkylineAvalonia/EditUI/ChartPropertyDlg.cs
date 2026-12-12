@@ -59,9 +59,10 @@ internal abstract class ChartPropertyDlg : Window
 
     /// <summary>
     /// Lays the dialog out: the graph's own limit fields, then the maximum CV and whether CVs show as decimals,
-    /// unless maxCv is null, then the text size.
+    /// unless maxCv is null, then the text size, then any <paramref name="extraFields"/>.
     /// </summary>
-    protected void CreateContent(string? dimensionsTitle, IEnumerable<Control> limitFields, double? maxCv)
+    protected void CreateContent(string? dimensionsTitle, IEnumerable<Control> limitFields, double? maxCv,
+        IEnumerable<Control>? extraFields = null)
     {
         _hasCv = maxCv.HasValue;
         _decimalCv.IsChecked = Settings.Default.PeakDecimalCv;
@@ -85,6 +86,8 @@ internal abstract class ChartPropertyDlg : Window
         }
         panel.Children.Add(new TextBlock { Text = "Font size:", Margin = new Thickness(0, 6, 0, 0) });
         panel.Children.Add(_fontSize);
+        foreach (var field in extraFields ?? Enumerable.Empty<Control>())
+            panel.Children.Add(field);
 
         var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) => OkDialog();
@@ -139,9 +142,15 @@ internal abstract class ChartPropertyDlg : Window
             error = string.Format(CultureInfo.CurrentCulture, "{0} must be less than or equal to {1}.", name, max);
         if (error == null)
             return value;
+        ShowFieldError(textBox, error);
+        return null;
+    }
+
+    /// <summary>Puts the focus on <paramref name="textBox"/> and says what is wrong with it.</summary>
+    protected void ShowFieldError(TextBox textBox, string error)
+    {
         textBox.Focus();
         _ = MessageDialog.ShowAsync(this, error, MainWindow.AppName);
-        return null;
     }
 
     /// <summary>The setting that holds the graphs' text size.</summary>
@@ -203,14 +212,60 @@ internal sealed class RTChartPropertyDlg : ChartPropertyDlg
 /// </summary>
 internal sealed class AreaChartPropertyDlg : ChartPropertyDlg
 {
+    // As DotProductDisplayOption: the persisted value and the text Skyline shows for it
+    private static readonly (string Value, string Text)[] DOTP_DISPLAY_TYPES =
+    {
+        ("none", "None"), ("label", "Labels"), ("line", "Line"),
+    };
+
     private readonly TextBox _maxArea = new() { Width = 120, Text = FormatLimit(Settings.Default.PeakAreaMaxArea) };
+    private readonly ComboBox _dotpDisplayType = new() { Width = 120 };
+    private readonly CheckBox _showDotpCutoff = new() { Content = "Show cutoff value", IsChecked = Settings.Default.PeakAreaDotpCutoffShow };
+    private readonly TextBlock _cutoffLabel = new() { Text = "Cutoff Values:" };
+    // As the rows of dataGridDotpCutoffValues: library, isotope distribution and ratio to label dot products
+    private readonly (string Label, TextBox TextBox)[] _cutoffs =
+    {
+        ("dotp", new TextBox { Width = 80, Text = Settings.Default.PeakAreaDotpCutoffValue.ToString(CultureInfo.CurrentCulture) }),
+        ("idotp", new TextBox { Width = 80, Text = Settings.Default.PeakAreaIDotpCutoffValue.ToString(CultureInfo.CurrentCulture) }),
+        ("rdotp", new TextBox { Width = 80, Text = Settings.Default.PeakAreaRDotpCutoffValue.ToString(CultureInfo.CurrentCulture) }),
+    };
 
     public AreaChartPropertyDlg() : base("Area Graph Properties")
     {
+        foreach (var (_, text) in DOTP_DISPLAY_TYPES)
+            _dotpDisplayType.Items.Add(text);
+        int displayIndex = Array.FindIndex(DOTP_DISPLAY_TYPES, type => type.Value == Settings.Default.PeakAreaDotpDisplay);
+        _dotpDisplayType.SelectedIndex = displayIndex >= 0 ? displayIndex : 0;
+        _dotpDisplayType.SelectionChanged += (_, _) => EnableCutoffs();
+        _showDotpCutoff.IsCheckedChanged += (_, _) => EnableCutoffs();
+        var dotProduct = new List<Control>
+        {
+            new TextBlock { Text = "Dot Product Display:", FontWeight = Avalonia.Media.FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) },
+            new TextBlock { Text = "Display Type:" },
+            _dotpDisplayType,
+            _showDotpCutoff,
+            _cutoffLabel,
+        };
+        foreach (var (label, textBox) in _cutoffs)
+            dotProduct.Add(Field(label + ":", textBox, new TextBlock()));
         CreateContent("Graph area dimensions:", new[]
         {
             Field("Maximum area:", _maxArea, new TextBlock()),
-        }, Settings.Default.PeakAreaMaxCv);
+        }, Settings.Default.PeakAreaMaxCv, dotProduct);
+        EnableCutoffs();
+    }
+
+    private string DotpDisplay => DOTP_DISPLAY_TYPES[Math.Max(0, _dotpDisplayType.SelectedIndex)].Value;
+
+    // As SetDisplayType and cbShowDotpCutoff_CheckedChanged: cutoffs apply only to the dot product line
+    private void EnableCutoffs()
+    {
+        bool line = DotpDisplay == "line";
+        _showDotpCutoff.IsEnabled = line;
+        bool cutoffs = line && _showDotpCutoff.IsChecked == true;
+        _cutoffLabel.IsEnabled = cutoffs;
+        foreach (var (_, textBox) in _cutoffs)
+            textBox.IsEnabled = cutoffs;
     }
 
     protected override bool ValidateAndSaveLimits(double maxCv)
@@ -218,8 +273,33 @@ internal sealed class AreaChartPropertyDlg : ChartPropertyDlg
         var maxArea = ValidateLimit(_maxArea, "Maximum area", 5, double.MaxValue);
         if (maxArea == null)
             return false;
+        // As OkDialog: each cutoff, when shown, is a decimal from 0 to 1
+        var cutoffValues = new float[_cutoffs.Length];
+        bool showCutoff = _showDotpCutoff.IsChecked == true;
+        for (int i = 0; showCutoff && i < _cutoffs.Length; i++)
+        {
+            var (label, textBox) = _cutoffs[i];
+            if (!float.TryParse(textBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out cutoffValues[i]))
+            {
+                ShowFieldError(textBox, $"{label} must contain a decimal value.");
+                return false;
+            }
+            if (cutoffValues[i] < 0 || cutoffValues[i] > 1)
+            {
+                ShowFieldError(textBox, $"{label} must be between 0 and 1.");
+                return false;
+            }
+        }
         Settings.Default.PeakAreaMaxArea = maxArea.Value;
         Settings.Default.PeakAreaMaxCv = maxCv;
+        Settings.Default.PeakAreaDotpDisplay = DotpDisplay;
+        Settings.Default.PeakAreaDotpCutoffShow = showCutoff;
+        if (showCutoff)
+        {
+            Settings.Default.PeakAreaDotpCutoffValue = cutoffValues[0];
+            Settings.Default.PeakAreaIDotpCutoffValue = cutoffValues[1];
+            Settings.Default.PeakAreaRDotpCutoffValue = cutoffValues[2];
+        }
         return true;
     }
 }
