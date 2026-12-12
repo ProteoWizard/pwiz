@@ -89,6 +89,8 @@ internal sealed class MainWindow : Window
     private readonly StackPanel _summary = new() { Margin = new Thickness(12), Spacing = 4 };
     private readonly Grid _properties = new() { Margin = new Thickness(8), ColumnDefinitions = new ColumnDefinitions("Auto,*") };
     private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
+    private readonly DockPanel _toolbar = new() { Margin = new Thickness(6, 3), LastChildFill = false };
+    private readonly DockPanel _statusBar = new() { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
     private readonly TextBlock _counts = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 2) };
     private readonly ComboBox _replicates = new() { MinWidth = 180, IsEnabled = false };
     // The interfaces Skyline's mode button offers, in its order
@@ -268,7 +270,7 @@ internal sealed class MainWindow : Window
             if (!_settingModeUI && _modeChooser.SelectedIndex >= 0)
                 SetModeUI(UI_MODES[_modeChooser.SelectedIndex].Mode);
         };
-        var toolbar = new DockPanel { Margin = new Thickness(6, 3), LastChildFill = false };
+        var toolbar = _toolbar;
         DockPanel.SetDock(_modeChooser, PanelDock.Right);
         toolbar.Children.Add(_modeChooser);
         // The Undo and Redo buttons of Skyline's main toolbar, each with the list of changes it steps through,
@@ -285,7 +287,7 @@ internal sealed class MainWindow : Window
         toolbar.Children.Add(undoRedo);
         toolbar.Children.Add(replicate);
 
-        var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(240, 240, 240)) };
+        var statusBar = _statusBar;
         DockPanel.SetDock(_counts, PanelDock.Right);
         statusBar.Children.Add(_counts);
         statusBar.Children.Add(_status);
@@ -633,6 +635,19 @@ internal sealed class MainWindow : Window
         view.Items.Add(CreateAutoZoomMenu());
         view.Items.Add(new Separator());
         view.Items.Add(CreateArrangeGraphsMenu());
+        // As ViewMenu's toolBarToolStripMenuItem and statusToolStripMenuItem, which save Skyline's own settings
+        view.Items.Add(new Separator());
+        var showToolBar = new MenuItem { Header = "Tool _Bar", ToggleType = MenuItemToggleType.CheckBox };
+        showToolBar.Click += (_, _) => ShowToolBar(!_toolbar.IsVisible);
+        var showStatusBar = new MenuItem { Header = "Stat_us Bar", ToggleType = MenuItemToggleType.CheckBox };
+        showStatusBar.Click += (_, _) => ShowStatusBar(!_statusBar.IsVisible);
+        view.SubmenuOpened += (_, _) =>
+        {
+            showToolBar.IsChecked = _toolbar.IsVisible;
+            showStatusBar.IsChecked = _statusBar.IsVisible;
+        };
+        view.Items.Add(showToolBar);
+        view.Items.Add(showStatusBar);
 
         var menu = new Menu();
         menu.Items.Add(file);
@@ -1512,6 +1527,20 @@ internal sealed class MainWindow : Window
         if (filtered != null && ArrayUtil.ReferencesEqual(filtered.Chromatograms, results.Chromatograms))
             return;
         ModifyDocument("Cancel import", Document.ChangeMeasuredResults(filtered));
+    }
+
+    /// <summary>As SkylineWindow.ShowToolBar: shows or hides the toolbar, saving the choice where Skyline does.</summary>
+    public void ShowToolBar(bool show)
+    {
+        Settings.Default.RTPredictorVisible = show;
+        _toolbar.IsVisible = show;
+    }
+
+    /// <summary>As SkylineWindow.ShowStatusBar: shows or hides the status bar, saving the choice.</summary>
+    public void ShowStatusBar(bool show)
+    {
+        Settings.Default.ShowStatusBar = show;
+        _statusBar.IsVisible = show;
     }
 
     /// <summary>
