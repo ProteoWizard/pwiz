@@ -231,10 +231,18 @@ namespace pwiz.Osprey.Tasks
         internal static void ThrowIfDemuxCacheMissing(string inputFile, SpectraWindowIndex plainIndex,
             PipelineContext ctx)
         {
-            if (!IsDemultiplexedRun(plainIndex, ctx.Config))
-                return;
+            if (IsDemultiplexedRun(plainIndex, ctx.Config))
+                throw DemuxCacheMissing(inputFile);
+        }
+
+        /// <summary>
+        /// The error for a multiplexed run that <c>--demux</c> searched demultiplexed and whose
+        /// demultiplexed cache a later reader cannot find.
+        /// </summary>
+        internal static SpectraCacheException DemuxCacheMissing(string inputFile)
+        {
             string demuxPath = SpectraCache.GetDemuxCachePath(inputFile);
-            throw new SpectraCacheException(string.Format(
+            return new SpectraCacheException(string.Format(
                 OspreyTasksResources.DemuxCache_ThrowIfDemuxCacheMissing___0___is_demultiplexed__but_its_demultiplexed_spectra_cache___1___is_missing_or_stale_,
                 Path.GetFileName(inputFile), demuxPath,
                 OspreyArgNames.TaskText(PerFileScoringTask.TASK_NAME), OspreyArgNames.Text(OspreyArgNames.DEMUX)),
