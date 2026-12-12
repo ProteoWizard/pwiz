@@ -66,6 +66,12 @@ namespace pwiz.Skyline.Model.DdaSearch
         public double CutoffScore { get; private set; }
         public string AdditionalSettingsXml { get; private set; }
 
+        /// <summary>
+        /// For a DIA preset, the DIA Workflow page: DIA-Umpire and its settings, gas phase fractions;
+        /// null when the preset leaves that page as it is (a DDA preset, or one saved before it had one).
+        /// </summary>
+        public DiaWorkflowPreset DiaWorkflow { get; private set; }
+
         // FASTA settings
         public string FastaFilePath { get; private set; }
         public string EnzymeName { get; private set; }
@@ -155,11 +161,18 @@ namespace pwiz.Skyline.Model.DdaSearch
             IrtStandardName = irtStandardName;
         }
 
+        public SearchSettingsPreset ChangeDiaWorkflow(DiaWorkflowPreset diaWorkflow)
+        {
+            return ChangeProp(ImClone(this), im => im.DiaWorkflow = diaWorkflow);
+        }
+
         public MzTolerance PrecursorTolerance => new MzTolerance(PrecursorToleranceValue, PrecursorToleranceUnit);
         public MzTolerance FragmentTolerance => new MzTolerance(FragmentToleranceValue, FragmentToleranceUnit);
 
         /// <summary>
-        /// Apply the additional settings from this workflow to a search engine instance.
+        /// Apply the additional settings from this workflow to a search engine instance. A value the engine
+        /// does not take for the spectra it was made for (MSFragger's limits differ for DDA and DIA spectra)
+        /// leaves that setting as it is.
         /// </summary>
         public void ApplyAdditionalSettings(AbstractDdaSearchEngine engine)
         {
@@ -175,8 +188,16 @@ namespace pwiz.Skyline.Model.DdaSearch
             {
                 var settingName = node.Attributes?[@"name"]?.Value;
                 var settingValue = node.Attributes?[@"value"]?.Value;
-                if (settingName != null && engine.AdditionalSettings.TryGetValue(settingName, out var setting))
+                if (settingName == null || !engine.AdditionalSettings.TryGetValue(settingName, out var setting))
+                    continue;
+                try
+                {
                     setting.Value = ParseSettingValue(settingValue, setting.DefaultValue);
+                }
+                catch (ArgumentException)
+                {
+                    // Out of the range, or not one of the values, the engine takes for these spectra
+                }
             }
         }
 
@@ -185,7 +206,7 @@ namespace pwiz.Skyline.Model.DdaSearch
         /// always using <see cref="CultureInfo.InvariantCulture"/>. Presets travel between machines, so
         /// numeric values must round-trip independent of the current UI locale (de-DE comma vs en-US dot).
         /// </summary>
-        private static object ParseSettingValue(string serialized, object defaultValue)
+        public static object ParseSettingValue(string serialized, object defaultValue)
         {
             if (serialized == null)
                 return null;
@@ -350,6 +371,10 @@ namespace pwiz.Skyline.Model.DdaSearch
                             heavyMods.Add(StaticMod.Deserialize(reader));
                         reader.ReadEndElement();
                     }
+                    else if (reader.IsStartElement(DiaWorkflowPreset.ELEMENT))
+                    {
+                        DiaWorkflow = DiaWorkflowPreset.ReadXml(reader);
+                    }
                     else
                     {
                         reader.Skip();
@@ -410,6 +435,8 @@ namespace pwiz.Skyline.Model.DdaSearch
                     writer.WriteElement(mod);
                 writer.WriteEndElement();
             }
+
+            DiaWorkflow?.WriteXml(writer);
         }
 
         #endregion
@@ -429,6 +456,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                    Ms2Analyzer == other.Ms2Analyzer &&
                    CutoffScore.Equals(other.CutoffScore) &&
                    AdditionalSettingsXml == other.AdditionalSettingsXml &&
+                   Equals(DiaWorkflow, other.DiaWorkflow) &&
                    FastaFilePath == other.FastaFilePath &&
                    EnzymeName == other.EnzymeName &&
                    MaxMissedCleavages == other.MaxMissedCleavages &&
@@ -464,6 +492,7 @@ namespace pwiz.Skyline.Model.DdaSearch
                 hashCode = (hashCode * 397) ^ (Ms2Analyzer?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ CutoffScore.GetHashCode();
                 hashCode = (hashCode * 397) ^ (AdditionalSettingsXml?.GetHashCode() ?? 0);
+                hashCode = (hashCode * 397) ^ (DiaWorkflow?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ (FastaFilePath?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ (EnzymeName?.GetHashCode() ?? 0);
                 hashCode = (hashCode * 397) ^ MaxMissedCleavages;

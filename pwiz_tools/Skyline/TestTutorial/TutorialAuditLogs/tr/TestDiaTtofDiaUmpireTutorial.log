@@ -11,7 +11,7 @@ Imported a peptide search
 Import Peptide Search > Build Spectral Library > Search files : contains { File = "collinsb_I180316_001_SW-A-diaumpire-percolator.pepXML", Score type = "q-value", Score threshold = "0,05" }
 Import Peptide Search > Build Spectral Library > Search files : contains { File = "collinsb_I180316_002_SW-B-diaumpire-percolator.pepXML", Score type = "q-value", Score threshold = "0,05" }
 Import Peptide Search > Build Spectral Library > iRT standard peptides is "Biognosys-11 (iRT-C18)"
-Import Peptide Search > Build Spectral Library > Include ambiguous matches is True
+Import Peptide Search > Build Spectral Library > Include ambiguous matches is False
 Import Peptide Search > Build Spectral Library > Filter for document peptides is False
 Import Peptide Search > Build Spectral Library > Workflow is "DIA"
 Import Peptide Search > Build Spectral Library > Input File Type is "DIA raw (search and build library)"
@@ -100,9 +100,6 @@ Import Peptide Search > Configure Full-Scan Settings > Product mass analyzer is 
 Import Peptide Search > Configure Full-Scan Settings > Mass accuracy is "20"
 Import Peptide Search > Import FASTA > FASTA file is "nodecoys_3mixed_human_yeast_ecoli_20140403_iRT.fasta"
 Import Peptide Search > Import FASTA > FASTA file for importing targets is "target_protein_sequences.fasta"
-Import Peptide Search > Import FASTA > Decoy generation method is "Shuffle Sequence"
-Import Peptide Search > Import FASTA > Decoys per target is "1"
-Import Peptide Search > Import FASTA > Automatically train mProphet model is True
 Import Peptide Search > Associate Proteins > Group proteins is False
 Import Peptide Search > Associate Proteins > Find minimal protein list is False
 Import Peptide Search > Associate Proteins > Remove subset proteins is False
@@ -139,7 +136,7 @@ Extra Info: Build Spectral Library =
         }
     ],
     iRT standard peptides = "Biognosys-11 (iRT-C18)",
-    Include ambiguous matches = True,
+    Include ambiguous matches = False,
     Filter for document peptides = False,
     Workflow = "DIA",
     Input File Type = "DIA raw (search and build library)"
@@ -509,10 +506,7 @@ Configure Full-Scan Settings =
 Import FASTA = 
 {
     FASTA file = "nodecoys_3mixed_human_yeast_ecoli_20140403_iRT.fasta",
-    FASTA file for importing targets = "target_protein_sequences.fasta",
-    Decoy generation method = "Shuffle Sequence",
-    Decoys per target = "1",
-    Automatically train mProphet model = True
+    FASTA file for importing targets = "target_protein_sequences.fasta"
 },
 Associate Proteins = 
 {

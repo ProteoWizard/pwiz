@@ -130,6 +130,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             // 
             resources.ApplyResources(this.pBLogo, "pBLogo");
             this.pBLogo.Name = "pBLogo";
+            this.pBLogo.SizeMode = System.Windows.Forms.PictureBoxSizeMode.Zoom;
             this.pBLogo.TabStop = false;
             // 
             // label1

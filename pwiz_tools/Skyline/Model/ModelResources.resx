@@ -210,6 +210,19 @@
   <data name="DecoyGeneration_REVERSE_SEQUENCE_Reverse_Sequence" xml:space="preserve">
     <value>Reverse Sequence</value>
   </data>
+  <data name="DiannSearchEngine_Run_DIA_NN_found_no_precursors_at_q_value__0_" xml:space="preserve">
+    <value>DIA-NN found no precursors at q-value {0}. Go back to the search settings page to widen the q-value threshold, change peptide-length or charge-range filters, or verify that the FASTA and DIA data files are matched correctly.</value>
+  </data>
+  <data name="DiannSearchEngine_Run_DIA_NN_search_did_not_produce_a_spectral_library_output_" xml:space="preserve">
+    <value>DIA-NN search did not produce a spectral library output.</value>
+  </data>
+  <data name="DiannSearchEngine_Run_The_DIA_NN_spectral_library_file_could_not_be_read" xml:space="preserve">
+    <value>The DIA-NN spectral library file could not be read:
+
+{0}
+
+The file may be truncated or corrupted from an interrupted search. Try running the search again.</value>
+  </data>
   <data name="DiaUmpireDdaConverter_Run_Re_using_existing_DiaUmpire_file__with_equivalent_settings__for__0_" xml:space="preserve">
     <value>Re-using existing DIA-Umpire file (with equivalent settings) for {0}</value>
   </data>
@@ -588,6 +601,12 @@
   </data>
   <data name="RefinementSettings_Refine_The_document_does_not_have_a_global_standard_to_normalize_by_" xml:space="preserve">
     <value>The document does not have a global standard to normalize by.</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_Failed_to_restore_the_library__0___It_remains_in_the_file__1__" xml:space="preserve">
+    <value>Failed to restore the library {0}. It remains in the file {1}.</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_SetAsideLibrary_The_file__0__holds_a_library_that_an_earlier_run_replaced_and_could_not_restore__Move_or_delete_it_before_overwriting_the_library_again_" xml:space="preserve">
+    <value>The file {0} holds a library that an earlier run replaced and could not restore. Move or delete it before overwriting the library again.</value>
   </data>
   <data name="SciexOsMethodExporter_EnsureSciexOs_Failed_to_find_a_valid_SCIEX_OS_installation_" xml:space="preserve">
     <value>Failed to find a valid SCIEX OS installation.</value>
@@ -1013,5 +1032,14 @@ Please consider using the fine-tuning method provided by Carafe for building thi
   </data>
   <data name="OspreyProperty_Validate_The_value___0___is_not_valid_for__1___which_must_be_a_whole_number__blank__or___2__" xml:space="preserve">
     <value>The value '{0}' is not valid for {1}, which must be a whole number, blank, or '{2}'.</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_GetSearchFastaEntries_Looking_for_the_iRT_standard_peptides_in__0_" xml:space="preserve">
+    <value>Looking for the iRT standard peptides in {0}</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_IsFastaWithEntries_Comparing__0__with__1_" xml:space="preserve">
+    <value>Comparing {0} with {1}</value>
+  </data>
+  <data name="RunPeptideSearchPipeline_WriteSearchFasta_Writing__0_" xml:space="preserve">
+    <value>Writing {0}</value>
   </data>
 </root>
