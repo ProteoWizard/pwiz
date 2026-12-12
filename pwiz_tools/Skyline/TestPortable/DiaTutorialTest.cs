@@ -160,7 +160,7 @@ namespace pwiz.SkylineTestPortable
             Completed(wizard.ClickButton(NEXT));
 
             // Extract Chromatograms: with no results files, going on makes a template document, once the user agrees
-            WaitForCondition(() => IsOnPage(wizard, "Extract Chromatograms", "Results files found"), LIBRARY_WAIT_MILLIS,
+            WaitForCondition(() => IsOnPage(wizard, "Extract Chromatograms", "Results files"), LIBRARY_WAIT_MILLIS,
                 @"Expecting the chromatograms page");
             Assert.IsTrue(App.Document.Settings.PeptideSettings.Libraries.HasDocumentLibrary);
             Assert.AreNotSame(document, App.Document);

@@ -45,8 +45,8 @@ namespace pwiz.SkylineAvalonia.FileUI;
 /// <summary>
 /// File > Import > Peptide Search, as Skyline's ImportPeptideSearchDlg for peptide search results: the document
 /// library built from the search files, the results files the library's spectra came from found beside the
-/// document, the modifications the search used, the transition settings, the full-scan settings and, unless the
-/// library is filtered for the document's peptides, a FASTA file of proteins. Finish imports the results files
+/// document (for DIA, the runs the user chooses), the modifications the search used, the transition settings, the
+/// full-scan settings and, unless the library is filtered for the document's peptides, a FASTA file of proteins. Finish imports the results files
 /// into replicates. Each page shows alone, and Next takes the page's choices into the wizard's copy of the
 /// document, as Skyline's wizard keeps a stack of them; the library is added to the open document as soon as it
 /// is built, as Skyline adds it. An existing library, a search Skyline runs itself (DDA search, DIA-NN, Osprey),
@@ -85,6 +85,12 @@ internal sealed class ImportPeptideSearchDlg : Window
     private readonly ListBox _resultsFilesFound = new() { Height = 140, MinWidth = 520 };
     private readonly ListBox _resultsFilesMissing = new() { Height = 80, MinWidth = 520 };
     private List<ImportPeptideSearch.FoundResultsFile> _foundResultsFiles = new();
+    private readonly ComboBox _simultaneousFiles = new() { MinWidth = 140, ItemsSource = new[] { "One at a time", "Several", "Many" } };
+    private readonly CheckBox _autoRetry = new() { Content = "Retry after import failure" };
+    // For DIA, as Skyline's ImportResultsDIAControl: runs the user chooses
+    private bool _chooseResultsFiles;
+    private readonly ListBox _resultsFiles = new() { Height = 200, MinWidth = 520, SelectionMode = SelectionMode.Multiple };
+    private readonly CheckBox _gpf = new() { Content = "Gas phase fractionation" };
 
     // Modifications page
     private readonly CheckedListBox _modifications = new() { Height = 140, MinWidth = 520 };
@@ -136,6 +142,8 @@ internal sealed class ImportPeptideSearchDlg : Window
 
         _next.Click += (_, _) => NextPage();
         _precursorAnalyzer.SelectionChanged += (_, _) => UpdatePrecursorAnalyzerType();
+        _simultaneousFiles.SelectedIndex = Math.Clamp(Settings.Default.ImportResultsSimultaneousFiles, 0, 2);
+        _autoRetry.IsChecked = Settings.Default.ImportResultsDoAutoRetry;
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(8) };
@@ -201,6 +209,7 @@ internal sealed class ImportPeptideSearchDlg : Window
                 BuildPeptideSearchLibrary();
                 return;
             case Pages.chromatograms_page:
+                _importPeptideSearch.IsGpfData = _chooseResultsFiles && _gpf.IsChecked == true;
                 ConfirmResultsFilesThen(ShowRemovePrefixDialog);
                 return;
             case Pages.match_modifications_page:
@@ -404,7 +413,8 @@ internal sealed class ImportPeptideSearchDlg : Window
         bool hasPeakBoundaries = _files.All(file => file.FilePath.EndsWith(BiblioSpecLiteBuilder.EXT_TSV));
         bool librarySpectraDia = _importPeptideSearch.DocLib.LibraryDetails.DataFiles.All(dataFile =>
             dataFile.WorkflowType == pwiz.Skyline.Model.Lib.WorkflowType.DIA);
-        if (WorkflowType == Workflow.dia && !hasPeakBoundaries && !librarySpectraDia)
+        _chooseResultsFiles = WorkflowType == Workflow.dia && !hasPeakBoundaries && !librarySpectraDia;
+        if (_chooseResultsFiles)
             _foundResultsFiles.Clear();
 
         _importPeptideSearch.InitializeModifications(_document);
@@ -425,9 +435,32 @@ internal sealed class ImportPeptideSearchDlg : Window
 
     #region Chromatograms page
 
+    /// <summary>
+    /// As Skyline's ImportResultsControl: the results files found for the library's spectra and those still missing;
+    /// or, for DIA, as ImportResultsDIAControl: the results files the user chooses with Browse... and removes with
+    /// Remove, and whether they are gas phase fractions. Both also choose how many files import at once and whether
+    /// an import that fails is retried.
+    /// </summary>
     private Control CreateChromatogramsPage()
     {
         var panel = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
+        if (_chooseResultsFiles)
+        {
+            panel.Children.Add(new TextBlock { Text = "Results files:" });
+            UpdateResultsFiles();
+            panel.Children.Add(_resultsFiles);
+            panel.Children.Add(_gpf);
+            var browse = new Button { Content = "Browse...", MinWidth = 80 };
+            browse.Click += (_, _) => BrowseResultsFiles();
+            var remove = new Button { Content = "Remove", MinWidth = 80 };
+            remove.Click += (_, _) => RemoveResultsFiles();
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            buttons.Children.Add(browse);
+            buttons.Children.Add(remove);
+            panel.Children.Add(buttons);
+            AddImportOptions(panel);
+            return panel;
+        }
         panel.Children.Add(new TextBlock { Text = "Results files found:" });
         _resultsFilesFound.ItemsSource = _foundResultsFiles.Select(file => file.Path).ToList();
         panel.Children.Add(_resultsFilesFound);
@@ -438,7 +471,50 @@ internal sealed class ImportPeptideSearchDlg : Window
             _resultsFilesMissing.ItemsSource = missing;
             panel.Children.Add(_resultsFilesMissing);
         }
+        AddImportOptions(panel);
         return panel;
+    }
+
+    private void AddImportOptions(Panel panel)
+    {
+        panel.Children.Add(Field("Files to import simultaneously:", _simultaneousFiles));
+        panel.Children.Add(_autoRetry);
+    }
+
+    /// <summary>
+    /// As ImportResultsDIAControl.Browse: the results files chosen in an <see cref="OpenDataSourceDialog"/>, starting
+    /// in the document's folder, join the list, each named by its file name without the extension, unless the list
+    /// already has it.
+    /// </summary>
+    private void BrowseResultsFiles()
+    {
+        new OpenDataSourceDialog(Path.GetDirectoryName(_documentPath)) { Title = "Browse for Results Files" }
+            .ShowDialog<MsDataFileUri[]?>(this).ContinueWith(task =>
+            {
+                var dataSources = task.Result;
+                if (dataSources == null || dataSources.Length == 0)
+                    return;
+                var paths = _foundResultsFiles.Select(file => file.Path).ToHashSet();
+                foreach (var dataSource in dataSources.Where(dataSource => !paths.Contains(dataSource.ToString())))
+                {
+                    _foundResultsFiles.Add(new ImportPeptideSearch.FoundResultsFile(
+                        dataSource.GetFileNameWithoutExtension(), dataSource.ToString()));
+                }
+                UpdateResultsFiles();
+            }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>The results files selected in the list leave it.</summary>
+    private void RemoveResultsFiles()
+    {
+        foreach (int index in _resultsFiles.Selection.SelectedIndexes.OrderByDescending(index => index).ToList())
+            _foundResultsFiles.RemoveAt(index);
+        UpdateResultsFiles();
+    }
+
+    private void UpdateResultsFiles()
+    {
+        _resultsFiles.ItemsSource = _foundResultsFiles.Select(file => file.Name).ToList();
     }
 
     /// <summary>
@@ -1013,6 +1089,8 @@ internal sealed class ImportPeptideSearchDlg : Window
     /// </summary>
     private void WizardFinish()
     {
+        Settings.Default.ImportResultsSimultaneousFiles = _simultaneousFiles.SelectedIndex;
+        Settings.Default.ImportResultsDoAutoRetry = _autoRetry.IsChecked == true;
         var namedResults = ImportPeptideSearch.EnsureUniqueNames(_foundResultsFiles)
             .Select(file => new KeyValuePair<string, MsDataFileUri[]>(file.Name, new MsDataFileUri[] { new MsDataFilePath(file.Path) }))
             .ToList();
