@@ -346,12 +346,15 @@ namespace pwiz.Osprey.Tasks
             }
         }
 
-        // With OSPREY_READ_DEFER, whether a file not yet started must wait: as many other files hold
-        // spectra as the budget counts. Called with the lock held.
+        // With OSPREY_READ_DEFER, whether a file not yet started must wait: at 1 while as many other
+        // files hold spectra as the budget counts, at 2 for as long as the caller waits on a lane.
+        // Called with the lock held.
         private bool IsStartDeferred(PrefetchedFile file)
         {
-            if (!OspreyEnvironment.ReadDeferred || file.Bytes > 0)
+            if (OspreyEnvironment.ReadDeferMode <= 0 || file.Bytes > 0)
                 return false;
+            if (OspreyEnvironment.ReadDeferMode >= 2)
+                return true;
             int holding = 0;
             foreach (var other in _files.Values)
             {

@@ -24,7 +24,10 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading;
 using pwiz.Osprey.Core;
 
 namespace pwiz.Osprey.Tasks
@@ -143,10 +146,69 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         public static void CaptureRetentionSnapshot(string name)
         {
+            WriteHeapReport(name);
             if (!SnapshotReady)
                 return;
             try { CaptureRetentionSnapshotInternal(name); }
             catch { /* profiler detached mid-run or API not available */ }
+        }
+
+        private static int _heapReportCount;
+
+        /// <summary>
+        /// The text companion to <see cref="CaptureRetentionSnapshot"/>: when
+        /// <see cref="OspreyEnvironment.HeapReportExe"/> names the HeapReport developer tool, collect
+        /// and run it on this process, waiting for it, so the report shows what is held at this
+        /// boundary. A no-op otherwise, and a failure to run the tool never stops the run.
+        /// </summary>
+        private static void WriteHeapReport(string label)
+        {
+            string exe = OspreyEnvironment.HeapReportExe;
+            if (string.IsNullOrEmpty(exe) || !IsHeapReportLabel(label))
+                return;
+            try
+            {
+                string dir = OspreyEnvironment.HeapReportDir;
+                if (string.IsNullOrEmpty(dir))
+                    dir = Directory.GetCurrentDirectory();
+                Directory.CreateDirectory(dir);
+                var fileName = new StringBuilder();
+                foreach (char c in label)
+                    fileName.Append(char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_');
+                string outPath = Path.Combine(dir, string.Format(CultureInfo.InvariantCulture, @"heap-{0:D3}-{1}.txt",
+                    Interlocked.Increment(ref _heapReportCount), fileName));
+                // The report counts whatever is on the heap, so only what is held should be there.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                var startInfo = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
+                startInfo.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+                startInfo.ArgumentList.Add(@"--label");
+                startInfo.ArgumentList.Add(label);
+                startInfo.ArgumentList.Add(@"--out");
+                startInfo.ArgumentList.Add(outPath);
+                using (var process = Process.Start(startInfo))
+                {
+                    process?.WaitForExit();
+                }
+            }
+            catch
+            {
+                // A diagnostic only.
+            }
+        }
+
+        private static bool IsHeapReportLabel(string label)
+        {
+            string filter = OspreyEnvironment.HeapReportAt;
+            if (string.IsNullOrEmpty(filter))
+                return true;
+            foreach (string part in filter.Split(','))
+            {
+                if (part.Length > 0 && label.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
