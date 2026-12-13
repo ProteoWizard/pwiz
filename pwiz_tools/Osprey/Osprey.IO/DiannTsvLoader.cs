@@ -815,13 +815,13 @@ namespace pwiz.Osprey.IO
                 return value;
             }
 
-            /// <summary>One of the ion-type letters b, y, a, c, x or z.</summary>
+            /// <summary>An ion type name: b, y, a, c, x, z or one of the heavier z ions.</summary>
             public IonType FragmentIonType(int index, string name)
             {
                 string s = Text(index, name);
                 if (s == null)
                     return IonType.Unknown;
-                var ionType = s.Length == 1 ? IonTypeExtensions.FromChar(s[0]) : IonType.Unknown;
+                var ionType = IonTypeExtensions.FromName(s);
                 if (ionType == IonType.Unknown)
                     AddInvalid(index, name, s);
                 return ionType;
