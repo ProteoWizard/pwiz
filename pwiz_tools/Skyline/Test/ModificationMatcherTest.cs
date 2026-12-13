@@ -40,6 +40,18 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void TestModificationMatcher()
         {
+            VerifyModificationMatcher();
+        }
+
+        [TestMethod]
+        public void TestModificationMatcherArabicDecimal()
+        {
+            using var scope = new DecimalSeparatorScope(DecimalSeparatorScope.ARABIC_DECIMAL_SEPARATOR);
+            VerifyModificationMatcher();
+        }
+
+        private void VerifyModificationMatcher()
+        {
             InitSeqs();
 
             var carbC = StaticModList.GetDefaultsOn()[0];

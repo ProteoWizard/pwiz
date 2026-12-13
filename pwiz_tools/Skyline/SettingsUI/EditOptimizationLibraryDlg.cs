@@ -651,15 +651,19 @@ namespace pwiz.Skyline.SettingsUI
 
             public static string NormalizeProductIon(string ion)
             {
-                MatchCollection matches = RGX_PRODUCT_ION.Matches(ion);
+                // The regular expression knows only a period or a comma as decimal separator, and the
+                // local one may be neither, e.g. the Arabic one in ar-SA.
+                var culture = LocalizationHelper.CurrentCulture;
+                string localDecimal = culture.NumberFormat.NumberDecimalSeparator;
+                MatchCollection matches = RGX_PRODUCT_ION.Matches(ion.Replace(localDecimal, @"."));
                 if (matches.Count != 1)
                     return ion;
 
                 string normalizedIon = matches[0].Groups[@"ion"].Value.ToLower();
-                IFormatProvider culture = LocalizationHelper.CurrentCulture;
-                return (string.IsNullOrEmpty(matches[0].Groups[@"loss"].Value))
+                string loss = matches[0].Groups[@"loss"].Value;
+                return (string.IsNullOrEmpty(loss))
                     ? normalizedIon
-                    : string.Format(culture, @"{0} -{1}", normalizedIon, Math.Round(double.Parse(matches[0].Groups[@"loss"].Value, culture), 1));
+                    : string.Format(culture, @"{0} -{1}", normalizedIon, Math.Round(double.Parse(loss, CultureInfo.InvariantCulture), 1));
             }
 
             private bool ValidateOptimizationRow(object[] columns, IWin32Window parent, int lineNumber)

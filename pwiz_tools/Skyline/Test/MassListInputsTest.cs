@@ -52,6 +52,28 @@ namespace pwiz.SkylineTest
             ValidateFormats(culture);   // semi-colon with period decimal separator
         }
 
+        /// <summary>
+        /// Test that comma separated values parse with a local decimal separator that is
+        /// neither a period nor a comma, like the Arabic decimal separator in ar-SA and fa-IR.
+        /// </summary>
+        [TestMethod]
+        public void MassListInputsArabicDecimalTest()
+        {
+            using var scope = new DecimalSeparatorScope(DecimalSeparatorScope.ARABIC_DECIMAL_SEPARATOR);
+            ValidateCommaSeparatedFormat(CultureInfo.CurrentCulture);
+            ValidateCommaSeparatedFormat(CultureInfo.InvariantCulture);
+        }
+
+        private void ValidateCommaSeparatedFormat(CultureInfo valueCulture)
+        {
+            string valueLine = string.Join(TextUtil.SEPARATOR_CSV.ToString(), VALUES.Select(v => string.Format(valueCulture, "{0}", v)));
+            var inputs = new MassListInputs(valueLine, true);
+            var columns = inputs.ReadLines(new SilentProgressMonitor()).Last().Split(inputs.Separator);
+            Assert.AreEqual(TextUtil.SEPARATOR_CSV, inputs.Separator);
+            Assert.AreEqual(VALUES[2], double.Parse(columns[2], inputs.FormatProvider));
+            Assert.AreEqual(VALUES[3], double.Parse(columns[3], inputs.FormatProvider));
+        }
+
         private void ValidateFormats(CultureInfo culture)
         {
             var sep = culture.TextInfo.ListSeparator;

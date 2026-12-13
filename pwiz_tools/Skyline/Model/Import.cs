@@ -2345,13 +2345,16 @@ namespace pwiz.Skyline.Model
             if (sep == '\0')
                 return false;
 
-            if (sep != TextUtil.SEPARATOR_CSV)
+            // Propose a culture whose decimal separator the text may use instead of a period: the local
+            // one, or a comma when the local one is a period. A comma column separator rules out a comma
+            // decimal separator, but not a local one that is neither a period nor a comma.
+            var culture = CultureInfo.CurrentCulture;
+            string localDecimalSeparator = culture.NumberFormat.NumberDecimalSeparator;
+            bool tryDecimals;
+            if (Equals(localDecimalSeparator, CultureInfo.InvariantCulture.NumberFormat.NumberDecimalSeparator))
             {
-                // Test for the right decimal separator when the list separator is not a comma
-                var culture = CultureInfo.CurrentCulture;
-                // If the local decimal separator is not a comma, then try that. Otherwise, try a comma.
-                if (Equals(culture.NumberFormat.NumberDecimalSeparator,
-                    CultureInfo.InvariantCulture.NumberFormat.NumberDecimalSeparator))
+                tryDecimals = sep != TextUtil.SEPARATOR_CSV;
+                if (tryDecimals)
                 {
                     culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
                     var nf = culture.NumberFormat;
@@ -2359,7 +2362,15 @@ namespace pwiz.Skyline.Model
                     nf.NumberGroupSeparator = nf.CurrencyGroupSeparator = nf.PercentGroupSeparator = @".";
                     culture.TextInfo.ListSeparator = sep.ToString();
                 }
-                
+            }
+            else
+            {
+                tryDecimals = sep != TextUtil.SEPARATOR_CSV || localDecimalSeparator.IndexOf(sep) < 0;
+            }
+
+            if (tryDecimals)
+            {
+
                 // The decimal separator that appears in the most columns wins
                 var countDecimalsAsProposedCulture = CountDecimals(columns, culture);
                 var countDecimalsAsCurrentProviderCulture = CountDecimals(columns, provider);

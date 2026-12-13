@@ -109,7 +109,9 @@ namespace pwiz.Skyline.Model
 
         public static MassModification Parse(string strModification)
         {
-            if (!REGEX_MASS_MODIFICATION.Match(strModification).Success)
+            // The local decimal separator may be neither a period nor a comma, e.g. the Arabic one in ar-SA.
+            string strLocalDecimal = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+            if (!REGEX_MASS_MODIFICATION.Match(strModification.Replace(strLocalDecimal, @".")).Success)
             {
                 return null;
             }
@@ -124,8 +126,8 @@ namespace pwiz.Skyline.Model
                 }
                 else
                 {
-                    strDecimal = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
-                    ichDot = strModification.IndexOf(strDecimal, StringComparison.CurrentCulture);
+                    strDecimal = strLocalDecimal;
+                    ichDot = strModification.IndexOf(strDecimal, StringComparison.Ordinal);
                 }
             }
             else

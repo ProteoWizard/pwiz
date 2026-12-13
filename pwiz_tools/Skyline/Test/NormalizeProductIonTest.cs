@@ -31,6 +31,18 @@ namespace pwiz.SkylineTest
         [TestMethod]
         public void NormalizationTest()
         {
+            VerifyNormalization();
+        }
+
+        [TestMethod]
+        public void NormalizationArabicDecimalTest()
+        {
+            using var scope = new DecimalSeparatorScope(DecimalSeparatorScope.ARABIC_DECIMAL_SEPARATOR);
+            VerifyNormalization();
+        }
+
+        private static void VerifyNormalization()
+        {
             string dot = LocalizationHelper.CurrentCulture.NumberFormat.NumberDecimalSeparator;
             var ions = new Dictionary<string, string>
             {
