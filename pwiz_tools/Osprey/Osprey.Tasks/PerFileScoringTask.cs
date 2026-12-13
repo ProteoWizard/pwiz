@@ -1750,7 +1750,7 @@ namespace pwiz.Osprey.Tasks
                 if (stubRow.EntryId != entry.EntryId)
                     throw RowMismatch(fileName, scoresPath, entries.Count);
                 scores[r] = stubRow.Score;
-                entry.Features = new double[ParquetScoreCache.NUM_PIN_FEATURES];
+                entry.Features = new double[featureMask.VectorLength];
                 entry.Features[0] = entry.CoelutionSum;
             }
             var ids = entries.Select(e => e.EntryId).ToArray();
@@ -1886,13 +1886,30 @@ namespace pwiz.Osprey.Tasks
             var rows = new OwnModelRows { FeatureRows = new List<double[]>(n) };
             foreach (var entry in byRow)
             {
-                var features = new double[fdrIndices.Length];
-                if (entry.Features != null && entry.Features.Length == ParquetScoreCache.NUM_PIN_FEATURES)
+                // A row scored under this selection usually is the model's vector already (the
+                // recorded features are the ones the classifier uses), and the entry gives it up
+                // below, so the model takes the row itself and nothing is copied.
+                double[] features;
+                int[] slots = featureMask.SlotsOf(entry.Features);
+                if (slots == null)
                 {
-                    for (int i = 0; i < fdrIndices.Length; i++)
-                        features[i] = FiniteOrZero(entry.Features[fdrIndices[i]]);
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"{0}: entry_id {1} reached its first-pass model with no features.", fileName, entry.EntryId));
                 }
-                double coelutionSum = entry.Features != null && entry.Features.Length > 0 ? FiniteOrZero(entry.Features[0]) : 0.0;
+                if (featureMask.RowsAreFdrVectors && entry.Features.Length == fdrIndices.Length)
+                {
+                    features = entry.Features;
+                    for (int i = 0; i < features.Length; i++)
+                        features[i] = FiniteOrZero(features[i]);
+                }
+                else
+                {
+                    features = new double[fdrIndices.Length];
+                    for (int i = 0; i < fdrIndices.Length; i++)
+                        features[i] = FiniteOrZero(entry.Features[slots[fdrIndices[i]]]);
+                }
+                double coelutionSum = FiniteOrZero(entry.Features[0]);
                 rows.Add(entry.EntryId, entry.Charge, entry.IsDecoy, coelutionSum, entry.ModifiedSequence ?? string.Empty);
                 rows.FeatureRows.Add(features);
                 entry.Features = null;

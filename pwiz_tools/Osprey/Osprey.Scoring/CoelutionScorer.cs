@@ -100,6 +100,8 @@ namespace pwiz.Osprey.Scoring
         private readonly IScoringDiagnostics _diagnostics;  // nullable by contract; invoked null-conditionally
         private readonly PeakDataExtractor _extractor;
         private readonly bool[] _computedFeatures;   // null computes every feature
+        private readonly int[] _featureSlots;        // Per PIN feature, its slot in a row's vector or -1; null holds every feature
+        private readonly int _vectorLength;          // The length of a row's feature vector
         private readonly bool _correlationPolish;    // A computed feature reads the wider-XIC median polish
         private readonly bool _keepReferenceXic;     // The rows carry the winning peak's reference XIC
 
@@ -109,13 +111,39 @@ namespace pwiz.Osprey.Scoring
         /// which are always computed. An unflagged feature is left 0 in the vector. The flags are
         /// whole families (<c>PinFeatureMask.IsComputed</c>); the scores parquet writes only the
         /// recorded columns of them (<c>PinFeatureMask.IsRecorded</c>).
+        /// <paramref name="featureSlots"/> gives each PIN feature's slot in a row's feature vector,
+        /// -1 for a feature the vector does not hold and so is not calculated
+        /// (<c>PinFeatureSelection.VectorSlots</c>); null gives a vector with a slot for every
+        /// feature, in PIN order. The core features keep their PIN positions in either.
         /// <paramref name="keepReferenceXic"/> false leaves each row's reference XIC null, for a
         /// run that never writes it (<c>ParquetScoreCache.WritesReferenceXic</c>): two arrays a
         /// row, held for every row of the run until its scores are written.
         /// </summary>
         public CoelutionScorer(IScoringDiagnostics diagnostics, bool[] computedFeatures = null,
-            bool keepReferenceXic = true)
+            bool keepReferenceXic = true, int[] featureSlots = null)
         {
+            _vectorLength = OspreyFeatureCalculators.FeatureCount;
+            if (featureSlots != null)
+            {
+                if (featureSlots.Length != OspreyFeatureCalculators.FeatureCount)
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new ArgumentException(string.Format(@"Expected {0} feature slots, not {1}",
+                        OspreyFeatureCalculators.FeatureCount, featureSlots.Length), nameof(featureSlots));
+                }
+                _vectorLength = 0;
+                for (int f = 0; f < featureSlots.Length; f++)
+                {
+                    if (f < OspreyFeatureCalculators.CORE_FEATURE_COUNT && featureSlots[f] != f)
+                    {
+                        // Exception text for internal diagnostics, not displayed to user
+                        throw new ArgumentException(string.Format(@"Core feature {0} must keep slot {0}, not {1}",
+                            f, featureSlots[f]), nameof(featureSlots));
+                    }
+                    _vectorLength = Math.Max(_vectorLength, featureSlots[f] + 1);
+                }
+            }
+            _featureSlots = featureSlots;
             if (computedFeatures != null && computedFeatures.Length != OspreyFeatureCalculators.FeatureCount)
             {
                 // Exception text for internal diagnostics, not displayed to user
@@ -451,15 +479,16 @@ namespace pwiz.Osprey.Scoring
             if (corrActive)
                 corrScoring.Set(ospreyPeakData, ext, peakLen);
 
-            // Build the full PIN feature vector
-            double[] features = new double[OspreyFeatureCalculators.FeatureCount];
+            // Build the row's feature vector: a slot for each feature it holds
+            double[] features = new double[_vectorLength];
             // The core features, and of the feature families only those that are recorded. Each
             // computes its own byproduct on first use, so skipping one changes no other feature's value.
-            for (int f = 0; f < features.Length; f++)
+            for (int f = 0; f < OspreyFeatureCalculators.FeatureCount; f++)
             {
-                if (!IsComputed(f))
+                int slot = _featureSlots == null ? f : _featureSlots[f];
+                if (slot < 0 || !IsComputed(f))
                     continue;
-                features[f] = corrActive && OspreyFeatureCalculators.ReadsCorrelationXics(f)
+                features[slot] = corrActive && OspreyFeatureCalculators.ReadsCorrelationXics(f)
                     ? OspreyFeatureCalculators.Get(f).Calculate(corrScoring.Context, corrScoring.PeakData)
                     : OspreyFeatureCalculators.Get(f).Calculate(ospreyContext, ospreyPeakData);
             }

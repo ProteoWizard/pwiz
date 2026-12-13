@@ -116,9 +116,10 @@ namespace pwiz.Osprey.Tasks
         /// </summary>
         internal static ScoringPipeline Pipeline(PipelineContext ctx)
         {
+            var features = PinFeatureMask.For(ctx.Config);
             return new ScoringPipeline(ctx, ctx.Diagnostics as IScoringDiagnostics,
-                PinFeatureMask.For(ctx.Config).ComputedFeatureFlags(),
-                ParquetScoreCache.WritesReferenceXic(ctx.Config));
+                features.ComputedFeatureFlags(),
+                ParquetScoreCache.WritesReferenceXic(ctx.Config), features.VectorSlots());
         }
 
         /// <summary>
