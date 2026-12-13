@@ -21,6 +21,8 @@
  * limitations under the License.
  */
 
+using System;
+
 namespace pwiz.Osprey.Core
 {
     /// <summary>
@@ -29,24 +31,58 @@ namespace pwiz.Osprey.Core
     /// (<see cref="IonType.B"/> = 0, <see cref="Charge"/> = 0), NOT the former
     /// reference-type ctor defaults (<see cref="IonType.Unknown"/>, Charge = 1). Set
     /// <see cref="IonType"/> and <see cref="Charge"/> explicitly at every construction site.
+    ///
+    /// <para>Four bytes, so a <see cref="LibraryFragment"/> is 16 and a library of 6 million
+    /// entries holds its fragments in 1.5 GB rather than 2.8. A custom loss mass is rare and
+    /// takes few distinct values, so it is kept once in a table and the annotation holds its
+    /// index in the byte that otherwise holds the <see cref="NeutralLossCode"/>.</para>
     /// </summary>
     public struct FragmentAnnotation
     {
+        private const byte CUSTOM_BASE = (byte)NeutralLossCode.Custom;
+
+        // A NeutralLossCode below CUSTOM_BASE; otherwise a custom loss, CUSTOM_BASE plus the
+        // index of its mass in _customLossMasses.
+        private byte _loss;
+
+        private static readonly object _customLossLock = new object();
+        private static double[] _customLossMasses = { 0.0 };
+
         public IonType IonType { get; set; }
         public byte Ordinal { get; set; }
         public byte Charge { get; set; }
-        public NeutralLossCode NeutralLoss { get; set; }
+
+        public NeutralLossCode NeutralLoss
+        {
+            get { return _loss >= CUSTOM_BASE ? NeutralLossCode.Custom : (NeutralLossCode)_loss; }
+            set
+            {
+                if (value != NeutralLossCode.Custom)
+                    _loss = (byte)value;
+                else if (_loss < CUSTOM_BASE)
+                    _loss = CUSTOM_BASE;    // A custom loss whose mass is not yet given: index 0, mass 0
+            }
+        }
 
         /// <summary>
         /// Custom neutral-loss mass; meaningful only when <see cref="NeutralLoss"/>
-        /// is <see cref="NeutralLossCode.Custom"/>.
+        /// is <see cref="NeutralLossCode.Custom"/>, which must be set first: a mass given to
+        /// any other loss is not kept, and reads back as zero.
         /// </summary>
-        public double CustomLossMass { get; set; }
+        public double CustomLossMass
+        {
+            get { return _loss >= CUSTOM_BASE ? _customLossMasses[_loss - CUSTOM_BASE] : 0.0; }
+            set
+            {
+                if (_loss >= CUSTOM_BASE)
+                    _loss = (byte)(CUSTOM_BASE + CustomLossIndex(value));
+            }
+        }
 
         /// <summary>True when this fragment carries any neutral loss.</summary>
         public bool HasNeutralLoss
         {
-            get { return NeutralLoss != NeutralLossCode.None; }
+            get { return _loss != (byte)NeutralLossCode.None; }
         }
 
         /// <summary>Mass of the neutral loss (0 when there is none).</summary>
@@ -54,12 +90,43 @@ namespace pwiz.Osprey.Core
         {
             get { return pwiz.Osprey.Core.NeutralLoss.MassFor(NeutralLoss, CustomLossMass); }
         }
+
+        /// <summary>
+        /// The index of <paramref name="mass"/> in the table of custom loss masses, adding it
+        /// when it is new. The table is replaced, never written in place, so a reader needs no
+        /// lock.
+        /// </summary>
+        private static int CustomLossIndex(double mass)
+        {
+            var masses = _customLossMasses;
+            int index = Array.IndexOf(masses, mass);
+            if (index >= 0)
+                return index;
+            lock (_customLossLock)
+            {
+                masses = _customLossMasses;
+                index = Array.IndexOf(masses, mass);
+                if (index >= 0)
+                    return index;
+                if (masses.Length > byte.MaxValue - CUSTOM_BASE)
+                {
+                    // Exception text for internal diagnostics, not displayed to user
+                    throw new InvalidOperationException(string.Format(
+                        @"More than {0} distinct custom neutral-loss masses in one process.", masses.Length));
+                }
+                var extended = new double[masses.Length + 1];
+                Array.Copy(masses, extended, masses.Length);
+                extended[masses.Length] = mass;
+                _customLossMasses = extended;
+                return masses.Length;
+            }
+        }
     }
 
     /// <summary>
     /// Fragment ion types. Maps to osprey-core/src/types.rs IonType enum.
     /// </summary>
-    public enum IonType
+    public enum IonType : byte
     {
         B,
         Y,
