@@ -402,7 +402,7 @@ namespace pwiz.Osprey.Tasks
                 // A SecondPassFDR that still has to run loads the library anyway, so the
                 // exports take that one load rather than a private second one.
                 bool secondPassWillRun = SecondPassFdrWillRun(ctx);
-                if (!WriteTrainingExports(ctx, secondPassWillRun))
+                if (!WriteTrainingExports(ctx))
                     return false;
                 WriteFragmentMassErrors(ctx, secondPassWillRun);
                 // The driver marks this task done after Run, so a SecondPassFDR that still has
@@ -410,7 +410,7 @@ namespace pwiz.Osprey.Tasks
                 // task does.
                 return !secondPassWillRun || Rehydrate(ctx);
             }
-            if (!RunRescore(ctx) || !WriteTrainingExports(ctx, false))
+            if (!RunRescore(ctx) || !WriteTrainingExports(ctx))
                 return false;
             WriteFragmentMassErrors(ctx, false);
             return true;
@@ -425,7 +425,7 @@ namespace pwiz.Osprey.Tasks
         /// the rest still export; the task then fails, which stops the analysis before
         /// SecondPassFDR writes the blib, and a re-run retries only the failed exports.
         /// </summary>
-        private bool WriteTrainingExports(PipelineContext ctx, bool demandPipelineLibrary)
+        private bool WriteTrainingExports(PipelineContext ctx)
         {
             var config = ctx.Config;
             if (!ExportsTraining(config) || config.InputFiles == null)
@@ -440,7 +440,12 @@ namespace pwiz.Osprey.Tasks
                 string runKey = OutputValidityKey(ctx, key, output);
                 if (_trainingExportErrors.ContainsKey(input) || PerFileResumeDriver.IsCurrent(output, Name, runKey))
                     continue;
-                library = library ?? TrainingExportWriter.ResolveTargets(ctx, demandPipelineLibrary);
+                // Always the pipeline's own library, whatever the caller would settle for: an
+                // export reads the run peptide q-value, which the first-pass stub does not store
+                // and a reader computes from every row's peptide, decoys included. A private
+                // targets-only load could not serve that, and would leave the process holding
+                // two libraries once the q-value source demanded the full one.
+                library = library ?? TrainingExportWriter.ResolveTargets(ctx, true);
                 if (library == null)
                     return false;
                 ctx.LogInfo(string.Format(OspreyTasksResources.PerFileRescoreTask_WriteTrainingExports_Training_export__0___1____2_,
@@ -1301,7 +1306,8 @@ namespace pwiz.Osprey.Tasks
             // an absent sidecar as an empty map - every run would be written at q = 1.0.
             Pass2FdrSidecar.RequireTransferExperimentSidecar(config);
             // The transfer writes no per-run file of its own: the reconciled stub carries its answer.
-            return new Pass2PerFileWorker(Pass2FdrSidecar.LoadPass1ExperimentRecords(config), ctx.LogWarning);
+            return new Pass2PerFileWorker(Pass2FdrSidecar.LoadPass1ExperimentRecords(config),
+                ScoringTaskShared.StubRunPeptideQFor(ctx), ctx.LogWarning);
         }
 
         /// <summary>
@@ -2307,7 +2313,7 @@ namespace pwiz.Osprey.Tasks
                 // no longer the sidecar's superset. Same read the join-shaped load performs
                 // per file (LoadJoinOnlyScoresForFile), one run at a time.
                 return RescoreHydration.HydrateOneRun(parquetPath, retainedBaseIds,
-                    experimentRecords,
+                    experimentRecords, ScoringTaskShared.StubRunPeptideQFor(ctx),
                     (name, path) => ParquetScoreCache.LoadFdrStubsFromParquet(path, null, sequencePool,
                         ScoringTaskShared.StubIdentityFor(ctx)));
             };

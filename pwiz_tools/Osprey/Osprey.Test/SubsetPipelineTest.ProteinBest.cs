@@ -354,7 +354,7 @@ namespace pwiz.Osprey.Test
                 // The first-pass path, which a reader serves from the stub that holds its records.
                 string sidecar = Path.Combine(workDir, run + FdrScoresSidecar.EXT_FIRST_PASS);
                 int row = 0;
-                Assert.IsTrue(FdrScoresSidecar.ReadRecords(sidecar, FdrScoresSidecar.Pass.FirstPass, rec =>
+                Assert.IsTrue(FdrScoresSidecar.ReadRecords(sidecar, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.NOT_READ, rec =>
                 {
                     scores[run + @":" + row + @":" + rec.EntryId] = BitConverter.DoubleToInt64Bits(rec.Score);
                     row++;

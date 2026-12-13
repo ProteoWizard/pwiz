@@ -263,7 +263,7 @@ namespace pwiz.Osprey.Tasks
             foreach (var e in entries)
                 byEntryId[e.EntryId] = e;
             if (!FdrScoresSidecar.TryReadOverlay(
-                    pass2Path, byEntryId, FdrScoresSidecar.Pass.SecondPass, experimentRecords))
+                    pass2Path, byEntryId, FdrScoresSidecar.Pass.SecondPass, StubRunPeptideQ.STORED, experimentRecords))
             {
                 logWarning(string.Format(
                     OspreyTasksResources.Pass2FdrSidecar_OverlayPass2SidecarOntoFile_Failed_to_reload_the_second_pass_intermediate_file_for___0_____1____protein_FDR_will_use_, fileName, pass2Path));
@@ -746,7 +746,8 @@ namespace pwiz.Osprey.Tasks
                     throw new InvalidOperationException(string.Format(
                         @"Second-pass worker verification: '{0}' is not among this run's inputs.", fileName));
                 }
-                var verified = VerifyTransferFile(fileName, inputFile, features, pass1Experiment, ctx.LogWarning);
+                var verified = VerifyTransferFile(fileName, inputFile, features, pass1Experiment,
+                    ScoringTaskShared.StubRunPeptideQFor(ctx), ctx.LogWarning);
                 ctx.LogInfo(LogTag.COUNT, string.Format(
                     @"Second-pass worker verified for {0}: {1} rows, {2} re-scored ({3} at their first-pass peak)",
                     fileName, verified.Rows, verified.Rescored, verified.RescoredInPlace));
@@ -776,7 +777,8 @@ namespace pwiz.Osprey.Tasks
         /// how many of those were re-scored at their first-pass peak.</para>
         /// </summary>
         internal static (int Rows, int Rescored, int RescoredInPlace) VerifyTransferFile(string fileName, string inputFile, PinFeatureSelection features,
-            IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment, Action<string> logWarning)
+            IReadOnlyDictionary<uint, FdrExperimentRecord> pass1Experiment, StubRunPeptideQ runPeptideQ,
+            Action<string> logWarning)
         {
             string scoresPath = ParquetScoreCache.GetScoresPath(inputFile);
             string reconciledPath = ParquetScoreCache.GetReconciledScoresPath(inputFile);
@@ -784,13 +786,13 @@ namespace pwiz.Osprey.Tasks
 
             // The worker's answer: every survivor's second-pass score and run q-values.
             var answers = new List<ParquetScoreCache.StubScoreRow>();
-            if (!ParquetScoreCache.ReadStubScoreRows(reconciledPath, null, answers.Add, out _))
+            if (!ParquetScoreCache.ReadStubScoreRows(reconciledPath, null, StubRunPeptideQ.STORED, answers.Add, out _))
                 throw VerifyInputMissing(fileName, reconciledPath);
             var answeredRows = new HashSet<uint>();
             foreach (var answer in answers)
                 answeredRows.Add(answer.ScoreIndex);
             var firstPassRows = new Dictionary<uint, ParquetScoreCache.StubScoreRow>(answers.Count);
-            if (!ParquetScoreCache.ReadStubScoreRows(scoresPath, answeredRows.Contains,
+            if (!ParquetScoreCache.ReadStubScoreRows(scoresPath, answeredRows.Contains, runPeptideQ,
                     row => firstPassRows[row.ScoreIndex] = row, out int firstPassRowCount))
             {
                 throw VerifyInputMissing(fileName, scoresPath);
@@ -837,7 +839,7 @@ namespace pwiz.Osprey.Tasks
 
             var tally = new TransferTally();
             TransferOneFileByScore(fileName, FdrScoresSidecar.Pass1Path(inputFile), recomputed, e => e.Score,
-                pass1Experiment, logWarning, ref tally);
+                pass1Experiment, runPeptideQ, logWarning, ref tally);
             if (tally.FilesDone != 1)
                 throw VerifyInputMissing(fileName, FdrScoresSidecar.Pass1Path(inputFile));
             for (int i = 0; i < answers.Count; i++)
@@ -994,7 +996,7 @@ namespace pwiz.Osprey.Tasks
                     // analysis-wide record half-built from a file that then failed.
                     var staged = new List<FdrExperimentRecord>();
                     if (!FdrScoresSidecar.ReadRecords(pass2Path, FdrScoresSidecar.Pass.SecondPass,
-                            rec =>
+                            StubRunPeptideQ.STORED, rec =>
                             {
                                 floors.Observe(rec.EntryId,
                                     rec.RunPrecursorQvalue, rec.RunPeptideQvalue);
@@ -1094,7 +1096,7 @@ namespace pwiz.Osprey.Tasks
             string fileName, string pass1Path, List<FdrEntry> survivors,
             Func<FdrEntry, double?> scoreOf,
             IReadOnlyDictionary<uint, FdrExperimentRecord> globalExperiment,
-            Action<string> logWarning, ref TransferTally tally)
+            StubRunPeptideQ runPeptideQ, Action<string> logWarning, ref TransferTally tally)
         {
             // Build this file's per-run tables + record map from its own 1st-pass sidecar.
             var firstPassByEntryId = new Dictionary<uint, FdrScoreRecord>();
@@ -1103,7 +1105,7 @@ namespace pwiz.Osprey.Tasks
             var pepScores = new List<double>();
             var pepQs = new List<double>();
             bool ok = FdrScoresSidecar.ReadRecords(
-                pass1Path, FdrScoresSidecar.Pass.FirstPass, rec =>
+                pass1Path, FdrScoresSidecar.Pass.FirstPass, runPeptideQ, rec =>
             {
                 firstPassByEntryId[rec.EntryId] = rec; // entry_id is unique per file (DeduplicatePairs)
                 precScores.Add(rec.Score);

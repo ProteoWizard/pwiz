@@ -2433,13 +2433,42 @@ namespace pwiz.Osprey.Test
                 Assert.AreEqual(-1.0, readBack.ValueFor(100 | LibraryEntry.DECOY_ID_BIT));
                 Assert.AreEqual(-1.0, readBack.ValueFor(999), @"an entry the run had no row for reads the floor");
                 Assert.IsTrue(FdrScoresSidecar.Pass1Available(pass1Path), @"the stub is the run's first-pass score file");
+                // The stub leaves the run peptide q-value out. A reader computes it from every
+                // row's score, decoy flag and peptide, in file order, and each row gets its value.
+                Assert.IsFalse(ParquetScoreCache.HasColumn(scoresPath, @"run_peptide_q"));
+                var byId = entries.ToDictionary(e => e.EntryId);
+                int competitions = 0;
+                var runPeptideQ = new StubRunPeptideQ(new LibraryIdentity(libraryById.Values.ToList()),
+                    (scores, isDecoys, entryIds, peptides) =>
+                    {
+                        competitions++;
+                        Assert.AreEqual(entries.Count, entryIds.Length);
+                        var qvalues = new double[entryIds.Length];
+                        for (int i = 0; i < entryIds.Length; i++)
+                        {
+                            var entry = byId[entryIds[i]];
+                            Assert.AreEqual(entry.Score, scores[i]);
+                            Assert.AreEqual(entry.IsDecoy, isDecoys[i]);
+                            Assert.AreEqual(libraryById[entryIds[i]].ModifiedSequence ?? string.Empty, peptides[i]);
+                            qvalues[i] = entry.RunPeptideQvalue;
+                        }
+                        return qvalues;
+                    });
                 var viaSidecar = new List<FdrScoreRecord>();
-                Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1Path, FdrScoresSidecar.Pass.FirstPass, viaSidecar.Add));
+                Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1Path, FdrScoresSidecar.Pass.FirstPass, runPeptideQ,
+                    viaSidecar.Add));
                 Assert.AreEqual(entries.Count, viaSidecar.Count);
                 var records = new List<FdrScoreRecord>();
-                Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(scoresPath, records.Add));
+                Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(scoresPath, runPeptideQ, records.Add));
                 Assert.AreEqual(entries.Count, records.Count);
-                var byId = entries.ToDictionary(e => e.EntryId);
+                Assert.AreEqual(2, competitions);
+                // A reader that says it does not read the value gets NaN, and one that takes the
+                // file for one that stores the value is refused.
+                var notRead = new List<FdrScoreRecord>();
+                Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(scoresPath, StubRunPeptideQ.NOT_READ, notRead.Add));
+                Assert.IsTrue(notRead.All(r => double.IsNaN(r.RunPeptideQvalue)));
+                Assert.ThrowsException<StubRunPeptideQ.DefectException>(() =>
+                    ParquetScoreCache.ReadScoreRecords(scoresPath, StubRunPeptideQ.STORED, r => { }));
                 foreach (var record in records)
                 {
                     var entry = byId[record.EntryId];
@@ -2496,8 +2525,10 @@ namespace pwiz.Osprey.Test
                     }
                 });
             Assert.IsTrue(ParquetScoreCache.IsStubScoresParquet(reconciledPath));
+            // The reconciled stub stores the run peptide q-value, which its reader takes as stored.
+            Assert.IsTrue(ParquetScoreCache.HasColumn(reconciledPath, @"run_peptide_q"));
             var reconciledRecords = new List<FdrScoreRecord>();
-            Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(reconciledPath, reconciledRecords.Add));
+            Assert.IsTrue(ParquetScoreCache.ReadScoreRecords(reconciledPath, StubRunPeptideQ.STORED, reconciledRecords.Add));
             var record0 = reconciledRecords.Single(r => r.EntryId == row0.EntryId);
             Assert.AreEqual(0.0125, record0.RunPrecursorQvalue, @"an unmoved row carries the second pass's run q");
             Assert.AreEqual(0.025, record0.RunPeptideQvalue);
@@ -4026,7 +4057,7 @@ namespace pwiz.Osprey.Test
                         e.ExperimentProteinQvalue, e.ExperimentAggregateScore,
                     });
                 }
-                Assert.IsTrue(FdrScoresSidecar.TryRead(path, loaded, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsTrue(FdrScoresSidecar.TryRead(path, loaded, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
 
                 for (int i = 0; i < entries.Count; i++)
                 {
@@ -4307,7 +4338,7 @@ namespace pwiz.Osprey.Test
             Assert.IsNull(FdrExperimentSidecar.ReadMap(perFile, FdrScoresSidecar.Pass.FirstPass));
             Assert.IsFalse(FdrScoresSidecar.IsCurrentFormat(experiment, FdrScoresSidecar.Pass.FirstPass));
             Assert.IsFalse(FdrScoresSidecar.ReadRecords(
-                experiment, FdrScoresSidecar.Pass.FirstPass, rec => { }));
+                experiment, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED, rec => { }));
         }
 
         /// <summary>
@@ -4345,7 +4376,7 @@ namespace pwiz.Osprey.Test
 
             var read = new List<FdrScoreRecord>();
             Assert.IsTrue(FdrScoresSidecar.ReadRecords(
-                first, FdrScoresSidecar.Pass.SecondPass, rec => read.Add(rec)));
+                first, FdrScoresSidecar.Pass.SecondPass, StubRunPeptideQ.STORED, rec => read.Add(rec)));
             Assert.AreEqual(2, read.Count);
             AssertBitEqual(-2.0, read[0].Score);
             AssertBitEqual(0.03, read[1].RunPrecursorQvalue);
@@ -4398,7 +4429,7 @@ namespace pwiz.Osprey.Test
                     MakeFdrEntry(1, 0.0, 0.0, 0.0),
                     MakeFdrEntry(2, 0.0, 0.0, 0.0),
                 };
-                Assert.IsFalse(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsFalse(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
                 foreach (var e in entries)
                     Assert.AreEqual(0.0, e.Score);
             }
@@ -4435,7 +4466,7 @@ namespace pwiz.Osprey.Test
                     MakeFdrEntry(0, 0.0, 0.0, 0.0),
                     MakeFdrEntry(99, 0.0, 0.0, 0.0),
                 };
-                Assert.IsTrue(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsTrue(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
                 Assert.AreEqual(-3.5, entries[0].Score, 0.0);
                 Assert.AreEqual(0.001, entries[0].RunPrecursorQvalue, 0.0);
                 // Gap-fill stub at index 1: untouched (no sidecar record
@@ -4452,7 +4483,7 @@ namespace pwiz.Osprey.Test
 
         /// <summary>
         /// Chunk-boundary coverage for the buffered body reads. Both
-        /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass)"/>
+        /// <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass, StubRunPeptideQ)"/>
         /// and <see cref="FdrScoresSidecar.TryReadOverlay"/> now walk the body in fixed-size
         /// buffers instead of materialising the file, which gives the record loop seams the
         /// old whole-file indexing did not have: a count that is an exact multiple of the
@@ -4486,7 +4517,7 @@ namespace pwiz.Osprey.Test
                     var loaded = new List<FdrEntry>(count);
                     for (int i = 0; i < count; i++)
                         loaded.Add(MakeFdrEntry((uint)i, 0.0, 0.0, 0.0));
-                    Assert.IsTrue(FdrScoresSidecar.TryRead(path, loaded, FdrScoresSidecar.Pass.FirstPass),
+                    Assert.IsTrue(FdrScoresSidecar.TryRead(path, loaded, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED),
                         "TryRead rejected a " + count + "-record sidecar");
                     // Exact equality (delta 0.0): the assert recomputes the same expressions
                     // MakeFdrEntry used, so anything but a bit-identical round trip is a
@@ -4505,7 +4536,7 @@ namespace pwiz.Osprey.Test
                     for (int i = 0; i < count; i++)
                         byId[(uint)i] = MakeFdrEntry((uint)i, 0.0, 0.0, 0.0);
                     Assert.IsTrue(
-                        FdrScoresSidecar.TryReadOverlay(path, byId, FdrScoresSidecar.Pass.FirstPass),
+                        FdrScoresSidecar.TryReadOverlay(path, byId, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED),
                         "TryReadOverlay rejected a " + count + "-record sidecar");
                     for (int i = 0; i < count; i++)
                     {
@@ -4541,7 +4572,7 @@ namespace pwiz.Osprey.Test
                     FdrScoresSidecar.Pass.FirstPass, TestStamps.Any);
 
                 var unrelated = new List<FdrEntry> { MakeFdrEntry(42, 0.0, 0.0, 0.0) };
-                Assert.IsFalse(FdrScoresSidecar.TryRead(path, unrelated, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsFalse(FdrScoresSidecar.TryRead(path, unrelated, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
             }
             finally
             {
@@ -4554,7 +4585,7 @@ namespace pwiz.Osprey.Test
         /// otherwise wrap int when computing
         /// <c>HeaderLength + headerCount * RecordLength</c> and let the
         /// size check pass spuriously, leading to out-of-bounds reads in
-        /// the record loop. Both <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass)"/>
+        /// the record loop. Both <see cref="FdrScoresSidecar.TryRead(string, IList{FdrEntry}, FdrScoresSidecar.Pass, StubRunPeptideQ)"/>
         /// and <see cref="FdrScoresSidecar.TryReadOverlay"/> must reject
         /// the load via the checked-arithmetic guard.
         /// </summary>
@@ -4578,10 +4609,10 @@ namespace pwiz.Osprey.Test
                 File.WriteAllBytes(path, header);
 
                 var entries = new List<FdrEntry> { MakeFdrEntry(0, 0.0, 0.0, 0.0) };
-                Assert.IsFalse(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsFalse(FdrScoresSidecar.TryRead(path, entries, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
 
                 var dict = new Dictionary<uint, FdrEntry> { { 0, entries[0] } };
-                Assert.IsFalse(FdrScoresSidecar.TryReadOverlay(path, dict, FdrScoresSidecar.Pass.FirstPass));
+                Assert.IsFalse(FdrScoresSidecar.TryReadOverlay(path, dict, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED));
             }
             finally
             {
@@ -4625,7 +4656,7 @@ namespace pwiz.Osprey.Test
                     CollectionAssert.AreEqual(sums.DecoyHistograms[j], read.DecoyHistograms[j]);
                 }
                 var readRecords = new List<FdrScoreRecord>();
-                Assert.IsTrue(FdrScoresSidecar.ReadRecords(path, FdrScoresSidecar.Pass.FirstPass, readRecords.Add));
+                Assert.IsTrue(FdrScoresSidecar.ReadRecords(path, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED, readRecords.Add));
                 Assert.AreEqual(1, readRecords.Count);
                 Assert.AreEqual(3u, readRecords[0].EntryId);
                 Assert.AreEqual(TestStamps.Any.ToString(), FdrScoresSidecar.ReadStamp(path, FdrScoresSidecar.Pass.FirstPass)?.ToString());
@@ -4675,7 +4706,7 @@ namespace pwiz.Osprey.Test
                     MakeFdrEntry(0, 0.0, 0.0, 0.0),
                     MakeFdrEntry(1, 0.0, 0.0, 0.0),
                 };
-                Assert.IsFalse(FdrScoresSidecar.TryRead(path, stubs, FdrScoresSidecar.Pass.SecondPass));
+                Assert.IsFalse(FdrScoresSidecar.TryRead(path, stubs, FdrScoresSidecar.Pass.SecondPass, StubRunPeptideQ.STORED));
                 foreach (var s in stubs)
                     Assert.AreEqual(0.0, s.Score);
             }
@@ -4960,7 +4991,7 @@ namespace pwiz.Osprey.Test
             AssertStampRead(pass2, stamp);
             // The records still read at their fixed offsets with the stamp after them.
             var read = new List<FdrScoreRecord>();
-            Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1, FdrScoresSidecar.Pass.FirstPass, read.Add));
+            Assert.IsTrue(FdrScoresSidecar.ReadRecords(pass1, FdrScoresSidecar.Pass.FirstPass, StubRunPeptideQ.STORED, read.Add));
             Assert.AreEqual(1, read.Count);
             Assert.AreEqual(12.5, read[0].ApexRt);
 

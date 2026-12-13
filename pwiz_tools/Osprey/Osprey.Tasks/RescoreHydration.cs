@@ -137,6 +137,7 @@ namespace pwiz.Osprey.Tasks
             Action<int, string, FirstPassFoldRows> onRowsJoined,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
             HashSet<uint> retainedBaseIds,
+            StubRunPeptideQ runPeptideQ,
             IOspreyLog log = null,
             LibraryIdentity identity = null)
         {
@@ -170,7 +171,7 @@ namespace pwiz.Osprey.Tasks
                     // did not survive legitimately has no row to land on while any OTHER miss is
                     // real parquet drift.
                     string sidecarPath = FdrScoresSidecar.Pass1Path(syntheticInput);
-                    if (!rows.TryJoinFirstPassSidecar(sidecarPath, experimentRecords,
+                    if (!rows.TryJoinFirstPassSidecar(sidecarPath, experimentRecords, runPeptideQ,
                             id => !retainedBaseIds.Contains(id & ScoringTaskShared.BASE_ID_MASK)))
                     {
                         throw new InvalidDataException(string.Format(
@@ -228,6 +229,7 @@ namespace pwiz.Osprey.Tasks
             string parquetPath,
             HashSet<uint> retainedBaseIds,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
+            StubRunPeptideQ runPeptideQ,
             Func<string, string, List<FdrEntry>> loadStubs,
             Action<string, List<FdrEntry>, PreCompactionTally> onStubsHydrated = null)
         {
@@ -259,7 +261,7 @@ namespace pwiz.Osprey.Tasks
             // the sidecar was written over the whole pre-compaction row set, and a reconciled
             // parquet holds only survivors, so most records legitimately have no entry to land
             // on while any OTHER miss is real parquet drift.
-            OverlayFirstPassSidecar(syntheticInput, fileName, stubs, experimentRecords,
+            OverlayFirstPassSidecar(syntheticInput, fileName, stubs, experimentRecords, runPeptideQ,
                 id => !retainedBaseIds.Contains(id & ScoringTaskShared.BASE_ID_MASK));
 
             var tally = new PreCompactionTally { Stubs = stubs.Count };
@@ -417,13 +419,13 @@ namespace pwiz.Osprey.Tasks
         private static void OverlayFirstPassSidecar(
             string syntheticInput, string fileName, List<FdrEntry> stubs,
             IReadOnlyDictionary<uint, FdrExperimentRecord> experimentRecords,
-            Func<uint, bool> expectedAbsent = null)
+            StubRunPeptideQ runPeptideQ, Func<uint, bool> expectedAbsent = null)
         {
             string sidecarPath = FdrScoresSidecar.Pass1Path(syntheticInput);
             // The experiment records go THROUGH the reader, not over the stub list afterwards:
             // the reader applies them to the entries it binds a record to, which is the set a
             // by-entry_id loop would wrongly widen to include gap-fill stubs.
-            if (!FdrScoresSidecar.TryRead(sidecarPath, stubs, FdrScoresSidecar.Pass.FirstPass,
+            if (!FdrScoresSidecar.TryRead(sidecarPath, stubs, FdrScoresSidecar.Pass.FirstPass, runPeptideQ,
                     expectedAbsent, experimentRecords))
             {
                 throw new InvalidDataException(string.Format(

@@ -251,7 +251,7 @@ namespace pwiz.Osprey.Test
 
                 var tally = new Pass2FdrSidecar.TransferTally();
                 Pass2FdrSidecar.TransferOneFileByScore(@"run1", pass1Path, survivors, e => scorer.Score(e.Features),
-                    new Dictionary<uint, FdrExperimentRecord>(), message => Assert.Fail(message), ref tally);
+                    new Dictionary<uint, FdrExperimentRecord>(), StubRunPeptideQ.STORED, message => Assert.Fail(message), ref tally);
 
                 Assert.AreEqual(1, tally.FilesDone);
                 Assert.AreEqual(0, tally.Skipped);
@@ -354,7 +354,7 @@ namespace pwiz.Osprey.Test
                 var tally = new Pass2FdrSidecar.TransferTally();
                 Pass2FdrSidecar.TransferOneFileByScore(@"run1", pass1Path, survivors,
                     e => scorer.Score(e.Features, e.EntryId, column),
-                    new Dictionary<uint, FdrExperimentRecord>(), message => Assert.Fail(message), ref tally);
+                    new Dictionary<uint, FdrExperimentRecord>(), StubRunPeptideQ.STORED, message => Assert.Fail(message), ref tally);
                 Assert.AreEqual(1, tally.FilesDone);
                 Assert.AreEqual(0, tally.Skipped);
                 Assert.AreEqual(1, tally.Moved);

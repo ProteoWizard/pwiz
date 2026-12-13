@@ -362,6 +362,7 @@ namespace pwiz.Osprey.Tasks
                         ScoringTaskShared.FeedModelDiagnostics(accumulator, fileIdx, rows),
                     experimentRecords,
                     retainedBaseIds,
+                    ScoringTaskShared.StubRunPeptideQFor(ctx),
                     ctx,
                     StubIdentity(ctx));
             }
@@ -371,7 +372,7 @@ namespace pwiz.Osprey.Tasks
             // harness path too.
             var coAssignment = PeakCoAssignmentSource.Build(
                 fileNames, perFileParquetPaths, config, accumulator.ClassByBaseId, libraryById,
-                experimentRecords, ctx);
+                experimentRecords, ScoringTaskShared.StubRunPeptideQFor(ctx), ctx);
             // No validity key on the harness path. The stamp is what lets a later render trust a
             // product, and this one describes a single panel over an accumulator that was never
             // fed; stamping it would let a ten-minute measurement stand in for the hour-long
@@ -775,7 +776,8 @@ namespace pwiz.Osprey.Tasks
             _survivorLoader = new FirstPassSurvivorLoader(
                 perFileParquetPaths, ctx.Config, retainedBaseIds, ctx.Get<SequencePool>().Value)
             {
-                Identity = StubIdentity(ctx)
+                Identity = StubIdentity(ctx),
+                RunPeptideQ = ScoringTaskShared.StubRunPeptideQFor(ctx)
             };
             _firstPassBaseIds = retainedBaseIds;
 
@@ -991,11 +993,12 @@ namespace pwiz.Osprey.Tasks
                     // with first-seen ties (or streams per-run rows straight to the TSV), takes them
                     // here in file order.
                     var stubIdentity = StubIdentity(ctx);
+                    var stubRunPeptideQ = ScoringTaskShared.StubRunPeptideQFor(ctx);
                     OrderedFileLanes.RunWhile(projections.PerFile.Count, ctx.RunPlan.FirstPassFdrLanes, f =>
                     {
                         string runName = projections.PerFile[f].Key;
                         var rows = new List<FdrBenchInputWriter.Row>();
-                        string fileError = TryStreamFirstPassFileScores(runName, perFileParquetPaths, config, stubIdentity,
+                        string fileError = TryStreamFirstPassFileScores(runName, perFileParquetPaths, config, stubIdentity, stubRunPeptideQ,
                             projections.RowCount(f), (modseq, charge, isDecoy, record) =>
                             {
                                 if (isDecoy)
@@ -1728,6 +1731,7 @@ namespace pwiz.Osprey.Tasks
                     // nothing here and saves the reader a sort per file.
                     return FdrScoresSidecar.ReadRecords(
                         FdrScoresSidecar.Pass1Path(doneBase), FdrScoresSidecar.Pass.FirstPass,
+                        ScoringTaskShared.StubRunPeptideQFor(fullLibrary),
                         rec => onRecord(rec.EntryId, rec.Score,
                             rec.RunPrecursorQvalue, rec.RunPeptideQvalue));
                 };
@@ -1788,7 +1792,7 @@ namespace pwiz.Osprey.Tasks
                 var coAssignment = PeakCoAssignmentSource.Build(
                     projections.PerFile.ConvertAll(kv => kv.Key), perFileParquetPaths, config,
                     mdiagAccumulator.ClassByBaseId, ctx.Get<LibraryById>().Value,
-                    experiment.Records, ctx);
+                    experiment.Records, ScoringTaskShared.StubRunPeptideQFor(ctx), ctx);
                 ModelDiagnosticsReport.WriteFromAccumulator(
                     mdiagAccumulator, ModelDiagnosticsData.ModelView.From(mdiagContributions), cal, config, ctx, coAssignment,
                     ValidityKey(ctx));
@@ -1955,7 +1959,8 @@ namespace pwiz.Osprey.Tasks
             _survivorLoader = new FirstPassSurvivorLoader(
                 perFileParquetPaths, config, firstPassBaseIds, ctx.Get<SequencePool>().Value)
             {
-                Identity = StubIdentity(ctx)
+                Identity = StubIdentity(ctx),
+                RunPeptideQ = ScoringTaskShared.StubRunPeptideQFor(ctx)
             };
 
             // Summing the per-base_id row counts over the passing set gives exactly what a
@@ -2059,6 +2064,7 @@ namespace pwiz.Osprey.Tasks
             ctx.LogBlockReads(@"First-pass before protein FDR");
             var accumulator = new FirstPassProteinFdrAccumulator(config.RunFdr);
             var stubIdentity = StubIdentity(ctx);
+            var stubRunPeptideQ = ScoringTaskShared.StubRunPeptideQFor(ctx);
             int proteinReduceFiles = 0;
             string reduceError = null;
             ProgressReporter.TryRun(CountText.Format(projections.PerFile.Count,
@@ -2068,7 +2074,7 @@ namespace pwiz.Osprey.Tasks
                 OrderedFileLanes.RunWhile(projections.PerFile.Count, ctx.RunPlan.FirstPassFdrLanes, f =>
                 {
                     var fileAccumulator = new FirstPassProteinFdrAccumulator(config.RunFdr);
-                    string error = TryStreamFirstPassFileScores(projections.PerFile[f].Key, perFileParquetPaths, config, stubIdentity,
+                    string error = TryStreamFirstPassFileScores(projections.PerFile[f].Key, perFileParquetPaths, config, stubIdentity, stubRunPeptideQ,
                         projections.RowCount(f), (modseq, charge, isDecoy, record) =>
                             fileAccumulator.Add(modseq, isDecoy, record.Score, record.RunPeptideQvalue));
                     return (Accumulator: fileAccumulator, Error: error);
@@ -2135,6 +2141,7 @@ namespace pwiz.Osprey.Tasks
             IReadOnlyDictionary<string, string> perFileParquetPaths,
             OspreyConfig config,
             LibraryIdentity identity,
+            StubRunPeptideQ runPeptideQ,
             int parquetRows,
             Action<string, byte, bool, FdrScoreRecord> onRow)
         {
@@ -2152,7 +2159,7 @@ namespace pwiz.Osprey.Tasks
             string fdrPath = FdrScoresSidecar.Pass1Path(sidecarBase);
 
             var records = new List<FdrScoreRecord>();
-            if (!FdrScoresSidecar.ReadRecords(fdrPath, FdrScoresSidecar.Pass.FirstPass, records.Add))
+            if (!FdrScoresSidecar.ReadRecords(fdrPath, FdrScoresSidecar.Pass.FirstPass, runPeptideQ, records.Add))
             {
                 return string.Format(
                     OspreyTasksResources.FirstPassFdrTask_StreamFirstPassFileScores_Failed_to_read_the_first_pass_intermediate_file_for___0_____1_, fileName, fdrPath);
@@ -2311,6 +2318,7 @@ namespace pwiz.Osprey.Tasks
                     }
                     string fdrPath = FdrScoresSidecar.Pass1Path(sidecarBase);
                     if (!FdrScoresSidecar.ReadRecords(fdrPath, FdrScoresSidecar.Pass.FirstPass,
+                            ScoringTaskShared.StubRunPeptideQFor(ctx),
                             record =>
                             {
                                 // Decoy bit in entry_id == IsDecoy (decoys minted

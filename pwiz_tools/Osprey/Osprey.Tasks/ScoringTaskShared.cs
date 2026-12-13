@@ -92,6 +92,29 @@ namespace pwiz.Osprey.Tasks
             return STUB_IDENTITIES.GetValue(library, l => new LibraryIdentity(l));
         }
 
+        // One per loaded library, as for the identity it is built on.
+        private static readonly ConditionalWeakTable<List<LibraryEntry>, StubRunPeptideQ> STUB_RUN_PEPTIDE_QS =
+            new ConditionalWeakTable<List<LibraryEntry>, StubRunPeptideQ>();
+
+        /// <summary>
+        /// What a reader of a first-pass stub scores parquet computes each row's run peptide
+        /// q-value with, since the stub stores the score and the run precursor q-value only.
+        /// </summary>
+        internal static StubRunPeptideQ StubRunPeptideQFor(PipelineContext ctx)
+        {
+            return StubRunPeptideQFor(ctx.Get<FullLibrary>().Value);
+        }
+
+        /// <summary>
+        /// <see cref="StubRunPeptideQFor(PipelineContext)"/> for a reader that runs before the
+        /// library is published to the context.
+        /// </summary>
+        internal static StubRunPeptideQ StubRunPeptideQFor(List<LibraryEntry> library)
+        {
+            return STUB_RUN_PEPTIDE_QS.GetValue(library,
+                l => new StubRunPeptideQ(StubIdentityFor(l), PercolatorQValues.ComputeRunPeptideQvalues));
+        }
+
         /// <summary>
         /// The metadata of the FDR classifier's features - the unmasked PIN features, in the order
         /// <see cref="ParquetScoreCache.LoadPinFeaturesFromParquet"/> lays out each vector -
