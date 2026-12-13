@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -3961,6 +3962,49 @@ namespace pwiz.Osprey.Test
                 Pep = pep,
                 ModifiedSequence = "PEPTIDE",
             };
+        }
+
+        [TestMethod]
+        public void TestStagedSidecarStamps()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating links can require elevation.
+
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                const FdrScoresSidecar.Pass pass = FdrScoresSidecar.Pass.FirstPass;
+                string retained = Path.Combine(dir.FullName, @"retained.bin");
+                RetainedBaseIdSidecar.Write(retained, new[] { 7u }, TestStamps.Any);
+                AssertStagedSidecar(retained, RetainedBaseIdSidecar.ReadStamp);
+
+                string experiment = Path.Combine(dir.FullName, @"experiment.bin");
+                var accumulator = new FdrExperimentAccumulator();
+                accumulator.Add(7, 0.01, 0.02, 0.03, -1.0, 1.0, 1.0);
+                FdrExperimentSidecar.Write(experiment, accumulator.Records, pass, TestStamps.Any);
+                AssertStagedSidecar(experiment, path => FdrExperimentSidecar.ReadStamp(path, pass));
+
+                string scores = Path.Combine(dir.FullName, @"scores.bin");
+                FdrScoresSidecar.Write(scores, new[] { MakeFdrEntry(7, -1.0, 0.01, 0.02) }, pass, TestStamps.Any);
+                AssertStagedSidecar(scores, path => FdrScoresSidecar.ReadStamp(path, pass));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
+        private static void AssertStagedSidecar(string path, Func<string, ArtifactStamp> readStamp)
+        {
+            string link = path + @".link";
+            File.CreateSymbolicLink(link, Path.GetFileName(path));
+            Assert.IsNotNull(readStamp(path), path);
+            Assert.AreEqual(TestStamps.Any.ToString(), readStamp(link)?.ToString(), path);
+            using (var stream = File.OpenWrite(path))
+                stream.SetLength(stream.Length - 1);
+            Assert.IsNull(readStamp(link), path);
+            File.Delete(path);
+            Assert.IsNull(readStamp(link), path);
         }
 
         /// <summary>
