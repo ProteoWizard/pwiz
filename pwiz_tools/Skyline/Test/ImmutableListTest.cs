@@ -262,6 +262,16 @@ namespace pwiz.SkylineTest
                 }
             }
 
+            // The array-backed list gives its items as a span of its own array, without copying
+            var arrayList = ArrayImmutableList<T>.ValueOf(enumerable);
+            CollectionAssert.AreEqual(enumerable.ToList(), arrayList.AsSpan().ToArray());
+            Assert.AreSame(arrayList, ArrayImmutableList<T>.ValueOf(arrayList));
+            if (count == 0)
+            {
+                Assert.AreSame(ImmutableList<T>.EMPTY, arrayList);
+            }
+            equivalentLists.Add(arrayList);
+
             var factorList = enumerable.ToFactor();
             equivalentLists.Add(factorList);
             CollectionAssert.AreEqual(enumerable.Distinct().ToList(), factorList.Levels.ToList());

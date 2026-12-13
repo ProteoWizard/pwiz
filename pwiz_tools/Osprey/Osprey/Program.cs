@@ -636,6 +636,9 @@ namespace pwiz.Osprey
                 // Always printed, on or off: the default changed, so a log that did not name it could
                 // not tell which first pass trained, and a warm resume skips the stage that would.
                 LogInfo(OspreyEnvironment.DescribeProteinBest(config));
+                string proteinBonus = OspreyEnvironment.DescribeProteinBonus(config);
+                if (proteinBonus != null)
+                    LogInfo(proteinBonus);
                 // OSPREY_FDR_MODEL: abort on an unrecognized value, do not fall back. A run that
                 // asked for trees and trained the linear SVM is the #4491 defect, and its output
                 // reads exactly like a tree result. The classifier is named only when it is the
@@ -1161,6 +1164,9 @@ namespace pwiz.Osprey
             string proteinBestErr = OspreyEnvironment.ValidateProteinBestSettings(config);
             if (proteinBestErr != null)
                 return proteinBestErr;
+            string proteinBonusErr = OspreyEnvironment.ValidateProteinBonusSettings(config);
+            if (proteinBonusErr != null)
+                return proteinBonusErr;
 
             // Every run is keyed on its input STEM - the per-file artifacts are
             // <stem>.<suffix>, and every per-run map in the pipeline is keyed the same way -
