@@ -6,7 +6,7 @@ without the GUI, so the answer can be read from a script, compared between build
 against a goal.
 
 ```
-HeapReport <pid> [--label <text>] [--out <file>] [--top <rows>] [--roots <Type>[,<Type>...]]
+HeapReport <pid> [--label <text>] [--out <file>] [--top <rows>] [--types-only] [--roots <Type>[,<Type>...]]
 ```
 
 The report has three tables:
@@ -15,8 +15,12 @@ The report has three tables:
 * **By type** - each type's own bytes and instance count.
 * **By holder** - for each `Type.field -> ReferencedType`, the bytes of the objects that field
   references directly (`Type[] -> Element` for array elements). This is the table that says what
-  to shrink: `FdrEntry.Features -> Double[]` is a line in it. An object referenced from two
-  places is counted under both.
+  to shrink: `FdrEntry.Features -> Double[]` is a line in it. An object two kinds of holder
+  reference is counted under both; a large object many holders of one kind share (an array every
+  closure of a loop captures) is counted once for that kind.
+
+The by-holder table is most of the time a report takes: 5 to 10 minutes for 30 to 50 million
+objects. `--types-only` leaves it out.
 
 `--roots` adds root chains to the first instances of the named types (simple names, as
 `GcRootReporter` in `TestRunnerLib` prints for leaks).
@@ -27,8 +31,10 @@ stands, garbage included: have the target collect first when only live objects s
 ## Build
 
 ```
-dotnet build -c Release pwiz_tools/Skyline/Executables/DevTools/HeapReport/HeapReport.csproj
+pwsh -File ai/scripts/Skyline/Build-Skyline.ps1 -Target HeapReport -Configuration Release
 ```
+
+The executable is `bin\x64\Release\net10.0-windows\HeapReport.exe`.
 
 ## With Osprey
 
@@ -37,3 +43,10 @@ forced collection) when `OSPREY_HEAP_REPORT_EXE` names the built `HeapReport.exe
 written to `OSPREY_HEAP_REPORT_DIR` (default: the current directory), one file per boundary,
 numbered in order. `OSPREY_HEAP_REPORT_AT` limits them to boundaries whose label contains one of
 its comma-separated values.
+
+A boundary report shows what is held between phases, after a collection. To see what a phase
+holds while it works, set `OSPREY_HEAP_REPORT_DELAY` to a number of seconds: each memory phase
+(`[MEM phase ...]` in the log) whose label passes the filter then writes a report that long
+after it starts, without holding the phase up. One such report runs at a time, so name one phase
+per run: `OSPREY_HEAP_REPORT_AT="model train"` with `OSPREY_HEAP_REPORT_DELAY=15` is how the
+second copy of a run's feature rows during model training was found.

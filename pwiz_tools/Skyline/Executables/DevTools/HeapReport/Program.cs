@@ -40,6 +40,9 @@ namespace HeapReport
         private const int DEFAULT_TOP = 40;
         private const int MAX_ROOT_PATHS = 3;
         private const int MAX_CHAIN = 24;
+        // Objects this large are few, and one shared by many holders of the same kind (an array
+        // every closure of a loop captures) would otherwise be counted once for each of them.
+        private const ulong LARGE_OBJECT_BYTES = 85000;
 
         public static int Main(string[] args)
         {
@@ -47,6 +50,7 @@ namespace HeapReport
             string? label = null;
             string? outPath = null;
             int top = DEFAULT_TOP;
+            bool holders = true;
             var rootTypes = new List<string>();
             for (int i = 0; i < args.Length; i++)
             {
@@ -57,6 +61,8 @@ namespace HeapReport
                     outPath = args[++i];
                 else if (arg == "--top" && i + 1 < args.Length)
                     top = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                else if (arg == "--types-only")
+                    holders = false;
                 else if (arg == "--roots" && i + 1 < args.Length)
                     rootTypes.AddRange(args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries));
                 else if (pid == 0 && int.TryParse(arg, NumberStyles.None, CultureInfo.InvariantCulture, out int parsed))
@@ -71,7 +77,7 @@ namespace HeapReport
             int exitCode = 0;
             try
             {
-                WriteReport(report, pid, label, top, rootTypes);
+                WriteReport(report, pid, label, top, holders, rootTypes);
             }
             catch (Exception x)
             {
@@ -90,13 +96,14 @@ namespace HeapReport
 
         private static int Usage()
         {
-            Console.Error.WriteLine("Usage: HeapReport <pid> [--label <text>] [--out <file>] [--top <rows>] [--roots <Type>[,<Type>...]]");
+            Console.Error.WriteLine("Usage: HeapReport <pid> [--label <text>] [--out <file>] [--top <rows>] [--types-only] [--roots <Type>[,<Type>...]]");
             Console.Error.WriteLine("  Writes the managed heap of the process by type and by the fields that hold it.");
+            Console.Error.WriteLine("  --types-only leaves out the by-holder table, which is most of the time a report takes.");
             Console.Error.WriteLine("  --roots prints root chains to the first instances of the named types (simple names).");
             return 2;
         }
 
-        private static void WriteReport(StringBuilder report, int pid, string? label, int top, List<string> rootTypes)
+        private static void WriteReport(StringBuilder report, int pid, string? label, int top, bool holders, List<string> rootTypes)
         {
             var watch = Stopwatch.StartNew();
             using var dataTarget = DataTarget.CreateSnapshotAndAttach(pid);
@@ -110,6 +117,7 @@ namespace HeapReport
 
             var byType = new Dictionary<string, Tally>();
             var byHolder = new Dictionary<string, Tally>();
+            var largeCredited = new HashSet<(string, ulong)>();
             var bySegment = new SortedDictionary<string, Tally>();
             var rootTargets = new Dictionary<string, List<ulong>>();
             var total = new Tally();
@@ -145,10 +153,11 @@ namespace HeapReport
                                 addresses.Add(obj.Address);
                         }
                     }
-                    if (!type.ContainsPointers)
+                    if (!holders || !type.ContainsPointers)
                         continue;
                     // Credit each object this one references to the field that references it. An
-                    // object referenced from two places is credited to both.
+                    // object referenced from two places is credited to both, but a large one only
+                    // once to any one kind of holder.
                     foreach (var reference in obj.EnumerateReferencesWithFields(false, false))
                     {
                         var child = reference.Object;
@@ -156,7 +165,11 @@ namespace HeapReport
                         if (childType == null)
                             continue;
                         string via = reference.Field != null ? "." + reference.Field.Name : "[]";
-                        Add(byHolder, SimpleName(typeName) + via + " -> " + SimpleName(childType.Name ?? "?"), child.Size);
+                        string holder = SimpleName(typeName) + via + " -> " + SimpleName(childType.Name ?? "?");
+                        ulong childSize = child.Size;
+                        if (childSize >= LARGE_OBJECT_BYTES && !largeCredited.Add((holder, child.Address)))
+                            continue;
+                        Add(byHolder, holder, childSize);
                     }
                 }
             }
@@ -172,9 +185,12 @@ namespace HeapReport
             report.AppendLine();
             report.AppendLine("By type (own bytes)");
             WriteTop(report, byType, top);
-            report.AppendLine();
-            report.AppendLine("By holder (bytes of the objects each field or array references directly; shared objects count once per holder)");
-            WriteTop(report, byHolder, top);
+            if (holders)
+            {
+                report.AppendLine();
+                report.AppendLine("By holder (bytes of the objects each field or array references directly; an object two kinds of holder reference counts under both)");
+                WriteTop(report, byHolder, top);
+            }
 
             foreach (string typeName in rootTypes)
             {
