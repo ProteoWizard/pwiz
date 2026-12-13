@@ -171,9 +171,10 @@ namespace pwiz.Osprey.Test
             {
                 string source = Path.Combine(dir.FullName, @"lib.tsv");
                 File.WriteAllText(source, @"abc");
-                string first = Path.Combine(dir.CreateSubdirectory(@"first").FullName, @"lib.tsv");
+                string firstDir = dir.CreateSubdirectory(@"first").FullName;
+                string first = Path.Combine(firstDir, @"lib.tsv");
                 string second = Path.Combine(dir.CreateSubdirectory(@"second").FullName, @"lib.tsv");
-                File.CreateSymbolicLink(first, Path.GetRelativePath(Path.GetDirectoryName(first), source));
+                File.CreateSymbolicLink(first, Path.GetRelativePath(firstDir, source));
                 File.CreateSymbolicLink(second, first);
                 string identity = SearchIdentity.FileIdentityTerm(source);
                 Assert.AreEqual(identity, SearchIdentity.FileIdentityTerm(first));
