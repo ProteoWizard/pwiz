@@ -142,7 +142,6 @@ namespace pwiz.Osprey
             // One command line is one run, however many a test runs in this process: nothing
             // keyed by library entry id may carry over, since the next run's library reuses them.
             FdrScoresSidecar.BeginRun();
-            FragmentMath.ClearTop6MzCache();
             // Before anything is written, so every line - a parse error included - is in the
             // requested culture. A test runs a command line in process, so the scope also puts
             // the caller's culture back.
