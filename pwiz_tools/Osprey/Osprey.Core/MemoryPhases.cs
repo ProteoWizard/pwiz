@@ -102,6 +102,7 @@ namespace pwiz.Osprey.Core
                 _peakPrivate = _privateStart;
                 _elapsed = Stopwatch.StartNew();
                 _timer = new Timer(_ => Sample(), null, SAMPLE_MS, SAMPLE_MS);
+                HeapReporter.WriteDuring(label);
             }
 
             public void Dispose()

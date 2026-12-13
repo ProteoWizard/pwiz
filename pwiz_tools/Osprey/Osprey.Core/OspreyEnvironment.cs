@@ -252,6 +252,10 @@ namespace pwiz.Osprey.Core
         private static readonly EnvVar ENV_HEAP_REPORT_AT = new EnvVar(@"OSPREY_HEAP_REPORT_AT", EnvVarGroup.diagnostic,
             @"Comma-separated text: only boundaries whose label contains one of them write a heap report.");
 
+        private static readonly EnvVar ENV_HEAP_REPORT_DELAY = new EnvVar(@"OSPREY_HEAP_REPORT_DELAY", EnvVarGroup.diagnostic,
+            @"Seconds into a memory phase (OSPREY_LOG_MEMORY) at which to write a heap report of what the " +
+            @"phase holds while it works. Unset: phases write none.");
+
         /// <summary>
         /// DIAGNOSTIC. The path of the HeapReport developer tool. When set, every boundary that would
         /// take a dotMemory snapshot (<c>ProfilerHooks.CaptureRetentionSnapshot</c>) collects and then
@@ -266,6 +270,12 @@ namespace pwiz.Osprey.Core
 
         /// <summary>Limits <see cref="HeapReportExe"/>'s reports to boundaries whose label contains one of these, comma-separated.</summary>
         public static string HeapReportAt => ENV_HEAP_REPORT_AT.Value;
+
+        /// <summary>
+        /// Seconds into a memory phase at which <see cref="HeapReportExe"/> reports what the phase
+        /// holds while it works, which a report at a boundary cannot show; null for none.
+        /// </summary>
+        public static int? HeapReportDelay => ParseIntOrNull(ENV_HEAP_REPORT_DELAY);
 
         /// <summary>
         /// The name of <see cref="Diagnostics"/>, for a test that turns it on.

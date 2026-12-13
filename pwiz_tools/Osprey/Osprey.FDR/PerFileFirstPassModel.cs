@@ -413,7 +413,12 @@ namespace pwiz.Osprey.FDR
                 baseIds, labels, priorScores, out floor);
         }
 
-        /// <summary>A training entry for row <paramref name="r"/> of the file, owning a copy of its features.</summary>
+        /// <summary>
+        /// A training entry for row <paramref name="r"/> of the file. Its features are the row
+        /// itself, not a copy: the rows outlive the entries, training reads them into its own
+        /// matrix, and the protein-best column replaces an entry's array rather than writing to
+        /// it. A copy per candidate held every row of the file twice (2.4 GB at 4.4M rows).
+        /// </summary>
         private static PercolatorEntry NewEntry(string fileName, int r, bool[] labels, uint[] ids, string[] seqs,
             IReadOnlyList<byte> charges, double[] bestScores, IReadOnlyList<double[]> featureRows, int nFeatures)
         {
@@ -426,7 +431,7 @@ namespace pwiz.Osprey.FDR
                 EntryId = ids[r],
                 ParquetIndex = (uint)r,
                 CoelutionSum = bestScores[r],
-                Features = (double[])PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures).Clone()
+                Features = PercolatorScorer.ResolveFeatureRow(featureRows, (uint)r, bestScores[r], nFeatures)
             };
         }
 
