@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -1376,9 +1377,8 @@ namespace pwiz.Osprey.Tasks
             // --task FirstPassFDR: load per-file FdrEntry stubs directly from
             // each run's .scores.parquet, derived from its input stem. Skips the
             // per-file Stage 2-4 scoring (Stage 1 library load already ran
-            // in Run). Also loads a best-effort calibration JSON sibling
-            // per file (the loop below) for Stage 6 reconciliation, like
-            // the Rust impl.
+            // in Run). The cross-run consensus needs the calibration
+            // written alongside each run's scores.
             // Guard: hash check against current --library and search params.
             // Aborts with a clear, file-named error if the operator points
             // SecondPassFDR at parquets from a different scoring run.
@@ -1487,7 +1487,7 @@ namespace pwiz.Osprey.Tasks
                     joinLeanCounts.Add(RowCountAsInt(probe.RowCount, parquetPath));
                     perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                     perFileParquetPaths[fileName] = parquetPath;
-                    LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                    LoadJoinOnlyCalibration(fileName, config.InputFiles[fileIdx], perFileCalibrations,
                         perFileIsolationMz, ctx);
                     loadProgress.Report(fileIdx + 1);
                 }
@@ -1541,67 +1541,61 @@ namespace pwiz.Osprey.Tasks
                     config.InputFiles[i]) ?? string.Empty;
                 perFileEntries.Add(new KeyValuePair<string, List<FdrEntry>>(fileName, new List<FdrEntry>()));
                 perFileParquetPaths[fileName] = parquetPath;
-                LoadJoinOnlyCalibration(fileName, parquetPath, perFileCalibrations,
+                LoadJoinOnlyCalibration(fileName, config.InputFiles[i], perFileCalibrations,
                     perFileIsolationMz, ctx);
             }
         }
 
         /// <summary>
-        /// Best-effort per-file calibration JSON load for Stage 6 reconciliation: the refined
-        /// RT calibration plus the isolation-window coverage the gap-fill m/z filter needs.
-        /// Mirrors osprey/src/pipeline.rs:2573-2588. A read failure is logged and swallowed -
-        /// a SecondPassFDR node with no calibration sibling still runs, with the filter disabled for
-        /// that file.
+        /// FirstPassFDR needs each run's calibration to compute the cross-run consensus.
+        /// Later stages can be given a different set of files. In particular, SecondPassFDR
+        /// does not declare the calibration as an input.
         /// </summary>
         private static void LoadJoinOnlyCalibration(
             string fileName,
-            string parquetPath,
+            string inputFile,
             ConcurrentDictionary<string, RTCalibration> perFileCalibrations,
             ConcurrentDictionary<string, IReadOnlyList<(double Lo, double Hi)>> perFileIsolationMz,
             PipelineContext ctx)
         {
+            // Use the original input path, as the writer does. Stripping the extension
+            // from an already bare stem would lose the last part of a name like run.1.
+            string calPath = CalibrationIO.CalibrationPathForInput(inputFile, ArtifactPaths.ResolveOutputDir(inputFile));
+            bool required = ScoringTaskShared.Includes<FirstPassFdrTask>(ctx.Config);
+            if (!required && !File.Exists(calPath))
+                return;
             try
             {
-                string parquetDir = Path.GetDirectoryName(Path.GetFullPath(parquetPath));
-                if (parquetDir != null)
+                var calParams = CalibrationIO.LoadCalibration(calPath);
+                // A failed fit is valid. A missing record or a successful fit without its model is not.
+                var mp = calParams?.RtCalibration?.ModelParams;
+                if (calParams == null || (required && calParams.Metadata == null) ||
+                    (required && calParams.IsCalibrated && mp == null))
                 {
-                    // fileName is the bare input stem (the scores / reconciled-scores suffix
-                    // was stripped by SyntheticInputFromParquet), so combining it with
-                    // parquetDir yields the same input-stem path ProcessFile passes to
-                    // CalibrationPathForInput.
-                    string calStemPath = Path.Combine(parquetDir, fileName);
-                    string calPath = CalibrationIO.CalibrationPathForInput(calStemPath, parquetDir);
-                    if (File.Exists(calPath))
-                    {
-                        var calParams = CalibrationIO.LoadCalibration(calPath);
-                        if (calParams.RtCalibration != null && calParams.RtCalibration.ModelParams != null)
-                        {
-                            var mp = calParams.RtCalibration.ModelParams;
-                            if (ctx.Diagnostics?.DumpCalibration ?? false)
-                            {
-                                ctx.Diagnostics?.WriteStage6CalibrationDump(
-                                    fileName, mp.LibraryRts, mp.FittedRts);
-                            }
-                            var rtCal = RTCalibration.FromModelParams(
-                                mp.LibraryRts, mp.FittedRts, mp.AbsResiduals,
-                                calParams.RtCalibration.ResidualSD);
-                            perFileCalibrations[fileName] = rtCal;
-                        }
-
-                        // Isolation-window coverage for the gap-fill m/z filter -- read
-                        // independent of RT calibration from the isolation_scheme block, so
-                        // a SecondPassFDR node with no mzML still gets per-file coverage. Mirrors
-                        // Rust's isolation_intervals_from_cal (pipeline.rs).
-                        var isoIntervals = IsolationIntervalsFromWindows(
-                            calParams.Metadata?.IsolationScheme?.Windows);
-                        if (isoIntervals != null)
-                            perFileIsolationMz[fileName] = isoIntervals;
-                    }
+                    throw new InvalidDataException(
+                        OspreyTasksResources.Stage6ConsensusFile_Load_the_file_is_incomplete_or_from_another_build);
                 }
+                if (mp != null)
+                {
+                    if (ctx.Diagnostics?.DumpCalibration ?? false)
+                        ctx.Diagnostics.WriteStage6CalibrationDump(fileName, mp.LibraryRts, mp.FittedRts);
+                    perFileCalibrations[fileName] = RTCalibration.FromModelParams(
+                        mp.LibraryRts, mp.FittedRts, mp.AbsResiduals, calParams.RtCalibration.ResidualSD);
+                }
+
+                // Isolation-window coverage for the gap-fill m/z filter is independent of the RT fit.
+                var isoIntervals = IsolationIntervalsFromWindows(calParams.Metadata?.IsolationScheme?.Windows);
+                if (isoIntervals != null)
+                    perFileIsolationMz[fileName] = isoIntervals;
             }
             catch (Exception ex)
             {
-                ctx.LogWarning(TextUtil.GetIndentation(1) + string.Format(OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_, fileName, ex.Message));
+                string message = string.Format(
+                    OspreyTasksResources.PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_,
+                    required ? calPath : fileName, ex.Message);
+                if (required)
+                    throw new InvalidDataException(message, ex);
+                ctx.LogWarning(TextUtil.GetIndentation(1) + message);
             }
         }
 

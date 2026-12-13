@@ -994,10 +994,10 @@ survives is one whose producer was legitimately skipped as already done.
 **`<stem>.calibration.json` is read by the join before the rescore, not just the rescore.**
 Besides RT calibration for Stage 6, it carries the isolation-scheme windows that give the
 gap-fill m/z filter its per-run coverage, and `FirstPassFDR` plans the cross-run consensus
-from its RT calibration. It is read behind a `File.Exists`, so an orchestrator that leaves it
-behind does not get an error: the consensus silently changes. That is the P13-shaped hazard
-this document warns about, in the contract itself. `SecondPassFDR` needs none: gap-fill is
-planned in the rescore, and mode 3 of `regression.ps1` withholds the file from that node.
+from its RT calibration. When loading staged scores, `FirstPassFDR` stops if a run's file is
+missing or unreadable. A file recording an unsuccessful RT fit is valid. `SecondPassFDR`
+does not need the file because the rescore has already planned gap-fill. Mode 3 of
+`regression.ps1` withholds the file from that node.
 
 **A per-run plan is a per-run product, and nothing cross-run rides in it.** Each run's
 `<stem>.reconciliation.json` holds that run's actions, gap-fill targets and refined
@@ -1274,10 +1274,9 @@ function of all runs:
   calibration matches it is binned from
 - the library, and `-i` naming the runs whose parquets it reads
 
-`.calibration.json` must travel, which is easy to get wrong because the join reads
-parquets rather than spectra. It supplies the RT calibration the cross-run consensus is
-planned from, and it is read on this leg as well as the rescore. It is read behind a
-`File.Exists`: leaving it out produces no error, just a different consensus.
+Stage each `.calibration.json` alongside the scores even when the node has no spectra.
+Omitting a run's RT calibration can change the cross-run consensus. The join names the
+file and exits with a nonzero status if it cannot load it.
 
 `<stem>.spectra.bin` does not need to travel - the join reads parquets, not spectra. Leave
 any caches on the scoring nodes unless the raw data was deleted after staging, in which

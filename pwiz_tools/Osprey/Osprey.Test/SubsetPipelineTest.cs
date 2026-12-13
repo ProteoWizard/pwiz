@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -269,6 +270,53 @@ namespace pwiz.Osprey.Test
                 OspreyEnvironment.PASS2_QVALUE_TRANSFER), OspreyEnvironment.PASS2_QVALUE_TRANSFER + @"-");
             AssertVerifierNeedsFeatures(data);
             AssertVerifierCatchesCorruptAnswer(data, Path.Combine(_testDir, @"straight"));
+        }
+
+        /// <summary>
+        /// FirstPassFDR needs every run's calibration file for the cross-run consensus.
+        /// A readable file that records an unsuccessful fit is still a valid input.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestFirstPassFdrRequiresCalibration()
+        {
+            string workDir = CreateDir(@"first-pass-calibration");
+            string run = RUN_NAMES[1] + @".replicate";
+            string input = Path.Combine(workDir, run + MZML_EXTENSION);
+            File.Copy(Path.Combine(_dataDir, RUN_NAMES[1] + MZML_EXTENSION), input);
+            var inputs = new[] { input };
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, PerFileScoringTask.TASK_NAME);
+
+            string path = Path.Combine(workDir, run + CalibrationIO.EXT);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassFdrTask.TASK_NAME };
+            var stamp = ArtifactStamp.TryReadJsonHead(path);
+            Assert.IsNotNull(stamp, path);
+            File.Delete(path);
+            AssertRejected();
+            File.WriteAllText(path, string.Empty);
+            AssertRejected();
+            File.WriteAllText(path, @"{");
+            AssertRejected();
+            File.WriteAllText(path, @"{}");
+            AssertRejected();
+
+            var calibration = CalibrationParams.Uncalibrated();
+            calibration.Metadata.CalibrationSuccessful = true;
+            CalibrationIO.SaveCalibration(calibration, path, stamp);
+            AssertRejected();
+
+            CalibrationIO.SaveCalibration(CalibrationParams.Uncalibrated(), path, stamp);
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            Assert.IsTrue(File.Exists(consensus), consensus);
+
+            void AssertRejected()
+            {
+                string log = RunAnalysisExpecting(workDir, inputs, LIBRARY_FILE, Verifier(false),
+                    Program.EXIT_CODE_FAILURE_TO_START, args);
+                StringAssert.Contains(SplitLines(log).Single(CommandStatusWriter.IsErrorLine), Path.GetFileName(path));
+                Assert.IsFalse(File.Exists(consensus), consensus);
+            }
         }
 
         /// <summary>

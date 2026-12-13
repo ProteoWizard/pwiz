@@ -190,10 +190,10 @@ Per-run notes worth keeping alongside the contract:
   `<blib-stem>.1st-pass.consensus.json`. The worker writes `<stem>.reconciliation.json` itself
   (the run's plan, under the stamp of its reconciled parquet); it is not shipped to the rescore
   node, but it is shipped on from there to `SecondPassFDR`, which fails without it.
-- `<stem>.calibration.json` is read for **inverse RT prediction and isolation windows** - the
-  latter giving the gap-fill m/z filter its per-run coverage, which is why a `SecondPassFDR`
-  node with no mzML still needs it. Read behind a `File.Exists`, so its absence changes
-  gap-fill filtering silently rather than failing.
+- Ship `<stem>.calibration.json` to `FirstPassFDR` and `PerFileRescoring`. The first pass
+  needs the RT calibration for the cross-run consensus and fails if it cannot load the file.
+  The rescore uses the isolation windows for the gap-fill m/z filter. `SecondPassFDR`
+  consumes the rescore's plan and does not need the calibration file.
 
 See 00 for the relay checklist per boundary and 14-intermediate-files.md for the full cache
 formats.
