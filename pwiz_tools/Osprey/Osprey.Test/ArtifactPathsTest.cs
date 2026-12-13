@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 4.8) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -159,6 +160,39 @@ namespace pwiz.Osprey.Test
             Assert.IsNull(none.CacheDir);
         }
 
+        [TestMethod]
+        public void TestStagedLibraryIdentity()
+        {
+            if (OperatingSystem.IsWindows())
+                return; // Creating links can require elevation.
+
+            var dir = Directory.CreateTempSubdirectory();
+            try
+            {
+                string source = Path.Combine(dir.FullName, @"lib.tsv");
+                File.WriteAllText(source, @"abc");
+                string first = Path.Combine(dir.CreateSubdirectory(@"first").FullName, @"lib.tsv");
+                string second = Path.Combine(dir.CreateSubdirectory(@"second").FullName, @"lib.tsv");
+                File.CreateSymbolicLink(first, Path.GetRelativePath(Path.GetDirectoryName(first), source));
+                File.CreateSymbolicLink(second, first);
+                string identity = SearchIdentity.FileIdentityTerm(source);
+                Assert.AreEqual(identity, SearchIdentity.FileIdentityTerm(first));
+                Assert.AreEqual(identity, SearchIdentity.FileIdentityTerm(second));
+
+                // The staged name still participates, and editing the target invalidates the key.
+                string alias = Path.Combine(dir.FullName, @"other.tsv");
+                File.CreateSymbolicLink(alias, source);
+                Assert.AreNotEqual(identity, SearchIdentity.FileIdentityTerm(alias));
+                File.SetLastWriteTimeUtc(source, File.GetLastWriteTimeUtc(source).AddMinutes(-1));
+                Assert.AreNotEqual(identity, SearchIdentity.FileIdentityTerm(second));
+                Assert.AreEqual(SearchIdentity.FileIdentityTerm(source), SearchIdentity.FileIdentityTerm(second));
+            }
+            finally
+            {
+                dir.Delete(true);
+            }
+        }
+
         /// <summary>
         /// The spectra cache rejects a cache whose source file changed (size /
         /// mtime), reloads when the source matches, and skips the check when no
@@ -203,6 +237,15 @@ namespace pwiz.Osprey.Test
                 // Loading without a source path skips the check (resume path where
                 // the mzML is not beside the cache).
                 Assert.IsNotNull(SpectraCache.LoadSpectraCache(cachePath));
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    string link = Path.Combine(dir, @"staged.mzML");
+                    File.CreateSymbolicLink(link, source);
+                    Assert.IsNotNull(SpectraCache.LoadSpectraCache(cachePath, link));
+                    SpectraCache.SaveSpectraCache(cachePath, ms2, ms1, link);
+                    Assert.IsNotNull(SpectraCache.LoadSpectraCache(cachePath, source));
+                }
 
                 // A changed source (size + mtime) invalidates the cache.
                 File.WriteAllText(source, "fake mzML contents that are now longer");
