@@ -211,13 +211,41 @@ namespace pwiz.Skyline.Model
         /// </summary>
         public static void DeleteDocumentLibrary(SrmDocument doc, LibraryManager libraryManager, string docBlibPath)
         {
+            ReleaseDocumentLibrary(doc, libraryManager);
+            FileEx.SafeDelete(docBlibPath, true);
+            FileEx.SafeDelete(BiblioSpecLiteSpec.GetRedundantName(docBlibPath), true);
+        }
+
+        /// <summary>
+        /// Closes the document's read streams on its library and evicts the cached <see cref="Library"/>
+        /// from <paramref name="libraryManager"/>, so the library file can be deleted or moved.
+        /// </summary>
+        public static void ReleaseDocumentLibrary(SrmDocument doc, LibraryManager libraryManager)
+        {
             ClosePeptideSearchLibraryStreams(doc);
             var docLibSpecs = doc.Settings.PeptideSettings.Libraries.LibrarySpecs
                 .Where(s => s != null && s.IsDocumentLibrary).ToArray();
             if (docLibSpecs.Length > 0)
                 libraryManager.ReleaseLibraries(docLibSpecs);
-            FileEx.SafeDelete(docBlibPath, true);
-            FileEx.SafeDelete(BiblioSpecLiteSpec.GetRedundantName(docBlibPath), true);
+        }
+
+        /// <summary>
+        /// Closes and evicts the library <see cref="LoadPeptideSearchLibrary"/> loaded, when no document
+        /// uses it, so the library can be built again.
+        /// </summary>
+        public void ReleasePeptideSearchLibrary(LibraryManager libraryManager, LibrarySpec libSpec)
+        {
+            if (DocLib is BiblioSpecLiteLibrary blib)
+            {
+                foreach (var stream in blib.ReadStreams)
+                    stream.CloseStream();
+            }
+            else
+            {
+                DocLib?.ReadStream?.CloseStream();
+            }
+            libraryManager.ReleaseLibraries(libSpec);
+            DocLib = null;
         }
 
         public bool LoadPeptideSearchLibrary(LibraryManager libraryManager, LibrarySpec libSpec, IProgressMonitor monitor)
@@ -273,14 +301,33 @@ namespace pwiz.Skyline.Model
 
         public static SrmDocument AddRetentionTimePredictor(SrmDocument doc, LibrarySpec libSpec)
         {
+            var predictor = CreateRetentionTimePredictor(libSpec);
+            SaveRetentionTimePredictor(predictor);
+            return ChangeRetentionTimePredictor(doc, predictor);
+        }
+
+        /// <summary>
+        /// A retention time predictor using the iRT values in a calibrated library, named uniquely
+        /// among the saved calculators and predictors.
+        /// </summary>
+        public static RetentionTimeRegression CreateRetentionTimePredictor(LibrarySpec libSpec)
+        {
             var calc = new RCalcIrt(
                 Helpers.GetUniqueName(libSpec.Name, Settings.Default.RTScoreCalculatorList.Select(lib => lib.Name).ToArray()),
                 libSpec.FilePath);
-            var predictor = new RetentionTimeRegression(
+            return new RetentionTimeRegression(
                 Helpers.GetUniqueName(libSpec.Name, Settings.Default.RetentionTimeList.Select(rt => rt.Name).ToArray()),
                 calc, null, null, DEFAULT_RT_WINDOW, new List<MeasuredRetentionTime>());
-            Settings.Default.RTScoreCalculatorList.Add(calc);
+        }
+
+        public static void SaveRetentionTimePredictor(RetentionTimeRegression predictor)
+        {
+            Settings.Default.RTScoreCalculatorList.Add(predictor.Calculator);
             Settings.Default.RetentionTimeList.Add(predictor);
+        }
+
+        public static SrmDocument ChangeRetentionTimePredictor(SrmDocument doc, RetentionTimeRegression predictor)
+        {
             return doc.ChangeSettings(
                 doc.Settings.ChangePeptideSettings(
                     doc.Settings.PeptideSettings.ChangePrediction(
@@ -367,10 +414,10 @@ namespace pwiz.Skyline.Model
                     var msDataFilePath = new MsDataFilePath(dataFile);
                     var noExtName = msDataFilePath.GetFileNameWithoutExtension();
 
-                    // A caller may have pre-populated SpectrumSourceFiles (e.g. DiannSearchDlg
-                    // seeds the files it just searched). The pre-population key may not match
-                    // the blib's storage form — DIA-NN libraries store ".raw" filenames with
-                    // extension but ".mzML" filenames without — so accept either as a match.
+                    // A caller may have pre-populated SpectrumSourceFiles with the files it searched.
+                    // The pre-population key may not match the blib's storage form — DIA-NN libraries
+                    // store ".raw" filenames with extension but ".mzML" filenames without — so accept
+                    // either as a match.
                     string lookupKey;
                     if (SpectrumSourceFiles.ContainsKey(dataFile))
                         lookupKey = dataFile;
@@ -666,6 +713,15 @@ namespace pwiz.Skyline.Model
 
         public static SrmDocument AddStandardsToDocument(SrmDocument doc, IrtStandard standard)
         {
+            return AddStandardsToDocument(doc, standard, out _);
+        }
+
+        /// <param name="doc">The document to add the standard peptides to</param>
+        /// <param name="standard">The iRT standard</param>
+        /// <param name="proteinsRemoved">The proteins removed because all their peptides are iRT standard peptides</param>
+        public static SrmDocument AddStandardsToDocument(SrmDocument doc, IrtStandard standard, out int proteinsRemoved)
+        {
+            proteinsRemoved = 0;
             if (standard == null || standard.IsEmpty)
                 return doc;
 
@@ -699,6 +755,7 @@ namespace pwiz.Skyline.Model
                 ).ToArray(), false);
             //var transitions = group.Peptides.SelectMany(p => p.TransitionGroups.SelectMany(t => t.Transitions.Select(t2 => t2.Id)));
             //Console.WriteLine(transitions.Count());
+            proteinsRemoved = doc.PeptideGroupCount - proteins.Count;
             proteins.Insert(0, group);
             return (SrmDocument) doc.ChangeChildrenChecked(proteins.Cast<DocNode>().ToArray());
 

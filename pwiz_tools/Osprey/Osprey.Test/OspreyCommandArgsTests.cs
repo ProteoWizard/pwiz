@@ -199,6 +199,10 @@ namespace pwiz.Osprey.Test
             var afterCacheOff = Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_OFF, OspreyCommandArgs.ARG_PERF_STATS);
             Assert.IsFalse(afterCacheOff.SpectraCache);
             Assert.IsTrue(afterCacheOff.PerfStats);
+            // No spectra cache is written unless asked for.
+            Assert.IsFalse(Parse().SpectraCache);
+            Assert.AreEqual(OspreyArgNames.VALUE_OFF, OspreyCommandArgs.ARG_SPECTRA_CACHE.DefaultValue());
+            Assert.IsTrue(Parse(OspreyCommandArgs.ARG_SPECTRA_CACHE + OspreyArgNames.VALUE_ON).SpectraCache);
 
             // FDR + protein inference, including warn-and-default enums.
             // A number renders the way Osprey parses it - invariant culture, see the static

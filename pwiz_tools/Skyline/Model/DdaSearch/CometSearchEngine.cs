@@ -228,7 +228,7 @@ namespace pwiz.Skyline.Model.DdaSearch
 
         public override MzToleranceUnits[] FragmentIonToleranceUnitTypes => new[] { new MzToleranceUnits(@"m/z", MzTolerance.Units.mz) };
         public override string EngineName => @"Comet";
-        public override Bitmap SearchEngineLogo => null;
+        public override Bitmap SearchEngineLogo => Resources.CometLogo;
         public override string CutoffScoreName => _cutoffScoreName;
         public override string CutoffScoreLabel => PropertyNames.CutoffScore_PERCOLATOR_QVALUE;
         public override double DefaultCutoffScore { get; } = new ScoreType(_cutoffScoreName, ScoreType.PROBABILITY_INCORRECT).DefaultValue;

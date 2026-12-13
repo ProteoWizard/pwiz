@@ -67,7 +67,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             import_fasta_page,
             converter_settings_page,
             dda_search_settings_page,
-            dda_search_page
+            dda_search_page,
+            protein_import_page // Added in code by Run Peptide Search
         }
 
         public enum InputFile
@@ -98,6 +99,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public class ConverterSettingsPage : IFormView { }
         public class DDASearchSettingsPage : IFormView { }
         public class DDASearchPage : IFormView { }
+        public class ProteinImportPage : IFormView { }
 
         private static readonly IDictionary<Pages, Func<IFormView>> PAGE_VIEWS = new Dictionary<Pages, Func<IFormView>>
         {
@@ -110,6 +112,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             { Pages.converter_settings_page, () => new ConverterSettingsPage() },
             { Pages.dda_search_settings_page, () => new DDASearchSettingsPage() },
             { Pages.dda_search_page, () => new DDASearchPage() },
+            { Pages.protein_import_page, () => new ProteinImportPage() },
         };
 
         private readonly Stack<SrmDocument> _documents;
@@ -132,6 +135,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         protected PeptideSearchWizardDlg(SkylineWindow skylineWindow, LibraryManager libraryManager, bool isRunPeptideSearch, Workflow? workflowType)
         {
             SkylineWindow = skylineWindow;
+            LibraryManager = libraryManager;
             _documents = new Stack<SrmDocument>();
             IsAutomatedTest = false;
             SetDocument(skylineWindow.Document, null);
@@ -188,12 +192,13 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         /// </summary>
         protected class WizardPage
         {
-            public WizardPage(Pages page, Func<bool> isApplicable, Func<bool> leave, Action returnTo = null)
+            public WizardPage(Pages page, Func<bool> isApplicable, Func<bool> leave, Action returnTo = null, Action enter = null)
             {
                 Page = page;
                 IsApplicable = isApplicable;
                 Leave = leave;
                 ReturnTo = returnTo ?? (() => { });
+                Enter = enter ?? (() => { });
             }
 
             public Pages Page { get; }
@@ -213,6 +218,53 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             /// page made when it was left have been undone.
             /// </summary>
             public Action ReturnTo { get; }
+
+            /// <summary>
+            /// Runs when the user arrives at the page with Next.
+            /// </summary>
+            public Action Enter { get; }
+
+            /// <summary>
+            /// False passes over a page the workflow has, when a choice made on a page before it
+            /// leaves it nothing to ask (e.g. the DIA Workflow page for DIA-NN).
+            /// </summary>
+            public Func<bool> IsShown { get; set; } = () => true;
+        }
+
+        /// <summary>
+        /// Adds a page the designer does not have, titled like the other pages, after
+        /// <paramref name="afterPage"/>, for a wizard to host its control on.
+        /// </summary>
+        protected TabPage AddWizardTabPage(Pages page, string name, string title, Pages afterPage)
+        {
+            var titlePanel = new Panel
+            {
+                BackColor = converterSettingsTitlePanel.BackColor,
+                BorderStyle = converterSettingsTitlePanel.BorderStyle,
+                Dock = DockStyle.Top,
+                Height = converterSettingsTitlePanel.Height
+            };
+            titlePanel.Controls.Add(new Label
+            {
+                AutoSize = true,
+                Font = label2.Font,
+                ForeColor = label2.ForeColor,
+                Location = label2.Location,
+                Text = title
+            });
+            var tabPage = new TabPage
+            {
+                Name = name,
+                Padding = converterSettingsPage.Padding,
+                Size = converterSettingsPage.Size,
+                // No tab text: the tabs are hidden, and wide ones, more than fit, show scroll arrows over the page
+                UseVisualStyleBackColor = true
+            };
+            tabPage.Controls.Add(titlePanel);
+            int index = wizardPagesImportPeptideSearch.TabPages.IndexOfKey(_tabPageNames[afterPage]) + 1;
+            wizardPagesImportPeptideSearch.TabPages.Insert(index, tabPage);
+            _tabPageNames[page] = name;
+            return tabPage;
         }
 
         /// <summary>
@@ -225,6 +277,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         }
 
         protected SkylineWindow SkylineWindow { get; }
+        protected LibraryManager LibraryManager { get; }
         protected ImportPeptideSearch ImportPeptideSearch { get; }
 
         public SrmDocument Document
@@ -296,6 +349,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 var skippedTransitionPage = !IsPageApplicable(Pages.transition_settings_page);
                 return new ImportPeptideSearchSettings(
+                    BuildLibrarySettings,
                     ImportResultsControl.ImportSettings,
                     MatchModificationsControl.ModificationSettings,
                     skippedTransitionPage ? null : TransitionSettingsControl.FilterAndLibrariesSettings,
@@ -309,6 +363,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     ModeUI);
             }
         }
+
+        /// <summary>
+        /// The library build recorded in the audit log, when it is part of the wizard's one document change.
+        /// </summary>
+        protected virtual BuildPeptideSearchLibraryControl.BuildPeptideSearchLibrarySettings BuildLibrarySettings => null;
 
         /// <summary>
         /// The search settings recorded in the audit log, when the wizard ran a search.
@@ -329,6 +388,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             }
 
             public ImportPeptideSearchSettings(
+                BuildPeptideSearchLibraryControl.BuildPeptideSearchLibrarySettings buildLibrarySettings,
                 ImportResultsSettings importResultsSettings,
                 MatchModificationsControl.MatchModificationsSettings modificationsSettings,
                 TransitionSettingsControl.TransitionFilterAndLibrariesSettings filterAndLibSettings,
@@ -341,6 +401,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 ImportPeptideSearch.HardklorSettings hardklorSearchSettings,
                 SrmDocument.DOCUMENT_TYPE docType)
             {
+                BuildPeptideSearchLibrarySettings = buildLibrarySettings;
                 ImportResultsSettings = importResultsSettings;
                 ModificationsSettings = modificationsSettings;
                 FilterAndLibrariesSettings = filterAndLibSettings;
@@ -353,6 +414,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 HardklorSearchSettings = hardklorSearchSettings;
                 _docType = docType;
             }
+
+            // Build Spectral Library
+            [TrackChildren(defaultValues:typeof(DefaultValuesNull))]
+            public BuildPeptideSearchLibraryControl.BuildPeptideSearchLibrarySettings BuildPeptideSearchLibrarySettings { get; private set; }
 
             // Extract Chromatograms
             [TrackChildren]
@@ -401,6 +466,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     return null;
 
                 return new ImportPeptideSearchSettings(
+                    null,
                     ImportResultsSettings.DEFAULT,
                     MatchModificationsControl.MatchModificationsSettings.DEFAULT,
                     TransitionSettingsControl.TransitionFilterAndLibrariesSettings.GetDefault(doc.Settings.TransitionSettings),
@@ -534,6 +600,29 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             CurrentPage = nextPage.Page;
             UpdateButtons();
             UpdateMinimumSize();
+            nextPage.Enter();
+            UpdateMinimumSize(); // Entering the page may show or hide its controls
+        }
+
+        /// <summary>
+        /// The page that follows the current one in the workflow, or null on the last page.
+        /// </summary>
+        protected Pages? NextPageInWorkflow
+        {
+            get
+            {
+                var currentPage = CurrentPage;
+                return GetApplicablePages().SkipWhile(p => p.Page != currentPage).Skip(1).FirstOrDefault()?.Page;
+            }
+        }
+
+        /// <summary>
+        /// True when the current page is <paramref name="page"/> or comes after it.
+        /// </summary>
+        protected bool IsAtOrAfterPage(Pages page)
+        {
+            var pages = _wizardPages.Select(p => p.Page).ToList();
+            return pages.IndexOf(CurrentPage) >= pages.IndexOf(page);
         }
 
         /// <summary>
@@ -578,7 +667,10 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         private IEnumerable<WizardPage> GetApplicablePages()
         {
-            return _wizardPages.Where(Applies);
+            // The page showing stays in the order even when a choice on it passes over it, so Next and
+            // Back still move from it
+            var currentPage = CurrentPage;
+            return _wizardPages.Where(page => Applies(page) && (page.Page == currentPage || page.IsShown()));
         }
 
         private bool Applies(WizardPage page)
@@ -620,20 +712,222 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 : PeptideSearchResources.ImportPeptideSearchDlg_NextPage_Finish;
         }
 
-        private void UpdateMinimumSize()
+        /// <summary>
+        /// Keeps the wizard from shrinking until a control on the page, or along the bottom, is hidden.
+        /// </summary>
+        protected override void OnShown(EventArgs e)
         {
-            var pageControl = GetPageControl(wizardPagesImportPeptideSearch.SelectedTab);
-            if (pageControl != null && pageControl.MinimumSize.Height > 0)
+            base.OnShown(e);
+            // A page may show, hide or move its controls while it is up, like the DIA Workflow page
+            // when DIA-Umpire is checked, which changes the room it needs
+            foreach (TabPage tabPage in wizardPagesImportPeptideSearch.TabPages)
+                ListenForLayout(GetPageControl(tabPage) ?? (Control) tabPage);
+            UpdateMinimumSize();
+        }
+
+        private void ListenForLayout(Control control)
+        {
+            control.Layout += PageControl_Layout;
+            foreach (Control child in control.Controls)
             {
-                var outsideHeight = Height - wizardPagesImportPeptideSearch.Height + addModsTitlePanel.Height;
-                var outsideWidth = Width - wizardPagesImportPeptideSearch.Width;
-                MinimumSize = new Size(
-                    pageControl.MinimumSize.Width + outsideWidth,
-                    pageControl.MinimumSize.Height + outsideHeight);
+                if (child.Controls.Count > 0)
+                    ListenForLayout(child);
             }
         }
 
+        private bool _minimumSizeUpdatePending;
+
+        private void PageControl_Layout(object sender, LayoutEventArgs e)
+        {
+            if (_minimumSizeUpdatePending || !IsHandleCreated)
+                return;
+            // Once the layout is done
+            _minimumSizeUpdatePending = true;
+            BeginInvoke((Action) (() =>
+            {
+                _minimumSizeUpdatePending = false;
+                UpdateMinimumSize();
+            }));
+        }
+
+        private void UpdateMinimumSize()
+        {
+            var tabPage = wizardPagesImportPeptideSearch.SelectedTab;
+            if (tabPage == null)
+                return;
+            // The page's own control, or the page itself when its control is inside a panel
+            Control pageControl = GetPageControl(tabPage) ?? (Control) tabPage;
+            var pageSize = ContentMinimumSize(pageControl);
+            if (pageControl.MinimumSize.Height > 0)
+            {
+                pageSize = new Size(Math.Max(pageSize.Width, pageControl.MinimumSize.Width),
+                    Math.Max(pageSize.Height, pageControl.MinimumSize.Height));
+            }
+            // The page stretches with the wizard, so the rest of the wizard stays as big as it is now. Not
+            // the page's control, which a minimum size of its own may keep bigger than its page: its margins
+            // at the right and bottom are taken to be those at its left.
+            var insets = ReferenceEquals(pageControl, tabPage)
+                ? Size.Empty
+                : new Size(pageControl.Left * 2, pageControl.Top + pageControl.Left);
+            MinimumSize = new Size(
+                Math.Max(pageSize.Width + insets.Width + Width - tabPage.Width, BottomRowMinimumWidth()),
+                pageSize.Height + insets.Height + Height - tabPage.Height);
+        }
+
+        private const int MIN_STRETCHED_SIZE = 40;  // A control that stretches with the page shows at least this much
+        private const int CONTROL_GAP = 6;
+
+        /// <summary>
+        /// The smallest size of <paramref name="container"/> that shows every control in it: those that keep
+        /// their place, with those that move to stay at the bottom or right below and beside them, and those
+        /// that stretch no smaller than their own content.
+        /// </summary>
+        private static Size ContentMinimumSize(Control container)
+        {
+            int fixedRight = 0, fixedBottom = 0;            // Controls that keep their place
+            int bottomGroupHeight = 0;                      // Controls that stay at the bottom
+            int stretchedWidth = 0, stretchedHeight = 0;    // Controls that stretch with the container
+            var leftControls = new List<(Control Control, RowPlacement Rows)>();
+            var rightControls = new List<(Control Control, RowPlacement Rows)>();
+            foreach (Control control in container.Controls)
+            {
+                if (!control.Visible)
+                    continue;
+                var anchor = DockedAnchor(control);
+                var ownSize = control.MinimumSize;
+                // Inside a container that places its own controls, like a split container, where they are
+                // depends on its size, so only one that places them where they are set is looked into
+                bool placesOwnControls = control is SplitContainer || control is TableLayoutPanel || control is FlowLayoutPanel;
+                if (control is TabControl tabControl)
+                {
+                    // What its page shows, and the room the tab control takes around its pages
+                    var selectedTab = tabControl.SelectedTab;
+                    if (selectedTab != null)
+                    {
+                        var tabSize = ContentMinimumSize(selectedTab);
+                        ownSize = new Size(Math.Max(ownSize.Width, tabSize.Width + tabControl.Width - selectedTab.Width),
+                            Math.Max(ownSize.Height, tabSize.Height + tabControl.Height - selectedTab.Height));
+                    }
+                }
+                else if (!placesOwnControls &&
+                    (control.Controls.Count > 0 && control.Dock != DockStyle.None ||
+                     control.Controls.Count > 0 && (anchor & (AnchorStyles.Bottom | AnchorStyles.Right)) != 0 && (anchor & (AnchorStyles.Top | AnchorStyles.Left)) != 0))
+                {
+                    var contentSize = ContentMinimumSize(control);
+                    ownSize = new Size(Math.Max(ownSize.Width, contentSize.Width), Math.Max(ownSize.Height, contentSize.Height));
+                }
+
+                // A single-line box keeps its height however it is anchored, so the room below it is not its own
+                bool keepsHeight = control is TextBox textBox && !textBox.Multiline || control is ComboBox || control is UpDownBase;
+                bool top = (anchor & AnchorStyles.Top) != 0, bottom = (anchor & AnchorStyles.Bottom) != 0;
+                RowPlacement rows;
+                if (top && bottom && !keepsHeight)
+                {
+                    rows = RowPlacement.stretched;
+                    stretchedHeight = Math.Max(stretchedHeight, control.Top + Math.Max(ownSize.Height, MIN_STRETCHED_SIZE) + container.Height - control.Bottom);
+                }
+                else if (bottom && !top)
+                {
+                    rows = RowPlacement.bottom;
+                    bottomGroupHeight = Math.Max(bottomGroupHeight, container.Height - control.Top);
+                }
+                else
+                {
+                    rows = RowPlacement.top;
+                    fixedBottom = Math.Max(fixedBottom, control.Bottom);
+                }
+
+                bool left = (anchor & AnchorStyles.Left) != 0, right = (anchor & AnchorStyles.Right) != 0;
+                if (left && right)
+                    stretchedWidth = Math.Max(stretchedWidth, control.Left + Math.Max(ownSize.Width, MIN_STRETCHED_SIZE) + container.Width - control.Right);
+                else if (right)
+                    rightControls.Add((control, rows));
+                else
+                {
+                    leftControls.Add((control, rows));
+                    fixedRight = Math.Max(fixedRight, control.Right);
+                }
+            }
+
+            // A control that stays at the right needs room beside only the controls it can come level with
+            int width = Math.Max(stretchedWidth, fixedRight);
+            foreach (var rightControl in rightControls)
+            {
+                int besideRight = leftControls
+                    .Where(leftControl => CanShareRows(leftControl.Control, leftControl.Rows, rightControl.Control, rightControl.Rows))
+                    .Select(leftControl => leftControl.Control.Right + CONTROL_GAP).DefaultIfEmpty(0).Max();
+                width = Math.Max(width, besideRight + container.Width - rightControl.Control.Left);
+            }
+            return new Size(width, Math.Max(stretchedHeight, fixedBottom + CONTROL_GAP + bottomGroupHeight));
+        }
+
+        /// <summary>
+        /// The edges a control keeps its distance from: a control docked at an edge keeps its depth from
+        /// that edge and stretches along it, and one that fills its container stretches both ways.
+        /// </summary>
+        private static AnchorStyles DockedAnchor(Control control)
+        {
+            switch (control.Dock)
+            {
+                case DockStyle.None:
+                    return control.Anchor;
+                case DockStyle.Top:
+                    return AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                case DockStyle.Bottom:
+                    return AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+                case DockStyle.Left:
+                    return AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
+                case DockStyle.Right:
+                    return AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
+                default:
+                    return AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            }
+        }
+
+        /// <summary>
+        /// How a control keeps its rows as its container changes height.
+        /// </summary>
+        private enum RowPlacement { top, bottom, stretched }
+
+        /// <summary>
+        /// Whether two controls can be level with each other at some height of their container. The minimum
+        /// height keeps the controls that stay at the bottom below all those that keep their place, so only
+        /// controls that move alike stay level as they are now, while a control that stretches can reach any row.
+        /// </summary>
+        private static bool CanShareRows(Control control1, RowPlacement rows1, Control control2, RowPlacement rows2)
+        {
+            if (rows1 == RowPlacement.stretched || rows2 == RowPlacement.stretched)
+                return true;
+            return rows1 == rows2 && control1.Top < control2.Bottom && control2.Top < control1.Bottom;
+        }
+
+        /// <summary>
+        /// The width the bottom row needs: the preset at the left, then the wizard's buttons at the right.
+        /// </summary>
+        private int BottomRowMinimumWidth()
+        {
+            var leftControls = new Control[] { lblSettingsPreset, cbSettingsPreset, btnSavePreset }.Where(control => control.Visible).ToArray();
+            var rightControls = new Control[] { btnEarlyFinish, btnBack, btnNext, btnCancel }.Where(control => control.Visible).ToArray();
+            if (rightControls.Length == 0)
+                return 0;
+            int leftWidth = leftControls.Length > 0 ? leftControls.Max(control => control.Right) : 0;
+            int rightWidth = ClientSize.Width - rightControls.Min(control => control.Left);
+            return leftWidth + CONTROL_GAP + rightWidth + Width - ClientSize.Width;
+        }
+
         #region Shared pages
+
+        /// <summary>
+        /// The title of the FASTA page, which says whether the page can be skipped.
+        /// </summary>
+        protected virtual string FastaPageTitle => FastaOptional
+            ? PeptideSearchResources.ImportPeptideSearchDlg_NextPage_Import_FASTA__optional_
+            : PeptideSearchResources.ImportPeptideSearchDlg_NextPage_Import_FASTA__required_;
+
+        /// <summary>
+        /// Whether the wizard offers to add decoys and train an mProphet model, for DIA.
+        /// </summary>
+        protected virtual bool OffersDecoyGeneration => true;
 
         /// <summary>
         /// Sets up the pages after the first one from the choices on the first page: the files and
@@ -647,9 +941,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             // the rest of the wizard pages.
             ShowEarlyFinish(false);
 
-            lblFasta.Text = FastaOptional
-                ? PeptideSearchResources.ImportPeptideSearchDlg_NextPage_Import_FASTA__optional_
-                : PeptideSearchResources.ImportPeptideSearchDlg_NextPage_Import_FASTA__required_;
+            lblFasta.Text = FastaPageTitle;
 
             // The next page is going to be the chromatograms page.
             var oldImportResultsControl = (Control) ImportResultsControl;
@@ -701,7 +993,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             // Decoy options enabled only for DIA
             ImportFastaControl.RequirePrecursorTransition = WorkflowType != Workflow.dia;
-            ImportFastaControl.DecoyGenerationEnabled = WorkflowType == Workflow.dia && !HasPeakBoundaries;
+            ImportFastaControl.DecoyGenerationEnabled = OffersDecoyGeneration && WorkflowType == Workflow.dia && !HasPeakBoundaries;
             ImportFastaControl.UpdateQValueFilterControls();
         }
 
@@ -1022,28 +1314,45 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public void WizardFinish()
         {
-            Settings.Default.ImportResultsSimultaneousFiles = ImportResultsControl.SimultaneousFiles;
-            Settings.Default.ImportResultsDoAutoRetry = ImportResultsControl.DoAutoRetry;
-
             // Import results only on "finish"
-            var namedResults = ImportPeptideSearch.EnsureUniqueNames(ImportResultsControl.FoundResultsFiles)
-                .Select(kvp => new KeyValuePair<string, MsDataFileUri[]>(kvp.Name, new[] { new MsDataFilePath(kvp.Path) }))
-                .ToList();
-
-            // Ask about lockmass correction, if needed - lockmass settings in namedResults will be updated by this call as needed
-            if (!ImportResultsLockMassDlg.UpdateNamedResultsParameters(this, Document, ref namedResults))
+            var namedResults = GetNamedResultsWithLockMass();
+            if (namedResults == null)
             {
                 CloseWizard(DialogResult.Cancel);  // User cancelled, no change
             }
             else
             {
-                BeforeImportResults(); // Tweak settings for the workflow if needed
-                SkylineWindow.ModifyDocument(
-                    PeptideSearchResources.ImportResultsControl_GetPeptideSearchChromatograms_Import_results,
-                    doc => SkylineWindow.ImportResults(Document, namedResults, ExportOptimize.NONE), FormSettings.EntryCreator.Create);
-
+                ImportResults(PeptideSearchResources.ImportResultsControl_GetPeptideSearchChromatograms_Import_results, namedResults);
                 CloseWizard(DialogResult.OK);
             }
+        }
+
+        /// <summary>
+        /// The results files to import, named for the document, with any lockmass correction the
+        /// user chose. Null when the user cancels.
+        /// </summary>
+        protected List<KeyValuePair<string, MsDataFileUri[]>> GetNamedResultsWithLockMass()
+        {
+            Settings.Default.ImportResultsSimultaneousFiles = ImportResultsControl.SimultaneousFiles;
+            Settings.Default.ImportResultsDoAutoRetry = ImportResultsControl.DoAutoRetry;
+
+            var namedResults = ImportPeptideSearch.EnsureUniqueNames(ImportResultsControl.FoundResultsFiles)
+                .Select(kvp => new KeyValuePair<string, MsDataFileUri[]>(kvp.Name, new[] { new MsDataFilePath(kvp.Path) }))
+                .ToList();
+
+            // Ask about lockmass correction, if needed - lockmass settings in namedResults will be updated by this call as needed
+            return ImportResultsLockMassDlg.UpdateNamedResultsParameters(this, Document, ref namedResults) ? namedResults : null;
+        }
+
+        /// <summary>
+        /// Commits the wizard's document to Skyline and starts importing <paramref name="namedResults"/>
+        /// into it, as one change to undo and one audit log entry.
+        /// </summary>
+        protected void ImportResults(string description, List<KeyValuePair<string, MsDataFileUri[]>> namedResults)
+        {
+            BeforeImportResults(); // Tweak settings for the workflow if needed
+            SkylineWindow.ModifyDocument(description,
+                doc => SkylineWindow.ImportResults(Document, namedResults, ExportOptimize.NONE), FormSettings.EntryCreator.Create);
         }
 
         /// <summary>
@@ -1108,7 +1417,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             catch (Exception x)
             {
                 ExceptionUtil.DisplayOrReportException(this, x,
-                    string.Format(PeptideSearchResources.BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Failed_to_build_the_library__0__,
+                    string.Format(ModelResources.ImportPeptideSearch_Failed_to_build_the_library__0__,
                         Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(DocumentFilePath))));
                 e.Cancel = true;
                 return false;
@@ -1340,6 +1649,11 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         public bool IsBackButtonVisible
         {
             get { return btnBack.Visible; }
+        }
+
+        public bool IsBackButtonEnabled
+        {
+            get { return btnBack.Enabled; }
         }
 
         public bool ClickBackButton()
