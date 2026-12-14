@@ -2,8 +2,6 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using ParquetSharp;
 
-#pragma warning disable CS1591 // mzPeak schema records and accessors mirror the format spec; type-level summaries cover the API
-
 namespace Pwiz.Data.MsData.MzPeak;
 
 /// <summary>
@@ -26,6 +24,11 @@ namespace Pwiz.Data.MsData.MzPeak;
 /// </summary>
 public sealed class MzPeakReader : IDisposable
 {
+    /// <summary>
+    /// Everything about one spectrum except its binary arrays: the spectrum-level columns of
+    /// spectra_metadata.parquet, its first scan, and its precursors. <see cref="Index"/> is the
+    /// spectrum's position in the file; <see cref="Time"/> is its scan start time.
+    /// </summary>
     public sealed record SpectrumDescription(
         ulong Index,
         string Id,
@@ -58,6 +61,10 @@ public sealed class MzPeakReader : IDisposable
         string? ValueArrayCurie = null,
         string? ValueArrayUnitCurie = null);
 
+    /// <summary>
+    /// The first scan (scan[0]) of a spectrum's scanList, from the scan group columns. Any further
+    /// scans, as in a combined ion-mobility spectrum, travel as JSON in <see cref="ExtraScansJson"/>.
+    /// </summary>
     public sealed record ScanInfo(
         double? StartTime,
         string? FilterString,
@@ -77,6 +84,10 @@ public sealed class MzPeakReader : IDisposable
         // scan[0] spectrumRef (source spectrum for a combined scan), if any.
         string? SpectrumRef = null);
 
+    /// <summary>
+    /// One precursor of a spectrum. <see cref="SourceIndex"/> is the index of the spectrum it
+    /// belongs to and <see cref="PrecursorIndex"/> orders sibling precursors of that spectrum.
+    /// </summary>
     public sealed record PrecursorInfo(
         string? PrecursorId,
         IsolationWindow? IsolationWindow,
@@ -86,17 +97,29 @@ public sealed class MzPeakReader : IDisposable
         ulong? SourceIndex = null,
         ulong? PrecursorIndex = null);
 
+    /// <summary>
+    /// A precursor's isolation window: target m/z with lower and upper offsets from it, plus any
+    /// other window params.
+    /// </summary>
     public sealed record IsolationWindow(
         double? TargetMz,
         double? LowerOffset,
         double? UpperOffset,
         IReadOnlyList<CvParam> Parameters);
 
+    /// <summary>
+    /// How a precursor was fragmented: collision energy, the dissociation method CURIE
+    /// (e.g. MS:1000133 CID), and any other activation params.
+    /// </summary>
     public sealed record Activation(
         double? CollisionEnergy,
         string? DissociationMethod,
         IReadOnlyList<CvParam> Parameters);
 
+    /// <summary>
+    /// The selected ion of a precursor: m/z, peak intensity, charge state and ion mobility, with
+    /// the same spectrum and precursor indexes as the <see cref="PrecursorInfo"/> it belongs to.
+    /// </summary>
     public sealed record SelectedIonInfo(
         double? Mz,
         double? PeakIntensity,
@@ -133,6 +156,7 @@ public sealed class MzPeakReader : IDisposable
         // xsd datatype hint for userParams (e.g. "xsd:float"); null/empty for CV params.
         string? Type = null)
     {
+        /// <summary>The param's value from whichever typed column holds it, or null when it has none.</summary>
         public object? Value =>
             (object?)ValueString ?? (object?)ValueInteger ?? (object?)ValueFloat ?? (object?)ValueBoolean;
     }
@@ -356,7 +380,13 @@ public sealed class MzPeakReader : IDisposable
     public FileMetadata FileMetadata => _fileMetadata.Value;
     private readonly Lazy<FileMetadata> _fileMetadata;
 
+    /// <summary>
+    /// Number of spectra: the mass spectra, followed by any wavelength (UV/DAD) spectra the file
+    /// stores in its separate wavelength_spectra tables.
+    /// </summary>
     public int SpectrumCount { get; private set; }
+
+    /// <summary>Number of chromatograms; zero when the file has no chromatogram tables.</summary>
     public int ChromatogramCount { get; }
 
     // Multi-precursor fan-out: every parquet row contributes to one spectrum
@@ -367,6 +397,12 @@ public sealed class MzPeakReader : IDisposable
     private readonly int[] _primaryRowOfSpectrum;
     private readonly int[][] _precursorRowsBySpectrum;
 
+    /// <summary>
+    /// Opens the .mzpeak archive at <paramref name="path"/>. Parquet entries are read in place
+    /// from the ZIP when possible; otherwise the archive is extracted to a temporary directory
+    /// that <see cref="Dispose"/> removes.
+    /// </summary>
+    /// <param name="path">Path of the .mzpeak file.</param>
     public MzPeakReader(string path)
     {
         // Prefer reading parquet entries in place from the ZIP; extract only if that isn't possible.
@@ -834,6 +870,9 @@ public sealed class MzPeakReader : IDisposable
         return _id[_primaryRowOfSpectrum[spectrumIndex]] ?? string.Empty;
     }
 
+    /// <summary>The metadata of one spectrum, without its binary arrays.</summary>
+    /// <param name="spectrumIndex">Zero-based spectrum index, less than <see cref="SpectrumCount"/>.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="spectrumIndex"/> is out of range.</exception>
     public SpectrumDescription GetSpectrumDescription(int spectrumIndex)
     {
         if ((uint)spectrumIndex >= (uint)SpectrumCount)
@@ -1037,6 +1076,7 @@ public sealed class MzPeakReader : IDisposable
         return null;
     }
 
+    /// <summary>Closes the Parquet readers and the archive, then deletes any extraction directory.</summary>
     public void Dispose()
     {
         // Close the open parquet readers (and their archive sub-streams) before removing any temp dir.

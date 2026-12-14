@@ -1,8 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-#pragma warning disable CS1591 // mzPeak schema records and accessors mirror the format spec; type-level summaries cover the API
-
 namespace Pwiz.Data.MsData.MzPeak;
 
 /// <summary>
@@ -26,16 +24,29 @@ public sealed record FileMetadata(
     // referenceableParamGroupList: shared CV-param bundles spectra/scans reference by id.
     IReadOnlyList<ParamGroupInfo>? ParamGroups = null);
 
+/// <summary>
+/// The mzML fileDescription: file-content CV params (e.g. MS1 / MSn spectrum) and the source
+/// files the data was converted from.
+/// </summary>
 public sealed record FileDescription(
     IReadOnlyList<MzPeakCvParam> Contents,
     IReadOnlyList<SourceFile> SourceFiles);
 
+/// <summary>
+/// One mzML sourceFile: its id (what spectra and the run reference), file name, location URI,
+/// and CV params such as the native id format, file format and checksum.
+/// </summary>
 public sealed record SourceFile(
     string Id,
     string Name,
     string? Location,
     IReadOnlyList<MzPeakCvParam> Parameters);
 
+/// <summary>
+/// One mzML instrumentConfiguration: its component chain (source, analyzers, detectors), the
+/// software that controlled it, and its CV params (instrument model, serial number, ...).
+/// Scans refer to it by <see cref="Id"/>.
+/// </summary>
 public sealed record InstrumentConfiguration(
     int Id,
     IReadOnlyList<ComponentInfo> Components,
@@ -54,6 +65,10 @@ public sealed record ComponentInfo(
     int Order,
     IReadOnlyList<MzPeakCvParam> Parameters);
 
+/// <summary>
+/// One mzML dataProcessing: an id that spectra, chromatograms and the run reference, and the
+/// ordered processing steps it applied.
+/// </summary>
 public sealed record DataProcessingMethod(
     string Id,
     IReadOnlyList<ProcessingMethodInfo> Methods);
@@ -165,16 +180,22 @@ public static class ScanWindowParams
     }
 }
 
+/// <summary>One mzML software entry: its id, version, and the CV params naming the software.</summary>
 public sealed record SoftwareInfo(
     string Id,
     string? Version,
     IReadOnlyList<MzPeakCvParam> Parameters);
 
+/// <summary>One mzML sample: its id, optional name, and describing CV/user params.</summary>
 public sealed record SampleInfo(
     string Id,
     string? Name,
     IReadOnlyList<MzPeakCvParam> Parameters);
 
+/// <summary>
+/// The mzML run: its id, the defaults its spectra and chromatograms inherit (data processing,
+/// instrument configuration, source file), its start time stamp, and run-level params.
+/// </summary>
 public sealed record RunInfo(
     string Id,
     string? DefaultDataProcessingId,

@@ -3,8 +3,6 @@ using System.Text.Json;
 using ParquetSharp;
 using ParquetSharp.Schema;
 
-#pragma warning disable CS1591 // mzPeak schema records and accessors mirror the format spec; type-level summaries cover the API
-
 namespace Pwiz.Data.MsData.MzPeak;
 
 /// <summary>
@@ -42,6 +40,12 @@ public sealed class MzPeakWriter
         IReadOnlyList<MzPeakReader.CvParam>? ActivationParameters = null,
         IReadOnlyList<MzPeakReader.CvParam>? SelectedIonParameters = null);
 
+    /// <summary>
+    /// One spectrum to write: the values for its spectrum_metadata row (spectrum, scan[0] and
+    /// precursor columns) plus its m/z and intensity arrays for spectra_data.parquet. A separate
+    /// peak list, if given in the supplementary arrays, is written to spectra_peaks.parquet.
+    /// Optional members left null are written as null columns.
+    /// </summary>
     public sealed record SpectrumToWrite(
         ulong Index, string Id, double Time, int? MsLevel, bool IsProfile,
         double[] Mz, float[] Intensity,
@@ -102,6 +106,10 @@ public sealed class MzPeakWriter
     /// </summary>
     private sealed record Row(SpectrumToWrite Spectrum, PrecursorToWrite? Precursor, int PrecursorIdx, bool IsPrimary);
 
+    /// <summary>
+    /// One chromatogram to write: its chromatograms_metadata row (id, chromatogram type CURIE,
+    /// data processing, units, params) and its time and intensity arrays.
+    /// </summary>
     public sealed record ChromatogramToWrite(
         ulong Index, string Id, string? ChromatogramTypeCurie, string? DataProcessingRef,
         double[] Time, float[] Intensity,
@@ -118,6 +126,15 @@ public sealed class MzPeakWriter
     private const string CurieProfileSpectrum = "MS:1000128";
     private const string CurieCentroidSpectrum = "MS:1000127";
 
+    /// <summary>
+    /// Writes an .mzpeak archive: each Parquet table and the mzpeak_index.json manifest is built in
+    /// a temporary directory, then zipped uncompressed (so readers can open entries in place) to
+    /// <paramref name="outputPath"/>, replacing any existing file.
+    /// </summary>
+    /// <param name="outputPath">Path of the .mzpeak file to create.</param>
+    /// <param name="spectra">The spectra, in index order.</param>
+    /// <param name="fileMetadata">File-level metadata, stored as key-value JSON in spectra_metadata.parquet.</param>
+    /// <param name="chromatograms">The chromatograms, if any; no chromatogram tables are written when there are none.</param>
     public static void Write(
         string outputPath,
         IReadOnlyList<SpectrumToWrite> spectra,

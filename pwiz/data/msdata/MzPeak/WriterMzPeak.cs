@@ -10,8 +10,6 @@ using MzPeakSourceFile = Pwiz.Data.MsData.MzPeak.SourceFile;
 using MzPeakFileDescription = Pwiz.Data.MsData.MzPeak.FileDescription;
 using MzPeakInstrumentConfiguration = Pwiz.Data.MsData.MzPeak.InstrumentConfiguration;
 
-#pragma warning disable CS1591 // mzPeak schema records and accessors mirror the format spec; type-level summaries cover the API
-
 namespace Pwiz.Data.MsData.MzPeak;
 
 /// <summary>
