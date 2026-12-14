@@ -108,14 +108,18 @@ namespace pwiz.Osprey.Tasks
         /// to the run's log sink and (optional) diagnostics seam, and computing only
         /// the core features and the families of the PIN features the scores parquet records
         /// (<see cref="PinFeatureSelection.IsComputed"/>); the writer drops the rest of each family.
+        /// The rows carry their reference XIC only in a run that writes it
+        /// (<see cref="ParquetScoreCache.WritesReferenceXic"/>).
         /// Cheap: the pipeline only carries those references, so constructing one per
         /// scoring call matches the former per-call construction inside the base
         /// class forwarders exactly.
         /// </summary>
         internal static ScoringPipeline Pipeline(PipelineContext ctx)
         {
+            var features = PinFeatureMask.For(ctx.Config);
             return new ScoringPipeline(ctx, ctx.Diagnostics as IScoringDiagnostics,
-                PinFeatureMask.For(ctx.Config).ComputedFeatureFlags());
+                features.ComputedFeatureFlags(),
+                ParquetScoreCache.WritesReferenceXic(ctx.Config), features.VectorSlots());
         }
 
         /// <summary>
@@ -183,6 +187,15 @@ namespace pwiz.Osprey.Tasks
         internal static void ReleasePrefetched(string inputFile, PipelineContext ctx)
         {
             ctx.RunPlan.Prefetcher?.Release(inputFile);
+        }
+
+        /// <summary>
+        /// Gives back the spectra the reader holds for <paramref name="inputFile"/> while its lane
+        /// goes on working on the file; <see cref="ReleasePrefetched"/> still ends the lane's hold.
+        /// </summary>
+        internal static void ReleasePrefetchedSpectra(string inputFile, PipelineContext ctx)
+        {
+            ctx.RunPlan.Prefetcher?.ReleaseSpectra(inputFile);
         }
 
         /// <summary>

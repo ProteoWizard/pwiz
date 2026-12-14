@@ -313,11 +313,14 @@ namespace pwiz.Osprey.FDR
             int nFeatures = featureInfos.Length;
             double[] scores = model.TrainAndScore(fileName, entryIds, charges, isDecoys, coelutionSums, peptides,
                 featureRows, nFeatures, out runModel);
+            IDisposable memoryPhase = null;
+            MemoryPhases.Next(ref memoryPhase, log, @"model run q-values " + fileName);
             var labels = isDecoys.ToArray();
             var ids = entryIds.ToArray();
             var seqs = peptides.ToArray();
             PercolatorQValues.ComputePerFileRunQvalues(scores, labels, ids, seqs, 0, scores.Length,
                 out runPrecursorQvalues, out runPeptideQvalues);
+            MemoryPhases.End(ref memoryPhase);
             if (proteinBonus != null && runModel != null)
             {
                 scores = AddProteinBonus(fileName, ids, labels, seqs, scores, proteinBonus, config.RunFdr, log,
