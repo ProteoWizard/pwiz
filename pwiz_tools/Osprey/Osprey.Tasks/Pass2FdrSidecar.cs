@@ -351,16 +351,13 @@ namespace pwiz.Osprey.Tasks
             string path, FdrScoresSidecar.Pass pass)
         {
             string key = null;
-            if (!string.IsNullOrEmpty(path))
+            var info = PathEx.GetTargetFileInfo(path);
+            // A missing file gets no cache entry: LoadExperimentRecordsFrom owns that
+            // degrade, and caching "absent" would outlive the write that fixes it.
+            if (info != null)
             {
-                var info = SearchIdentity.TargetFileInfo(path);
-                // A missing file gets no cache entry: LoadExperimentRecordsFrom owns that
-                // degrade, and caching "absent" would outlive the write that fixes it.
-                if (info.Exists)
-                {
-                    key = string.Format(@"{0}|{1}|{2}|{3}", path, info.Length,
-                        info.LastWriteTimeUtc.Ticks, (int)pass);
-                }
+                key = string.Format(@"{0}|{1}|{2}|{3}", path, info.Length,
+                    info.LastWriteTimeUtc.Ticks, (int)pass);
             }
             if (key == null)
                 return LoadExperimentRecordsFrom(path, pass);

@@ -2242,16 +2242,7 @@ namespace pwiz.Osprey.Tasks
                 inputFile, ctx.RunPlan.ScoringFileParallelism > 1, out int unsortedCount, ctx);
             swParse.Stop();
 
-            long inputBytes = 0;
-            try
-            {
-                if (File.Exists(inputFile))
-                    inputBytes = new FileInfo(inputFile).Length;
-            }
-            catch
-            {
-                inputBytes = 0;
-            }
+            long inputBytes = PathEx.GetTargetFileLength(inputFile);
 
             double parseSeconds = swParse.Elapsed.TotalSeconds;
             if (inputBytes > 0 && parseSeconds > 0.001)

@@ -27,6 +27,7 @@ using System.IO;
 using Pwiz.Analysis;
 using Pwiz.Analysis.Demux;
 using Pwiz.Util.Chemistry;
+using pwiz.Common.SystemUtil;
 using pwiz.Osprey.Core;
 using pwiz.Osprey.IO;
 
@@ -208,19 +209,7 @@ namespace pwiz.Osprey.Tasks
         {
             string plainPath = SpectraCache.GetCachePath(inputFile);
             string demuxPath = SpectraCache.GetDemuxCachePath(inputFile);
-            return FileLengthOrZero(demuxPath) > FileLengthOrZero(plainPath) ? demuxPath : plainPath;
-        }
-
-        private static long FileLengthOrZero(string path)
-        {
-            try
-            {
-                return File.Exists(path) ? new FileInfo(path).Length : 0;
-            }
-            catch (IOException)
-            {
-                return 0;
-            }
+            return PathEx.GetTargetFileLength(demuxPath) > PathEx.GetTargetFileLength(plainPath) ? demuxPath : plainPath;
         }
 
         /// <summary>
