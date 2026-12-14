@@ -332,7 +332,7 @@ public sealed class MzPeakReader : IDisposable
     // (the value array is wavelength, not m/z) rather than inline in spectra_metadata. When present
     // they're surfaced after the MS spectra: logical index >= _msSpectrumCount routes here.
     private readonly WavelengthSpectra? _wavelength;
-    private int _msSpectrumCount;
+    private readonly int _msSpectrumCount;
 
     // Phase 4b — chromatograms. Same point-layout convention as spectra; eager-load
     // (time, intensity) by chromatogram_index. Demo file: 3431 chromatogram points
