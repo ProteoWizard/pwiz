@@ -27,11 +27,13 @@ using pwiz.Skyline.Model.Irt;
 using pwiz.Skyline.Model.Lib;
 using pwiz.Skyline.Properties;
 using pwiz.Skyline.SettingsUI;
+using pwiz.Skyline.SettingsUI.Irt;
 using pwiz.Skyline.Util;
 using pwiz.Skyline.Util.Extensions;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -49,6 +51,9 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private bool _isFeatureDetectionWorkflow;
         private bool _isRunPeptideSearch;
         private PeptideSearchWizardDlg.InputFile _inputFileType;
+        private Label _lblCirtPeptides;
+        private NumericUpDown _numCirtPeptides;
+        private CheckBox _cbRecalibrateIrt;
 
         public BuildPeptideSearchLibraryControl(IModifyDocumentContainer documentContainer, ImportPeptideSearch importPeptideSearch, LibraryManager libraryManager, bool isRunPeptideSearch)
         {
@@ -64,6 +69,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
             if (DocumentContainer.Document.PeptideCount == 0)
                 cbFilterForDocumentPeptides.Hide();
+            else
+                _filterForDocumentPeptidesShown = true;
 
 
             _driverStandards = new SettingsListComboDriver<IrtStandard>(comboStandards, Settings.Default.IrtStandardList);
@@ -76,12 +83,117 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
                 else
                     InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
+                AddIrtRunOptions();
             }
             else
             {
                 InputFileType = PeptideSearchWizardDlg.InputFile.search_result;
             }
         }
+
+        /// <summary>
+        /// Run Peptide Search calibrates the library it builds without asking, so the choices the
+        /// import wizard asks for after building the library are made beside the standard. They go on the
+        /// FASTA page (<see cref="IrtStandardPanel"/>), since the standard's peptides are added to the FASTA
+        /// searched, and the rows they leave on this page go to the list of files.
+        /// </summary>
+        private void AddIrtRunOptions()
+        {
+            const int spacing = 14;
+            int rowsHeight = cbIncludeAmbiguousMatches.Top - lblStandardPeptides.Top;
+            int comboTop = comboStandards.Top - lblStandardPeptides.Top;
+            _fileListGap = lblStandardPeptides.Top - gridSearchFiles.Bottom;
+            panelPeptideSearch.Controls.Remove(lblStandardPeptides);
+            panelPeptideSearch.Controls.Remove(comboStandards);
+            lblStandardPeptides.Anchor = comboStandards.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            lblStandardPeptides.Location = new Point(0, 0);
+            comboStandards.Location = new Point(lblStandardPeptides.Left, comboTop);
+            _lblCirtPeptides = new Label
+            {
+                AutoSize = true,
+                Location = new Point(comboStandards.Right + spacing, lblStandardPeptides.Top),
+                Name = @"lblCirtPeptides",
+                Text = PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_standard_peptides_
+            };
+            _numCirtPeptides = new NumericUpDown
+            {
+                Location = new Point(_lblCirtPeptides.Left, comboStandards.Top),
+                Width = 60,
+                Minimum = CalibrateIrtDlg.MIN_STANDARD_PEPTIDES,
+                Maximum = IrtStandard.CIRT.Peptides.Count,
+                Value = RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES,
+                Name = @"numCirtPeptides"
+            };
+            _cbRecalibrateIrt = new CheckBox
+            {
+                AutoSize = true,
+                Location = new Point(lblStandardPeptides.Left, rowsHeight),
+                Name = @"cbRecalibrateIrt",
+                Text = PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_iRT_standard_values,
+                UseVisualStyleBackColor = true
+            };
+            helpTip.SetToolTip(_numCirtPeptides, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_CiRT_peptides_tooltip);
+            helpTip.SetToolTip(_cbRecalibrateIrt, PeptideSearchResources.BuildPeptideSearchLibraryControl_AddIrtRunOptions_Recalibrate_tooltip);
+            IrtStandardPanel = new Panel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left,
+                // An AutoSize control has its size only once shown, so the panel goes by preferred sizes
+                Size = new Size(new[]
+                    {
+                        _numCirtPeptides.Right, _lblCirtPeptides.Left + _lblCirtPeptides.PreferredWidth,
+                        _cbRecalibrateIrt.Left + _cbRecalibrateIrt.PreferredSize.Width
+                    }.Max(),
+                    _cbRecalibrateIrt.Top + _cbRecalibrateIrt.PreferredSize.Height),
+                Name = @"panelIrtStandard"
+            };
+            IrtStandardPanel.Controls.AddRange(new Control[]
+            {
+                lblStandardPeptides, comboStandards, _lblCirtPeptides, _numCirtPeptides, _cbRecalibrateIrt
+            });
+            UpdateIrtRunOptions();
+            UpdateIncludeAmbiguousMatches();
+        }
+
+        /// <summary>
+        /// Run Peptide Search: the iRT standard and the choices of how the library is calibrated to it,
+        /// which the FASTA page shows.
+        /// </summary>
+        public Panel IrtStandardPanel { get; private set; }
+
+        private bool _standardsHidden;
+
+        private void UpdateIrtRunOptions()
+        {
+            if (_cbRecalibrateIrt == null)
+                return;
+            var standard = IrtStandards;
+            bool hasStandard = standard != null && !standard.IsEmpty;
+            // CiRT peptides become the standard for CiRT, and for Auto when no known standard matches
+            bool mayUseCirt = hasStandard && (standard.IsAuto || ReferenceEquals(standard, IrtStandard.CIRT_SHORT));
+            // Not comboStandards.Visible, which is also false while this page is not on screen
+            _lblCirtPeptides.Visible = _numCirtPeptides.Visible = mayUseCirt && !_standardsHidden;
+            _cbRecalibrateIrt.Visible = hasStandard && !_standardsHidden;
+        }
+
+        /// <summary>
+        /// How many CiRT peptides become the iRT standard when the library holds enough of them (Run Peptide Search).
+        /// </summary>
+        public int CirtPeptideCount
+        {
+            get => _numCirtPeptides != null ? (int) _numCirtPeptides.Value : RunPeptideSearchPipeline.DEFAULT_CIRT_PEPTIDES;
+            set => _numCirtPeptides.Value = Math.Max(_numCirtPeptides.Minimum, Math.Min(_numCirtPeptides.Maximum, value));
+        }
+
+        /// <summary>
+        /// Whether to recalibrate the iRT standard values to the library peptides, when that is possible (Run Peptide Search).
+        /// </summary>
+        public bool RecalibrateIrtStandard
+        {
+            get => _cbRecalibrateIrt?.Checked ?? false;
+            set => _cbRecalibrateIrt.Checked = value;
+        }
+
+        public bool IrtRunOptionsVisible => _cbRecalibrateIrt?.Visible ?? false;
 
         private BuildPeptideSearchLibrarySettings _buildPeptideSearchLibrarySettings;
         public BuildPeptideSearchLibrarySettings BuildLibrarySettings
@@ -308,11 +420,53 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
 
         public bool NeedsCutoffScore => _isRunPeptideSearch; // Only needed if Skyline is conducting the search
 
+        /// <summary>
+        /// Whether the library keeps spectra matched to more than one peptide. Run Peptide Search offers
+        /// it only for DDA spectra, and for DIA spectra it is false.
+        /// </summary>
         public bool IncludeAmbiguousMatches
         {
-            get { return cbIncludeAmbiguousMatches.Checked; }
+            get { return cbIncludeAmbiguousMatches.Checked && OffersIncludeAmbiguousMatches; }
             set { cbIncludeAmbiguousMatches.Checked = value; }
         }
+
+        public bool OffersIncludeAmbiguousMatches => !_isRunPeptideSearch || WorkflowType != PeptideSearchWizardDlg.Workflow.dia;
+
+        private bool _includeAmbiguousMatchesMoved;
+
+        /// <summary>
+        /// Run Peptide Search: takes the option of whether the library keeps ambiguous matches off this page,
+        /// for the protein import page to show; it still shows only for DDA spectra.
+        /// </summary>
+        public CheckBox TakeIncludeAmbiguousMatches()
+        {
+            panelPeptideSearch.Controls.Remove(cbIncludeAmbiguousMatches);
+            _includeAmbiguousMatchesMoved = true;
+            UpdateIncludeAmbiguousMatches();
+            return cbIncludeAmbiguousMatches;
+        }
+
+        private void UpdateIncludeAmbiguousMatches()
+        {
+            // Not after ForceWorkflow hides it for feature detection
+            if (!_isRunPeptideSearch || _isFeatureDetectionWorkflow)
+                return;
+            cbIncludeAmbiguousMatches.Visible = OffersIncludeAmbiguousMatches;
+
+            // The list of files reaches down to the first checkbox shown below it, where the rows of the
+            // iRT standard were. Not Visible, which is false while this page is not on screen.
+            var firstShown = new[]
+                {
+                    (Box: cbIncludeAmbiguousMatches, Shown: OffersIncludeAmbiguousMatches && !_includeAmbiguousMatchesMoved),
+                    (Box: cbFilterForDocumentPeptides, Shown: _filterForDocumentPeptidesShown)
+                }
+                .FirstOrDefault(row => row.Shown).Box;
+            int listBottom = firstShown != null ? firstShown.Top - _fileListGap : cbFilterForDocumentPeptides.Bottom;
+            gridSearchFiles.Height = listBottom - gridSearchFiles.Top;
+        }
+
+        private int _fileListGap;
+        private bool _filterForDocumentPeptidesShown;
 
         public bool BuildOrUsePeptideSearchLibrary(CancelEventArgs e, bool showWarnings, bool isFeatureDetection)
         {
@@ -394,7 +548,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                     }
                     catch (Exception x)
                     {
-                        MessageDlg.ShowWithException(WizardForm, TextUtil.LineSeparate(string.Format(PeptideSearchResources.BuildPeptideSearchLibraryControl_BuildPeptideSearchLibrary_Failed_to_build_the_library__0__,
+                        MessageDlg.ShowWithException(WizardForm, TextUtil.LineSeparate(string.Format(ModelResources.ImportPeptideSearch_Failed_to_build_the_library__0__,
                             Path.GetFileName(BiblioSpecLiteSpec.GetLibraryFileName(DocumentContainer.DocumentFilePath))), x.Message), x);
                         return false;
                     }
@@ -610,6 +764,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
                 InputFileType = PeptideSearchWizardDlg.InputFile.dda_raw;
                 lblStandardPeptides.Hide();
                 comboStandards.Hide();
+                _standardsHidden = true;
+                UpdateIrtRunOptions();
                 cbIncludeAmbiguousMatches.Hide();
                 cbFilterForDocumentPeptides.Hide();
 
@@ -714,6 +870,7 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
         private void comboStandards_SelectedIndexChanged(object sender, EventArgs e)
         {
             _driverStandards.SelectedIndexChangedEvent(sender, e);
+            UpdateIrtRunOptions();
         }
 
         private void radioDDA_CheckedChanged(object sender, EventArgs e)
@@ -730,6 +887,8 @@ namespace pwiz.Skyline.FileUI.PeptideSearch
             {
                 InputFileType = PeptideSearchWizardDlg.InputFile.dia_raw;
             }
+            // Checked or unchecked, the workflow changed to or from DIA
+            UpdateIncludeAmbiguousMatches();
         }
 
         private void radioPRM_CheckedChanged(object sender, EventArgs e)

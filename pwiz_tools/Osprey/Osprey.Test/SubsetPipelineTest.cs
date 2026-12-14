@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5.5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Copyright 2026 University of Washington - Seattle, WA
  *
@@ -164,8 +165,11 @@ namespace pwiz.Osprey.Test
 
             // Mode 1: straight-through. The second-pass worker verifier needs the features the
             // run saves only with --keep-scores-parquet, so it runs on the straight legs of the HPC
-            // chains (AssertHpcChainMatchesStraight), not here.
-            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(false));
+            // chains (AssertHpcChainMatchesStraight), not here. It writes the spectra caches, which
+            // the resume below runs from with no mzML; a cache that exists is read whatever the
+            // setting, so the re-runs do not repeat it.
+            string straightLog = RunAnalysis(straightDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON);
             string log = straightLog;
             ValidateStraightThrough(straightDir, log);
             AssertFirstPassExperimentTotal(straightDir, log, DataInputs().Count());
@@ -266,6 +270,166 @@ namespace pwiz.Osprey.Test
                 OspreyEnvironment.PASS2_QVALUE_TRANSFER), OspreyEnvironment.PASS2_QVALUE_TRANSFER + @"-");
             AssertVerifierNeedsFeatures(data);
             AssertVerifierCatchesCorruptAnswer(data, Path.Combine(_testDir, @"straight"));
+        }
+
+        /// <summary>
+        /// FirstPassFDR needs every run's calibration file for the cross-run consensus.
+        /// A readable file that records an unsuccessful fit is still a valid input.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestFirstPassFdrRequiresCalibration()
+        {
+            string workDir = CreateDir(@"first-pass-calibration");
+            string run = RUN_NAMES[1] + @".replicate";
+            string input = Path.Combine(workDir, run + MZML_EXTENSION);
+            File.Copy(Path.Combine(_dataDir, RUN_NAMES[1] + MZML_EXTENSION), input);
+            var inputs = new[] { input };
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, PerFileScoringTask.TASK_NAME);
+
+            string path = Path.Combine(workDir, run + CalibrationIO.EXT);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassFdrTask.TASK_NAME };
+            var stamp = ArtifactStamp.TryReadJsonHead(path);
+            Assert.IsNotNull(stamp, path);
+            File.Delete(path);
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.WriteAllText(path, string.Empty);
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.WriteAllText(path, @"{");
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.WriteAllText(path, @"{}");
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.WriteAllText(path, @"{""metadata"":{}}");
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+
+            var calibration = CalibrationParams.Uncalibrated();
+            calibration.Metadata.CalibrationSuccessful = true;
+            CalibrationIO.SaveCalibration(calibration, path, stamp);
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+
+            CalibrationIO.SaveCalibration(CalibrationParams.Uncalibrated(), path, stamp);
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            Assert.IsTrue(File.Exists(consensus), consensus);
+        }
+
+        /// <summary>
+        /// An already scored run supplies the same calibration on full and partial resume.
+        /// All three stems would collapse to "run" if the extension were stripped twice.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestFirstPassResumeWithDottedNames()
+        {
+            string workDir = CreateDir(@"dotted-names");
+            var inputs = RUN_NAMES.Select((run, i) =>
+            {
+                string input = Path.Combine(workDir, @"run." + i + MZML_EXTENSION);
+                File.Copy(Path.Combine(_dataDir, run + MZML_EXTENSION), input);
+                return input;
+            }).ToArray();
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME };
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            byte[] expected = HashFile(consensus);
+
+            // Rebuild the consensus from the three cached runs.
+            File.Delete(consensus);
+            string log = RunAnalysis(workDir, inputs, Verifier(false), args);
+            AssertTasks(log, new[] { PerFileScoringTask.TASK_NAME }, new[] { FirstPassFdrTask.TASK_NAME });
+            CollectionAssert.AreEqual(expected, HashFile(consensus), log);
+
+            // One missing calibration makes scoring recompute that run and reuse the others.
+            File.Delete(consensus);
+            File.Delete(CalibrationIO.CalibrationPathForInput(inputs[0], workDir));
+            log = RunAnalysis(workDir, inputs, Verifier(false), args);
+            AssertTasks(log, Array.Empty<string>(), new[] { PerFileScoringTask.TASK_NAME, FirstPassFdrTask.TASK_NAME });
+            Assert.AreEqual(1, SplitLines(log).Count(line => line.Contains(PathLine(LogKey.ROUTE_SCORE_FILE, string.Empty))), log);
+            CollectionAssert.AreEqual(expected, HashFile(consensus), log);
+
+            // A current stamp can survive damage to the model. Neither resume path
+            // should silently drop this run's calibration or treat it as a bad parquet.
+            File.Delete(consensus);
+            string path = CalibrationIO.CalibrationPathForInput(inputs[0], workDir);
+            var stamp = ArtifactStamp.TryReadJsonHead(path);
+            Assert.IsNotNull(stamp, path);
+            var calibration = CalibrationParams.Uncalibrated();
+            calibration.Metadata.CalibrationSuccessful = true;
+            CalibrationIO.SaveCalibration(calibration, path, stamp);
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+            File.Delete(CalibrationIO.CalibrationPathForInput(inputs[1], workDir));
+            AssertCalibrationRejected(workDir, inputs, args, path, consensus);
+        }
+
+        /// <summary>
+        /// A single run has no cross-run moves. Require its calibration before planning,
+        /// even when the worker will never reload the mass calibration to move a peak.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestPerFileRescoringRequiresCalibration()
+        {
+            string workDir = CreateDir(@"rescore-calibration");
+            string run = RUN_NAMES[1];
+            var inputs = RunNames(_dataDir, MZML_EXTENSION, run).ToArray();
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME);
+            string path = Path.Combine(workDir, run + CalibrationIO.EXT);
+            string plan = Path.Combine(workDir, run + ReconciliationFile.EXT);
+            string scores = Path.Combine(workDir, run + ParquetScoreCache.EXT_SCORES_RECONCILED);
+            var args = new[] { OspreyCommandArgs.ARG_TASK.ArgumentText, PerFileRescoreTask.TASK_NAME };
+            byte[] original = File.ReadAllBytes(path);
+            File.Delete(path);
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllText(path, @"{");
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllText(path, @"{""metadata"":{}}");
+            AssertCalibrationRejected(workDir, inputs, args, path, plan, scores);
+            File.WriteAllBytes(path, original);
+            RunAnalysis(workDir, inputs, Verifier(false), args);
+            Assert.IsTrue(File.Exists(plan), plan);
+            Assert.IsTrue(File.Exists(scores), scores);
+        }
+
+        /// <summary>
+        /// A failure to write a diagnostic dump must leave the calibration available to
+        /// the join. A directory at the dump path blocks the write on every platform.
+        /// </summary>
+        [TestMethod, DoNotParallelize]
+        public void TestCalibrationDumpFailure()
+        {
+            string workDir = CreateDir(@"calibration-dump");
+            var inputs = RunNames(_dataDir, MZML_EXTENSION, RUN_NAMES).ToArray();
+            RunAnalysis(workDir, inputs, Verifier(false),
+                OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassTask.TASK_NAME);
+            string consensus = Path.Combine(workDir, OutputArtifact(Stage6ConsensusFile.EXT));
+            byte[] expected = HashFile(consensus);
+            File.Delete(consensus);
+
+            const string dump = @"cs_stage6_calibration.tsv";
+            Directory.CreateDirectory(Path.Combine(workDir, dump));
+            var variables = new Dictionary<string, string>(Verifier(false)) { [@"OSPREY_DUMP_CALIBRATION"] = @"1" };
+            string savedDirectory = Directory.GetCurrentDirectory();
+            try
+            {
+                Directory.SetCurrentDirectory(workDir);
+                string log = RunAnalysis(workDir, inputs, variables,
+                    OspreyCommandArgs.ARG_TASK.ArgumentText, FirstPassFdrTask.TASK_NAME);
+                StringAssert.Contains(log, dump);
+                CollectionAssert.AreEqual(expected, HashFile(consensus), log);
+            }
+            finally
+            {
+                Directory.SetCurrentDirectory(savedDirectory);
+            }
+        }
+
+        private void AssertCalibrationRejected(string workDir, IEnumerable<string> inputs, string[] args,
+            string path, params string[] outputs)
+        {
+            string log = RunAnalysisExpecting(workDir, inputs, LIBRARY_FILE, Verifier(false),
+                Program.EXIT_CODE_FAILURE_TO_START, args);
+            StringAssert.Contains(SplitLines(log).Single(CommandStatusWriter.IsErrorLine), Path.GetFileName(path));
+            foreach (string output in outputs)
+                Assert.IsFalse(File.Exists(output), output);
         }
 
         /// <summary>
@@ -420,7 +584,10 @@ namespace pwiz.Osprey.Test
             AssertMeasures(Path.Combine(ExtractAstral(), ASTRAL_RUN_NAMES[0] + MZML_EXTENSION), ResolutionMode.HRAM);
 
             var logs = new Dictionary<string, string>();
-            var detected = new Subset(_dataDir, LIBRARY_FILE, null, new[] { run });
+            // With --spectra-cache on, so the chain ships the PerFileScoring node's cache to the
+            // rescore node in place of the mzML.
+            var detected = new Subset(_dataDir, LIBRARY_FILE, null, new[] { run },
+                moreArgs: new[] { OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON });
             AssertHpcChainMatchesStraight(detected, @"detect-", logs);
             string measuredUnit = string.Format(CultureInfo.InvariantCulture, @"spectra {0}", ResolutionMode.UnitResolution);
             foreach (string measuring in new[] { @"straight", PerFileScoringTask.TASK_NAME, PerFileRescoreTask.TASK_NAME })
@@ -665,7 +832,10 @@ namespace pwiz.Osprey.Test
         public void TestSubsetRescoreResume()
         {
             string workDir = CreateDir(@"rescore-resume");
-            var args = LibDecoyDiagnosticsArgs();
+            // With the spectra caches written: the resumed command names its inputs in the work
+            // directory, where there is no mzML to read again.
+            var args = LibDecoyDiagnosticsArgs()
+                .Concat(new[] { OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON }).ToArray();
             RunAnalysis(workDir, DataInputs(), LIBDECOY_FILE, Verifier(false), args);
             string blib = Path.Combine(workDir, BLIB_FILE);
             string uninterruptedBlib = Path.Combine(workDir, @"output_uninterrupted.blib");
@@ -938,8 +1108,22 @@ namespace pwiz.Osprey.Test
             string baseLog = RunAnalysis(baseDir, DataInputs(), FdrLanes(1),
                 OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1");
             string baseBlib = Path.Combine(baseDir, BLIB_FILE);
-            // The read-ahead reader is for --spectra-cache off only.
-            StringAssert.DoesNotMatch(baseLog, new Regex(@"Read ahead: peak"));
+            // The default writes no spectra cache: each input is read in full by a reader running
+            // ahead of the lanes, scored from memory, and read again for the re-score.
+            StringAssert.Contains(baseLog, @"Read ahead: peak");
+            Assert.AreEqual(0, Directory.GetFiles(baseDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                @"the default wrote a spectra cache");
+
+            // --spectra-cache on writes each run's cache while scoring, re-scores from it without the
+            // read-ahead reader, and gives the same answer.
+            string cachedDir = CreateDir(@"spectra-cache-on");
+            string cachedLog = RunAnalysis(cachedDir, DataInputs(), FdrLanes(1),
+                OspreyCommandArgs.ARG_PARALLEL_FILES.ArgumentText, @"1",
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText, OspreyArgNames.VALUE_ON);
+            StringAssert.DoesNotMatch(cachedLog, new Regex(@"Read ahead: peak"));
+            Assert.AreEqual(RUN_NAMES.Length, Directory.GetFiles(cachedDir, @"*" + SPECTRA_CACHE_EXTENSION).Length,
+                OspreyCommandArgs.ARG_SPECTRA_CACHE.ArgumentText + @" on did not write a spectra cache per run");
+            AssertBlibsEqual(baseBlib, Path.Combine(cachedDir, BLIB_FILE));
 
             // Files scored and re-scored concurrently must give the sequential answer. The subset's
             // three runs reach the second-pass worker together, so a race there shows every time
@@ -968,12 +1152,11 @@ namespace pwiz.Osprey.Test
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(RUN_NAMES.Length, OspreyArgNames.PARALLEL_FILES_SCORING));
             StringAssert.Contains(stagesLog, ExplicitParallelismLine(rescoringLanes, OspreyArgNames.PARALLEL_FILES_RESCORING));
 
-            // --spectra-cache off: each input read in full by a reader running ahead of the lanes,
-            // scored from memory with each window freed as it is scored, and read again for the
-            // re-score, gives the cached answer and writes no cache - on one lane with no read-ahead
-            // (the default), on one lane and on a lane per file reading a file ahead, and on one lane
-            // with a budget of a file and a half, where the reader must wait part-way through a file
-            // for scoring to free windows.
+            // --spectra-cache off given explicitly, with each window freed as it is scored, gives
+            // the same answer and writes no cache - on one lane with no read-ahead (the default), on
+            // one lane and on a lane per file reading a file ahead, and on one lane with a budget of a
+            // file and a half, where the reader must wait part-way through a file for scoring to free
+            // windows.
             foreach (var (lanes, ahead) in new[] { (1, 0.0), (1, 1.0), (RUN_NAMES.Length, 1.0), (1, 0.5) })
             {
                 string noCacheDir = CreateDir(string.Format(CultureInfo.InvariantCulture, @"no-spectra-cache-{0}-{1}", lanes, ahead));
@@ -1079,6 +1262,29 @@ namespace pwiz.Osprey.Test
             Assert.IsNull(BlibMetadata.Read(bonusBlib, OspreyBlibWriter.KEY_PROTEIN_BEST), @"the bonus is not the protein-best column");
             Assert.IsTrue(BlibComparer.CountRows(bonusBlib, @"RefSpectra") > 0, @"bonus reported no precursors");
 
+            // The bonus is added after each run's model, so a bonus run over a finished run without
+            // any protein boost keeps every run's model and scores: no run is scored or trained
+            // again, and the library is the one the bonus run above reported.
+            string bonusFromOffDir = CreateDir(@"protein-boost-bonus-from-off");
+            RunAnalysis(bonusFromOffDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_PROTEIN_BOOST.ArgumentText, ProteinBoost.off.ToString());
+            string bonusFromOffLog = RunAnalysis(bonusFromOffDir, DataInputs(), Verifier(false),
+                OspreyCommandArgs.ARG_PROTEIN_BONUS.ArgumentText, @"8");
+            Assert.IsFalse(HasLine(bonusFromOffLog, PathLine(LogKey.ROUTE_SCORE_FILE, string.Empty)), bonusFromOffLog);
+            StringAssert.DoesNotMatch(bonusFromOffLog, new Regex(@"training its first-pass model again"));
+            Assert.AreEqual(RUN_NAMES.Length,
+                Regex.Matches(bonusFromOffLog, @"adding the protein bonus to the scores of its model").Count, bonusFromOffLog);
+            foreach (string run in RUN_NAMES)
+            {
+                foreach (string ext in new[] { ParquetScoreCache.EXT_SCORES, FirstPassModelIO.EXT_MODEL })
+                {
+                    CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(bonusDir, run + ext)),
+                        File.ReadAllBytes(Path.Combine(bonusFromOffDir, run + ext)),
+                        @"the bonus over a run without it wrote other bits: " + run + ext);
+                }
+            }
+            AssertBlibsEqual(bonusBlib, Path.Combine(bonusFromOffDir, BLIB_FILE));
+
             // FDRBench input with one row per precursor and run.
             string benchDir = CreateDir(@"fdrbench-per-run");
             string bench = Path.Combine(benchDir, @"bench.tsv");
@@ -1112,7 +1318,7 @@ namespace pwiz.Osprey.Test
             foreach (string run in RUN_NAMES)
             {
                 CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(cacheDir, run + SPECTRA_CACHE_EXTENSION)),
-                    File.ReadAllBytes(Path.Combine(baseDir, run + SPECTRA_CACHE_EXTENSION)),
+                    File.ReadAllBytes(Path.Combine(cachedDir, run + SPECTRA_CACHE_EXTENSION)),
                     @"the search's cache differs from the one the spectra-cache task wrote: " + run);
             }
 
@@ -1722,8 +1928,13 @@ namespace pwiz.Osprey.Test
                 string phaseDir = CreateDir(dirPrefix + @"phase3_" + run);
                 // The run's stub holds its first-pass records and protein-best column, and its own
                 // model scores the rows the rescore moves.
-                ShipFiles(dirPrefix + @"phase1_" + run, phaseDir, run + SPECTRA_CACHE_EXTENSION, run + ParquetScoreCache.EXT_SCORES,
+                ShipFiles(dirPrefix + @"phase1_" + run, phaseDir, run + ParquetScoreCache.EXT_SCORES,
                     run + CalibrationIO.EXT, run + FirstPassModelIO.EXT_MODEL);
+                // The run's spectra: its cache where the scoring node wrote one (--spectra-cache on),
+                // else its data file, which the rescore reads again.
+                ShipFilesIfPresent(dirPrefix + @"phase1_" + run, phaseDir, run + SPECTRA_CACHE_EXTENSION);
+                if (!File.Exists(Path.Combine(phaseDir, run + SPECTRA_CACHE_EXTENSION)))
+                    File.Copy(Path.Combine(data.DataDir, run + MZML_EXTENSION), Path.Combine(phaseDir, run + MZML_EXTENSION));
                 // No reconciliation.json: the worker plans its run from the consensus and writes
                 // the run's plan itself.
                 ShipFiles(dirPrefix + @"phase2", phaseDir,
@@ -1744,8 +1955,8 @@ namespace pwiz.Osprey.Test
             foreach (string run in data.Runs)
             {
                 string phase3 = dirPrefix + @"phase3_" + run;
-                ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + CalibrationIO.EXT,
-                    run + ReconciliationFile.EXT);
+                // The worker has already used the calibration to plan gap-fill.
+                ShipFiles(phase3, phase4Dir, run + ParquetScoreCache.EXT_SCORES_RECONCILED, run + ReconciliationFile.EXT);
                 // Every run's second-pass answer is its reconciled stub, shipped above, and nothing
                 // from its first pass: a SecondPassFDR node needs no per-run 1st-pass file.
             }

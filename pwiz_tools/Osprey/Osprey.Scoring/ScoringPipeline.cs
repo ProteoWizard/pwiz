@@ -51,16 +51,23 @@ namespace pwiz.Osprey.Scoring
         private readonly IOspreyLog _log;
         private readonly IScoringDiagnostics _diagnostics;   // nullable by contract; invoked null-conditionally
         private readonly bool[] _computedFeatures;           // null computes every feature
+        private readonly bool _keepReferenceXic;             // The scored rows carry their reference XIC
+        private readonly int[] _featureSlots;                // null gives rows a slot for every feature
 
         /// <summary>
         /// A pipeline that scores through a <see cref="CoelutionScorer"/> computing the PIN features
-        /// <paramref name="computedFeatures"/> flags (see that constructor), or every feature when null.
+        /// <paramref name="computedFeatures"/> flags (see that constructor), or every feature when null,
+        /// and keeping each row's reference XIC unless <paramref name="keepReferenceXic"/> is false.
+        /// <paramref name="featureSlots"/> lays out each row's feature vector (see that constructor).
         /// </summary>
-        public ScoringPipeline(IOspreyLog log, IScoringDiagnostics diagnostics, bool[] computedFeatures = null)
+        public ScoringPipeline(IOspreyLog log, IScoringDiagnostics diagnostics, bool[] computedFeatures = null,
+            bool keepReferenceXic = true, int[] featureSlots = null)
         {
             _log = log ?? OspreyLog.None;
             _diagnostics = diagnostics;
             _computedFeatures = computedFeatures;
+            _keepReferenceXic = keepReferenceXic;
+            _featureSlots = featureSlots;
         }
 
 
@@ -160,7 +167,7 @@ namespace pwiz.Osprey.Scoring
             // Construct the per-window coelution scorer once. It captures the
             // log sink + the scoring-diagnostics sink (null when OSPREY_DIAGNOSTICS is off; the
             // scorer invokes it null-conditionally, so this is a no-op then).
-            var coelutionScorer = new CoelutionScorer(_diagnostics, _computedFeatures);
+            var coelutionScorer = new CoelutionScorer(_diagnostics, _computedFeatures, _keepReferenceXic, _featureSlots);
 
             // Hand windows out largest first, one at a time. A window is the unit of
             // parallel work, and Astral's busiest windows carry about twice the mean

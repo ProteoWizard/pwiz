@@ -2,6 +2,7 @@
  * Original author: Brendan MacLean <brendanx .at. uw.edu>,
  *                  MacCoss Lab, Department of Genome Sciences, UW
  * AI assistance: Claude Code (Claude Opus 5) <noreply .at. anthropic.com>
+ * AI assistance: Codex (GPT-6) <noreply .at. openai.com>
  *
  * Based on osprey (https://github.com/MacCossLab/osprey)
  *   by Michael J. MacCoss, MacCoss Lab, Department of Genome Sciences, UW
@@ -190,7 +191,7 @@ namespace pwiz.Osprey.Tasks
     /// Per-file isolation-window m/z intervals (half-open <c>[Lo, Hi)</c>) from
     /// Stages 2-4 -- the gap-fill m/z filter's per-file coverage map. Straight
     /// through, each file's list is built from its extracted isolation windows
-    /// (<c>center +/- width/2</c>); on an HPC SecondPassFDR node (no mzML) it is
+    /// (<c>center +/- width/2</c>); on a PerFileRescoring worker it is
     /// rehydrated from the <c>isolation_scheme</c> block in calibration.json.
     /// Always published non-null (empty when no scheme is available), so the
     /// byproduct exists for every run. Parallels <see cref="PerFileCalibrations"/>
