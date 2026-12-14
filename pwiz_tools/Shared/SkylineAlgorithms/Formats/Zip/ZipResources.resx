@@ -124,4 +124,22 @@
   <data name="ZipEntry_Zip_compression_method__0__is_not_supported" xml:space="preserve">
     <value>Zip compression method {0} is not supported.</value>
   </data>
+  <data name="HttpRangeStream_Access_denied___0___1___for__2_" xml:space="preserve">
+    <value>Access denied ({0} {1}) for {2}.</value>
+  </data>
+  <data name="HttpRangeStream_The_response_from__0__ended_early_at_byte__1_" xml:space="preserve">
+    <value>The response from {0} ended early at byte {1}.</value>
+  </data>
+  <data name="HttpRangeStream_The_server_did_not_report_the_length_of__0_" xml:space="preserve">
+    <value>The server did not report the length of {0}.</value>
+  </data>
+  <data name="HttpRangeStream_The_server_ignored_the_Range_request_for__0_" xml:space="preserve">
+    <value>The server ignored the Range request for {0}.</value>
+  </data>
+  <data name="HttpRangeStream_Unexpected_Content_Range__0__for__1___the_file_may_have_changed" xml:space="preserve">
+    <value>Unexpected Content-Range '{0}' for {1}; the file may have changed.</value>
+  </data>
+  <data name="HttpRangeStream_Unexpected_response__0__to_a_Range_request_for__1_" xml:space="preserve">
+    <value>Unexpected response {0} to a Range request for {1}.</value>
+  </data>
 </root>

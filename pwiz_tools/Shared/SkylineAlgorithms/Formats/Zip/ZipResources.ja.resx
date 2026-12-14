@@ -124,4 +124,22 @@
   <data name="ZipEntry_Zip_compression_method__0__is_not_supported" xml:space="preserve">
     <value>zip圧縮方式 {0} はサポートされていません。</value>
   </data>
+  <data name="HttpRangeStream_Access_denied___0___1___for__2_" xml:space="preserve">
+    <value>{2}へのアクセスが拒否されました（{0} {1}）。</value>
+  </data>
+  <data name="HttpRangeStream_The_response_from__0__ended_early_at_byte__1_" xml:space="preserve">
+    <value>{0}からの応答がバイト{1}で途中で終了しました。</value>
+  </data>
+  <data name="HttpRangeStream_The_server_did_not_report_the_length_of__0_" xml:space="preserve">
+    <value>サーバーが{0}の長さを報告しませんでした。</value>
+  </data>
+  <data name="HttpRangeStream_The_server_ignored_the_Range_request_for__0_" xml:space="preserve">
+    <value>サーバーが{0}に対するRangeリクエストを無視しました。</value>
+  </data>
+  <data name="HttpRangeStream_Unexpected_Content_Range__0__for__1___the_file_may_have_changed" xml:space="preserve">
+    <value>{1}に対して予期しないContent-Range '{0}'が返されました。ファイルが変更された可能性があります。</value>
+  </data>
+  <data name="HttpRangeStream_Unexpected_response__0__to_a_Range_request_for__1_" xml:space="preserve">
+    <value>{1}に対するRangeリクエストへの予期しない応答{0}。</value>
+  </data>
 </root>

@@ -61,6 +61,60 @@ namespace pwiz.SkylineAlgorithms.Formats.Zip {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Access denied ({0} {1}) for {2}..
+        /// </summary>
+        public static string HttpRangeStream_Access_denied___0___1___for__2_ {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_Access_denied___0___1___for__2_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The response from {0} ended early at byte {1}..
+        /// </summary>
+        public static string HttpRangeStream_The_response_from__0__ended_early_at_byte__1_ {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_The_response_from__0__ended_early_at_byte__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server did not report the length of {0}..
+        /// </summary>
+        public static string HttpRangeStream_The_server_did_not_report_the_length_of__0_ {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_The_server_did_not_report_the_length_of__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The server ignored the Range request for {0}..
+        /// </summary>
+        public static string HttpRangeStream_The_server_ignored_the_Range_request_for__0_ {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_The_server_ignored_the_Range_request_for__0_", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unexpected Content-Range '{0}' for {1}; the file may have changed..
+        /// </summary>
+        public static string HttpRangeStream_Unexpected_Content_Range__0__for__1___the_file_may_have_changed {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_Unexpected_Content_Range__0__for__1___the_file_may_have_changed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unexpected response {0} to a Range request for {1}..
+        /// </summary>
+        public static string HttpRangeStream_Unexpected_response__0__to_a_Range_request_for__1_ {
+            get {
+                return ResourceManager.GetString("HttpRangeStream_Unexpected_response__0__to_a_Range_request_for__1_", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The zip file is damaged..
         /// </summary>
         public static string ZipDirectoryReader_The_zip_file_is_damaged {
