@@ -29,12 +29,9 @@
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
 
+  <!-- Also brings in System.Text.Json, whose version is pinned once, in SkylineTool.csproj. -->
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\SkylineTool\SkylineTool.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="System.Text.Json" Version="10.0.0" />
   </ItemGroup>
 
   <!-- Central Skyline version (YEAR.ORDINAL.BRANCH.DOY), shared with Skyline.csproj,
@@ -85,7 +82,7 @@
     <MakeDir Directories="$(_ToolZipDir)mcp-server\" />
 
     <!-- Copy connector output (exe + all dependencies). *.config is the exe's binding
-         redirects for the System.Text.Json package's dependencies. -->
+         redirects for the dependencies of System.Text.Json (from SkylineTool). -->
     <ItemGroup>
       <ConnectorFiles Include="$(_ConnectorBinDir)*.exe;$(_ConnectorBinDir)*.dll;$(_ConnectorBinDir)*.config" />
     </ItemGroup>

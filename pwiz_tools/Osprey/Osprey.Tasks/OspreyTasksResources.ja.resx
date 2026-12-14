@@ -961,10 +961,6 @@
     <value>{0}の校正の読み込みに失敗しました：{1}</value>
     <comment>Needs Review:New resource</comment>
   </data>
-  <data name="PerFileScoringTask_LoadJoinOnlyCalibration___Failed_to_load_calibration_for__0____1_" xml:space="preserve">
-    <value>{0}の校正の読み込みに失敗しました：{1}</value>
-    <comment>Needs Review:New resource</comment>
-  </data>
   <data name="PerFileScoringTask_LoadJoinOnlyPerRunNames__1__loads_one_file_at_a_time___0__files__" xml:space="preserve">
     <value>{1}は1ファイルずつ読み込みます（{0:N0}個のファイル）。</value>
     <comment>Needs Review:New resource</comment>

@@ -745,9 +745,6 @@
   <data name="SkylineWindow_HasFileToOpen_Opening_a_document_inside_a_ZIP_file_is_not_supported_" xml:space="preserve">
     <value>ZIPファイル内のドキュメントを開くことはサポートされていません。</value>
   </data>
-  <data name="SkylineWindow_HasFileToOpen_The_path_to_the_file_to_open_is_too_long_" xml:space="preserve">
-    <value>開くファイルへのパスが長すぎます。</value>
-  </data>
   <data name="SkylineWindow_HasFileToOpen_Unzip_the_file__0__first_and_then_open_the_extracted_file__1__" xml:space="preserve">
     <value>ファイル{0}を先に解凍し、次に解凍済みのファイル{1}を開きます。</value>
   </data>
@@ -1105,14 +1102,8 @@
   <data name="SkylineWindow_ShowPublishDlg_There_are_no_Panorama_servers_to_upload_to" xml:space="preserve">
     <value>アップロード先となるPanoramaサーバーがありません。</value>
   </data>
-  <data name="SkylineWindow_SkylineWindow_Invalid_file_specified" xml:space="preserve">
-    <value>無効なファイルが指定されました。</value>
-  </data>
   <data name="SkylineWindow_SkylineWindow_Must_have_a_window_handle_to_begin_processing" xml:space="preserve">
     <value>処理を開始するにはウィンドウハンドルが必要です。</value>
-  </data>
-  <data name="SkylineWindow_SkylineWindow_The_URI__0__is_not_a_file" xml:space="preserve">
-    <value>URI{0}はファイルではありません。</value>
   </data>
   <data name="SkylineWindow_submitErrorReportMenuItem_Click_Submitting_an_unhandled_error_report" xml:space="preserve">
     <value>未処理のエラーレポートを送信</value>

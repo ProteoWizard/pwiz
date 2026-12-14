@@ -4286,5 +4286,54 @@ namespace pwiz.Osprey.Test
                     string.Format(@"run {0} won only {1} of {2} precursors", run, winnersPerRun[run], nPrecursors));
             }
         }
+
+        /// <summary>
+        /// <see cref="ScoreCompetition"/> counts what the general competition counts
+        /// (<see cref="PercolatorQValues.CountPassingConservative"/>) for any score over the same
+        /// rows: with several rows per base_id, targets or decoys with no partner, tied scores
+        /// within and between base_ids, and non-finite scores.
+        /// </summary>
+        [TestMethod]
+        public void TestScoreCompetitionMatchesGeneralCount()
+        {
+            const int rows = 4000;
+            var random = new Random(20261212);
+            var labels = new bool[rows];
+            var entryIds = new uint[rows];
+            for (int r = 0; r < rows; r++)
+            {
+                // About 900 base_ids, so most have several rows; one in ten has a single kind.
+                uint baseId = (uint)random.Next(900);
+                bool isDecoy = baseId % 10 == 0 ? baseId % 20 == 0 : random.Next(2) == 0;
+                labels[r] = isDecoy;
+                entryIds[r] = isDecoy ? baseId | 0x80000000 : baseId;
+            }
+            var competition = new ScoreCompetition(labels, entryIds);
+            foreach (int distinctScores in new[] { 0, 3, 50 })
+            {
+                foreach (double threshold in new[] { 0.01, 0.1, 0.5 })
+                {
+                    var scores = new double[rows];
+                    for (int r = 0; r < rows; r++)
+                    {
+                        // Targets a little higher than decoys, so some pass; few distinct values make ties.
+                        double score = distinctScores > 0 ? random.Next(distinctScores) : random.NextDouble() * 10;
+                        scores[r] = labels[r] ? score : score * 1.5;
+                    }
+                    if (distinctScores == 3)
+                    {
+                        scores[7] = double.NaN;
+                        scores[11] = double.NegativeInfinity;
+                        scores[13] = double.PositiveInfinity;
+                    }
+                    int expected = PercolatorQValues.CountPassingConservative(scores, labels, entryIds, threshold);
+                    Assert.AreEqual(expected, competition.CountPassingConservative(r => scores[r], threshold),
+                        string.Format(@"{0} distinct scores at q {1}", distinctScores, threshold));
+                    // Again, on the arrays the first count left behind.
+                    Assert.AreEqual(expected, competition.CountPassingConservative(r => scores[r], threshold));
+                }
+            }
+            Assert.AreEqual(0, new ScoreCompetition(new bool[0], new uint[0]).CountPassingConservative(r => 0, 0.01));
+        }
     }
 }
